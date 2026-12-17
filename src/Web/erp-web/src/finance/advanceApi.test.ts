@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advanceStatusLabel, isTrip, Justification, Purpose, ReportStatus, reportStatusLabel, returnAction } from './advanceApi';
+import { dimensionOptions } from './dimensionOptions';
 import { toReportBody } from './ExpenseReportsPage';
 
 describe('avansuri și deconturi (machetele f1-05, f1-06)', () => {
@@ -35,6 +36,11 @@ describe('avansuri și deconturi (machetele f1-05, f1-06)', () => {
             expenseTypeId: 1,
             justificationKind: Justification.Receipt,
             documentNo: 'BF 0231',
+            documentDate: '12.11.2026',
+            supplierFiscalCode: 'RO123',
+            costCenterId: 21,
+            projectId: 31,
+            note: 'Cazare Cluj',
             supplierInvoiceId: null,
             supplierInvoiceLabel: '',
             amount: '310.00',
@@ -45,6 +51,11 @@ describe('avansuri și deconturi (machetele f1-05, f1-06)', () => {
             expenseTypeId: 8,
             justificationKind: Justification.Receipt,
             documentNo: '',
+            documentDate: '',
+            supplierFiscalCode: 'RO123',
+            costCenterId: 21,
+            projectId: null,
+            note: '',
             supplierInvoiceId: null,
             supplierInvoiceLabel: '',
             amount: '',
@@ -58,7 +69,30 @@ describe('avansuri și deconturi (machetele f1-05, f1-06)', () => {
     );
     expect(body).toMatchObject({ id: null, employeeId: 9, cashAdvanceId: 4, documentDate: '2026-11-13', description: null });
     expect(body.lines[0]).toMatchObject({ justificationKind: Justification.Receipt, amount: '310.00', vatAmount: '53.80', days: null, documentNo: 'BF 0231' });
+    expect(body.lines[0]).toMatchObject({ documentDate: '2026-11-12', supplierFiscalCode: 'RO123', costCenterId: 21, projectId: 31, note: 'Cazare Cluj' });
     expect(body.lines[1]).toMatchObject({ justificationKind: Justification.PerDiem, amount: null, vatAmount: null, days: '3' });
+    // Diurna nu are furnizor, dar are centrul ei de cost.
+    expect(body.lines[1]).toMatchObject({ documentDate: null, supplierFiscalCode: null, costCenterId: 21, projectId: null, note: null });
+  });
+});
+
+describe('dimensiunile liniilor', () => {
+  it('valoarea salvată și între timp inactivă rămâne în listă, cu numele ei, o singură dată', () => {
+    const dimensions = [
+      { id: 21, dimensionType: 'COST_CENTER', code: 'SED', name: 'Sediu' },
+      { id: 31, dimensionType: 'PROJECT', code: 'EXT', name: 'Extindere' },
+    ];
+    const saved = [
+      { id: 21, name: 'SED · Sediu' },
+      { id: 22, name: 'VEC · Depozit vechi' },
+      { id: 22, name: 'VEC · Depozit vechi' },
+      { id: null, name: null },
+    ];
+    expect(dimensionOptions(dimensions, 'COST_CENTER', saved)).toEqual([
+      { value: '21', text: 'SED · Sediu' },
+      { value: '22', text: 'VEC · Depozit vechi' },
+    ]);
+    expect(dimensionOptions(dimensions, 'PROJECT')).toEqual([{ value: '31', text: 'EXT · Extindere' }]);
   });
 });
 

@@ -85,6 +85,10 @@ public sealed record DecontLinie(string ExpenseTypeCode, decimal Amount, decimal
 
     /// <summary>Cota de deducere a TVA a tipului de cheltuiala (de exemplu 50% la autoturisme, art. 298 Cod fiscal, C4.1b).</summary>
     public decimal VatDeductionPercent { get; init; } = 100;
+
+    /// <summary>Dimensiunile cheltuielii, pentru nota contabila; la linia cu factura din Achizitii, dimensiunile vin din factura.</summary>
+    public int? CostCenterId { get; init; }
+    public int? ProjectId { get; init; }
 }
 
 /// <summary>Validarea unui decont de cheltuieli (F1 5.1). Consumatori: HR (diurna impozabila), F3, partea contabila.</summary>

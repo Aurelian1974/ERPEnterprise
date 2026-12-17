@@ -16,6 +16,7 @@ import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { documentPath } from './CashDeskPage';
+import { dimensionOptions } from './dimensionOptions';
 import { InvoicePicker } from './InvoicePicker';
 import { Role, useOpenItems } from './settlementApi';
 import {
@@ -271,9 +272,6 @@ export function CashDocumentPage() {
     />
   );
 }
-
-const dimensionOptions = (dimensions: readonly { id: number; dimensionType: string; code: string; name: string }[], type: string): Option[] =>
-  dimensions.filter((d) => d.dimensionType === type).map((d) => ({ value: String(d.id), text: `${d.code} · ${d.name}` }));
 
 function CashDocumentForm({
   document,

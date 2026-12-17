@@ -3145,6 +3145,21 @@ table.cash-lines th.num {
   text-align: right;
 }
 
+/* Decontul de cheltuieli: detaliile liniei (data, furnizorul, dimensiunile, nota) pe al doilea rand. */
+table.cash-lines tr.line-main > td {
+  border-bottom: none;
+}
+
+.line-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.line-details-grid .line-note {
+  grid-column: span 2;
+}
+
 table.cash-list td.amount-in {
   color: var(--ok);
 }

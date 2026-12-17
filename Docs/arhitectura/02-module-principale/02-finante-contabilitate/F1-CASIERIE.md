@@ -182,7 +182,9 @@ Reguli de calcul:
 
 **Antet**: `CompanyId`, `EmployeeId`, `CashAdvanceId` (opțional; un decont poate închide un singur avans), `Number`, `DocumentDate`, `CurrencyCode`, `TotalJustified`, `AdvanceAmount`, `Difference` (pozitiv: firma datorează angajatului; negativ: angajatul restituie), `Status` (Ciornă, Trimis spre aprobare, Aprobat, Validat, Stornat), `ApprovedBy`, `ApprovedAt`, `ReturnedAt`, `ReturnedBy`, `ReturnReason`.
 
-**Linie** (`ExpenseReportLine`): `ExpenseTypeId`, `JustificationKind` (1 Factură pe firmă, 2 Bon fiscal, 3 Diurnă, 4 Alt document), `DocumentNo`, `DocumentDate`, `SupplierFiscalCode`, `SupplierInvoiceId` (factura de furnizor din Achiziții, dacă e factură pe firmă), `Amount`, `VatAmount`, `CostCenterId`, `ProjectId`; pentru diurnă: `Days`, `DailyAmount`, `NonTaxableAmount`, `TaxableAmount`.
+**Linie** (`ExpenseReportLine`): `ExpenseTypeId`, `JustificationKind` (1 Factură pe firmă, 2 Bon fiscal, 3 Diurnă, 4 Alt document), `DocumentNo`, `DocumentDate`, `SupplierFiscalCode`, `SupplierInvoiceId` (factura de furnizor din Achiziții, dacă e factură pe firmă), `Amount`, `VatAmount`, `CostCenterId`, `ProjectId`, `Note`; pentru diurnă: `Days`, `DailyAmount`, `NonTaxableAmount`, `TaxableAmount`.
+
+În ecran, data documentului, codul fiscal al furnizorului, centrul de cost, proiectul și nota stau pe al doilea rând al liniei. Centrul de cost și proiectul pleacă cu evenimentul decontului și ajung pe rândul de cheltuială al notei contabile. Diurna nu are furnizor. La linia cu factura aleasă, data vine din factură, iar cheltuiala, cu centrul de cost și proiectul ei, e a facturii din Achiziții; pe linie rămâne nota. O linie cu TVA fără cod fiscal sau dată e semnalată, pentru că intră în jurnalul de cumpărări, dar se poate salva.
 
 Reguli:
 
@@ -278,7 +280,7 @@ Toate moștenesc `IntegrationEvent` din `Erp.Core.Contracts` (02.01, secțiunea 
 | `DocumentTrezorerieStornat` v1 | Validarea unui storno | `OriginalDocumentId`, `ReversalDocumentId`, `DocumentDate` | F3, partea contabilă |
 | `RegistruCasaInchis` v1 | Închiderea unei zile | `TreasuryAccountId`, `Day`, `OpeningBalance`, `TotalIn`, `TotalOut`, `ClosingBalance` | Raportare, partea contabilă |
 | `AvansDecontareAcordat` v1 | Validarea plății avansului | `CashAdvanceId`, `EmployeeId`, `Amount`, `CurrencyCode`, `SettlementDueDate` | HR (evidență), Raportare |
-| `DecontCheltuieliValidat` v1 | Validarea decontului | `ExpenseReportId`, `EmployeeId`, `CashAdvanceId`, `TotalJustified`, `Difference`, `TaxablePerDiemAmount`, liniile cu `ExpenseTypeCode`, `Amount`, `VatAmount`, `SupplierInvoiceId` | HR (diurna impozabilă), F3, partea contabilă |
+| `DecontCheltuieliValidat` v1 | Validarea decontului | `ExpenseReportId`, `EmployeeId`, `CashAdvanceId`, `TotalJustified`, `Difference`, `TaxablePerDiemAmount`, liniile cu `ExpenseTypeCode`, `Amount`, `VatAmount`, `SupplierInvoiceId`, furnizorul și documentul justificativ, `CostCenterId`, `ProjectId` | HR (diurna impozabilă), F3, partea contabilă |
 
 `IncasareInregistrata` și `PlataInregistrata` sunt evenimentele modulului deja anunțate în 02; F2 le publică cu aceeași formă, ca F3 și contabilitatea să aibă un singur consumator pentru numerar și bancă.
 

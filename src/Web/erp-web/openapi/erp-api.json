@@ -98481,7 +98481,8 @@
         "required": [
           "employees",
           "cashAccounts",
-          "expenseTypes"
+          "expenseTypes",
+          "dimensions"
         ],
         "type": "object",
         "properties": {
@@ -98501,6 +98502,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExpenseTypeOptionDto"
+            }
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashDimensionOptionDto"
             }
           }
         }
@@ -130274,6 +130281,18 @@
             ]
           },
           "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "costCenterName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectName": {
             "type": [
               "null",
               "string"

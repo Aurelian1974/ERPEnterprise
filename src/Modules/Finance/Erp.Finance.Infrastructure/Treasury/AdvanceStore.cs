@@ -108,7 +108,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
             l.SupplierInvoiceId, Money.Format(l.Amount), Money.Format(l.VatAmount), l.CostCenterId, l.ProjectId,
             l.Days?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture), Money.Format(l.DailyAmount), Money.Format(l.NonTaxableAmount),
             Money.Format(l.TaxableAmount), l.Note, Money.Format(l.VatDeductionPercent),
-            l.SupplierInvoiceNo, l.SupplierName)).ToList();
+            l.SupplierInvoiceNo, l.SupplierName, l.CostCenterName, l.ProjectName)).ToList();
         return new ExpenseReportDetailDto(h.Id, h.EmployeeId, h.EmployeeName, h.CashAdvanceId, Money.Format(h.AdvanceGranted), h.Number,
             DateOnly.FromDateTime(h.DocumentDate), h.CurrencyCode.Trim(), Money.Format(h.TotalJustified), Money.Format(h.AdvanceAmount), Money.Format(h.Difference),
             h.Description, (ExpenseReportStatus)h.Status, h.CreatedBy, h.CreatedByName, DateTime.SpecifyKind(h.CreatedAt, DateTimeKind.Utc),
@@ -160,7 +160,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     private sealed record ReportLineRow(long Id, short LineNumber, int ExpenseTypeId, string ExpenseTypeCode, string ExpenseTypeName, bool IsPerDiem,
         byte JustificationKind, string? DocumentNo, DateTime? DocumentDate, string? SupplierFiscalCode, int? SupplierInvoiceId, decimal Amount, decimal VatAmount,
         int? CostCenterId, int? ProjectId, decimal? Days, decimal? DailyAmount, decimal? NonTaxableAmount, decimal? TaxableAmount, string? Note,
-        decimal VatDeductionPercent, string? SupplierInvoiceNo, string? SupplierName);
+        decimal VatDeductionPercent, string? SupplierInvoiceNo, string? SupplierName, string? CostCenterName, string? ProjectName);
 
     private sealed record StepRow(int Id, string? Number, byte Status, decimal Difference, int? CashAdvanceId, byte[] RowVersion);
 }

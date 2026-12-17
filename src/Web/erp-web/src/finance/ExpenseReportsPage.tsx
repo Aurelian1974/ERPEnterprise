@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,6 +26,7 @@ import {
 } from './advanceApi';
 import { cashKeys, formatAmount } from './cashApi';
 import { documentPath } from './CashDeskPage';
+import { dimensionOptions } from './dimensionOptions';
 import { formatDateTime, todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ExpenseReceipts } from './ExpenseReceipts';
@@ -43,6 +44,20 @@ const lineSchema = z.object({
     .refine((v) => v !== null, t('common.required')),
   justificationKind: z.number(),
   documentNo: z.string().trim(),
+  documentDate: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || roToIso(v) !== undefined, t('validation.date')),
+  supplierFiscalCode: z
+    .string()
+    .trim()
+    .max(20, t('validation.maxLength', { max: 20 })),
+  costCenterId: z.number().nullable(),
+  projectId: z.number().nullable(),
+  note: z
+    .string()
+    .trim()
+    .max(500, t('validation.maxLength', { max: 500 })),
   supplierInvoiceId: z.number().nullable(),
   supplierInvoiceLabel: z.string(),
   amount,
@@ -68,6 +83,11 @@ const emptyLine = {
   expenseTypeId: null,
   justificationKind: Justification.Receipt,
   documentNo: '',
+  documentDate: '',
+  supplierFiscalCode: '',
+  costCenterId: null,
+  projectId: null,
+  note: '',
   supplierInvoiceId: null,
   supplierInvoiceLabel: '',
   amount: '',
@@ -94,15 +114,15 @@ export function toReportBody(values: Values, report: ExpenseReportDetail | undef
         expenseTypeId: l.expenseTypeId ?? 0,
         justificationKind: perDiem ? Justification.PerDiem : l.justificationKind,
         documentNo: l.documentNo === '' ? null : l.documentNo,
-        documentDate: null,
-        supplierFiscalCode: null,
+        documentDate: roToIso(l.documentDate) ?? null,
+        supplierFiscalCode: perDiem || invoiceId !== null || l.supplierFiscalCode === '' ? null : l.supplierFiscalCode,
         supplierInvoiceId: invoiceId,
         amount: perDiem ? null : l.amount,
         vatAmount: perDiem || invoiceId !== null || l.vatAmount === '' ? null : l.vatAmount,
-        costCenterId: null,
-        projectId: null,
+        costCenterId: l.costCenterId,
+        projectId: l.projectId,
         days: perDiem ? l.days.replace(',', '.') : null,
-        note: null,
+        note: l.note === '' ? null : l.note,
       };
     }),
   };
@@ -244,6 +264,11 @@ function ReportForm({
               expenseTypeId: l.expenseTypeId,
               justificationKind: l.supplierInvoiceId == null ? l.justificationKind : Justification.CompanyInvoice,
               documentNo: l.documentNo ?? '',
+              documentDate: l.documentDate == null ? '' : isoToRo(l.documentDate),
+              supplierFiscalCode: l.supplierFiscalCode ?? '',
+              costCenterId: l.costCenterId ?? null,
+              projectId: l.projectId ?? null,
+              note: l.note ?? '',
               supplierInvoiceId: l.supplierInvoiceId ?? null,
               supplierInvoiceLabel: [l.supplierInvoiceNo ?? l.documentNo, l.supplierName].filter(Boolean).join(' · '),
               amount: l.isPerDiem ? '' : l.amount.replace('.', ','),
@@ -271,6 +296,24 @@ function ReportForm({
     [page.openAdvances, employeeId, report],
   );
   const types = useMemo<Option[]>(() => page.lookups.expenseTypes.map((e) => ({ value: String(e.id), text: e.name })), [page.lookups.expenseTypes]);
+  const costCenters = useMemo(
+    () =>
+      dimensionOptions(
+        page.lookups.dimensions,
+        'COST_CENTER',
+        report?.lines.map((l) => ({ id: l.costCenterId, name: l.costCenterName })),
+      ),
+    [page.lookups.dimensions, report],
+  );
+  const projects = useMemo(
+    () =>
+      dimensionOptions(
+        page.lookups.dimensions,
+        'PROJECT',
+        report?.lines.map((l) => ({ id: l.projectId, name: l.projectName })),
+      ),
+    [page.lookups.dimensions, report],
+  );
   const kinds = useMemo<Option[]>(
     () => [Justification.CompanyInvoice, Justification.Receipt, Justification.Other].map((k) => ({ value: String(k), text: t(justificationLabel(k)) })),
     [],
@@ -388,86 +431,132 @@ function ReportForm({
               const saved = report?.lines[index];
               const isInvoice = !perDiem && watched[index]?.justificationKind === Justification.CompanyInvoice;
               const invoiceId = isInvoice ? (watched[index]?.supplierInvoiceId ?? null) : null;
+              // Cu factura aleasă, furnizorul, data și cheltuiala (cu centrul de cost și proiectul ei) sunt ale facturii din Achiziții.
+              const ownExpense = invoiceId === null;
+              const vatWithoutSupplier =
+                ownExpense &&
+                !perDiem &&
+                /[1-9]/.test(watched[index]?.vatAmount ?? '') &&
+                (watched[index]?.supplierFiscalCode.trim() === '' || watched[index]?.documentDate.trim() === '');
               return (
-                <tr key={line.id}>
-                  <td>
-                    <SelectField
-                      control={form.control}
-                      name={`lines.${index}.expenseTypeId`}
-                      label={t('report.col.type')}
-                      options={types}
-                      numeric
-                      className="compact"
-                    />
-                  </td>
-                  <td>
-                    {perDiem ? (
-                      t('report.justification.perDiem')
-                    ) : (
+                <Fragment key={line.id}>
+                  <tr className="line-main">
+                    <td>
                       <SelectField
                         control={form.control}
-                        name={`lines.${index}.justificationKind`}
-                        label={t('report.col.justification')}
-                        options={kinds}
+                        name={`lines.${index}.expenseTypeId`}
+                        label={t('report.col.type')}
+                        options={types}
                         numeric
                         className="compact"
                       />
-                    )}
-                  </td>
-                  <td>
-                    {isInvoice && (
-                      <ReportInvoiceCell
-                        selected={invoiceId === null ? undefined : { id: invoiceId, label: watched[index]?.supplierInvoiceLabel ?? '' }}
-                        notPosted={invoiceId !== null && report?.lines.some((l) => l.supplierInvoiceId === invoiceId && l.supplierInvoiceNo == null) === true}
-                        editable={draft && canCreate && user.modules.includes('Purchasing')}
-                        onPick={(invoice) => {
-                          const set = (field: 'documentNo' | 'supplierInvoiceLabel' | 'amount' | 'vatAmount', value: string) =>
-                            form.setValue(`lines.${index}.${field}`, value, { shouldDirty: true, shouldValidate: true });
-                          form.setValue(`lines.${index}.supplierInvoiceId`, invoice?.id ?? null, { shouldDirty: true });
-                          set('supplierInvoiceLabel', invoice === undefined ? '' : `${invoice.documentNo} · ${invoice.supplierName}`);
-                          set('vatAmount', '');
-                          if (invoice === undefined) return;
-                          set('documentNo', invoice.documentNo);
-                          // Decontul e în lei: restul unei facturi în valută nu se propune, iar suma facturii dinainte nu rămâne pe cea nouă.
-                          set('amount', invoice.currencyCode === 'RON' ? invoice.openAmount.replace('.', ',') : '');
-                        }}
-                      />
-                    )}
-                    {invoiceId === null && (
-                      <TextField control={form.control} name={`lines.${index}.documentNo`} label={t('report.col.documentNo')} className="compact" />
-                    )}
-                  </td>
-                  <td>
-                    {perDiem ? (
-                      <TextField control={form.control} name={`lines.${index}.days`} label={t('report.col.days')} className="compact num" />
-                    ) : (
-                      <TextField control={form.control} name={`lines.${index}.amount`} label={t('report.col.amountOrDays')} className="compact num" />
-                    )}
-                    {perDiem && saved?.isPerDiem === true && (
-                      <div className="muted small">
-                        {t('report.perDiemSplit', {
-                          amount: formatAmount(saved.amount),
-                          nonTaxable: formatAmount(saved.nonTaxableAmount),
-                          taxable: formatAmount(saved.taxableAmount),
-                        })}
+                    </td>
+                    <td>
+                      {perDiem ? (
+                        t('report.justification.perDiem')
+                      ) : (
+                        <SelectField
+                          control={form.control}
+                          name={`lines.${index}.justificationKind`}
+                          label={t('report.col.justification')}
+                          options={kinds}
+                          numeric
+                          className="compact"
+                        />
+                      )}
+                    </td>
+                    <td>
+                      {isInvoice && (
+                        <ReportInvoiceCell
+                          selected={invoiceId === null ? undefined : { id: invoiceId, label: watched[index]?.supplierInvoiceLabel ?? '' }}
+                          notPosted={invoiceId !== null && report?.lines.some((l) => l.supplierInvoiceId === invoiceId && l.supplierInvoiceNo == null) === true}
+                          editable={draft && canCreate && user.modules.includes('Purchasing')}
+                          onPick={(invoice) => {
+                            const set = (
+                              field: 'documentNo' | 'documentDate' | 'supplierFiscalCode' | 'supplierInvoiceLabel' | 'amount' | 'vatAmount',
+                              value: string,
+                            ) => form.setValue(`lines.${index}.${field}`, value, { shouldDirty: true, shouldValidate: true });
+                            form.setValue(`lines.${index}.supplierInvoiceId`, invoice?.id ?? null, { shouldDirty: true });
+                            set('supplierInvoiceLabel', invoice === undefined ? '' : `${invoice.documentNo} · ${invoice.supplierName}`);
+                            set('vatAmount', '');
+                            if (invoice === undefined) return;
+                            set('documentNo', invoice.documentNo);
+                            set('documentDate', isoToRo(invoice.documentDate));
+                            set('supplierFiscalCode', '');
+                            // Decontul e în lei: restul unei facturi în valută nu se propune, iar suma facturii dinainte nu rămâne pe cea nouă.
+                            set('amount', invoice.currencyCode === 'RON' ? invoice.openAmount.replace('.', ',') : '');
+                          }}
+                        />
+                      )}
+                      {invoiceId === null && (
+                        <TextField control={form.control} name={`lines.${index}.documentNo`} label={t('report.col.documentNo')} className="compact" />
+                      )}
+                    </td>
+                    <td>
+                      {perDiem ? (
+                        <TextField control={form.control} name={`lines.${index}.days`} label={t('report.col.days')} className="compact num" />
+                      ) : (
+                        <TextField control={form.control} name={`lines.${index}.amount`} label={t('report.col.amountOrDays')} className="compact num" />
+                      )}
+                      {perDiem && saved?.isPerDiem === true && (
+                        <div className="muted small">
+                          {t('report.perDiemSplit', {
+                            amount: formatAmount(saved.amount),
+                            nonTaxable: formatAmount(saved.nonTaxableAmount),
+                            taxable: formatAmount(saved.taxableAmount),
+                          })}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {perDiem || invoiceId !== null ? (
+                        t('common.none')
+                      ) : (
+                        <TextField control={form.control} name={`lines.${index}.vatAmount`} label={t('report.col.vat')} className="compact num" />
+                      )}
+                    </td>
+                    <td>
+                      {draft && lines.length > 1 && (
+                        <button type="button" className="btn ghost small" onClick={() => remove(index)}>
+                          {t('treasury.cashiers.remove')}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                  <tr className="line-details">
+                    <td colSpan={6}>
+                      <div className="line-details-grid">
+                        {ownExpense && (
+                          <>
+                            <DateField control={form.control} name={`lines.${index}.documentDate`} label={t('report.col.documentDate')} />
+                            {/* Diurna nu are furnizor; un cod greșit, rămas de la tipul dinainte, se vede ca să poată fi corectat. */}
+                            {(!perDiem || form.formState.errors.lines?.[index]?.supplierFiscalCode !== undefined) && (
+                              <TextField control={form.control} name={`lines.${index}.supplierFiscalCode`} label={t('report.col.supplierFiscalCode')} upper />
+                            )}
+                            <SelectField
+                              control={form.control}
+                              name={`lines.${index}.costCenterId`}
+                              label={t('cash.line.costCenter')}
+                              options={costCenters}
+                              allowEmpty={t('common.none')}
+                              numeric
+                            />
+                            <SelectField
+                              control={form.control}
+                              name={`lines.${index}.projectId`}
+                              label={t('cash.line.project')}
+                              options={projects}
+                              allowEmpty={t('common.none')}
+                              numeric
+                            />
+                          </>
+                        )}
+                        <TextField control={form.control} name={`lines.${index}.note`} label={t('report.col.note')} className="line-note" />
                       </div>
-                    )}
-                  </td>
-                  <td>
-                    {perDiem || invoiceId !== null ? (
-                      t('common.none')
-                    ) : (
-                      <TextField control={form.control} name={`lines.${index}.vatAmount`} label={t('report.col.vat')} className="compact num" />
-                    )}
-                  </td>
-                  <td>
-                    {draft && lines.length > 1 && (
-                      <button type="button" className="btn ghost small" onClick={() => remove(index)}>
-                        {t('treasury.cashiers.remove')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                      {vatWithoutSupplier && <div className="muted small">{t('report.vatNeedsSupplier')}</div>}
+                    </td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>

@@ -20080,6 +20080,7 @@ export interface components {
             employees: components["schemas"]["CashEmployeeOptionDto"][];
             cashAccounts: components["schemas"]["CashAccountOptionDto"][];
             expenseTypes: components["schemas"]["ExpenseTypeOptionDto"][];
+            dimensions: components["schemas"]["CashDimensionOptionDto"][];
         };
         AdvancePurpose: number;
         AdvanceSettlementInput: {
@@ -28728,6 +28729,8 @@ export interface components {
             vatDeductionPercent: string;
             supplierInvoiceNo?: null | string;
             supplierName?: null | string;
+            costCenterName?: null | string;
+            projectName?: null | string;
         };
         ExpenseReportLineInput: {
             /** Format: int32 */

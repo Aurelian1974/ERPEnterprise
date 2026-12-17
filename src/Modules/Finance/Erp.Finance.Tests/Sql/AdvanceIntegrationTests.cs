@@ -241,6 +241,49 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
     }
 
     [Fact]
+    [Trait("Criteriu", "02.02-F1-3.7")]
+    public async Task The_line_details_come_back_with_the_names_of_the_dimensions_and_go_to_the_validated_event()
+    {
+        async Task<(int Id, string Text)> Dimension(string type, string name, int companyId)
+        {
+            var code = $"D{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+            return (await Query<int>("""
+                INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@companyId, @type, @code, @name, 1, 1);
+                SELECT CAST(SCOPE_IDENTITY() AS int);
+                """, new { companyId, type, code, name }), $"{code} · {name}");
+        }
+
+        var cash = await CashWithMoney();
+        var (center, project) = (await Dimension("COST_CENTER", "Sediu", Database.CompanyId), await Dimension("PROJECT", "Extindere", Database.CompanyId));
+        var foreign = await Dimension("COST_CENTER", "Alta firma", Database.OtherCompanyId);
+        // Listele ecranului: centrele de cost si proiectele active ale firmei curente.
+        var dimensions = (await Send(new GetExpenseReports(), Database.AccountantId)).Lookups.Dimensions;
+        Assert.Contains(dimensions, d => d.Id == center.Id && d.DimensionType == "COST_CENTER");
+        Assert.Contains(dimensions, d => d.Id == project.Id && d.DimensionType == "PROJECT");
+        Assert.DoesNotContain(dimensions, d => d.Id == foreign.Id);
+
+        var type = await Query<int>("SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE'");
+        var saved = await Send(new SaveExpenseReport(null, await NewEmployee("Mara"), null, Day, null,
+            [new ExpenseReportLineInput(type, JustificationKind.Receipt, "BF 7", Day.AddDays(-1), "RO123", null, "119", "19", center.Id, project.Id, null, "Cazare Cluj")],
+            null), Database.AccountantId);
+        // O dimensiune devenita inactiva lipseste din liste, dar linia ii pastreaza numele.
+        await Query<int>("UPDATE core.DimensionValue SET IsActive = 0 WHERE Id = @Id; SELECT @@ROWCOUNT", new { project.Id });
+        Assert.DoesNotContain((await Send(new GetExpenseReports(), Database.AccountantId)).Lookups.Dimensions, d => d.Id == project.Id);
+        var report = await Send(new GetExpenseReport(saved.Id));
+        var line = Assert.Single(report.Lines);
+        Assert.Equal((Day.AddDays(-1), "RO123", center.Id, project.Id, "Cazare Cluj"), (line.DocumentDate!.Value, line.SupplierFiscalCode, line.CostCenterId, line.ProjectId, line.Note));
+        Assert.Equal((center.Text, project.Text), (line.CostCenterName, line.ProjectName));
+
+        var submitted = await Send(new SubmitExpenseReport(saved.Id, report.RowVersion), Database.AccountantId);
+        var approved = await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.CashierId);
+        await Send(new ValidateExpenseReport(saved.Id, approved.RowVersion, cash));
+        var payload = await Query<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%DecontCheltuieliValidat' AND Payload LIKE @Pattern",
+            new { Pattern = $"%\"expenseReportId\":{saved.Id},%" });
+        Assert.Contains($"\"costCenterId\":{center.Id}", payload, StringComparison.Ordinal);
+        Assert.Contains($"\"projectId\":{project.Id}", payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.02-F3-3.2")]
     public async Task The_supplier_invoice_paid_by_the_employee_is_settled_by_an_employee_payment_when_the_expense_report_is_validated()
     {

@@ -18,9 +18,9 @@ public sealed record CashAdvanceItemDto(int Id, int EmployeeId, string EmployeeN
 /// <summary>Un tip de cheltuiala in vigoare (cu diurna pe zi si plafonul neimpozabil, la diurna).</summary>
 public sealed record ExpenseTypeOptionDto(int Id, string Code, string Name, bool IsPerDiem, string? DailyAmount, string? NonTaxableDailyLimit);
 
-/// <summary>Listele avansurilor si deconturilor: angajatii, casele, tipurile de cheltuieli.</summary>
+/// <summary>Listele avansurilor si deconturilor: angajatii, casele, tipurile de cheltuieli, centrele de cost si proiectele active.</summary>
 public sealed record AdvanceLookupsDto(IReadOnlyList<CashEmployeeOptionDto> Employees, IReadOnlyList<CashAccountOptionDto> CashAccounts,
-    IReadOnlyList<ExpenseTypeOptionDto> ExpenseTypes);
+    IReadOnlyList<ExpenseTypeOptionDto> ExpenseTypes, IReadOnlyList<CashDimensionOptionDto> Dimensions);
 
 public sealed record CashAdvancePageDto(IReadOnlyList<CashAdvanceItemDto> Advances, AdvanceLookupsDto Lookups);
 
@@ -32,11 +32,12 @@ public sealed record ExpenseReportItemDto(int Id, string? Number, DateOnly Docum
 
 public sealed record ExpenseReportPageDto(IReadOnlyList<ExpenseReportItemDto> Reports, IReadOnlyList<CashAdvanceItemDto> OpenAdvances, AdvanceLookupsDto Lookups);
 
-/// <summary>O linie a decontului (macheta f1-06).</summary>
+/// <summary>O linie a decontului (macheta f1-06). Numele centrului de cost si al proiectului vin cu linia: pot fi intre timp inactive, deci absente din liste.</summary>
 public sealed record ExpenseReportLineDto(long Id, short LineNumber, int ExpenseTypeId, string ExpenseTypeCode, string ExpenseTypeName, bool IsPerDiem,
     JustificationKind JustificationKind, string? DocumentNo, DateOnly? DocumentDate, string? SupplierFiscalCode, int? SupplierInvoiceId, string Amount,
     string VatAmount, int? CostCenterId, int? ProjectId, string? Days, string? DailyAmount, string? NonTaxableAmount, string? TaxableAmount, string? Note,
-    string VatDeductionPercent = "100.00", string? SupplierInvoiceNo = null, string? SupplierName = null);
+    string VatDeductionPercent = "100.00", string? SupplierInvoiceNo = null, string? SupplierName = null,
+    string? CostCenterName = null, string? ProjectName = null);
 
 /// <summary>O factura de furnizor validata, cu rest de plata, care se poate alege pe linia decontului (F1 3.7 regula 1).</summary>
 public sealed record ExpenseReportInvoiceDto(int Id, string DocumentNo, DateOnly DocumentDate, string SupplierName, string CurrencyCode, string OpenAmount);
@@ -150,7 +151,7 @@ internal static class AdvanceLookups
         var desk = await documents.GetDeskLookupsAsync(context.CompanyId, context.UserId, true, today, ct).ConfigureAwait(false);
         var types = await store.GetExpenseTypesAsync(today, ct).ConfigureAwait(false);
         return new AdvanceLookupsDto(desk.Employees, desk.Accounts, types.Select(t => new ExpenseTypeOptionDto(t.Id, t.Code, t.Name, t.IsPerDiem,
-            Money.Format(t.DailyAmount), Money.Format(t.NonTaxableDailyLimit))).ToList());
+            Money.Format(t.DailyAmount), Money.Format(t.NonTaxableDailyLimit))).ToList(), desk.Dimensions);
     }
 }
 
@@ -554,7 +555,7 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
             {
                 SupplierPartnerId = l.SupplierInvoiceId is { } invoice ? suppliers[invoice].PartnerId : null,
                 SupplierFiscalCode = l.SupplierFiscalCode, DocumentNo = l.DocumentNo, DocumentDate = l.DocumentDate,
-                VatDeductionPercent = Money.ParseOptional(l.VatDeductionPercent) ?? 100m,
+                VatDeductionPercent = Money.ParseOptional(l.VatDeductionPercent) ?? 100m, CostCenterId = l.CostCenterId, ProjectId = l.ProjectId,
             }).ToList()) { CompanyId = context.CompanyId }, cancellationToken).ConfigureAwait(false);
 
         // Plata prin angajat (F3 tabelul surselor, tip 10): datoria fata de furnizor scade cu suma platita de angajat, pe factura liniei; restul ramane nealocat.

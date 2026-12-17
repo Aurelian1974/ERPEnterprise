@@ -51,7 +51,14 @@ const page: ExpenseReportPage = {
   lookups: {
     employees: [],
     cashAccounts: [],
-    expenseTypes: [{ id: 1, code: 'MATERIALE', name: 'Materiale', isPerDiem: false, dailyAmount: null, nonTaxableDailyLimit: null }],
+    expenseTypes: [
+      { id: 1, code: 'MATERIALE', name: 'Materiale', isPerDiem: false, dailyAmount: null, nonTaxableDailyLimit: null },
+      { id: 8, code: 'DIURNA-INT', name: 'Diurnă internă', isPerDiem: true, dailyAmount: '50.00', nonTaxableDailyLimit: '57.50' },
+    ],
+    dimensions: [
+      { id: 21, dimensionType: 'COST_CENTER', code: 'SED', name: 'Sediu' },
+      { id: 31, dimensionType: 'PROJECT', code: 'EXT', name: 'Extindere' },
+    ],
   },
 };
 const invoiceLine = (posted: boolean): ExpenseReportDetail['lines'][number] => ({
@@ -78,7 +85,23 @@ const invoiceLine = (posted: boolean): ExpenseReportDetail['lines'][number] => (
   vatDeductionPercent: '100.00',
   supplierInvoiceNo: posted ? 'FF 77' : null,
   supplierName: posted ? 'Agro Nord' : null,
+  costCenterName: null,
+  projectName: null,
 });
+/** Bon cu toate detaliile puse (de exemplu prin API); proiectul lui e între timp inactiv, deci lipsește din liste. */
+const receiptLine: ExpenseReportDetail['lines'][number] = {
+  ...invoiceLine(false),
+  justificationKind: Justification.Receipt,
+  documentNo: 'BF 7',
+  documentDate: '2026-11-12',
+  supplierFiscalCode: 'RO123',
+  supplierInvoiceId: null,
+  vatAmount: '34.71',
+  costCenterId: 21,
+  projectId: 32,
+  projectName: 'VEC · Proiect vechi',
+  note: 'Cazare Cluj',
+};
 const report = (status: number, lines: ExpenseReportDetail['lines'] = []): ExpenseReportDetail => ({
   id: 5,
   employeeId: 3,
@@ -182,11 +205,75 @@ describe('Deconturi de cheltuieli pentru cine nu le întocmește (F1 8)', () => 
     renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [invoiceLine(true)]);
     await userEvent.click(await screen.findByRole('button', { name: 'alege factura' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Sumă / zile' })).toHaveValue('350,50'));
+    // Furnizorul, data și centrul de cost sunt ale facturii; pe linie rămâne numai nota.
+    expect(screen.queryByRole('textbox', { name: 'Cod fiscal furnizor' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Notă' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put.mock.calls[0]?.[1]).toMatchObject({
-      body: { lines: [{ supplierInvoiceId: 88, documentNo: 'FF 88', amount: '350.50', vatAmount: null, justificationKind: Justification.CompanyInvoice }] },
+      body: {
+        lines: [
+          {
+            supplierInvoiceId: 88,
+            documentNo: 'FF 88',
+            documentDate: '2026-11-12',
+            amount: '350.50',
+            vatAmount: null,
+            justificationKind: Justification.CompanyInvoice,
+          },
+        ],
+      },
     });
+  });
+
+  it('salvarea păstrează detaliile liniei și trimite ce s-a schimbat', async () => {
+    renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [receiptLine]);
+    const note = await screen.findByRole('textbox', { name: 'Notă' });
+    expect(note).toHaveValue('Cazare Cluj');
+    expect(screen.getByRole('textbox', { name: 'Cod fiscal furnizor' })).toHaveValue('RO123');
+    expect(screen.getByDisplayValue('12.11.2026')).toBeInTheDocument();
+    // Lista Syncfusion ține textul ales în mai multe elemente.
+    expect(screen.getAllByDisplayValue('SED · Sediu')).not.toHaveLength(0);
+    expect(screen.getAllByDisplayValue('VEC · Proiect vechi')).not.toHaveLength(0);
+    expect(screen.queryByText(/Linia cu TVA intră în jurnalul de cumpărări/)).not.toBeInTheDocument();
+    await userEvent.type(note, ' 2 nopți');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]?.[1]).toMatchObject({
+      body: { lines: [{ documentDate: '2026-11-12', supplierFiscalCode: 'RO123', costCenterId: 21, projectId: 32, note: 'Cazare Cluj 2 nopți' }] },
+    });
+  });
+
+  it('factura salvată pleacă fără cod fiscal, cu dimensiunile ascunse neschimbate', async () => {
+    renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [
+      { ...invoiceLine(true), supplierFiscalCode: 'RO123', costCenterId: 21, projectId: 32 },
+    ]);
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Notă' }), 'Plătită cu cardul');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]?.[1]).toMatchObject({
+      body: { lines: [{ supplierInvoiceId: 77, supplierFiscalCode: null, costCenterId: 21, projectId: 32, note: 'Plătită cu cardul' }] },
+    });
+  });
+
+  it('codul fiscal prea lung rămas pe o diurnă se vede, cu eroarea lui', async () => {
+    renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [
+      { ...receiptLine, expenseTypeId: 8, isPerDiem: true, justificationKind: Justification.PerDiem, days: '3', supplierFiscalCode: 'RO1234567890123456789' },
+    ]);
+    const note = await screen.findByRole('textbox', { name: 'Notă' });
+    expect(screen.queryByRole('textbox', { name: 'Cod fiscal furnizor' })).not.toBeInTheDocument();
+    await userEvent.type(note, '.');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));
+    expect(await screen.findByText('Cel mult 20 de caractere.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Cod fiscal furnizor' })).toHaveAttribute('aria-invalid', 'true');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('linia cu TVA fără codul fiscal al furnizorului e semnalată', async () => {
+    renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [{ ...receiptLine, supplierFiscalCode: null }]);
+    expect(await screen.findByText(/Linia cu TVA intră în jurnalul de cumpărări/)).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Cod fiscal furnizor' }), 'ro77');
+    await waitFor(() => expect(screen.queryByText(/Linia cu TVA intră în jurnalul de cumpărări/)).not.toBeInTheDocument());
   });
 
   it('factura în valută nu propune suma și nu păstrează suma facturii dinainte', async () => {

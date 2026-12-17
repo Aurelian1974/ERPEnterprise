@@ -24,7 +24,8 @@ BEGIN
 
     SELECT l.Id, l.LineNumber, l.ExpenseTypeId, t.Code AS ExpenseTypeCode, t.Name AS ExpenseTypeName, t.IsPerDiem, l.JustificationKind, l.DocumentNo,
            l.DocumentDate, l.SupplierFiscalCode, l.SupplierInvoiceId, l.Amount, l.VatAmount, l.CostCenterId, l.ProjectId, l.Days, l.DailyAmount,
-           l.NonTaxableAmount, l.TaxableAmount, l.Note, t.VatDeductionPercent, o.DocumentNo AS SupplierInvoiceNo, p.Name AS SupplierName
+           l.NonTaxableAmount, l.TaxableAmount, l.Note, t.VatDeductionPercent, o.DocumentNo AS SupplierInvoiceNo, p.Name AS SupplierName,
+           cc.Code + N' · ' + cc.Name AS CostCenterName, pr.Code + N' · ' + pr.Name AS ProjectName
     FROM fin.ExpenseReportLine AS l
     JOIN fin.ExpenseReport AS r ON r.Id = l.ExpenseReportId
     JOIN fin.ExpenseType AS t ON t.Id = l.ExpenseTypeId
@@ -33,6 +34,8 @@ BEGIN
         AND o.SourceLineKey = N'' AND o.Role = 2 AND o.CompanyId = @CompanyId
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     LEFT JOIN core.Partner AS p ON p.Id = COALESCE(pe.EffectivePartnerId, o.PartnerId)
+    LEFT JOIN core.DimensionValue AS cc ON cc.Id = l.CostCenterId
+    LEFT JOIN core.DimensionValue AS pr ON pr.Id = l.ProjectId
     WHERE l.ExpenseReportId = @Id AND r.CompanyId = @CompanyId
     ORDER BY l.LineNumber;
 END;

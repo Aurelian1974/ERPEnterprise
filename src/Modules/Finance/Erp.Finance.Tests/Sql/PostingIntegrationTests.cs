@@ -257,6 +257,35 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Equal(employee, await Query<int>("SELECT EmployeeId FROM fin.JournalLine WHERE EntryId = @Id AND Side = 2", new { Id = posted.EntryId }));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-3.1")]
+    public async Task An_expense_report_posts_the_expense_on_the_cost_center_and_project_of_each_line()
+    {
+        async Task<int> Dimension(string type) => await Query<int>("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, @type, @code, N'Test', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, type, code = Unique("D-") });
+        var employee = await Query<int>("""
+            INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, IsActive, CreatedBy) VALUES (@CompanyId, @No, N'Ion', N'Test', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Database.CompanyId, No = Unique("ANG-") });
+        var (first, second, project) = (await Dimension("COST_CENTER"), await Dimension("COST_CENTER"), await Dimension("PROJECT"));
+
+        // Acelasi tip de cheltuiala pe doua centre: doua randuri de cheltuiala; TVA-ul si 542 raman fara dimensiuni.
+        var posted = await Post(PostingAdapters.ExpenseReport(new DecontCheltuieliValidat((int)Interlocked.Increment(ref sequence), employee, null, 219m, 0m, 0m,
+        [
+            new DecontLinie("CAZARE", 119m, 19m, null) { CostCenterId = first, ProjectId = project },
+            new DecontLinie("CAZARE", 100m, 0m, null) { CostCenterId = second },
+        ]) { CompanyId = Database.CompanyId }, Day));
+
+        Assert.True(posted.Posted, posted.Details);
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        var lines = (await connection.QueryAsync<(byte, decimal, int?, int?)>(
+            "SELECT Side, AmountRon, CostCenterId, ProjectId FROM fin.JournalLine WHERE EntryId = @Id ORDER BY Side, AmountRon, CostCenterId", new { Id = posted.EntryId }))
+            .ToList();
+        Assert.Equal([(1, 19m, null, null), (1, 100m, first, project), (1, 100m, second, null), (2, 219m, null, null)], lines);
+    }
+
     private EfectComercialModificat Paper(int id, byte direction, byte status, decimal amount, int partner) =>
         new(id, direction, 1, status, amount, partner, new DateOnly(2026, 11, 13)) { CompanyId = Database.CompanyId, AmountRon = amount };
 
