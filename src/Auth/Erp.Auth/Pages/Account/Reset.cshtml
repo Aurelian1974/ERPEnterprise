@@ -1,0 +1,72 @@
+@page "/account/reset"
+@model ResetModel
+@{
+    ViewData["Title"] = T["Password.PageTitle"];
+}
+@if (Model.Opening)
+{
+    <form id="open" method="post" asp-page="/Account/Reset" asp-page-handler="Open">
+        <input type="hidden" name="s">
+        <input type="hidden" name="t">
+    </form>
+    <noscript><div class="alert error" role="alert">@T["Reset.NoScript"]</div></noscript>
+}
+@if (Model.AccountUserName is null)
+{
+    <div id="invalid" hidden="@Model.Opening">
+    <h1>@T["Reset.InvalidTitle"]</h1>
+    <div class="alert error" role="alert">@T["Reset.Invalid"]</div>
+    <a class="btn primary" href="/account/forgot">@T["Reset.Again"]</a>
+    <a class="btn secondary" href="/account/login">@T["Common.BackToLogin"]</a>
+    </div>
+}
+else
+{
+    <h1>@T["Password.Title"]</h1>
+    <p class="sub">@T["Reset.Subtitle", Model.AccountUserName]</p>
+
+    @if (Model.Errors.Count > 0)
+    {
+        <div class="alert error" role="alert"><ul>@foreach (var error in Model.Errors) { <li>@error</li> }</ul></div>
+    }
+
+    <form method="post" asp-page="/Account/Reset" novalidate data-single-submit data-user="@Model.AccountUserName">
+        <input type="hidden" name="s" value="@Model.Subject">
+        <input type="hidden" name="t" value="@Model.Token">
+        <partial name="_NewPassword" model="null" />
+        <button type="submit" class="btn primary" data-busy="@T["Password.Submitting"]">@T["Password.Submit"]</button>
+    </form>
+    <p class="help">@T["Reset.Help"]</p>
+}
+
+@section Scripts {
+    @if (Model.Opening)
+    {
+        <script>
+            (function () {
+                // Tokenul e dupa #, deci nu a ajuns la server: se scoate din adresa si din istoric, apoi se trimite prin POST.
+                var link = new URLSearchParams(location.hash.slice(1));
+                if (!link.get('s') || !link.get('t')) {
+                    history.replaceState(null, '', location.pathname);
+                    document.getElementById('invalid').hidden = false;
+                    return;
+                }
+                // Deschisa de pe alt site (webmail), pagina vine fara cookie-ul sesiunii (SameSite=Strict), iar tokenul antiforgery nu s-ar
+                // potrivi cu POST-ul, care il trimite. Se reincarca o data, de pe acelasi site.
+                if (location.search !== '?open=1') {
+                    location.replace(location.pathname + '?open=1' + location.hash);
+                    return;
+                }
+                history.replaceState(null, '', location.pathname);
+                var form = document.getElementById('open');
+                form.elements.s.value = link.get('s');
+                form.elements.t.value = link.get('t');
+                form.submit();
+            })();
+        </script>
+    }
+    @if (Model.AccountUserName is not null)
+    {
+        <partial name="_NewPasswordScript" model="null" />
+    }
+}

@@ -41,7 +41,10 @@ public sealed class PayloadSigner(IDataProtectionProvider provider) : IPayloadSi
 /// <summary>Mesajul in core.EmailMessage si evenimentul EmailCerut in outbox, in aceeasi tranzactie (02.01, 4.7).</summary>
 public sealed class EmailOutbox(IDbSession session, IOutbox outbox, ICurrentContext context) : IEmailOutbox
 {
-    public async Task<int> EnqueueAsync(EmailRequest email, CancellationToken ct)
+    public Task<int> EnqueueAsync(EmailRequest email, CancellationToken ct) => WriteAsync(session, outbox, context, email, null, ct);
+
+    /// <summary>Cu <paramref name="expiresAtUtc"/> mesajul e confidential: textul din <paramref name="email"/> e deja criptat.</summary>
+    internal static async Task<int> WriteAsync(IDbSession session, IOutbox outbox, ICurrentContext context, EmailRequest email, DateTime? expiresAtUtc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(email);
         if (!SmtpSettings.IsEmail(email.To) || (email.Cc is not null && !SmtpSettings.IsEmail(email.Cc)))
@@ -53,10 +56,27 @@ public sealed class EmailOutbox(IDbSession session, IOutbox outbox, ICurrentCont
         {
             CompanyId = context.CompanyId == 0 ? (int?)null : context.CompanyId, ToAddress = email.To.Trim(), CcAddress = email.Cc?.Trim(),
             Subject = email.Subject.Length <= 300 ? email.Subject : email.Subject[..300], email.Body, email.IsHtml, email.EntityType, email.EntityId,
-            AttachmentIds = System.Text.Json.JsonSerializer.Serialize(email.AttachmentIds), context.UserId,
+            AttachmentIds = System.Text.Json.JsonSerializer.Serialize(email.AttachmentIds), BodyProtected = expiresAtUtc is not null, ExpiresAt = expiresAtUtc,
+            context.UserId,
         }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
         await outbox.EnqueueAsync(new EmailCerut(id), ct).ConfigureAwait(false);
         return id;
+    }
+}
+
+/// <summary>Emailurile confidentiale (R14): textul criptat cu inelul de chei al instalarii, decriptat numai la trimitere.</summary>
+public sealed class ConfidentialEmailOutbox(IDbSession session, IOutbox outbox, ICurrentContext context, IPayloadSigner signer, ISettingsStore settings)
+    : IConfidentialEmailOutbox
+{
+    internal const string Purpose = "EmailBody.v1";
+
+    public async Task<bool> IsConfiguredAsync(CancellationToken ct) =>
+        SmtpSettings.Deserialize((await settings.GetInstallationAsync(SmtpSettings.OptionsKey, ct).ConfigureAwait(false)).Value) is not null;
+
+    public Task<int> EnqueueAsync(EmailRequest email, DateTime expiresAtUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        return EmailOutbox.WriteAsync(session, outbox, context, email with { Body = signer.Protect(Purpose, email.Body) }, expiresAtUtc, ct);
     }
 }
 
@@ -119,10 +139,10 @@ public sealed class MailKitTransport : IEmailTransport
 
 /// <summary>
 /// Consumatorul EmailCerut din Worker (02.01, 4.7): trimite mesajul cu setarile SMTP ale instalarii si atasamentele lui; un mesaj deja trimis
-/// nu se retrimite. O eroare se noteaza pe mesaj si se arunca, ca outbox-ul sa reincerce (1 min, 5 min, 30 min, 2 h).
+/// nu se retrimite, iar unul confidential expirat nu mai pleaca (textul lui se sterge). O eroare se noteaza pe mesaj si se arunca, ca outbox-ul sa reincerce (1 min, 5 min, 30 min, 2 h).
 /// </summary>
 public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecretProtector protector, IAttachmentStore attachments, IEmailTransport transport,
-    Messaging.OutboxConnection outboxConnection) : IIntegrationEventHandler<EmailCerut>
+    IPayloadSigner signer, Messaging.OutboxConnection outboxConnection) : IIntegrationEventHandler<EmailCerut>
 {
     public async Task HandleAsync(EmailCerut evt, CancellationToken ct)
     {
@@ -136,8 +156,17 @@ public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecr
             return;
         }
 
+        if (message.IsExpired)
+        {
+            await SetResultAsync(message.Id, false, "Mesajul a expirat înainte de a fi trimis.", ct, expired: true).ConfigureAwait(false);
+            return;
+        }
+
         try
         {
+            var text = message.BodyProtected
+                ? signer.Unprotect(ConfidentialEmailOutbox.Purpose, message.Body) ?? throw new InvalidOperationException("Textul criptat al mesajului nu poate fi citit.")
+                : message.Body;
             var connection = await SmtpSettings.ReadAsync(settings, protector, ct).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("Serverul SMTP nu este configurat (Configurare › Setări › Email).");
             var files = new List<(string, string, byte[])>();
@@ -150,7 +179,7 @@ public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecr
                 files.Add((info.FileName, info.ContentType, copy.ToArray()));
             }
 
-            await transport.SendAsync(connection, new OutgoingEmail(message.ToAddress, message.CcAddress, message.Subject, message.Body, message.IsHtml, files), ct)
+            await transport.SendAsync(connection, new OutgoingEmail(message.ToAddress, message.CcAddress, message.Subject, text, message.IsHtml, files), ct)
                 .ConfigureAwait(false);
             await SetResultAsync(message.Id, true, null, ct).ConfigureAwait(false);
         }
@@ -165,9 +194,10 @@ public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecr
         }
     }
 
-    private Task SetResultAsync(int id, bool sent, string? error, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_EmailMessage_SetResult", new { Id = id, Sent = sent, Error = error }, session.Transaction,
+    private Task SetResultAsync(int id, bool sent, string? error, CancellationToken ct, bool expired = false) =>
+        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_EmailMessage_SetResult", new { Id = id, Sent = sent, Error = error, Expired = expired }, session.Transaction,
             commandType: CommandType.StoredProcedure, cancellationToken: ct));
 
-    private sealed record MessageRow(int Id, int? CompanyId, string ToAddress, string? CcAddress, string Subject, string Body, bool IsHtml, byte Status);
+    private sealed record MessageRow(int Id, int? CompanyId, string ToAddress, string? CcAddress, string Subject, string Body, bool IsHtml, byte Status,
+        bool BodyProtected, bool IsExpired);
 }

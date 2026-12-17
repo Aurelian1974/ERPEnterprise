@@ -33,6 +33,27 @@ public sealed class AccountRulesTests
         Assert.Equal(expected, AccountFlow.NextStep(user, returnUrl, Url));
     }
 
+    [Theory]
+    [Trait("Criteriu", "02.01-11.2")]
+    [InlineData("https://erp.exemplu.ro", "https://erp.exemplu.ro/account/reset")]
+    [InlineData("https://erp.exemplu.ro:8443/", "https://erp.exemplu.ro:8443/account/reset")]
+    [InlineData("http://erp.exemplu.ro", null)]
+    [InlineData("erp.exemplu.ro", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Recovery_link_uses_only_the_https_address_of_the_installation(string? origin, string? expected) =>
+        Assert.Equal(expected, new AuthOptions { PublicOrigin = origin }.ResetPageUrl());
+
+    [Theory]
+    [InlineData(4, 5, false)]
+    [InlineData(0, 5, false)]
+    [InlineData(1441, 5, false)]
+    [InlineData(30, 0, false)]
+    [InlineData(5, 5, true)]
+    [InlineData(1440, 5, true)]
+    public void Auth_options_with_a_zero_or_excessive_value_are_refused_at_startup(int resetMinutes, int maxFailed, bool valid) =>
+        Assert.Equal(valid, new AuthOptions { PasswordResetMinutes = resetMinutes, MaxFailedAttempts = maxFailed }.IsValid());
+
     [Fact]
     public void Lockout_message_counts_the_minutes_left_not_the_configured_duration()
     {

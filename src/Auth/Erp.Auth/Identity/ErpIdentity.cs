@@ -43,6 +43,22 @@ public sealed class AuthOptions
 
     /// <summary>DataRoot\&lt;Instanta&gt;\install\initial-admin.txt (08, 8.8), calculat din Erp:DataRoot si Erp:Instance.</summary>
     public string? InitialAdminFilePath { get; set; }
+
+    /// <summary>Valabilitatea linkului de recuperare a parolei (02.01, 11.2).</summary>
+    public int PasswordResetMinutes { get; set; } = 30;
+
+    /// <summary>Adresa publica a aplicatiei, scrisa de installer (Erp:PublicOrigin): singura sursa a linkurilor din e-mailuri.</summary>
+    public string? PublicOrigin { get; set; }
+
+    /// <summary>Verificarea de la pornire (NET-17): o durata sau o limita zero ar opri autentificarea si orice schimbare de parola.</summary>
+    public bool IsValid() =>
+        IdleTimeoutMinutes > 0 && AbsoluteTimeoutHours > 0 && LockoutMinutes > 0 && MaxFailedAttempts > 0 && PasswordResetMinutes is >= 5 and <= 1440;
+
+    /// <summary>Adresa paginii cu parola noua; null daca adresa publica lipseste sau nu e HTTPS.</summary>
+    public string? ResetPageUrl() =>
+        Uri.TryCreate(PublicOrigin, UriKind.Absolute, out var origin) && origin.Scheme == Uri.UriSchemeHttps
+            ? new Uri(origin, "/account/reset").AbsoluteUri
+            : null;
 }
 
 /// <summary>Claim-urile utilizatorului: cele standard Identity plus numele afisat si pasii obligatorii.</summary>

@@ -19,6 +19,7 @@ import {
   whenLongText,
   whenText,
   type Interval,
+  loginOutcome,
 } from './auditModel';
 
 function problem(error: unknown): string {
@@ -333,7 +334,7 @@ function LoginTable({
               {e.userId == null && <span className="muted small"> · {t('audit.login.unknownUser')}</span>}
             </td>
             <td>
-              <span className={e.success ? 'pill ok' : 'pill bad'}>{e.success ? t('audit.login.success') : t('audit.login.failure')}</span>
+              <span className={loginOutcome(e).pill}>{t(loginOutcome(e).label)}</span>
             </td>
             <td className="muted">{loginReason(e.failureReason)}</td>
             <td className="mono">{e.ipAddress ?? '—'}</td>
@@ -360,7 +361,7 @@ function LoginDetail({ event }: { readonly event: LoginEvent | undefined }) {
           <dt>{t('audit.detail.when')}</dt>
           <dd>{whenLongText(event.occurredAt)}</dd>
           <dt>{t('audit.col.result')}</dt>
-          <dd>{event.success ? t('audit.login.success') : `${t('audit.login.failure')} · ${loginReason(event.failureReason)}`}</dd>
+          <dd>{event.success ? t('audit.login.success') : `${t(loginOutcome(event).label)} · ${loginReason(event.failureReason)}`}</dd>
           <dt>{t('audit.col.ip')}</dt>
           <dd className="mono">{event.ipAddress ?? '—'}</dd>
           <dt>{t('audit.login.browser')}</dt>

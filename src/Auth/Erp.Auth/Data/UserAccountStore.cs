@@ -31,7 +31,8 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
                ua.TwoFactorEnabled, ua.TwoFactorRequired, ua.AuthenticatorKeyEncrypted, ua.LockoutEnabled, ua.LockoutEndAt,
                ua.AccessFailedCount,
                CAST(CASE WHEN ua.IsActive = 1 AND s.CanSignIn = 1 THEN 1 ELSE 0 END AS bit) AS CanSignIn,
-               s.UserId AS CoreUserId, COALESCE(s.DisplayName, ua.UserName) AS DisplayName, COALESCE(s.IsSystem, CAST(0 AS bit)) AS IsSystem
+               s.UserId AS CoreUserId, COALESCE(s.DisplayName, ua.UserName) AS DisplayName, COALESCE(s.IsSystem, CAST(0 AS bit)) AS IsSystem,
+               COALESCE(s.IsInstallationAdmin, CAST(0 AS bit)) AS IsInstallationAdmin
         FROM ids.UserAccount AS ua
         LEFT JOIN core.v_UserLoginStatus AS s ON s.SubjectId = ua.SubjectId
         """;

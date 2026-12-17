@@ -27,15 +27,22 @@ public static class AuthRegistration
     public static IServiceCollection AddErpAuth(this IServiceCollection services, IConfiguration configuration)
     {
         var options = configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
-        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.Section));
+        services.AddOptions<AuthOptions>().Bind(configuration.GetSection(AuthOptions.Section))
+            .Validate(auth => auth.IsValid(), "Secțiunea Auth: duratele și limitele trebuie să fie pozitive, iar PasswordResetMinutes între 5 și 1440.")
+            .ValidateOnStart();
         services.PostConfigure<AuthOptions>(auth =>
         {
+            auth.PublicOrigin ??= configuration["Erp:PublicOrigin"];
             if (auth.InitialAdminFilePath is null && configuration["Erp:DataRoot"] is { Length: > 0 } dataRoot && configuration["Erp:Instance"] is { Length: > 0 } instance)
             {
                 auth.InitialAdminFilePath = Path.Combine(dataRoot, instance, "install", "initial-admin.txt");
             }
         });
         services.AddScoped<Web.AccountFlow>();
+        services.AddScoped<PasswordResetRequestStore>();
+        services.AddScoped<Web.PasswordRecovery>();
+        // Tokenul din linkul de recuperare; schimbarea obligatorie a parolei il foloseste imediat, in aceeasi cerere.
+        services.Configure<DataProtectionTokenProviderOptions>(token => token.TokenLifespan = TimeSpan.FromMinutes(options.PasswordResetMinutes));
         // Sigla clientului se caută o singură dată pe disc, la pornire (02.01, 11).
         services.TryAddSingleton<ClientBranding>();
         services.AddLocalization();

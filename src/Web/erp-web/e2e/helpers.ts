@@ -61,6 +61,15 @@ export const anafSimulator = process.env.ERP_E2E_ANAF_SIMULATOR === '1';
 /** Mailpit-ul mediului e2e din Docker (build/test-e2e.ps1); fara el (baza de dezvoltare), verificarea emailurilor se sare. */
 export const mailpitUrl = process.env.ERP_E2E_MAILPIT_URL;
 
+/** Textul celui mai nou email prins pentru adresa data; undefined cat timp nu a sosit niciunul. */
+export async function lastEmailText(to: string): Promise<string | undefined> {
+  const search = await fetch(`${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+  const id = ((await search.json()) as { messages: { ID: string }[] }).messages[0]?.ID;
+  if (id === undefined) return undefined;
+  const message = await fetch(`${mailpitUrl}/api/v1/message/${id}`);
+  return ((await message.json()) as { Text: string }).Text;
+}
+
 export interface CaughtEmail {
   readonly subject: string;
   readonly to: readonly string[];

@@ -17,11 +17,13 @@ public static class CoreInfrastructureRegistration
         services.AddScoped(_ => new DbSession(connectionString));
         services.AddScoped<IDbSession>(sp => sp.GetRequiredService<DbSession>());
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<DbSession>());
+        services.AddScoped<IDbTransactionRunner, DbTransactionRunner>();
         services.AddScoped<IIdempotencyStore, IdempotencyStore>();
         services.AddScoped<IOutbox, OutboxWriter>();
         services.AddScoped<IAuditWriter, AuditWriter>();
         services.AddScoped<IAttachmentStore, Data.AttachmentStore>();
         services.AddScoped<IEmailOutbox, Data.EmailOutbox>();
+        services.AddScoped<IConfidentialEmailOutbox, Data.ConfidentialEmailOutbox>();
         services.AddScoped<Application.Notifications.INotificationStore, Notifications.NotificationStore>();
         services.AddScoped<INotificationService, Notifications.NotificationService>();
         services.AddScoped<Application.Reports.IReportViewStore, Reports.ReportViewStore>();

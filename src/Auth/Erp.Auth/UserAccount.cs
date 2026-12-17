@@ -50,4 +50,7 @@ public sealed class UserAccount
     public string DisplayName { get; set; } = string.Empty;
 
     public bool IsSystem { get; set; }
+
+    /// <summary>Rolul de sistem ADMIN pe toata instalarea: parola nu se recupereaza prin e-mail (02.01, 11.2).</summary>
+    public bool IsInstallationAdmin { get; set; }
 }

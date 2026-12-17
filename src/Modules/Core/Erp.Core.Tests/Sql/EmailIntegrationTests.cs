@@ -183,4 +183,56 @@ public sealed class EmailIntegrationTests(EmailDatabase database) : IClassFixtur
             "SELECT Status, Attempts, LastError FROM core.EmailMessage WHERE Id = @Id", new { Id = failingId }));
         transport.Failing = null;
     }
+
+    /// <summary>Emailul confidential (R14): criptat in baza cat asteapta, inclusiv dupa o eroare SMTP, trimis decriptat, apoi sters; expirat, nu mai pleaca.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-4.7")]
+    public async Task Confidential_email_is_stored_encrypted_and_its_text_is_erased_after_sending_or_expiry()
+    {
+        await Query<int>("""
+            DELETE FROM core.Setting WHERE [Key] IN ('Smtp.Settings', 'Smtp.Password');
+            INSERT INTO core.Setting (Scope, ScopeId, [Key], Value, CreatedBy) VALUES ('Installation', NULL, 'Smtp.Settings', @Value, 1);
+            SELECT 1;
+            """, new { Value = SmtpSettings.Serialize(new SmtpOptions("mail.exemplu.ro", 587, SmtpSecurity.StartTls, null, "erp@exemplu.ro", null, null)) });
+        const string secret = "https://erp.exemplu.ro/secret";
+        const string row = "SELECT Status, Body, BodyProtected FROM core.EmailMessage WHERE Id = @Id";
+
+        async Task<int> EnqueueAsync(DateTime expiresAt)
+        {
+            await using var provider = Services();
+            await using var scope = provider.CreateAsyncScope();
+            var unit = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            await unit.BeginAsync(Ct);
+            var id = await scope.ServiceProvider.GetRequiredService<IConfidentialEmailOutbox>()
+                .EnqueueAsync(new EmailRequest("secret@partener.ro", null, "Subiect", secret, false, []), expiresAt, Ct);
+            await unit.CommitAsync(Ct);
+            return id;
+        }
+
+        async Task DeliverAsync(int id)
+        {
+            await using var provider = Services();
+            await using var scope = provider.CreateAsyncScope();
+            await ActivatorUtilities.CreateInstance<SendEmail>(scope.ServiceProvider, new OutboxConnection(database.ConnectionString)).HandleAsync(new EmailCerut(id), Ct);
+        }
+
+        var sentId = await EnqueueAsync(DateTime.UtcNow.AddMinutes(30));
+        transport.Failing = "4.4.2 Timeout";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DeliverAsync(sentId));
+        transport.Failing = null;
+        var waiting = await Query<(byte Status, string Body, bool Protected)>(row, new { Id = sentId });
+        Assert.Equal(((byte)1, true), (waiting.Status, waiting.Protected));
+        Assert.NotEmpty(waiting.Body);
+        Assert.DoesNotContain("exemplu.ro", waiting.Body, StringComparison.Ordinal);
+
+        await DeliverAsync(sentId);
+        await DeliverAsync(sentId);
+        Assert.Equal(secret, Assert.Single(transport.Sent).Email.Body);
+        Assert.Equal(((byte)2, "", true), await Query<(byte, string, bool)>(row, new { Id = sentId }));
+
+        var expiredId = await EnqueueAsync(DateTime.UtcNow.AddMinutes(-1));
+        await DeliverAsync(expiredId);
+        Assert.Single(transport.Sent);
+        Assert.Equal(((byte)3, "", true), await Query<(byte, string, bool)>(row, new { Id = expiredId }));
+    }
 }

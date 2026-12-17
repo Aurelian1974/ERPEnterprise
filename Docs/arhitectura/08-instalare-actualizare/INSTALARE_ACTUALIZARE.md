@@ -1225,6 +1225,7 @@ Logica stă în proiectele `net10.0` (testabile fără interfață și pe Linux)
 | `IUserStore<UserAccount>`, `IUserPasswordStore`, `IUserEmailStore`, `IUserSecurityStampStore`, `IUserLockoutStore`, `IUserTwoFactorStore`, `IUserAuthenticatorKeyStore`, `IUserTwoFactorRecoveryCodeStore`, `IUserLoginStore` | `ids.UserAccount`, `ids.UserRecoveryCode`, `ids.UserExternalLogin`, `ids.PasswordHistory` | Conturile, parolele, 2FA, legătura cu contul Windows |
 | `IUserSessionStore` (al nostru) | `ids.UserSession` | Sesiunile active (`SessionId`, `UserAccountId`, `CreatedAt`, `LastSeenAt`, `IpAddress`, `UserAgent`, `RevokedAt`), pentru lista „Sesiuni active” din Profilul meu și pentru închiderea lor de către administrator |
 | `IApiKeyStore` (al nostru) | `ids.ApiKey` | Cheile API: `UserId` (contul tehnic din `core.[User]`), `Name`, `KeyPrefix` (primele 8 caractere, pentru identificare), `KeyHash` (SHA-256 al secretului), `ExpiresAt`, `LastUsedAt`, `RevokedAt` |
+| `PasswordResetRequestStore` (al nostru) | `ids.PasswordResetRequest` | Cererile acceptate de recuperare a parolei (`UserAccountId`, `RequestedAt`), numai pentru limita de 3 pe oră pe cont; cele mai vechi de o zi se șterg la următoarea cerere |
 
 Nu se folosește `Microsoft.AspNetCore.Identity.EntityFrameworkCore` și nici `MapIdentityApi` (endpoint-uri cu tokenuri, nenecesare).
 
@@ -1235,6 +1236,8 @@ Nu se folosește `Microsoft.AspNetCore.Identity.EntityFrameworkCore` și nici `M
 - conținutul e protejat cu cheile Data Protection (5.12); claim-urile: `sub` (`SubjectId`), numele, `sid` (`SessionId`), `SecurityStamp`;
 - la fiecare cerere, cel mult o dată pe minut, `OnValidatePrincipal` verifică `SecurityStamp` și că sesiunea nu e revocată în `ids.UserSession`; altfel cookie-ul se respinge. Așa, dezactivarea unui utilizator, schimbarea parolei sau „Închide sesiunea” au efect în cel mult un minut (02.01, 3.4);
 - pentru `/api/*` un utilizator neautentificat primește 401 (nu redirect); interfața React trimite atunci la `/account/login?returnUrl=...`. Pentru 403 la fel, fără redirect.
+
+**Recuperarea parolei** (02.01, 11.2; pasul G48): `/account/forgot` trimite un link spre `/account/reset`, cu tokenul ASP.NET Core Identity legat de `SecurityStamp` (unică folosință), valabil `Auth:PasswordResetMinutes` (implicit 30, între 5 și 1440, verificat la pornire). Tokenul stă după `#`, parte pe care browserul nu o trimite serverului, ca să nu ajungă în jurnalele aplicației sau ale IIS; pagina se reîncarcă o dată de pe același site (deschisă din webmail, vine fără cookie-ul sesiunii, `SameSite=Strict`) și îl trimite prin POST. Adresa linkului vine numai din `Erp:PublicOrigin` (HTTPS), niciodată din cerere; fără ea sau fără server SMTP configurat, pagina trimite la administrator. Administratorii instalării nu primesc link: rămân `reset-admin` (11.3) sau alt administrator.
 
 **Protecția CSRF:** antiforgery cu antet. La încărcarea interfeței, `GET /api/antiforgery` setează cookie-ul `XSRF-TOKEN` (citibil din JavaScript); interfața îl trimite în antetul `X-XSRF-TOKEN` la orice `POST`, `PUT`, `PATCH`, `DELETE`. Un filtru global validează antetul pentru cererile autentificate cu cookie; cererile cu cheie API nu au nevoie de el.
 

@@ -92,6 +92,32 @@ public sealed class DbSession(string connectionString) : IDbSession, IUnitOfWork
     }
 }
 
+/// <summary>Tranzactia paginilor din afara pipeline-ului (IDbTransactionRunner), pe aceeasi sesiune.</summary>
+public sealed class DbTransactionRunner(IUnitOfWork unit) : IDbTransactionRunner
+{
+    public async Task<bool> RunAsync(Func<Task<bool>> work, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        await unit.BeginAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (await work().ConfigureAwait(false))
+            {
+                await unit.CommitAsync(ct).ConfigureAwait(false);
+                return true;
+            }
+        }
+        catch
+        {
+            await unit.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+
+        await unit.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+        return false;
+    }
+}
+
 /// <summary>SP-17: deadlock (1205) si expirarea blocarii (1222) se reincearca.</summary>
 public sealed class SqlServerTransientFailures : ITransientFailureDetector
 {

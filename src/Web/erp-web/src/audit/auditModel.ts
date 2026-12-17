@@ -162,6 +162,14 @@ export function entityLink(entityType: string, entityId: number | null | undefin
   }
 }
 
+/** Eticheta si stilul rezultatului din jurnal: cererile de recuperare a parolei nu sunt incercari de autentificare esuate. */
+export function loginOutcome(event: { readonly success: boolean; readonly failureReason?: string | null }): { readonly label: TextKey; readonly pill: string } {
+  if (event.success) return { label: 'audit.login.success', pill: 'pill ok' };
+  return event.failureReason?.startsWith('PasswordReset') === true
+    ? { label: 'audit.login.recovery', pill: 'pill' }
+    : { label: 'audit.login.failure', pill: 'pill bad' };
+}
+
 /** Motivul unei autentificari esuate (LoginFailures din Erp.Auth). */
 export function loginReason(reason: string | null | undefined): string {
   return reason === null || reason === undefined ? '' : (lookup(`audit.login.reason.${reason}`) ?? reason);

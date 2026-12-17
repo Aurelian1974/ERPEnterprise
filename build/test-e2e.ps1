@@ -116,6 +116,8 @@ try {
     $env:Database__Name = $database
     $env:DevDatabase__AutoSync = 'false'
     $env:ASPNETCORE_URLS = $hostUrl
+    # Linkurile din e-mailuri (recuperarea parolei) duc la Host-ul acestui mediu.
+    $env:Erp__PublicOrigin = $hostUrl
     # Integrari ANAF (02.14, 9.3): OAuth-ul, API-ul (/test/, /prod/) si serviciile publice pe simulator.
     $env:Integrations__Anaf__OAuthBaseUrl = "http://localhost:$anafPort/anaf-oauth2/v1/"
     $env:Integrations__Anaf__ApiBaseUrl = "http://localhost:$anafPort/"
@@ -165,7 +167,7 @@ finally {
         Stop-Processes $processes
         Remove-Environment
     }
-    foreach ($name in 'ASPNETCORE_ENVIRONMENT', 'DOTNET_ENVIRONMENT', 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS',
+    foreach ($name in 'ASPNETCORE_ENVIRONMENT', 'DOTNET_ENVIRONMENT', 'ERP_DEV_SQL_PASSWORD', 'ERP_DEV_SQL_USER', 'Database__Server', 'Database__Name', 'DevDatabase__AutoSync', 'ASPNETCORE_URLS', 'Erp__PublicOrigin',
         'Integrations__Anaf__OAuthBaseUrl', 'Integrations__Anaf__ApiBaseUrl', 'Integrations__Anaf__PublicServicesBaseUrl',
         'ERP_OPENAPI_URL', 'ERP_E2E_BASE_URL', 'ERP_E2E_SQL_SERVER', 'ERP_E2E_DATABASE', 'ERP_E2E_MAILPIT_URL', 'ERP_E2E_ANAF_SIMULATOR') {
         Remove-Item "env:$name" -ErrorAction SilentlyContinue

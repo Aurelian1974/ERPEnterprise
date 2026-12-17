@@ -117,6 +117,43 @@
   <data name="Forgot.PageTitle" xml:space="preserve"><value>Am uitat parola</value></data>
   <data name="Forgot.Title" xml:space="preserve"><value>Am uitat parola</value></data>
   <data name="Forgot.Text" xml:space="preserve"><value>Recuperarea parolei prin email devine disponibilă după configurarea serverului de email (Configurare › Setări). Până atunci, cereți administratorului resetarea parolei.</value></data>
+  <data name="Forgot.Subtitle" xml:space="preserve"><value>Scrieți numele de utilizator sau adresa de e-mail din fișa dumneavoastră. Primiți un link cu care alegeți o parolă nouă.</value></data>
+  <data name="Field.Account" xml:space="preserve"><value>Utilizator sau e-mail</value></data>
+  <data name="Forgot.Submit" xml:space="preserve"><value>Trimite linkul</value></data>
+  <data name="Forgot.Submitting" xml:space="preserve"><value>Se trimite…</value></data>
+  <data name="Forgot.Required" xml:space="preserve"><value>Completați numele de utilizator sau adresa de e-mail.</value></data>
+  <data name="Forgot.Sent" xml:space="preserve"><value>Dacă datele corespund unui cont activ cu adresă de e-mail, primiți în câteva minute un mesaj cu pașii următori.</value></data>
+  <data name="Forgot.SentHelp" xml:space="preserve"><value>Nu a venit nimic? Verificați și folderul de mesaje nedorite. Se pot face cel mult 3 cereri pe oră; dacă tot nu primiți mesajul, cereți administratorului resetarea parolei.</value></data>
+  <data name="Forgot.Help" xml:space="preserve"><value>Nu aveți adresă de e-mail în aplicație? Cereți administratorului resetarea parolei.</value></data>
+  <data name="Reset.Subtitle" xml:space="preserve"><value>Utilizator: {0}. Alegeți o parolă pe care nu ați mai folosit-o aici.</value></data>
+  <data name="Reset.Help" xml:space="preserve"><value>După salvare, toate sesiunile deschise se închid și vă autentificați cu parola nouă.</value></data>
+  <data name="Reset.InvalidTitle" xml:space="preserve"><value>Linkul nu mai este valabil</value></data>
+  <data name="Reset.Invalid" xml:space="preserve"><value>Linkul a expirat, a fost deja folosit sau nu este complet. Cereți unul nou.</value></data>
+  <data name="Reset.NoScript" xml:space="preserve"><value>Pagina are nevoie de JavaScript ca să citească linkul. Activați-l în browser și deschideți din nou linkul din e-mail.</value></data>
+  <data name="Reset.Again" xml:space="preserve"><value>Cere un link nou</value></data>
+  <data name="RecoveryMail.Subject" xml:space="preserve"><value>{0}: resetarea parolei</value></data>
+  <data name="RecoveryMail.Body" xml:space="preserve"><value>Bună ziua, {0},
+
+Am primit o cerere de resetare a parolei pentru utilizatorul „{1}”. Alegeți parola nouă aici:
+
+{2}
+
+Linkul este valabil {3} și se poate folosi o singură dată.
+
+Dacă nu ați cerut dumneavoastră resetarea, ignorați acest mesaj: parola rămâne neschimbată.</value></data>
+  <data name="RecoveryMail.Admin.Body" xml:space="preserve"><value>Bună ziua, {0},
+
+Am primit o cerere de resetare a parolei pentru utilizatorul „{1}”, care este administrator al instalării. Parola unui administrator nu se recuperează prin e-mail.
+
+Cereți resetarea altui administrator. Administratorul integrat poate folosi pe server „Resetează accesul administratorului” din programul de instalare (comanda reset-admin).
+
+Dacă nu ați cerut dumneavoastră resetarea, anunțați-i pe ceilalți administratori: cineva v-a introdus numele în pagina „Am uitat parola”.</value></data>
+  <data name="RecoveryMail.Done.Subject" xml:space="preserve"><value>{0}: parola a fost schimbată</value></data>
+  <data name="RecoveryMail.Done.Body" xml:space="preserve"><value>Bună ziua, {0},
+
+Parola utilizatorului „{1}” a fost schimbată cu linkul primit prin e-mail. Toate sesiunile deschise au fost închise.
+
+Dacă nu ați schimbat-o dumneavoastră, anunțați imediat administratorul.</value></data>
   <data name="Api.PasswordChangeRequired" xml:space="preserve"><value>Schimbați parola înainte de a continua.</value></data>
   <data name="Api.TwoFactorSetupRequired" xml:space="preserve"><value>Activați autentificarea în doi pași înainte de a continua.</value></data>
   <data name="Api.AntiforgeryInvalid" xml:space="preserve"><value>Cererea nu a putut fi verificată; reîncărcați pagina și reîncercați.</value></data>

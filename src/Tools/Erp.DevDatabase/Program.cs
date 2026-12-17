@@ -149,7 +149,7 @@ static string? ReadAdminPasswordSecret()
 
 // Utilizatorul testelor E2E: cont de sistem (angajatii si externii vin in etapele 6 si 8, CK_User_Kind), rolul cerut (STANDARD sau
 // ADMIN, la nivel de instalare), parola temporara noua, schimbare obligatorie, fara 2FA (exceptie doar pentru baza de dezvoltare),
-// deblocat, sesiuni inchise.
+// deblocat, sesiuni inchise. Adresa de email e pe .invalid: un SMTP real nu are unde sa o livreze, Mailpit o prinde.
 static async Task ResetE2EUserAsync(SqlConnection database, string userName, string password, string role, CancellationToken ct)
 {
     await using var command = new SqlCommand("""
@@ -170,7 +170,7 @@ static async Task ResetE2EUserAsync(SqlConnection database, string userName, str
         SELECT @UserId, Id, NULL, 1 FROM core.Role WHERE Code = @Role;
         UPDATE ids.UserAccount
         SET PasswordHash = @PasswordHash, PasswordChangedAt = SYSUTCDATETIME(), MustChangePassword = 1, TwoFactorRequired = 0,
-            TwoFactorEnabled = 0, AuthenticatorKeyEncrypted = NULL, AccessFailedCount = 0, LockoutEndAt = NULL, IsActive = 1,
+            TwoFactorEnabled = 0, AuthenticatorKeyEncrypted = NULL, Email = @UserName + N'@e2e.invalid', NormalizedEmail = UPPER(@UserName + N'@e2e.invalid'), AccessFailedCount = 0, LockoutEndAt = NULL, IsActive = 1,
             SecurityStamp = @SecurityStamp, ConcurrencyStamp = @ConcurrencyStamp
         WHERE SubjectId = @SubjectId;
         DELETE FROM ids.PasswordHistory WHERE UserAccountId = (SELECT Id FROM ids.UserAccount WHERE SubjectId = @SubjectId);

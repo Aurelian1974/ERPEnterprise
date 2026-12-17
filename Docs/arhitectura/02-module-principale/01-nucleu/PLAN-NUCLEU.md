@@ -99,7 +99,7 @@ Fiecare parte (N1–N15) are sub-pași; fiecare sub-pas se livrează separat, cu
 | **N12** | **Cheile API și autentificarea (§9, §4.6, AGENTS.md)**; se citește întâi 08 §8 | | |
 | N12.1 | `ids.ApiKey` (amprenta cheii, nu cheia), handler-ul de autentificare, contul tehnic/POS, revocarea, cheile refuzate la dezactivarea contului; tipurile „Formular web” (CRM) și „Ecran” (BI) rămân pentru modulele lor | — | De făcut |
 | N12.2 | Ecranul cheilor în Utilizatori | — | De făcut |
-| N12.3 | `/account/forgot`: acum pagină statică fără flux; fluxul cerut de 08 §8 sau pagina scoasă | — | De făcut |
+| N12.3 | `/account/forgot`: fluxul cerut de 08 §8 (link prin email, 30 de minute) | — | Făcut (G48, 17.12.2026) |
 | **N13** | **ANAF periodic (§9)** | | |
 | N13.1 | Job de reîmprospătare `VatOnCollection` și `AnafInactive` pe partenerii activi, în loturi, cu notificare la schimbare (acum doar la căutare manuală și import) | — | De făcut |
 | N13.2 | Ceasul serverului față de ANAF (§4.6, rămas din N3.3): la sincronizarea cu ANAF, ora din răspuns (antetul `Date`) comparată cu ora serverului; peste 2 minute, aceeași alertă `Core.ClockSkew` | — | De făcut |

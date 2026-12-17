@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { actionOption, actionText, actionTone, diffChanges, entityLink, entityName, fieldLabel, formatValue, intervalStart, loginReason } from './auditModel';
+import {
+  actionOption,
+  actionText,
+  actionTone,
+  diffChanges,
+  entityLink,
+  entityName,
+  fieldLabel,
+  formatValue,
+  intervalStart,
+  loginOutcome,
+  loginReason,
+} from './auditModel';
 
 describe('jurnalul de audit', () => {
   it('salvările devin Creare sau Modificare, celelalte acțiuni își păstrează textul', () => {
@@ -49,6 +61,13 @@ describe('jurnalul de audit', () => {
     expect(entityLink('Core.Partner', null)).toBeUndefined();
     expect(loginReason('LockedOut')).toBe('Cont blocat după încercări greșite');
     expect(loginReason('Altul')).toBe('Altul');
+  });
+
+  it('cererile de recuperare a parolei nu apar ca autentificări eșuate', () => {
+    expect(loginOutcome({ success: true })).toEqual({ label: 'audit.login.success', pill: 'pill ok' });
+    expect(loginOutcome({ success: false, failureReason: 'InvalidCredentials' })).toEqual({ label: 'audit.login.failure', pill: 'pill bad' });
+    expect(loginOutcome({ success: false, failureReason: 'PasswordResetDone' })).toEqual({ label: 'audit.login.recovery', pill: 'pill' });
+    expect(loginReason('PasswordResetDone')).toBe('Parolă schimbată cu linkul din e-mail');
   });
 
   it('începutul intervalului e rotunjit la minut; „tot jurnalul” nu are limită', () => {

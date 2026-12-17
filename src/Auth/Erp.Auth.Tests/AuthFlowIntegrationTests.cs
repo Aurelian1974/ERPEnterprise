@@ -59,7 +59,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -440,12 +440,13 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
 /// <summary>Aplicatia de test: aceleasi servicii si aceeasi ordine a middleware-urilor ca Erp.Host.</summary>
 internal sealed class TestHost(WebApplication app) : IAsyncDisposable
 {
-    public static async Task<TestHost> StartAsync(string connectionString, bool validateEveryRequest = false)
+    public static async Task<TestHost> StartAsync(string connectionString, bool validateEveryRequest = false, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Erp:Instance"] = "IT" });
+        configure?.Invoke(builder);
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.AddErpMediator();
         builder.Services.AddCoreInfrastructure(connectionString, new LicenseOptions(Development: true));
@@ -467,6 +468,8 @@ internal sealed class TestHost(WebApplication app) : IAsyncDisposable
         await app.StartAsync(TestContext.Current.CancellationToken);
         return new TestHost(app);
     }
+
+    public IServiceProvider Services => app.Services;
 
     public Browser Browser() => new(app.GetTestServer());
 

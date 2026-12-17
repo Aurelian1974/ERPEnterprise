@@ -56,7 +56,8 @@ public sealed class AuthSessionStore(IDbSession session)
     }
 }
 
-/// <summary>O incercare de autentificare. FailureReason: InvalidCredentials, LockedOut, NotAllowed, InvalidTwoFactorCode.</summary>
+/// <summary>O incercare de autentificare. FailureReason: InvalidCredentials, LockedOut, NotAllowed, InvalidTwoFactorCode;
+/// recuperarea parolei (R14), care nu e o autentificare, deci nici reusita: PasswordResetRequested, PasswordResetLimited, PasswordResetRefused, PasswordResetDone.</summary>
 public sealed record LoginEvent(
     string UserName,
     Guid? SubjectId,
@@ -73,4 +74,8 @@ public static class LoginFailures
     public const string LockedOut = "LockedOut";
     public const string NotAllowed = "NotAllowed";
     public const string InvalidTwoFactorCode = "InvalidTwoFactorCode";
+    public const string PasswordResetRequested = "PasswordResetRequested";
+    public const string PasswordResetLimited = "PasswordResetLimited";
+    public const string PasswordResetRefused = "PasswordResetRefused";
+    public const string PasswordResetDone = "PasswordResetDone";
 }

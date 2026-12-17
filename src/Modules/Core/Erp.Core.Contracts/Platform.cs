@@ -145,6 +145,18 @@ public interface IEmailOutbox
     Task<int> EnqueueAsync(EmailRequest email, CancellationToken ct);
 }
 
+/// <summary>
+/// Emailurile cu un link de acces (recuperarea parolei, 02.01, 11.2): textul se pastreaza criptat cu cheile instalarii, se sterge dupa trimitere, iar un
+/// mesaj netrimis pana la expirare nu mai pleaca. Restul e ca la <see cref="IEmailOutbox"/>.
+/// </summary>
+public interface IConfidentialEmailOutbox
+{
+    /// <summary>Serverul SMTP al instalarii e configurat (Configurare › Setări › Email).</summary>
+    Task<bool> IsConfiguredAsync(CancellationToken ct);
+
+    Task<int> EnqueueAsync(EmailRequest email, DateTime expiresAtUtc, CancellationToken ct);
+}
+
 /// <summary>Cererea de trimitere a unui email (02.01, 4.7), consumata de Worker.</summary>
 public sealed record EmailCerut(int EmailMessageId) : IntegrationEvent;
 

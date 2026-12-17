@@ -33,6 +33,15 @@ public interface IDbSession
     DbTransaction? Transaction { get; }
 }
 
+/// <summary>
+/// Tranzactia unei operatii din afara pipeline-ului MediatR (paginile /account/*): mai multe scrieri pe sesiunea cererii, impreuna cu outbox-ul.
+/// </summary>
+public interface IDbTransactionRunner
+{
+    /// <summary>Ruleaza <paramref name="work"/> intr-o tranzactie: true = salvare, false sau exceptie = anulare.</summary>
+    Task<bool> RunAsync(Func<Task<bool>> work, CancellationToken ct);
+}
+
 public static class DbSessionExtensions
 {
     /// <summary>

@@ -1,8 +1,32 @@
 @page "/account/forgot"
-@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model ForgotModel
 @{
     ViewData["Title"] = T["Forgot.PageTitle"];
 }
 <h1>@T["Forgot.Title"]</h1>
-<p class="sub">@T["Forgot.Text"]</p>
+@if (!Model.Available)
+{
+    <p class="sub">@T["Forgot.Text"]</p>
+}
+else if (Model.Sent)
+{
+    <div class="alert info" role="status">@T["Forgot.Sent"]</div>
+    <p class="help">@T["Forgot.SentHelp"]</p>
+}
+else
+{
+    <p class="sub">@T["Forgot.Subtitle"]</p>
+    @if (Model.Error is not null)
+    {
+        <div class="alert error" role="alert">@Model.Error</div>
+    }
+    <form method="post" novalidate data-single-submit>
+        <div class="field">
+            <label for="Account">@T["Field.Account"]</label>
+            <div class="input"><input asp-for="Account" id="Account" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="256" autofocus required></div>
+        </div>
+        <button type="submit" class="btn primary" data-busy="@T["Forgot.Submitting"]">@T["Forgot.Submit"]</button>
+    </form>
+    <p class="help">@T["Forgot.Help"]</p>
+}
 <a class="btn secondary" href="/account/login">@T["Common.BackToLogin"]</a>

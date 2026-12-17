@@ -26,7 +26,7 @@ AUTH-05 (text static, trimite la administrator) și AUTH-06 (doar POST cu antifo
 
 ## Rămase (decizie sau funcționalitate nouă)
 
-- [ ] AUTH-05: recuperarea parolei prin email (link valabil 30 de minute, cf. NUCLEU.md) nu e implementată; pagina cere administratorului resetarea. Depinde de configurarea serverului de email.
+- [x] AUTH-05: recuperarea parolei prin email, cu link valabil 30 de minute spre `/account/reset` (pasul G48, 17.12.2026); fără server de email configurat, pagina cere în continuare administratorului resetarea.
 - [ ] AUTH-01: „Autentificare cu contul Windows” (Active Directory) din specificație nu e implementată.
 - [x] Regenerarea codurilor de rezervă fără dezactivarea 2FA (pasul G13, 16.12.2026; vezi [GEN-02](GEN-02.md)).
 
