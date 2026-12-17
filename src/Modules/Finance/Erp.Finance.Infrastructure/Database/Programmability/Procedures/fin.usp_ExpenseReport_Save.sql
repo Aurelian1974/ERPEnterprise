@@ -44,9 +44,10 @@ BEGIN
 
     IF EXISTS (SELECT 1 FROM @Lines AS l LEFT JOIN fin.ExpenseType AS t ON t.Id = l.ExpenseTypeId AND t.IsActive = 1 WHERE t.Id IS NULL)
         THROW 51021, N'Tipul de cheltuială nu există sau este inactiv.', 1;
-    IF EXISTS (SELECT 1 FROM @Lines AS l
-               WHERE (l.CostCenterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d WHERE d.Id = l.CostCenterId AND d.CompanyId = @CompanyId))
-                  OR (l.ProjectId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d WHERE d.Id = l.ProjectId AND d.CompanyId = @CompanyId)))
+    -- Referintele sunt ale firmei curente (SP-25; R117). Factura furnizorului (alta schema, P1) e verificata in C#, prin ISupplierInvoiceDirectory.
+    IF EXISTS (SELECT 1 FROM @Lines AS l CROSS APPLY (VALUES (l.CostCenterId, 'COST_CENTER'), (l.ProjectId, 'PROJECT')) AS x (Id, DimensionType)
+               WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
+                   WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
         THROW 51021, N'Centrul de cost sau proiectul nu aparține firmei.', 1;
     IF @TotalJustified <> ISNULL((SELECT SUM(Amount) FROM @Lines), 0)
         THROW 51009, N'Totalul justificat diferă de suma liniilor.', 1;

@@ -54,6 +54,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IPurchaseOrderSupply, PurchaseOrderSupply>();
         services.AddScoped<IPurchaseCommitments, PurchaseCommitments>();
         services.AddScoped<Erp.Inventory.Contracts.ISupplierInvoiceCheck, Invoices.SupplierInvoiceCheck>();
+        services.AddScoped<ISupplierInvoiceDirectory, Invoices.SupplierInvoiceCheck>();
         services.AddScoped<PurchaseOrderBuilder>();
         services.AddScoped<PurchaseOrderReviser>();
         services.AddScoped<PurchaseOrderExceptions>();

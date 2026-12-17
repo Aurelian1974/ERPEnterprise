@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Treasury;
+using Erp.Purchasing.Contracts;
 using FluentValidation;
 
 namespace Erp.Finance.Application.Treasury;
@@ -240,6 +241,20 @@ internal static class ExpenseReports
     public const string DocumentType = "Finance.ExpenseReport";
 
     public static ErpException NotFound() => ErpException.NotFound("FIN_EXPENSE_REPORT_NOT_FOUND", "Decontul nu există.");
+
+    /// <summary>Facturile de furnizor ale liniilor sunt ale firmei curente (SP-25); fără modulul Achiziții, decontul nu poate avea factură.</summary>
+    public static async Task EnsureInvoicesOfCompanyAsync(IEnumerable<ISupplierInvoiceDirectory> directories, int companyId, IEnumerable<int?> invoiceIds,
+        CancellationToken ct)
+    {
+        var directory = directories.FirstOrDefault();
+        foreach (var id in invoiceIds.OfType<int>().Distinct())
+        {
+            if (directory is null || !await directory.ExistsAsync(companyId, id, ct).ConfigureAwait(false))
+            {
+                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE", "Factura de furnizor nu există în firmă.");
+            }
+        }
+    }
 }
 
 /// <summary>
@@ -277,7 +292,8 @@ internal sealed class SaveExpenseReportValidator : AbstractValidator<SaveExpense
     }
 }
 
-internal sealed class SaveExpenseReportHandler(IAdvanceStore store, IPrecisionService precision, ICurrentContext context, IAuditScope audit)
+internal sealed class SaveExpenseReportHandler(IAdvanceStore store, IPrecisionService precision, IEnumerable<ISupplierInvoiceDirectory> invoices,
+    ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveExpenseReport, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(SaveExpenseReport request, CancellationToken cancellationToken)
@@ -313,6 +329,7 @@ internal sealed class SaveExpenseReportHandler(IAdvanceStore store, IPrecisionSe
             }
         }
 
+        await ExpenseReports.EnsureInvoicesOfCompanyAsync(invoices, context.CompanyId, lines.Select(l => l.SupplierInvoiceId), cancellationToken).ConfigureAwait(false);
         var record = new ExpenseReportRecord(request.Id, context.CompanyId, request.EmployeeId, request.CashAdvanceId, request.DocumentDate,
             Clean(request.Description), lines.Sum(l => l.Amount), lines, request.RowVersion);
         var saved = await store.SaveReportAsync(record, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -368,7 +385,8 @@ public sealed record ExpenseReportValidatedDto(int Id, string? Number, string Di
 public sealed record ValidateExpenseReport(int Id, byte[] RowVersion, int? SettlementTreasuryAccountId) : ICommand<ExpenseReportValidatedDto>;
 
 internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraftFactory drafts, INumberSeriesService numbers, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, IAuditScope audit, Settlement.ISettlementService settlement, Settlement.ISettlementStore settlementStore)
+    IOutbox outbox, ICurrentContext context, IAuditScope audit, Settlement.ISettlementService settlement, Settlement.ISettlementStore settlementStore,
+    IEnumerable<ISupplierInvoiceDirectory> invoices)
     : ICommandHandler<ValidateExpenseReport, ExpenseReportValidatedDto>
 {
     public async Task<ExpenseReportValidatedDto> Handle(ValidateExpenseReport request, CancellationToken cancellationToken)
@@ -384,6 +402,9 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
             });
         }
 
+        // Un decont salvat inainte de verificarea de la salvare (R117) nu trimite in DecontCheltuieliValidat factura altei firme.
+        await ExpenseReports.EnsureInvoicesOfCompanyAsync(invoices, context.CompanyId, report.Lines.Select(l => l.SupplierInvoiceId), cancellationToken)
+            .ConfigureAwait(false);
         var number = (await numbers.NextAsync(context.CompanyId, "Finance.ExpenseReport", report.DocumentDate, cancellationToken).ConfigureAwait(false)).Formatted;
         var step = await store.TransitionAsync(context.CompanyId, report.Id, request.RowVersion, "Validate", number, true, context.UserId, cancellationToken)
             .ConfigureAwait(false);

@@ -16,6 +16,16 @@ public sealed record DiferentaFacturaFurnizorAcceptata(long InvoiceId, long Matc
 }
 
 /// <summary>
+/// Factura de furnizor aleasă pe linia unui decont de cheltuieli (02.02, F1 3.7): fin.ExpenseReportLine.SupplierInvoiceId nu are cheie străină (altă schemă, P1), deci
+/// Finanțele o verifică aici. Fără modul (nicio implementare) decontul nu poate avea factură.
+/// </summary>
+public interface ISupplierInvoiceDirectory
+{
+    /// <summary>Factura există în firma dată.</summary>
+    Task<bool> ExistsAsync(int companyId, long supplierInvoiceId, CancellationToken ct);
+}
+
+/// <summary>
 /// O linie de imobilizare a unei facturi de furnizor validate (02.15 M2 3.3, pasul M2.4): NonStockAssetKind 1 mijloc fix (coada „Imobilizări de preluat”, grupul ASSET_IN),
 /// 2 investiție în curs (CIP_IN). ValueRon = netul plus TVA-ul nedeductibil (valoarea pusă pe 231.PRL / 231.INV), din care NetAmountRon e netul; cantitatea în UM de bază.
 /// Pe linia de NIR (M2.4b, DocumentType = Purchasing.GoodsReceipt): InvoiceId e NIR-ul, DocumentDate data recepției, ValueRon netul NIR-ului plus diferențele de preț ale

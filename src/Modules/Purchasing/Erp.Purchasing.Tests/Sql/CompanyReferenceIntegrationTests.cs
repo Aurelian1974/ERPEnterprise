@@ -130,5 +130,8 @@ public sealed class CompanyReferenceIntegrationTests(PurchasingDatabase database
         // Portul documentului de costuri adăugate al Stocurilor: factura există numai pentru firma ei.
         Assert.True(await WithService<ISupplierInvoiceCheck, bool>(c => c.ExistsAsync(Database.CompanyId, saved.Id, Ct)));
         Assert.False(await WithService<ISupplierInvoiceCheck, bool>(c => c.ExistsAsync(Database.OtherCompanyId, saved.Id, Ct)));
+        // Contractul citit de Finanțe pentru linia decontului de cheltuieli (R117).
+        Assert.True(await WithService<ISupplierInvoiceDirectory, bool>(c => c.ExistsAsync(Database.CompanyId, saved.Id, Ct)));
+        Assert.False(await WithService<ISupplierInvoiceDirectory, bool>(c => c.ExistsAsync(Database.OtherCompanyId, saved.Id, Ct)));
     }
 }

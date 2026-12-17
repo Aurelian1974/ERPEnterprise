@@ -7,6 +7,7 @@ using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
+using Erp.Purchasing.Contracts;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +28,25 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
     {
         Permissions.UnionWith([FinancePermissions.CashView, FinancePermissions.CashCreate, FinancePermissions.CashValidate, FinancePermissions.AdvanceManage,
             FinancePermissions.ExpenseReportCreate, FinancePermissions.ExpenseReportApprove, FinancePermissions.ExpenseReportValidate]);
+    }
+
+    /// <summary>Facturile de furnizor ale firmei de test (contractul Achizitiilor, care nu sunt instalate aici).</summary>
+    private readonly HashSet<long> companyInvoices = [];
+
+    private bool withoutPurchasing;
+
+    protected override void Configure(IServiceCollection services)
+    {
+        if (!withoutPurchasing)
+        {
+            services.AddSingleton<ISupplierInvoiceDirectory>(new Invoices(Database.CompanyId, companyInvoices));
+        }
+    }
+
+    private sealed class Invoices(int owner, HashSet<long> ids) : ISupplierInvoiceDirectory
+    {
+        public Task<bool> ExistsAsync(int companyId, long supplierInvoiceId, CancellationToken ct) =>
+            Task.FromResult(companyId == owner && ids.Contains(supplierInvoiceId));
     }
 
     private async Task<int> CashWithMoney()
@@ -232,6 +252,7 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
 
         // Factura de furnizor (Achizitii) de 600 lei, platita de angajat din avans; bonul de 300 lei nu are partida.
         var invoiceId = Interlocked.Increment(ref invoiceSequence);
+        companyInvoices.Add(invoiceId);
         var invoiceItem = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaFurnizorValidata(invoiceId,
             Database.LegalPartnerId, $"FF-{invoiceId}", Day, Day, "RON", 1m, 600m, 600m, 0, 0, false, false, null, false, [new InvoiceDueDate(Day.AddDays(30), 600m)],
             null, null, EInvoiceStatus.ReceivedFromSpv, null), Ct));
@@ -255,6 +276,53 @@ public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<Fin
             WHERE SourceDocumentType = N'Finance.ExpenseReport' AND SourceDocumentId = @Id AND Role = 2
             """, new { Id = saved.Id });
         Assert.Equal(((byte)10, Database.LegalPartnerId, 600m, 0m), payment);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-3.7")]
+    public async Task An_expense_report_refuses_the_invoice_and_the_dimensions_of_another_company()
+    {
+        var employee = await NewEmployee("Ioana");
+        var type = await Query<int>("SELECT Id FROM fin.ExpenseType WHERE Code = N'CAZARE'");
+        Task<int> Dimension(int company, string dimension) => CompanyRows.DimensionAsync(Database.ConnectionString, company, dimension);
+        var (own, other) = (Database.CompanyId, Database.OtherCompanyId);
+        var (costCenter, project) = (await Dimension(own, "COST_CENTER"), await Dimension(own, "PROJECT"));
+        var (invoice, foreignInvoice) = (Interlocked.Increment(ref invoiceSequence), Interlocked.Increment(ref invoiceSequence));
+        companyInvoices.Add(invoice);
+        var line = new ExpenseReportLineInput(type, JustificationKind.CompanyInvoice, "FF 1", Day, null, invoice, "100", "0", costCenter, project, null, null);
+        SaveExpenseReport Report(ExpenseReportLineInput value) => new(null, employee, null, Day, null, [value], null);
+
+        // SP-25 (R117): factura si dimensiunile altei firme, si dimensiunea firmei cu alt tip decat cel cerut.
+        ExpenseReportLineInput[] refused =
+        [
+            line with { SupplierInvoiceId = foreignInvoice },
+            line with { CostCenterId = await Dimension(other, "COST_CENTER") }, line with { ProjectId = await Dimension(other, "PROJECT") },
+            line with { CostCenterId = project }, line with { ProjectId = costCenter },
+        ];
+        for (var i = 0; i < refused.Length; i++)
+        {
+            var error = await Record.ExceptionAsync(() => Send(Report(refused[i]), Database.AccountantId));
+            Assert.True(error is ErpException { Code: "FIN_INVALID_REFERENCE" }, $"Cazul {i}: {error?.Message ?? "salvat"}");
+        }
+
+        var saved = await Send(Report(line), Database.AccountantId);
+
+        // Fara modulul Achizitii decontul nu poate avea factura; fara factura se salveaza.
+        withoutPurchasing = true;
+        Assert.Equal("FIN_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(Report(line), Database.AccountantId))).Code);
+        await Send(Report(line with { SupplierInvoiceId = null }), Database.AccountantId);
+        withoutPurchasing = false;
+
+        // Un decont salvat inainte de verificare, cu factura altei firme, nu se valideaza si nu trimite evenimentul.
+        await Query<int>("UPDATE fin.ExpenseReportLine SET SupplierInvoiceId = @foreignInvoice WHERE ExpenseReportId = @Id; SELECT 1;", new { foreignInvoice, saved.Id });
+        var cash = await CashWithMoney();
+        var submitted = await Send(new SubmitExpenseReport(saved.Id, (await Send(new GetExpenseReport(saved.Id))).RowVersion), Database.AccountantId);
+        var approved = await Send(new ApproveExpenseReport(saved.Id, submitted.RowVersion), Database.CashierId);
+        Assert.Equal("FIN_INVALID_REFERENCE",
+            (await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateExpenseReport(saved.Id, approved.RowVersion, cash)))).Code);
+        Assert.Equal((byte)3, await Query<byte>("SELECT Status FROM fin.ExpenseReport WHERE Id = @Id", new { saved.Id }));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%DecontCheltuieliValidat' AND Payload LIKE @Pattern",
+            new { Pattern = $"%\"expenseReportId\":{saved.Id},%" }));
     }
 
     [Fact]

@@ -186,7 +186,7 @@ Reguli de calcul:
 
 Reguli:
 
-1. **Factura pe numele firmei** (inclusiv cele primite prin e-Factura) se înregistrează ca factură de furnizor în Achiziții; linia decontului o referă, iar F3 va stinge datoria față de furnizor din avansul angajatului (plată prin angajat). Decontul nu dublează factura.
+1. **Factura pe numele firmei** (inclusiv cele primite prin e-Factura) se înregistrează ca factură de furnizor în Achiziții; linia decontului o referă, iar F3 va stinge datoria față de furnizor din avansul angajatului (plată prin angajat). Decontul nu dublează factura. La salvare și la validare, factura se verifică prin `ISupplierInvoiceDirectory` (contractul Achizițiilor) că e a firmei curente, altfel `FIN_INVALID_REFERENCE`; fără modulul Achiziții, decontul nu poate avea factură.
 2. **Bonul fiscal fără factură** rămâne cheltuială justificată direct în decont (TVA dedus doar dacă bonul îndeplinește condițiile de factură simplificată; setare per tip de cheltuială).
 3. **Diurna**: suma pe zi și plafonul neimpozabil se iau din `ExpenseType` (cu dată de vigoare); partea impozabilă se transmite către HR prin eveniment (5.1), pentru calculul salarial.
 4. Diferența se închide printr-o dispoziție de încasare (restituire) sau de plată (diferență de plătit), generate din decont ca ciorne și validate de casier.

@@ -3,7 +3,8 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Exists
     @Id        bigint
 AS
 BEGIN
-    -- Factura de furnizor exista in firma (ISupplierInvoiceCheck, portul Stocurilor pentru documentul de costuri adaugate, S3 3.3).
+    -- Factura de furnizor exista in firma: ISupplierInvoiceCheck (portul Stocurilor, documentul de costuri adaugate, S3 3.3) si
+    -- ISupplierInvoiceDirectory (Finante, linia decontului de cheltuieli, F1 3.7).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
