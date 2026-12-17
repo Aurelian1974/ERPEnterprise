@@ -919,6 +919,14 @@ public interface IVatRateLookup
 {
     Task<VatRateDto> GetAsync(string code, DateOnly onDate, CancellationToken ct);
 }
+// Blocarile de pe fisa partenerului si a articolului, comune tuturor firmelor (R98, 17.12.2026): modulul le aplica in aceleasi locuri ca
+// blocarea lui pe firma, cu codul lui de eroare. Intorc motivul; partenerul unit in altul are blocarea celui pastrat.
+public interface IMasterDataBlockCheck
+{
+    Task<IReadOnlyDictionary<int, string>> GetBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose,
+        CancellationToken ct);                         // BlockPurpose: Sales, Purchases, Payments
+    Task<BlockCheckResult> CheckItemAsync(int itemId, BlockPurpose purpose, CancellationToken ct);
+}
 
 // Outbox, audit, atașamente, licență
 public interface IOutbox { Task EnqueueAsync(IntegrationEvent evt, CancellationToken ct); }

@@ -224,7 +224,7 @@ Exemplu (ecranul `a3-05`): `CF 2291` (Izvorul Carpaților, `APA05` 4.800 buc la 
 | Prețul din lista de prețuri expiră între comandă și livrare | Prețul comenzii rămâne; factura se compară cu prețul comenzii (A5) |
 | Două livrări cerute, furnizorul aduce totul odată | NIR-ul consumă linia; repartizarea pe livrări marchează ambele primite, a doua „mai devreme” (A7) |
 | Comanda din ofertă depășește cantitatea atribuită | Refuzat peste toleranța tranzacției `CF-OF` (Nucleu `50045`) |
-| Furnizorul devine blocat cu comenzi deschise | Comenzile rămân; se poate recepționa și factura; o revizie cu creștere e refuzată (`53010`) |
+| Furnizorul devine blocat (în firmă sau pe fișa partenerului) cu comenzi deschise | Comenzile rămân; se poate recepționa și factura; o revizie cu creștere e refuzată (`53010`) |
 | Utilizatorul care a trimis comanda pleacă din firmă | Comanda trece la achizitorul furnizorului (`BuyerAssignment`); răspunsurile vin la adresa generică a achizițiilor, dacă e configurată |
 | Comandă de servicii (transport lunar, mentenanță) | Linia pe un articol nestocabil, cu centru de cost; „recepția” e o confirmare de prestare (A4, NIR fără efect în stoc) sau direct factura `FF-CF` (A5) |
 | Comandă cu avans | `AdvancePct` > 0; proforma și plata avansului se leagă de comandă (A5, F3); NIR-ul nu așteaptă plata |

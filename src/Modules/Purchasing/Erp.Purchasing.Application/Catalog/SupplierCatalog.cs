@@ -246,13 +246,15 @@ internal sealed class MatchSupplierLinesHandler(ISupplierCatalog catalog, ICurre
 }
 
 /// <summary>Implementarea ISupplierCatalog: datele vin dintr-o singura cursa spre baza, potrivirea e logica pura (SupplierMatcher).</summary>
-public sealed class SupplierCatalogService(ISupplierCatalogStore catalogStore, ISupplierTermsStore termsStore, ICurrentContext context, IOutbox outbox) : ISupplierCatalog
+public sealed class SupplierCatalogService(ISupplierCatalogStore catalogStore, ISupplierTermsStore termsStore, Suppliers.SupplierBlockGuard blocks, ICurrentContext context,
+    IOutbox outbox) : ISupplierCatalog
 {
     public async Task<SupplierTermsDto> GetTermsAsync(int companyId, int partnerId, CancellationToken ct)
     {
         var t = await termsStore.GetAsync(companyId, partnerId, ct).ConfigureAwait(false);
+        var isBlocked = t.IsBlocked || (await blocks.BlockedAsync([partnerId], ct).ConfigureAwait(false)).Count > 0;
         return new SupplierTermsDto(companyId, partnerId, t.CurrencyCode, t.PaymentTermDays, t.PaymentMethodId, t.LeadTimeDays, t.MinOrderAmount, t.Incoterm,
-            t.DefaultWarehouseId, t.BuyerUserId, t.RequiresOrder, t.ReceiptTolerancePct, t.IsBlocked);
+            t.DefaultWarehouseId, t.BuyerUserId, t.RequiresOrder, t.ReceiptTolerancePct, isBlocked);
     }
 
     public Task<IReadOnlyList<SupplierItemDto>> ListForVariantAsync(int companyId, int itemVariantId, CancellationToken ct) =>

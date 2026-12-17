@@ -37,8 +37,8 @@ internal sealed class GetSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore 
 }
 
 internal sealed class SaveSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, IPurchaseOrderStore orders, INumberSeriesService numbers, IPrecisionService precision,
-    IWarehouseLookup warehouses, ITransactionTypeService transactions, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
-    : ICommandHandler<SaveSupplierDeliveryNote, DeliveryNoteSaved>
+    IWarehouseLookup warehouses, ITransactionTypeService transactions, IOutbox outbox, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time,
+    IAuditScope audit) : ICommandHandler<SaveSupplierDeliveryNote, DeliveryNoteSaved>
 {
     public async Task<DeliveryNoteSaved> Handle(SaveSupplierDeliveryNote request, CancellationToken cancellationToken)
     {
@@ -48,6 +48,7 @@ internal sealed class SaveSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore
             var transaction = await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, PurchaseDocumentTypes.SupplierDeliveryNote,
                 cancellationToken).ConfigureAwait(false);
             request = request with { TransactionTypeId = transaction.Id };
+            await blocks.EnsureNotBlockedAsync(request.PartnerId, cancellationToken).ConfigureAwait(false);
         }
 
         await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, request.WarehouseId, cancellationToken).ConfigureAwait(false);
@@ -110,8 +111,8 @@ internal sealed class SaveSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore
 }
 
 internal sealed class GenerateSupplierDeliveryNoteHandler(ISupplierDeliveryNoteStore store, IGoodsReceiptStore receipts, IDocumentLinkService links, INumberSeriesService numbers,
-    IPrecisionService precision, IWarehouseLookup warehouses, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
-    : ICommandHandler<GenerateSupplierDeliveryNote, DeliveryNoteSaved>
+    IPrecisionService precision, IWarehouseLookup warehouses, IOutbox outbox, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time,
+    IAuditScope audit) : ICommandHandler<GenerateSupplierDeliveryNote, DeliveryNoteSaved>
 {
     public async Task<DeliveryNoteSaved> Handle(GenerateSupplierDeliveryNote request, CancellationToken cancellationToken)
     {
@@ -131,6 +132,8 @@ internal sealed class GenerateSupplierDeliveryNoteHandler(ISupplierDeliveryNoteS
         {
             throw new ErpException(ErpErrorKind.Validation, PurchaseReceiptErrorCodes.ReceiptMixedSources, "Avizul preia comenzi ale unui singur furnizor.");
         }
+
+        await blocks.EnsureNotBlockedAsync(first.PartnerId, cancellationToken).ConfigureAwait(false);
 
         // Gestiunea avizului: cea aleasa, altfel a comenzii; comanda fara gestiune o cere.
         var warehouseId = request.WarehouseId ?? first.WarehouseId

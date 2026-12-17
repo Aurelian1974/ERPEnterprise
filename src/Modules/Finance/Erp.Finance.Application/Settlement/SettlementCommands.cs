@@ -11,7 +11,7 @@ namespace Erp.Finance.Application.Settlement;
 /// Factura primita prin eveniment devine partida deschisa (F3 4.1), idempotent pe document; apoi storno pe factura stornata si platile
 /// nealocate pe factura (FIFO). Apelata de consumatorii FacturaEmisa si FacturaFurnizorValidata, in tranzactia lor.
 /// </summary>
-public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, ICurrentContext context)
+public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, PaymentBlocks blocks, ICurrentContext context)
 {
     public async Task<long> RegisterAsync(FacturaEmisa evt, CancellationToken ct)
     {
@@ -66,8 +66,9 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
 
         if (created.Created)
         {
+            var blocked = created.IsPartnerPaymentBlocked || (!isCustomer && await blocks.ReasonAsync(partnerId, ct).ConfigureAwait(false) is not null);
             await settlement.AllocateNewInvoiceAsync(companyId, partnerId, role, created.Id, sign * total, currencyCode, reversalOf, created.Mode,
-                created.IsPartnerPaymentBlocked, ct, isIndexed).ConfigureAwait(false);
+                blocked, ct, isIndexed).ConfigureAwait(false);
         }
 
         return created.Id;
@@ -163,7 +164,7 @@ internal static class DueScheduleSheet
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
 public sealed record ExportDueSchedule(DateOnly? From = null, DateOnly? To = null) : IQuery<DownloadedFile>;
 
-internal sealed class ExportDueScheduleHandler(ISettlementStore store, ISpreadsheetFiles files, ICurrentContext context, TimeProvider time)
+internal sealed class ExportDueScheduleHandler(ISettlementStore store, PaymentBlocks blocks, ISpreadsheetFiles files, ICurrentContext context, TimeProvider time)
     : IQueryHandler<ExportDueSchedule, DownloadedFile>
 {
     public async Task<DownloadedFile> Handle(ExportDueSchedule request, CancellationToken cancellationToken)
@@ -186,7 +187,8 @@ internal sealed class ExportDueScheduleHandler(ISettlementStore store, ISpreadsh
                     continue;
                 }
 
-                var items = await store.DueItemsAsync(context.CompanyId, role, day.Day ?? from, day.Day is null ? from : null, cancellationToken).ConfigureAwait(false);
+                var items = await blocks.MarkAsync(role, await store.DueItemsAsync(context.CompanyId, role, day.Day ?? from, day.Day is null ? from : null,
+                    cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
                 rows.AddRange(items.Select(i => (IReadOnlyList<string?>)
                 [
                     i.DueDate.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), role == PartnerRole.Customer ? "Încasare" : "Plată", i.PartnerName,
@@ -207,10 +209,11 @@ internal sealed class ExportDueScheduleHandler(ISettlementStore store, ISpreadsh
 [RequiresPermission(FinancePermissions.PartnerBalanceView)]
 public sealed record GetDueItems(PartnerRole Role, DateOnly Day, bool Overdue = false) : IQuery<IReadOnlyList<DueItemDto>>;
 
-internal sealed class GetDueItemsHandler(ISettlementStore store, ICurrentContext context) : IQueryHandler<GetDueItems, IReadOnlyList<DueItemDto>>
+internal sealed class GetDueItemsHandler(ISettlementStore store, PaymentBlocks blocks, ICurrentContext context) : IQueryHandler<GetDueItems, IReadOnlyList<DueItemDto>>
 {
-    public Task<IReadOnlyList<DueItemDto>> Handle(GetDueItems request, CancellationToken cancellationToken) =>
-        store.DueItemsAsync(context.CompanyId, request.Role, request.Overdue ? null : request.Day, request.Overdue ? request.Day : null, cancellationToken);
+    public async Task<IReadOnlyList<DueItemDto>> Handle(GetDueItems request, CancellationToken cancellationToken) =>
+        await blocks.MarkAsync(request.Role, await store.DueItemsAsync(context.CompanyId, request.Role, request.Overdue ? null : request.Day,
+            request.Overdue ? request.Day : null, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 }
 
 /// <summary>Alocarile unui partener, cele mai noi intai (F3 3.3; tab-ul Alocari din f3-02).</summary>

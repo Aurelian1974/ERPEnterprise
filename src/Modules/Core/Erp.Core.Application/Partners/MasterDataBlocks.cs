@@ -22,7 +22,10 @@ public sealed record PartnerBlockDto(byte BlockedFor, string? Reason, DateTime? 
 
 public sealed record ItemBlockDto(byte BlockedFor, string? Reason, DateTime? BlockedAt, string? BlockedByName, byte[]? RowVersion);
 
-/// <summary>Randul folosit de verificarea de pe documente (core.usp_MasterDataBlock_Check).</summary>
+/// <summary>Un partener blocat pentru scopul cerut (core.usp_PartnerBlock_ListBlocked).</summary>
+public sealed record BlockedPartner(int PartnerId, string Reason);
+
+/// <summary>Articolul, pentru verificarea de pe documente (core.usp_MasterDataBlock_Check).</summary>
 public sealed record BlockState(string Name, bool IsActive, byte BlockedFor, string? Reason);
 
 /// <summary>Accesul la date pentru blocari (NET-06).</summary>
@@ -36,7 +39,10 @@ public interface IMasterDataBlockStore
 
     Task<SavedEntity> SaveItemBlockAsync(int itemId, byte blockedFor, string? reason, byte[]? rowVersion, int userId, CancellationToken ct);
 
-    Task<BlockState?> GetStateAsync(int? partnerId, int? itemId, CancellationToken ct);
+    Task<BlockState?> GetItemStateAsync(int itemId, CancellationToken ct);
+
+    /// <summary>Partenerii blocati pentru scopul dat (bitul din BlockFlags), dintre cei ceruti; cel unit are blocarea celui pastrat.</summary>
+    Task<IReadOnlyList<BlockedPartner>> ListBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, byte purpose, CancellationToken ct);
 }
 
 [Module("Core")]
@@ -128,26 +134,24 @@ internal sealed class SetItemBlockHandler(IMasterDataBlockStore store, IOwnerAcc
     }
 }
 
-/// <summary>IMasterDataBlockCheck (02.01, 6): inactiv sau blocat pentru scopul cerut = Blocked.</summary>
+/// <summary>IMasterDataBlockCheck (02.01, 6): partenerii blocati pentru scopul cerut; articolul inactiv sau blocat.</summary>
 public sealed class MasterDataBlockCheck(IMasterDataBlockStore store) : IMasterDataBlockCheck
 {
-    public async Task<BlockCheckResult> CheckPartnerAsync(int partnerId, BlockPurpose purpose, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<int, string>> GetBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct)
     {
-        var state = await store.GetStateAsync(partnerId, null, ct).ConfigureAwait(false)
-            ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Partenerul nu există.");
-        if (!state.IsActive)
+        ArgumentNullException.ThrowIfNull(partnerIds);
+        if (partnerIds.Count == 0)
         {
-            return new BlockCheckResult(BlockLevel.Blocked, "CORE_PARTNER_INACTIVE", $"Partenerul {state.Name} este inactiv.");
+            return new Dictionary<int, string>();
         }
 
-        return (state.BlockedFor & (byte)purpose) != 0
-            ? new BlockCheckResult(BlockLevel.Blocked, "CORE_PARTNER_BLOCKED", $"Partenerul {state.Name} este blocat pentru {PurposeText(purpose)}: {state.Reason}")
-            : BlockCheckResult.Ok;
+        return (await store.ListBlockedPartnersAsync([.. partnerIds.Distinct()], (byte)purpose, ct).ConfigureAwait(false))
+            .ToDictionary(b => b.PartnerId, b => $"{b.Reason} (blocat pentru {PurposeText(purpose)} pe fișa partenerului)");
     }
 
     public async Task<BlockCheckResult> CheckItemAsync(int itemId, BlockPurpose purpose, CancellationToken ct)
     {
-        var state = await store.GetStateAsync(null, itemId, ct).ConfigureAwait(false)
+        var state = await store.GetItemStateAsync(itemId, ct).ConfigureAwait(false)
             ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Articolul nu există.");
         if (!state.IsActive)
         {

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Dapper;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Partners;
@@ -35,11 +36,21 @@ public sealed class MasterDataBlockStore(IDbSession session) : IMasterDataBlockS
             ItemId = itemId, BlockedFor = blockedFor, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
-    public Task<BlockState?> GetStateAsync(int? partnerId, int? itemId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<BlockState>(Command("core.usp_MasterDataBlock_Check", new
+    public Task<BlockState?> GetItemStateAsync(int itemId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<BlockState>(Command("core.usp_MasterDataBlock_Check", new { ItemId = itemId }, ct));
+
+    public async Task<IReadOnlyList<BlockedPartner>> ListBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, byte purpose, CancellationToken ct)
+    {
+        using var ids = new DataTable { Locale = CultureInfo.InvariantCulture };
+        ids.Columns.Add("Id", typeof(int));
+        foreach (var id in partnerIds)
         {
-            PartnerId = partnerId, ItemId = itemId,
-        }, ct));
+            ids.Rows.Add(id);
+        }
+
+        return (await session.Connection.QueryAsync<BlockedPartner>(Command("core.usp_PartnerBlock_ListBlocked",
+            new { PartnerIds = ids.AsTableValuedParameter("core.IdList"), Purpose = purpose }, ct)).ConfigureAwait(false)).ToList();
+    }
 
     private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
         new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);

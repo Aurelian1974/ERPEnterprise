@@ -274,12 +274,13 @@ internal sealed class CreatePaymentOrdersFromInvoicesValidator : AbstractValidat
             .Must(ids => ids.Count <= 200 && ids.Distinct().Count() == ids.Count).WithMessage("Cel mult 200 de facturi, fiecare o singură dată.");
 }
 
-internal sealed class CreatePaymentOrdersFromInvoicesHandler(IPaymentOrderStore store, Settlement.ISettlementStore settlement, ICurrentContext context,
-    TimeProvider time, IAuditScope audit) : ICommandHandler<CreatePaymentOrdersFromInvoices, IReadOnlyList<int>>
+internal sealed class CreatePaymentOrdersFromInvoicesHandler(IPaymentOrderStore store, Settlement.ISettlementStore settlement, Settlement.PaymentBlocks blocks,
+    ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<CreatePaymentOrdersFromInvoices, IReadOnlyList<int>>
 {
     public async Task<IReadOnlyList<int>> Handle(CreatePaymentOrdersFromInvoices request, CancellationToken cancellationToken)
     {
-        var invoices = await settlement.InvoicesToPayAsync(context.CompanyId, request.OpenItemIds, cancellationToken).ConfigureAwait(false);
+        var invoices = await blocks.MarkAsync(await settlement.InvoicesToPayAsync(context.CompanyId, request.OpenItemIds, cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
         var problems = request.OpenItemIds.Where(id => invoices.All(i => i.OpenItemId != id)).Select(id => $"partida {id} nu există").ToList();
         foreach (var i in invoices)
         {

@@ -164,6 +164,78 @@ public sealed class PaymentProposalIntegrationTests : BankTestBase, IClassFixtur
             new { User = admin, Id = proposal.Id }));
     }
 
+    /// <summary>R98 (hotarat 17.12.2026): blocarea la plati de pe fisa partenerului opreste platile furnizorului in orice firma, nu si incasarile sau restituirile.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task A_supplier_blocked_for_payments_on_the_partner_card_is_not_paid_in_any_way_until_it_is_unblocked()
+    {
+        Permissions.UnionWith([FinancePermissions.PartnerBalanceView]);
+        var today = RomaniaTime.Today(TimeProvider.System);
+        var (account, _) = await NewBank("RON", Company);
+        var (author, chief) = (await NewUser("autor"), await NewUser("sef", "CONTABIL_SEF"));
+        await As(author, new SavePaymentApprovalRules([new ApprovalRuleInput(1, "0", 1, await RoleId("CONTABIL_SEF"))]));
+        var (supplier, other) = (await Supplier(), await Supplier());
+        var invoice = await Invoice(supplier, 300m, today.AddDays(-3));
+        var foreign = await Invoice(other, 50m, today.AddDays(-3));
+        var early = await As(author, new BuildPaymentProposal("Inainte de blocare", today, today, account, [supplier]));
+        var submitted = await As(author, new SubmitPaymentProposal(early.Id, (await As(author, new GetPaymentProposal(early.Id))).RowVersion));
+        await As(chief, Decide(early.Id, submitted.RowVersion));
+        var second = await Invoice(supplier, 120m, today.AddDays(-2));
+
+        Task Block(byte blockedFor) => Execute("""
+            DELETE FROM core.PartnerBlock WHERE PartnerId = @Id;
+            INSERT INTO core.PartnerBlock (PartnerId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)
+            VALUES (@Id, @BlockedFor, N'Litigiu', SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+            """, new { Id = supplier, BlockedFor = blockedFor });
+        async Task<PaymentSettlementResult> Pay(PartnerRole role, bool isRefund, decimal amount, params SettlementTarget[] targets)
+        {
+            PaymentSettlementResult result = null!;
+            await InTransaction(async sp => result = await sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(new PaymentSettlementRequest(Company, supplier, role,
+                "Finance.CashDocument", Interlocked.Increment(ref invoiceSequence), "", "PLATA-R98", today, "RON", 1m, amount, amount, isRefund, targets, false), Ct), Company);
+            return result;
+        }
+
+        async Task<bool> MarkedInSchedule() =>
+            Assert.Single(await As(author, new GetDueItems(PartnerRole.Supplier, today, Overdue: true)), i => i.OpenItemId == second).PartnerBlocked;
+
+        // Blocarea la vanzare si achizitie nu opreste platile.
+        await Block(3);
+        Assert.False(await MarkedInSchedule());
+
+        await Block(4);
+        Assert.True(await MarkedInSchedule());
+        var proposal = await As(author, new BuildPaymentProposal(null, today, today, account, [supplier, other]));
+        Assert.Equal([foreign], (await As(author, new GetPaymentProposal(proposal.Id))).Lines.Select(l => l.OpenItemId));
+        await As(author, new DeletePaymentProposal(proposal.Id, proposal.RowVersion));
+        var orders = await Assert.ThrowsAsync<ErpValidationException>(() => As(author, new Application.Bank.CreatePaymentOrdersFromInvoices(account, [second])));
+        Assert.Contains("este blocat la plată", Assert.Single(orders.Errors["openItemIds"]), StringComparison.Ordinal);
+        var refused = await Refused(() => Pay(PartnerRole.Supplier, false, 120m, new SettlementTarget(second, null)));
+        Assert.Equal("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", refused.Code);
+        Assert.Contains("Litigiu (blocat pentru plăți pe fișa partenerului)", refused.Message, StringComparison.Ordinal);
+
+        // Incasarea de la el (client) si restituirea primita de la furnizor raman permise.
+        await Pay(PartnerRole.Customer, false, 10m);
+        await Pay(PartnerRole.Supplier, true, 5m);
+        var generated = await As(chief, new GeneratePaymentOrders(early.Id));
+        Assert.Empty(generated.PaymentOrderIds);
+        Assert.Contains("plata e blocată", Assert.Single(generated.Skipped), StringComparison.Ordinal);
+
+        await Execute("DELETE FROM core.PartnerBlock WHERE PartnerId = @Id", new { Id = supplier });
+        Assert.Single(await As(author, new Application.Bank.CreatePaymentOrdersFromInvoices(account, [invoice])));
+        await Pay(PartnerRole.Supplier, false, 120m, new SettlementTarget(second, null));
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = second }));
+
+        // Un avans platit inainte de blocare (factura de 300 inchisa, 70 raman) nu se aloca singur pe factura venita cat timp furnizorul e blocat.
+        await Pay(PartnerRole.Supplier, false, 370m);
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = invoice }));
+        await Block(4);
+        var late = await Invoice(supplier, 70m, today);
+        Assert.Equal(-70m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = late }));
+        await Execute("DELETE FROM core.PartnerBlock WHERE PartnerId = @Id", new { Id = supplier });
+        var afterwards = await Invoice(supplier, 30m, today);
+        Assert.Equal(0m, await Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE Id = @Id", new { Id = afterwards }));
+    }
+
     /// <summary>
     /// R123 (N5.6, SP-24): dupa unirea a doi furnizori, partidele raman pe cel unit, dar profilul si conturile bancare trec pe cel pastrat. Propunerea,
     /// scadentarul si ordinele de plata folosesc furnizorul efectiv: nume, cont bancar, filtru si, mai ales, blocarea la plata.

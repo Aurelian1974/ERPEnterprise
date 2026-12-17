@@ -13,7 +13,7 @@ public sealed record OrderBuild(OrderSave Order, IReadOnlyList<string> Warnings)
 /// de ISupplierPriceProvider, cota de TVA, valorile rotunjite prin IPrecisionService si NetAmountRon la cursul zilei comenzii (SP-13).
 /// </summary>
 public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPriceProvider prices, IExchangeRateProvider rates, IPrecisionService precision,
-    IWarehouseLookup warehouses, ICurrentContext context)
+    IWarehouseLookup warehouses, Suppliers.SupplierBlockGuard blocks, ICurrentContext context)
 {
     /// <param name="keepLineNumbers">true la revizie: liniile pastreaza LineNumber-ul lor (cele noi au unul dat de apelant); false la salvare: renumerotare 1..n.</param>
     public async Task<OrderBuild> BuildAsync(SavePurchaseOrder request, bool keepLineNumbers, CancellationToken cancellationToken)
@@ -26,6 +26,12 @@ public sealed class PurchaseOrderBuilder(IPurchaseOrderStore store, ISupplierPri
         if (!keepLineNumbers && request.DeliveryWarehouseId is not null && (warehouse is null || warehouse.CompanyId != companyId || !warehouse.IsActive || warehouse.IsBlocked))
         {
             throw new ErpException(ErpErrorKind.Conflict, "PURCH_ORDER_WAREHOUSE_INVALID", "Gestiunea de livrare nu există în firmă, este inactivă sau blocată.");
+        }
+
+        if (!keepLineNumbers)
+        {
+            // La revizie blocarea opreste numai cresterea valorii (A3 4.9): o verifica PurchaseOrderReviser, dupa calcul.
+            await blocks.EnsureNotBlockedAsync(request.PartnerId, cancellationToken).ConfigureAwait(false);
         }
 
         var data = await store.LoadLineDataAsync(companyId, request.PartnerId, [.. request.Lines.Select(l => new OrderItemKey(l.ItemVariantId, l.UomId)).Distinct()],

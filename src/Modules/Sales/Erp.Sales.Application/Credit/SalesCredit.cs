@@ -141,11 +141,11 @@ internal static class SalesVisibilityGuard
 }
 
 /// <summary>
-/// Verificarea creditului (V1 4.3). Clientul blocat se opreste mereu (52004). In punctele bifate in setari, cu modul efectiv: limita depasita (52005)
+/// Verificarea creditului (V1 4.3). Clientul blocat, in firma sau pe fisa partenerului, se opreste mereu (52004). In punctele bifate in setari, cu modul efectiv: limita depasita (52005)
 /// sau o factura restanta peste prag (52006) dau avertizare (modul 1) sau oprire (modul 2), afara de cazul in care o deblocare valabila acopera documentul.
 /// </summary>
 public sealed class CreditCheckService(ICustomerTermsStore terms, ISalesSettingsStore settings, ISalesCreditStore store, IPartnerBalanceQueries balances,
-    TimeProvider time) : ICreditCheck
+    IMasterDataBlockCheck blocks, TimeProvider time) : ICreditCheck
 {
     public async Task<CreditExposure> GetExposureAsync(int companyId, int partnerId, decimal currentDocumentRon, CancellationToken ct)
     {
@@ -156,9 +156,10 @@ public sealed class CreditCheckService(ICustomerTermsStore terms, ISalesSettings
         var open = await store.GetOpenAmountsAsync(companyId, partnerId, ct).ConfigureAwait(false);
         var orders = s.CreditExposureIncludesOrders ? open.OpenOrdersRon : 0m;
         var balanceRon = balance.Sum(b => b.BalanceRon);
+        var (isBlocked, blockReason) = await CustomerBlocks.ResolveAsync(blocks, t, ct).ConfigureAwait(false);
         return new CreditExposure(partnerId, balanceRon, balance.Sum(b => b.OverdueRon), balance.Count == 0 ? 0 : balance.Max(b => b.MaxOverdueDays),
             open.UninvoicedDeliveriesRon, orders, currentDocumentRon, balanceRon + open.UninvoicedDeliveriesRon + orders + currentDocumentRon, t.CreditLimitAmount,
-            t.EffectiveCreditCheckMode, t.EffectiveOverdueBlockDays, t.IsBlocked, t.BlockReason);
+            t.EffectiveCreditCheckMode, t.EffectiveOverdueBlockDays, isBlocked, blockReason);
     }
 
     public async Task<CreditCheckResult> CheckAsync(int companyId, CreditCheckRequest request, CancellationToken ct)

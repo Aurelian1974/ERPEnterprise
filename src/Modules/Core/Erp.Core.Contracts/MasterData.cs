@@ -14,13 +14,21 @@ public enum BlockLevel
     Blocked,
 }
 
-/// <summary>
-/// Rezultatul verificarii: Blocked = documentul nu se poate valida (Code: CORE_PARTNER_BLOCKED, CORE_ITEM_BLOCKED,
-/// CORE_PARTNER_INACTIVE, CORE_ITEM_INACTIVE).
-/// </summary>
+/// <summary>Rezultatul verificarii unui articol: Blocked = documentul nu se poate valida (Code: CORE_ITEM_BLOCKED, CORE_ITEM_INACTIVE).</summary>
 public sealed record BlockCheckResult(BlockLevel Level, string? Code, string? Message)
 {
     public static readonly BlockCheckResult Ok = new(BlockLevel.None, null, null);
+}
+
+/// <summary>Intrebarea pentru un singur partener.</summary>
+public static class MasterDataBlockCheckExtensions
+{
+    /// <returns>Motivul blocarii; null = neblocat pentru scopul dat.</returns>
+    public static async Task<string?> GetPartnerBlockAsync(this IMasterDataBlockCheck blocks, int partnerId, BlockPurpose purpose, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        return (await blocks.GetBlockedPartnersAsync([partnerId], purpose, ct).ConfigureAwait(false)).GetValueOrDefault(partnerId);
+    }
 }
 
 /// <summary>Ce se unifica (02.01, 3.6 punctul 7): partenerii sau articolele.</summary>
@@ -50,7 +58,11 @@ public interface IMergeCheck
 /// </summary>
 public interface IMasterDataBlockCheck
 {
-    Task<BlockCheckResult> CheckPartnerAsync(int partnerId, BlockPurpose purpose, CancellationToken ct);
+    /// <summary>
+    /// Partenerii blocati pentru scopul dat (dintre cei ceruti), cu motivul gata de afisat; cei neblocati lipsesc. Un partener unit in altul
+    /// are blocarea celui pastrat. Modulul o aplica in aceleasi locuri ca blocarea lui pe firma, cu codul lui de eroare.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, string>> GetBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct);
 
     Task<BlockCheckResult> CheckItemAsync(int itemId, BlockPurpose purpose, CancellationToken ct);
 }

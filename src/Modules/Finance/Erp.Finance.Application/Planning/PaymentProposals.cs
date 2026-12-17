@@ -201,8 +201,8 @@ internal sealed class BuildPaymentProposalValidator : AbstractValidator<BuildPay
     }
 }
 
-internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time,
-    IAuditScope audit) : ICommandHandler<BuildPaymentProposal, FinanceSaved>
+internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, PaymentBlocks blocks, ICurrentContext context,
+    TimeProvider time, IAuditScope audit) : ICommandHandler<BuildPaymentProposal, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(BuildPaymentProposal request, CancellationToken cancellationToken)
     {
@@ -215,6 +215,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
 
         var candidates = await store.CandidatesAsync(context.CompanyId, request.DueDateUntil, request.PartnerIds is { Count: > 0 } ? request.PartnerIds : null,
             request.Currencies is { Count: > 0 } ? request.Currencies : null, request.MaxPriority, null, cancellationToken).ConfigureAwait(false);
+        candidates = await blocks.WithoutBlockedAsync(candidates, cancellationToken).ConfigureAwait(false);
         if (request.OpenItemIds is { Count: > 0 })
         {
             // „Trimite in propunere de plata” din Scadentar: numai partidele alese; cele deja cuprinse in alta propunere nu mai sunt candidate.
@@ -222,7 +223,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
             candidates = candidates.Where(c => chosen.Contains(c.OpenItemId)).ToList();
             if (candidates.Count == 0)
             {
-                throw SettlementErrors.Invalid("openItemIds", "Partidele alese nu mai pot intra într-o propunere: sunt deja în altă propunere sau nu mai sunt de plată.");
+                throw SettlementErrors.Invalid("openItemIds", "Partidele alese nu mai pot intra într-o propunere: sunt deja în altă propunere, sunt blocate la plată sau nu mai sunt de plată.");
             }
         }
 
@@ -462,7 +463,7 @@ public sealed record GeneratedOrdersDto(IReadOnlyList<int> PaymentOrderIds, IRea
 public sealed record GeneratePaymentOrders(int Id) : ICommand<GeneratedOrdersDto>;
 
 internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, IPaymentOrderStore orders, PaymentOrderWorkflow workflow, ISettlementStore settlement,
-    IExchangeRateProvider rates, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<GeneratePaymentOrders, GeneratedOrdersDto>
+    PaymentBlocks blocks, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<GeneratePaymentOrders, GeneratedOrdersDto>
 {
     public async Task<GeneratedOrdersDto> Handle(GeneratePaymentOrders request, CancellationToken cancellationToken)
     {
@@ -474,7 +475,8 @@ internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, 
 
         var today = BusinessDay.Today(time);
         var proposed = p.Lines.Where(l => l.LineStatus == ProposalLineStatus.Proposed).ToList();
-        var invoices = (await settlement.InvoicesToPayAsync(context.CompanyId, proposed.Select(l => l.OpenItemId).ToList(), cancellationToken).ConfigureAwait(false))
+        var payable = await settlement.InvoicesToPayAsync(context.CompanyId, proposed.Select(l => l.OpenItemId).ToList(), cancellationToken).ConfigureAwait(false);
+        var invoices = (await blocks.MarkAsync(payable, cancellationToken).ConfigureAwait(false))
             .ToDictionary(i => i.OpenItemId);
         var marks = new List<(long LineId, int? PaymentOrderId, string? Reason)>();
         var skipped = new List<string>();

@@ -174,7 +174,7 @@ Un rând pe furnizor și firmă. Se creează automat la primul document de achiz
 | `RequiresOrder` | `tinyint NULL` | Suprascrie setarea firmei (3.7): 0 nu, 1 avertizare, 2 blocare pentru facturile cu articole stocabile fără comandă |
 | `ReceiptTolerancePct` | `decimal(9,4) NULL` | Suprascrie toleranța de recepție a firmei pentru acest furnizor |
 | `ReceiptMinShelfLifePct` | `decimal(9,4) NULL` | Suprascrie pragul de termen rămas la recepție (adăugat de A4 §3.6) |
-| `IsBlocked`, `BlockReason` | `bit`, `nvarchar(300)` | Furnizor blocat pentru comenzi noi (de exemplu calitate slabă sau litigiu). Facturile pentru comenzile deja trimise se pot înregistra. Blocarea vine și din evaluarea „Neaprobat” (A7 §3.3); deblocarea cere motiv, o face doar `Purch.Supplier.Block` și se scrie în jurnalul de excepții (A7 §3.5) (precizare din Achiziții A7, 27.11.2026) |
+| `IsBlocked`, `BlockReason` | `bit`, `nvarchar(300)` | Furnizor blocat pentru comenzi noi (de exemplu calitate slabă sau litigiu). Facturile pentru comenzile deja trimise se pot înregistra. Blocarea vine și din evaluarea „Neaprobat” (A7 §3.3); deblocarea cere motiv, o face doar `Purch.Supplier.Block` și se scrie în jurnalul de excepții (A7 §3.5) (precizare din Achiziții A7, 27.11.2026). Blocarea la achiziție de pe fișa partenerului (Nucleu, comună tuturor firmelor) oprește aceleași documente, în fiecare firmă (`SupplierBlockGuard`; hotărât la R98, 17.12.2026) |
 | `IsCritical` | `bit` | Furnizor critic: inclus mereu în campania de evaluare, indiferent de cheltuială (A7 §3.3) (precizare din Achiziții A7, 27.11.2026) |
 | `Rating` | `tinyint NULL` | 1–5, setat manual. Scorul calculat (0–100) și clasa vin din A7 (`ISupplierPerformanceReader`); ratingul manual se folosește doar la furnizorii cu „date insuficiente” (precizare din Achiziții A7, 27.11.2026) |
 | `Notes` | `nvarchar(1000) NULL` | — |
@@ -475,7 +475,7 @@ Plaja de erori `53000–53999` se împarte pe părți: A1 `53000–53099`, A2 `5
 | 53007 | `PURCH_MATCH_RULE_INVALID` | 400 | Tipar gol, doar `*` sau mai lung de 200 de caractere |
 | 53008 | `PURCH_SETTINGS_INVALID` | 400 | Toleranță în afara intervalului 0–100 sau prag negativ |
 | 53009 | `PURCH_NO_ACTIVE_TRANSACTION` | 409 | Utilizatorul nu are nicio tranzacție activă pentru tipul de document |
-| 53010 | `PURCH_SUPPLIER_BLOCKED` | 409 | Comandă nouă pentru un furnizor blocat în firmă |
+| 53010 | `PURCH_SUPPLIER_BLOCKED` | 409 | Cerere de ofertă, comandă sau aviz nou pentru un furnizor blocat în firmă sau pe fișa partenerului; pentru blocarea de pe fișă, și validarea facturii |
 
 ## 8. Permisiuni și roluri
 

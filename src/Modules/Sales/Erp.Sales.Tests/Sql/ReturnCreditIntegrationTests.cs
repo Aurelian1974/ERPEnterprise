@@ -381,6 +381,79 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
             """, new { L = invoice.Lines[0].Id }));
     }
 
+    /// <summary>R98 (hotărât 17.12.2026): blocarea la vânzare de pe fișa partenerului oprește documentele noi în orice firmă; returul și nota de credit rămân.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task A_customer_blocked_on_the_partner_card_gets_no_new_documents_but_returns_and_credit_notes_go_on()
+    {
+        await Ensure(qualityCheck: false);
+        var c = await Catalog(2m);
+        var (note, partner, _, variant) = await Delivered(100m, 2m, 1m, c);
+        var invoice = await Invoiced(note, 60m);
+        async Task<SalesDocumentSaved> Order() => await Send(new SaveSalesOrder(Id: null, TransactionTypeId: null, DocDate: Today, PartnerId: partner, DeliveryPointId: null,
+            SalesAgentId: null, SalesChannelId: null, CustomerOrderRef: Unique("PO-"), CustomerOrderDate: Today, CurrencyCode: "RON", PriceListId: c.ListId,
+            PaymentTermDays: null, PaymentMethodId: null, ShippingMethodId: null, Incoterm: null, IncotermPlace: null, WarehouseId: note.Header.WarehouseId,
+            RequestedDate: null, AllowPartialDelivery: null, ReservationPriority: 3, AdvancePct: null, NoteToCustomer: null, NoteToWarehouse: null, InternalNote: null,
+            Lines: [new SalesOrderLineInput(null, QuoteLineKind.Item, variant, null, 5m, null, null, 0m, null, null, null, null)], RowVersion: null));
+
+        // Ciornele de dinainte de blocare: o comandă, avizul unei comenzi confirmate și factura restului livrat.
+        var draftOrder = await Order();
+        var toDeliver = await Order();
+        await Send(new ConfirmSalesOrder(toDeliver.Id, toDeliver.RowVersion));
+        await Query<int>("UPDATE sales.SalesOrder SET CreditHold = 0, CreditHoldReason = NULL WHERE Id = @Id; SELECT 1;", new { toDeliver.Id });
+        var confirmed = await Send(new GetSalesOrder(toDeliver.Id));
+        var draftNote = await Send(new GenerateDeliveryNote(await Transaction("AV-CV"),
+            [new GenerationPick(SalesDocumentTypes.Order, confirmed.Header.Id, confirmed.Lines[0].Id, 5m, null, null)]));
+        var draftInvoice = await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, 40m, null, null)], null));
+
+        // Numai blocarea la plăți nu privește vânzarea; cea la vânzare, da, cu motivul și locul ei.
+        Task<int> Block(byte blockedFor) => Query<int>("""
+            DELETE FROM core.PartnerBlock WHERE PartnerId = @partner;
+            INSERT INTO core.PartnerBlock (PartnerId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)
+            VALUES (@partner, @blockedFor, N'Insolvență', SYSUTCDATETIME(), SYSUTCDATETIME(), 1); SELECT 1;
+            """, new { partner, blockedFor });
+        async Task<EffectiveCustomerTerms> Terms(int companyId)
+        {
+            EffectiveCustomerTerms terms = null!;
+            await InTransaction(async services => terms = await services.GetRequiredService<ICustomerTermsProvider>().GetEffectiveAsync(companyId, partner, Ct));
+            return terms;
+        }
+
+        await Block(6);
+        Assert.False((await Terms(Database.CompanyId)).IsBlocked);
+        await Block(1);
+        Assert.True((await Terms(Database.CompanyId)).IsBlocked);
+        Assert.True((await Terms(Database.OtherCompanyId)).IsBlocked);
+
+        var refusals = new List<ErpException>
+        {
+            await Assert.ThrowsAsync<ErpException>(() => Send(new ConfirmSalesOrder(draftOrder.Id, draftOrder.RowVersion))),
+            await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateDeliveryNote(draftNote.Id, draftNote.RowVersion))),
+            await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateInvoice(draftInvoice.Id, draftInvoice.RowVersion))),
+        };
+        Assert.All(refusals, e =>
+        {
+            Assert.Equal("SALES_CUSTOMER_BLOCKED", e.Code);
+            Assert.Contains("Insolvență (blocat pentru vânzare pe fișa partenerului)", e.Message, StringComparison.Ordinal);
+        });
+        Assert.Contains((await Order()).Warnings, w => w.Contains("Insolvență", StringComparison.Ordinal));
+        var exposure = await Send(new Erp.Sales.Application.Credit.GetCustomerExposure(partner));
+        Assert.True(exposure.IsBlocked);
+        // Condițiile firmei rămân cu blocarea lor: salvarea lor nu preia blocarea de pe fișă.
+        Assert.False((await Send(new Erp.Sales.Application.Customers.GetCustomerTerms(partner))).IsBlocked);
+
+        // Returul și nota de credit a facturii validate merg mai departe.
+        var returned = await Return(note, partner, 10m);
+        Assert.NotEqual(CustomerReturnStatus.Draft, (await Send(new ReceiveReturn(returned.Id, null, returned.RowVersion))).Status);
+        var credit = await Send(new CreatePriceDifferenceCredit(invoice.Header.Id, await Reason("PRETGRESIT"), null, [new PriceDifferenceInput(invoice.Lines[0].Id, 0.10m)]));
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(credit.Id, credit.RowVersion))).Status);
+
+        // Deblocat, ciorna se confirmă.
+        await Query<int>("DELETE FROM core.PartnerBlock WHERE PartnerId = @partner; SELECT 1;", new { partner });
+        Assert.NotNull((await Send(new ConfirmSalesOrder(draftOrder.Id, draftOrder.RowVersion))).Number);
+    }
+
     [Fact]
     [Trait("Criteriu", "02.03-V6-A6")]
     public async Task A_price_difference_credits_the_value_without_quantity_and_is_posted_as_a_discount()

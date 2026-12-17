@@ -165,11 +165,16 @@ internal sealed class SavePurchaseApprovalRulesHandler(IPurchaseOrderStore store
 }
 
 internal sealed class SubmitPurchaseOrderHandler(IPurchaseOrderStore store, INumberSeriesService numbers, IPurchaseOrderSender sender, ApprovalNotifier approvals,
-    PurchaseOrderExceptions exceptions, ICurrentContext context, IAuditScope audit) : ICommandHandler<SubmitPurchaseOrder, PurchaseOrderSubmitted>
+    PurchaseOrderExceptions exceptions, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, IAuditScope audit) : ICommandHandler<SubmitPurchaseOrder, PurchaseOrderSubmitted>
 {
     public async Task<PurchaseOrderSubmitted> Handle(SubmitPurchaseOrder request, CancellationToken cancellationToken)
     {
         var detail = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
+        if (detail.Header.Status == PurchaseOrderStatus.Draft)
+        {
+            await blocks.EnsureNotBlockedAsync(detail.Header.PartnerId, cancellationToken).ConfigureAwait(false);
+        }
+
         string? number = null;
         if (detail.Header.Number is null && detail.Header.Status == PurchaseOrderStatus.Draft)
         {
@@ -258,7 +263,8 @@ internal sealed class SendPurchaseOrderHandler(IPurchaseOrderSender sender, IAud
 
 /// <inheritdoc cref="IPurchaseOrderSender"/>
 public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTermsStore supplierTerms, IPurchaseOrderPrinter printer, IAttachmentStore attachments,
-    IEmailOutbox email, IOutbox outbox, ICompanyDirectory companies, IWarehouseLookup warehouses, ICurrentContext context) : IPurchaseOrderSender
+    IEmailOutbox email, IOutbox outbox, ICompanyDirectory companies, IWarehouseLookup warehouses, Suppliers.SupplierBlockGuard blocks,
+    ICurrentContext context) : IPurchaseOrderSender
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
 
@@ -268,6 +274,7 @@ public sealed class PurchaseOrderSender(IPurchaseOrderStore store, ISupplierTerm
         var sent = await store.SendAsync(companyId, orderId, context.UserId, ct).ConfigureAwait(false);
         var detail = await store.GetAsync(companyId, orderId, ct).ConfigureAwait(false) ?? throw OrderErrors.NotFound();
         var h = detail.Header;
+        await blocks.EnsureNotBlockedAsync(h.PartnerId, ct).ConfigureAwait(false);
         var supplier = await supplierTerms.GetAsync(companyId, h.PartnerId, ct).ConfigureAwait(false);
         // Cu adresa de email (pe comanda sau in conditiile furnizorului) comanda pleaca pe email; fara ea se marcheaza doar trimisa (transmisa pe alt canal).
         var recipient = PurchaseOrderRules.Recipient(h.SupplierEmail, supplier.OrderEmail, supplier.PartnerEmail);

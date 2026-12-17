@@ -261,7 +261,8 @@ internal static class SettlementErrors
     public static ErpException Blocked(string documentNo) =>
         ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", $"Factura {documentNo} este blocată la plată.");
 
-    public static ErpException PartnerBlocked() => ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", "Furnizorul este blocat la plată.");
+    public static ErpException PartnerBlocked(string? reason = null) =>
+        ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", reason is null ? "Furnizorul este blocat la plată." : $"Furnizorul este blocat la plată: {reason}.");
 
     public static ErpException NotInSpv(string documentNo) =>
         ErpException.Conflict("FIN_OPEN_ITEM_NOT_IN_SPV", $"Factura {documentNo} nu a fost primită în SPV; plata ei este blocată.");
@@ -283,7 +284,8 @@ internal static class SettlementErrors
 /// Alocarea (F3 4.1–4.3): plata noua pe facturile indicate, apoi FIFO dupa profil; factura noua pe platile nealocate (FIFO) si storno pe factura
 /// stornata; verificarile de blocare, SPV si litigiu (3.8, 4.2). Totul in tranzactia apelantului.
 /// </summary>
-public sealed class SettlementService(ISettlementStore store, IFinanceSettings settings, IOutbox outbox, ICurrentContext context, IExchangeRateProvider rates)
+public sealed class SettlementService(ISettlementStore store, IFinanceSettings settings, IOutbox outbox, ICurrentContext context, IExchangeRateProvider rates,
+    PaymentBlocks blocks)
     : ISettlementService
 {
     public async Task<PaymentSettlementResult> RegisterPaymentAsync(PaymentSettlementRequest request, CancellationToken ct)
@@ -307,6 +309,11 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         if (isSupplierPayment && created.IsPartnerPaymentBlocked)
         {
             throw SettlementErrors.PartnerBlocked();
+        }
+
+        if (isSupplierPayment && await blocks.ReasonAsync(request.PartnerId, ct).ConfigureAwait(false) is { } blockReason)
+        {
+            throw SettlementErrors.PartnerBlocked(blockReason);
         }
 
         var side = sign > 0 ? (byte)2 : (byte)1;

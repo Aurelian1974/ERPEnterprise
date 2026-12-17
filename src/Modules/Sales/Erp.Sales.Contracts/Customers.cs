@@ -58,7 +58,10 @@ public sealed record CustomerMatchResult(int? ItemVariantId, int? UomId, Custome
 /// <summary>Agentul propus pe un document nou: titularul, inlocuitorul care il preia in perioada lui (HandledByAgentId) si sursa propunerii.</summary>
 public sealed record AgentProposal(int? AgentId, int? HandledByAgentId, AgentProposalSource Source);
 
-/// <summary>Conditiile efective ale clientului in firma, cu precedenta aplicata (client, grupa, firma), pentru documentele celorlalte parti.</summary>
+/// <summary>
+/// Conditiile efective ale clientului in firma, cu precedenta aplicata (client, grupa, firma), pentru documentele celorlalte parti.
+/// IsBlocked = blocat in conditiile firmei sau la vanzare, pe fisa partenerului (comun tuturor firmelor).
+/// </summary>
 public sealed record EffectiveCustomerTerms(int PartnerId, bool HasTerms, int? CustomerGroupId, int? PriceListId, string CurrencyCode, short PaymentTermDays,
     int? PaymentMethodId, decimal? CreditLimitAmount, CreditCheckMode CreditCheckMode, short OverdueBlockDays, bool CashOnly, int? PayerPartnerId,
     int? SalesAgentId, int? SalesZoneId, int? ShippingMethodId, int? DefaultWarehouseId, InvoiceGrouping InvoiceGrouping, bool RequiresCustomerOrderRef,

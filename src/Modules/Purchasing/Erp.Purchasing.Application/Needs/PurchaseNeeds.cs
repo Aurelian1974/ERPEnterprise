@@ -206,7 +206,8 @@ internal sealed class CalculatePurchaseNeedValidator : AbstractValidator<Calcula
 
 internal sealed class CalculatePurchaseNeedHandler(IPurchaseNeedStore store, IStockLedger ledger, IEnumerable<IStockPolicyProvider> policies,
     IPurchaseOrderSupply supply, ISupplierPriceProvider prices, IExchangeRateProvider rates, IPurchaseSettingsProvider settings, ITransactionTypeService transactions,
-    IDocumentLinkService links, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<CalculatePurchaseNeed, long>
+    IDocumentLinkService links, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<CalculatePurchaseNeed, long>
 {
     public async Task<long> Handle(CalculatePurchaseNeed request, CancellationToken cancellationToken)
     {
@@ -231,7 +232,8 @@ internal sealed class CalculatePurchaseNeedHandler(IPurchaseNeedStore store, ISt
         }
 
         var inputs = await store.GetInputsAsync(companyId, request.WarehouseIds, previousId, cancellationToken).ConfigureAwait(false);
-        var suppliers = inputs.Suppliers.ToDictionary(s => s.ItemVariantId);
+        var blocked = await blocks.BlockedAsync(inputs.Suppliers.Select(s => s.PartnerId), cancellationToken).ConfigureAwait(false);
+        var suppliers = inputs.Suppliers.ToDictionary(s => s.ItemVariantId, s => s with { IsBlocked = s.IsBlocked || blocked.ContainsKey(s.PartnerId) });
         var lines = new List<NeedLineSave>();
         var horizonMax = today;
 

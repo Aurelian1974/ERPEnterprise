@@ -26,9 +26,20 @@ public sealed partial class PartnerIntegrationTests
         var stale = await Assert.ThrowsAsync<ErpException>(() => Send(new SetPartnerBlock(partner.Id, 0, null, new byte[8])));
         Assert.Equal(CoreErrorCodes.ConcurrencyConflict, stale.Code);
 
-        var payments = await Use<IMasterDataBlockCheck, BlockCheckResult>(c => c.CheckPartnerAsync(partner.Id, BlockPurpose.Payments, Ct));
-        Assert.Equal((BlockLevel.Blocked, "CORE_PARTNER_BLOCKED"), (payments.Level, payments.Code));
-        Assert.Equal(BlockLevel.None, (await Use<IMasterDataBlockCheck, BlockCheckResult>(c => c.CheckPartnerAsync(partner.Id, BlockPurpose.Sales, Ct))).Level);
+        // Numai pentru scopul blocat și numai partenerul blocat; cel unit în el are blocarea lui, oricât de lung e lanțul.
+        var free = (await Send(CityPartner("Alba Iulia", "AB"))).Id;
+        var merged = (await Send(CityPartner("Alba Iulia", "AB"))).Id;
+        var chained = (await Send(CityPartner("Alba Iulia", "AB"))).Id;
+        await Sql("UPDATE core.Partner SET MergedIntoId = @kept, IsActive = 0 WHERE Id = @merged; UPDATE core.Partner SET MergedIntoId = @merged, IsActive = 0 WHERE Id = @chained;",
+            new { kept = partner.Id, merged, chained });
+        Task<IReadOnlyDictionary<int, string>> Blocked(BlockPurpose purpose) => Use<IMasterDataBlockCheck, IReadOnlyDictionary<int, string>>(c =>
+            c.GetBlockedPartnersAsync([partner.Id, free, merged, chained, partner.Id], purpose, Ct));
+        var payments = await Blocked(BlockPurpose.Payments);
+        Assert.Equal(new[] { partner.Id, merged, chained }.Order(), payments.Keys.Order());
+        Assert.All(payments.Values, r => Assert.Equal("Litigiu în instanță (blocat pentru plăți pe fișa partenerului)", r));
+        Assert.Empty(await Blocked(BlockPurpose.Sales));
+        Assert.Empty(await Blocked(BlockPurpose.Purchases));
+        Assert.Empty(await Use<IMasterDataBlockCheck, IReadOnlyDictionary<int, string>>(c => c.GetBlockedPartnersAsync([], BlockPurpose.Payments, Ct)));
         Assert.Contains((await Send(new SearchPartners(Blocked: true, PageSize: 200))).Items, p => p.Id == partner.Id && p.BlockedFor == BlockFlags.Payments);
 
         await Send(new SetPartnerBlock(partner.Id, 0, "ignorat", blocked.RowVersion));

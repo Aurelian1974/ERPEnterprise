@@ -232,14 +232,18 @@ internal sealed class ListRfqsHandler(IRfqStore store, ICurrentContext context) 
     public Task<IReadOnlyList<RfqRow>> Handle(ListRfqs request, CancellationToken cancellationToken) => store.ListAsync(context.CompanyId, request.Status, cancellationToken);
 }
 
-internal sealed class GetRfqHandler(IRfqStore store, ICurrentContext context) : IQueryHandler<GetRfq, RfqDetail>
+internal sealed class GetRfqHandler(IRfqStore store, Suppliers.SupplierBlockGuard blocks, ICurrentContext context) : IQueryHandler<GetRfq, RfqDetail>
 {
-    public async Task<RfqDetail> Handle(GetRfq request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw RfqErrors.NotFound();
+    public async Task<RfqDetail> Handle(GetRfq request, CancellationToken cancellationToken)
+    {
+        var rfq = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw RfqErrors.NotFound();
+        var blocked = await blocks.BlockedAsync(rfq.Suppliers.Select(s => s.PartnerId), cancellationToken).ConfigureAwait(false);
+        return blocked.Count == 0 ? rfq : rfq with { Suppliers = [.. rfq.Suppliers.Select(s => s with { IsBlocked = s.IsBlocked || blocked.ContainsKey(s.PartnerId) })] };
+    }
 }
 
 internal sealed class SaveRfqHandler(IRfqStore store, IPurchaseOrderStore orders, IPurchaseSettingsProvider settings, ITransactionTypeService transactions,
-    Erp.Inventory.Contracts.IWarehouseLookup warehouses, ICurrentContext context, TimeProvider time) : ICommandHandler<SaveRfq, long>
+    Erp.Inventory.Contracts.IWarehouseLookup warehouses, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time) : ICommandHandler<SaveRfq, long>
 {
     public async Task<long> Handle(SaveRfq request, CancellationToken cancellationToken)
     {
@@ -264,6 +268,7 @@ internal sealed class SaveRfqHandler(IRfqStore store, IPurchaseOrderStore orders
         }
 
         await Receipts.ReceiptWarehouses.EnsureOfCompanyAsync(warehouses, companyId, [request.DeliveryWarehouseId], cancellationToken).ConfigureAwait(false);
+        await blocks.EnsureNoneBlockedAsync(request.Suppliers.Select(s => s.PartnerId), cancellationToken).ConfigureAwait(false);
         var config = await settings.GetAsync(companyId, cancellationToken).ConfigureAwait(false);
         var docDate = existing?.Header.DocDate ?? today;
         var due = request.ResponseDueAt ?? RfqRules.AddWorkingDays(docDate, config.RfqResponseDays);
@@ -371,10 +376,11 @@ internal sealed class GenerateRfqFromNeedHandler(IRfqStore store, IPurchaseNeedS
     }
 }
 
-internal sealed class InviteRfqSupplierHandler(IRfqStore store, ICurrentContext context) : ICommandHandler<InviteRfqSupplier, int>
+internal sealed class InviteRfqSupplierHandler(IRfqStore store, Suppliers.SupplierBlockGuard blocks, ICurrentContext context) : ICommandHandler<InviteRfqSupplier, int>
 {
     public async Task<int> Handle(InviteRfqSupplier request, CancellationToken cancellationToken)
     {
+        await blocks.EnsureNotBlockedAsync(request.PartnerId, cancellationToken).ConfigureAwait(false);
         await store.InviteSupplierAsync(context.CompanyId, request.RfqId, new RfqSupplierInput(request.PartnerId, request.ContactEmail?.Trim(),
             request.Language is "en" ? "en" : "ro"), cancellationToken).ConfigureAwait(false);
         return 1;
@@ -382,7 +388,8 @@ internal sealed class InviteRfqSupplierHandler(IRfqStore store, ICurrentContext 
 }
 
 internal sealed class SendRfqHandler(IRfqStore store, ISupplierTermsStore supplierTerms, RfqSupplierDocuments documents, IAttachmentStore attachments,
-    IEmailOutbox email, INumberSeriesService numbers, ICompanyDirectory companies, ICurrentContext context, TimeProvider time) : ICommandHandler<SendRfq, RfqSent>
+    IEmailOutbox email, INumberSeriesService numbers, ICompanyDirectory companies, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time)
+    : ICommandHandler<SendRfq, RfqSent>
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
 
@@ -391,6 +398,8 @@ internal sealed class SendRfqHandler(IRfqStore store, ISupplierTermsStore suppli
         var companyId = context.CompanyId;
         var today = OrderDays.Today(time);
         var rfq = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw RfqErrors.NotFound();
+        // Numai cei care primesc cererea acum: unul care a primit-o inainte de blocare nu opreste trimiterea catre ceilalti.
+        await blocks.EnsureNoneBlockedAsync(rfq.Suppliers.Where(s => s.Status == RfqSupplierStatus.ToSend).Select(s => s.PartnerId), cancellationToken).ConfigureAwait(false);
         var number = rfq.Header.Number;
         if (number is null && rfq.Lines.Count > 0 && rfq.Suppliers.Count > 0 && rfq.Header.Status == RfqStatus.Draft)
         {

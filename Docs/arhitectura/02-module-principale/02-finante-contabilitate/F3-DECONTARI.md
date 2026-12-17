@@ -218,7 +218,7 @@ Conținutul minim cerut evenimentelor `FacturaEmisa` și `FacturaFurnizorValidat
 5. Dacă alocarea închide o factură, F3 publică `FacturaAchitata` (Vânzări și Achiziții își actualizează starea, CRM vede istoricul).
 6. Stornarea plății (F1, F2) apelează `ISettlementService.ReversePaymentAsync`: alocările ei se desfac, iar facturile redevin deschise.
 
-Blocările se verifică înainte de alocare: factură de furnizor blocată la plată, partener blocat, regula SPV (3.8), factură în litigiu. Toate dau o eroare clară (secțiunea 7) sau o avertizare care se confirmă, după caz.
+Blocările se verifică înainte de alocare: factură de furnizor blocată la plată, furnizor blocat (în profilul firmei sau la plăți, pe fișa partenerului, comun tuturor firmelor; `PaymentBlocks`, R98, 17.12.2026), regula SPV (3.8), factură în litigiu. Toate dau o eroare clară (secțiunea 7) sau o avertizare care se confirmă, după caz.
 
 ### 4.3 Alocarea manuală
 
@@ -537,7 +537,7 @@ Coduri de eroare (plaja F3 `51400–51599`, prefix API `FIN_`):
 | 51403 | `FIN_ALLOCATION_EXCEEDS_OPEN` | 409 | Suma alocată depășește restul de plată (inclusiv după o alocare concurentă) |
 | 51404 | `FIN_ALLOCATION_UNDO_NOT_ALLOWED` | 409 | Desfacerea unei alocări din compensare, efect sau ajustare (se stornează documentul) |
 | 51405 | `FIN_OPEN_ITEM_DUPLICATE_SOURCE` | 409 | A doua partidă pentru același document sursă (eveniment repetat tratat ca idempotent în consumator) |
-| 51406 | `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` | 409 | Plată pe o factură sau la un furnizor blocat la plată |
+| 51406 | `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` | 409 | Plată pe o factură blocată sau către un furnizor blocat la plată, în firmă sau pe fișa partenerului; încasările și restituirile nu sunt oprite |
 | 51407 | `FIN_OPEN_ITEM_NOT_IN_SPV` | 409 | Plată pe o factură de furnizor neprimită în SPV, cu regula pe Blocare |
 | 51408 | `FIN_OPEN_ITEM_NOT_IN_SPV_UNCONFIRMED` | 409 | Idem, cu regula pe Avertizare, neconfirmată |
 | 51409 | `FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED` | 409 | Alocare manuală pe o partidă în litigiu, neconfirmată |

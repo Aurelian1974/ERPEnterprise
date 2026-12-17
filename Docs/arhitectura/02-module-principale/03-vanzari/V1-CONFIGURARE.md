@@ -189,7 +189,7 @@ Un rând pe client și firmă. Se creează automat la primul document de vânzar
 | `ReturnPolicyId` | `int NULL` | Politica de retur a clientului (`sales.ReturnPolicy`, V6 §3.6); gol = politica grupei comerciale, apoi cea implicită a firmei (precizare din Vânzări V6, 27.11.2026) |
 | `EmailOnValidation` | `bit NULL` | Suprascrie setarea firmei: factura pleacă sau nu pe email la validare (V5 §3.10) (precizare din Vânzări V5, 27.11.2026) |
 | `InvoiceEmail` | `nvarchar(200) NULL` | Adresa la care pleacă PDF-ul facturii, pe lângă e-Factura; altfel contactul cu rolul „facturare” din Nucleu |
-| `IsBlocked`, `BlockReason` | `bit`, `nvarchar(300)` | Client blocat pentru comenzi și livrări noi (de exemplu litigiu sau insolvență). Ofertele se pot emite, cu avertizare; facturile pentru avizele deja livrate se pot emite. Blocarea și deblocarea cer `Sales.Customer.Block` și se scriu în istoric |
+| `IsBlocked`, `BlockReason` | `bit`, `nvarchar(300)` | Client blocat pentru comenzi și livrări noi (de exemplu litigiu sau insolvență). Ofertele se pot emite, cu avertizare; facturile pentru avizele deja livrate se pot emite. Blocarea și deblocarea cer `Sales.Customer.Block` și se scriu în istoric. Blocarea la vânzare de pe fișa partenerului (Nucleu, comună tuturor firmelor) are același efect pe documente, în fiecare firmă; condițiile o țin separat, deci nu o salvează și nu o arată ca pe a lor (hotărât la R98, 17.12.2026) |
 | `Notes` | `nvarchar(1000) NULL` | — |
 
 Precedența pentru setările care există și pe client: tranzacție (dacă e setată explicit) → client → grupa comercială (pentru listă de prețuri, termen de plată și mod de credit) → firmă.
@@ -346,7 +346,7 @@ Expunere = Sold de încasat (F3, IPartnerBalanceQueries: facturi deschise − î
 
 Documentul curent se adaugă o singură dată: o comandă confirmată e deja în expunere, deci avizul generat din ea nu o mai adaugă; un aviz fără comandă se adaugă cu valoarea lui.
 
-**Verificările**, în punctele bifate în `CreditCheckPoints`: (a) expunerea depășește limita; (b) clientul are o factură restantă de mai mult de `OverdueBlockDays` zile; (c) clientul e blocat (`IsBlocked`, verificat mereu, indiferent de mod). Cu modul 1 (avertizare), documentul se salvează cu mesaj. Cu modul 2 (blocare), comanda se confirmă cu `CreditHold = 1` (nu poate fi livrată sau pregătită), iar avizul și factura cu livrare nu se validează (`52005` pentru limită, `52006` pentru restanță, `52004` pentru client blocat).
+**Verificările**, în punctele bifate în `CreditCheckPoints`: (a) expunerea depășește limita; (b) clientul are o factură restantă de mai mult de `OverdueBlockDays` zile; (c) clientul e blocat (`IsBlocked` sau blocarea la vânzare de pe fișa partenerului, verificate mereu, indiferent de mod). Cu modul 1 (avertizare), documentul se salvează cu mesaj. Cu modul 2 (blocare), comanda se confirmă cu `CreditHold = 1` (nu poate fi livrată sau pregătită), iar avizul și factura cu livrare nu se validează (`52005` pentru limită, `52006` pentru restanță, `52004` pentru client blocat).
 
 **Deblocarea unică** (`CreditRelease`): cine are `Sales.Credit.Release` (implicit Șef vânzări și Contabil șef) deblochează un document anume sau clientul pentru o sumă și o perioadă (`CreditReleaseValidHours`, implicit 48 de ore), cu motiv din `ReasonCode` (tipul 5). Deblocarea se consumă la prima validare care o folosește și se scrie în jurnalul de excepții al vânzărilor (V7). Deblocarea nu schimbă limita: limita o schimbă doar cine are `Sales.CustomerTerms.Manage`, cu istoric.
 
@@ -572,7 +572,7 @@ Plaja de erori `52000–52999` se împarte pe părți: V1 `52000–52099`, V2 `5
 | 52001 | `SALES_PARTNER_NOT_CUSTOMER` | 409 | Partenerul nu are rolul de client |
 | 52002 | `SALES_CUSTOMER_ITEM_DUPLICATE` | 409 | Același cod al clientului, în același UM, e activ la altă variantă |
 | 52003 | `SALES_UOM_NOT_IN_ITEM_SET` | 400 | UM-ul de comandă nu e în setul de UM al articolului și nici excepție pe articol |
-| 52004 | `SALES_CUSTOMER_BLOCKED` | 409 | Comandă confirmată sau livrare pentru un client blocat în firmă |
+| 52004 | `SALES_CUSTOMER_BLOCKED` | 409 | Comandă confirmată, aviz sau factură validate pentru un client blocat în firmă sau pe fișa partenerului |
 | 52005 | `SALES_CREDIT_LIMIT_EXCEEDED` | 409 | Expunerea depășește limita de credit, în modul blocare, fără deblocare valabilă |
 | 52006 | `SALES_CREDIT_OVERDUE` | 409 | Clientul are o factură restantă peste pragul de zile, în modul blocare |
 | 52007 | `SALES_CREDIT_RELEASE_INVALID` | 409 | Deblocarea a expirat, a fost consumată, revocată sau e mai mică decât valoarea documentului |

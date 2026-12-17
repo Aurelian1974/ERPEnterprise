@@ -92,6 +92,7 @@ public static class FinanceInfrastructureRegistration
         services.AddSingleton<IStatementParser, Mt940Parser>();
         services.AddSingleton<IStatementParser, CsvStatementParser>();
         services.AddScoped<ISettlementStore, SettlementStore>();
+        services.AddScoped<PaymentBlocks>();
         services.AddScoped<SettlementService>();
         services.AddScoped<ISettlementService>(sp => sp.GetRequiredService<SettlementService>());
         services.AddScoped<InvoiceOpenItems>();

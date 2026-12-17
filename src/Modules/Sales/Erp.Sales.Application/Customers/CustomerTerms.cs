@@ -185,15 +185,35 @@ internal sealed class SaveCustomerTermsHandler(ICustomerTermsStore store, IWareh
     }
 }
 
+/// <summary>
+/// Blocarea clientului la vanzare pe un document nou: cea din conditiile firmei sau cea de pe fisa partenerului, comuna tuturor firmelor
+/// (Nucleu, 02.01, 6). Conditiile salvate raman numai cu blocarea firmei.
+/// </summary>
+internal static class CustomerBlocks
+{
+    /// <returns>Blocat sau nu si motivul; blocarea firmei trece inainte.</returns>
+    public static async Task<(bool IsBlocked, string? Reason)> ResolveAsync(IMasterDataBlockCheck blocks, CustomerTermsDetail terms, CancellationToken ct)
+    {
+        if (terms.IsBlocked)
+        {
+            return (true, terms.BlockReason);
+        }
+
+        var reason = await blocks.GetPartnerBlockAsync(terms.PartnerId, BlockPurpose.Sales, ct).ConfigureAwait(false);
+        return (reason is not null, reason);
+    }
+}
+
 /// <summary>Conditiile efective pentru celelalte parti (V3–V6), fara verificarea drepturilor utilizatorului.</summary>
-public sealed class CustomerTermsProvider(ICustomerTermsStore store) : ICustomerTermsProvider
+public sealed class CustomerTermsProvider(ICustomerTermsStore store, IMasterDataBlockCheck blocks) : ICustomerTermsProvider
 {
     public async Task<EffectiveCustomerTerms> GetEffectiveAsync(int companyId, int partnerId, CancellationToken ct)
     {
         var t = await store.GetAsync(companyId, partnerId, ct).ConfigureAwait(false);
+        var (isBlocked, blockReason) = await CustomerBlocks.ResolveAsync(blocks, t, ct).ConfigureAwait(false);
         return new EffectiveCustomerTerms(t.PartnerId, t.RowVersion is not null, t.CustomerGroupId, t.PriceListId ?? t.GroupPriceListId, t.CurrencyCode,
             t.EffectivePaymentTermDays, t.EffectivePaymentMethodId, t.CreditLimitAmount, t.EffectiveCreditCheckMode, t.EffectiveOverdueBlockDays, t.CashOnly,
             t.PayerPartnerId, t.SalesAgentId, t.SalesZoneId, t.ShippingMethodId, t.DefaultWarehouseId, t.InvoiceGrouping, t.RequiresCustomerOrderRef,
-            t.RequiresCustomerItemCodes, t.AllowPartialDelivery, t.IsBlocked, t.BlockReason);
+            t.RequiresCustomerItemCodes, t.AllowPartialDelivery, isBlocked, blockReason);
     }
 }

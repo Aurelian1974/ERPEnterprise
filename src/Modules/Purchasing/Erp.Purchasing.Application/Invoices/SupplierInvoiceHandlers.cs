@@ -313,7 +313,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, INumberSeriesService numbers,
     IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
-    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
@@ -327,9 +327,16 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         }
 
         var partner = await builder.PartnerAsync(h.PartnerId, cancellationToken).ConfigureAwait(false);
-        if (!partner.IsActive || !partner.IsSupplier || partner.IsBlocked)
+        // Nota de credit corectează facturi vechi: se validează și de la un furnizor blocat (hotărât la R98, 17.12.2026).
+        var blocksApply = h.DocKind != SupplierInvoiceKind.CreditNote;
+        if (!partner.IsActive || !partner.IsSupplier || (partner.IsBlocked && blocksApply))
         {
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.SupplierInvalid, "Furnizorul este inactiv, nu mai are rolul de furnizor sau e blocat în firmă.");
+        }
+
+        if (blocksApply)
+        {
+            await blocks.EnsureNotBlockedAsync(h.PartnerId, cancellationToken).ConfigureAwait(false);
         }
 
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.AccountingDate, cancellationToken).ConfigureAwait(false);
