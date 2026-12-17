@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Răspunsul 400 în contractul API din 17.12.2026
+
+Făcute de Claude la pasul G53 (punctele R93 și R138 din [Rămase generale](../RAMASE-GENERALE.md)). Declararea centrală (varianta A) a fost aleasă de Aurelian pe 17.12.2026. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-10` | Detalii: orice operație cu parametri sau cu corp declară 400 în contractul OpenAPI, central. Verificare: testul de arhitectură `OpenApiContractTests` | 425 de operații puteau răspunde 400 fără ca un client din afară să afle din contract |
+| `UI-03b` | Verificare: ce prinde `npm test` și ce prinde numai `check:api` | Testul lui `check:api` există din pasul G52 |
+
 ## „Azi” în SQL și contractul API din 17.12.2026
 
 Făcute de Claude la pasul G51 (punctele R84, R86, R89 și R90 din [Rămase generale](../RAMASE-GENERALE.md)), la cererea lui Aurelian din 17.12.2026. Nicio regulă nouă.

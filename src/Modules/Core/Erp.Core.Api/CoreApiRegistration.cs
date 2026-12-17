@@ -23,6 +23,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Erp.Core.Api;
 
@@ -37,6 +38,7 @@ public static class CoreApiRegistration
         services.AddSingleton<IPersonalDataProtector, PersonalDataProtector>();
         services.AddProblemDetails();
         services.AddExceptionHandler<ErpExceptionHandler>();
+        services.TryAddEnumerable(ServiceDescriptor.Transient<Microsoft.AspNetCore.Mvc.ApiExplorer.IApiDescriptionProvider, BadRequestResponses>());
         // Cererile care nu se pot citi ajung la ErpExceptionHandler in orice mediu (400 ProblemDetails cu cod), nu doar in Development.
         services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
         // Numerele JSON stricte: contractul OpenAPI are tipuri exacte; sumele si cantitatile circula ca siruri (UI, bani).
