@@ -2,10 +2,12 @@ using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
+using Erp.Finance.Application.Planning;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -148,6 +150,53 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
         Assert.Equal("FIN_CASH_LIMIT_EXCEEDED", stricter.Code);
         Assert.Contains("2.000", stricter.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-A4")]
+    public async Task Cash_received_from_a_merged_partner_counts_for_the_daily_limit_of_the_kept_one()
+    {
+        var company = Database.LimitCompanyId;
+        var account = await NewCash(company, Database.LimitBranchId);
+        // Cel unit era introdus ca persoana fizica: dupa unire, incasarea lui intra in plafonul persoanei juridice pastrate.
+        var (kept, merged) = (await NewPartner("Client păstrat", 1), await NewPartner("Client unit", 4));
+        var first = await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company), companyId: company);
+        await MergePartners(kept, merged, company);
+
+        var blocked = await Assert.ThrowsAsync<ErpException>(async () =>
+            await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", kept, companyId: company), companyId: company));
+        Assert.Equal("FIN_CASH_LIMIT_EXCEEDED", blocked.Code);
+        Assert.Contains("6.000", blocked.Message, StringComparison.Ordinal);
+        await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "2000", kept, companyId: company), companyId: company);
+
+        // Documentele realizate din prognoza: amandoua la partenerul pastrat.
+        var category = await Query<int?>("SELECT CashFlowCategoryId FROM fin.TreasuryOperationType WHERE Code = 'INC-CLIENT'");
+        var documents = await InTransaction(sp => sp.GetRequiredService<ICashFlowSnapshotStore>().ActualDocumentsAsync(company, Day2, Day2, category, account, null, Ct));
+        Assert.Equal([(kept, "Client păstrat", 2000m), (kept, "Client păstrat", 3000m)], documents.OrderBy(d => d.Amount).Select(d => (d.PartnerId, d.PartnerName, d.Amount)));
+        Assert.Contains(documents, d => d.Reference == first.Number);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F1-A4")]
+    public async Task A_draft_still_on_the_merged_partner_is_checked_against_the_limit_of_the_kept_one()
+    {
+        var company = Database.LimitCompanyId;
+        var account = await NewCash(company, Database.LimitBranchId);
+        var (kept, merged) = (await NewPartner("Client păstrat, juridic", 1), await NewPartner("Client unit, fizic", 4));
+        await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company), companyId: company);
+        var draft = await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company);
+
+        // Unirea e salvata, dar consumatorul Finantelor nu a mutat inca ciorna: 3.000 + 3.000 intra in plafonul persoanei juridice (5.000), nu al celei fizice (10.000).
+        await MergePartners(kept, merged, company, consume: false);
+        var blocked = await Assert.ThrowsAsync<ErpException>(() => Validate(draft, companyId: company));
+        Assert.Equal("FIN_CASH_LIMIT_EXCEEDED", blocked.Code);
+        Assert.Contains("6.000", blocked.Message, StringComparison.Ordinal);
+    }
+
+    private Task<int> NewPartner(string name, byte type) => Query<int>("""
+        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+        VALUES (@Code, @name, @type, @Fiscal, 1, 1, 0, N'Str. Mare 1', N'Iași', N'IS', 'RO', 1, 1);
+        SELECT CAST(SCOPE_IDENTITY() AS int);
+        """, new { Code = Unique("PN-"), name, type, Fiscal = type == 4 ? null : Unique("RO6") });
 
     [Fact]
     [Trait("Criteriu", "02.02-F1-A5")]

@@ -181,7 +181,7 @@ Rândurile calculate se pot detalia până la notele contabile. Regulile de limi
 
 ### 4.2 D394 și D390
 
-La fel ca D300, din același registru, grupat pe partener (cod fiscal) și tip de operațiune. Verificări specifice: partenerii din țară au CUI valid (cu verificarea ANAF, prin Integrări, la data facturii), partenerii UE au cod de TVA valid (VIES, prin Integrări), seriile și plajele de numere ale facturilor emise sunt complete.
+La fel ca D300, din același registru, grupat pe partener (cod fiscal) și tip de operațiune. Verificări specifice: partenerii din țară au CUI valid (cu verificarea ANAF, prin Integrări, la data facturii), partenerii UE au cod de TVA valid (VIES, prin Integrări), seriile și plajele de numere ale facturilor emise sunt complete. Registrul de TVA pe partener arată partenerul efectiv după o unire, dar păstrează codul fiscal, țara și tipul de pe document (`SP-24`).
 
 ### 4.3 D406 SAF-T
 

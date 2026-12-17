@@ -14,11 +14,12 @@ CREATE OR ALTER PROCEDURE fin.usp_AltMapping_Simulate
 AS
 BEGIN
     -- Simulatorul (C1 4.5): regula aleasa si tintele pentru un cont romanesc si un set de atribute, fara sa scrie nimic; tipul si grupa
-    -- partenerului vin din fisa lui. Aceeasi potrivire ca la validarea notei (fin.ufn_AltMapping_FindRule, C1-A9).
+    -- partenerului vin din fisa lui. Aceeasi potrivire ca la validarea notei (fin.ufn_AltMapping_FindRule, C1-A9), pe partenerul efectiv (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @Kind tinyint, @Group int;
+    SET @PartnerId = COALESCE((SELECT EffectivePartnerId FROM core.v_PartnerEffective WHERE PartnerId = @PartnerId), @PartnerId);
     SELECT @Kind = PartnerType, @Group = PartnerGroupId FROM core.Partner WHERE Id = @PartnerId;
 
     SELECT r.Id AS RuleId, r.Priority, r.Note, t.TargetAccountId, a.Code, a.Name, t.PercentShare

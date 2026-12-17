@@ -56,6 +56,14 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
         await Entry(journal, new DateOnly(2026, 6, 10), [new(a["461"], 1, "1000", PartnerId: partner), new(a["707"], 2, "1000", CostCenterId: center)]);
         await Entry(journal, new DateOnly(2026, 12, 10), [new(a["5121"], 1, "100000"), new(a["707"], 2, "100000", CostCenterId: center)]);
         await Entry(journal, new DateOnly(2026, 12, 15), [new(a["628"], 1, "40000", CostCenterId: center), new(a["5121"], 2, "40000")]);
+        // Un debitor unit inainte de inchidere (R124; N5.6, SP-24): soldul lui de 300 se reporteaza pe cel pastrat, care are 700.
+        var merged = await Scalar("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Debitor unit SRL', 1, N'44332211', 1, 0, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("DB-") });
+        await Entry(journal, new DateOnly(2026, 6, 11), [new(a["461"], 1, "300", PartnerId: merged), new(a["461"], 2, "300", PartnerId: partner)]);
+        await MergePartners(partner, merged);
         for (var month = 1; month <= 11; month++)
         {
             await Close(month);
@@ -74,6 +82,10 @@ public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFix
 
         // C3-A9: soldurile de deschidere ale lui 2027 = soldurile finale ale lui decembrie 2026, pe cont si partener (fara conturile rezultatului).
         await AssertCarried();
+        Assert.Equal([(partner, 1000m)], await QueryList<(int, decimal)>("""
+            SELECT l.PartnerId, l.DebitRon - l.CreditRon FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
+            WHERE e.CompanyId = @CompanyId AND e.AccountingDate = '2027-01-01' AND l.AccountId = @Account
+            """, new { Database.CompanyId, Account = a["461"] }));
         var opening = await OpeningRows();
         Assert.Equal(("0.00", "57950.00"), (opening["1171"].OpeningDebit, opening["1171"].OpeningCredit));
         Assert.Equal(("0.00", "0.00"), (opening["121"].ClosingDebit, opening["121"].ClosingCredit));

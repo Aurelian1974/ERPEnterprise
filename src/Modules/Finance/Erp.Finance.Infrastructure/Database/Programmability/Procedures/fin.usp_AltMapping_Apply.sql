@@ -14,6 +14,7 @@ BEGIN
     -- (C1-A7). Tinta procentuala: suma rotunjita pe fiecare tinta, ultima ia restul. Randurile vechi ale acelorasi linii si planuri se rescriu.
     -- Regula se cauta o singura data pe fiecare combinatie distincta de atribute (cont, parte, partener, dimensiuni, moneda, data), nu pe
     -- fiecare linie, ca o luna cu milioane de linii sa se recalculeze in cateva minute (C1-A10). Intoarce (OUTPUT) liniile si liniile nemapate.
+    -- Partenerul, tipul si grupa lui sunt ale celui efectiv (N5.6, SP-24); regula poate fi inca pe un partener unit in el.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -32,26 +33,28 @@ BEGIN
     -- Doua ramuri cu planuri proprii: nota (la fiecare validare, plan refolosit) si luna (recalcularea, plan compilat pe volumul lunii).
     IF @EntryId IS NOT NULL
         INSERT INTO #AltSource
-        SELECT l.Id, c.Id, l.CompanyId, l.PeriodYear, l.PeriodMonth, e.AccountingDate, a.Code, l.Side, l.AmountRon, l.PartnerId, p.PartnerType, p.PartnerGroupId,
+        SELECT l.Id, c.Id, l.CompanyId, l.PeriodYear, l.PeriodMonth, e.AccountingDate, a.Code, l.Side, l.AmountRon, p.Id, p.PartnerType, p.PartnerGroupId,
             l.CostCenterId, l.ProjectId, l.WarehouseId, l.SiteId, i.ItemGroupId, l.CurrencyCode
         FROM fin.JournalLine AS l
         JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
         JOIN fin.GlAccount AS a ON a.Id = l.AccountId
         JOIN fin.ChartOfAccountsCompany AS cc ON cc.CompanyId = l.CompanyId
         JOIN fin.ChartOfAccounts AS c ON c.Id = cc.ChartId AND c.Kind = 2 AND c.IsActive = 1
-        LEFT JOIN core.Partner AS p ON p.Id = l.PartnerId
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
+        LEFT JOIN core.Partner AS p ON p.Id = COALESCE(pe.EffectivePartnerId, l.PartnerId)
         LEFT JOIN core.Item AS i ON i.Id = l.ItemId
         WHERE l.EntryId = @EntryId AND e.Status >= 2 AND (@ChartId IS NULL OR c.Id = @ChartId);
     ELSE
         INSERT INTO #AltSource
-        SELECT l.Id, c.Id, l.CompanyId, l.PeriodYear, l.PeriodMonth, e.AccountingDate, a.Code, l.Side, l.AmountRon, l.PartnerId, p.PartnerType, p.PartnerGroupId,
+        SELECT l.Id, c.Id, l.CompanyId, l.PeriodYear, l.PeriodMonth, e.AccountingDate, a.Code, l.Side, l.AmountRon, p.Id, p.PartnerType, p.PartnerGroupId,
             l.CostCenterId, l.ProjectId, l.WarehouseId, l.SiteId, i.ItemGroupId, l.CurrencyCode
         FROM fin.JournalLine AS l
         JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
         JOIN fin.GlAccount AS a ON a.Id = l.AccountId
         JOIN fin.ChartOfAccountsCompany AS cc ON cc.CompanyId = l.CompanyId
         JOIN fin.ChartOfAccounts AS c ON c.Id = cc.ChartId AND c.Kind = 2 AND c.IsActive = 1
-        LEFT JOIN core.Partner AS p ON p.Id = l.PartnerId
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
+        LEFT JOIN core.Partner AS p ON p.Id = COALESCE(pe.EffectivePartnerId, l.PartnerId)
         LEFT JOIN core.Item AS i ON i.Id = l.ItemId
         WHERE l.CompanyId = @CompanyId AND l.PeriodYear = @PeriodYear AND l.PeriodMonth = @PeriodMonth AND e.Status >= 2 AND (@ChartId IS NULL OR c.Id = @ChartId)
         OPTION (RECOMPILE);

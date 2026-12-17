@@ -313,6 +313,20 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
         Assert.Equal(PaperStatus.Collected, (PaperStatus)await Query<byte>("SELECT Status FROM fin.CommercialPaper WHERE Id = @Id", new { paper.Id }));
         Assert.Equal(BankLineMatchStatus.Proposed, lines[2].MatchStatus);
         Assert.Equal(order.Id, Assert.Single((await Send(new GetBankStatementLine(lines[2].Id))).Suggestions).PaymentOrderId);
+
+        // R124: o linie validata ramane pe partenerul unit, dar documentele realizate din prognoza o arata la cel pastrat.
+        await Query<int>("""
+            UPDATE fin.BankStatementLine SET PartnerId = @merged WHERE Id = @Id;
+            UPDATE fin.BankStatementLinePart SET PartnerId = @merged WHERE BankStatementLineId = @Id;
+            SELECT @@ROWCOUNT;
+            """, new { merged, lines[0].Id });
+        var category = await Query<int?>("""
+            SELECT t.CashFlowCategoryId FROM fin.BankStatementLinePart AS p JOIN fin.TreasuryOperationType AS t ON t.Id = p.TreasuryOperationTypeId
+            WHERE p.BankStatementLineId = @Id
+            """, new { lines[0].Id });
+        var actual = await InTransaction(sp => sp.GetRequiredService<Erp.Finance.Application.Planning.ICashFlowSnapshotStore>()
+            .ActualDocumentsAsync(Database.CompanyId, Day, Day, category, account, null, Ct));
+        Assert.Equal((int?)kept, Assert.Single(actual, d => d.DocumentId == lines[0].Id).PartnerId);
     }
 
     [Fact]

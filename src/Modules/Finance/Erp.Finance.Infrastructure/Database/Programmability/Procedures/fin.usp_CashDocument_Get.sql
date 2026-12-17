@@ -4,19 +4,21 @@ CREATE OR ALTER PROCEDURE fin.usp_CashDocument_Get
 AS
 BEGIN
     -- Documentul de casa cu liniile lui (macheta f1-03) si datele necesare validarii: casa (serii, punct de lucru), tipul partenerului
-    -- (plafoane PJ / PF) si, pe linii, sensul si categoria de plafon a tipului de operatiune.
+    -- (plafoane PJ / PF; al celui efectiv, ca in fin.usp_CashLimit_GetDayTotals, SP-24: ciorna poate fi inca pe cel unit) si, pe linii, sensul si categoria de plafon a tipului de operatiune.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     SELECT d.Id, d.CompanyId, d.TreasuryAccountId, a.Code AS TreasuryAccountCode, a.Name AS TreasuryAccountName, a.BranchId, a.ReceiptSeriesId,
            a.CashInSeriesId, a.CashOutSeriesId, d.Kind, d.Number, d.DocumentDate, d.Status, d.PartnerId, p.Name AS PartnerName,
-           p.PartnerType, d.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, d.PersonName,
+           COALESCE(ep.PartnerType, p.PartnerType) AS PartnerType, d.EmployeeId, CONCAT(e.LastName, N' ', e.FirstName) AS EmployeeName, d.PersonName,
            CAST(CASE WHEN d.PersonIdEncrypted IS NULL THEN 0 ELSE 1 END AS bit) AS HasPersonId, d.CurrencyCode, d.ExchangeRate, d.RateDate,
            d.TotalAmount, d.TotalAmountRon, d.Description, d.ReversalOfId, r.Number AS ReversalOfNumber, d.ReversedById, rb.Number AS ReversedByNumber,
            d.CashAdvanceId, ad.Purpose AS AdvancePurpose, ad.SettlementDueDate AS AdvanceDueDate, d.ExpenseReportId, d.ValidatedAt, v.DisplayName AS ValidatedByName, d.CreatedAt, d.ModifiedAt, m.DisplayName AS ModifiedByName, d.RowVersion
     FROM fin.CashDocument AS d
     JOIN fin.TreasuryAccount AS a ON a.Id = d.TreasuryAccountId
     LEFT JOIN core.Partner AS p ON p.Id = d.PartnerId
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = d.PartnerId
+    LEFT JOIN core.Partner AS ep ON ep.Id = pe.EffectivePartnerId
     LEFT JOIN core.Employee AS e ON e.Id = d.EmployeeId
     LEFT JOIN fin.CashDocument AS r ON r.Id = d.ReversalOfId
     LEFT JOIN fin.CashDocument AS rb ON rb.Id = d.ReversedById

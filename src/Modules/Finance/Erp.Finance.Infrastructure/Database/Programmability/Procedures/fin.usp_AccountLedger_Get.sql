@@ -14,6 +14,7 @@ BEGIN
     -- Fisa contului (C5 3.3): contul si descendentii lui (sinteticele de grad inferior prin cifre, analiticele prin punct), in anul financiar al
     -- perioadei (51973). Intai antetul: soldul initial al perioadei (notele de deschidere si tot ce e inainte de @From in anul financiar),
     -- rulajele perioadei, numarul de linii; apoi liniile perioadei, cu soldul curent (debit − credit, cumulat cu functie fereastra), paginate.
+    -- Filtrul si numele partenerului sunt ale celui efectiv (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -34,7 +35,7 @@ BEGIN
     JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
     WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @YearStart AND @To AND (@IncludeClosing = 1 OR e.SourceKind <> 4 OR e.SourceDocumentType = 'Finance.ProfitTax')
       AND (a.Code = @AccountCode OR a.Code LIKE @AccountCode + N'.%' OR (CHARINDEX(N'.', @AccountCode) = 0 AND a.Code LIKE @AccountCode + N'[0-9]%'))
-      AND (@PartnerId IS NULL OR l.PartnerId = @PartnerId) AND (@CostCenterId IS NULL OR l.CostCenterId = @CostCenterId)
+      AND (@PartnerId IS NULL OR l.PartnerId IN (SELECT PartnerId FROM core.fn_PartnerMembers(@PartnerId))) AND (@CostCenterId IS NULL OR l.CostCenterId = @CostCenterId)
       AND (@ProjectId IS NULL OR l.ProjectId = @ProjectId);
 
     DECLARE @Opening decimal(19,2) = ISNULL((SELECT SUM(Debit - Credit) FROM @Lines WHERE IsOpening = 1), 0);
@@ -54,7 +55,8 @@ BEGIN
     JOIN fin.JournalEntry AS e ON e.Id = r.EntryId
     JOIN fin.Journal AS j ON j.Id = e.JournalId
     JOIN fin.JournalLine AS l ON l.Id = r.LineId
-    LEFT JOIN core.Partner AS p ON p.Id = l.PartnerId
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
+    LEFT JOIN core.Partner AS p ON p.Id = COALESCE(pe.EffectivePartnerId, l.PartnerId)
     LEFT JOIN core.DimensionValue AS cc ON cc.Id = l.CostCenterId
     LEFT JOIN core.DimensionValue AS pr ON pr.Id = l.ProjectId
     ORDER BY r.AccountingDate, r.EntryId, r.LineNumber

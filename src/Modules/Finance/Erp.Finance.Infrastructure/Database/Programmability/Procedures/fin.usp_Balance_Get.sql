@@ -16,6 +16,7 @@ BEGIN
     -- rulajele precedente (de la inceputul anului pana inainte de @From) si rulajele perioadei, din notele validate (si cele stornate: storno-ul
     -- are nota lui). Notele de inchidere (SourceKind 4, fara nota impozitului pe profit, care e o cheltuiala a perioadei) se pot exclude (C5 regula 3). Planul romanesc citeste liniile; un plan alternativ citeste
     -- maparea (C1 3.6), cu „Nemapat” pe cont NULL. La sfarsit, conturile planului (cod, denumire, tip), pentru nivelurile sintetice.
+    -- Defalcarea pe partener e pe cel efectiv (N5.6, SP-24).
     -- Planul romanesc citeste lunile intregi inchise din soldurile materializate (fin.AccountPeriodBalance, C5 3.1) si restul din linii; planul
     -- alternativ citeste vederea indexata a lunilor intregi si liniile pentru restul.
     SET NOCOUNT ON;
@@ -48,7 +49,7 @@ BEGIN
           AND NOT EXISTS (SELECT 1 FROM fin.JournalEntry AS e WHERE e.CompanyId = @CompanyId AND e.AccountingDate BETWEEN p.StartDate AND p.EndDate
                           AND (e.CreatedAt > p.BalancesBuiltAt OR e.ModifiedAt > p.BalancesBuiltAt OR e.ValidatedAt > p.BalancesBuiltAt));
 
-        SELECT x.AccountCode, x.PartnerId, x.CostCenterId, x.ProjectId, SUM(x.OpeningDebit) AS OpeningDebit, SUM(x.OpeningCredit) AS OpeningCredit,
+        SELECT x.AccountCode, COALESCE(pe.EffectivePartnerId, x.PartnerId) AS PartnerId, x.CostCenterId, x.ProjectId, SUM(x.OpeningDebit) AS OpeningDebit, SUM(x.OpeningCredit) AS OpeningCredit,
             SUM(x.PriorDebit) AS PriorDebit, SUM(x.PriorCredit) AS PriorCredit, SUM(x.PeriodDebit) AS PeriodDebit, SUM(x.PeriodCredit) AS PeriodCredit
         FROM (
             SELECT a.Code AS AccountCode,
@@ -82,7 +83,8 @@ BEGIN
               AND (@AccountFilter IS NULL OR a.Code LIKE @AccountFilter + N'%')
               AND NOT EXISTS (SELECT 1 FROM @Built AS k WHERE k.MonthKey = YEAR(e.AccountingDate) * 12 + MONTH(e.AccountingDate))
         ) AS x
-        GROUP BY x.AccountCode, x.PartnerId, x.CostCenterId, x.ProjectId;
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = x.PartnerId
+        GROUP BY x.AccountCode, COALESCE(pe.EffectivePartnerId, x.PartnerId), x.CostCenterId, x.ProjectId;
     END
     ELSE
     BEGIN
@@ -96,7 +98,7 @@ BEGIN
         IF @ByPartner = 1 OR @ByCostCenter = 1 OR @ByProject = 1
             SET @ViewTo = @ViewFrom - 1;
 
-        SELECT x.AccountCode, x.PartnerId, x.CostCenterId, x.ProjectId, SUM(x.OpeningDebit) AS OpeningDebit, SUM(x.OpeningCredit) AS OpeningCredit,
+        SELECT x.AccountCode, COALESCE(pe.EffectivePartnerId, x.PartnerId) AS PartnerId, x.CostCenterId, x.ProjectId, SUM(x.OpeningDebit) AS OpeningDebit, SUM(x.OpeningCredit) AS OpeningCredit,
             SUM(x.PriorDebit) AS PriorDebit, SUM(x.PriorCredit) AS PriorCredit, SUM(x.PeriodDebit) AS PeriodDebit, SUM(x.PeriodCredit) AS PeriodCredit
         FROM (
             SELECT t.Code AS AccountCode, CAST(NULL AS int) AS PartnerId, CAST(NULL AS int) AS CostCenterId, CAST(NULL AS int) AS ProjectId,
@@ -128,7 +130,8 @@ BEGIN
               AND NOT (m.PeriodYear * 12 + m.PeriodMonth BETWEEN @ViewFrom AND @ViewTo AND m.PeriodYear * 12 + m.PeriodMonth <> @SkipKey)
               AND (@IncludeClosing = 1 OR e.SourceKind <> 4 OR e.SourceDocumentType = 'Finance.ProfitTax') AND (@AccountFilter IS NULL OR t.Code LIKE @AccountFilter + N'%')
         ) AS x
-        GROUP BY x.AccountCode, x.PartnerId, x.CostCenterId, x.ProjectId;
+        LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = x.PartnerId
+        GROUP BY x.AccountCode, COALESCE(pe.EffectivePartnerId, x.PartnerId), x.CostCenterId, x.ProjectId;
     END;
 
     SELECT Code, Name, AccountType FROM fin.GlAccount WHERE ChartId = @ChartId;

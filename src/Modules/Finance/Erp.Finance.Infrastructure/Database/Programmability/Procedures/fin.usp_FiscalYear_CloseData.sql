@@ -7,6 +7,7 @@ BEGIN
     -- (profitul brut fara impozitul pe profit si fara notele de inchidere, capitalul social 1012, rezerva legala 1061 fara nota de rezerva a
     -- anului), apoi soldurile reportate: conturile de bilant (clasele 1–5) cu sold la sfarsitul anului, pe cont, partener, angajat si moneda,
     -- fara notele inchiderii acestui an datate in anul urmator.
+    -- Soldurile reportate se aduna pe partenerul efectiv (N5.6, SP-24): nota de deschidere e un document nou, deci pe cel pastrat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -33,13 +34,14 @@ BEGIN
 
     SELECT Kind, EntryId FROM fin.FiscalYearCloseEntry WHERE FiscalYearId = @YearId;
 
-    SELECT l.AccountId, a.Code AS AccountCode, l.PartnerId, l.EmployeeId, l.CurrencyCode, SUM(l.DebitRon - l.CreditRon) AS Net,
+    SELECT l.AccountId, a.Code AS AccountCode, COALESCE(pe.EffectivePartnerId, l.PartnerId) AS PartnerId, l.EmployeeId, l.CurrencyCode, SUM(l.DebitRon - l.CreditRon) AS Net,
         SUM(CASE WHEN l.CurrencyCode IS NULL THEN 0 WHEN l.Side = 1 THEN l.AmountCurrency ELSE -l.AmountCurrency END) AS NetCurrency
     FROM fin.JournalLine AS l
     JOIN fin.JournalEntry AS e ON e.Id = l.EntryId
     JOIN fin.GlAccount AS a ON a.Id = l.AccountId AND a.ChartId = @Statutory
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = l.PartnerId
     WHERE e.CompanyId = @CompanyId AND e.Status >= 2 AND e.AccountingDate BETWEEN @Start AND @End AND LEFT(a.Code, 1) IN (N'1', N'2', N'3', N'4', N'5')
-    GROUP BY l.AccountId, a.Code, l.PartnerId, l.EmployeeId, l.CurrencyCode
+    GROUP BY l.AccountId, a.Code, COALESCE(pe.EffectivePartnerId, l.PartnerId), l.EmployeeId, l.CurrencyCode
     HAVING SUM(l.DebitRon - l.CreditRon) <> 0
-    ORDER BY a.Code, l.PartnerId;
+    ORDER BY a.Code, COALESCE(pe.EffectivePartnerId, l.PartnerId);
 END;

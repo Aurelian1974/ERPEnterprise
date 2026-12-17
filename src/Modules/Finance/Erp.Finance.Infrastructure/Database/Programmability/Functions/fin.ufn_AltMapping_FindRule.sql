@@ -20,7 +20,8 @@ RETURN
     -- conditie de sold (aceea se evalueaza in rapoarte), ale caror sursa si conditii se potrivesc, in ordinea prioritatii; prima castiga.
     -- O singura definitie pentru simulator si pentru maparea la validarea notei (C1-A9). Sursa „un cont” cuprinde contul si descendentii
     -- lui (sinteticele de grad inferior prin cifre, analiticele prin punct); intervalul compara codurile normalizate (simbolul sintetic
-    -- completat cu zerouri la 4 cifre).
+    -- completat cu zerouri la 4 cifre). @PartnerId e partenerul efectiv (SP-24); regula ramasa pe un partener unit in el se potriveste si ea,
+    -- pana cand consumatorul unirii (fin.usp_Partner_Merge) o muta.
     SELECT TOP (1) r.Id AS RuleId, r.Priority
     FROM fin.AccountMappingRule AS r
     CROSS APPLY (SELECT LEFT(@AccountCode, CHARINDEX(N'.', @AccountCode + N'.') - 1) AS Synthetic) AS c
@@ -30,7 +31,8 @@ RETURN
       AND (r.Side = 0 OR r.Side = @Side)
       AND (r.PartnerKind IS NULL OR r.PartnerKind = @PartnerKind)
       AND (r.PartnerGroupId IS NULL OR r.PartnerGroupId = @PartnerGroupId)
-      AND (r.PartnerId IS NULL OR r.PartnerId = @PartnerId)
+      AND (r.PartnerId IS NULL OR r.PartnerId = @PartnerId
+           OR EXISTS (SELECT 1 FROM core.v_PartnerEffective AS pe WHERE pe.PartnerId = r.PartnerId AND pe.EffectivePartnerId = @PartnerId))
       AND (r.ItemGroupId IS NULL OR r.ItemGroupId = @ItemGroupId)
       AND (r.CurrencyCode IS NULL OR r.CurrencyCode = @CurrencyCode)
       AND (r.DimensionCondition = 0

@@ -93,6 +93,26 @@ public sealed class GroupBalanceIntegrationTests : FinanceTestBase, IClassFixtur
         // Rularea finala cere luna inchisa la toate firmele.
         var open = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new RunGroupBalance(chart.Id, 2026, 1, true)));
         Assert.Equal("FIN_GROUP_BALANCE_PERIOD_OPEN", open.Code);
+
+        // R124 (N5.6, SP-24): nota pe un duplicat fara legatura cu grupul se elimina dupa unirea lui in partenerul firmei cumparatoare.
+        async Task<(string, string, int)> Group()
+        {
+            var balance = await Send(new GetGroupBalance(await Send(new RunGroupBalance(chart.Id, 2026, 1, false))));
+            var pair = (await Send(new GetIntercompanyDifferences(chart.Id, 2026, 1))).Single(d => d.PairName == "Creanțe ↔ datorii" && d.FirstCompanyId == seller);
+            return (balance.Rows.Single(r => r.AccountCode == "1100").Eliminations, pair.Difference,
+                (await Send(new GetIntercompanyDifferenceDocuments(chart.Id, 2026, 1, pair.PairId, seller, buyer))).Count);
+        }
+
+        var duplicate = await GroupPartner(null, "Exemplu Producție (dublură)");
+        await Entry(seller, day, [new(ro["4111"], 1, "200", PartnerId: duplicate), new(ro["707"], 2, "200", CostCenterId: await CostCenter(seller))], "FV-102");
+        Assert.Equal(("-10000.00", "2500.00", 3), await Group());
+        await MergePartners(buyerPartner, duplicate);
+        Assert.Equal(("-10200.00", "2700.00", 4), await Group());
+        // Unirea nu muta legatura cu grupul: daca partenerul pastrat nu o are, ramane valabila cea a celui unit, si pentru notele noi.
+        var renewed = await GroupPartner(null, "Exemplu Producție (fișă nouă)");
+        await MergePartners(renewed, buyerPartner);
+        await Entry(seller, day, [new(ro["4111"], 1, "50", PartnerId: renewed), new(ro["707"], 2, "50", CostCenterId: await CostCenter(seller))], "FV-103");
+        Assert.Equal(("-10250.00", "2750.00", 5), await Group());
     }
 
     private async Task Entry(int company, DateOnly day, JournalLineInput[] lines, string? document = null)
@@ -102,7 +122,7 @@ public sealed class GroupBalanceIntegrationTests : FinanceTestBase, IClassFixtur
         await Send(new ValidateManualEntry(draft.Id, (await Send(new GetJournalEntry(draft.Id), companyId: company)).RowVersion), companyId: company);
     }
 
-    private async Task<int> GroupPartner(int company, string name)
+    private async Task<int> GroupPartner(int? company, string name)
     {
         await using var connection = new SqlConnection(Database.ConnectionString);
         return await connection.ExecuteScalarAsync<int>("""

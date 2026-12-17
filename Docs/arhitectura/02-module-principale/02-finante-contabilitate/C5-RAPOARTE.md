@@ -84,7 +84,7 @@ Variante: balanța compactă (sold inițial al perioadei, rulaje, sold final), b
 
 ### 3.3 Fișa contului și cartea mare
 
-- **Fișa contului**: soldul inițial al perioadei, apoi fiecare linie de notă (data, nota, jurnalul, documentul sursă, explicația, partenerul, dimensiunile, debit, credit, sold curent) și soldul final; filtrabilă pe partener, centru de cost, proiect, monedă; din fiecare linie se deschide nota (C2) și documentul sursă.
+- **Fișa contului**: soldul inițial al perioadei, apoi fiecare linie de notă (data, nota, jurnalul, documentul sursă, explicația, partenerul, dimensiunile, debit, credit, sold curent) și soldul final; filtrabilă pe partener, centru de cost, proiect, monedă; din fiecare linie se deschide nota (C2) și documentul sursă. Fișa, balanța pe partener și registrul-inventar folosesc partenerul efectiv: după o unire, valorile partenerului unit apar la cel păstrat (`SP-24`).
 - **Cartea mare** (registru obligatoriu): pe fiecare cont sintetic, pe lună, soldul inițial, rulajele pe conturi corespondente (din notele cu o singură contrapartidă sau pe linii de tip „%”), soldul final. Se generează PDF pe lună și se arhivează la închiderea anului.
 
 ### 3.4 Registrul inventar (`InventoryRegister`)
@@ -137,7 +137,7 @@ Fiecare celulă calculată se poate detalia: conturile care au contribuit și, m
 
 - Pe un plan alternativ (de exemplu `IFRS-GRUP`) și o perioadă: coloanele sunt firmele grupului, eliminările și totalul consolidat.
 - **Eliminările**: pe fiecare cont alternativ marcat `EliminateIntercompany` (creanțe și datorii între firme, venituri și cheltuieli între firme), liniile al căror partener e altă firmă din grup se elimină din ambele părți. Perechile de eliminare (creanță ↔ datorie, venit ↔ cheltuială) se configurează pe planul alternativ.
-- **Diferențele** dintre părți (factură în tranzit, curs diferit) apar într-un raport separat, pe pereche de firme, cu documentele care diferă; nu se ajustează automat.
+- **Diferențele** dintre părți (factură în tranzit, curs diferit) apar într-un raport separat, pe pereche de firme, cu documentele care diferă; nu se ajustează automat. După o unire de parteneri se ia firma din grup a partenerului păstrat, iar dacă el nu are una, cea a partenerilor uniți în el.
 - Rularea se salvează (`GroupBalanceRun`, rândurile ei), ca rezultatul raportat către compania-mamă să poată fi refăcut exact.
 
 ## 4. Fluxuri principale

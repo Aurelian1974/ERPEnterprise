@@ -222,16 +222,29 @@ public abstract class FinanceTestBase(FinanceDatabase database)
     /// <summary>Zilele din perioade contabile inchise (CORE_PERIOD_CLOSED), pentru testele pe pipeline.</summary>
     protected HashSet<DateOnly> ClosedDays { get; } = [];
 
-    /// <summary>Uneste un partener in altul: core.usp_Partner_Merge (conturi bancare, dezactivare, MergedIntoId), apoi consumatorul Finantelor.</summary>
-    protected Task MergePartners(int kept, int merged, int? companyId = null) => InTransaction(async sp =>
+    /// <summary>Uneste un partener in altul: core.usp_Partner_Merge (conturi bancare, dezactivare, MergedIntoId), apoi consumatorul Finantelor (fara el cu <paramref name="consume"/> fals: Worker-ul inca nu a mutat ciornele).</summary>
+    protected Task MergePartners(int kept, int merged, int? companyId = null, bool consume = true) => InTransaction(async sp =>
     {
         var session = sp.GetRequiredService<IDbSession>();
         await session.Connection.ExecuteAsync("core.usp_Partner_Merge", new { KeepId = kept, RemoveId = merged, UserId = 1 }, session.Transaction,
             commandType: System.Data.CommandType.StoredProcedure);
-        await ActivatorUtilities.CreateInstance<MergePartnerFinance>(sp)
-            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = companyId ?? Database.CompanyId, MergedBy = 1 }, Ct);
+        if (consume)
+        {
+            await Consume(sp, kept, merged, companyId);
+        }
+
         return 0;
     }, companyId);
+
+    /// <summary>Numai consumatorul Finantelor, dupa MergePartners cu consume fals.</summary>
+    protected Task ConsumePartnerMerge(int kept, int merged, int? companyId = null) => InTransaction(async sp =>
+    {
+        await Consume(sp, kept, merged, companyId);
+        return 0;
+    }, companyId);
+
+    private Task Consume(IServiceProvider sp, int kept, int merged, int? companyId) => ActivatorUtilities.CreateInstance<MergePartnerFinance>(sp)
+        .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = companyId ?? Database.CompanyId, MergedBy = 1 }, Ct);
 
     protected static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 

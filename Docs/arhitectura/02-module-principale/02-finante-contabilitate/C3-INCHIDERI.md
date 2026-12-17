@@ -176,7 +176,7 @@ Asistent cu pași, pe firmă:
 | 6 | După hotărârea AGA: repartizarea profitului (`117` = `457` dividende, `117` = `1068` alte rezerve, `117` = `1061`...), din șablonul „Repartizarea profitului”, cu hotărârea atașată | C2, notă manuală din șablon |
 | 7 | După depunerea situațiilor financiare (C5): anul se blochează | C3 |
 
-**Soldurile reportate** (`AccountOpeningBalance`): soldul fiecărui cont de bilanț la sfârșitul anului, pe cont, partener, angajat, monedă (cu suma în valută). Nu e o notă: balanța anului nou citește soldul inițial din acest tabel, iar rulajele din note. Dacă anul precedent se redeschide și se modifică, soldurile reportate se recalculează la reînchidere și balanța anului curent se schimbă automat; utilizatorul e avertizat la redeschidere.
+**Soldurile reportate** (`AccountOpeningBalance`): soldul fiecărui cont de bilanț la sfârșitul anului, pe cont, partener, angajat, monedă (cu suma în valută). Nu e o notă: balanța anului nou citește soldul inițial din acest tabel, iar rulajele din note. Dacă anul precedent se redeschide și se modifică, soldurile reportate se recalculează la reînchidere și balanța anului curent se schimbă automat; utilizatorul e avertizat la redeschidere. Reportul se face pe partenerul efectiv: soldurile unui partener unit trec la cel păstrat (`SP-24`).
 
 ### 3.7 Solduri inițiale la punerea în funcțiune (`OpeningBalanceImport`)
 

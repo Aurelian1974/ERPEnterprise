@@ -173,7 +173,7 @@ Valorile 5.000 / 10.000 / 50.000 lei sunt cele folosite acum (confirmat de Aurel
 Reguli de calcul:
 
 1. Suma zilnică se calculează pe **firmă** (toate casele ei), partener și zi, inclusiv documentul curent; documentele stornate și stornările lor nu se numără.
-2. **Nu se permite fracționarea**: două documente în aceeași zi pentru același partener se adună.
+2. **Nu se permite fracționarea**: două documente în aceeași zi pentru același partener se adună. După o unire de parteneri, documentele celui unit și ale celui păstrat se adună ca ale unuia singur (`SP-24`).
 3. Tipul de persoană (PJ sau PF) se ia din `core.Partner.PartnerType`; pentru `PersonName` fără partener se consideră persoană fizică.
 4. O verificare refuzată se jurnalizează în `CashLimitCheck` (utilizator, partener, sumă, plafon), pentru raportul de încercări de depășire.
 5. Plafonul de Blocare **nu are excepție prin drepturi**: nici Administratorul nu îl poate ocoli. Avertizarea se confirmă explicit, iar confirmarea intră în audit.

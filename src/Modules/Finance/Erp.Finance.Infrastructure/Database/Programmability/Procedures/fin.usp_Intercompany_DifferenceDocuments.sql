@@ -26,12 +26,12 @@ BEGIN
     JOIN fin.JournalLine AS l ON l.Id = m.JournalLineId
     JOIN fin.JournalEntry AS e ON e.Id = l.EntryId AND e.Status >= 2
     JOIN core.Company AS c ON c.Id = m.CompanyId
-    LEFT JOIN core.Partner AS p ON p.Id = l.PartnerId
-    OUTER APPLY (SELECT MAX(p2.IntraGroupCompanyId) AS GroupCompanyId FROM fin.JournalLine AS l2 JOIN core.Partner AS p2 ON p2.Id = l2.PartnerId
+    LEFT JOIN fin.v_PartnerGroupCompany AS p ON p.PartnerId = l.PartnerId
+    OUTER APPLY (SELECT MAX(p2.GroupCompanyId) AS GroupCompanyId FROM fin.JournalLine AS l2 JOIN fin.v_PartnerGroupCompany AS p2 ON p2.PartnerId = l2.PartnerId
                  WHERE l2.EntryId = l.EntryId) AS eg
     WHERE m.ChartId = @ChartId AND m.PeriodYear BETWEEN w.FromYear AND @Year AND m.PeriodYear * 12 + m.PeriodMonth BETWEEN w.FromKey AND w.ToKey
-      AND ((m.CompanyId = @FirstCompanyId AND m.TargetAccountId = @First AND COALESCE(p.IntraGroupCompanyId, eg.GroupCompanyId) = @SecondCompanyId)
-        OR (m.CompanyId = @SecondCompanyId AND m.TargetAccountId = @Second AND COALESCE(p.IntraGroupCompanyId, eg.GroupCompanyId) = @FirstCompanyId))
+      AND ((m.CompanyId = @FirstCompanyId AND m.TargetAccountId = @First AND COALESCE(p.GroupCompanyId, eg.GroupCompanyId) = @SecondCompanyId)
+        OR (m.CompanyId = @SecondCompanyId AND m.TargetAccountId = @Second AND COALESCE(p.GroupCompanyId, eg.GroupCompanyId) = @FirstCompanyId))
     GROUP BY m.CompanyId, c.Code, e.Id, e.Number, e.AccountingDate, e.SourceDocumentNumber, e.Description
     ORDER BY e.AccountingDate, e.Id;
 END;

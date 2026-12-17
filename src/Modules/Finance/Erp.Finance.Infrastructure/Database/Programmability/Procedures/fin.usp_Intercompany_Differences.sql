@@ -11,18 +11,18 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     WITH Lines AS (
-        SELECT m.CompanyId, m.TargetAccountId AS AccountId, COALESCE(p.IntraGroupCompanyId, eg.GroupCompanyId) AS PartnerCompanyId,
+        SELECT m.CompanyId, m.TargetAccountId AS AccountId, COALESCE(p.GroupCompanyId, eg.GroupCompanyId) AS PartnerCompanyId,
             SUM(CASE WHEN m.Side = 1 THEN m.AmountRon ELSE -m.AmountRon END) AS Net
         FROM fin.JournalLineAltAccount AS m
         JOIN fin.ufn_GroupBalance_CompanyWindow(@ChartId, @Year, @Month) AS w ON w.CompanyId = m.CompanyId
         JOIN fin.JournalLine AS l ON l.Id = m.JournalLineId
         JOIN fin.JournalEntry AS e ON e.Id = l.EntryId AND e.Status >= 2
-        LEFT JOIN core.Partner AS p ON p.Id = l.PartnerId
-        OUTER APPLY (SELECT MAX(p2.IntraGroupCompanyId) AS GroupCompanyId FROM fin.JournalLine AS l2 JOIN core.Partner AS p2 ON p2.Id = l2.PartnerId
+        LEFT JOIN fin.v_PartnerGroupCompany AS p ON p.PartnerId = l.PartnerId
+        OUTER APPLY (SELECT MAX(p2.GroupCompanyId) AS GroupCompanyId FROM fin.JournalLine AS l2 JOIN fin.v_PartnerGroupCompany AS p2 ON p2.PartnerId = l2.PartnerId
                      WHERE l2.EntryId = l.EntryId) AS eg
         WHERE m.ChartId = @ChartId AND m.PeriodYear BETWEEN w.FromYear AND @Year AND m.PeriodYear * 12 + m.PeriodMonth BETWEEN w.FromKey AND w.ToKey
-          AND COALESCE(p.IntraGroupCompanyId, eg.GroupCompanyId) IS NOT NULL
-        GROUP BY m.CompanyId, m.TargetAccountId, COALESCE(p.IntraGroupCompanyId, eg.GroupCompanyId)
+          AND COALESCE(p.GroupCompanyId, eg.GroupCompanyId) IS NOT NULL
+        GROUP BY m.CompanyId, m.TargetAccountId, COALESCE(p.GroupCompanyId, eg.GroupCompanyId)
     ), Firms AS (SELECT a.CompanyId AS A, b.CompanyId AS B FROM fin.ChartOfAccountsCompany AS a JOIN fin.ChartOfAccountsCompany AS b ON b.ChartId = a.ChartId AND b.CompanyId <> a.CompanyId
                  WHERE a.ChartId = @ChartId)
     SELECT pr.Id AS PairId, pr.Name AS PairName, f.A AS FirstCompanyId, ca.Code AS FirstCompanyCode, f.B AS SecondCompanyId, cb.Code AS SecondCompanyCode,
