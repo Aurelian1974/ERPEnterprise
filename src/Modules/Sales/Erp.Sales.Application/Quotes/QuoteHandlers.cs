@@ -36,7 +36,7 @@ public sealed class QuoteReservations(IStockLedger ledger, ICurrentContext conte
         foreach (var line in quote.Lines.Where(l => l.Kind == QuoteLineKind.Item))
         {
             var included = accepted ? line.IsAccepted == true : line.IsPrincipal && !line.IsOptional;
-            var qtyBase = accepted && line.Qty is > 0 && line.AcceptedQty is { } a ? decimal.Round(a * (line.QtyBase ?? 0) / line.Qty.Value, 6) : line.QtyBase ?? 0;
+            var qtyBase = accepted && line.Qty is > 0 && line.AcceptedQty is { } a ? PrecisionRounding.Stored(a * (line.QtyBase ?? 0) / line.Qty.Value) : line.QtyBase ?? 0;
             if (!h.TentativeReserve || !included || !line.IsStockable || h.WarehouseId is not { } warehouseId || qtyBase <= 0)
             {
                 await ledger.ReleaseAsync(context.CompanyId, SalesDocumentTypes.QuoteReservationModule, line.Id, ReleaseReason.LineCancelled, ct).ConfigureAwait(false);

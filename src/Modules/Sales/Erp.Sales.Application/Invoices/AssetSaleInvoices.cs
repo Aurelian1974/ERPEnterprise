@@ -53,7 +53,7 @@ internal sealed class GetInvoiceAssetPreviewValidator : AbstractValidator<GetInv
 public sealed record GetAssetSalesCheck(DateOnly From, DateOnly To) : IQuery<IReadOnlyList<AssetSaleGapDto>>;
 
 /// <summary>Logica facturii FV-MF folosita de salvarea, stergerea, validarea si stornarea facturii.</summary>
-public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDisposalPort> ports, ICurrentContext context)
+public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDisposalPort> ports, IPrecisionService precision, ICurrentContext context)
 {
     public const string Behavior = "Invoice.AssetSale";
 
@@ -64,6 +64,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
     /// <summary>Liniile ciornei: fiecare cu fisa ei, o singura data, cantitatea 1, pretul fara TVA si cota (implicit cota articolului MF-VANZARE).</summary>
     public async Task<IReadOnlyList<InvoiceLineSave>> BuildLinesAsync(SaveInvoice request, IReadOnlyList<InvoiceVatRateInfo> vatRates, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(vatRates);
         EnsureRight();
@@ -101,9 +102,9 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
             var rate = vatRates.FirstOrDefault(r => r.Id == rateId && r.IsValidAt(request.DocDate))
                 ?? throw SalesErrors.InvalidReference("Cota de TVA a liniei nu este valabilă la data facturii.");
             var discount = input.DiscountPct ?? 0m;
-            var net = NetPrice(input.UnitPrice!.Value, discount);
+            var net = NetPrice(input.UnitPrice!.Value, discount, amounts);
             lines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.Manual, null, null, item.VariantId, Name(asset), item.UomId, 1m, 1m, null,
-                input.UnitPrice.Value, discount, rate.Id, rate.Percent, "S", null, net, InvoiceCalculator.Money(net * rate.Percent / 100m), 0m, 0m, null, null,
+                input.UnitPrice.Value, discount, rate.Id, rate.Percent, "S", null, net, InvoiceCalculator.Money(net * rate.Percent / 100m, amounts), 0m, 0m, null, null,
                 request.DeliveryPointId, null, null, null, AssetId: asset.AssetId, AssetInventoryNumber: asset.InventoryNumber));
         }
 
@@ -127,6 +128,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
     /// <summary>Iesirea IMF-VZ a facturii validate (valoarea fara TVA in lei a fiecarei linii); intoarce centrul de cost al fiecarei fise pentru venit.</summary>
     public async Task<IReadOnlyDictionary<long, int?>> DisposeAsync(SalesInvoiceDetail invoice, string number, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(invoice);
         var h = invoice.Header;
         var sold = invoice.Lines.Where(l => l.AssetId is not null).ToList();
@@ -138,7 +140,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
         var port = Port();
         var assets = await port.GetAsync(context.CompanyId, [.. sold.Select(l => l.AssetId!.Value)], h.DocDate, ct).ConfigureAwait(false);
         await port.DisposeAsync(new AssetSaleDisposalRequest(context.CompanyId, h.Id, number, h.DocDate, h.PartnerId,
-            [.. sold.Select(l => new AssetSaleLine(l.Id, l.AssetId!.Value, InvoiceCalculator.Money(l.NetAmountRon)))]), ct).ConfigureAwait(false);
+            [.. sold.Select(l => new AssetSaleLine(l.Id, l.AssetId!.Value, InvoiceCalculator.Money(l.NetAmountRon, amounts)))]), ct).ConfigureAwait(false);
         return assets.ToDictionary(a => a.AssetId, a => a.CostCenterId);
     }
 
@@ -153,6 +155,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
     /// centrul de cost al fiecarei fise pentru 7583.</summary>
     public async Task<IReadOnlyDictionary<long, int?>> AdjustIncomeAsync(SalesInvoiceDetail note, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(note);
         var port = Port();
         var lines = note.Lines.Where(l => l.AssetId is not null).ToList();
@@ -164,7 +167,7 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
         foreach (var invoice in lines.GroupBy(l => l.OriginalInvoiceId!.Value))
         {
             await port.AdjustSaleIncomeAsync(new AssetSaleIncomeAdjustment(context.CompanyId, invoice.Key, note.Header.Id, note.Header.DocDate,
-                [.. invoice.Select(l => new AssetSaleIncomeAdjustmentLine(l.Id, l.AssetId!.Value, InvoiceCalculator.Money(l.NetAmountRon)))]), ct)
+                [.. invoice.Select(l => new AssetSaleIncomeAdjustmentLine(l.Id, l.AssetId!.Value, InvoiceCalculator.Money(l.NetAmountRon, amounts)))]), ct)
                 .ConfigureAwait(false);
         }
 
@@ -186,7 +189,10 @@ public sealed class AssetSaleInvoicing(IInvoiceStore store, IEnumerable<IAssetDi
     }
 
     /// <summary>Pretul net al liniei cu fisa: pretul minus discountul, rotunjit ca valoarea liniei (acelasi calcul la salvare si la previzualizare).</summary>
-    public static decimal NetPrice(decimal unitPrice, decimal discountPct) => InvoiceCalculator.Money(unitPrice * (1m - (discountPct / 100m)));
+    public static decimal NetPrice(decimal unitPrice, decimal discountPct, PrecisionInfo amounts) => InvoiceCalculator.Money(unitPrice * (1m - (discountPct / 100m)), amounts);
+
+    /// <summary>Precizia valorii a firmei curente, pentru pretul net al liniei cu fisa.</summary>
+    public Task<PrecisionInfo> AmountsAsync(CancellationToken ct) => precision.ResolveAsync(context.CompanyId, null, null, ct);
 
     private static string Name(SaleableAssetDto asset) => asset.Name.Length <= 300 ? asset.Name : asset.Name[..300];
 
@@ -211,8 +217,12 @@ internal sealed class AssetSaleInvoiceQueries(AssetSaleInvoicing invoicing, IInv
     public Task<IReadOnlyList<InvoiceAssetDto>> Handle(GetInvoiceAssets request, CancellationToken cancellationToken) =>
         invoicing.SearchAsync(request.Search, request.InvoiceId, cancellationToken);
 
-    public Task<InvoiceAssetPreviewDto> Handle(GetInvoiceAssetPreview request, CancellationToken cancellationToken) =>
-        invoicing.PreviewAsync(request.AssetId, request.DocDate, AssetSaleInvoicing.NetPrice(request.NetPrice, request.DiscountPct ?? 0m), cancellationToken);
+    public async Task<InvoiceAssetPreviewDto> Handle(GetInvoiceAssetPreview request, CancellationToken cancellationToken)
+    {
+        var amounts = await invoicing.AmountsAsync(cancellationToken).ConfigureAwait(false);
+        return await invoicing.PreviewAsync(request.AssetId, request.DocDate, AssetSaleInvoicing.NetPrice(request.NetPrice, request.DiscountPct ?? 0m, amounts),
+            cancellationToken).ConfigureAwait(false);
+    }
 
     public async Task<IReadOnlyList<AssetSaleGapDto>> Handle(GetAssetSalesCheck request, CancellationToken cancellationToken)
     {

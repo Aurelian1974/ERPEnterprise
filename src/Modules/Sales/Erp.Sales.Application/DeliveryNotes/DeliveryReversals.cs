@@ -36,7 +36,7 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
 
         await EnsureOpenAsync(date, ct).ConfigureAwait(false);
         var info = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
-        decimal R(decimal v) => Math.Round(v, info.AmountDecimals, info.Rounding);
+        decimal R(decimal v) => PrecisionRounding.Amount(v, info);
         var lines = new List<DeliveryReversalLineSave>();
         foreach (var (lineId, qtyBase) in picks.GroupBy(p => p.LineId).Select(g => (g.Key, g.Sum(p => p.QtyBase))))
         {
@@ -64,7 +64,7 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
             }
 
             var share = qtyBase / line.QtyBase;
-            lines.Add(new DeliveryReversalLineSave((short)(lines.Count + 1), line.Id, Math.Round(line.Qty * share, 6), qtyBase, R(line.NetAmount * share),
+            lines.Add(new DeliveryReversalLineSave((short)(lines.Count + 1), line.Id, PrecisionRounding.Stored(line.Qty * share), qtyBase, R(line.NetAmount * share),
                 R(line.VatAmount * share), R(line.NetAmountRon * share), R(line.VatAmountRon * share), lots));
         }
 

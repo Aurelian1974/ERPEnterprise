@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using System.Globalization;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
@@ -18,7 +19,7 @@ public static class InvoiceEvents
     /// <param name="rateCodes">Codurile cotelor de TVA, dupa Id (registrul de TVA grupeaza pe cod).</param>
     /// <param name="assetCostCenters">Centrul de cost al fiecarei fise vandute (FV-MF), pentru venitul 7583.</param>
     public static AccountingPayload Accounting(SalesInvoiceDetail invoice, IReadOnlyDictionary<long, InvoiceDeliverySource> notes,
-        IReadOnlyDictionary<int, string> rateCodes, IReadOnlyDictionary<long, int?>? assetCostCenters = null)
+        IReadOnlyDictionary<int, string> rateCodes, PrecisionInfo amounts, IReadOnlyDictionary<long, int?>? assetCostCenters = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         ArgumentNullException.ThrowIfNull(notes);
@@ -79,16 +80,16 @@ public static class InvoiceEvents
             {
                 // Valoarea cu care avizul a intrat pe 418 (in lei la cursul avizului), proportional cu cantitatea facturata.
                 var share = line.QtyBase / note.QtyBase;
-                var deliveredNet = InvoiceCalculator.Money(note.NetAmount * share);
-                var deliveredNetRon = InvoiceCalculator.Money(note.NetAmountRon * share);
-                var deliveredVatRon = InvoiceCalculator.Money(note.VatAmountRon * share);
+                var deliveredNet = InvoiceCalculator.Money(note.NetAmount * share, amounts);
+                var deliveredNetRon = InvoiceCalculator.Money(note.NetAmountRon * share, amounts);
+                var deliveredVatRon = InvoiceCalculator.Money(note.VatAmountRon * share, amounts);
                 components.Add(new AccountingComponent("DeliveredNet", deliveredNet, deliveredNetRon)
                 {
                     SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
                 });
                 if (deliveredVatRon != 0m)
                 {
-                    components.Add(new AccountingComponent("DeliveredVat", InvoiceCalculator.Money(note.VatAmount * share), deliveredVatRon)
+                    components.Add(new AccountingComponent("DeliveredVat", InvoiceCalculator.Money(note.VatAmount * share, amounts), deliveredVatRon)
                     {
                         SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
                     });
@@ -135,7 +136,8 @@ public static class InvoiceEvents
     }
 
     public static FacturaEmisa Issued(SalesInvoiceDetail invoice, IReadOnlyDictionary<long, InvoiceDeliverySource> notes,
-        IReadOnlyDictionary<int, string> rateCodes, int companyId, Guid correlationId, IReadOnlyDictionary<long, int?>? assetCostCenters = null)
+        IReadOnlyDictionary<int, string> rateCodes, int companyId, Guid correlationId, PrecisionInfo amounts,
+        IReadOnlyDictionary<long, int?>? assetCostCenters = null)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var h = invoice.Header;
@@ -146,7 +148,7 @@ public static class InvoiceEvents
             h.VatAmount, h.VatAmountRon, h.VatOnCollection, h.IsReversal, h.IsReversal ? reversed : null, h.InvoiceKind == SalesInvoiceKind.Advance,
             [.. invoice.DueDates.Select(d => new InvoiceDueDate(d.DueDate, d.Amount))], h.CostCenterId, h.ProjectId, EInvoiceStatus.NotApplicable, null)
         {
-            Accounting = Accounting(invoice, notes, rateCodes, assetCostCenters), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = Accounting(invoice, notes, rateCodes, amounts, assetCostCenters), CompanyId = companyId, CorrelationId = correlationId,
         };
     }
 }

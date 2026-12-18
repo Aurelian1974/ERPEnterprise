@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Sales.Contracts;
 
 namespace Erp.Sales.Application.Pricing;
@@ -24,6 +25,6 @@ public static class EnginePrice
         }
 
         var factor = 1m - (manualDiscountPct / 100m);
-        return factor <= 0m ? unit : Math.Max(0m, Math.Round(unit - (line.HeaderDiscountAmount / (line.Qty.Value * factor)), priceDecimals, rounding));
+        return factor <= 0m ? unit : Math.Max(0m, PrecisionRounding.Round(unit - (line.HeaderDiscountAmount / (line.Qty.Value * factor)), priceDecimals, rounding));
     }
 }

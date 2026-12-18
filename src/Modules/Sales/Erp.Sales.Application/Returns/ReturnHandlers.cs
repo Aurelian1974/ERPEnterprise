@@ -192,7 +192,7 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
 
                 var cost = picked.Sum(t => t.QtyBase * (t.UnitCostRon ?? 0m));
                 lines.Add(new ReturnLineSave(lineNo, lineId, noteLine.ItemVariantId, noteLine.UomId, input.Qty, input.ReasonId, noteLine.UnitPrice,
-                    noteLine.DiscountPct, noteLine.VatRateId, noteLine.VatPercent, input.Qty == 0m ? null : Math.Round(cost / input.Qty, 6)));
+                    noteLine.DiscountPct, noteLine.VatRateId, noteLine.VatPercent, input.Qty == 0m ? null : PrecisionRounding.Stored(cost / input.Qty)));
                 lots.AddRange(picked);
             }
 
@@ -337,7 +337,7 @@ internal sealed class SaveReturnHandler(ICustomerReturnStore store, IDeliveryNot
 /// Receptia si deciziile returului (V6 3.2): miscarile de stoc prin IStockLedger, in tranzactia comenzii; evenimentele in outbox.
 /// </summary>
 public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteStore notes, IStockLedger ledger, IDocumentLinkService links, IPeriodLock periods,
-    CreditNoteBuilder credits, IOutbox outbox, ICurrentContext context, TimeProvider time)
+    CreditNoteBuilder credits, IOutbox outbox, IPrecisionService precision, ICurrentContext context, TimeProvider time)
 {
     public const string ReturnMovement = "RETURN_FROM_CUSTOMER";
     public const string ScrapMovement = "UNLOAD";
@@ -409,13 +409,14 @@ public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteSt
                 [.. received.Lots.Select(t => new StockMovementRequest(t.Id, 1, ReturnMovement, null, h.WarehouseId, variantOf[t.LineId], t.QtyBase,
                     t.UnitCostRon, t.LotId, null, null, t.SerialId, null, null, null))]), ct).ConfigureAwait(false);
             movements.AddRange(posted.Movements.Select(m => new ReturnMovement(m.SourceLineId, m.MovementId,
-                m.QtyBase == 0m ? 0m : Math.Round(Math.Abs(m.CostAmount) / Math.Abs(m.QtyBase), 6))));
+                m.QtyBase == 0m ? 0m : PrecisionRounding.Stored(Math.Abs(m.CostAmount) / Math.Abs(m.QtyBase)))));
         }
 
         var version = await store.SetMovementsAsync(companyId, h.Id, movements, ct).ConfigureAwait(false);
         received = await store.GetAsync(companyId, h.Id, 0, today, ct).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
         var note = h.DeliveryNoteId is { } noteId ? await notes.GetAsync(companyId, noteId, 0, today, ct).ConfigureAwait(false) : null;
-        await outbox.EnqueueAsync(ReturnEvents.Received(received, note, today, companyId, context.CorrelationId), ct).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        await outbox.EnqueueAsync(ReturnEvents.Received(received, note, today, companyId, context.CorrelationId, amounts), ct).ConfigureAwait(false);
 
         if (!h.QualityCheck)
         {
@@ -508,7 +509,8 @@ public sealed class ReturnProcessing(ICustomerReturnStore store, IDeliveryNoteSt
 /// </summary>
 public static class ReturnEvents
 {
-    public static ReturClientReceptionat Received(CustomerReturnDetail detail, SalesDeliveryNoteDetail? note, DateOnly date, int companyId, Guid correlationId)
+    public static ReturClientReceptionat Received(CustomerReturnDetail detail, SalesDeliveryNoteDetail? note, DateOnly date, int companyId, Guid correlationId,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(detail);
         var h = detail.Header;
@@ -527,8 +529,8 @@ public static class ReturnEvents
                 PartnerId = h.PartnerId, WarehouseId = note!.Header.WarehouseId, SourceLineRef = line.Id.ToString(CultureInfo.InvariantCulture),
             };
 
-            var net = Math.Round(noteLine.NetAmountRon * share, 2, MidpointRounding.AwayFromZero);
-            var vat = Math.Round(noteLine.VatAmountRon * share, 2, MidpointRounding.AwayFromZero);
+            var net = PrecisionRounding.Amount(noteLine.NetAmountRon * share, amounts);
+            var vat = PrecisionRounding.Amount(noteLine.VatAmountRon * share, amounts);
             if (net != 0m)
             {
                 components.Add(Component("Net", net));

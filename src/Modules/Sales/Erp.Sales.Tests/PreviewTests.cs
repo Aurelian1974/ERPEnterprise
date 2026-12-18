@@ -67,11 +67,26 @@ public sealed class PreviewTests
     {
         var settlement = new RebateSettlementDto(1, 1, "R1", "Rabat", 1, "Client", RebateBasis.NetAmount, Start, Start, 400m, 2m, 8m, 0m, 8m,
             RebateSettlementStatus.Calculated, null, null, null, null, [],
-            [new RebateVatDto(1, 21m, "S", null, 300m, 5.55m), new RebateVatDto(2, 11m, "S", null, 100m, 2.45m)]).WithShares();
+            [new RebateVatDto(1, 21m, "S", null, 300m, 5.55m), new RebateVatDto(2, 11m, "S", null, 100m, 2.45m)]).WithShares(TestPrecision.Default);
 
         Assert.Equal([1.17m, 0.27m], settlement.Vat.Select(v => v.VatAmount));
         Assert.Equal([6.72m, 2.72m], settlement.Vat.Select(v => v.TotalAmount));
         Assert.Equal([75m, 25m], settlement.Vat.Select(v => v.SharePct));
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    public void Rebate_vat_follows_the_company_rounding_mode_like_the_credit_note()
+    {
+        // R108, varianta 1: 0,50 la 25 % = 0,125; cu jumatatea la par decontul arata 0,12, ca nota de reducere (InvoiceCalculator).
+        var even = TestPrecision.Default with { Rounding = MidpointRounding.ToEven };
+        var settlement = new RebateSettlementDto(1, 1, "R1", "Rabat", 1, "Client", RebateBasis.NetAmount, Start, Start, 100m, 1m, 0.50m, 0m, 0.50m,
+            RebateSettlementStatus.Calculated, null, null, null, null, [], [new RebateVatDto(1, 25m, "S", null, 100m, 0.50m)]);
+        Assert.Equal(0.12m, Assert.Single(settlement.WithShares(even).Vat).VatAmount);
+        Assert.Equal(0.13m, Assert.Single(settlement.WithShares(TestPrecision.Default).Vat).VatAmount);
+        var computed = RebateCalculator.Compute(RebateBasis.NetAmount, true, [new(1m, 1m)],
+            new RebateTurnover(50m, 0m, 0m, [new CreditPeriodBase(1, 25m, "S", null, 50m)]), even);
+        Assert.Equal((0.50m, 0.12m), (computed.ToGrant, Assert.Single(computed.Vat).VatAmount));
     }
 
     [Fact]

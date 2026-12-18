@@ -179,10 +179,10 @@ public sealed class CreateValueCreditValidator : AbstractValidator<CreateValueCr
 public static class CreditCalculator
 {
     /// <summary>
-    /// Repartizarea unei sume pe baze, proportional (V6 regula 5, exemplul 4.4): fiecare parte rotunjita la 2 zecimale, ultima baza nenula preluand
+    /// Repartizarea unei sume pe baze, proportional (V6 regula 5, exemplul 4.4): fiecare parte rotunjita cu precizia valorii a firmei, ultima baza nenula preluand
     /// diferenta, ca suma partilor sa fie exact suma repartizata.
     /// </summary>
-    public static IReadOnlyList<decimal> Split(decimal amount, IReadOnlyList<decimal> bases)
+    public static IReadOnlyList<decimal> Split(decimal amount, IReadOnlyList<decimal> bases, PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(bases);
         var total = bases.Sum();
@@ -201,7 +201,7 @@ public static class CreditCalculator
                 continue;
             }
 
-            parts[i] = InvoiceCalculator.Money(amount * bases[i] / total);
+            parts[i] = InvoiceCalculator.Money(amount * bases[i] / total, amounts);
             left -= parts[i];
             last = i;
         }
@@ -211,7 +211,8 @@ public static class CreditCalculator
     }
 
     /// <summary>Valoarea stornata a unei cantitati: toata valoarea ramasa cand se storneaza tot restul, altfel proportional, cel mult valoarea ramasa.</summary>
-    public static decimal ReversedNet(decimal lineNet, decimal lineQtyBase, decimal creditedQtyBase, decimal creditedNet, decimal qtyBase)
+    public static decimal ReversedNet(decimal lineNet, decimal lineQtyBase, decimal creditedQtyBase, decimal creditedNet, decimal qtyBase,
+        PrecisionInfo amounts)
     {
         var openNet = lineNet - creditedNet;
         if (lineQtyBase == 0m || qtyBase == lineQtyBase - creditedQtyBase)
@@ -219,7 +220,7 @@ public static class CreditCalculator
             return openNet;
         }
 
-        var part = InvoiceCalculator.Money(lineNet * qtyBase / lineQtyBase);
+        var part = InvoiceCalculator.Money(lineNet * qtyBase / lineQtyBase, amounts);
         return lineNet >= 0m ? Math.Min(part, openNet) : Math.Max(part, openNet);
     }
 }

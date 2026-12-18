@@ -182,11 +182,11 @@ public sealed class SalesAnalysisAccess(ISalesCreditStore credit, ICurrentContex
 
 internal static class AnalysisMath
 {
-    public static decimal? Pct(decimal part, decimal whole) => whole == 0m ? null : decimal.Round(part / whole * 100m, 2, MidpointRounding.AwayFromZero);
+    public static decimal? Pct(decimal part, decimal whole) => whole == 0m ? null : Indicator.Round(part / whole * 100m, 2);
 
     /// <summary>Variatia fata de o valoare anterioara, in procente cu o zecimala; null cand cea anterioara e zero.</summary>
     public static decimal? ChangePct(decimal current, decimal previous) =>
-        previous == 0m ? null : decimal.Round((current - previous) / Math.Abs(previous) * 100m, 1, MidpointRounding.AwayFromZero);
+        previous == 0m ? null : Indicator.Round((current - previous) / Math.Abs(previous) * 100m, 1);
 
     public static SalesMarginRow Row(SalesMarginData d, bool margin) => new(d.KeyId, d.Name, d.QtyBase, d.NetAmountRon, margin ? d.CostAmountRon : null,
         margin ? d.NetAmountRon - d.CostAmountRon : null, margin ? Pct(d.NetAmountRon - d.CostAmountRon, d.NetAmountRon) : null,
@@ -493,7 +493,8 @@ internal sealed class GetSalesDocumentTraceHandler(IDocumentLinkService links, I
     }
 }
 
-internal sealed class GetSalesOrderLineTraceHandler(ISalesAnalysisStore store, IOpenItemAllocationQuery allocations, ICurrentContext context)
+internal sealed class GetSalesOrderLineTraceHandler(ISalesAnalysisStore store, IOpenItemAllocationQuery allocations, IPrecisionService precision,
+    ICurrentContext context)
     : IQueryHandler<GetSalesOrderLineTrace, SalesOrderLineTraceDto>
 {
     public async Task<SalesOrderLineTraceDto> Handle(GetSalesOrderLineTrace request, CancellationToken cancellationToken)
@@ -503,10 +504,11 @@ internal sealed class GetSalesOrderLineTraceHandler(ISalesAnalysisStore store, I
 
         // Partea incasata: alocarea facturii (cu TVA) repartizata pe linie dupa ponderea ei in totalul facturii.
         var collected = 0m;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         foreach (var invoice in invoices.Where(i => i.InvoiceTotalRon > 0m))
         {
             var allocated = await allocations.GetAllocatedAmountAsync(companyId, SalesDocumentTypes.Invoice, invoice.InvoiceId, cancellationToken).ConfigureAwait(false);
-            collected += decimal.Round(Math.Min(1m, Math.Abs(allocated) / invoice.InvoiceTotalRon) * invoice.LineValueRon, 2, MidpointRounding.AwayFromZero);
+            collected += PrecisionRounding.Amount(Math.Min(1m, Math.Abs(allocated) / invoice.InvoiceTotalRon) * invoice.LineValueRon, amounts);
         }
 
         return new SalesOrderLineTraceDto(q.OrderLineId, q.VariantCode, q.VariantName, q.QuotedQty, q.OrderedQty, q.DeliveredQty, q.ReturnedQty, q.InvoicedQty,

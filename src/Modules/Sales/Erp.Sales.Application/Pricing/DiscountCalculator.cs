@@ -51,7 +51,7 @@ public static class DiscountCalculator
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(policy);
-        decimal Money(decimal v) => Math.Round(v, request.AmountDecimals, request.Rounding);
+        decimal Money(decimal v) => PrecisionRounding.Round(v, request.AmountDecimals, request.Rounding);
         var byId = rules.ToDictionary(r => r.Id);
         var hints = new List<string>();
         var exceptions = new List<PriceExceptionDto>();
@@ -117,7 +117,7 @@ public static class DiscountCalculator
                     // Cascada: fiecare pe pretul ramas; insumare: procentele pe pretul de la inceputul grupului.
                     var basis = policy.LineDiscountCombination == 2 ? start : price;
                     var amount = Math.Min(price, rule.Calc == DiscountCalc.Percent ? basis * value / 100m : value);
-                    var pct = rule.Calc == DiscountCalc.Percent ? value : (basis > 0m ? Math.Round(amount / basis * 100m, 4) : 0m);
+                    var pct = rule.Calc == DiscountCalc.Percent ? value : (basis > 0m ? Indicator.Round(amount / basis * 100m, 4) : 0m);
                     price -= amount;
                     w.Discounts.Add(new AppliedDiscountDto(rule.Id, rule.Code, DiscountLevel.Line, rule.Calc, pct, amount, Money(amount * line.Qty), ++sequence,
                         rule.IsPromotion, false));
@@ -128,12 +128,12 @@ public static class DiscountCalculator
             // 4. Discountul manual, ultimul in cascada; pretul scris de mana devine discountul echivalent („manual, din pret", V2 3.5).
             var beforeManual = price;
             var manual = Math.Clamp(line.ManualDiscountPct ?? 0m, 0m, 100m);
-            var calculated = Math.Round(beforeManual * (1m - (manual / 100m)), line.PriceDecimals, request.Rounding);
+            var calculated = PrecisionRounding.Round(beforeManual * (1m - (manual / 100m)), line.PriceDecimals, request.Rounding);
             if (line.OverrideUnitPrice is { } over && over != calculated)
             {
                 w.Overridden = true;
                 w.UnitPrice = over;
-                w.ManualPct = beforeManual > 0m ? Math.Round(Math.Max(0m, (beforeManual - over) / beforeManual * 100m), 4) : 0m;
+                w.ManualPct = beforeManual > 0m ? Indicator.Round(Math.Max(0m, (beforeManual - over) / beforeManual * 100m), 4) : 0m;
                 if (w.ManualPct > 0m)
                 {
                     w.Discounts.Add(new AppliedDiscountDto(null, ManualPriceCode, DiscountLevel.Line, DiscountCalc.Percent, w.ManualPct, beforeManual - over,
@@ -171,7 +171,7 @@ public static class DiscountCalculator
                 freeGranted[rule.Id] = freeGranted.GetValueOrDefault(rule.Id) + free;
                 var same = rule.FreeItemVariantId is null || rule.FreeItemVariantId == line.ItemVariantId;
                 var factor = line.Qty > 0m ? line.BaseQty / line.Qty : 1m;
-                var baseList = same && factor > 0m ? Math.Round(list / factor, 6) : (decimal?)null;
+                var baseList = same && factor > 0m ? PrecisionRounding.Stored(list / factor) : (decimal?)null;
                 if (same)
                 {
                     w.BonusBaseQty += free;
@@ -219,7 +219,7 @@ public static class DiscountCalculator
             {
                 var basis = eligible.Sum(w => w.CurrentNet);
                 Allocate(eligible, amount, false, Money);
-                header.Add(new AppliedDiscountDto(rule.Id, rule.Code, DiscountLevel.Document, rule.Calc, Math.Round(amount / basis * 100m, 4), 0m, amount,
+                header.Add(new AppliedDiscountDto(rule.Id, rule.Code, DiscountLevel.Document, rule.Calc, Indicator.Round(amount / basis * 100m, 4), 0m, amount,
                     ++headerSequence, rule.IsPromotion, false));
             }
         }
@@ -248,14 +248,14 @@ public static class DiscountCalculator
             {
                 var listValue = Money(list * line.Qty);
                 listAmount += listValue;
-                var manualPct = Math.Round(w.ManualPct + (w.Net > 0m ? w.HeaderManual / w.Net * 100m : 0m), 4);
+                var manualPct = Indicator.Round(w.ManualPct + (w.Net > 0m ? w.HeaderManual / w.Net * 100m : 0m), 4);
                 if (!policy.AuthorIsAdmin && policy.AuthorManualCapPct is { } cap && manualPct > cap)
                 {
                     exceptions.Add(new PriceExceptionDto(line.LineKey, PriceExceptionKind.ManualDiscountCap, manualPct, cap,
                         LevelFor(policy, l => l.MaxManualDiscountPct is not { } max || max >= manualPct)));
                 }
 
-                var totalPct = listValue > 0m ? Math.Round((listValue - finalNet) / listValue * 100m, 4) : 0m;
+                var totalPct = listValue > 0m ? Indicator.Round((listValue - finalNet) / listValue * 100m, 4) : 0m;
                 if (totalPct > policy.MaxTotalDiscountPct)
                 {
                     exceptions.Add(new PriceExceptionDto(line.LineKey, PriceExceptionKind.TotalDiscountCap, totalPct, policy.MaxTotalDiscountPct,
@@ -270,10 +270,10 @@ public static class DiscountCalculator
                     var netRon = finalNet * request.RateToRon;
                     var factor = line.BaseQty / line.Qty;
                     var costTotal = (cost * line.Qty) + (factor > 0m ? cost / factor * w.BonusBaseQty : 0m);
-                    margin = netRon > 0m ? Math.Round((netRon - costTotal) / netRon * 100m, 4) : (costTotal > 0m ? -100m : null);
+                    margin = netRon > 0m ? Indicator.Round((netRon - costTotal) / netRon * 100m, 4) : (costTotal > 0m ? -100m : null);
                     if (unitRon < cost)
                     {
-                        exceptions.Add(new PriceExceptionDto(line.LineKey, PriceExceptionKind.BelowCost, Math.Round(unitRon, 6), cost,
+                        exceptions.Add(new PriceExceptionDto(line.LineKey, PriceExceptionKind.BelowCost, PrecisionRounding.Stored(unitRon), cost,
                             policy.BelowCostAction == 3 ? Blocked : LevelFor(policy, l => l.AllowBelowCost)));
                         belowMargin = true;
                     }
@@ -330,7 +330,7 @@ public static class DiscountCalculator
 
         if (retroactive)
         {
-            return (reached[^1].Value, Math.Round(turnover * reached[^1].Value / 100m, decimals, rounding));
+            return (reached[^1].Value, PrecisionRounding.Round(turnover * reached[^1].Value / 100m, decimals, rounding));
         }
 
         var total = 0m;
@@ -340,7 +340,7 @@ public static class DiscountCalculator
             total += (upper - reached[i].Threshold) * reached[i].Value / 100m;
         }
 
-        return (reached[^1].Value, Math.Round(total, decimals, rounding));
+        return (reached[^1].Value, PrecisionRounding.Round(total, decimals, rounding));
     }
 
     /// <summary>Cel mai mic nivel de aprobare (de la 1) care acopera exceptia; daca niciunul, cel mai mare definit; fara niveluri, 1. Administratorul: 0.</summary>

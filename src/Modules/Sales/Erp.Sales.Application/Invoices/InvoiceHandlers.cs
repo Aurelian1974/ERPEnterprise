@@ -414,12 +414,13 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
     ConsignmentIssue consignment, IBillingPlanStore plans, ICustomerTermsProvider terms, IPeriodLock periods, INumberSeriesService numbers,
     IDocumentLinkService links, IViesClient vies, IOutbox outbox, ICurrentContext context, IAuditScope audit, TimeProvider time, IWorkingCalendar calendar,
     InvoiceSender sender, Credits.CreditNoteValidation credits, IPenaltyInvoiceStore penalties, EInvoices.EInvoiceSubmitter einvoice,
-    AssetSaleInvoicing assets, Orders.DraftPriceCheck? priceCheck = null)
+    AssetSaleInvoicing assets, IPrecisionService precision, Orders.DraftPriceCheck? priceCheck = null)
     : ICommandHandler<ValidateInvoice, InvoiceState>
 {
     public async Task<InvoiceState> Handle(ValidateInvoice request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var today = SalesDays.Today(time);
         var invoice = await store.GetAsync(companyId, request.Id, context.UserId, today, cancellationToken).ConfigureAwait(false)
             ?? throw InvoiceErrors.NotFound();
@@ -495,7 +496,7 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
             {
                 if (notes.TryGetValue(line.DeliveryNoteLineId!.Value, out var source) && source.UnitCostRon is { } unit)
                 {
-                    costs.Add(new InvoiceLineCost(line.Id, unit, InvoiceCalculator.Money(unit * line.QtyBase)));
+                    costs.Add(new InvoiceLineCost(line.Id, unit, InvoiceCalculator.Money(unit * line.QtyBase, amounts)));
                 }
             }
         }
@@ -531,7 +532,7 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
         // Factura de penalitati (F3 4.7 pasul 3): FacturaEmisa poarta calculul Finantelor, care trece in Facturat.
         var penalty = await penalties.CalculationOfAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
-        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId, assetCostCenters) with { PenaltyCalculationId = penalty },
+        await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, notes, rateCodes, companyId, context.CorrelationId, amounts, assetCostCenters) with { PenaltyCalculationId = penalty },
             cancellationToken).ConfigureAwait(false);
         // Emailul la validare (V5 3.2 pasul 6, V5.6): PDF-ul atasat facturii, mesajul in outbox-ul de email, trimis dupa commit.
         var emailed = await sender.SendOnValidationAsync(h.Id, cancellationToken).ConfigureAwait(false);

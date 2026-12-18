@@ -93,11 +93,12 @@ internal static class FreeGoods
     [
         .. Examples.Select(k =>
         {
+            // NET-14, exceptie: exemplele simularii sunt cantitati intregi de cumparat, nu valori de document
             var qty = decimal.Round(request.BuyQty * k, 0, MidpointRounding.AwayFromZero);
             var earned = Earned(qty, request.BuyQty, request.FreeQty);
             var free = request.MaxFreeQty is { } cap ? Math.Min(earned, cap) : earned;
             return new FreeGoodsSimulationRow(qty, Math.Floor(qty / request.BuyQty), free, free < earned,
-                qty + free == 0m ? 0m : decimal.Round(free / (qty + free) * 100m, 1, MidpointRounding.AwayFromZero));
+                qty + free == 0m ? 0m : Indicator.Round(free / (qty + free) * 100m, 1));
         }),
     ];
 }

@@ -42,13 +42,14 @@ public static class CommissionCalculator
 
     public static decimal InvoiceBase(byte basis, decimal netRon, decimal marginRon, decimal collectedRon) => basis switch
     {
+        // NET-14, exceptie: baza si comisionul pe factura sunt rezultate intermediare cu 4 zecimale; extrasul le rotunjeste prin IPrecisionService
         BasisCollectedMargin => netRon == 0m ? 0m : decimal.Round(marginRon * collectedRon / netRon, 4, MidpointRounding.AwayFromZero),
         BasisCollectedNet => collectedRon,
         _ => netRon,
     };
 
     public static decimal? Achievement(decimal? target, decimal realized) =>
-        target is { } t && t > 0m ? decimal.Round(realized / t * 100m, 4, MidpointRounding.AwayFromZero) : null;
+        target is { } t && t > 0m ? Indicator.Round(realized / t * 100m, 4) : null;
 
     public static decimal Rate(decimal? ratePct, IReadOnlyList<CommissionTierDto> tiers, decimal? achievementPct)
     {
@@ -64,6 +65,7 @@ public static class CommissionCalculator
         var lines = invoices.Select(i =>
         {
             var b = InvoiceBase(agent.Basis, i.NetAmountRon, i.MarginAmountRon, i.CollectedRon);
+            // NET-14, exceptie: baza si comisionul pe factura sunt rezultate intermediare cu 4 zecimale; extrasul le rotunjeste prin IPrecisionService
             return new CommissionLine(i.InvoiceId, i.NetAmountRon, i.MarginAmountRon, i.CollectedRon, b, decimal.Round(b * rate / 100m, 4, MidpointRounding.AwayFromZero));
         }).Where(l => l.BaseAmountRon != 0m).ToList();
         var baseAmount = lines.Sum(l => l.BaseAmountRon);

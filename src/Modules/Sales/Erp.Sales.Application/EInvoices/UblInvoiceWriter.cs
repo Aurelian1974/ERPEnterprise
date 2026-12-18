@@ -220,6 +220,7 @@ public static partial class EInvoiceDocuments
         return value;
     }
 
+    // NET-14, exceptie: e-Factura (EN 16931, CIUS-RO) cere sumele cu doua zecimale si preturile/cantitatile cu cel mult sase
     private static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }
 
@@ -345,9 +346,11 @@ public static class UblInvoiceWriter
         A("TaxScheme", B("ID", "VAT")));
 
     private static XElement Amount(string name, decimal value, string currency, bool money = true) =>
+        // NET-14, exceptie: e-Factura (EN 16931, CIUS-RO) cere sumele cu doua zecimale si preturile/cantitatile cu cel mult sase
         new(Cbc + name, new XAttribute("currencyID", currency), money ? Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture)
             : Number(value));
 
+    // NET-14, exceptie: e-Factura (EN 16931, CIUS-RO) cere sumele cu doua zecimale si preturile/cantitatile cu cel mult sase
     private static string Number(decimal value) => Math.Round(value, 6, MidpointRounding.AwayFromZero).ToString("0.######", CultureInfo.InvariantCulture);
 
     private static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

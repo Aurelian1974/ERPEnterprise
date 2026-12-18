@@ -63,7 +63,7 @@ public sealed class DeliveryOrderLines(DeliveryNoteBuilder builder, IWarehouseLo
             }
 
             lines.Add(new DeliveryOrderLineSave((short)(lines.Count + 1), lineId, row.PartnerId, row.DeliveryPointId, row.ItemVariantId, qty,
-                row.MinShelfLifeDays, Math.Round(row.UnitGrossWeightKg * qty, 3)));
+                row.MinShelfLifeDays, Indicator.Round(row.UnitGrossWeightKg * qty, 3)));
         }
 
         return (lines, rows, rows.Min(r => r.ReservationPriority), lines.Sum(l => l.GrossWeightKg));
@@ -540,7 +540,7 @@ internal sealed class GenerateDeliveryNotesFromOrderHandler(IDeliveryOrderStore 
             save = save with
             {
                 DeliveryOrderId = order.Header.Id,
-                GrossWeightKg = stopLines.Sum(l => l.QtyRequested == 0m ? 0m : Math.Round(l.GrossWeightKg * l.ToDeliverQtyBase / l.QtyRequested, 3)),
+                GrossWeightKg = stopLines.Sum(l => l.QtyRequested == 0m ? 0m : Indicator.Round(l.GrossWeightKg * l.ToDeliverQtyBase / l.QtyRequested, 3)),
                 Lines = [.. save.Lines.Select(l => l with { DeliveryOrderLineId = lineByNo[l.LineNo].Id, Lots = Lots(order, lineByNo[l.LineNo]) })],
             };
             var written = await notes.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);

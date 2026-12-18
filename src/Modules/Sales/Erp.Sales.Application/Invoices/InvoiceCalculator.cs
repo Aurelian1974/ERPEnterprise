@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Sales.Contracts;
 
 namespace Erp.Sales.Application.Invoices;
@@ -31,9 +32,10 @@ public static class InvoiceCalculator
     /// <summary>Categoriile care cer motiv si mentiune (52506).</summary>
     public static readonly IReadOnlySet<string> ExemptCategories = new HashSet<string>(StringComparer.Ordinal) { "AE", "K", "G", "E", "O" };
 
-    public static decimal Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+    /// <summary>O suma a facturii cu zecimalele valorii si modul de rotunjire ale firmei (NET-14, IPrecisionService).</summary>
+    public static decimal Money(decimal value, PrecisionInfo amounts) => PrecisionRounding.Amount(value, amounts);
 
-    public static IReadOnlyList<InvoiceVatRow> Summarize(IEnumerable<InvoiceVatLine> lines, string currencyCode, decimal exchangeRate)
+    public static IReadOnlyList<InvoiceVatRow> Summarize(IEnumerable<InvoiceVatLine> lines, string currencyCode, decimal exchangeRate, PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(lines);
         var ron = string.Equals(currencyCode, "RON", StringComparison.OrdinalIgnoreCase);
@@ -42,10 +44,10 @@ public static class InvoiceCalculator
             .Select(g =>
             {
                 var taxable = g.Sum(l => l.NetAmount);
-                var vat = Money(taxable * g.Key.VatPercent / 100m);
+                var vat = Money(taxable * g.Key.VatPercent / 100m, amounts);
                 var taxableRon = ron ? taxable : g.Sum(l => l.NetAmountRon);
                 var reason = g.FirstOrDefault(l => l.ReasonCode is not null);
-                return new InvoiceVatRow(g.Key.Category, g.Key.VatPercent, taxable, vat, taxableRon, ron ? vat : Money(vat * exchangeRate), reason?.ReasonCode,
+                return new InvoiceVatRow(g.Key.Category, g.Key.VatPercent, taxable, vat, taxableRon, ron ? vat : Money(vat * exchangeRate, amounts), reason?.ReasonCode,
                     reason?.ReasonText);
             })];
     }
@@ -89,7 +91,8 @@ public static class InvoiceCalculator
     /// Scadentele (V5 3.1, regula 9): fara sablon, una singura la data facturii + termen; cu sablon, transele lui ca procent din suma de plata, ultima
     /// preluand diferenta de rotunjire. Fara suma de plata pozitiva, nicio scadenta.
     /// </summary>
-    public static IReadOnlyList<InvoiceDue> DueDates(DateOnly docDate, short termDays, decimal amountDue, IReadOnlyList<(decimal Pct, short DaysAfter)>? template)
+    public static IReadOnlyList<InvoiceDue> DueDates(DateOnly docDate, short termDays, decimal amountDue, IReadOnlyList<(decimal Pct, short DaysAfter)>? template,
+        PrecisionInfo amounts)
     {
         if (amountDue <= 0m)
         {
@@ -105,7 +108,7 @@ public static class InvoiceCalculator
         var left = amountDue;
         for (var i = 0; i < template.Count; i++)
         {
-            var amount = i == template.Count - 1 ? left : Money(amountDue * template[i].Pct / 100m);
+            var amount = i == template.Count - 1 ? left : Money(amountDue * template[i].Pct / 100m, amounts);
             left -= amount;
             if (amount > 0m)
             {

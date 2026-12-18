@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Sales.Contracts;
 
 // Contractele V1.3 (02.03, V1 4.3, 3.7, 5.1): expunerea si verificarea creditului, deblocarile unice, vizibilitatea pe portofoliu.
@@ -29,7 +31,7 @@ public sealed record CreditExposure(int PartnerId, decimal BalanceRon, decimal O
 {
     /// <summary>Cat la suta din limita e folosit, rotunjit la intreg; null fara limita.</summary>
     public decimal? ExposurePct =>
-        CreditLimitAmount is { } limit && limit > 0m ? decimal.Round(TotalRon / limit * 100m, 0, MidpointRounding.AwayFromZero) : null;
+        CreditLimitAmount is { } limit && limit > 0m ? Indicator.Round(TotalRon / limit * 100m, 0) : null;
 }
 
 /// <summary>

@@ -180,14 +180,14 @@ public sealed class DiscountCalculatorTests
     {
         // 268.900,00 → 3 % = 8.067,00: 6.339,00 la 11 % (baza 211.300,00) si 1.728,00 la 21 % (baza 57.600,00).
         var turnover = new RebateTurnover(268900m, 0m, 0m, [new CreditPeriodBase(1, 11m, "S", null, 211300m), new CreditPeriodBase(2, 21m, "S", null, 57600m)]);
-        var c = RebateCalculator.Compute(RebateBasis.NetAmount, true, [new(150000m, 2m), new(250000m, 3m)], turnover);
+        var c = RebateCalculator.Compute(RebateBasis.NetAmount, true, [new(150000m, 2m), new(250000m, 3m)], turnover, TestPrecision.Default);
 
         Assert.Equal((3m, 8067.00m, 8067.00m, (decimal?)null), (c.TierPct, c.RebateAmount, c.ToGrant, c.NextThreshold));
         Assert.Equal([6339.00m, 1728.00m], c.Vat.Select(v => v.RebateAmount));
 
         // Rabatul deja acordat in perioada se scade; estimarea arata urmatorul prag.
         var partial = RebateCalculator.Compute(RebateBasis.NetAmount, true, [new(150000m, 2m), new(250000m, 3m)],
-            new RebateTurnover(186420m, 0m, 1000m, [new CreditPeriodBase(1, 11m, "S", null, 186420m)]));
+            new RebateTurnover(186420m, 0m, 1000m, [new CreditPeriodBase(1, 11m, "S", null, 186420m)]), TestPrecision.Default);
         Assert.Equal((2m, 3728.40m, 2728.40m, (decimal?)250000m), (partial.TierPct, partial.RebateAmount, partial.ToGrant, partial.NextThreshold));
     }
 
@@ -195,7 +195,7 @@ public sealed class DiscountCalculatorTests
     public void A_quantity_rebate_reaches_the_tier_on_the_quantity_and_applies_to_the_net_value()
     {
         var c = RebateCalculator.Compute(RebateBasis.Quantity, true, [new(1000m, 1.5m)],
-            new RebateTurnover(20000m, 1200m, 0m, [new CreditPeriodBase(1, 11m, "S", null, 20000m)]));
+            new RebateTurnover(20000m, 1200m, 0m, [new CreditPeriodBase(1, 11m, "S", null, 20000m)]), TestPrecision.Default);
         Assert.Equal((1200m, 1.5m, 300.00m), (c.Measure, c.TierPct, c.RebateAmount));
     }
 

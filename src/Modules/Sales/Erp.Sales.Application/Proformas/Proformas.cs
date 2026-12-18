@@ -133,7 +133,7 @@ public static class AdvanceSplitter
     public static IReadOnlyList<VatGroup> Split(IReadOnlyList<VatGroup> source, decimal? pct, decimal? amount, int decimals, MidpointRounding rounding)
     {
         ArgumentNullException.ThrowIfNull(source);
-        decimal R(decimal v) => Math.Round(v, decimals, rounding);
+        decimal R(decimal v) => PrecisionRounding.Round(v, decimals, rounding);
         var groups = source.Where(g => g.NetAmount != 0).OrderBy(g => g.VatPercent).ToList();
         if (pct is { } p)
         {
@@ -208,7 +208,7 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
         var companyId = context.CompanyId;
         var today = SalesDays.Today(time);
         var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
-        decimal R(decimal v) => Math.Round(v, amounts.AmountDecimals, amounts.Rounding);
+        decimal R(decimal v) => PrecisionRounding.Amount(v, amounts);
         var settings = await orders.LoadSettingsAsync(companyId, 0, ct).ConfigureAwait(false);
 
         string currency;
@@ -233,7 +233,7 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
             {
                 var share = l.OpenQtyBase / l.QtyBase!.Value;
                 var net = R(l.NetAmount * share);
-                lines.Add(new ProformaLineSave(0, l.Id, l.ItemVariantId, l.UomId, Math.Round(l.Qty!.Value * share, 6), l.UnitPrice,
+                lines.Add(new ProformaLineSave(0, l.Id, l.ItemVariantId, l.UomId, PrecisionRounding.Stored(l.Qty!.Value * share), l.UnitPrice,
                     l.Description ?? $"{l.VariantCode} {l.VariantName}".Trim(), l.VatRateId, l.VatPercent ?? 0m, net, R(net * (l.VatPercent ?? 0m) / 100m)));
             }
         }
@@ -256,7 +256,7 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
             {
                 var share = accepted && l.AcceptedQty is { } a ? a / l.Qty!.Value : 1m;
                 var net = R(l.NetAmount * share);
-                return new ProformaLineSave(0, l.Id, l.ItemVariantId, l.UomId, Math.Round(l.Qty!.Value * share, 6), l.UnitPrice,
+                return new ProformaLineSave(0, l.Id, l.ItemVariantId, l.UomId, PrecisionRounding.Stored(l.Qty!.Value * share), l.UnitPrice,
                     l.Description ?? $"{l.VariantCode} {l.VariantName}".Trim(), l.VatRateId, l.VatPercent ?? 0m, net, R(net * (l.VatPercent ?? 0m) / 100m));
             }).ToList();
             lines.AddRange(quoteLines);

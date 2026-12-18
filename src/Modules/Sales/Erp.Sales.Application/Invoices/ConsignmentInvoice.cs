@@ -66,10 +66,11 @@ internal sealed class GenerateConsignmentInvoiceHandler(IInvoiceStore store, Inv
 /// Iesirea din gestiunea clientului la validarea facturii de consignatie (V5 3.2 pasul 5): ISSUE_SALE pe loturile propuse FEFO in gestiunea „La terti”, cate o
 /// miscare pe lot; costul liniei = suma costurilor miscarilor ei (607 = 357 il face Stocurile, dupa tipul gestiunii).
 /// </summary>
-public sealed class ConsignmentIssue(IStockLedger ledger, ICurrentContext context)
+public sealed class ConsignmentIssue(IStockLedger ledger, IPrecisionService precision, ICurrentContext context)
 {
     public async Task<IReadOnlyList<InvoiceLineCost>> PostAsync(SalesInvoiceDetail invoice, string number, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(invoice);
         var h = invoice.Header;
         if (!ledger.IsEnabled || h.WarehouseId is not { } warehouse)
@@ -113,9 +114,9 @@ public sealed class ConsignmentIssue(IStockLedger ledger, ICurrentContext contex
         var lines = invoice.Lines.ToDictionary(l => l.Id);
         return [.. posted.Movements.Where(m => m.QtyBase < 0m).GroupBy(m => m.SourceLineId).Select(g =>
         {
-            var cost = InvoiceCalculator.Money(g.Sum(m => Math.Abs(m.CostAmount)));
+            var cost = InvoiceCalculator.Money(g.Sum(m => Math.Abs(m.CostAmount)), amounts);
             var qty = lines[g.Key].QtyBase;
-            return new InvoiceLineCost(g.Key, qty == 0m ? null : Math.Round(cost / qty, 6), cost);
+            return new InvoiceLineCost(g.Key, qty == 0m ? null : PrecisionRounding.Stored(cost / qty), cost);
         })];
     }
 }

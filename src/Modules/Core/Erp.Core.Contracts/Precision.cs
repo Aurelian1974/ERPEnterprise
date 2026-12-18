@@ -20,3 +20,46 @@ public interface IPrecisionService
     /// <summary>Sumele (valoare, TVA, total) cu zecimalele valorii, 2 pentru lei.</summary>
     decimal RoundAmount(decimal value, PrecisionInfo precision);
 }
+
+/// <summary>
+/// Rotunjirea dupa precizie (P7, NET-14), fara acces la date: singurul loc cu rotunjiri de bani, preturi, cantitati si cursuri. IPrecisionService
+/// rotunjeste prin el; calculele fara acces la date (Domain, calculatoarele) il folosesc cu PrecisionInfo primita de la apelant. Testat direct (A10).
+/// </summary>
+public static class PrecisionRounding
+{
+    /// <summary>Precizia de stocare a cantitatilor, preturilor, costurilor unitare si coeficientilor (decimal(19,6), SQL-07).</summary>
+    public const int StoredDecimals = 6;
+
+    public static decimal Price(decimal value, PrecisionInfo p) => decimal.Round(value, p.PriceDecimals, p.Rounding);
+
+    public static decimal Quantity(decimal value, PrecisionInfo p) => decimal.Round(value, p.QuantityDecimals, p.Rounding);
+
+    public static decimal Amount(decimal value, PrecisionInfo p) => decimal.Round(value, p.AmountDecimals, p.Rounding);
+
+    /// <summary>Valoarea unei linii: pretul si cantitatea rotunjite intai, apoi produsul la zecimalele valorii (macheta 07d).</summary>
+    public static decimal LineAmount(decimal quantity, decimal price, PrecisionInfo p) => Amount(Quantity(quantity, p) * Price(price, p), p);
+
+    /// <summary>Zecimalele si modul dintr-o PrecisionInfo purtata altfel (de exemplu pretul cu zecimalele liniei si modul firmei).</summary>
+    public static decimal Round(decimal value, int decimals, MidpointRounding rounding) => decimal.Round(value, decimals, rounding);
+
+    /// <summary>
+    /// La precizia de stocare (6 zecimale, jumatatea departe de zero): cantitatea in unitatea de baza sau partea unei cantitati, costul unitar,
+    /// un coeficient. Nu inlocuieste zecimalele politicii acolo unde documentul le cere.
+    /// </summary>
+    public static decimal Stored(decimal value) => decimal.Round(value, StoredDecimals, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>Numarul de zecimale al unei valori primite (validari, fisiere importate); nu rotunjeste nimic.</summary>
+public static class DecimalScale
+{
+    public static bool Fits(decimal value, int decimals) => decimal.Round(value, decimals) == value;
+}
+
+/// <summary>
+/// Indicatori care nu sunt bani, preturi, cantitati sau cursuri (NET-14 nu se aplica): procente, ponderi, scoruri, greutati, durate. Jumatatea departe de
+/// zero; o suma calculata dintr-un indicator se rotunjeste separat, prin PrecisionRounding.
+/// </summary>
+public static class Indicator
+{
+    public static decimal Round(decimal value, int decimals) => decimal.Round(value, decimals, MidpointRounding.AwayFromZero);
+}

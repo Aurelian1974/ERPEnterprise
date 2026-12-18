@@ -11,5 +11,5 @@ public sealed class AssetSaleNetPriceTests
     [InlineData(18_000, 0, 18_000)]
     [InlineData(999.99, 33.333, 666.66)]
     public void The_net_price_is_the_price_less_the_discount_rounded_like_the_line(decimal price, decimal discount, decimal net) =>
-        Assert.Equal(net, AssetSaleInvoicing.NetPrice(price, discount));
+        Assert.Equal(net, AssetSaleInvoicing.NetPrice(price, discount, TestPrecision.Default));
 }

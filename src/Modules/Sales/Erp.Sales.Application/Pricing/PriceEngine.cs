@@ -26,6 +26,7 @@ public static class PriceRounding
         {
             RoundingDirection.Up => Math.Ceiling(ratio),
             RoundingDirection.Down => Math.Floor(ratio),
+            // NET-14, exceptie: regula de rotunjire a listei de preturi alege multiplul pasului cel mai apropiat (V2), nu zecimalele politicii
             _ => Math.Round(ratio, MidpointRounding.AwayFromZero),
         };
         return whole * step;
@@ -137,7 +138,7 @@ public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings,
 
                 listPrice = price;
                 source = new PriceSourceDto(chain[depth].PriceListId, r.PriceListLineId!.Value, (PriceTargetKind)r.TargetKind!.Value, depth,
-                    decimal.Round((cumulative - 1m) * 100m, 4), rate is not null, rate, lookup.PriceDate, r.BaseQty ?? line.Qty, factor, r.VatPercent);
+                    Indicator.Round((cumulative - 1m) * 100m, 4), rate is not null, rate, lookup.PriceDate, r.BaseQty ?? line.Qty, factor, r.VatPercent);
             }
 
             if (discounts is not null)
@@ -179,7 +180,7 @@ public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings,
             : (await costs.GetUnitCostsAsync(request.CompanyId, keys, request.DocumentDate, ct).ConfigureAwait(false))
                 .ToDictionary(c => (c.WarehouseId, c.ItemVariantId), c => c.UnitCost);
         var withCosts = calc.Select(c => sources[c.LineKey].WarehouseId is { } wh && unitCosts.TryGetValue((wh, c.ItemVariantId), out var cost)
-            ? c with { UnitCostRon = decimal.Round(cost * sources[c.LineKey].Factor, 6) } : c).ToList();
+            ? c with { UnitCostRon = PrecisionRounding.Stored(cost * sources[c.LineKey].Factor) } : c).ToList();
         // Cursul serveste numai comparatiei cu costul (in lei): fara cost, un document in valuta nu cere curs.
         var toRon = withCosts.Exists(c => c.UnitCostRon is not null) ? await RateAsync(documentCurrency, request.DocumentDate, rateCache, ct).ConfigureAwait(false) : 1m;
         var money = amounts ?? new PrecisionInfo(2, 3, 2, MidpointRounding.AwayFromZero);

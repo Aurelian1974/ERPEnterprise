@@ -18,7 +18,7 @@ namespace Erp.Sales.Application.Orders;
 public sealed class OrderConfirmer(ISalesOrderStore store, IQuoteStore quotes, QuoteReservations quoteReservations, ICustomerTermsProvider terms,
     ICreditCheck credit, INumberSeriesService numbers, OrderPromises promises, OrderReservations reservations, IDocumentLinkService links, IOutbox outbox,
     ApprovalPlanner approvals, ISalesApprovalStore approvalStore, ProformaService proformas, OrderConfirmationSender sender, ICurrentContext context,
-    IAuditScope audit, TimeProvider time, IDocumentPricingStore? pricing = null)
+    IAuditScope audit, TimeProvider time, IPrecisionService precision, IDocumentPricingStore? pricing = null)
 {
     public async Task<SalesOrderConfirmation> ConfirmAsync(long id, byte[] rowVersion, bool approved, CancellationToken ct)
     {
@@ -173,7 +173,8 @@ public sealed class OrderConfirmer(ISalesOrderStore store, IQuoteStore quotes, Q
             warnings.Add($"Client nou: se cere avans {pct:0.##}% înainte de livrare.");
         }
 
-        var advanceAmount = Math.Round(h.TotalAmount * pct / 100m, 2, MidpointRounding.AwayFromZero);
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        var advanceAmount = PrecisionRounding.Amount(h.TotalAmount * pct / 100m, amounts);
         var advanceHold = advanceAmount > 0;
 
         var (scheduled, promiseWarnings) = await promises.CalculateAsync(order, settings, today, new Dictionary<long, decimal>(), ct).ConfigureAwait(false);

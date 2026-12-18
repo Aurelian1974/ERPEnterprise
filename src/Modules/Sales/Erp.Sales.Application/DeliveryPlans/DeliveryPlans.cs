@@ -39,7 +39,7 @@ public sealed record DeliveryPlanHeaderDto(long Id, string Number, DateOnly Plan
 internal static class DeliveryLoad
 {
     public static decimal? Pct(decimal weightKg, decimal? capacityKg) =>
-        capacityKg is { } capacity && capacity > 0m ? decimal.Round(weightKg / capacity * 100m, 0, MidpointRounding.AwayFromZero) : null;
+        capacityKg is { } capacity && capacity > 0m ? Indicator.Round(weightKg / capacity * 100m, 0) : null;
 }
 
 public sealed record DeliveryPlanStopDto(long Id, short Seq, int PartnerId, string PartnerName, int? DeliveryPointId, DateTime? ArrivedAt, DateTime? DeliveredAt);

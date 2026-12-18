@@ -198,7 +198,7 @@ public static class CustomerClasses
         decimal cumulative = 0m, before = 0m;
         foreach (var d in data.OrderByDescending(d => d.NetAmountRon).ThenBy(d => d.PartnerId))
         {
-            var share = d.NetAmountRon > 0m && positive > 0m ? Math.Round(d.NetAmountRon / positive * 100m, 2, MidpointRounding.AwayFromZero) : 0m;
+            var share = d.NetAmountRon > 0m && positive > 0m ? Indicator.Round(d.NetAmountRon / positive * 100m, 2) : 0m;
             string cls;
             if (d.NetAmountRon <= 0m || positive <= 0m)
             {
@@ -212,7 +212,7 @@ public static class CustomerClasses
             }
 
             rows.Add(new CustomerAbcRow(d.PartnerId, d.PartnerName, d.NetAmountRon, showsMargin ? d.NetAmountRon - d.CostAmountRon : null, share,
-                positive > 0m ? Math.Round(cumulative / positive * 100m, 2, MidpointRounding.AwayFromZero) : 0m, cls));
+                positive > 0m ? Indicator.Round(cumulative / positive * 100m, 2) : 0m, cls));
         }
 
         return rows;

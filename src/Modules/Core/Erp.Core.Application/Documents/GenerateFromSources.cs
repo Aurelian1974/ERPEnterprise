@@ -246,7 +246,7 @@ internal sealed class PreviewGenerationExcessHandler : IQueryHandler<PreviewGene
 {
     public Task<IReadOnlyList<GenerationExcessPercent>> Handle(PreviewGenerationExcess request, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<GenerationExcessPercent>>(
-            [.. request.Lines.Select(l => new GenerationExcessPercent(decimal.Round(l.Excess / l.Total * 100m, 2, MidpointRounding.AwayFromZero)))]);
+            [.. request.Lines.Select(l => new GenerationExcessPercent(Indicator.Round(l.Excess / l.Total * 100m, 2)))]);
 }
 
 internal sealed class ListTransactionsForDocumentHandler(ITransactionTypeService transactions, ICurrentContext context)

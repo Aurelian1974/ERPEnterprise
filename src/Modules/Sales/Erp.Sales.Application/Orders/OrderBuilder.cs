@@ -253,7 +253,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
 
             var itemPrecision = await precision.ResolveAsync(companyId, item.ItemId, priceListId, ct).ConfigureAwait(false);
             var qty = line.Qty!.Value;
-            var qtyBase = Math.Round(qty * factor, itemPrecision.QuantityDecimals, itemPrecision.Rounding);
+            var qtyBase = PrecisionRounding.Quantity(qty * factor, itemPrecision);
             var inputs = line.Schedules is { Count: > 0 } ? line.Schedules.OrderBy(s => s.RequestedDate).ToList() : [new SalesOrderScheduleInput(defaultDate, qty)];
             if (inputs.Sum(s => s.Qty) != qty)
             {
@@ -271,7 +271,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
             for (var i = 0; i < inputs.Count; i++)
             {
                 var s = inputs[i];
-                var b = i == inputs.Count - 1 ? qtyBase - allocated : Math.Round(s.Qty * factor, itemPrecision.QuantityDecimals, itemPrecision.Rounding);
+                var b = i == inputs.Count - 1 ? qtyBase - allocated : PrecisionRounding.Quantity(s.Qty * factor, itemPrecision);
                 allocated += b;
                 schedules.Add(new OrderScheduleSave((short)(i + 1), s.RequestedDate, s.Qty, b, s.PromisedDate, s.PromisedDate is not null));
             }
@@ -371,7 +371,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
             }
             else
             {
-                var fromList = list is { } value ? Math.Round(value * (1m - (p.Input.ManualDiscountPct / 100m)), p.PriceDecimals, company.Rounding) : (decimal?)null;
+                var fromList = list is { } value ? PrecisionRounding.Round(value * (1m - (p.Input.ManualDiscountPct / 100m)), p.PriceDecimals, company.Rounding) : (decimal?)null;
                 overridden = p.Input.UnitPrice is { } written && written != fromList;
                 var keptOverride = kept.TryGetValue(p.LineNo, out var old) && old.IsPriceOverridden && old.UnitPrice == p.Input.UnitPrice;
                 if (overridden && !keptOverride && !context.HasPermission(SalesPermissions.PriceOverride))
@@ -395,7 +395,7 @@ public sealed class OrderBuilder(IQuoteStore quoteStore, ISalesOrderStore store,
         var rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.DocDate, ct).ConfigureAwait(false)).PerUnit;
         var (results, t) = QuoteCalculator.Calculate(calc, company, rate);
         var totals = new OrderTotals(t.ListAmount, t.DiscountAmount, t.NetAmount, t.VatAmount, t.TotalAmount, t.NetAmountRon,
-            Math.Round(t.TotalAmount * rate, company.AmountDecimals, company.Rounding));
+            PrecisionRounding.Amount(t.TotalAmount * rate, company));
 
         var saved = new List<OrderLineSave>(prepared.Count);
         for (var i = 0; i < prepared.Count; i++)

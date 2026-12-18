@@ -17,7 +17,7 @@ public sealed record InvoiceDraft(long? Id, TransactionTypeDto Transaction, Sale
 /// in lei la cursul BNR al datei facturii, rezumatul TVA (BR-CO-17), totalurile, scadentele (sablonul clientului), mentiunile si regimul de TVA la incasare.
 /// </summary>
 public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder notes, ICustomerTermsProvider terms, IExchangeRateProvider rates,
-    ICompanyDirectory companies, ICurrentContext context)
+    ICompanyDirectory companies, IPrecisionService precision, ICurrentContext context)
 {
     public const string FromDeliveryNotesBehavior = "Invoice.FromDeliveryNotes";
     public const string FromOrderBehavior = "Invoice.FromOrder";
@@ -31,6 +31,7 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
     public async Task<(IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceDeliverySource> Sources)> FromDeliveryNotesAsync(
         IReadOnlyList<GenerationPick> picks, long? excludeInvoiceId, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var noteIds = picks.Where(p => p.SourceLineId is null).Select(p => p.SourceDocumentId).Distinct().ToList();
         var lineIds = picks.Where(p => p.SourceLineId is not null).Select(p => p.SourceLineId!.Value).Distinct().ToList();
         var sources = await store.GetDeliverySourcesAsync(context.CompanyId, noteIds, lineIds, excludeInvoiceId, ct).ConfigureAwait(false);
@@ -64,10 +65,10 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
 
             var share = qty / source.QtyBase;
             lines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.DeliveryNote, source.LineId, source.SalesOrderLineId, source.ItemVariantId, null, source.UomId,
-                Math.Round(source.Qty * share, 6), qty, source.ListPrice, source.UnitPrice, source.DiscountPct, source.VatRateId, source.VatPercent, "S", null,
-                InvoiceCalculator.Money(source.NetAmount * share), InvoiceCalculator.Money(source.VatAmount * share), 0m, 0m, source.CustomerItemCode,
+                PrecisionRounding.Stored(source.Qty * share), qty, source.ListPrice, source.UnitPrice, source.DiscountPct, source.VatRateId, source.VatPercent, "S", null,
+                InvoiceCalculator.Money(source.NetAmount * share, amounts), InvoiceCalculator.Money(source.VatAmount * share, amounts), 0m, 0m, source.CustomerItemCode,
                 source.CnCode, source.DeliveryPointId, source.DocDate, source.UnitCostRon,
-                source.UnitCostRon is { } cost ? InvoiceCalculator.Money(cost * qty) : null, source.SalesOrderId));
+                source.UnitCostRon is { } cost ? InvoiceCalculator.Money(cost * qty, amounts) : null, source.SalesOrderId));
         }
 
         if (lines.Count == 0)
@@ -104,6 +105,7 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
     public async Task<(IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceOrderSource> Sources)> FromOrderAsync(IReadOnlyList<GenerationPick> picks,
         long? excludeInvoiceId, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var orderIds = picks.Where(p => p.SourceLineId is null).Select(p => p.SourceDocumentId).Distinct().ToList();
         var lineIds = picks.Where(p => p.SourceLineId is not null).Select(p => p.SourceLineId!.Value).Distinct().ToList();
         var sources = await store.GetOrderSourcesAsync(context.CompanyId, orderIds, lineIds, excludeInvoiceId, ct).ConfigureAwait(false);
@@ -140,8 +142,8 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
 
             var share = qty / source.QtyBase;
             lines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.Order, null, source.LineId, source.ItemVariantId, null, source.UomId,
-                Math.Round(source.Qty * share, 6), qty, source.ListPrice, unit, source.DiscountPct, vatRateId, source.VatPercent, "S", null,
-                InvoiceCalculator.Money(source.NetAmount * share), InvoiceCalculator.Money(source.VatAmount * share), 0m, 0m, source.CustomerItemCode, null,
+                PrecisionRounding.Stored(source.Qty * share), qty, source.ListPrice, unit, source.DiscountPct, vatRateId, source.VatPercent, "S", null,
+                InvoiceCalculator.Money(source.NetAmount * share, amounts), InvoiceCalculator.Money(source.VatAmount * share, amounts), 0m, 0m, source.CustomerItemCode, null,
                 source.DeliveryPointId, null, null, null, source.SalesOrderId));
         }
 
@@ -167,6 +169,7 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
     public async Task<IReadOnlyList<InvoiceLineSave>> ManualAsync(SaveInvoice request, TransactionTypeDto transaction, string currency,
         IReadOnlyList<InvoiceVatRateInfo> vatRates, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(request);
         var inputs = request.Lines ?? [];
         if (inputs.Any(l => l.SalesOrderLineId is not null))
@@ -197,9 +200,9 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
             var rate = vatRates.FirstOrDefault(r => r.Id == input.VatRateId && r.IsValidAt(request.DocDate))
                 ?? throw SalesErrors.InvalidReference("Cota de TVA a liniei de serviciu nu este valabilă la data facturii.");
             var discount = input.DiscountPct ?? 0m;
-            var net = InvoiceCalculator.Money(input.Qty * input.UnitPrice!.Value * (1m - (discount / 100m)));
+            var net = InvoiceCalculator.Money(input.Qty * input.UnitPrice!.Value * (1m - (discount / 100m)), amounts);
             lines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.Manual, null, null, null, input.ServiceText!.Trim(), input.UomId!.Value, input.Qty, input.Qty,
-                null, input.UnitPrice.Value, discount, rate.Id, rate.Percent, "S", null, net, InvoiceCalculator.Money(net * rate.Percent / 100m), 0m, 0m,
+                null, input.UnitPrice.Value, discount, rate.Id, rate.Percent, "S", null, net, InvoiceCalculator.Money(net * rate.Percent / 100m, amounts), 0m, 0m,
                 Trim(input.CustomerItemCode), null, request.DeliveryPointId, null, null, null));
         }
 
@@ -221,6 +224,7 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
     /// </summary>
     public async Task<InvoiceSave> ComposeAsync(InvoiceDraft draft, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(draft);
         var companyId = context.CompanyId;
         if (draft.Lines.Count == 0)
@@ -261,7 +265,7 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
                 var zero = ctx.VatRates.FirstOrDefault(r => r.Category == category && r.IsValidAt(draft.DocDate))
                     ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_INV_VAT_RATE_MISSING",
                         $"Nucleul nu are o cotă de TVA valabilă pentru categoria {category}.");
-                (vatRateId, vatPercent, vat) = (zero.Id, zero.Percent, InvoiceCalculator.Money(line.NetAmount * zero.Percent / 100m));
+                (vatRateId, vatPercent, vat) = (zero.Id, zero.Percent, InvoiceCalculator.Money(line.NetAmount * zero.Percent / 100m, amounts));
             }
 
             var reasonId = line.VatExemptionReasonId is { } kept && ctx.Exemptions.Any(e => e.Id == kept && e.Category == category)
@@ -270,19 +274,19 @@ public sealed class InvoiceBuilder(IInvoiceStore store, DeliveryNoteBuilder note
             lines.Add(line with
             {
                 LineNo = lineNo, VatRateId = vatRateId, VatPercent = vatPercent, VatCategoryCode = category, VatExemptionReasonId = reasonId, VatAmount = vat,
-                NetAmountRon = currency == "RON" ? line.NetAmount : InvoiceCalculator.Money(line.NetAmount * rate),
-                VatAmountRon = currency == "RON" ? vat : InvoiceCalculator.Money(vat * rate),
+                NetAmountRon = currency == "RON" ? line.NetAmount : InvoiceCalculator.Money(line.NetAmount * rate, amounts),
+                VatAmountRon = currency == "RON" ? vat : InvoiceCalculator.Money(vat * rate, amounts),
                 CnCode = line.CnCode ?? (category == "AE" ? item?.CnCode : null),
             });
         }
 
         var exemptions = ctx.Exemptions.ToDictionary(e => e.Id);
         var summary = InvoiceCalculator.Summarize(lines.Select(l => new InvoiceVatLine(l.VatCategoryCode, l.VatPercent, l.NetAmount, l.NetAmountRon,
-            l.VatExemptionReasonId is { } r ? exemptions[r].Code : null, l.VatExemptionReasonId is { } t ? exemptions[t].MentionText : null)), currency, rate);
+            l.VatExemptionReasonId is { } r ? exemptions[r].Code : null, l.VatExemptionReasonId is { } t ? exemptions[t].MentionText : null)), currency, rate, amounts);
         var totals = InvoiceCalculator.Totals(summary);
         var term = draft.PaymentTermDays ?? effective.PaymentTermDays;
         var templateId = draft.PaymentScheduleTemplateId ?? ctx.PaymentScheduleTemplateId;
-        var dues = InvoiceCalculator.DueDates(draft.DocDate, term, totals.TotalAmount, templateId is null ? null : ctx.Schedule);
+        var dues = InvoiceCalculator.DueDates(draft.DocDate, term, totals.TotalAmount, templateId is null ? null : ctx.Schedule, amounts);
         var taxPoint = draft.Kind == SalesInvoiceKind.Standard && lines.Any(l => l.SourceKind == SalesInvoiceLineSource.DeliveryNote)
             ? lines.Where(l => l.DeliveryDate is not null).Max(l => l.DeliveryDate)
             : draft.Kind == SalesInvoiceKind.Advance ? draft.TaxPointDate : null;

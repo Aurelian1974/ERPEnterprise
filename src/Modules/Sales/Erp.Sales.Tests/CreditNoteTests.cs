@@ -17,9 +17,9 @@ public sealed class CreditNoteTests
     public void A_value_credit_is_split_by_the_bases_of_the_vat_rates_and_the_last_share_takes_the_rounding()
     {
         // 268.900,00 la 3 % = 8.067,00, pe bazele 211.300,00 (11 %) si 57.600,00 (21 %).
-        Assert.Equal([6339.00m, 1728.00m], CreditCalculator.Split(8067.00m, [211300m, 57600m]));
-        Assert.Equal([33.33m, 33.33m, 33.34m], CreditCalculator.Split(100m, [1m, 1m, 1m]));
-        Assert.Equal(100m, CreditCalculator.Split(100m, [3m, 7m, 11m]).Sum());
+        Assert.Equal([6339.00m, 1728.00m], CreditCalculator.Split(8067.00m, [211300m, 57600m], TestPrecision.Default));
+        Assert.Equal([33.33m, 33.33m, 33.34m], CreditCalculator.Split(100m, [1m, 1m, 1m], TestPrecision.Default));
+        Assert.Equal(100m, CreditCalculator.Split(100m, [3m, 7m, 11m], TestPrecision.Default).Sum());
     }
 
     [Fact]
@@ -27,9 +27,9 @@ public sealed class CreditNoteTests
     public void The_last_partial_reversal_of_a_line_takes_what_is_left_of_its_value()
     {
         // Linia de 3 bucati la 100,00: doua stornari de cate o bucata iau 33,33, ultima ia restul de 33,34.
-        Assert.Equal(33.33m, CreditCalculator.ReversedNet(100m, 3m, 0m, 0m, 1m));
-        Assert.Equal(33.34m, CreditCalculator.ReversedNet(100m, 3m, 2m, 66.66m, 1m));
-        Assert.Equal(100m, CreditCalculator.ReversedNet(100m, 3m, 0m, 0m, 3m));
+        Assert.Equal(33.33m, CreditCalculator.ReversedNet(100m, 3m, 0m, 0m, 1m, TestPrecision.Default));
+        Assert.Equal(33.34m, CreditCalculator.ReversedNet(100m, 3m, 2m, 66.66m, 1m, TestPrecision.Default));
+        Assert.Equal(100m, CreditCalculator.ReversedNet(100m, 3m, 0m, 0m, 3m, TestPrecision.Default));
     }
 
     [Fact]

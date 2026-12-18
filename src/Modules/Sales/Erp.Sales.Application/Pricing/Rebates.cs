@@ -31,8 +31,8 @@ public sealed record RebateTurnover(decimal NetAmountRon, decimal QtyBase, decim
 
 public sealed record RebateVatDto(int VatRateId, decimal VatPercent, string VatCategoryCode, int? VatExemptionReasonId, decimal BaseAmount, decimal RebateAmount)
 {
-    /// <summary>TVA-ul rabatului pe cota, rotunjit ca pe nota de reducere.</summary>
-    public decimal VatAmount => InvoiceCalculator.Money(RebateAmount * VatPercent / 100m);
+    /// <summary>TVA-ul rabatului pe cota, rotunjit ca pe nota de reducere (precizia firmei); completat la calcul si la citirea decontului.</summary>
+    public decimal VatAmount { get; init; }
 
     public decimal TotalAmount => RebateAmount + VatAmount;
 
@@ -45,11 +45,17 @@ public sealed record RebateSettlementDto(long Id, int AgreementId, string Agreem
     RebateSettlementStatus Status, DateTime? ApprovedAt, string? ApprovedByName, long? CreditNoteId, string? CreditNoteNumber, byte[] RowVersion,
     IReadOnlyList<RebateVatDto> Vat)
 {
-    /// <summary>Decontul cu partea fiecarei cote din rulajul pe cote.</summary>
-    public RebateSettlementDto WithShares()
+    /// <summary>Decontul cu partea fiecarei cote din rulajul pe cote si TVA-ul ei, rotunjit cu precizia firmei ca pe nota de reducere.</summary>
+    public RebateSettlementDto WithShares(PrecisionInfo amounts)
     {
         var total = Vat.Sum(v => v.BaseAmount);
-        return this with { Vat = [.. Vat.Select(v => v with { SharePct = AnalysisMath.Pct(v.BaseAmount, total) })] };
+        return this with
+        {
+            Vat = [.. Vat.Select(v => v with
+            {
+                SharePct = AnalysisMath.Pct(v.BaseAmount, total), VatAmount = InvoiceCalculator.Money(v.RebateAmount * v.VatPercent / 100m, amounts),
+            })],
+        };
     }
 }
 
@@ -136,28 +142,33 @@ public static class RebatePeriods
 /// </summary>
 public static class RebateCalculator
 {
-    public static RebateComputation Compute(RebateBasis basis, bool retroactive, IReadOnlyList<DiscountTier> tiers, RebateTurnover turnover, int decimals = 2,
-        MidpointRounding rounding = MidpointRounding.AwayFromZero)
+    public static RebateComputation Compute(RebateBasis basis, bool retroactive, IReadOnlyList<DiscountTier> tiers, RebateTurnover turnover,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(tiers);
         ArgumentNullException.ThrowIfNull(turnover);
+        ArgumentNullException.ThrowIfNull(amounts);
+        var (decimals, rounding) = (amounts.AmountDecimals, amounts.Rounding);
         var net = Math.Max(0m, turnover.NetAmountRon);
         var measure = Math.Max(0m, basis == RebateBasis.Quantity ? turnover.QtyBase : turnover.NetAmountRon);
         decimal pct, amount;
         if (retroactive || measure == 0m)
         {
             (pct, _) = DiscountCalculator.Rebate(measure, tiers, true, decimals, rounding);
-            amount = Math.Round(net * pct / 100m, decimals, rounding);
+            amount = PrecisionRounding.Round(net * pct / 100m, decimals, rounding);
         }
         else
         {
             (pct, var stepped) = DiscountCalculator.Rebate(measure, tiers, false, 6, rounding);
-            amount = Math.Round(stepped * net / measure, decimals, rounding);
+            amount = PrecisionRounding.Round(stepped * net / measure, decimals, rounding);
         }
 
         var toGrant = Math.Max(0m, amount - turnover.AlreadyGranted);
-        var parts = CreditCalculator.Split(toGrant, [.. turnover.Bases.Select(b => b.NetAmount)]);
-        var vat = turnover.Bases.Select((b, i) => new RebateVatDto(b.VatRateId, b.VatPercent, b.VatCategoryCode.Trim(), b.VatExemptionReasonId, b.NetAmount, parts[i]))
+        var parts = CreditCalculator.Split(toGrant, [.. turnover.Bases.Select(b => b.NetAmount)], amounts);
+        var vat = turnover.Bases.Select((b, i) => new RebateVatDto(b.VatRateId, b.VatPercent, b.VatCategoryCode.Trim(), b.VatExemptionReasonId, b.NetAmount, parts[i])
+        {
+            VatAmount = InvoiceCalculator.Money(parts[i] * b.VatPercent / 100m, amounts),
+        })
             .Where(v => v.RebateAmount > 0m).ToList();
         var next = tiers.Where(t => t.Threshold > measure).OrderBy(t => t.Threshold).Select(t => (decimal?)t.Threshold).FirstOrDefault();
         return new RebateComputation(measure, pct, amount, vat.Sum(v => v.RebateAmount), next, vat);
@@ -300,12 +311,13 @@ internal sealed class SetRebateAgreementStatusHandler(IRebateStore store, ICurre
     }
 }
 
-internal sealed class AccrueRebatesHandler(IRebateStore store, ICurrentContext context) : ICommandHandler<AccrueRebates, int>
+internal sealed class AccrueRebatesHandler(IRebateStore store, IPrecisionService precision, ICurrentContext context) : ICommandHandler<AccrueRebates, int>
 {
     public async Task<int> Handle(AccrueRebates request, CancellationToken cancellationToken)
     {
         var active = await store.ActiveAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         var written = 0;
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         foreach (var a in active.Agreements)
         {
             if (RebatePeriods.Containing(request.Today, a.PeriodKind, a.ValidFrom, a.ValidTo) is not { } period)
@@ -314,7 +326,7 @@ internal sealed class AccrueRebatesHandler(IRebateStore store, ICurrentContext c
             }
 
             var turnover = await store.TurnoverAsync(context.CompanyId, a.Id, period.From, period.To, cancellationToken).ConfigureAwait(false);
-            var c = RebateCalculator.Compute(a.Basis, a.IsRetroactive, a.Tiers, turnover);
+            var c = RebateCalculator.Compute(a.Basis, a.IsRetroactive, a.Tiers, turnover, amounts);
             await store.WriteAccrualAsync(context.CompanyId, a.Id,
                 new RebateAccrualDto(period.From, period.To, request.Today, c.Measure, c.TierPct, c.RebateAmount, c.NextThreshold), cancellationToken)
                 .ConfigureAwait(false);
@@ -326,13 +338,14 @@ internal sealed class AccrueRebatesHandler(IRebateStore store, ICurrentContext c
 }
 
 /// <summary>Calculul si scrierea unui decont, comun jobului si cererii directe.</summary>
-public sealed class RebateSettler(IRebateStore store, IOutbox outbox, ICurrentContext context)
+public sealed class RebateSettler(IRebateStore store, IOutbox outbox, IPrecisionService precision, ICurrentContext context)
 {
     public async Task<SalesDocumentSaved> SettleAsync(int agreementId, int partnerId, RebateBasis basis, bool retroactive, IReadOnlyList<DiscountTier> tiers,
         DateOnly from, DateOnly to, DateOnly today, CancellationToken ct)
     {
         var turnover = await store.TurnoverAsync(context.CompanyId, agreementId, from, to, ct).ConfigureAwait(false);
-        var computed = RebateCalculator.Compute(basis, retroactive, tiers, turnover);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        var computed = RebateCalculator.Compute(basis, retroactive, tiers, turnover, amounts);
         var saved = await store.CalculateAsync(context.CompanyId, agreementId, from, to, today, turnover, computed, context.UserId, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(new DecontRabatCalculat(saved.Id, agreementId, partnerId, from, to, computed.ToGrant)
         {
@@ -394,11 +407,16 @@ internal sealed class GetRebateSettlementsHandler(IRebateStore store, ICurrentCo
         store.ListSettlementsAsync(context.CompanyId, request.Status, request.AgreementId, cancellationToken);
 }
 
-internal sealed class GetRebateSettlementHandler(IRebateStore store, ICurrentContext context) : IQueryHandler<GetRebateSettlement, RebateSettlementDto>
+internal sealed class GetRebateSettlementHandler(IRebateStore store, IPrecisionService precision, ICurrentContext context)
+    : IQueryHandler<GetRebateSettlement, RebateSettlementDto>
 {
-    public async Task<RebateSettlementDto> Handle(GetRebateSettlement request, CancellationToken cancellationToken) =>
-        (await store.GetSettlementAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
-        ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Decontul de rabat nu există.")).WithShares();
+    public async Task<RebateSettlementDto> Handle(GetRebateSettlement request, CancellationToken cancellationToken)
+    {
+        var settlement = await store.GetSettlementAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw new ErpException(ErpErrorKind.NotFound, "SALES_NOT_FOUND", "Decontul de rabat nu există.");
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        return settlement.WithShares(amounts);
+    }
 }
 
 internal sealed class ApproveRebateSettlementHandler(IRebateStore store, ICurrentContext context, IAuditScope audit)

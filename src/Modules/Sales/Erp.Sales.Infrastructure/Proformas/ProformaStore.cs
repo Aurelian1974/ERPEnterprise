@@ -191,7 +191,8 @@ public sealed class SalesBacklogForecast(IDbSession session) : ISalesBacklogFore
 /// proforme emise a lui leaga suma (in moneda proformei; din lei la cursul proformei cand monedele difera). Incasarea care acopera avansul ridica
 /// AdvanceHold-ul comenzii. In contextul de sistem al firmei mesajului; linia deja legata se ignora in procedura (redistribuirea mesajului).
 /// </summary>
-public sealed class LinkProformaOnReceipt(IDbSession session, ISalesProformaStore store, ProformaService proformas, ICurrentContext context, ILogger<LinkProformaOnReceipt> log)
+public sealed class LinkProformaOnReceipt(IDbSession session, ISalesProformaStore store, ProformaService proformas, IPrecisionService precision,
+    ICurrentContext context, ILogger<LinkProformaOnReceipt> log)
     : IIntegrationEventHandler<IncasareInregistrata>
 {
     public async Task HandleAsync(IncasareInregistrata evt, CancellationToken ct)
@@ -203,6 +204,7 @@ public sealed class LinkProformaOnReceipt(IDbSession session, ISalesProformaStor
             return;
         }
 
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         foreach (var line in evt.Lines.Where(l => !string.IsNullOrWhiteSpace(l.SettlementRef) && l.Amount > 0))
         {
             var found = await store.FindByReferenceAsync(context.CompanyId, partnerId, line.SettlementRef!, ct).ConfigureAwait(false);
@@ -213,7 +215,7 @@ public sealed class LinkProformaOnReceipt(IDbSession session, ISalesProformaStor
 
             var amount = string.Equals(proforma.CurrencyCode, evt.CurrencyCode, StringComparison.OrdinalIgnoreCase)
                 ? line.Amount
-                : Math.Round(line.AmountRon / (proforma.ExchangeRate == 0 ? 1m : proforma.ExchangeRate), 2, MidpointRounding.AwayFromZero);
+                : PrecisionRounding.Amount(line.AmountRon / (proforma.ExchangeRate == 0 ? 1m : proforma.ExchangeRate), amounts);
             await proformas.LinkAsync(proforma.Id, new ProformaPaymentWrite(evt.DocumentType, evt.DocumentId, line.LineId, evt.Number, evt.DocumentDate, amount,
                 line.AmountRon, 1), ct).ConfigureAwait(false);
             log.LogInformation("Încasarea {Document} linia {Line} s-a legat de proforma {Proforma}.", evt.Number, line.LineId, proforma.Id);

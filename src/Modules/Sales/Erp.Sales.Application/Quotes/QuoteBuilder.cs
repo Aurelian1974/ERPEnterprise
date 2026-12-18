@@ -35,7 +35,7 @@ public static class QuoteCalculator
             }
 
             var unit = l.OverridePrice ?? (l.ListPrice is { } lp
-                ? Math.Round(lp * (1m - (l.DiscountPct / 100m)), l.PriceDecimals, amounts.Rounding)
+                ? PrecisionRounding.Round(lp * (1m - (l.DiscountPct / 100m)), l.PriceDecimals, amounts.Rounding)
                 : null);
             var lineNet = unit is { } u ? Round(u * l.Qty, amounts) : 0m;
             var lineVat = Round(lineNet * l.VatPercent / 100m, amounts);
@@ -79,7 +79,7 @@ public static class QuoteCalculator
         }
     }
 
-    private static decimal Round(decimal value, PrecisionInfo p) => Math.Round(value, p.AmountDecimals, p.Rounding);
+    private static decimal Round(decimal value, PrecisionInfo p) => PrecisionRounding.Amount(value, p);
 }
 
 /// <summary>Oferta calculata de server si avertizarile care nu blocheaza.</summary>
@@ -268,7 +268,7 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             }
 
             var itemPrecision = await precision.ResolveAsync(companyId, item.ItemId, priceListId, ct).ConfigureAwait(false);
-            prepared.Add((line, lineNo, item, Math.Round(qty * factor, itemPrecision.QuantityDecimals, itemPrecision.Rounding), schedules, itemPrecision.PriceDecimals));
+            prepared.Add((line, lineNo, item, PrecisionRounding.Quantity(qty * factor, itemPrecision), schedules, itemPrecision.PriceDecimals));
         }
 
         // Pretul de lista: un singur apel al motorului pentru liniile noi (sau toate, la recalculare); liniile pastrate isi tin pretul de lista.
@@ -307,7 +307,7 @@ public sealed class QuoteBuilder(IQuoteStore store, ICustomerTermsProvider terms
             }
 
             var list = listPrices.TryGetValue(p.LineNo, out var lp) ? lp.Price : null;
-            var fromList = list is { } value ? Math.Round(value * (1m - (p.Input.ManualDiscountPct / 100m)), p.PriceDecimals, company.Rounding) : (decimal?)null;
+            var fromList = list is { } value ? PrecisionRounding.Round(value * (1m - (p.Input.ManualDiscountPct / 100m)), p.PriceDecimals, company.Rounding) : (decimal?)null;
             var overridden = p.Input.UnitPrice is { } written && written != fromList;
             var ruled = engine.TryGetValue(p.LineNo, out var e) && Pricing.EnginePrice.HasRules(e);
             if (ruled)

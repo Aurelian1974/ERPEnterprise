@@ -11,5 +11,5 @@ public static class PreviewLimits
     /// <summary>Marimea incape in plaja, oricate zecimale are; pentru valori calculate sau rotunjite mai tarziu.</summary>
     public static bool Fits(decimal value) => Math.Abs(value) < Max;
 
-    public static bool Accepts(decimal value) => value is >= 0m and < Max && decimal.Round(value, 6) == value;
+    public static bool Accepts(decimal value) => value is >= 0m and < Max && DecimalScale.Fits(value, 6);
 }

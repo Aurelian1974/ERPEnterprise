@@ -153,7 +153,7 @@ internal sealed class IssueAdvanceInvoiceHandler(IInvoiceStore store, InvoiceBui
 }
 
 internal sealed class SettleAdvancesHandler(IInvoiceStore store, InvoiceBuilder builder, ITransactionTypeService transactions, IDocumentLinkService links,
-    ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<SettleAdvances, SalesDocumentSaved>
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit, TimeProvider time) : ICommandHandler<SettleAdvances, SalesDocumentSaved>
 {
     public async Task<SalesDocumentSaved> Handle(SettleAdvances request, CancellationToken cancellationToken)
     {
@@ -176,7 +176,7 @@ internal sealed class SettleAdvancesHandler(IInvoiceStore store, InvoiceBuilder 
         var chosen = request.Advances is { } wanted
             ? Chosen(open, wanted, h.CurrencyCode)
             : Proposed(open, invoice);
-        var settlement = Lines(chosen, positive);
+        var settlement = Lines(chosen, positive, await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false));
         var draft = new InvoiceDraft(h.Id, await transactions.GetAsync(h.TransactionTypeId, cancellationToken).ConfigureAwait(false), h.InvoiceKind, h.DocDate,
             h.PartnerId, h.CurrencyCode, h.PaymentTermDays, h.PaymentMethodId, h.PaymentScheduleTemplateId, h.CustomerOrderRef, h.ContractRef, h.BuyerReference,
             h.Notes, h.WarehouseId, h.DeliveryPointId, h.InternalDeliveryNoteId, [.. positive, .. settlement], request.RowVersion, h.PayerPartnerId, h.SalesAgentId,
@@ -223,7 +223,8 @@ internal sealed class SettleAdvancesHandler(IInvoiceStore store, InvoiceBuilder 
     }
 
     /// <summary>Liniile de regularizare: pe fiecare cota, restul avansului plafonat la baza pozitiva ramasa a facturii pe cota.</summary>
-    internal static IReadOnlyList<InvoiceLineSave> Lines(IReadOnlyList<InvoiceAdvanceOpen> advances, IReadOnlyList<InvoiceLineSave> positive)
+    internal static IReadOnlyList<InvoiceLineSave> Lines(IReadOnlyList<InvoiceAdvanceOpen> advances, IReadOnlyList<InvoiceLineSave> positive,
+        PrecisionInfo amounts)
     {
         var room = positive.GroupBy(l => (l.VatCategoryCode, l.VatPercent)).ToDictionary(g => g.Key, g => g.Sum(l => l.NetAmount));
         var lines = new List<InvoiceLineSave>();
@@ -239,7 +240,7 @@ internal sealed class SettleAdvancesHandler(IInvoiceStore store, InvoiceBuilder 
 
             room[key] = free - amount;
             // Regularizarea integrala a cotei ia TVA-ul facturat al avansului pe cota; cea partiala, baza × cota.
-            var vat = amount == a.Base && a.SettledBase == 0m ? a.Vat : InvoiceCalculator.Money(amount * a.VatPercent / 100m);
+            var vat = amount == a.Base && a.SettledBase == 0m ? a.Vat : InvoiceCalculator.Money(amount * a.VatPercent / 100m, amounts);
             lines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.AdvanceSettlement, null, null, null, AdvanceTexts.Settlement(a.Number, a.VatPercent), a.UomId,
                 -1m, -1m, null, amount, 0m, a.VatRateId, a.VatPercent, a.VatCategoryCode, null, -amount, -vat, 0m, 0m, null, null, null, null, null, null,
                 AdvanceInvoiceId: a.AdvanceInvoiceId));

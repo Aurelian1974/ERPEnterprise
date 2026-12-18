@@ -85,7 +85,7 @@ public sealed class ApprovalPlanner(ISalesApprovalStore store, ICustomerTermsPro
 
     /// <summary>Revizia cere aprobare doar peste valoarea aprobata plus toleranta (ReapprovalTolerancePct) si doar daca autorul nu si-o acopera.</summary>
     public static bool OverTolerance(decimal newAmountRon, decimal? approvedAmountRon, decimal tolerancePct) =>
-        approvedAmountRon is not { } approved || newAmountRon > Math.Round(approved * (1 + tolerancePct / 100m), 4);
+        approvedAmountRon is not { } approved || newAmountRon > approved * (1 + (tolerancePct / 100m));
 }
 
 /// <summary>

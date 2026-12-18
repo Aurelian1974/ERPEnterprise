@@ -1,3 +1,4 @@
+using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Contracts;
 
@@ -16,7 +17,7 @@ public sealed class InvoiceCalculatorTests
             new InvoiceVatLine("S", 11m, 4000.10m, 4000.10m, null, null), new InvoiceVatLine("S", 11m, 2413.82m, 2413.82m, null, null),
             new InvoiceVatLine("S", 21m, 1305.60m, 1305.60m, null, null),
         };
-        var summary = InvoiceCalculator.Summarize(lines, "RON", 1m);
+        var summary = InvoiceCalculator.Summarize(lines, "RON", 1m, TestPrecision.Default);
         Assert.Equal([("S", 21m, 1305.60m, 274.18m), ("S", 11m, 6413.92m, 705.53m)],
             summary.Select(r => (r.Category, r.VatPercent, r.TaxableAmount, r.VatAmount)));
         var totals = InvoiceCalculator.Totals(summary);
@@ -27,9 +28,23 @@ public sealed class InvoiceCalculatorTests
     [Trait("Criteriu", "02.03-V5-A11")]
     public void A_foreign_currency_invoice_has_its_vat_in_lei_at_the_invoice_rate()
     {
-        var summary = InvoiceCalculator.Summarize([new InvoiceVatLine("S", 21m, 1000m, 4975.30m, null, null)], "EUR", 4.9753m);
+        var summary = InvoiceCalculator.Summarize([new InvoiceVatLine("S", 21m, 1000m, 4975.30m, null, null)], "EUR", 4.9753m, TestPrecision.Default);
         var row = Assert.Single(summary);
         Assert.Equal((210m, 4975.30m, 1044.81m), (row.VatAmount, row.TaxableAmountRon, row.VatAmountRon));
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    public void The_invoice_amounts_follow_the_company_rounding_mode()
+    {
+        // R108, varianta 1: TVA-ul de 0,125 lei e 0,13 cu jumatatea departe de zero (implicit) si 0,12 cu jumatatea la par.
+        var even = TestPrecision.Default with { Rounding = MidpointRounding.ToEven };
+        var line = new[] { new InvoiceVatLine("S", 25m, 0.50m, 0.50m, null, null) };
+        Assert.Equal(0.13m, Assert.Single(InvoiceCalculator.Summarize(line, "RON", 1m, TestPrecision.Default)).VatAmount);
+        Assert.Equal(0.12m, Assert.Single(InvoiceCalculator.Summarize(line, "RON", 1m, even)).VatAmount);
+        Assert.Equal([0.12m, 0.38m], CreditCalculator.Split(0.50m, [1m, 3m], even));
+        Assert.Equal([0.13m, 0.37m], CreditCalculator.Split(0.50m, [1m, 3m], TestPrecision.Default));
     }
 
     [Theory]
@@ -49,12 +64,12 @@ public sealed class InvoiceCalculatorTests
     public void Due_dates_split_the_amount_by_the_template_and_the_last_one_takes_the_rounding()
     {
         var date = new DateOnly(2026, 12, 1);
-        var dues = InvoiceCalculator.DueDates(date, 30, 1000m, [(33.3333m, 30), (33.3333m, 60), (33.3334m, 90)]);
+        var dues = InvoiceCalculator.DueDates(date, 30, 1000m, [(33.3333m, 30), (33.3333m, 60), (33.3334m, 90)], TestPrecision.Default);
         Assert.Equal([(1, date.AddDays(30), 333.33m), (2, date.AddDays(60), 333.33m), (3, date.AddDays(90), 333.34m)],
             dues.Select(d => ((int)d.Seq, d.DueDate, d.Amount)));
         Assert.Equal(date.AddDays(90), InvoiceCalculator.LastDueDate(date, 30, dues));
-        Assert.Equal([(1, date.AddDays(15), 1000m)], InvoiceCalculator.DueDates(date, 15, 1000m, null).Select(d => ((int)d.Seq, d.DueDate, d.Amount)));
-        Assert.Empty(InvoiceCalculator.DueDates(date, 15, 0m, null));
+        Assert.Equal([(1, date.AddDays(15), 1000m)], InvoiceCalculator.DueDates(date, 15, 1000m, null, TestPrecision.Default).Select(d => ((int)d.Seq, d.DueDate, d.Amount)));
+        Assert.Empty(InvoiceCalculator.DueDates(date, 15, 0m, null, TestPrecision.Default));
     }
 
     [Fact]
@@ -126,7 +141,7 @@ public sealed class InvoiceCalculatorTests
             Line(1, SalesInvoiceLineSource.DeliveryNote, 7, 60m, 600m, 126m),
             Line(2, SalesInvoiceLineSource.Manual, null, 1m, 50m, 10.50m),
         ], net: 650m, vat: 136.50m);
-        var payload = InvoiceEvents.Accounting(invoice, new Dictionary<long, InvoiceDeliverySource> { [7] = note }, new Dictionary<int, string> { [1] = "S21" });
+        var payload = InvoiceEvents.Accounting(invoice, new Dictionary<long, InvoiceDeliverySource> { [7] = note }, new Dictionary<int, string> { [1] = "S21" }, TestPrecision.Default);
         decimal Sum(string component) => payload.Components.Where(c => c.Component == component).Sum(c => c.AmountRon);
         Assert.Equal((786.50m, 600m, 126m, 50m, 136.50m), (Sum("Total"), Sum("DeliveredNet"), Sum("DeliveredVat"), Sum("Net"), Sum("Vat")));
 

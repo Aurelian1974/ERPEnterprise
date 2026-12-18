@@ -111,7 +111,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
             return (skew, 0);
         }
 
-        var minutes = Math.Round(skew.Duration().TotalMinutes, 1).ToString("0.#", CultureInfo.GetCultureInfo("ro-RO"));
+        var minutes = skew.Duration().TotalMinutes.ToString("0.#", CultureInfo.GetCultureInfo("ro-RO"));
         var created = await notifications.NotifyRoleAsync(0, AdminRole, new NotificationDto(NotificationTypeCodes.ClockSkew, "Ceasul serverului este greșit",
             $"Ora serverului aplicației diferă cu {minutes} minute de ora serverului SQL ({(skew > TimeSpan.Zero ? "înainte" : "în urmă")}). "
             + "Sincronizați ora (NTP) pe ambele servere: termenele, documentele și licența depind de ea.", null,

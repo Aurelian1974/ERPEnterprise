@@ -12,7 +12,7 @@ namespace Erp.Sales.Application.Credits;
 /// </summary>
 public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStore store, ICustomerReturnStore returns, IPeriodLock periods,
     INumberSeriesService numbers, IDocumentLinkService links, IOutbox outbox, IWorkingCalendar calendar, InvoiceSender sender, ICurrentContext context,
-    EInvoices.EInvoiceSubmitter einvoice,
+    EInvoices.EInvoiceSubmitter einvoice, IPrecisionService precision,
     IAuditScope audit, TimeProvider time, Invoices.AssetSaleInvoicing assets)
 {
     public async Task<InvoiceState> ValidateAsync(SalesInvoiceDetail note, byte[] rowVersion, CancellationToken ct)
@@ -79,8 +79,9 @@ public sealed class CreditNoteValidation(IInvoiceStore invoices, ICreditNoteStor
         }
 
         var rateCodes = ctx.VatRates.ToDictionary(r => r.Id, r => r.Code);
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(InvoiceEvents.Issued(issued, new Dictionary<long, InvoiceDeliverySource>(), rateCodes, companyId, context.CorrelationId,
-            assetCostCenters), ct)
+            amounts, assetCostCenters), ct)
             .ConfigureAwait(false);
         var emailed = await sender.SendOnValidationAsync(h.Id, ct).ConfigureAwait(false);
         audit.Describe("Sales.Invoice", h.Id, new

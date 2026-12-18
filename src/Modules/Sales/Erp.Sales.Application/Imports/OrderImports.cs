@@ -188,7 +188,7 @@ public sealed class ImportOrderWriter(ISalesOrderStore orders, OrderBuilder buil
 
             var line = saved.Lines[i];
             decimal? diff = tags[i].ImportPrice is { } imported && line.UnitPrice is { } ours && ours != 0
-                ? Math.Round(Math.Abs(imported - ours) / ours * 100m, 4)
+                ? Indicator.Round(Math.Abs(imported - ours) / ours * 100m, 4)
                 : null;
             attach.Add(new ImportLineAttach(importLineId, line.LineNo, tags[i].Status, line.ItemVariantId, line.UomId, diff));
         }

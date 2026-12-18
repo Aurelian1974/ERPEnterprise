@@ -1,0 +1,7 @@
+# i18n Ally: textele interfetei vin din src/Web/erp-web/src/i18n/ro.ts prin t('cheie') (UI-04).
+languageIds:
+  - typescript
+  - typescriptreact
+usageMatchRegex:
+  - "\\bt\\(\\s*['\"`]({key})['\"`]"
+monopoly: true

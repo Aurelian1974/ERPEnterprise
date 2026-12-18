@@ -53,7 +53,7 @@ public static class ETransportXml
             goods.Add(new XAttribute("denumireMarfa", Text(line.Name, 200) ?? Missing(errors, $"Linia {i}: denumirea mărfii lipsește.")));
             goods.Add(new XAttribute("cantitate", Positive(line.Qty, errors, $"Linia {i}: cantitatea trebuie să fie pozitivă.")));
             goods.Add(new XAttribute("codUnitateMasura", Unit(line.UneceUomCode) ?? Missing(errors, $"Linia {i}: unitatea de măsură UN/ECE lipsește.")));
-            if (Math.Round(line.NetWeightKg, 2) > 0m)
+            if (Indicator.Round(line.NetWeightKg, 2) > 0m)
             {
                 goods.Add(new XAttribute("greutateNeta", Amount(line.NetWeightKg)));
             }
@@ -275,6 +275,7 @@ public static class ETransportXml
 
     private static string Positive(decimal value, List<string> errors, string error)
     {
+        // NET-14, exceptie: schema e-Transport primeste cantitatea, greutatea si valoarea cu cel mult doua zecimale
         var rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero);
         if (rounded <= 0m)
         {
@@ -284,6 +285,7 @@ public static class ETransportXml
         return Amount(rounded);
     }
 
+    // NET-14, exceptie: schema e-Transport primeste cantitatea, greutatea si valoarea cu cel mult doua zecimale
     private static string Amount(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

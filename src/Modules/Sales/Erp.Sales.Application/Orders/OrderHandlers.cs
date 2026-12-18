@@ -768,6 +768,7 @@ internal sealed class GetSalesOrderLinePromiseHandler(ISalesOrderStore store, IS
         var result = line.Schedules.Select((s, i) =>
         {
             var factor = s.QtyBase == 0m ? 1m : s.Qty / s.QtyBase;
+            // NET-14, exceptie: cantitatea disponibila a promisiunii e numai afisata (3 zecimale), nu se salveaza
             var availableQty = Math.Round(available[i] * factor, 3);
             return new SalesOrderSchedulePromiseDto(s.Id, s.Seq, s.RequestedDate, s.Qty, availableQty, Math.Max(0m, s.Qty - availableQty), covered[i], s.PromisedDate,
                 s.PromiseRiskDate, [.. PromiseCalculator.Split(s.RequestedDate, s.Qty, s.QtyBase, available[i], covered[i]).Select(p => new PromiseSplitPart(p.Date, p.Qty))]);

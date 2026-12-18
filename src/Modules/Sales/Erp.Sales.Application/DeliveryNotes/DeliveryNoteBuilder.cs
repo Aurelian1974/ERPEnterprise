@@ -151,7 +151,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
 
         var rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.DocDate, ct).ConfigureAwait(false)).PerUnit;
         var info = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
-        decimal R(decimal v) => Math.Round(v, info.AmountDecimals, info.Rounding);
+        decimal R(decimal v) => PrecisionRounding.Amount(v, info);
         decimal Ron(decimal v) => currency == "RON" ? v : R(v * rate);
 
         var numbered = request.Lines.Select((l, i) => (LineNo: (short)(i + 1), Input: l)).ToList();
@@ -177,7 +177,7 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
                 var share = qtyBase / row.QtyBase;
                 var net = consignment ? 0m : R(row.NetAmount * share);
                 var vat = consignment ? 0m : R(row.VatAmount * share);
-                lines.Add(new DeliveryLineSave(lineNo, orderLineId, row.ItemVariantId, row.UomId, Math.Round(row.Qty * share, 6), qtyBase, row.ListPrice,
+                lines.Add(new DeliveryLineSave(lineNo, orderLineId, row.ItemVariantId, row.UomId, PrecisionRounding.Stored(row.Qty * share), qtyBase, row.ListPrice,
                     consignment ? 0m : unit, consignment ? 0m : row.ManualDiscountPct, vatRateId, row.VatPercent, net, vat, Ron(net), Ron(vat), Trim(input.CustomerItemCode) ?? row.CustomerItemCode,
                     row.MinShelfLifeDays, lots));
             }
@@ -286,9 +286,9 @@ public sealed class DeliveryNoteBuilder(IDeliveryNoteStore store, IQuoteStore qu
 
             var itemInfo = await precision.ResolveAsync(companyId, item.ItemId, null, ct).ConfigureAwait(false);
             var discount = unpriced ? 0m : input.DiscountPct ?? 0m;
-            var net = Math.Round(input.Qty * unit * (1m - (discount / 100m)), itemInfo.AmountDecimals, itemInfo.Rounding);
-            var vat = Math.Round(net * item.VatPercent / 100m, itemInfo.AmountDecimals, itemInfo.Rounding);
-            var qtyBase = Math.Round(input.Qty * item.FactorToBase!.Value, itemInfo.QuantityDecimals, itemInfo.Rounding);
+            var net = PrecisionRounding.Amount(input.Qty * unit * (1m - (discount / 100m)), itemInfo);
+            var vat = PrecisionRounding.Amount(net * item.VatPercent / 100m, itemInfo);
+            var qtyBase = PrecisionRounding.Quantity(input.Qty * item.FactorToBase!.Value, itemInfo);
             lines[lineNo] = new DeliveryLineSave(lineNo, null, item.ItemVariantId, item.UomId, input.Qty, qtyBase, p?.ListPrice, unit, discount, item.VatRateId,
                 item.VatPercent, net, vat, net, vat, Trim(input.CustomerItemCode) ?? item.CustomerItemCode, null, []);
         }

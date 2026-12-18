@@ -4,19 +4,6 @@ using FluentValidation;
 
 namespace Erp.Core.Application.Precision;
 
-/// <summary>Rotunjirea dupa precizie (P7), fara acces la date: folosita de IPrecisionService si testata direct (A10).</summary>
-public static class PrecisionRounding
-{
-    public static decimal Price(decimal value, PrecisionInfo p) => decimal.Round(value, p.PriceDecimals, p.Rounding);
-
-    public static decimal Quantity(decimal value, PrecisionInfo p) => decimal.Round(value, p.QuantityDecimals, p.Rounding);
-
-    public static decimal Amount(decimal value, PrecisionInfo p) => decimal.Round(value, p.AmountDecimals, p.Rounding);
-
-    /// <summary>Valoarea unei linii: pretul si cantitatea rotunjite intai, apoi produsul la zecimalele valorii (macheta 07d).</summary>
-    public static decimal LineAmount(decimal quantity, decimal price, PrecisionInfo p) => Amount(Quantity(quantity, p) * Price(price, p), p);
-}
-
 /// <summary>Modurile de rotunjire acceptate (System.MidpointRounding); 1 = jumatate departe de zero, implicit.</summary>
 public static class RoundingModes
 {

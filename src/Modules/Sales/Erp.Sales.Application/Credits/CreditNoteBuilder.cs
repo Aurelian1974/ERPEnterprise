@@ -17,10 +17,11 @@ internal sealed record CreditLineDraft(SalesInvoiceLineSource SourceKind, Credit
 /// sales.usp_Invoice_Save, care verifica limitele creditarii (52720–52722, 52725).
 /// </summary>
 public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore store, ICustomerReturnStore returns, ITransactionTypeService transactions,
-    ICurrentContext context, TimeProvider time)
+    IPrecisionService precision, ICurrentContext context, TimeProvider time)
 {
     public async Task<InvoiceWritten> ReversalAsync(CreateInvoiceReversal request, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(request);
         var sources = await SourcesAsync(request.InvoiceId, ct).ConfigureAwait(false);
         var first = sources[0];
@@ -39,7 +40,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
                 throw CreditErrors.OverInvoiced($"Factura {first.Number} are deja note de credit (și în ciornă); stornați doar liniile rămase.");
             }
 
-            lines.AddRange(sources.Select(s => Reversed(s, s.QtyBase, SalesInvoiceLineSource.CreditedInvoiceLine, null, true)));
+            lines.AddRange(sources.Select(s => Reversed(s, s.QtyBase, SalesInvoiceLineSource.CreditedInvoiceLine, null, true, amounts)));
         }
         else
         {
@@ -53,7 +54,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
                     throw CreditErrors.OverInvoiced($"Linia {s.LineNo} a facturii {s.Number}: cantitatea stornată depășește ce a rămas necreditat.");
                 }
 
-                lines.Add(Reversed(s, qty, SalesInvoiceLineSource.CreditedInvoiceLine, null, false));
+                lines.Add(Reversed(s, qty, SalesInvoiceLineSource.CreditedInvoiceLine, null, false, amounts));
             }
         }
 
@@ -65,6 +66,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
     /// <summary>Nota returului verificat: fiecare cantitate de creditat se asaza pe liniile de factura ale liniei de aviz, cele mai vechi intai.</summary>
     public async Task<InvoiceWritten> FromReturnAsync(long returnId, DateOnly? docDate, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var companyId = context.CompanyId;
         var detail = await returns.GetAsync(companyId, returnId, context.UserId, SalesDays.Today(time), ct).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
         var h = detail.Header;
@@ -99,9 +101,9 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
             foreach (var s in sources.Where(x => x.DeliveryNoteLineId == line.DeliveryNoteLineId && x.OpenQtyBase > 0m))
             {
                 var take = Math.Min(left, s.OpenQtyBase);
-                lines.Add(Reversed(s, take, SalesInvoiceLineSource.ReturnLine, line.Id, true) with
+                lines.Add(Reversed(s, take, SalesInvoiceLineSource.ReturnLine, line.Id, true, amounts) with
                 {
-                    UnitCostRon = line.UnitCostRon, CostAmountRon = line.UnitCostRon is { } unit ? -InvoiceCalculator.Money(unit * take) : null,
+                    UnitCostRon = line.UnitCostRon, CostAmountRon = line.UnitCostRon is { } unit ? -InvoiceCalculator.Money(unit * take, amounts) : null,
                 });
                 left -= take;
                 if (left == 0m)
@@ -134,6 +136,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
     /// </summary>
     private async Task<InvoiceWritten> DepositAsync(CustomerReturnDetail detail, DateOnly? docDate, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var h = detail.Header;
         var date = docDate ?? SalesDays.Today(time);
         var ctx = await invoices.GetContextAsync(context.CompanyId, h.PartnerId, date, [], null, ct).ConfigureAwait(false);
@@ -147,10 +150,10 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
                 throw SalesErrors.InvalidReference($"Garanția ambalajului {line.VariantCode} se creditează fără TVA, în categoria O; schimbați cota ambalajului.");
             }
 
-            var net = InvoiceCalculator.Money(line.CreditQty * line.UnitPrice);
+            var net = InvoiceCalculator.Money(line.CreditQty * line.UnitPrice, amounts);
             lines.Add(new CreditLineDraft(SalesInvoiceLineSource.ReturnLine, null, null, line.Id, line.ItemVariantId, null, line.UomId, -line.CreditQty,
                 -line.CreditQty, line.UnitPrice, line.UnitPrice, 0m, line.VatRateId, 0m, DepositVatCategory, exemption?.Id, -net, 1m, line.UnitCostRon,
-                line.UnitCostRon is { } unit ? -InvoiceCalculator.Money(unit * line.CreditQty) : null, null, null));
+                line.UnitCostRon is { } unit ? -InvoiceCalculator.Money(unit * line.CreditQty, amounts) : null, null, null));
         }
 
         if (lines.Count == 0)
@@ -180,19 +183,21 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
     /// <summary>Valoarea notei pentru diferentele date, fara s-o scrie; limitele creditarii se verifica la creare.</summary>
     public async Task<PriceDifferencePreview> PreviewPriceDifferenceAsync(PreviewPriceDifference request, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(request);
         var sources = await SourcesAsync(request.InvoiceId, ct).ConfigureAwait(false);
-        return new PriceDifferencePreview(-request.Lines.Sum(input => PriceDifferenceNet(Source(sources, input), input)));
+        return new PriceDifferencePreview(-request.Lines.Sum(input => PriceDifferenceNet(Source(sources, input), input, amounts)));
     }
 
     private static CreditSourceLine Source(IReadOnlyList<CreditSourceLine> sources, PriceDifferenceInput input) =>
         sources.FirstOrDefault(x => x.LineId == input.InvoiceLineId) ?? throw SalesErrors.InvalidReference("O linie creditată nu este a facturii.");
 
-    private static decimal PriceDifferenceNet(CreditSourceLine source, PriceDifferenceInput input) =>
-        InvoiceCalculator.Money((input.QtyBase ?? source.QtyBase) * input.PriceDifference);
+    private static decimal PriceDifferenceNet(CreditSourceLine source, PriceDifferenceInput input, PrecisionInfo amounts) =>
+        InvoiceCalculator.Money((input.QtyBase ?? source.QtyBase) * input.PriceDifference, amounts);
 
     public async Task<InvoiceWritten> PriceDifferenceAsync(CreatePriceDifferenceCredit request, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(request);
         var sources = await SourcesAsync(request.InvoiceId, ct).ConfigureAwait(false);
         // Pe factura FV-MF linia notei pastreaza fisa (decizia D4): diferenta de pret scade venitul 7583 si rezultatul cedarii, nu merge pe 709.
@@ -203,7 +208,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
             var s = Source(sources, input);
             var asset = assets.GetValueOrDefault(s.LineId);
             var qty = input.QtyBase ?? s.QtyBase;
-            var net = PriceDifferenceNet(s, input);
+            var net = PriceDifferenceNet(s, input, amounts);
             if (qty <= 0m || qty > s.QtyBase || net > s.OpenNet)
             {
                 throw CreditErrors.OverInvoiced($"Linia {s.LineNo} a facturii {s.Number}: diferența de preț depășește valoarea rămasă a liniei.");
@@ -220,6 +225,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
 
     public async Task<InvoiceWritten> ValueAsync(CreateValueCredit request, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(request);
         var companyId = context.CompanyId;
         var today = SalesDays.Today(time);
@@ -257,7 +263,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
                 throw CreditErrors.OverInvoiced("Reducerea depășește valoarea rămasă necreditată a facturilor alese.");
             }
 
-            var parts = CreditCalculator.Split(request.NetAmount, [.. groups.Select(g => g.Open)]);
+            var parts = CreditCalculator.Split(request.NetAmount, [.. groups.Select(g => g.Open)], amounts);
             for (var i = 0; i < groups.Count; i++)
             {
                 if (parts[i] > 0m)
@@ -285,7 +291,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
                 throw CreditErrors.OverInvoiced("Reducerea depășește vânzările perioadei de referință.");
             }
 
-            var parts = CreditCalculator.Split(request.NetAmount, [.. bases.Select(b => b.NetAmount)]);
+            var parts = CreditCalculator.Split(request.NetAmount, [.. bases.Select(b => b.NetAmount)], amounts);
             for (var i = 0; i < bases.Count; i++)
             {
                 if (parts[i] > 0m)
@@ -345,17 +351,18 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         return sources;
     }
 
-    private static CreditLineDraft Reversed(CreditSourceLine s, decimal qtyBase, SalesInvoiceLineSource kind, long? returnLineId, bool withCost)
+    private static CreditLineDraft Reversed(CreditSourceLine s, decimal qtyBase, SalesInvoiceLineSource kind, long? returnLineId, bool withCost,
+        PrecisionInfo amounts)
     {
-        var net = CreditCalculator.ReversedNet(s.NetAmount, s.QtyBase, s.CreditedQtyBase, s.CreditedNet, qtyBase);
+        var net = CreditCalculator.ReversedNet(s.NetAmount, s.QtyBase, s.CreditedQtyBase, s.CreditedNet, qtyBase, amounts);
         return new CreditLineDraft(kind, s, s.InvoiceId, returnLineId, s.ItemVariantId, s.ServiceText, s.UomId, -Share(s.Qty, qtyBase, s.QtyBase), -qtyBase,
             s.ListPrice, s.UnitPrice, s.DiscountPct, s.VatRateId, s.VatPercent, s.VatCategoryCode, s.VatExemptionReasonId, -net, s.ExchangeRate,
-            withCost ? s.UnitCostRon : null, withCost && s.CostAmountRon is { } cost && s.QtyBase != 0m ? -InvoiceCalculator.Money(cost * qtyBase / s.QtyBase) : null,
+            withCost ? s.UnitCostRon : null, withCost && s.CostAmountRon is { } cost && s.QtyBase != 0m ? -InvoiceCalculator.Money(cost * qtyBase / s.QtyBase, amounts) : null,
             s.CustomerItemCode, s.CnCode);
     }
 
     private static decimal Share(decimal qty, decimal qtyBase, decimal lineQtyBase) =>
-        lineQtyBase == 0m ? qty : Math.Round(qty * qtyBase / lineQtyBase, 6);
+        lineQtyBase == 0m ? qty : PrecisionRounding.Stored(qty * qtyBase / lineQtyBase);
 
     private async Task<TransactionTypeDto> TransactionAsync(string behavior, CancellationToken ct) =>
         (await transactions.ListForUserAsync(context.CompanyId, SalesDocumentTypes.CreditNote, ct).ConfigureAwait(false)).FirstOrDefault(t => t.Behavior == behavior)
@@ -377,6 +384,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         string? reasonNote, DateOnly docDate, long? reversedInvoiceId, long? returnId, DateOnly? periodFrom, DateOnly? periodTo, InvoiceContext ctx,
         CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         if (drafts.Count == 0)
         {
             throw new ErpException(ErpErrorKind.Validation, "SALES_INVOICE_EMPTY", "Nota de credit are cel puțin o linie.");
@@ -388,10 +396,10 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         foreach (var d in drafts)
         {
             lineNo++;
-            var vat = InvoiceCalculator.Money(d.NetAmount * d.VatPercent / 100m);
+            var vat = InvoiceCalculator.Money(d.NetAmount * d.VatPercent / 100m, amounts);
             lines.Add(new InvoiceLineSave(lineNo, d.SourceKind, null, null, d.ItemVariantId, d.ServiceText, d.UomId, d.Qty, d.QtyBase, d.ListPrice, d.UnitPrice,
                 d.DiscountPct, d.VatRateId, d.VatPercent, d.VatCategoryCode.Trim(), d.VatExemptionReasonId, d.NetAmount, vat,
-                ron ? d.NetAmount : InvoiceCalculator.Money(d.NetAmount * d.ExchangeRate), ron ? vat : InvoiceCalculator.Money(vat * d.ExchangeRate),
+                ron ? d.NetAmount : InvoiceCalculator.Money(d.NetAmount * d.ExchangeRate, amounts), ron ? vat : InvoiceCalculator.Money(vat * d.ExchangeRate, amounts),
                 d.CustomerItemCode, d.CnCode, null, null, d.UnitCostRon, d.CostAmountRon, OriginalInvoiceLineId: d.Original?.LineId,
                 OriginalInvoiceId: d.OriginalInvoiceId, ReturnLineId: d.ReturnLineId, AssetId: d.AssetId, AssetInventoryNumber: d.AssetInventoryNumber));
         }
@@ -399,7 +407,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         var exemptions = ctx.Exemptions.ToDictionary(e => e.Id);
         var summary = InvoiceCalculator.Summarize(lines.Select(l => new InvoiceVatLine(l.VatCategoryCode, l.VatPercent, l.NetAmount, l.NetAmountRon,
             l.VatExemptionReasonId is { } r && exemptions.TryGetValue(r, out var e) ? e.Code : null,
-            l.VatExemptionReasonId is { } t && exemptions.TryGetValue(t, out var m) ? m.MentionText : null)), h.CurrencyCode, h.ExchangeRate);
+            l.VatExemptionReasonId is { } t && exemptions.TryGetValue(t, out var m) ? m.MentionText : null)), h.CurrencyCode, h.ExchangeRate, amounts);
         var totals = InvoiceCalculator.Totals(summary);
         IReadOnlyList<InvoiceDue> dues = totals.TotalAmount == 0m ? [] : [new InvoiceDue(1, docDate, totals.TotalAmount)];
         var save = new InvoiceSave(null, transactionTypeId, SalesInvoiceKind.Standard, docDate, null, h.PartnerId, h.PayerPartnerId, h.DeliveryPointId, null, null,

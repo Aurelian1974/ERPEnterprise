@@ -165,7 +165,7 @@ public sealed class BillingPlanV57IntegrationTests(SalesDatabase database) : Sal
         Assert.Equal((ThisMonth, planEnd), (created.PeriodFrom, created.PeriodTo));
         var invoice = await Send(new GetInvoice(created.InvoiceId));
         var (full, option) = (Math.Round(300m * 15 / days, 4, MidpointRounding.AwayFromZero), Math.Round(300m * 10 / days, 4, MidpointRounding.AwayFromZero));
-        Assert.Equal(new[] { (2m, full, InvoiceCalculator.Money(2m * full)), (1m, option, InvoiceCalculator.Money(option)) },
+        Assert.Equal(new[] { (2m, full, Math.Round(2m * full, 2, MidpointRounding.AwayFromZero)), (1m, option, Math.Round(option, 2, MidpointRounding.AwayFromZero)) },
             invoice.Lines.Select(l => (l.Qty, l.UnitPrice, l.NetAmount)));
         Assert.Equal(new[] { $"Abonament {BillingCalendar.PeriodText(ThisMonth, planEnd)}", $"Opțiune {BillingCalendar.PeriodText(ThisMonth, lineEnd)}" },
             invoice.Lines.Select(l => l.Description));

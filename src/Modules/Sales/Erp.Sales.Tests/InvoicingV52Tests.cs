@@ -91,9 +91,9 @@ public sealed class InvoicingV52Tests
     [Fact]
     public void Settlement_takes_the_advance_vat_when_a_rate_is_settled_fully_and_is_capped_by_the_invoice_base()
     {
-        var lines = SettleAdvancesHandler.Lines([Advance(11m, 2055m, 226.05m), Advance(21m, 696m, 146.16m)], [Positive(11m, 4110m), Positive(21m, 500m)]);
+        var lines = SettleAdvancesHandler.Lines([Advance(11m, 2055m, 226.05m), Advance(21m, 696m, 146.16m)], [Positive(11m, 4110m), Positive(21m, 500m)], TestPrecision.Default);
         Assert.Equal([(-2055m, -226.05m), (-500m, -105m)], lines.Select(l => (l.NetAmount, l.VatAmount)));
         Assert.All(lines, l => Assert.Equal((SalesInvoiceLineSource.AdvanceSettlement, 9L), (l.SourceKind, l.AdvanceInvoiceId!.Value)));
-        Assert.Empty(SettleAdvancesHandler.Lines([Advance(11m, 2055m, 226.05m)], [Positive(21m, 500m)]));
+        Assert.Empty(SettleAdvancesHandler.Lines([Advance(11m, 2055m, 226.05m)], [Positive(21m, 500m)], TestPrecision.Default));
     }
 }

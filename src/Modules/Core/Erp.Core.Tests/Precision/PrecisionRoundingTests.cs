@@ -35,6 +35,19 @@ public sealed class PrecisionRoundingTests
     }
 
     [Fact]
+    [Trait("Regula", "NET-14")]
+    public void The_common_helpers_round_stored_values_and_indicators_half_away_from_zero_and_check_scales()
+    {
+        Assert.Equal(0.333333m, PrecisionRounding.Stored(1m / 3m));
+        Assert.Equal(1.000001m, PrecisionRounding.Stored(1.0000005m));
+        Assert.Equal(2.35m, PrecisionRounding.Round(2.345m, 2, MidpointRounding.AwayFromZero));
+        Assert.Equal(2.34m, PrecisionRounding.Round(2.345m, 2, MidpointRounding.ToEven));
+        Assert.Equal(12.5m, Indicator.Round(12.45m, 1));
+        Assert.True(DecimalScale.Fits(1.25m, 2));
+        Assert.False(DecimalScale.Fits(1.255m, 2));
+    }
+
+    [Fact]
     public void Only_dotnet_midpoint_modes_are_valid()
     {
         Assert.True(RoundingModes.IsValid(1));
