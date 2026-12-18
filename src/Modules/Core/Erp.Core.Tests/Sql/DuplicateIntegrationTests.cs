@@ -52,4 +52,26 @@ public sealed partial class PartnerIntegrationTests
         var noRight = await Assert.ThrowsAsync<ErpException>(() => Send(new FindDuplicates(DuplicateEntity.Partner), without: CorePermissions.PartnerManage));
         Assert.Equal(ErpErrorKind.Forbidden, noRight.Kind);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task A_person_and_a_company_are_never_proposed_or_merged_as_duplicates_and_each_keeps_its_fiscal_code()
+    {
+        // Hotararea lui Aurelian (18.12.2026, R156): o persoana fizica nu se uneste cu o persoana juridica; persoana fizica nu are cod fiscal.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var person = await Send(Person($"Omega {tag}", $"o{tag}@exemplu.ro"));
+        var cui = NewFiscalCode();
+        var company = await Send(Legal(null, $"Omega {tag}", cui) with { Email = $"o{tag}@exemplu.ro" });
+
+        Assert.DoesNotContain(await Send(new FindDuplicates(DuplicateEntity.Partner)),
+            p => (p.FirstId, p.SecondId) == (Math.Min(person.Id, company.Id), Math.Max(person.Id, company.Id)));
+        foreach (var (keep, remove) in new[] { (person.Id, company.Id), (company.Id, person.Id) })
+        {
+            var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new MergePartners(keep, remove)));
+            Assert.Equal(("CORE_INVALID_REFERENCE", "O persoană fizică nu se poate uni cu o persoană juridică."), (refused.Code, refused.Message));
+        }
+
+        var (p, c) = (await Send(new GetPartner(person.Id)), await Send(new GetPartner(company.Id)));
+        Assert.Equal((true, (string?)null, true, cui), (p.IsActive, p.FiscalCode, c.IsActive, c.FiscalCode));
+    }
 }

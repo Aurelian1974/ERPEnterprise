@@ -132,8 +132,8 @@ public sealed class PartnerMergeReportsIntegrationTests : FinanceTestBase, IClas
         await Query<int>("INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@Company, @Code, @Value, 1); SELECT 0;",
             new { Company = Database.CompanyId, Code = PostingService.DefaultCostCenterSetting, Value = center.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         var day = new DateOnly(2026, 4, 10);
-        // Codul fiscal al celui unit trece pe cel pastrat, care nu avea: facturile de dinainte si de dupa au acelasi cod, deci un singur rand.
-        var (kept, merged) = (await Partner("PFA păstrat", type: 4, fiscalCode: null), await Partner("PFA unit", type: 4, fiscalCode: "RO55667788"));
+        // Doua persoane fizice (fara cod fiscal, R156): facturile de dinainte si de dupa unire, fara cod, intr-un singur rand pe cel pastrat.
+        var (kept, merged) = (await Partner("PF păstrat", type: 4, fiscalCode: null), await Partner("PF unit", type: 4, fiscalCode: null));
         await Sale(merged, 1210m, 210m, day);
         await MergePartners(kept, merged);
         await Sale(kept, 605m, 105m, day);
@@ -144,7 +144,7 @@ public sealed class PartnerMergeReportsIntegrationTests : FinanceTestBase, IClas
         await MergePartners(keptFirm, mergedFirm);
 
         var rows = await InTransaction(sp => sp.GetRequiredService<ITaxReturnStore>().VatByPartnerAsync(Database.CompanyId, new(2026, 4, 1), new(2026, 4, 30), Ct));
-        Assert.Equal([(kept, "RO55667788", 2, 1500m, 315m)], Of(kept));
+        Assert.Equal([(kept, (string?)null, 2, 1500m, 315m)], Of(kept));
         Assert.Equal([(keptFirm, "RO11220011", 1, 200m, 42m), (keptFirm, "RO11220022", 1, 100m, 21m)], Of(keptFirm));
         Assert.DoesNotContain(rows, r => r.PartnerId == merged || r.PartnerId == mergedFirm);
 

@@ -157,8 +157,8 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
     {
         var company = Database.LimitCompanyId;
         var account = await NewCash(company, Database.LimitBranchId);
-        // Cel unit era introdus ca persoana fizica: dupa unire, incasarea lui intra in plafonul persoanei juridice pastrate.
-        var (kept, merged) = (await NewPartner("Client păstrat", 1), await NewPartner("Client unit", 4));
+        // Dupa unire, incasarea celui unit intra in plafonul zilnic al celui pastrat (o persoana fizica nu se uneste cu una juridica, R156).
+        var (kept, merged) = (await NewPartner("Client păstrat", 1), await NewPartner("Client unit", 1));
         var first = await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company), companyId: company);
         await MergePartners(kept, merged, company);
 
@@ -181,11 +181,12 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
     {
         var company = Database.LimitCompanyId;
         var account = await NewCash(company, Database.LimitBranchId);
-        var (kept, merged) = (await NewPartner("Client păstrat, juridic", 1), await NewPartner("Client unit, fizic", 4));
-        await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company), companyId: company);
+        var (kept, merged) = (await NewPartner("Client păstrat, juridic", 1), await NewPartner("Client unit, juridic", 1));
+        await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", kept, companyId: company), companyId: company);
         var draft = await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company);
 
-        // Unirea e salvata, dar consumatorul Finantelor nu a mutat inca ciorna: 3.000 + 3.000 intra in plafonul persoanei juridice (5.000), nu al celei fizice (10.000).
+        // Unirea e salvata, dar consumatorul Finantelor nu a mutat inca ciorna: incasarea pastratului (3.000) si ciorna celui unit (3.000) intra
+        // impreuna in plafonul zilnic (5.000); fara unire, fiecare ar fi sub plafon.
         await MergePartners(kept, merged, company, consume: false);
         var blocked = await Assert.ThrowsAsync<ErpException>(() => Validate(draft, companyId: company));
         Assert.Equal("FIN_CASH_LIMIT_EXCEEDED", blocked.Code);
