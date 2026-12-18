@@ -133,6 +133,7 @@
   <data name="Reset.Invalid" xml:space="preserve"><value>Linkul a expirat, a fost deja folosit sau nu este complet. Cereți unul nou.</value></data>
   <data name="Reset.NoScript" xml:space="preserve"><value>Pagina are nevoie de JavaScript ca să citească linkul. Activați-l în browser și deschideți din nou linkul din e-mail.</value></data>
   <data name="Reset.Again" xml:space="preserve"><value>Cere un link nou</value></data>
+  <data name="CrossSite.Continue" xml:space="preserve"><value>Continuă</value></data>
   <data name="RecoveryMail.Subject" xml:space="preserve"><value>{0}: resetarea parolei</value></data>
   <data name="RecoveryMail.Body" xml:space="preserve"><value>Bună ziua, {0},
 

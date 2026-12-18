@@ -638,6 +638,50 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         var refused = await host.Browser().PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "inactiv.it", ["Password"] = AuthDatabase.UserPassword });
         Assert.Contains("Contul nu este activ", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Account_page_opened_from_another_site_reloads_from_the_same_site_without_new_cookies()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var browser = host.Browser();
+
+        static HttpRequestMessage Navigate(HttpMethod method, string path, string? site)
+        {
+            var request = new HttpRequestMessage(method, path);
+            if (site is not null)
+            {
+                request.Headers.Add("Sec-Fetch-Site", site);
+                request.Headers.Add("Sec-Fetch-Mode", "navigate");
+            }
+
+            return request;
+        }
+
+        // De pe alt site: pagina minima, fara formular si fara cookie-uri (antiforgery-ul sesiunii ramane), reincarcata de pe acelasi site.
+        var crossSite = await browser.SendAsync(Navigate(HttpMethod.Get, "/account/login?returnUrl=%2Fvanzari%3Fa%3D1%26b%3D2", "cross-site"));
+        var html = await crossSite.Content.ReadAsStringAsync(Ct);
+        Assert.Equal(HttpStatusCode.OK, crossSite.StatusCode);
+        Assert.False(crossSite.Headers.Contains("Set-Cookie"));
+        Assert.Equal("no-store", crossSite.Headers.CacheControl?.ToString());
+        Assert.Contains("<script>var h = location.hash; location.replace(h ? location.pathname + location.search + (location.search ? \"&\" : \"?\") + \"open=1\" + h : location.href);</script>", html, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/account/login?returnUrl=%2Fvanzari%3Fa%3D1%26b%3D2\">Continuă</a>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("__RequestVerificationToken", html, StringComparison.Ordinal);
+
+        // De pe acelasi site, din bara de adrese sau fara antetele Sec-Fetch (health-check-ul installer-ului): pagina obisnuita.
+        foreach (var site in new[] { "same-origin", "none", null })
+        {
+            var page = await browser.SendAsync(Navigate(HttpMethod.Get, "/account/login", site));
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            Assert.Contains("__RequestVerificationToken", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+
+        // Numai navigarile GET spre /account: un POST de pe alt site ajunge la verificarea antiforgery, iar aplicatia raspunde ca inainte.
+        var post = Navigate(HttpMethod.Post, "/account/login", "cross-site");
+        post.Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["UserName"] = "administrator", ["Password"] = "x" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.SendAsync(post)).StatusCode);
+        Assert.Equal("<html><body>ERP</body></html>", await (await browser.SendAsync(Navigate(HttpMethod.Get, "/", "cross-site"))).Content.ReadAsStringAsync(Ct));
+    }
 }
 
 /// <summary>Aplicatia de test: aceleasi servicii si aceeasi ordine a middleware-urilor ca Erp.Host.</summary>

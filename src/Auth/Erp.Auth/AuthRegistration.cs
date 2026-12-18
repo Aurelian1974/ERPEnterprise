@@ -142,11 +142,12 @@ public static class AuthRegistration
     }
 
     /// <summary>
-    /// Dupa UseAuthentication si UseErpApi (contextul cererii si ProblemDetails): pasii obligatorii ai contului,
+    /// Dupa UseAuthentication si UseErpApi (contextul cererii si ProblemDetails): paginile /account/* deschise de pe alt site, pasii obligatorii ai contului,
     /// verificarea antiforgery pe API si autorizarea.
     /// </summary>
     public static IApplicationBuilder UseErpAccountGate(this IApplicationBuilder app)
     {
+        app.UseMiddleware<Web.CrossSiteNavigationMiddleware>();
         app.UseMiddleware<AccountGateMiddleware>();
         app.UseMiddleware<ApiAntiforgeryMiddleware>();
         app.UseAuthorization();
