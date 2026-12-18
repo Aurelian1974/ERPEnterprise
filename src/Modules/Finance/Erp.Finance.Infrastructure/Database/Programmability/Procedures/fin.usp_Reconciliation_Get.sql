@@ -133,11 +133,11 @@ BEGIN
     DECLARE @VatSub TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatSub
     SELECT COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END
-        * CASE WHEN o.Kind = 2 THEN -ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0) ELSE ABS(o.VatAmountRon) - ISNULL(x.Exigible, 0) END)
+        * (o.VatOnCollectionRon - ISNULL(x.Exigible, 0)))
     FROM fin.OpenItem AS o
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     OUTER APPLY (SELECT SUM(v.VatAmountRon) AS Exigible FROM fin.VatCashEntry AS v WHERE v.OpenItemId = o.Id AND v.ExigibilityDate <= @AsOf) AS x
-    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 2, 3, 4, 6) AND o.VatAmountRon <> 0 AND o.DocumentDate <= @AsOf
+    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 2, 3, 4, 6) AND o.VatOnCollectionRon <> 0 AND o.DocumentDate <= @AsOf
     GROUP BY COALESCE(pe.EffectivePartnerId, o.PartnerId);
 
     DECLARE @VatLedger TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));

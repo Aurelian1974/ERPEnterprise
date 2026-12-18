@@ -69,6 +69,12 @@ public sealed record FacturaFurnizorValidata(long InvoiceId, int PartnerId, stri
 
     /// <summary>Partida se creeaza blocata la plata (Achizitii A5 4.4, 4.5: diferente de potrivire nedecise, aprobare in curs); extensie aditiva a contractului v1.</summary>
     public bool IsBlockedForPayment { get; init; }
+
+    /// <summary>
+    /// TVA la incasare: TVA-ul trecut pe 4428, in lei, cu semnul facturii (A5 4.7, F3 3.7; R131), adica fara partea nedeductibila, contata pe cheltuiala; el
+    /// devine exigibil la plata. Lipsa: tot VatAmountRon (evenimentele de dinainte). Extensie aditiva a contractului v1 (NET-24).
+    /// </summary>
+    public decimal? VatOnCollectionAmountRon { get; init; }
 }
 
 /// <summary>

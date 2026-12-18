@@ -698,11 +698,17 @@ public static class SupplierInvoiceRules
     public static FacturaFurnizorValidata ToEvent(SupplierInvoiceDetail invoice, string number, int companyId, Guid correlationId)
     {
         var h = invoice.Header;
+        var accounting = Accounting(invoice, number);
         return new FacturaFurnizorValidata(h.Id, h.PartnerId, number, h.DocumentDate, h.AccountingDate, h.CurrencyCode, h.ExchangeRate, h.TotalAmount, h.TotalAmountRon,
             h.VatAmount, h.VatAmountRon, h.IsVatOnCollection, h.DocKind == SupplierInvoiceKind.CreditNote, h.ReversedInvoiceId, h.DocKind == SupplierInvoiceKind.Advance,
             [.. invoice.Schedule.Select(s => new InvoiceDueDate(s.DueDate, s.Amount))], h.CostCenterId, h.ProjectId, (EInvoiceStatus)h.EInvoiceStatus, h.EInvoiceIndexNo)
         {
-            Accounting = Accounting(invoice, number), CompanyId = companyId, CorrelationId = correlationId, IsBlockedForPayment = h.PaymentBlockReason is not null,
+            Accounting = accounting, CompanyId = companyId, CorrelationId = correlationId, IsBlockedForPayment = h.PaymentBlockReason is not null,
+            // TVA la incasare (F3 3.7; R131): devine exigibil la plata numai TVA-ul trecut pe 4428, adica TVA-ul deductibil al liniilor („Vat”) si al
+            // receptiilor preluate („VatReceived”), fara taxarea inversa; partea nedeductibila e cheltuiala.
+            VatOnCollectionAmountRon = h.IsVatOnCollection
+                ? accounting.Components.Where(c => c.Component is "Vat" or "VatReceived" && c.VatCategory != "AE").Sum(c => c.AmountRon)
+                : null,
         };
     }
 }

@@ -70,7 +70,7 @@ BEGIN
     SELECT @VatCollected = ISNULL(SUM(CASE WHEN o.Role = 1 THEN v.Remaining END), 0), @VatDeductible = ISNULL(SUM(CASE WHEN o.Role = 2 THEN v.Remaining END), 0)
     FROM fin.OpenItem AS o
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
-    CROSS APPLY (SELECT ABS(o.VatAmountRon) - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e
+    CROSS APPLY (SELECT o.VatOnCollectionRon - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e
                                                       WHERE e.OpenItemId = o.Id AND e.ExigibilityDate <= @AsOf), 0)
                        - (SELECT cr.VatRon FROM fin.ufn_OpenItemCreditedVat(o.CompanyId, o.Id, @AsOf) AS cr) AS Remaining) AS v
     WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.DocumentDate <= @AsOf

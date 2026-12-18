@@ -12,7 +12,9 @@ BEGIN
     -- valoarea lui in lei pe ambele partide si scrie fin.FxDifference (F4 3.2). TVA-ul
     -- exigibil (3.7) se calculeaza aici, sub blocare, pe partidele cu TVA la incasare (facturi, facturi de avans, note de debit), in afara
     -- alocarilor de storno: proportional, iar la alocarea care inchide factura, restul, ca suma sa dea exact TVA-ul facturii (P7), fara TVA-ul
-    -- scazut de notele ei de credit (Codul fiscal art. 282 alin. (10), fin.ufn_OpenItemCreditedVat; R130).
+    -- scazut de notele ei de credit (Codul fiscal art. 282 alin. (10), fin.ufn_OpenItemCreditedVat; R130). TVA-ul tratat la incasare e cel trecut pe
+    -- 4428 (VatOnCollectionRon: fara partea nedeductibila a facturii de furnizor, R131), cu semnul lui (negativ cand avansul regularizat depaseste
+    -- TVA-ul liniilor); baza ramane valoarea fara tot TVA-ul.
     -- Corectiile F4 4.6 (alocare cu data intr-o luna deja reevaluata) se scriu in asteptare, pentru rularea urmatoare.
     -- Intoarce: 1) alocarile; 2) partidele inchise; 3) randurile de TVA la incasare; 4) diferentele de curs.
     -- Partidele unui partener unit se aloca si cu ale partenerului pastrat (N5.6): partenerul se compara pe cel efectiv (core.v_PartnerEffective).
@@ -20,11 +22,11 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @Items TABLE (Id bigint PRIMARY KEY, CompanyId int, PartnerId int, EffectivePartnerId int, Role tinyint, Kind tinyint, CurrencyCode char(3), ExchangeRate decimal(19,6),
-                          Amount decimal(19,2), AmountRon decimal(19,2), OpenAmount decimal(19,2), DocumentDate date, VatAmountRon decimal(19,2),
+                          Amount decimal(19,2), AmountRon decimal(19,2), OpenAmount decimal(19,2), DocumentDate date, VatAmountRon decimal(19,2), VatOnCollectionRon decimal(19,2),
                           IsVatOnCollection bit);
     INSERT INTO @Items
     SELECT o.Id, o.CompanyId, o.PartnerId, COALESCE(e.EffectivePartnerId, o.PartnerId), o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.Amount, o.AmountRon,
-        o.OpenAmount, o.DocumentDate, o.VatAmountRon, o.IsVatOnCollection
+        o.OpenAmount, o.DocumentDate, o.VatAmountRon, o.VatOnCollectionRon, o.IsVatOnCollection
     FROM fin.OpenItem AS o WITH (UPDLOCK, ROWLOCK)
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     WHERE o.Id IN (SELECT DebitOpenItemId FROM @Allocations UNION SELECT CreditOpenItemId FROM @Allocations)
@@ -125,16 +127,16 @@ BEGIN
     FROM @Rows AS r
     CROSS APPLY (VALUES (r.DebitOpenItemId, r.DebitAmount), (r.CreditOpenItemId, r.CreditAmount)) AS v(ItemId, Amount)
     JOIN @Items AS i ON i.Id = v.ItemId
-    WHERE r.Source <> 4 AND i.IsVatOnCollection = 1 AND i.Kind IN (1, 3, 4, 6) AND i.VatAmountRon <> 0;
+    WHERE r.Source <> 4 AND i.IsVatOnCollection = 1 AND i.Kind IN (1, 3, 4, 6) AND i.VatOnCollectionRon <> 0;
 
     DECLARE @VatOut TABLE (Id bigint, OpenItemId bigint, AllocationId bigint, Side tinyint, ExigibilityDate date, BaseAmountRon decimal(19,2),
                            VatAmountRon decimal(19,2));
     WITH Calc AS (
         SELECT v.RowNo, v.ItemId, i.CompanyId, i.Role, r.AllocationDate, ins.AllocationId,
             ABS(i.OpenAmount) - SUM(v.Amount) OVER (PARTITION BY v.ItemId ORDER BY v.RowNo ROWS UNBOUNDED PRECEDING) AS OpenAfter,
-            ROUND(v.Amount * ABS(i.VatAmountRon) / ABS(i.Amount), 2) AS PropVat,
+            ROUND(v.Amount * i.VatOnCollectionRon / ABS(i.Amount), 2) AS PropVat,
             ROUND(v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount), 2) AS PropBase,
-            ABS(i.VatAmountRon) - cr.VatRon AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) - cr.BaseRon AS TotalBase
+            i.VatOnCollectionRon - cr.VatRon AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) - cr.BaseRon AS TotalBase
         FROM @Vat AS v
         JOIN @Items AS i ON i.Id = v.ItemId
         CROSS APPLY fin.ufn_OpenItemCreditedVat(i.CompanyId, v.ItemId, '99991231') AS cr

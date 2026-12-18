@@ -28,7 +28,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
                 item.CompanyId, item.PartnerId, Role = (byte)item.Role, Kind = (byte)item.Kind, item.SourceModule, item.SourceDocumentType, item.SourceDocumentId,
                 item.SourceLineKey, item.DocumentNo, DocumentDate = Day(item.DocumentDate), AccountingDate = Day(item.AccountingDate), DueDate = Day(item.DueDate),
                 item.CurrencyCode, item.ExchangeRate, item.Amount, item.AmountRon, item.VatAmount, item.VatAmountRon, item.IsVatOnCollection, item.GlAccountCode,
-                EInvoiceStatus = (byte)item.EInvoiceStatus, item.EInvoiceIndexNo, item.CostCenterId, item.ProjectId, item.ReversalOfId,
+                EInvoiceStatus = (byte)item.EInvoiceStatus, item.EInvoiceIndexNo, item.CostCenterId, item.ProjectId, item.ReversalOfId, item.VatOnCollectionAmountRon,
                 Schedules = schedules.AsTableValuedParameter("fin.OpenItemScheduleList"), UserId = userId,
             }, ct)).ConfigureAwait(false);
         return new OpenItemCreated(row.Id, row.Created, (AutoAllocationMode)row.AutoAllocationMode, row.IsPartnerPaymentBlocked);

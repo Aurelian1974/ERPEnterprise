@@ -1,0 +1,60 @@
+using Erp.Core.Contracts;
+using Erp.Purchasing.Application.Invoices;
+
+namespace Erp.Purchasing.Tests;
+
+/// <summary>
+/// Evenimentul FacturaFurnizorValidata la TVA la incasare (F3 3.7, A5 4.7; R131): devine exigibil la plata numai TVA-ul trecut pe 4428, adica partea
+/// deductibila a serviciilor si TVA-ul marfii preluat de la receptie, nu partea nedeductibila, contata pe cheltuiala.
+/// </summary>
+public sealed class SupplierInvoiceEventTests
+{
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void The_vat_on_collection_of_the_event_is_the_vat_posted_on_the_pending_account_without_the_non_deductible_part()
+    {
+        // Serviciu 100 + 21 TVA, deductibil 50% (10,50 pe 4428, 10,50 pe cheltuiala); marfa 200 + 42 TVA, pus pe 4428 de receptie.
+        var invoice = Invoice(true, Line(1, InvoiceLineKind.Service, 100m, 21m, 50m, 0m), Line(2, InvoiceLineKind.Goods, 200m, 42m, 100m, 42m));
+
+        var evt = SupplierInvoiceRules.ToEvent(invoice, "FF-1", 1, Guid.NewGuid());
+
+        Assert.Equal((63m, 52.5m), (evt.VatAmountRon, evt.VatOnCollectionAmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void Without_vat_on_collection_the_event_has_no_vat_on_collection_amount() =>
+        Assert.Null(SupplierInvoiceRules.ToEvent(Invoice(false, Line(1, InvoiceLineKind.Service, 100m, 21m, 50m, 0m)), "FF-2", 1, Guid.NewGuid())
+            .VatOnCollectionAmountRon);
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void A_credit_note_sends_the_deductible_vat_with_its_minus_sign()
+    {
+        var invoice = Invoice(true, Line(1, InvoiceLineKind.Service, -100m, -21m, 50m, 0m));
+        invoice = invoice with { Header = invoice.Header with { DocKind = SupplierInvoiceKind.CreditNote } };
+
+        var evt = SupplierInvoiceRules.ToEvent(invoice, "FF-3", 1, Guid.NewGuid());
+
+        Assert.Equal((-21m, -10.5m), (evt.VatAmountRon, evt.VatOnCollectionAmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void The_reverse_charge_vat_is_not_vat_on_collection() =>
+        Assert.Equal(0m, SupplierInvoiceRules.ToEvent(Invoice(true, Line(1, InvoiceLineKind.Service, 100m, 21m, 100m, 0m) with { VatOperationType = "A-AE" }),
+            "FF-4", 1, Guid.NewGuid()).VatOnCollectionAmountRon);
+
+    private static SupplierInvoiceDetail Invoice(bool vatOnCollection, params SupplierInvoiceLineDto[] lines)
+    {
+        decimal net = lines.Sum(l => l.NetAmountRon), vat = lines.Sum(l => l.VatAmountRon);
+        var header = new SupplierInvoiceHeaderDto(1, SupplierInvoiceKind.Invoice, "FF-1", 1, "FF", TransactionMode.Manual, "Invoice", 7, "Furnizor", "F-1",
+            new DateOnly(2026, 10, 5), null, new DateOnly(2026, 10, 5), "RON", 1m, null, vatOnCollection, false, 0, null, null, false, 0, 0, null,
+            SupplierInvoiceStatus.Validated, net, vat, net + vat, net, vat, net + vat, null, null, null, null, null, null, null, []);
+        return new SupplierInvoiceDetail(header, lines, [], [new InvoiceScheduleDto(1, new DateOnly(2026, 11, 4), net + vat)]);
+    }
+
+    private static SupplierInvoiceLineDto Line(short number, InvoiceLineKind kind, decimal net, decimal vat, decimal deductiblePct, decimal receiptVat) =>
+        new(number, number, kind, number, $"V{number}", $"Articol {number}", number, kind == InvoiceLineKind.Goods, 1, "BUC", 1m, 1m, 1m, net, 0m, net, net, 1, "S",
+            21m, "A", deductiblePct, vat, vat, receiptVat, null, null, null, null, null, null, null);
+}

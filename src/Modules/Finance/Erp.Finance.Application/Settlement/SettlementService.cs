@@ -42,7 +42,11 @@ public interface ISettlementService
 public sealed record OpenItemRecord(int CompanyId, int PartnerId, PartnerRole Role, OpenItemKind Kind, string SourceModule, string SourceDocumentType,
     long SourceDocumentId, string SourceLineKey, string DocumentNo, DateOnly DocumentDate, DateOnly AccountingDate, DateOnly DueDate, string CurrencyCode,
     decimal ExchangeRate, decimal Amount, decimal AmountRon, decimal VatAmount, decimal VatAmountRon, bool IsVatOnCollection, string? GlAccountCode,
-    EInvoiceStatus EInvoiceStatus, string? EInvoiceIndexNo, int? CostCenterId, int? ProjectId, long? ReversalOfId, IReadOnlyList<InvoiceDueDate> Schedules);
+    EInvoiceStatus EInvoiceStatus, string? EInvoiceIndexNo, int? CostCenterId, int? ProjectId, long? ReversalOfId, IReadOnlyList<InvoiceDueDate> Schedules)
+{
+    /// <summary>TVA la incasare trecut pe 4428, cu semnul partidei (R131); lipsa: tot VatAmountRon.</summary>
+    public decimal? VatOnCollectionAmountRon { get; init; }
+}
 
 public sealed record WriteOffCreated(int WriteOffId, long WriteOffOpenItemId, decimal Amount, bool ItemIsDebit);
 
@@ -433,9 +437,9 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         var side = amount > 0 ? (byte)2 : (byte)1;
         if (reversedId is { } original)
         {
-            // Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii devine exigibil negativ la data notei, cu baza
-            // proportionala rotunjita prin precizia firmei (R130, SP-13).
-            if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { Excess: > 0 } excess)
+            // Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii devine exigibil cu semn opus la data notei, cu baza
+            // proportionala rotunjita prin precizia firmei (R130, SP-13); la factura cu TVA la incasare negativ partea in plus e negativa (R131).
+            if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { Excess: not 0 } excess)
             {
                 var baseRon = excess.Excess == excess.VatAmountRon ? excess.BaseAmountRon
                     : precision.RoundAmount(excess.BaseAmountRon * excess.Excess / excess.VatAmountRon,

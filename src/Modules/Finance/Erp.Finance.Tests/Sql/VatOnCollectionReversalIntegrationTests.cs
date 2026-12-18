@@ -24,7 +24,8 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     private static long sequence = 995_000;
 
     public VatOnCollectionReversalIntegrationTests(FinanceDatabase database) : base(database) =>
-        Permissions.UnionWith([FinancePermissions.FiscalYearClose, FinancePermissions.AccountView, FinancePermissions.PeriodView]);
+        Permissions.UnionWith([FinancePermissions.FiscalYearClose, FinancePermissions.AccountView, FinancePermissions.PeriodView,
+            FinancePermissions.PartnerBalanceView]);
 
     [Fact]
     [Trait("Criteriu", "02.02-C2-4.2")]
@@ -106,6 +107,95 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_supplier_invoice_with_half_deductible_vat_makes_due_only_the_deductible_vat_over_the_payments()
+    {
+        await CenterForIncomeAndExpense();
+        var supplier = await Partner("Furnizor cu TVA nedeductibil");
+        var before = await PendingDeductible();
+        var purchase = await Purchase(supplier, 242m, 42m, false, null, deductible: 21m);
+        await Pay(supplier, PartnerRole.Supplier, 121m, purchase.Item);
+        Assert.Equal((10.5m, 10.5m), (await PendingOnItem(supplier, purchase.Item), await PendingDeductible() - before));
+        await Pay(supplier, PartnerRole.Supplier, 121m, purchase.Item);
+        await PostExigible(purchase.Id);
+
+        Assert.Equal([(purchase.Item, 100m, 10.5m), (purchase.Item, 100m, 10.5m)], await VatCash(purchase.Item, 0));
+        Assert.Equal((0m, 21m), (await Balance("4428", supplier), await DueVat(purchase.Id, 0)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_credit_note_on_a_half_paid_invoice_with_half_deductible_vat_reverses_only_the_deductible_vat_made_due()
+    {
+        await CenterForIncomeAndExpense();
+        var supplier = await Partner("Furnizor nedeductibil creditat");
+        var purchase = await Purchase(supplier, 242m, 42m, false, null, deductible: 21m);
+        await Pay(supplier, PartnerRole.Supplier, 121m, purchase.Item);
+        var credit = await Purchase(supplier, -242m, -42m, true, purchase.Id, partial: true, deductible: -21m);
+        await PostExigible(purchase.Id, credit.Id);
+
+        Assert.Equal([(purchase.Item, 100m, 10.5m), (credit.Item, -100m, -10.5m)], await VatCash(purchase.Item, credit.Item));
+        Assert.Equal((0m, 0m), (await Balance("4428", supplier), await DueVat(purchase.Id, credit.Id)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_full_credit_note_on_an_unpaid_invoice_with_half_deductible_vat_takes_only_the_deductible_vat_off_the_pending_vat()
+    {
+        await CenterForIncomeAndExpense();
+        var supplier = await Partner("Furnizor nedeductibil neplătit");
+        var purchase = await Purchase(supplier, 242m, 42m, false, null, deductible: 21m);
+        var credit = await Purchase(supplier, -242m, -42m, true, purchase.Id, partial: true, deductible: -21m);
+        await PostExigible(purchase.Id, credit.Id);
+
+        Assert.Empty(await VatCash(purchase.Item, credit.Item));
+        Assert.Equal((0m, 0m), (await Balance("4428", supplier), await DueVat(purchase.Id, credit.Id)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_final_invoice_whose_settled_advance_exceeds_the_deductible_vat_of_its_lines_makes_negative_vat_due()
+    {
+        // Serviciu 100 + 21 TVA, deductibil 50% (10,50 pe 4428), si regularizarea unui avans de -80 - 16,80 TVA: factura de 24,20 lei, cu TVA 4,20 lei,
+        // pune pe 4428 suma de -6,30 lei, care devine exigibila (negativ) la plata.
+        await CenterForIncomeAndExpense();
+        var supplier = await Partner("Furnizor cu avans regularizat");
+        var purchase = await Purchase(supplier, 24.2m, 4.2m, false, null, deductible: -6.3m,
+            components: [new("Total", 24.2m, 24.2m), new("Net", 110.5m, 110.5m), new("Advance", -80m, -80m), new("Vat", -6.3m, -6.3m)]);
+        await Pay(supplier, PartnerRole.Supplier, 24.2m, purchase.Item);
+        await PostExigible(purchase.Id);
+
+        Assert.Equal([(purchase.Item, 20m, -6.3m)], await VatCash(purchase.Item, 0));
+        Assert.Equal((0m, -6.3m), (await Balance("4428", supplier), await DueVat(purchase.Id, 0)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
+    }
+
+    [Theory]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    [InlineData(24.2, 20, 6.3)]
+    [InlineData(12.1, 10, 3.15)]
+    public async Task The_reversal_of_a_final_invoice_with_negative_vat_on_collection_cancels_the_negative_vat_made_due(decimal paid, decimal dueBase,
+        decimal dueVat)
+    {
+        // Factura finala de 24,20 lei, cu -6,30 lei pe 4428 (ca mai sus), platita integral sau pe jumatate, apoi stornata integral: nota anuleaza
+        // si TVA-ul devenit exigibil negativ, deci exigibilul net e 0.
+        await CenterForIncomeAndExpense();
+        var supplier = await Partner($"Furnizor stornat {paid}");
+        var purchase = await Purchase(supplier, 24.2m, 4.2m, false, null, deductible: -6.3m,
+            components: [new("Total", 24.2m, 24.2m), new("Net", 110.5m, 110.5m), new("Advance", -80m, -80m), new("Vat", -6.3m, -6.3m)]);
+        await Pay(supplier, PartnerRole.Supplier, paid, purchase.Item);
+        var credit = await Purchase(supplier, -24.2m, -4.2m, true, purchase.Id, deductible: 6.3m);
+        await PostExigible(purchase.Id, credit.Id);
+
+        Assert.Equal([(purchase.Item, dueBase, -dueVat), (credit.Item, -dueBase, dueVat)], await VatCash(purchase.Item, credit.Item));
+        Assert.Equal((0m, 0m), (await Balance("4428", supplier), await DueVat(purchase.Id, credit.Id)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
+    }
+
     /// <summary>Evenimentele TvaLaIncasareExigibil scrise in outbox de decontare, contate cum le conteaza Worker-ul.</summary>
     private async Task<int> PostExigible(params long[] documents)
     {
@@ -134,15 +224,52 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         return (id, item);
     }
 
-    private async Task<(long Id, long Item)> Purchase(int supplier, decimal total, decimal vat, bool credit, long? original, bool partial = false)
+    /// <summary>TVA-ul deductibil neexigibil al firmei, din soldurile partenerilor.</summary>
+    private async Task<decimal> PendingDeductible() => decimal.Parse((await Send(new GetPartnerBalances())).Totals.VatNonExigibleDeductibleRon,
+        System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>TVA-ul neexigibil al partidei din lista partidelor deschise ale furnizorului.</summary>
+    private async Task<decimal> PendingOnItem(int supplier, long item) => decimal.Parse(
+        (await Send(new GetOpenItems(supplier, PartnerRole.Supplier))).Single(o => o.OpenItemId == item).VatNonExigibleRon, System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Factura de furnizor cu TVA la incasare; cu deductible, numai acel TVA trece pe 4428, iar restul pe cheltuiala, ca la Achizitii (A5 4.7), iar
+    /// evenimentul il trimite in VatOnCollectionAmountRon.
+    /// </summary>
+    private async Task<(long Id, long Item)> Purchase(int supplier, decimal total, decimal vat, bool credit, long? original, bool partial = false,
+        decimal? deductible = null, IReadOnlyList<AccountingComponent>? components = null)
     {
         var id = Interlocked.Increment(ref sequence);
         var date = credit ? Day.AddDays(2) : Day;
         var invoice = new FacturaFurnizorValidata(id, supplier, $"FF-{id}", date, date, "RON", 1m, total, total, vat, vat, true, credit, original, false,
-            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null)
+        {
+            CompanyId = Database.CompanyId, VatOnCollectionAmountRon = deductible,
+        };
         var item = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(invoice, Ct));
         var posted = invoice with { IsReversal = credit && !partial, ReversedInvoiceId = credit && !partial ? original : null };
-        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SupplierInvoice(posted), Ct))).Posted);
+        var request = PostingAdapters.SupplierInvoice(posted);
+        if (components is not null)
+        {
+            request = request with { Payload = request.Payload with { Components = [.. components.Select(c => c with { PartnerId = supplier })] } };
+        }
+        else if (deductible is { } part)
+        {
+            request = request with
+            {
+                Payload = request.Payload with
+                {
+                    Components = [.. request.Payload.Components.Select(c => c.Component switch
+                    {
+                        "Net" => c with { Amount = c.Amount + vat - part, AmountRon = c.AmountRon + vat - part },
+                        "Vat" => c with { Amount = part, AmountRon = part },
+                        _ => c,
+                    })],
+                },
+            };
+        }
+
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct))).Posted);
         return (id, item);
     }
 
