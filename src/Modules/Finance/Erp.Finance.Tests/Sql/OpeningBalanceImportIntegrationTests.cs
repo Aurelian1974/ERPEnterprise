@@ -80,6 +80,13 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
         var mismatch = await Send(new ImportOpeningBalances(April, "balanta.xlsx", [Row(1, "628", td: "595", cd: "595"), Row(2, "401", tc: "595", cc: "595", partner: supplier)]));
         var refused = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateOpeningBalances(mismatch)));
         Assert.Equal("FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH", refused.Code);
+        Assert.StartsWith("Furnizori · ", refused.Message, StringComparison.Ordinal);
+
+        // R132: diferenta din alta zona decat clientii si furnizorii e numita dupa zona ei (aici TVA-ul neexigibil, fara partida cu TVA la incasare), nu „Casa”.
+        var pending = await Send(new ImportOpeningBalances(April, "balanta.xlsx", [Row(1, "628", td: "19", cd: "19"), Row(2, "4428", tc: "19", cc: "19", partner: supplier)]));
+        var vat = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateOpeningBalances(pending)));
+        Assert.Equal("FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH", vat.Code);
+        Assert.StartsWith("TVA neexigibilă (4428) · ", vat.Message, StringComparison.Ordinal);
         Assert.Equal(0, await Scalar("SELECT COUNT(*) FROM fin.JournalEntry WHERE SourceDocumentType = 'Finance.OpeningBalanceImport'", new { }));
 
         // Pornirea in aprilie: soldurile initiale ale anului si rulajele ianuarie–martie intra in balanta lui aprilie; lunile de dinainte sunt importate.

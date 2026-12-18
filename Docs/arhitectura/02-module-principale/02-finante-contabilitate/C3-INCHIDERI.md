@@ -369,7 +369,7 @@ Coduri de eroare (plaja C3 `51900–51939`, prefix API `FIN_`):
 | 51912 | `FIN_FISCAL_YEAR_LOCKED` | 409 | Redeschiderea unui an blocat fără `Fin.FiscalYear.Unlock` |
 | 51913 | `FIN_LEGAL_RESERVE_INVALID` | 422 | Rezerva legală peste plafonul legal fără motiv |
 | 51914 | `FIN_OPENING_BALANCE_UNBALANCED` | 422 | Balanța importată nu e echilibrată sau sold inițial + rulaje ≠ sold final |
-| 51915 | `FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH` | 422 | Soldurile importate diferă de partidele, casele, băncile sau stocurile preluate |
+| 51915 | `FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH` | 422 | Soldurile importate diferă de partidele, casele, băncile sau stocurile preluate; mesajul numește prima diferență cu zona concordanței (Clienți, Furnizori, Casă, Bănci, TVA neexigibilă (4428) etc.; R132) |
 | 51916 | `FIN_OPENING_BALANCE_HAS_ENTRIES` | 409 | Anularea importului când luna de start are note |
 
 Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`SP-21`, `MIG-01`–`MIG-07`, cu abaterea:

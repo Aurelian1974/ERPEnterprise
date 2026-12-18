@@ -53,9 +53,12 @@ BEGIN
     UPDATE fin.AccountingPeriod SET Status = 3, IsImported = 1, ClosedAt = SYSUTCDATETIME(), ClosedBy = @UserId, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     WHERE FiscalYearId = @YearId AND EndDate < @Start AND Status < 3;
 
+    -- Zona diferentei, cu denumirile ecranului concordantelor (recon.area.1-8; R132).
     DECLARE @Differences TABLE (Area tinyint, KeyId int, KeyName nvarchar(200), Ledger decimal(19,2), Subledger decimal(19,2), Difference decimal(19,2));
     INSERT INTO @Differences EXEC fin.usp_Reconciliation_Get @CompanyId = @CompanyId, @AsOf = @Before, @Explain = 0;
-    DECLARE @Mismatch nvarchar(400) = (SELECT TOP (1) CONCAT(CASE Area WHEN 1 THEN N'Clienți' WHEN 2 THEN N'Furnizori' ELSE N'Casa' END, N' · ', ISNULL(KeyName, N'—'),
+    DECLARE @Mismatch nvarchar(400) = (SELECT TOP (1) CONCAT(CASE Area WHEN 1 THEN N'Clienți' WHEN 2 THEN N'Furnizori' WHEN 3 THEN N'Casă'
+        WHEN 4 THEN N'Stocuri' WHEN 5 THEN N'Mărfuri nefacturate (408)' WHEN 6 THEN N'Bănci' WHEN 7 THEN N'Avansuri spre decontare (542)'
+        WHEN 8 THEN N'TVA neexigibilă (4428)' ELSE CONCAT(N'Zona ', Area) END, N' · ', ISNULL(KeyName, N'—'),
         N': soldul importat ', Ledger, N', evidența preluată ', Subledger, N'.') FROM @Differences ORDER BY Area, KeyName);
     IF @Mismatch IS NOT NULL
         THROW 51915, @Mismatch, 1;
