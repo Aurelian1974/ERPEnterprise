@@ -30,7 +30,11 @@ public sealed class PenaltyInvoiceStore(IDbSession session) : IPenaltyInvoiceSto
 }
 
 /// <summary>Consumatorul PenalitatiCalculate (F3 4.7 pasul 3): ciornele facturilor de penalitati, in contextul de sistem al firmei mesajului.</summary>
-public sealed class CreatePenaltyInvoices(PenaltyInvoices invoices) : IIntegrationEventHandler<PenalitatiCalculate>
+public sealed class CreatePenaltyInvoices(IDbSession session, PenaltyInvoices invoices) : IIntegrationEventHandler<PenalitatiCalculate>
 {
-    public Task HandleAsync(PenalitatiCalculate evt, CancellationToken ct) => invoices.CreateAsync(evt, ct);
+    public Task HandleAsync(PenalitatiCalculate evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return invoices.CreateAsync(evt, ct);
+    }
 }

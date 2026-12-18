@@ -178,10 +178,11 @@ public static class NotificationTypeCodes
 }
 
 /// <summary>Contul blocat dupa incercari gresite (4.7 pasul 4): administratorii instalarii, o data pe eveniment. Adresa IP nu intra in notificare.</summary>
-public sealed class NotifyAccountLocked(INotificationService notifications) : IIntegrationEventHandler<UtilizatorBlocat>
+public sealed class NotifyAccountLocked(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<UtilizatorBlocat>
 {
     public async Task HandleAsync(UtilizatorBlocat evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         await notifications.NotifyRoleAsync(0, CoreNotificationRunner.AdminRole, new NotificationDto(NotificationTypeCodes.AccountLocked, $"Cont blocat: {evt.UserName}",
             "Contul a fost blocat după prea multe încercări greșite de autentificare. Îl puteți debloca din fișa utilizatorului.", CoreNotificationLinks.Users, "User",

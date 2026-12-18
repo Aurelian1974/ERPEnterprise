@@ -8,10 +8,11 @@ namespace Erp.Inventory.Infrastructure.Events;
 /// deja petrecute (fara verificarea politicii, cu marcajul de stoc negativ fortat si alerta). Idempotent prin sursa: bonul (ExternalId) si linia
 /// lui; reluarea sincronizarii nu dubleaza stocul (S2-A9). Luna inchisa ramane in coada evenimentului (eroarea lasa evenimentul nelivrat).
 /// </summary>
-public sealed class PostPosReceipts(IStockLedger ledger, IPeriodLock periods) : IIntegrationEventHandler<BonuriPOSSincronizate>
+public sealed class PostPosReceipts(IDbSession session, IStockLedger ledger, IPeriodLock periods) : IIntegrationEventHandler<BonuriPOSSincronizate>
 {
     public async Task HandleAsync(BonuriPOSSincronizate evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         foreach (var receipt in evt.Receipts)
         {
             if (await periods.IsClosedAsync(evt.CompanyId, receipt.SaleDate, ct).ConfigureAwait(false))

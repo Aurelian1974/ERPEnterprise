@@ -12,6 +12,7 @@ public sealed class PostponeNeedLinesOnItemChanged(IDbSession session) : IIntegr
 {
     public async Task HandleAsync(ArticolModificat evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         await session.Connection.ExecuteAsync(new CommandDefinition("purch.usp_PurchaseNeedLine_PostponeInactive", new { evt.ItemId }, session.Transaction,
             commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);

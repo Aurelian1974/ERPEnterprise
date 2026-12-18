@@ -163,10 +163,8 @@ public sealed class KeeperAndItemSettingsIntegrationTests(InventoryDatabase data
         await NewDepot();
         var (item, _) = await NewItem(Unique("NOU"), true);
         var evt = new ArticolModificat(item, "NOU", "Articol nou", 1, "H87", "S", null, true);
-        await InTransaction(sp => new EnsureItemStockSettings((IItemStockSettingsStore)sp.GetService(typeof(IItemStockSettingsStore))!,
-            (ICurrentContext)sp.GetService(typeof(ICurrentContext))!).HandleAsync(evt, Ct));
-        await InTransaction(sp => new EnsureItemStockSettings((IItemStockSettingsStore)sp.GetService(typeof(IItemStockSettingsStore))!,
-            (ICurrentContext)sp.GetService(typeof(ICurrentContext))!).HandleAsync(evt, Ct));
+        await InTransaction(sp => Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<EnsureItemStockSettings>(sp).HandleAsync(evt, Ct));
+        await InTransaction(sp => Microsoft.Extensions.DependencyInjection.ActivatorUtilities.CreateInstance<EnsureItemStockSettings>(sp).HandleAsync(evt, Ct));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM inv.ItemStockSettings WHERE ItemId = @Item AND CompanyId = @Company",
             new { Item = item, Company = Database.CompanyId }));
     }

@@ -262,12 +262,15 @@ public sealed class SupplierInvoiceUsageProbe(IDbSession session) : ITransaction
 }
 
 /// <summary>Contarea diferențelor acceptate pe factura de furnizor (A5 4.4): cantitatea în plus pe cheltuială, diferența de preț fără Stocuri pe marfă.</summary>
-public sealed class PostInvoiceDifferenceEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<DiferentaFacturaFurnizorAcceptata>
+public sealed class PostInvoiceDifferenceEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<DiferentaFacturaFurnizorAcceptata>
 {
-    public Task HandleAsync(DiferentaFacturaFurnizorAcceptata evt, CancellationToken ct) =>
-        evt.Accounting is null || evt.Accounting.Components.Count == 0
+    public Task HandleAsync(DiferentaFacturaFurnizorAcceptata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null || evt.Accounting.Components.Count == 0
             ? Task.CompletedTask
             : accounting.PostAsync(evt.EventId, nameof(DiferentaFacturaFurnizorAcceptata), evt.CompanyId, evt.Accounting, ct);
+    }
 }
 
 /// <summary>Liniile de imobilizare ale facturilor validate (02.15 M2.4), pentru Mijloace fixe; valoarea capitalizată cu regulile contării (SupplierInvoiceRules).</summary>
@@ -308,10 +311,13 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
 }
 
 /// <summary>Nota „Nu e imobilizare” (ImobilizareReincadrata, M2.4): „6xx = 231.PRL”.</summary>
-public sealed class PostAssetReleaseEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ImobilizareReincadrata>
+public sealed class PostAssetReleaseEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ImobilizareReincadrata>
 {
-    public Task HandleAsync(ImobilizareReincadrata evt, CancellationToken ct) =>
-        evt.Accounting is null || evt.Accounting.Components.Count == 0
+    public Task HandleAsync(ImobilizareReincadrata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null || evt.Accounting.Components.Count == 0
             ? Task.CompletedTask
             : accounting.PostAsync(evt.EventId, nameof(ImobilizareReincadrata), evt.CompanyId, evt.Accounting, ct);
+    }
 }

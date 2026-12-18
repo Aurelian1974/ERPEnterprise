@@ -14,10 +14,15 @@ namespace Erp.Finance.Infrastructure.Events;
 public sealed class RegisterInvoices(InvoiceOpenItems invoices, IDbSession session, ICurrentContext context)
     : IIntegrationEventHandler<FacturaEmisa>, IIntegrationEventHandler<FacturaFurnizorValidata>, IIntegrationEventHandler<PlataFacturiiFurnizorBlocata>
 {
-    public Task HandleAsync(FacturaEmisa evt, CancellationToken ct) => invoices.RegisterAsync(evt, ct);
+    public Task HandleAsync(FacturaEmisa evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return invoices.RegisterAsync(evt, ct);
+    }
 
     public async Task HandleAsync(FacturaFurnizorValidata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         await invoices.RegisterAsync(evt, ct).ConfigureAwait(false);
         if (evt.IsBlockedForPayment)
         {
@@ -26,7 +31,11 @@ public sealed class RegisterInvoices(InvoiceOpenItems invoices, IDbSession sessi
     }
 
     /// <summary>Blocarea sau deblocarea ulterioară (decizia pe diferențe, nota de credit așteptată), pe partida facturii.</summary>
-    public Task HandleAsync(PlataFacturiiFurnizorBlocata evt, CancellationToken ct) => SetBlockAsync(evt.CompanyId, evt.InvoiceId, evt.IsBlocked, ct);
+    public Task HandleAsync(PlataFacturiiFurnizorBlocata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return SetBlockAsync(evt.CompanyId, evt.InvoiceId, evt.IsBlocked, ct);
+    }
 
     private Task SetBlockAsync(int companyId, long invoiceId, bool blocked, CancellationToken ct) =>
         session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_OpenItem_SetPaymentBlockBySource", new

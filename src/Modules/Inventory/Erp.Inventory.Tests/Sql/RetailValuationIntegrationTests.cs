@@ -159,7 +159,7 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
             [new PriceChangedItem(single, null, 0m, 2.29m, null), new PriceChangedItem(own, null, 1m, 5.49m, null), new PriceChangedItem(null, item, 0m, 4.99m, null),
              new PriceChangedItem(single, null, 10m, 2.10m, null)]) { CompanyId = Database.CompanyId };
         Task Handle(PreturiVanzareModificate e) =>
-            InTransaction(sp => new CreateRetailPriceChanges(sp.GetRequiredService<IRetailValuationStore>(), sp.GetRequiredService<ICurrentContext>()).HandleAsync(e, Ct));
+            InTransaction(sp => ActivatorUtilities.CreateInstance<CreateRetailPriceChanges>(sp).HandleAsync(e, Ct));
         await Handle(evt);
         await Handle(evt with { Kind = PriceListKind.Sales });
 

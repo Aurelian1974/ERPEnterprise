@@ -20,6 +20,7 @@ public sealed class NotifyOrderAgent(IDbSession session, INotificationService no
 
     public Task HandleAsync(RezervarePreluata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return NotifyAsync(evt.CompanyId, evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, (number, userId) => new NotificationDto("Sales.ReservationTakenOver",
             $"Rezervarea comenzii {number} a fost preluată",
@@ -29,6 +30,7 @@ public sealed class NotifyOrderAgent(IDbSession session, INotificationService no
 
     public Task HandleAsync(RezervareAlocata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         // Doar cand linia nu mai are nimic in asteptare: „comanda e acum acoperita”; o alocare partiala nu schimba ce are de facut agentul.
         return evt.QtyWaiting > 0 || evt.QtyAllocated <= 0
@@ -41,6 +43,7 @@ public sealed class NotifyOrderAgent(IDbSession session, INotificationService no
 
     public Task HandleAsync(RezervareNeacoperita evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return NotifyAsync(evt.CompanyId, evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, (number, userId) => new NotificationDto("Sales.ReservationUncovered",
             $"Comanda {number}: o rezervare a rămas fără marfă",
@@ -50,6 +53,7 @@ public sealed class NotifyOrderAgent(IDbSession session, INotificationService no
 
     public async Task HandleAsync(RezervariAproapeDeExpirare evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         foreach (var line in evt.Reservations)
         {

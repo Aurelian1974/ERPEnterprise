@@ -9,7 +9,7 @@ namespace Erp.Finance.Infrastructure.Events;
 /// Consumatorul contabil (02.02, C2 4.1): fiecare eveniment cu model de contare devine o nota validata sau un rand in coada „De contat”.
 /// Idempotent pe EventId (core.InboxProcessed si indexul unic din fin.JournalEntry). Alocarile si avansurile acordate nu produc nota (sunt acoperite de plata si de evenimentele efectelor).
 /// </summary>
-public sealed class PostEvents(PostingService posting) :
+public sealed class PostEvents(IDbSession session, PostingService posting) :
     IIntegrationEventHandler<FacturaEmisa>, IIntegrationEventHandler<FacturaFurnizorValidata>, IIntegrationEventHandler<IncasareInregistrata>,
     IIntegrationEventHandler<PlataInregistrata>, IIntegrationEventHandler<TvaLaIncasareExigibil>, IIntegrationEventHandler<DiferentaCursInregistrata>,
     IIntegrationEventHandler<CompensareValidata>, IIntegrationEventHandler<DecontCheltuieliValidat>,
@@ -64,6 +64,7 @@ public sealed class PostEvents(PostingService posting) :
 
     private Task Post(IntegrationEvent evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return Adapters[evt.GetType()](evt) is { } request ? posting.PostAsync(request, ct) : Task.CompletedTask;
     }

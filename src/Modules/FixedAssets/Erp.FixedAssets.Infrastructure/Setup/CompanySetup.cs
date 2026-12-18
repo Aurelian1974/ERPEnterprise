@@ -17,10 +17,11 @@ public sealed class FixedAssetCompanySetup(IDbSession session) : IFixedAssetComp
 /// Firma noua sau reactivata (FirmaModificata, Nucleu): primeste configurarea livrata a Mijloacelor fixe (02.15 M1 5.2). Idempotent; firma inactiva
 /// e ignorata de procedura.
 /// </summary>
-public sealed class InitializeCompanyFixedAssets(IFixedAssetCompanySetup setup) : IIntegrationEventHandler<FirmaModificata>
+public sealed class InitializeCompanyFixedAssets(IDbSession session, IFixedAssetCompanySetup setup) : IIntegrationEventHandler<FirmaModificata>
 {
     public Task HandleAsync(FirmaModificata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return setup.EnsureAsync(evt.CompanyId, 1, ct);
     }

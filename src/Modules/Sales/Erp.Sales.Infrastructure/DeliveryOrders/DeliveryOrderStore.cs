@@ -137,10 +137,11 @@ public sealed class DeliveryOrderLinkSource(IDbSession session) : SalesLinkSourc
 /// Rezervarea specifica a unei alegeri ramasa fara marfa (RezervareNeacoperita, S5): dispozitia deschisa e marcata „de refacut” (NeedsRework), ca depozitul
 /// sa aleaga alt lot sau sa inregistreze diferenta.
 /// </summary>
-public sealed class ReworkDeliveryOrderOnReservation(IDeliveryOrderStore store) : IIntegrationEventHandler<RezervareNeacoperita>
+public sealed class ReworkDeliveryOrderOnReservation(IDbSession session, IDeliveryOrderStore store) : IIntegrationEventHandler<RezervareNeacoperita>
 {
     public Task HandleAsync(RezervareNeacoperita evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return evt.SourceModule == SalesDocumentTypes.Module && evt.SourceDocumentType == SalesDocumentTypes.DeliveryOrder && evt.SourceLineId < 0
             ? store.MarkReworkAsync(evt.CompanyId, [-evt.SourceLineId], ct)

@@ -178,7 +178,7 @@ public sealed class WarehouseIntegrationTests(InventoryDatabase database) : Inve
     [Trait("Criteriu", "02.05-S1-3.3")]
     public async Task Company_settings_start_with_the_defaults_and_the_first_company_event_is_idempotent()
     {
-        await InTransaction(sp => new InitializeCompanyStock(sp.GetRequiredService<IStockCompanySetup>())
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<InitializeCompanyStock>(sp)
             .HandleAsync(new FirmaModificata("14399840", "Exemplu Producție SRL", true, false) { CompanyId = Database.OtherCompanyId }, Ct),
             Database.OtherCompanyId);
         await InTransaction(sp => sp.GetRequiredService<IStockCompanySetup>().EnsureAsync(Database.OtherCompanyId, Ct), Database.OtherCompanyId);

@@ -161,7 +161,7 @@ public sealed class SalesConfigurationIntegrationTests(SalesDatabase database) :
         var company = await NewCompany();
         await Query<int>("UPDATE core.Company SET IsActive = 0 WHERE Id = @company; SELECT @@ROWCOUNT;", new { company });
 
-        await InTransaction(services => new Erp.Sales.Infrastructure.Events.InitializeCompanySales(services.GetRequiredService<ISalesSettingsStore>())
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Sales.Infrastructure.Events.InitializeCompanySales>(services)
             .HandleAsync(new FirmaModificata("1", "Firmă inactivă", true, false) { CompanyId = company }, Ct), company);
 
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.SalesSettings WHERE CompanyId = @company", new { company }));

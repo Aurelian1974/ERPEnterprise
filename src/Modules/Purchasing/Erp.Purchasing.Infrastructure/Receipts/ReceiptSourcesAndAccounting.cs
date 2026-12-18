@@ -150,15 +150,21 @@ public sealed class ReceivedNotInvoiced(IGoodsReceiptStore store) : IReceivedNot
 /// Contarea NIR-ului validat (A4 4.7; C2 4.1): blocul Accounting al evenimentului ajunge la C2 prin IEventAccountingPort (modelul tipului de eveniment, idempotent pe EventId,
 /// coada „De contat” la esec). Fără bloc nu se conteaza nimic.
 /// </summary>
-public sealed class PostReceiptEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReceptieNIRValidata>
+public sealed class PostReceiptEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReceptieNIRValidata>
 {
-    public Task HandleAsync(ReceptieNIRValidata evt, CancellationToken ct) =>
-        evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReceptieNIRValidata), evt.CompanyId, evt.Accounting, ct);
+    public Task HandleAsync(ReceptieNIRValidata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReceptieNIRValidata), evt.CompanyId, evt.Accounting, ct);
+    }
 }
 
 /// <summary>Contarea NIR-ului de stornare (A4 4.10): blocul Accounting cu semn opus ajunge la C2 cu modelul tipului de eveniment ReceptieNIRStornata.</summary>
-public sealed class PostReceiptReversalEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReceptieNIRStornata>
+public sealed class PostReceiptReversalEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReceptieNIRStornata>
 {
-    public Task HandleAsync(ReceptieNIRStornata evt, CancellationToken ct) =>
-        evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReceptieNIRStornata), evt.CompanyId, evt.Accounting, ct);
+    public Task HandleAsync(ReceptieNIRStornata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReceptieNIRStornata), evt.CompanyId, evt.Accounting, ct);
+    }
 }

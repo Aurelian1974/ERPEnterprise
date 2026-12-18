@@ -191,11 +191,12 @@ public sealed class SalesBacklogForecast(IDbSession session) : ISalesBacklogFore
 /// proforme emise a lui leaga suma (in moneda proformei; din lei la cursul proformei cand monedele difera). Incasarea care acopera avansul ridica
 /// AdvanceHold-ul comenzii. In contextul de sistem al firmei mesajului; linia deja legata se ignora in procedura (redistribuirea mesajului).
 /// </summary>
-public sealed class LinkProformaOnReceipt(ISalesProformaStore store, ProformaService proformas, ICurrentContext context, ILogger<LinkProformaOnReceipt> log)
+public sealed class LinkProformaOnReceipt(IDbSession session, ISalesProformaStore store, ProformaService proformas, ICurrentContext context, ILogger<LinkProformaOnReceipt> log)
     : IIntegrationEventHandler<IncasareInregistrata>
 {
     public async Task HandleAsync(IncasareInregistrata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.PartnerId is not { } partnerId)
         {

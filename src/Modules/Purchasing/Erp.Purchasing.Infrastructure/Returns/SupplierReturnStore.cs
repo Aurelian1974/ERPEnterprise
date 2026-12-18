@@ -144,8 +144,11 @@ public sealed class SupplierReturnUsageProbe(IDbSession session) : ITransactionU
 }
 
 /// <summary>Contarea returului (A4 4.7): TVA-ul nefacturat (și, fără Stocuri, marfa) prin modelul ReturFurnizorValidat din C2; ieșirea din stoc o contează mișcarea.</summary>
-public sealed class PostReturnEvents(Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReturFurnizorValidat>
+public sealed class PostReturnEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReturFurnizorValidat>
 {
-    public Task HandleAsync(ReturFurnizorValidat evt, CancellationToken ct) =>
-        evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReturFurnizorValidat), evt.CompanyId, evt.Accounting, ct);
+    public Task HandleAsync(ReturFurnizorValidat evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReturFurnizorValidat), evt.CompanyId, evt.Accounting, ct);
+    }
 }

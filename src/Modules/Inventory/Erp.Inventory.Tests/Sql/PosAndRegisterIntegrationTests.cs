@@ -20,7 +20,7 @@ public sealed class PosAndRegisterIntegrationTests(InventoryDatabase database) :
             null, WarehousePurpose.Regular, null))).Id;
 
     private Task Sync(BonuriPOSSincronizate evt) =>
-        InTransaction(sp => new PostPosReceipts(sp.GetRequiredService<IStockLedger>(), sp.GetRequiredService<IPeriodLock>()).HandleAsync(evt, Ct));
+        InTransaction(sp => ActivatorUtilities.CreateInstance<PostPosReceipts>(sp).HandleAsync(evt, Ct));
 
     [Fact]
     [Trait("Criteriu", "02.05-S2-A9")]

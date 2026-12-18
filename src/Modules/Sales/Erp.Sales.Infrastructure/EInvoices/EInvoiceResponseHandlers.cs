@@ -11,10 +11,11 @@ namespace Erp.Sales.Infrastructure.EInvoices;
 // (EInvoiceResponses). Doar documentele Vanzarilor; idempotente (acelasi raspuns de doua ori nu schimba nimic, sales.usp_EInvoice_SaveResponse).
 
 /// <summary>EFacturaTrimisa: incercarea trece in „Trimisa” cu indexul de incarcare.</summary>
-public sealed class SaveEInvoiceUploaded(EInvoiceResponses responses) : IIntegrationEventHandler<EFacturaTrimisa>
+public sealed class SaveEInvoiceUploaded(IDbSession session, EInvoiceResponses responses) : IIntegrationEventHandler<EFacturaTrimisa>
 {
     public Task HandleAsync(EFacturaTrimisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return evt.SourceModule != SalesModule.Code ? Task.CompletedTask
             : responses.ApplyAsync(evt.SourceDocumentId, evt.SourceAttempt, SalesEInvoiceStatus.Sent, evt.UploadIndex, null, null, null, ct);
@@ -22,10 +23,11 @@ public sealed class SaveEInvoiceUploaded(EInvoiceResponses responses) : IIntegra
 }
 
 /// <summary>EFacturaValidata: „Validata”, cu id-ul de descarcare si semnatura MF din ZIP-ul raspunsului atasata facturii.</summary>
-public sealed class SaveEInvoiceValidated(EInvoiceResponses responses, IAttachmentStore attachments) : IIntegrationEventHandler<EFacturaValidata>
+public sealed class SaveEInvoiceValidated(IDbSession session, EInvoiceResponses responses, IAttachmentStore attachments) : IIntegrationEventHandler<EFacturaValidata>
 {
     public async Task HandleAsync(EFacturaValidata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.SourceModule != SalesModule.Code)
         {
@@ -39,10 +41,11 @@ public sealed class SaveEInvoiceValidated(EInvoiceResponses responses, IAttachme
 }
 
 /// <summary>EFacturaRespinsa: „Respinsa” cu mesajele ANAF (corectia si retrimiterea raman ale utilizatorului, V5 3.7).</summary>
-public sealed class SaveEInvoiceRejected(EInvoiceResponses responses) : IIntegrationEventHandler<EFacturaRespinsa>
+public sealed class SaveEInvoiceRejected(IDbSession session, EInvoiceResponses responses) : IIntegrationEventHandler<EFacturaRespinsa>
 {
     public Task HandleAsync(EFacturaRespinsa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return evt.SourceModule != SalesModule.Code ? Task.CompletedTask
             : responses.ApplyAsync(evt.SourceDocumentId, evt.SourceAttempt, SalesEInvoiceStatus.Rejected, evt.UploadIndex, null,
@@ -51,10 +54,11 @@ public sealed class SaveEInvoiceRejected(EInvoiceResponses responses) : IIntegra
 }
 
 /// <summary>EFacturaEroareTransmitere: „Eroare de transmitere” (starea 5); Integrarile reiau singure incarcarea pana la abandon.</summary>
-public sealed class SaveEInvoiceTransmissionError(EInvoiceResponses responses) : IIntegrationEventHandler<EFacturaEroareTransmitere>
+public sealed class SaveEInvoiceTransmissionError(IDbSession session, EInvoiceResponses responses) : IIntegrationEventHandler<EFacturaEroareTransmitere>
 {
     public Task HandleAsync(EFacturaEroareTransmitere evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.SourceModule != SalesModule.Code)
         {

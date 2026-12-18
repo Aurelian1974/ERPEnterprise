@@ -148,7 +148,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         """, new { Id = invoiceId });
 
     private Task Handle(Func<SalesFactEvents, Task> work) =>
-        InTransaction(services => work(new SalesFactEvents(services.GetRequiredService<ISalesAnalysisStore>())));
+        InTransaction(services => work(ActivatorUtilities.CreateInstance<SalesFactEvents>(services)));
 
     private Task Collect(long allocationId, SalesInvoiceDetail invoice, decimal amountRon, DateOnly on, long? creditNoteId = null) =>
         Handle(h => h.HandleAsync(new AlocareInregistrata(allocationId, invoice.Header.PartnerId, PartnerRole.Customer,

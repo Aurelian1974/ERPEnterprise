@@ -125,7 +125,7 @@ public sealed partial class TodaySourceTests
         Assert.True(offenders.Count == 0, "NET-29: in SQL fusul Romaniei e „GTB Standard Time”: " + string.Join(", ", offenders));
     }
 
-    private static string RepositoryRoot()
+    internal static string RepositoryRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {

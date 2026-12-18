@@ -73,10 +73,11 @@ public sealed class SupplierPerformanceStore(IDbSession session) : ISupplierPerf
 }
 
 /// <summary>Inchiderea lunii in Finante (PerioadaContabilaInchisa): instantaneele de performanta ale lunii se ingheata (A7 4.1 pasul 2).</summary>
-public sealed class FreezeSupplierPerformance(ISupplierPerformanceStore store) : IIntegrationEventHandler<PerioadaContabilaInchisa>
+public sealed class FreezeSupplierPerformance(IDbSession session, ISupplierPerformanceStore store) : IIntegrationEventHandler<PerioadaContabilaInchisa>
 {
     public async Task HandleAsync(PerioadaContabilaInchisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         for (var month = new DateOnly(evt.StartDate.Year, evt.StartDate.Month, 1); month <= evt.EndDate; month = month.AddMonths(1))
         {

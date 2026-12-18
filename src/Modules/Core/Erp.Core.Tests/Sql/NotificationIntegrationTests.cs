@@ -295,7 +295,7 @@ public sealed class NotificationIntegrationTests(NotificationDatabase database) 
         {
             await InTransaction(database.Admin, async sp =>
             {
-                await new Erp.Core.Infrastructure.Notifications.NotifyAccountLocked(sp.GetRequiredService<INotificationService>()).HandleAsync(evt, Ct);
+                await ActivatorUtilities.CreateInstance<Erp.Core.Infrastructure.Notifications.NotifyAccountLocked>(sp).HandleAsync(evt, Ct);
                 return 0;
             });
         }

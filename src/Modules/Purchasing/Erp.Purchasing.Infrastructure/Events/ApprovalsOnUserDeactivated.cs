@@ -17,6 +17,7 @@ public sealed class ApprovalsOnUserDeactivated(IDbSession session, INotification
 
     public async Task HandleAsync(UtilizatorDezactivat evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         using var sets = await session.Connection.QueryMultipleAsync(new CommandDefinition("purch.usp_PurchaseApproval_UserDeactivated", new { evt.UserId }, session.Transaction,
             commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);

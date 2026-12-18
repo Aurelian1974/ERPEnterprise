@@ -9,10 +9,11 @@ namespace Erp.Purchasing.Infrastructure.Events;
 /// preturi active (cele care au inceput se inchid ieri, cele viitoare revin la ciorna). ArticolModificat nu cere un consumator: o varianta inactiva se vede
 /// din legatura cu Nucleul (VariantIsActive) si nu mai intra in potrivire. Idempotent (02.01, 4.5).
 /// </summary>
-public sealed class DeactivateCatalogForPartner(ISupplierCatalogStore catalog, ISupplierPriceStore prices) : IIntegrationEventHandler<PartenerModificat>
+public sealed class DeactivateCatalogForPartner(IDbSession session, ISupplierCatalogStore catalog, ISupplierPriceStore prices) : IIntegrationEventHandler<PartenerModificat>
 {
     public async Task HandleAsync(PartenerModificat evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         await catalog.DeactivateForPartnerAsync(evt.PartnerId, 1, ct).ConfigureAwait(false);
         await prices.DeactivateForPartnerAsync(evt.PartnerId, 1, ct).ConfigureAwait(false);
     }

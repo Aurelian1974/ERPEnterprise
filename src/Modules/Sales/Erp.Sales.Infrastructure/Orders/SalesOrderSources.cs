@@ -183,10 +183,11 @@ public sealed class ReserveHorizonJob(IServiceScopeFactory scopes, TimeProvider 
 /// Consumatorul FacturaAchitata (V3 5.2): la incasarea unei facturi de client se reverifica creditul comenzilor lui oprite; cele care trec isi pierd
 /// CreditHold (ComandaVanzareModificata). In contextul de sistem al firmei mesajului.
 /// </summary>
-public sealed class RecheckCreditOnPayment(CreditHoldRechecker rechecker) : IIntegrationEventHandler<FacturaAchitata>
+public sealed class RecheckCreditOnPayment(IDbSession session, CreditHoldRechecker rechecker) : IIntegrationEventHandler<FacturaAchitata>
 {
     public async Task HandleAsync(FacturaAchitata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.Role != PartnerRole.Customer || evt.IsReopened)
         {
@@ -202,23 +203,26 @@ public sealed class RecheckCreditOnPayment(CreditHoldRechecker rechecker) : IInt
 /// (RezervareNeacoperita), alocata dupa o intrare (RezervareAlocata) sau modificata cu cantitate in asteptare (RezervareModificata) recalculeaza data de
 /// risc a livrarilor comenzii. Data promisa nu se schimba: comanda apare „in risc”, iar agentul decide daca trimite o confirmare revizuita.
 /// </summary>
-public sealed class RecalculateRiskOnReservation(OrderRisk risk, TimeProvider time)
+public sealed class RecalculateRiskOnReservation(IDbSession session, OrderRisk risk, TimeProvider time)
     : IIntegrationEventHandler<RezervareNeacoperita>, IIntegrationEventHandler<RezervareAlocata>, IIntegrationEventHandler<RezervareModificata>
 {
     public Task HandleAsync(RezervareNeacoperita evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return RecalculateAsync(evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, ct);
     }
 
     public Task HandleAsync(RezervareAlocata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return RecalculateAsync(evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, ct);
     }
 
     public Task HandleAsync(RezervareModificata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return evt.QtyWaiting > 0 ? RecalculateAsync(evt.SourceModule, evt.SourceDocumentType, evt.SourceDocumentId, ct) : Task.CompletedTask;
     }

@@ -13,6 +13,7 @@ public sealed class RecordRejectedLot(IDbSession session) : IIntegrationEventHan
 {
     public async Task HandleAsync(LotStareSchimbata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.SupplierPartnerId is not { } supplier || evt.FromStatus != LotStatus.Quarantine || evt.ToStatus != LotStatus.Blocked)
         {
@@ -31,6 +32,7 @@ public sealed class RecordSupplierRecall(IDbSession session) : IIntegrationEvent
 {
     public async Task HandleAsync(RetragereValidata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.SupplierPartnerId is not { } supplier || evt.SourceKind != RetragereValidata.SourceSupplier)
         {

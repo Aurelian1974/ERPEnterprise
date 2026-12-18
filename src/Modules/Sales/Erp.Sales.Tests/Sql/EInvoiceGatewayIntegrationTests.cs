@@ -127,10 +127,10 @@ public sealed class EInvoiceGatewayIntegrationTests(SalesDatabase database) : Sa
         var responses = sp.GetRequiredService<EInvoiceResponses>();
         return evt switch
         {
-            EFacturaTrimisa e => new SaveEInvoiceUploaded(responses).HandleAsync(e, Ct),
-            EFacturaValidata e => new SaveEInvoiceValidated(responses, sp.GetRequiredService<IAttachmentStore>()).HandleAsync(e, Ct),
-            EFacturaRespinsa e => new SaveEInvoiceRejected(responses).HandleAsync(e, Ct),
-            EFacturaEroareTransmitere e => new SaveEInvoiceTransmissionError(responses).HandleAsync(e, Ct),
+            EFacturaTrimisa e => ActivatorUtilities.CreateInstance<SaveEInvoiceUploaded>(sp).HandleAsync(e, Ct),
+            EFacturaValidata e => ActivatorUtilities.CreateInstance<SaveEInvoiceValidated>(sp).HandleAsync(e, Ct),
+            EFacturaRespinsa e => ActivatorUtilities.CreateInstance<SaveEInvoiceRejected>(sp).HandleAsync(e, Ct),
+            EFacturaEroareTransmitere e => ActivatorUtilities.CreateInstance<SaveEInvoiceTransmissionError>(sp).HandleAsync(e, Ct),
             _ => throw new NotSupportedException(),
         };
     });

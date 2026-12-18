@@ -154,8 +154,7 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
         var company = await NewCompany();
         await Query<int>("UPDATE core.Company SET IsActive = 0 WHERE Id = @company; SELECT @@ROWCOUNT;", new { company });
 
-        await InTransaction(services => new Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing(
-            services.GetRequiredService<IPurchaseSettingsStore>()).HandleAsync(new FirmaModificata("1", "Firmă inactivă", true, false) { CompanyId = company }, Ct),
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.InitializeCompanyPurchasing>(services).HandleAsync(new FirmaModificata("1", "Firmă inactivă", true, false) { CompanyId = company }, Ct),
             company);
 
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseSettings WHERE CompanyId = @company", new { company }));

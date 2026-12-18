@@ -121,7 +121,7 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
                 EXEC fa.usp_FixedAssetCompany_Ensure @CompanyId = @CompanyId, @UserId = 1;
             END;
             """);
-        await InTransaction(services => new InitializeCompanyFixedAssets(services.GetRequiredService<IFixedAssetCompanySetup>())
+        await InTransaction(services => ActivatorUtilities.CreateInstance<InitializeCompanyFixedAssets>(services)
             .HandleAsync(new FirmaModificata("18547290", "Exemplu Distribuție SRL", true, false) { CompanyId = Database.CompanyId }, Ct));
         Assert.Equal(before, await Counts(Database.CompanyId));
         Assert.Equal("IT și birotică", await Query<string>("SELECT Name FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = 'IT'",

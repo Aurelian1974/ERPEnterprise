@@ -38,15 +38,27 @@ public sealed class TaxObligationStore(IDbSession session) : ITaxObligationStore
 }
 
 /// <summary>Obligatia creata la depunere (C4 5.1): propunerea de OP in F2 si notificarea Contabilului sef (C4.2b).</summary>
-public sealed class ProposeTaxPayment(TaxObligationService service) : IIntegrationEventHandler<ObligatieFiscalaCreata>
+public sealed class ProposeTaxPayment(IDbSession session, TaxObligationService service) : IIntegrationEventHandler<ObligatieFiscalaCreata>
 {
-    public Task HandleAsync(ObligatieFiscalaCreata evt, CancellationToken ct) => service.ProposePaymentAsync(evt, ct);
+    public Task HandleAsync(ObligatieFiscalaCreata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return service.ProposePaymentAsync(evt, ct);
+    }
 }
 
 /// <summary>Plata cu referinta „TAX:{obligatie}” stinge obligatia; stornarea platii o redeschide (C4 3.7, C4.2b).</summary>
-public sealed class SettleTaxObligations(TaxObligationService service) : IIntegrationEventHandler<PlataInregistrata>, IIntegrationEventHandler<DocumentTrezorerieStornat>
+public sealed class SettleTaxObligations(IDbSession session, TaxObligationService service) : IIntegrationEventHandler<PlataInregistrata>, IIntegrationEventHandler<DocumentTrezorerieStornat>
 {
-    public Task HandleAsync(PlataInregistrata evt, CancellationToken ct) => service.PayAsync(evt, ct);
+    public Task HandleAsync(PlataInregistrata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return service.PayAsync(evt, ct);
+    }
 
-    public Task HandleAsync(DocumentTrezorerieStornat evt, CancellationToken ct) => service.UnpayAsync(evt, ct);
+    public Task HandleAsync(DocumentTrezorerieStornat evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return service.UnpayAsync(evt, ct);
+    }
 }

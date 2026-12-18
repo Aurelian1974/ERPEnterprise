@@ -10,10 +10,11 @@ namespace Erp.Inventory.Infrastructure.Events;
 /// diferenta se calculeaza la validare). Se iau numai preturile de baza (prag de cel mult o unitate); pretul pe model se aplica variantelor lui fara pret
 /// propriu in acelasi lot. Idempotent prin inbox (02.01, 4.5): un lot reluat nu dubleaza documentele.
 /// </summary>
-public sealed class CreateRetailPriceChanges(IRetailValuationStore store, ICurrentContext context) : IIntegrationEventHandler<PreturiVanzareModificate>
+public sealed class CreateRetailPriceChanges(IDbSession session, IRetailValuationStore store, ICurrentContext context) : IIntegrationEventHandler<PreturiVanzareModificate>
 {
     public async Task HandleAsync(PreturiVanzareModificate evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.Kind != PriceListKind.Retail)
         {

@@ -111,9 +111,13 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
 }
 
 /// <summary>Raspunsul ANAF la declaratia e-Transport (ETransportRaspuns, Integrari 02.14): UIT-ul si valabilitatea sau erorile, idempotent pe cerere.</summary>
-public sealed class SaveETransportResponse(IETransportStore store) : IIntegrationEventHandler<ETransportRaspuns>
+public sealed class SaveETransportResponse(IDbSession session, IETransportStore store) : IIntegrationEventHandler<ETransportRaspuns>
 {
-    public Task HandleAsync(ETransportRaspuns evt, CancellationToken ct) => store.SaveResponseAsync(evt, ct);
+    public Task HandleAsync(ETransportRaspuns evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return store.SaveResponseAsync(evt, ct);
+    }
 }
 
 /// <summary>Vehiculele si planurile de livrare prin sales.usp_Vehicle_* si sales.usp_DeliveryPlan_* (V4 3.4).</summary>

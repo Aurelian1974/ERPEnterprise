@@ -11,8 +11,11 @@ namespace Erp.Finance.Infrastructure.Events;
 /// </summary>
 public sealed class CloseCashierAssignments(IDbSession session, TimeProvider time) : IIntegrationEventHandler<UtilizatorDezactivat>
 {
-    public Task HandleAsync(UtilizatorDezactivat evt, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_TreasuryAccountUser_CloseForUser",
+    public Task HandleAsync(UtilizatorDezactivat evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_TreasuryAccountUser_CloseForUser",
             new { evt.UserId, Day = BusinessDay.Today(time).ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
             cancellationToken: ct));
+    }
 }

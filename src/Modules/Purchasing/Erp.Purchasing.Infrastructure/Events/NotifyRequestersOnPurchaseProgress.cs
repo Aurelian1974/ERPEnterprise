@@ -13,6 +13,7 @@ public sealed class NotifyRequestersOnOrderIssued(IDbSession session, INotificat
 {
     public async Task HandleAsync(ComandaFurnizorEmisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         await RequesterNotifier.NotifyAsync(session, notifications, evt.CompanyId, PurchaseDocumentTypes.PurchaseOrder, evt.OrderId, r => new NotificationDto(
             "Purch.RequestOrdered", $"Referatul {r.Number} a fost comandat", $"S-a emis comanda {evt.Number} către furnizor pentru articole din referatul dumneavoastră.",
@@ -28,6 +29,7 @@ public sealed class NotifyRequestersOnReceipt(IDbSession session, INotificationS
 {
     public async Task HandleAsync(ReceptieNIRValidata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         await RequesterNotifier.NotifyAsync(session, notifications, evt.CompanyId, PurchaseDocumentTypes.GoodsReceipt, evt.ReceiptId, r => new NotificationDto(
             "Purch.RequestReceived", $"Articole din referatul {r.Number} au fost recepționate", $"NIR-ul {evt.Number} a fost validat; marfa se află în gestiune.",

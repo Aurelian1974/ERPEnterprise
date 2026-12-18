@@ -146,6 +146,7 @@ public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecr
 {
     public async Task HandleAsync(EmailCerut evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_EmailMessage_Get", new { Id = evt.EmailMessageId },
             session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);

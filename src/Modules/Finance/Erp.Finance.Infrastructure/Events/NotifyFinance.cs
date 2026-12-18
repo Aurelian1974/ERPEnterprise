@@ -17,10 +17,11 @@ internal static class FinanceNotificationRoles
 }
 
 /// <summary>Un document nu a putut fi contat si a intrat in coada „De contat” (C2 4.4): Contabilul sef, o data pe eveniment (02.01, 4.7).</summary>
-public sealed class NotifyPostingFailed(INotificationService notifications) : IIntegrationEventHandler<ContareEsuata>
+public sealed class NotifyPostingFailed(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<ContareEsuata>
 {
     public async Task HandleAsync(ContareEsuata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         var document = string.IsNullOrWhiteSpace(evt.SourceDocumentNumber) ? evt.SourceDocumentType ?? evt.EventType : $"{evt.SourceDocumentType} {evt.SourceDocumentNumber}";
         await notifications.NotifyRoleAsync(evt.CompanyId, FinanceNotificationRoles.ChiefAccountant, new NotificationDto("Fin.PostingFailed",
@@ -33,12 +34,13 @@ public sealed class NotifyPostingFailed(INotificationService notifications) : II
 /// Soldul prognozat a trecut sub pragul unei reguli de alerta (F5 3.7): rolul ales in regula; fara rol ales sau cu un rol fara niciun utilizator
 /// activ, Administratorul (02.01, 4.7), ca alerta sa nu se piarda.
 /// </summary>
-public sealed class NotifyCashFlowAlert(INotificationService notifications) : IIntegrationEventHandler<AlertaCashFlow>
+public sealed class NotifyCashFlowAlert(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<AlertaCashFlow>
 {
     private static readonly CultureInfo Romanian = CultureInfo.GetCultureInfo("ro-RO");
 
     public async Task HandleAsync(AlertaCashFlow evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         var body = string.Create(Romanian, $"Soldul prognozat scade la {evt.ForecastBalanceRon:N2} lei pe {evt.Date:dd.MM.yyyy}, sub pragul de {evt.MinBalanceRon:N2} lei.");
         if (evt.CauseCategoryCode is { Length: > 0 } cause)
@@ -59,10 +61,11 @@ public sealed class NotifyCashFlowAlert(INotificationService notifications) : II
 }
 
 /// <summary>Ziua de casa ramasa deschisa la inchiderea automata (F1 4.2): casierii si contabilii firmei, o data pe casa si zi (02.01, 4.7).</summary>
-public sealed class NotifyCashDayLeftOpen(INotificationService notifications) : IIntegrationEventHandler<ZiDeCasaLasataDeschisa>
+public sealed class NotifyCashDayLeftOpen(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<ZiDeCasaLasataDeschisa>
 {
     public async Task HandleAsync(ZiDeCasaLasataDeschisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         var why = evt.Reason switch
         {
@@ -82,10 +85,11 @@ public sealed class NotifyCashDayLeftOpen(INotificationService notifications) : 
 /// Fisierul unei declaratii a fost generat (DeclaratieGenerata, C4 5.1): Contabilul sef (Administratorul, fara Contabil sef activ) e anuntat ca
 /// declaratia e gata de semnat si depus, cu termenul; o data pe declaratie generata.
 /// </summary>
-public sealed class NotifyTaxReturnGenerated(INotificationService notifications) : IIntegrationEventHandler<DeclaratieGenerata>
+public sealed class NotifyTaxReturnGenerated(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<DeclaratieGenerata>
 {
     public Task HandleAsync(DeclaratieGenerata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         var kind = evt.Kind == 2 ? "rectificativă " : string.Empty;
         var body = string.Create(CultureInfo.InvariantCulture, $"{evt.FormCode} {kind}pentru {evt.PeriodFrom:dd.MM.yyyy}–{evt.PeriodTo:dd.MM.yyyy} e generată; semnați-o și depuneți-o")
@@ -97,10 +101,11 @@ public sealed class NotifyTaxReturnGenerated(INotificationService notifications)
 }
 
 /// <summary>Luna unei declaratii depuse s-a redeschis (DeclaratieDeVerificat, C4 4.5, 5.1): Contabilul sef verifica, dupa reinchidere, daca e nevoie de rectificativa.</summary>
-public sealed class NotifyTaxReturnReview(INotificationService notifications) : IIntegrationEventHandler<DeclaratieDeVerificat>
+public sealed class NotifyTaxReturnReview(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<DeclaratieDeVerificat>
 {
     public Task HandleAsync(DeclaratieDeVerificat evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         var body = string.Create(CultureInfo.InvariantCulture, $"{evt.FormCode} pentru {evt.PeriodFrom:dd.MM.yyyy}–{evt.PeriodTo:dd.MM.yyyy}: {evt.Reason} ")
             + "După reînchidere, declarația se recalculează; dacă cifrele s-au schimbat, creați rectificativa.";
@@ -115,10 +120,11 @@ public sealed class NotifyTaxReturnReview(INotificationService notifications) : 
 /// blocare a anului, cu numarul recipisei; blocarea ramane actiunea lui (drept separat, C3), nu se face automat. Raportarea semestriala nu
 /// propune nimic. O data pe eveniment.
 /// </summary>
-public sealed class ProposeYearLockOnStatementsSubmitted(INotificationService notifications) : IIntegrationEventHandler<Erp.Finance.Contracts.Reporting.SituatiiFinanciareDepuse>
+public sealed class ProposeYearLockOnStatementsSubmitted(IDbSession session, INotificationService notifications) : IIntegrationEventHandler<Erp.Finance.Contracts.Reporting.SituatiiFinanciareDepuse>
 {
     public Task HandleAsync(Erp.Finance.Contracts.Reporting.SituatiiFinanciareDepuse evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.Kind != 1)
         {

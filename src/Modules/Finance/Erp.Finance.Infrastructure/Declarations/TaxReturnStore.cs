@@ -272,20 +272,22 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 }
 
 /// <summary>Redeschiderea unei luni (C4 4.1, C4-A11): declaratiile depuse ale perioadei devin „De verificat”.</summary>
-public sealed class MarkTaxReturnsOnReopen(TaxReturnService service) : IIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa>
+public sealed class MarkTaxReturnsOnReopen(IDbSession session, TaxReturnService service) : IIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa>
 {
     public Task HandleAsync(Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return service.RecheckAsync(evt.CompanyId, evt.StartDate, evt.EndDate, reopened: true, ct);
     }
 }
 
 /// <summary>Reinchiderea lunii (C4-A11): declaratiile „De verificat” cu datele neschimbate isi pierd marcajul.</summary>
-public sealed class RecheckTaxReturnsOnClose(TaxReturnService service) : IIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa>
+public sealed class RecheckTaxReturnsOnClose(IDbSession session, TaxReturnService service) : IIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa>
 {
     public Task HandleAsync(Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return service.RecheckAsync(evt.CompanyId, evt.StartDate, evt.EndDate, reopened: false, ct);
     }

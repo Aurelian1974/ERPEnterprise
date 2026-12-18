@@ -142,8 +142,8 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         var evt = new Erp.Integrations.Contracts.FacturaDescarcataSPV(anafId, anafId - 1000, fiscal, attachment, DateTime.UtcNow) { CompanyId = Database.CompanyId };
 
         // Predarea si o redelivrare a evenimentului: un singur element, cu indexul SPV = id-ul mesajului, potrivit ca la incarcarea manuala.
-        await InTransaction(sp => new ImportSpvInvoice(sp.GetRequiredService<Erp.Purchasing.Application.Invoices.InboxImporter>(), sp.GetRequiredService<IAttachmentStore>()).HandleAsync(evt, Ct));
-        await InTransaction(sp => new ImportSpvInvoice(sp.GetRequiredService<Erp.Purchasing.Application.Invoices.InboxImporter>(), sp.GetRequiredService<IAttachmentStore>()).HandleAsync(evt, Ct));
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<ImportSpvInvoice>(sp).HandleAsync(evt, Ct));
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<ImportSpvInvoice>(sp).HandleAsync(evt, Ct));
         var items = (await Send(new ListInboxItems())).Where(i => i.SpvIndexNo == anafId.ToString(CultureInfo.InvariantCulture)).ToList();
         var item = Assert.Single(items);
         Assert.Equal((InboxStatus.PartiallyMatched, supplier), (item.Status, item.PartnerId!.Value));

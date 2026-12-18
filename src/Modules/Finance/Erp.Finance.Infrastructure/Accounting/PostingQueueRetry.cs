@@ -55,10 +55,11 @@ public sealed class PostingQueueRetry(IServiceScopeFactory scopes, TimeProvider 
 }
 
 /// <summary>Redeschiderea unei luni (C3, C2 4.4 pasul 4): evenimentele asteptand pentru luna inchisa se reincearca.</summary>
-public sealed class RetryQueueOnReopen(IPostingStore store, PostingService posting) : IIntegrationEventHandler<PerioadaContabilaRedeschisa>
+public sealed class RetryQueueOnReopen(IDbSession session, IPostingStore store, PostingService posting) : IIntegrationEventHandler<PerioadaContabilaRedeschisa>
 {
     public async Task HandleAsync(PerioadaContabilaRedeschisa evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         foreach (var row in await store.DueAsync(new QueueFilter(evt.CompanyId, Reason: PostingFailureReason.ClosedPeriod, From: evt.StartDate, To: evt.EndDate), ct)
                      .ConfigureAwait(false))

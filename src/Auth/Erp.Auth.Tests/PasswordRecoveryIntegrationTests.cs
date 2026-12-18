@@ -299,8 +299,12 @@ public sealed class PasswordRecoveryIntegrationTests(AuthDatabase database) : IC
         var ids = (await connection.QueryAsync<int>("SELECT Id FROM core.EmailMessage WHERE ToAddress = @address AND Status = 1 ORDER BY Id", new { address })).ToList();
         foreach (var id in ids)
         {
+            // Ca dispecerul (NET-22): consumatorul lucreaza in tranzactia scope-ului.
             await using var scope = host.Services.CreateAsyncScope();
+            var unit = scope.ServiceProvider.GetRequiredService<Erp.Core.Application.Abstractions.IUnitOfWork>();
+            await unit.BeginAsync(Ct);
             await ActivatorUtilities.CreateInstance<SendEmail>(scope.ServiceProvider, new OutboxConnection(database.ConnectionString)).HandleAsync(new EmailCerut(id), Ct);
+            await unit.CommitAsync(Ct);
         }
 
         return [.. transport.Sent];

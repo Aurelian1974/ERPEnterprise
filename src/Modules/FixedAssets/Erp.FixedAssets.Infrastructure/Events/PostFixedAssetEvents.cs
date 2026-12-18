@@ -9,7 +9,7 @@ namespace Erp.FixedAssets.Infrastructure.Events;
 /// eveniment, idempotent pe EventId, coada „De contat” la esec). Evenimentele fara bloc (preluarea initiala, bonul de miscare fara analitice) nu se
 /// conteaza. Inainte de contare, componentele cu fisa primesc analiticul ei de loc si gestiune (M4.1b).
 /// </summary>
-public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetAccountAnalytics analytics) : IIntegrationEventHandler<MijlocFixIntrat>,
+public sealed class PostFixedAssetEvents(IDbSession session, IEventAccountingPort accounting, AssetAccountAnalytics analytics) : IIntegrationEventHandler<MijlocFixIntrat>,
     IIntegrationEventHandler<MijlocFixAnulat>, IIntegrationEventHandler<InvestitieCostAdaugat>, IIntegrationEventHandler<InvestitieCostStornat>,
     IIntegrationEventHandler<AmortizareCalculata>, IIntegrationEventHandler<AmortizareStornata>, IIntegrationEventHandler<MijlocFixModificat>,
     IIntegrationEventHandler<MijlocFixMutat>, IIntegrationEventHandler<MijloaceFixeRepartizate>, IIntegrationEventHandler<MijlocFixIesit>,
@@ -55,6 +55,7 @@ public sealed class PostFixedAssetEvents(IEventAccountingPort accounting, AssetA
 
     private async Task Post(IntegrationEvent evt, string type, AccountingPayload? payload, CancellationToken ct)
     {
+        session.RequireTransaction();
         if (payload is null || payload.Components.Count == 0)
         {
             return;

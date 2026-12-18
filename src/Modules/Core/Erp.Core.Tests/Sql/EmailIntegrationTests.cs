@@ -209,11 +209,15 @@ public sealed class EmailIntegrationTests(EmailDatabase database) : IClassFixtur
             return id;
         }
 
+        // Ca dispecerul (NET-22): consumatorul lucreaza in tranzactia scope-ului, salvata numai la succes.
         async Task DeliverAsync(int id)
         {
             await using var provider = Services();
             await using var scope = provider.CreateAsyncScope();
+            var unit = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            await unit.BeginAsync(Ct);
             await ActivatorUtilities.CreateInstance<SendEmail>(scope.ServiceProvider, new OutboxConnection(database.ConnectionString)).HandleAsync(new EmailCerut(id), Ct);
+            await unit.CommitAsync(Ct);
         }
 
         var sentId = await EnqueueAsync(DateTime.UtcNow.AddMinutes(30));

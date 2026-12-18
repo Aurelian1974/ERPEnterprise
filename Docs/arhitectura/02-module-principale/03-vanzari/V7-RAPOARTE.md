@@ -262,7 +262,7 @@ CV 4441 (confirmată 26.11) ─► DL 0412 (28.11, 24 buc CEAI05 lipsă, DETDEPO
 | Eveniment | De la | Ce face V7 |
 | --- | --- | --- |
 | `CostStocAjustat` v1 | Stocuri S3 | Actualizează costul rândurilor de vânzare afectate sau scrie rândul de ajustare (regula 3) |
-| `LunaStocInchisa` v1 | Stocuri S3 (la închiderea lunii) | Marchează rândurile lunii ca definitive |
+| `LunaStocInchisa` v1 | Stocuri S3 (la închiderea lunii) | Marchează ca definitive rândurile lunii și pe cele rămase provizorii din lunile dinainte. Redeschiderea unei luni în Finanțe nu le readuce provizorii: o corecție ulterioară de cost intră ca rând de ajustare pe luna corecției (regula 3; confirmat la R100, 18.12.2026) |
 | `AlocareInregistrata` v1 | F3 | Actualizează `CollectedAmountRon` pe liniile facturii |
 | `FacturaEmisa` v1 | V5, V6 | — (faptul de vânzare se scrie sincron, în tranzacția validării) |
 

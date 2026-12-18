@@ -79,10 +79,11 @@ public sealed class CashRegisterStore(IDbSession session) : ICashRegisterStore
 }
 
 /// <summary>PDF-ul registrului atasat zilei la inchidere (F1 4.2 pasul 3; RAMAS 2.2), si la cerere, si din jobul de la miezul noptii.</summary>
-public sealed class AttachCashRegisterPdf(CashRegisterPdf pdf) : IIntegrationEventHandler<RegistruCasaInchis>
+public sealed class AttachCashRegisterPdf(IDbSession session, CashRegisterPdf pdf) : IIntegrationEventHandler<RegistruCasaInchis>
 {
     public Task HandleAsync(RegistruCasaInchis evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return pdf.AttachAsync(evt.TreasuryAccountId, evt.Day, ct);
     }

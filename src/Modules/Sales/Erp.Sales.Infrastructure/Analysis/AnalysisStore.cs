@@ -337,10 +337,11 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
 /// Consumatorii faptului de vanzare (02.03, V7 5.2): CostStocAjustat corecteaza costul randurilor (provizorii) sau scrie randuri de ajustare (definitive);
 /// AlocareInregistrata trece incasarea pe randurile facturii. Idempotenti: evenimentul, respectiv alocarea, nu se aplica de doua ori.
 /// </summary>
-public sealed class SalesFactEvents(ISalesAnalysisStore store) : IIntegrationEventHandler<CostStocAjustat>, IIntegrationEventHandler<AlocareInregistrata>
+public sealed class SalesFactEvents(IDbSession session, ISalesAnalysisStore store) : IIntegrationEventHandler<CostStocAjustat>, IIntegrationEventHandler<AlocareInregistrata>
 {
     public async Task HandleAsync(CostStocAjustat evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         var lines = evt.Lines.Where(l => l.SourceMovementId is not null && l.Amount != 0m)
             .GroupBy(l => l.SourceMovementId!.Value).Select(g => new CostAdjustmentShare(g.Key, g.Sum(l => l.Amount))).ToList();
@@ -352,6 +353,7 @@ public sealed class SalesFactEvents(ISalesAnalysisStore store) : IIntegrationEve
 
     public async Task HandleAsync(AlocareInregistrata evt, CancellationToken ct)
     {
+        session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         if (evt.Role != PartnerRole.Customer)
         {
