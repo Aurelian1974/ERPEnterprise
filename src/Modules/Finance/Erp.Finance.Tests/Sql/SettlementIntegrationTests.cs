@@ -303,6 +303,9 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         await Send(new SavePartnerFinanceProfile(merged, PartnerRole.Customer, AutoAllocationMode.None, "0", 0, false, false, true, "Litigiu deschis",
             null, null));
         await Send(new SavePartnerFinanceProfile(merged, PartnerRole.Supplier, AutoAllocationMode.None, "0", 0, false, false, false, null, null, null));
+        // R99: in alta firma pastratul nu are profil, iar al celui unit trece cu blocarea lui.
+        await Send(new SavePartnerFinanceProfile(merged, PartnerRole.Supplier, AutoAllocationMode.None, "0", 0, false, false, true, "Alta firma",
+            null, null), companyId: Database.OtherCompanyId);
 
         for (var i = 0; i < 2; i++)
         {
@@ -320,6 +323,9 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             """, new { Database.CompanyId, Kept = kept, Merged = merged });
         Assert.Equal([(kept, (byte)1, (byte)1, true, "Litigiu deschis"), (kept, (byte)2, (byte)3, false, null), (merged, (byte)1, (byte)3, true, "Litigiu deschis")],
             profiles);
+        Assert.Equal((kept, true, "Alta firma"), await Query<(int, bool, string)>(
+            "SELECT PartnerId, IsPaymentBlocked, BlockReason FROM fin.PartnerFinanceProfile WHERE CompanyId = @OtherCompanyId AND PartnerId IN (@Kept, @Merged)",
+            new { Database.OtherCompanyId, Kept = kept, Merged = merged }));
     }
 
     /// <summary>R123 (N5.6, SP-24): listele si calculele pe partide dau o singura pozitie, pe partenerul pastrat, cu conditiile din profilul lui.</summary>
@@ -1117,9 +1123,18 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         await NewRate(new DateOnly(2024, 1, 31));
         Assert.False(await Stale());
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.FxRevaluationRun WHERE Id = @again AND NeedsRegeneration = 1", new { again }));
+        // R99: cursurile sunt comune bazei, deci se marcheaza ciorna lunii din fiecare firma.
+        var elsewhere = await Query<int>("""
+            INSERT INTO fin.FxRevaluationRun (CompanyId, PeriodYear, PeriodMonth, RevaluationDate, RateDate, Number, Status, IncludesAdvances, GeneratedAt, CreatedBy)
+            OUTPUT inserted.Id VALUES (@Other, 2024, 2, '2024-02-29', '2024-02-29', N'R99-FEB', 1, 0, SYSUTCDATETIME(), 1)
+            """, new { Other = Database.OtherCompanyId });
+        Task<bool> StaleElsewhere() => Query<bool>("SELECT NeedsRegeneration FROM fin.FxRevaluationRun WHERE Id = @elsewhere", new { elsewhere });
+        Assert.False(await StaleElsewhere());
         await NewRate(new DateOnly(2024, 2, 28));
         await NewRate(new DateOnly(2024, 2, 28));
         Assert.True(await Stale());
+        Assert.True(await StaleElsewhere());
+        await Query<int>("DELETE FROM fin.FxRevaluationRun WHERE Id = @elsewhere; SELECT @@ROWCOUNT", new { elsewhere });
         Assert.Equal(february.Id, await SendTo(company, new GenerateFxRevaluation(2024, 2)));
         Assert.False(await Stale());
         await SendTo(company, new DeleteFxRevaluationDraft(february.Id, (await SendTo(company, new GetFxRevaluation(february.Id))).RowVersion));

@@ -13,7 +13,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    -- Coloanele de partener filtrate aici au indecsi (cei lipsa, in migrarea 2026.12.267).
+    -- Coloanele de partener filtrate aici au indecsi (cei lipsa, in migrarea 2026.12.267). Profilul si regulile de potrivire au index (CompanyId,
+    -- PartnerId, ...), cautat prin filtrul pe firme (SQL-16c, migrarea 2026.12.273). Celelalte nu-l primesc: liniile de extras si randurile
+    -- importului nu au CompanyId, regulile de mapare au CompanyId NULL pentru toate firmele (filtrul le-ar sari), iar dispozitiile si ordinele de
+    -- plata au index care incepe cu PartnerId (R151).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
 
     -- Ciornele.
@@ -36,13 +39,13 @@ BEGIN
     UPDATE k SET IsPaymentBlocked = 1, BlockReason = m.BlockReason, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM fin.PartnerFinanceProfile AS k
     JOIN fin.PartnerFinanceProfile AS m ON m.CompanyId = k.CompanyId AND m.Role = k.Role AND m.PartnerId = @M
-    WHERE k.PartnerId = @K AND k.IsPaymentBlocked = 0 AND m.IsPaymentBlocked = 1;
+    WHERE k.CompanyId IN (SELECT Id FROM core.Company) AND k.PartnerId = @K AND k.IsPaymentBlocked = 0 AND m.IsPaymentBlocked = 1;
     UPDATE p SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM fin.PartnerFinanceProfile AS p
-    WHERE p.PartnerId = @M
+    WHERE p.CompanyId IN (SELECT Id FROM core.Company) AND p.PartnerId = @M
       AND NOT EXISTS (SELECT 1 FROM fin.PartnerFinanceProfile AS k WHERE k.CompanyId = p.CompanyId AND k.Role = p.Role AND k.PartnerId = @K);
 
     -- Regulile.
-    UPDATE fin.MatchingRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE PartnerId = @M;
+    UPDATE fin.MatchingRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M;
     UPDATE fin.AccountMappingRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE PartnerId = @M;
 END;
