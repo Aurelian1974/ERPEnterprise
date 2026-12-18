@@ -502,6 +502,46 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             await Send(new ValidateInvoice(wrong.Id, (await Send(new GetInvoice(wrong.Id))).Header.RowVersion))));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A7")]
+    public async Task After_a_merge_the_group_link_of_the_merged_partner_still_makes_the_invoice_a_group_transfer_and_names_the_seller()
+    {
+        // R128: unirea nu muta legatura cu grupul (IntraGroupCompanyId); partenerul pastrat, fara legatura, o mosteneste de la cel unit (N5.6).
+        await Allow();
+        var (laptop, _) = await Asset("Laptop Dell Latitude (grup, unire)", 4_200m);
+        // Ceilalti parteneri care reprezinta firma vanzatoare (din alte teste ale clasei) se dezactiveaza, ca vanzatorul propus sa fie cel de aici.
+        await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE IntraGroupCompanyId = @Company; SELECT 0;", new { Company = Database.CompanyId });
+        Task<int> Linked(string name, int? company) => Query<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
+                IntraGroupCompanyId, CreatedBy)
+            VALUES (@Code, @Name, 1, @Fiscal, 1, 1, 1, N'Str. Fabricii 2', N'Cluj-Napoca', N'CJ', 'RO', 1, @Company, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Name = name, Fiscal = Random.Shared.Next(1000000, 9999999).ToString(),
+            Company = company });
+        Task Merge(int keep, int remove) => Query<int>("EXEC core.usp_Partner_Merge @KeepId = @keep, @RemoveId = @remove, @UserId = 1;", new { keep, remove });
+        var (groupKept, groupMerged) = (await Linked("Producție păstrată SRL", null), await Linked("Producție unită SRL", Database.OtherCompanyId));
+        var (sellerKept, sellerMerged) = (await Linked("Distribuție păstrată SRL", null), await Linked("Distribuție unită SRL", Database.CompanyId));
+        await Merge(groupKept, groupMerged);
+        await Merge(sellerKept, sellerMerged);
+        try
+        {
+            // Factura catre partenerul pastrat: iesirea e IMF-GRP, iar ciorna MFI-GRP din firma primitoare are ca vanzator partenerul pastrat.
+            var saved = await AssetDraft(groupKept, laptop, 4_000m);
+            await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
+            var disposal = await Send(new GetAssetDisposal(await SaleOf(saved.Id) ?? throw new InvalidOperationException("Factura validata nu are iesire.")));
+            Assert.Equal(("IMF-GRP", DisposalKinds.Group), (disposal.TransactionCode, disposal.DisposalKind));
+            var intakeId = await Query<long>("""
+                SELECT i.Id FROM fa.AssetIntake AS i JOIN fa.AssetIntakeLine AS l ON l.AssetIntakeId = i.Id
+                WHERE i.CompanyId = @Other AND l.SourceDocumentType = 'FixedAssets.AssetDisposal' AND l.SourceDocumentId = @Id
+                """, new { Other = Database.OtherCompanyId, Id = disposal.Id });
+            Assert.Equal((int?)sellerKept, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).PartnerId);
+        }
+        finally
+        {
+            await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE Id = @sellerKept; SELECT 0;", new { sellerKept });
+        }
+    }
+
     /// <summary>Factura de furnizor validata a firmei primitoare (OtherCompanyId), cu o linie de mijloc fix, ca dupa importul din SPV (M5.8).</summary>
     private Task<(long InvoiceId, long LineId)> GroupSupplierInvoice(int partnerId, string docNo) => Query<(long, long)>("""
         DECLARE @Code nvarchar(40) = N'GRP-' + LEFT(CONVERT(nvarchar(36), NEWID()), 8), @Set int, @Uom int,

@@ -10,7 +10,14 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @GroupCompanyId int = (SELECT IntraGroupCompanyId FROM core.Partner WHERE Id = @PartnerId);
+    -- Firma din grup a partenerului (R128): legatura partenerului efectiv (N5.6, SP-24) sau, daca el nu o are, a celor uniti in el (unirea nu muta
+    -- legatura), ca fin.v_PartnerGroupCompany, citita aici din core (lista inchisa D1).
+    DECLARE @EffectiveId int = (SELECT COALESCE(e.EffectivePartnerId, p.Id) FROM core.Partner AS p
+                                LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = p.Id WHERE p.Id = @PartnerId);
+    DECLARE @GroupCompanyId int = COALESCE(
+        (SELECT IntraGroupCompanyId FROM core.Partner WHERE Id = @EffectiveId),
+        (SELECT MAX(m.IntraGroupCompanyId) FROM core.v_PartnerEffective AS x JOIN core.Partner AS m ON m.Id = x.PartnerId
+         WHERE x.EffectivePartnerId = @EffectiveId));
     IF @GroupCompanyId = @CompanyId
         THROW 65650, N'Partenerul facturii este chiar firma vânzătoare: transferul în grup se face către altă firmă a grupului.', 1;
 
