@@ -89,7 +89,7 @@ BEGIN
     OUTPUT inserted.Id, inserted.OpenItemId, inserted.Side, inserted.ExigibilityDate, inserted.BaseAmountRon, inserted.VatAmountRon INTO @VatOut
     SELECT e.CompanyId, e.OpenItemId, e.AllocationId, e.Side, @Today, -e.BaseAmountRon, -e.VatAmountRon, 1, @UserId
     FROM fin.VatCashEntry AS e
-    WHERE e.AllocationId IN (SELECT Id FROM @Rows) AND e.IsReversal = 0;
+    WHERE e.CompanyId = @CompanyId AND e.AllocationId IN (SELECT Id FROM @Rows) AND e.IsReversal = 0;
 
     SELECT a.Id AS AllocationId, CAST(0 AS int) AS RowNo, d.PartnerId, d.Role, a.DebitOpenItemId, d.SourceDocumentType AS DebitSourceDocumentType,
         d.SourceDocumentId AS DebitSourceDocumentId, d.CurrencyCode AS DebitCurrencyCode, d.ExchangeRate AS DebitExchangeRate, a.CreditOpenItemId,

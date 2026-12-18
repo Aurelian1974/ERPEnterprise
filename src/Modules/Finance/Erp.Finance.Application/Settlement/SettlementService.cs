@@ -98,6 +98,9 @@ public sealed record AllocationMade(long AllocationId, int PartnerId, PartnerRol
 
 public sealed record ChangedOpenItem(long Id, int PartnerId, PartnerRole Role, OpenItemKind Kind, string SourceDocumentType, long SourceDocumentId, DateOnly? ClosedAt);
 
+/// <summary>Partea din TVA-ul unei note de credit care devine exigibila negativ (pozitiva), cu TVA-ul si baza notei (R130).</summary>
+public sealed record CreditNoteVatExcess(decimal Excess, decimal VatAmountRon, decimal BaseAmountRon);
+
 public sealed record VatCashEntryMade(long Id, long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
     decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId);
 
@@ -171,6 +174,16 @@ public interface ISettlementStore
         IReadOnlyCollection<long>? ids, CancellationToken ct);
 
     Task<AllocationOutcome> AllocateAsync(int companyId, IReadOnlyList<PlannedAllocation> allocations, int userId, CancellationToken ct);
+
+    /// <summary>
+    /// TVA-ul la incasare al unei note de credit legate de factura (Codul fiscal art. 282 alin. (10); R130), sub blocarea facturii: partea din TVA-ul
+    /// notei care depaseste TVA-ul neexigibil ramas al facturii, cu TVA-ul si baza notei; null daca nu e nimic de facut.
+    /// </summary>
+    Task<CreditNoteVatExcess?> CreditNoteVatExcessAsync(int companyId, long creditNoteId, CancellationToken ct);
+
+    /// <summary>Randul exigibil negativ al notei de credit (sume negative, rotunjite de apelant); gol daca exista deja.</summary>
+    Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon, int userId,
+        CancellationToken ct);
 
     /// <summary>Partidele unui lot de alocari, blocate in ordinea Id-urilor, cu restul in lei si regula de curs (F4 4.1).</summary>
     Task<IReadOnlyList<FxLockedItem>> LockForAllocationAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct);
@@ -285,7 +298,7 @@ internal static class SettlementErrors
 /// stornata; verificarile de blocare, SPV si litigiu (3.8, 4.2). Totul in tranzactia apelantului.
 /// </summary>
 public sealed class SettlementService(ISettlementStore store, IFinanceSettings settings, IOutbox outbox, ICurrentContext context, IExchangeRateProvider rates,
-    PaymentBlocks blocks)
+    PaymentBlocks blocks, IPrecisionService precision)
     : ISettlementService
 {
     public async Task<PaymentSettlementResult> RegisterPaymentAsync(PaymentSettlementRequest request, CancellationToken ct)
@@ -420,6 +433,17 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         var side = amount > 0 ? (byte)2 : (byte)1;
         if (reversedId is { } original)
         {
+            // Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii devine exigibil negativ la data notei, cu baza
+            // proportionala rotunjita prin precizia firmei (R130, SP-13).
+            if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { Excess: > 0 } excess)
+            {
+                var baseRon = excess.Excess == excess.VatAmountRon ? excess.BaseAmountRon
+                    : precision.RoundAmount(excess.BaseAmountRon * excess.Excess / excess.VatAmountRon,
+                        await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false));
+                var vat = await store.WriteCreditNoteVatAsync(companyId, invoiceId, -baseRon, -excess.Excess, context.UserId, ct).ConfigureAwait(false);
+                await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat, []), false, ct).ConfigureAwait(false);
+            }
+
             var target = (await store.CandidatesAsync(companyId, partnerId, role, currencyCode, side, [original], ct).ConfigureAwait(false)).SingleOrDefault();
             if (target is not null && target.OpenAmount != 0 && Math.Sign(target.Amount) == -Math.Sign(amount) && target.CurrencyCode == currencyCode)
             {

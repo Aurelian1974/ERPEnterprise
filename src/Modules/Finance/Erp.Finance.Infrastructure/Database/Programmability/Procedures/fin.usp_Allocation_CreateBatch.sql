@@ -11,7 +11,8 @@ BEGIN
     -- diferenta de curs vin calculate de FxCalculator (F4 4.1) pe partidele blocate inainte; procedura scrie alocarile, scade restul si
     -- valoarea lui in lei pe ambele partide si scrie fin.FxDifference (F4 3.2). TVA-ul
     -- exigibil (3.7) se calculeaza aici, sub blocare, pe partidele cu TVA la incasare (facturi, facturi de avans, note de debit), in afara
-    -- alocarilor de storno: proportional, iar la alocarea care inchide factura, restul, ca suma sa dea exact TVA-ul facturii (P7).
+    -- alocarilor de storno: proportional, iar la alocarea care inchide factura, restul, ca suma sa dea exact TVA-ul facturii (P7), fara TVA-ul
+    -- scazut de notele ei de credit (Codul fiscal art. 282 alin. (10), fin.ufn_OpenItemCreditedVat; R130).
     -- Corectiile F4 4.6 (alocare cu data intr-o luna deja reevaluata) se scriu in asteptare, pentru rularea urmatoare.
     -- Intoarce: 1) alocarile; 2) partidele inchise; 3) randurile de TVA la incasare; 4) diferentele de curs.
     -- Partidele unui partener unit se aloca si cu ale partenerului pastrat (N5.6): partenerul se compara pe cel efectiv (core.v_PartnerEffective).
@@ -133,9 +134,10 @@ BEGIN
             ABS(i.OpenAmount) - SUM(v.Amount) OVER (PARTITION BY v.ItemId ORDER BY v.RowNo ROWS UNBOUNDED PRECEDING) AS OpenAfter,
             ROUND(v.Amount * ABS(i.VatAmountRon) / ABS(i.Amount), 2) AS PropVat,
             ROUND(v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount), 2) AS PropBase,
-            ABS(i.VatAmountRon) AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) AS TotalBase
+            ABS(i.VatAmountRon) - cr.VatRon AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) - cr.BaseRon AS TotalBase
         FROM @Vat AS v
         JOIN @Items AS i ON i.Id = v.ItemId
+        CROSS APPLY fin.ufn_OpenItemCreditedVat(i.CompanyId, v.ItemId, '99991231') AS cr
         JOIN @Rows AS r ON r.RowNo = v.RowNo
         JOIN @Inserted AS ins ON ins.RowNo = v.RowNo),
     WithPrevious AS (

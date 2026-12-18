@@ -1,5 +1,7 @@
 using Dapper;
+using Erp.Finance.Application;
 using Erp.Finance.Application.Accounting;
+using Erp.Finance.Application.Periods;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
@@ -12,14 +14,17 @@ namespace Erp.Finance.Tests.Sql;
 
 /// <summary>
 /// Stornarea si ajustarea facturilor cu TVA la incasare (C2 4.2; Codul fiscal art. 282 alin. (10); R130): stornarea inverseaza nota facturii, nu pe a
-/// TVA-ului devenit exigibil. Baza proprie: documentele lasa diferente pe 4428 pe care concordanta din alte clase nu le asteapta.
+/// TVA-ului devenit exigibil; nota de credit scade intai TVA-ul neexigibil, iar ce il depaseste devine exigibil negativ la data ei. Baza proprie.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
-public sealed class VatOnCollectionReversalIntegrationTests(FinanceDatabase database) : FinanceTestBase(database), IClassFixture<FinanceDatabase>
+public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {
     private static readonly DateOnly Day = new(2026, 10, 5);
     private static long sequence = 995_000;
+
+    public VatOnCollectionReversalIntegrationTests(FinanceDatabase database) : base(database) =>
+        Permissions.UnionWith([FinancePermissions.FiscalYearClose, FinancePermissions.AccountView, FinancePermissions.PeriodView]);
 
     [Fact]
     [Trait("Criteriu", "02.02-C2-4.2")]
@@ -49,6 +54,58 @@ public sealed class VatOnCollectionReversalIntegrationTests(FinanceDatabase data
             """, new { Database.CompanyId, Type = FacturaEmisa.DocumentType, sale }));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_price_reduction_lowers_the_pending_vat_so_the_closing_collection_makes_due_only_what_is_left_as_in_the_norms_example()
+    {
+        // Normele Codului fiscal, pct. 32 alin. (5): factura 5.000 + 1.000 TVA, incasare 2.000, reducere de 10% (-500 - 100 TVA), apoi restul de 3.400.
+        await CenterForIncomeAndExpense();
+        var customer = await Partner("Client exemplul din norme");
+        var sale = await Sale(customer, 6000m, 1000m, false, null);
+        await Pay(customer, PartnerRole.Customer, 2000m, sale.Item);
+        var credit = await Sale(customer, -600m, -100m, true, sale.Id, partial: true);
+        await Pay(customer, PartnerRole.Customer, 3400m, sale.Item);
+        await PostExigible(sale.Id, credit.Id);
+
+        Assert.Equal([(sale.Item, 1666.67m, 333.33m), (sale.Item, 2833.33m, 566.67m)], await VatCash(sale.Item, credit.Item));
+        Assert.Equal((0m, 900m), (await Balance("4428", customer), await DueVat(sale.Id, credit.Id)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == customer);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task The_full_reversal_of_a_partly_collected_invoice_makes_the_collected_vat_negative_at_the_reversal_date()
+    {
+        await CenterForIncomeAndExpense();
+        var customer = await Partner("Client stornare încasată");
+        var sale = await Sale(customer, 121m, 21m, false, null);
+        await Pay(customer, PartnerRole.Customer, 60.5m, sale.Item);
+        await PostExigible(sale.Id);
+        var reversal = await Sale(customer, -121m, -21m, true, sale.Id);
+        await PostExigible(reversal.Id);
+
+        Assert.Equal([(sale.Item, 50m, 10.5m), (reversal.Item, -50m, -10.5m)], await VatCash(sale.Item, reversal.Item));
+        Assert.Equal(Day.AddDays(2), await Query<DateOnly>("SELECT ExigibilityDate FROM fin.VatCashEntry WHERE OpenItemId = @Id", new { Id = reversal.Item }));
+        Assert.Equal((0m, 0m), (await Balance("4428", customer), await DueVat(sale.Id, reversal.Id)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == customer);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_credit_note_on_a_fully_paid_supplier_invoice_reduces_the_deducted_vat_at_its_date()
+    {
+        await CenterForIncomeAndExpense();
+        var supplier = await Partner("Furnizor plătit integral");
+        var purchase = await Purchase(supplier, 242m, 42m, false, null);
+        await Pay(supplier, PartnerRole.Supplier, 242m, purchase.Item);
+        var credit = await Purchase(supplier, -121m, -21m, true, purchase.Id, partial: true);
+        await PostExigible(purchase.Id, credit.Id);
+
+        Assert.Equal([(purchase.Item, 200m, 42m), (credit.Item, -100m, -21m)], await VatCash(purchase.Item, credit.Item));
+        Assert.Equal((0m, 21m), (await Balance("4428", supplier), await DueVat(purchase.Id, credit.Id)));
+        Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
+    }
+
     /// <summary>Evenimentele TvaLaIncasareExigibil scrise in outbox de decontare, contate cum le conteaza Worker-ul.</summary>
     private async Task<int> PostExigible(params long[] documents)
     {
@@ -63,6 +120,49 @@ public sealed class VatOnCollectionReversalIntegrationTests(FinanceDatabase data
 
         return events.Count;
     }
+
+    /// <summary>Factura de vanzare cu TVA la incasare, ca partida si nota; nota de credit partiala se conteaza din componentele ei, cea integrala storneaza nota facturii.</summary>
+    private async Task<(long Id, long Item)> Sale(int customer, decimal total, decimal vat, bool credit, long? original, bool partial = false)
+    {
+        var id = Interlocked.Increment(ref sequence);
+        var date = credit ? Day.AddDays(2) : Day;
+        var invoice = new FacturaEmisa(id, customer, $"FV-{id}", date, date, "RON", 1m, total, total, vat, vat, true, credit, original, false,
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId };
+        var item = await Register(invoice);
+        var posted = invoice with { IsReversal = credit && !partial, ReversedInvoiceId = credit && !partial ? original : null };
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SalesInvoice(posted), Ct))).Posted);
+        return (id, item);
+    }
+
+    private async Task<(long Id, long Item)> Purchase(int supplier, decimal total, decimal vat, bool credit, long? original, bool partial = false)
+    {
+        var id = Interlocked.Increment(ref sequence);
+        var date = credit ? Day.AddDays(2) : Day;
+        var invoice = new FacturaFurnizorValidata(id, supplier, $"FF-{id}", date, date, "RON", 1m, total, total, vat, vat, true, credit, original, false,
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+        var item = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(invoice, Ct));
+        var posted = invoice with { IsReversal = credit && !partial, ReversedInvoiceId = credit && !partial ? original : null };
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SupplierInvoice(posted), Ct))).Posted);
+        return (id, item);
+    }
+
+    private Task<IReadOnlyList<(long, decimal, decimal)>> VatCash(long item, long credit) => QueryList<(long, decimal, decimal)>(
+        "SELECT OpenItemId, BaseAmountRon, VatAmountRon FROM fin.VatCashEntry WHERE OpenItemId IN (@item, @credit) ORDER BY Id", new { item, credit });
+
+    /// <summary>TVA-ul devenit exigibil al documentelor, din registrul de TVA (randurile copil, cele care intra in D300).</summary>
+    private Task<decimal> DueVat(long document, long credit) => Query<decimal>("""
+        SELECT ISNULL(SUM(VatRon), 0) FROM fin.VatEntry
+        WHERE CompanyId = @CompanyId AND SourceDocumentId IN (@document, @credit) AND ParentVatEntryId IS NOT NULL AND ExigibilityDate IS NOT NULL
+        """, new { Database.CompanyId, document, credit });
+
+    /// <summary>Soldul contului (debit minus credit) pe partener, din notele automate.</summary>
+    private Task<decimal> Balance(string account, int partner) => Query<decimal>("""
+        SELECT ISNULL(SUM(l.DebitRon - l.CreditRon), 0) FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+        WHERE e.CompanyId = @CompanyId AND a.Code = @account AND e.SourceKind IN (1, 6) AND l.PartnerId = @partner
+        """, new { Database.CompanyId, account, partner });
+
+    private async Task<IReadOnlyList<(int KeyId, string Ledger, string Subledger)>> PendingVat() =>
+        (await Send(new GetReconciliation(new DateOnly(2026, 10, 31)))).Where(r => r.Area == 8).Select(r => (r.KeyId, r.Ledger, r.Subledger)).ToList();
 
     private Task<long> Register(FacturaEmisa invoice) => InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(invoice, Ct));
 

@@ -167,6 +167,8 @@ La fiecare alocare activă pe o astfel de factură (încasare, plată, compensar
 
 Rândul `VatCashEntry` are `OpenItemId`, `AllocationId`, `Side` (1 Colectat, 2 Deductibil), `ExigibilityDate` (data alocării), `BaseAmountRon`, `VatAmountRon`, `IsReversal`. Desfacerea alocării creează rândul invers. Partea contabilă îl transformă în mutarea din `4428` neexigibil în `4427` sau `4426` și în jurnalele de TVA. Lunar, raportul „TVA neexigibil” trebuie să egaleze soldul `4428` pe facturile cu rest de plată.
 
+**Note de credit** (Codul fiscal, art. 282 alin. (10); Normele, pct. 32 alin. (5); hotărârea lui Aurelian din 18.12.2026, R130). Nota de credit legată de o factură cu TVA la încasare (inclusiv stornarea integrală) scade întâi TVA-ul neexigibil rămas al facturii. Ce depășește acest rest devine TVA exigibil negativ, la data contabilă a notei: un rând `VatCashEntry` pe partida notei, fără `AllocationId`, cu baza proporțională, rotunjită în aplicație prin `IPrecisionService` (partea în plus se calculează sub blocarea facturii în `fin.usp_VatCashEntry_CreditNote`). Alocarea care închide factura face exigibil numai TVA-ul rămas după notele ei de credit (`fin.ufn_OpenItemCreditedVat`). Tot așa se calculează TVA-ul neexigibil din fișa partenerului, din soldurile partenerilor și din concordanța pe `4428`. Exemplul din Norme: factura de 5.000 lei plus 1.000 lei TVA, cu o încasare de 2.000 lei (exigibil 333,33 lei) și o reducere de −500 lei, plus −100 lei TVA. Reducerea scade neexigibilul la 566,67 lei, iar încasarea restului de 3.400 lei îl face exigibil. O notă de credit fără factură legată (de exemplu una pe mai multe facturi) nu face această ajustare (R160).
+
 ### 3.8 Legătura cu e-Factura
 
 | Situație | Comportament |

@@ -34,6 +34,19 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         return new OpenItemCreated(row.Id, row.Created, (AutoAllocationMode)row.AutoAllocationMode, row.IsPartnerPaymentBlocked);
     }
 
+    public Task<CreditNoteVatExcess?> CreditNoteVatExcessAsync(int companyId, long creditNoteId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<CreditNoteVatExcess?>(Command("fin.usp_VatCashEntry_CreditNote",
+            new { CompanyId = companyId, CreditNoteId = creditNoteId }, ct));
+
+    public async Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon,
+        int userId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<VatRow>(Command("fin.usp_VatCashEntry_CreditNoteWrite", new
+        {
+            CompanyId = companyId, CreditNoteId = creditNoteId, BaseAmountRon = baseAmountRon, VatAmountRon = vatAmountRon, UserId = userId,
+        }, ct)).ConfigureAwait(false))
+        .Select(v => new VatCashEntryMade(v.Id, v.OpenItemId, v.SourceDocumentType, v.SourceDocumentId, v.Side, DateOnly.FromDateTime(v.ExigibilityDate),
+            v.BaseAmountRon, v.VatAmountRon, v.IsReversal, v.PartnerId)).ToList();
+
     public async Task<IReadOnlyList<OpenItemCandidate>> CandidatesAsync(int companyId, int partnerId, PartnerRole role, string currencyCode, byte side,
         IReadOnlyCollection<long>? ids, CancellationToken ct) =>
         (await session.Connection.QueryAsync<CandidateRow>(Command("fin.usp_OpenItem_Candidates", new

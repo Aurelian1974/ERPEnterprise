@@ -64,13 +64,15 @@ BEGIN
       AND (@Search IS NULL OR p.NameSearch LIKE N'%' + @Search + N'%' OR p.Code LIKE @Search + N'%' OR p.FiscalCode LIKE N'%' + @Search + N'%')
     ORDER BY ABS(r.BalanceRon) DESC, p.Name, r.Role;
 
-    -- TVA neexigibil la data: TVA-ul facturilor cu TVA la incasare minus ce a devenit exigibil pana atunci (F3 3.7).
+    -- TVA neexigibil la data: TVA-ul facturilor cu TVA la incasare minus ce a devenit exigibil pana atunci (F3 3.7) si minus TVA-ul scazut de
+    -- notele lor de credit (R130).
     DECLARE @VatCollected decimal(19,2), @VatDeductible decimal(19,2);
     SELECT @VatCollected = ISNULL(SUM(CASE WHEN o.Role = 1 THEN v.Remaining END), 0), @VatDeductible = ISNULL(SUM(CASE WHEN o.Role = 2 THEN v.Remaining END), 0)
     FROM fin.OpenItem AS o
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     CROSS APPLY (SELECT ABS(o.VatAmountRon) - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e
-                                                      WHERE e.OpenItemId = o.Id AND e.ExigibilityDate <= @AsOf), 0) AS Remaining) AS v
+                                                      WHERE e.OpenItemId = o.Id AND e.ExigibilityDate <= @AsOf), 0)
+                       - (SELECT cr.VatRon FROM fin.ufn_OpenItemCreditedVat(o.CompanyId, o.Id, @AsOf) AS cr) AS Remaining) AS v
     WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.DocumentDate <= @AsOf
       AND (@PartnerIds IS NULL OR (o.Role = 1 AND COALESCE(pe.EffectivePartnerId, o.PartnerId) IN (SELECT PartnerId FROM @Visible)));
 
