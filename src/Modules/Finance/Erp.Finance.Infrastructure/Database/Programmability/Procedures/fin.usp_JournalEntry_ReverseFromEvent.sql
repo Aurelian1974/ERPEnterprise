@@ -15,6 +15,7 @@ BEGIN
     -- 51849 eveniment deja contat, 51848 luna inchisa, -1 originalul nu are nota (apelantul decide) — apoi antetul notei.
     -- SP-04, exceptie: motivele de coada se intorc ca rezultat, nu cu THROW; un THROW ar compromite tranzactia consumatorului, in care nota respinsa
     -- se pune in coada de contare (C2 4.1).
+    -- Nota stornata e a documentului, nu a TVA-ului la incasare devenit exigibil: acela are acelasi document sursa, dar e nota incasarii (R130).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -30,8 +31,9 @@ BEGIN
     IF @Outer = 0 BEGIN TRANSACTION;
     DECLARE @Original bigint, @Journal int;
     SELECT TOP (1) @Original = Id, @Journal = JournalId
-    FROM fin.JournalEntry WITH (UPDLOCK, HOLDLOCK)
+    FROM fin.JournalEntry AS e WITH (UPDLOCK, HOLDLOCK)
     WHERE CompanyId = @CompanyId AND SourceKind IN (1, 3) AND Status = 2 AND SourceDocumentType = @OriginalDocumentType AND SourceDocumentId = @OriginalDocumentId
+      AND NOT EXISTS (SELECT 1 FROM fin.JournalEntrySource AS s WHERE s.EntryId = e.Id AND s.EventType = 'TvaLaIncasareExigibil')
     ORDER BY Id DESC;
     IF @Original IS NULL
     BEGIN
