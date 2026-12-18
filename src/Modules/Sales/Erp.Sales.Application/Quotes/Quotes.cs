@@ -265,7 +265,7 @@ internal sealed class SaveQuoteValidator : AbstractValidator<SaveQuote>
         RuleFor(x => x.Kind).IsInEnum().WithMessage("Tipul ofertei nu este valid.");
         RuleFor(x => x.RfqSource).IsInEnum().When(x => x.RfqSource is not null).WithMessage("Sursa cererii nu este validă.");
         RuleFor(x => x.CustomerRfqRef).MaximumLength(50).WithMessage("Referința cererii are cel mult 50 de caractere.");
-        RuleFor(x => x.QuoteEmail).MaximumLength(254).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.QuoteEmail))
+        RuleFor(x => x.QuoteEmail).MaximumLength(254).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.QuoteEmail))
             .WithMessage("Adresa de email a ofertei nu este validă.");
         RuleFor(x => x.CurrencyCode).Length(3).When(x => x.CurrencyCode is not null).WithMessage("Moneda are 3 litere.");
         RuleFor(x => x.PaymentTermDays).InclusiveBetween((short)0, (short)365).When(x => x.PaymentTermDays is not null)

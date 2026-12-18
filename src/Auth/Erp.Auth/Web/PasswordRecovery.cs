@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using Erp.Auth.Data;
 using Erp.Auth.Identity;
 using Erp.Core.Contracts;
@@ -135,8 +134,8 @@ public sealed class PasswordRecovery(
     private EmailRequest Message(UserAccount user, string subject, string body) =>
         new(user.Email!, null, text[subject, branding.ProductName], body, false, [], EntityType, user.Id);
 
-    /// <summary>Aceeasi regula ca la trimitere (SmtpSettings.IsEmail): numai adresa, fara nume in fata.</summary>
-    private static bool HasEmail(UserAccount user) => user.Email?.Trim() is { } email && MailAddress.TryCreate(email, out var parsed) && parsed.Address == email;
+    /// <summary>Aceeasi regula ca la salvare si la trimitere (EmailAddresses, R133): numai adresa, fara nume in fata.</summary>
+    private static bool HasEmail(UserAccount user) => EmailAddresses.IsValid(user.Email);
 
     private static bool HasLocalPassword(UserAccount user) => user.CanSignIn && user.PasswordHash is not null;
 }

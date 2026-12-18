@@ -89,7 +89,7 @@ internal static partial class OrgRules
     {
         validator.RuleFor(x => phone(x)).Matches(@"^\+?[0-9][0-9 .()/\-]{5,28}$").When(x => !string.IsNullOrWhiteSpace(phone(x)))
             .WithMessage("Telefonul are 6–30 de caractere: cifre, spații și + ( ) - . /.").OverridePropertyName("Phone");
-        validator.RuleFor(x => email(x)).MaximumLength(254).EmailAddress().When(x => !string.IsNullOrWhiteSpace(email(x)))
+        validator.RuleFor(x => email(x)).MaximumLength(254).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(email(x)))
             .WithMessage("E-mailul nu este valid.").OverridePropertyName("Email");
     }
 

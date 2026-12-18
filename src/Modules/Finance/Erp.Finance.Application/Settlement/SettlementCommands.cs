@@ -386,7 +386,8 @@ internal sealed class SavePartnerFinanceProfileValidator : AbstractValidator<Sav
             System.Globalization.CultureInfo.InvariantCulture, out var v) && v is >= 0 and <= 10).WithMessage("Rata pe zi este un procent între 0 și 10.");
         RuleFor(x => x.PenaltyGraceDays).InclusiveBetween(0, 365);
         RuleFor(x => x.BlockReason).NotEmpty().When(x => x.IsPaymentBlocked).WithMessage("Motivul blocării este obligatoriu.").MaximumLength(500);
-        RuleFor(x => x.BalanceConfirmationEmail).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.BalanceConfirmationEmail)).MaximumLength(200);
+        RuleFor(x => x.BalanceConfirmationEmail).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.BalanceConfirmationEmail))
+            .WithMessage("Adresa de email nu este validă.").MaximumLength(200);
     }
 }
 

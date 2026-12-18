@@ -177,7 +177,8 @@ public sealed class SaveProformaValidator : AbstractValidator<SaveProforma>
         RuleFor(x => x).Must(x => x.SalesOrderId is not null || x.SalesQuoteId is not null || x.Lines is { Count: > 0 })
             .WithMessage("Proforma fără sursă cere cel puțin o linie.");
         RuleForEach(x => x.Lines).Must(l => l.Qty > 0 && l.UnitPrice >= 0).WithMessage("Liniile au cantitate pozitivă și preț.");
-        RuleFor(x => x.Email).MaximumLength(254).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Email).MaximumLength(254).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.Email))
+            .WithMessage("Adresa de email nu este validă.");
         RuleFor(x => x.Note).MaximumLength(1000);
         RuleFor(x => x).Must(x => x.DueDate is null || x.DueDate >= x.DocDate).WithMessage("Scadența nu poate fi înaintea datei proformei.");
         RuleFor(x => x.RowVersion).NotEmpty().When(x => x.Id is not null);

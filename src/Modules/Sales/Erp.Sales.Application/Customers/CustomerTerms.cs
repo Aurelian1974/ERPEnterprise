@@ -94,7 +94,8 @@ internal sealed class SaveCustomerTermsValidator : AbstractValidator<SaveCustome
         RuleFor(x => x.ConsignmentReportFrequency).InclusiveBetween((byte)1, (byte)2).When(x => x.ConsignmentReportFrequency is not null)
             .WithMessage("Raportarea consignației este săptămânală sau lunară.");
         RuleFor(x => x.Incoterm).Length(3).When(x => !string.IsNullOrEmpty(x.Incoterm)).WithMessage("Incoterm are 3 litere.");
-        RuleFor(x => x.InvoiceEmail).EmailAddress().MaximumLength(200).When(x => !string.IsNullOrWhiteSpace(x.InvoiceEmail)).WithMessage("Adresa de email nu este validă.");
+        RuleFor(x => x.InvoiceEmail).Must(EmailAddresses.IsValid).WithMessage("Adresa de email nu este validă.")
+            .MaximumLength(200).WithMessage("Adresa de email are cel mult 200 de caractere.").When(x => !string.IsNullOrWhiteSpace(x.InvoiceEmail));
         RuleFor(x => x.BlockReason).NotEmpty().When(x => x.IsBlocked).WithMessage("Motivul blocării este obligatoriu.");
         RuleFor(x => x.Notes).MaximumLength(1000);
     }

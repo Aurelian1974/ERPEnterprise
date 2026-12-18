@@ -59,7 +59,7 @@ internal sealed class SaveSupplierTermsValidator : AbstractValidator<SaveSupplie
         RuleFor(x => x.MinOrderAmount).GreaterThanOrEqualTo(0m).When(x => x.MinOrderAmount is not null).WithMessage("Valoarea minimă a comenzii nu poate fi negativă.");
         RuleFor(x => x.Incoterm).Length(3).When(x => !string.IsNullOrEmpty(x.Incoterm)).WithMessage("Incoterm are 3 litere.");
         RuleFor(x => x.OrderChannel).InclusiveBetween((byte)1, (byte)3).WithMessage("Alegeți canalul de comandă.");
-        RuleFor(x => x.OrderEmail).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.OrderEmail)).WithMessage("Adresa de email nu este validă.");
+        RuleFor(x => x.OrderEmail).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.OrderEmail)).WithMessage("Adresa de email nu este validă.");
         RuleFor(x => x.RequiresOrder).IsInEnum().When(x => x.RequiresOrder is not null).WithMessage("Alegeți dacă se cere comanda.");
         RuleFor(x => x.ReceiptTolerancePct).InclusiveBetween(0m, 100m).When(x => x.ReceiptTolerancePct is not null).WithMessage("Toleranța de recepție este între 0 și 100%.");
         RuleFor(x => x.ReceiptMinShelfLifePct).InclusiveBetween(0m, 100m).When(x => x.ReceiptMinShelfLifePct is not null).WithMessage("Pragul de termen rămas este între 0 și 100%.");

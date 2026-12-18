@@ -88,7 +88,7 @@ internal sealed class SaveEmployeeValidator : AbstractValidator<SaveEmployee>
         RuleFor(x => x.LeaveDate).GreaterThanOrEqualTo(x => x.HireDate).When(x => x.HireDate is not null && x.LeaveDate is not null)
             .WithMessage("Data încetării nu poate fi înaintea datei angajării.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
-        RuleFor(x => x.WorkEmail).MaximumLength(254).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.WorkEmail))
+        RuleFor(x => x.WorkEmail).MaximumLength(254).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.WorkEmail))
             .WithMessage("E-mailul nu este valid.");
         RuleFor(x => x.Phone).Matches(@"^\+?[0-9][0-9 .()/\-]{5,28}$").When(x => !string.IsNullOrWhiteSpace(x.Phone))
             .WithMessage("Telefonul are 6–30 de caractere: cifre, spații și + ( ) - . /.");

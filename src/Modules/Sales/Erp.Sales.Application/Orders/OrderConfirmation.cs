@@ -51,7 +51,8 @@ public sealed class SendOrderConfirmationValidator : AbstractValidator<SendOrder
 {
     public SendOrderConfirmationValidator()
     {
-        RuleFor(x => x.Recipient).MaximumLength(254).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Recipient));
+        RuleFor(x => x.Recipient).MaximumLength(254).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.Recipient))
+            .WithMessage("Adresa de email nu este validă.");
     }
 }
 

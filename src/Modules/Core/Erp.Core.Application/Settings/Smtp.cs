@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using FluentValidation;
@@ -60,7 +59,8 @@ public static class SmtpSettings
         return new SmtpConnection(options, string.IsNullOrEmpty(password) ? null : protector.Unprotect(password));
     }
 
-    public static bool IsEmail(string? value) => !string.IsNullOrWhiteSpace(value) && MailAddress.TryCreate(value.Trim(), out var a) && a.Address == value.Trim();
+    /// <summary>Regula comuna a adreselor de email (EmailAddresses, R133).</summary>
+    public static bool IsEmail(string? value) => EmailAddresses.IsValid(value);
 }
 
 /// <summary>Setarile SMTP din Configurare › Setari › Email (macheta 07f); parola nu se intoarce niciodata, doar daca exista (NET-17).</summary>
