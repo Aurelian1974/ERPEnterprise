@@ -10755,6 +10755,7 @@ export const ro = {
   'fa.scan.component': '{code}: componentă a MF {label} ({name}); se inventariază odată cu bunul principal, scanați eticheta lui.',
   'fa.scan.alreadyFound': '{label}: deja găsit de comisia {no}; cantitatea nu se dublează.',
   'fa.scan.unlabeledSaved': 'Bunul fără etichetă a fost adăugat.',
+  'fa.scan.rejected': '{what}: scanarea nu s-a salvat. {reason}',
   'fa.scan.photo': 'Poză',
   'fa.scan.photoSaved': 'Poza a fost atașată.',
   'fa.scan.photoOffline': 'Poza se atașează numai cu legătură la server; scanarea rămâne în așteptare.',

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError } from '../api/problem';
 import {
   applyScan,
   downloadLists,
@@ -6,6 +7,7 @@ import {
   newScan,
   scannedCode,
   readQueue,
+  rejectedScans,
   scanCounters,
   storedList,
   storedScope,
@@ -158,5 +160,28 @@ describe('codul DataMatrix cu denumirea (plan 5.1, E10)', () => {
     expect(scannedCode('MF 000402|Videoproiector Epson')).toBe('MF 000402');
     expect(scannedCode(' OB 000688 ')).toBe('OB 000688');
     expect(newScan(7, 10, { code: 'MF 000402|Videoproiector' }).code).toBe('MF 000402');
+  });
+});
+
+describe('lotul refuzat pe rând (R137)', () => {
+  const batch = [newScan(7, 10, { code: 'MF 1' }), newScan(7, 10, { code: 'X'.repeat(41) }), newScan(7, 10, { code: 'MF 2' })];
+  const refused = (status: number, errors: Record<string, string[]>) => new ApiError(status, { detail: 'Datele trimise nu sunt valide.', errors });
+
+  it('numește numai scanările din erorile pe `scans[i]`, cu mesajele lor', () => {
+    const rejected = rejectedScans(
+      refused(400, { 'scans[1].code': ['Codul are cel mult 40 de caractere.'], 'scans[1].description': ['Descrierea are cel mult 400 de caractere.'] }),
+      batch,
+    );
+    expect([...(rejected?.entries() ?? [])]).toEqual([
+      [batch[1]?.scanId, ['Codul are cel mult 40 de caractere.', 'Descrierea are cel mult 400 de caractere.']],
+    ]);
+  });
+
+  it('refuzul care privește tot lotul nu numește scanări', () => {
+    expect(rejectedScans(refused(400, { scans: ['Fiecare scanare are alt identificator.'] }), batch)).toBeUndefined();
+    expect(rejectedScans(refused(400, { 'scans[3].code': ['Codul are cel mult 40 de caractere.'] }), batch)).toBeUndefined();
+    expect(rejectedScans(refused(400, {}), batch)).toBeUndefined();
+    expect(rejectedScans(refused(409, { 'scans[1].code': ['x'] }), batch)).toBeUndefined();
+    expect(rejectedScans(new TypeError('Failed to fetch'), batch)).toBeUndefined();
   });
 });

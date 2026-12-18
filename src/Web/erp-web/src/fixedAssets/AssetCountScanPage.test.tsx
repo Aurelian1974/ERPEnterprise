@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCountScanPage } from './AssetCountScanPage';
-import { readQueue, scanApi, type QueuedScan, type ScanLine, type ScanList, type ScanScope } from './scanApi';
+import { newScan, readQueue, scanApi, writeQueue, type QueuedScan, type ScanLine, type ScanList, type ScanScope } from './scanApi';
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
@@ -239,5 +239,47 @@ describe('trimiterea cozii (R136)', () => {
     await confirm();
     await vi.waitFor(() => expect(finish).toHaveBeenCalledTimes(1));
     expect(said('Locația se poate încheia numai cu legătură la server, după trimiterea scanărilor din coadă.')).toBe(0);
+  });
+});
+
+describe('lotul refuzat de server (R137)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    notify.mockReset();
+    vi.restoreAllMocks();
+    vi.spyOn(scanApi, 'list').mockResolvedValue(list);
+  });
+
+  it('scoate din coadă numai scanarea refuzată și retrimite imediat restul lotului', async () => {
+    const long = 'X'.repeat(41);
+    writeQueue([newScan(5, 10, { code: 'MF 1' }), newScan(5, 10, { code: long }), newScan(5, 10, { code: 'MF 2' })]);
+    vi.spyOn(scanApi, 'send')
+      .mockResolvedValueOnce({
+        error: { detail: 'Datele trimise nu sunt valide.', errors: { 'scans[1].code': ['Codul are cel mult 40 de caractere.'] } },
+        response: new Response(null, { status: 400 }),
+      })
+      .mockImplementation((_, scans) => Promise.resolve(answer(scans, false)));
+    openPlace();
+
+    await vi.waitFor(() => expect(readQueue()).toEqual([]));
+    expect(vi.mocked(scanApi.send).mock.calls.map(([, scans]) => scans.map((q) => q.code))).toEqual([
+      ['MF 1', long, 'MF 2'],
+      ['MF 1', 'MF 2'],
+    ]);
+    expect(notify).toHaveBeenCalledWith(`${long}: scanarea nu s-a salvat. Codul are cel mult 40 de caractere.`, 'error');
+    expect(said('Datele trimise nu sunt valide.')).toBe(0);
+  });
+
+  it('refuzul întregului lot (inventar închis) îl scoate tot, cu mesajul serverului', async () => {
+    writeQueue([newScan(5, 10, { code: 'MF 1' }), newScan(5, 10, { code: 'MF 2' })]);
+    vi.spyOn(scanApi, 'send').mockResolvedValue({
+      error: { detail: 'Inventarul este închis.' },
+      response: new Response(null, { status: 409 }),
+    });
+    openPlace();
+
+    await vi.waitFor(() => expect(readQueue()).toEqual([]));
+    expect(scanApi.send).toHaveBeenCalledTimes(1);
+    expect(said('Inventarul este închis.')).toBe(1);
   });
 });

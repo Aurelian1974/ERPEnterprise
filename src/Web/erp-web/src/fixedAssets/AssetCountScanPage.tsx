@@ -14,6 +14,7 @@ import {
   matchesSearch,
   newScan,
   readQueue,
+  rejectedScans,
   scanApi,
   scanCounters,
   scanKeys,
@@ -184,15 +185,25 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
       const response = await scanApi.send(countId, batch);
       // Serverul indisponibil (5xx): coada rămâne; o problemă a cererii (4xx) nu se rezolvă la retrimitere și scoate lotul din coadă.
       if (response.response.status >= 500) throw new Error('retry');
-      const sent = new Set(batch.map((b) => b.scanId));
-      writeQueue(readQueue().filter((q) => !sent.has(q.scanId)));
       let results;
+      let refused: unknown;
       try {
         results = unwrap(response);
       } catch (e) {
-        // Lotul refuzat nu s-a salvat: lista care sosește după el nu are voie să spună „găsit”.
-        unannounced.current = unannounced.current.filter((q) => !sent.has(q.scanId));
-        notify(problemMessage(e), 'error');
+        refused = e;
+      }
+      // Scanările refuzate pe rând ies singure, cu mesajul lor; celelalte din lot rămân și pleacă la pasul următor al trimiterii (R137).
+      const rejected = refused === undefined ? undefined : rejectedScans(refused, batch);
+      const removed = new Set(rejected?.keys() ?? batch.map((b) => b.scanId));
+      writeQueue(readQueue().filter((q) => !removed.has(q.scanId)));
+      if (refused !== undefined) {
+        // Scanarea refuzată nu s-a salvat: lista care sosește după ea nu are voie să spună „găsit”.
+        unannounced.current = unannounced.current.filter((q) => !removed.has(q.scanId));
+        if (rejected === undefined) notify(problemMessage(refused), 'error');
+        for (const scan of batch.filter((b) => rejected?.has(b.scanId))) {
+          const what = scan.code ?? scan.description ?? t('fa.scan.unlabeled');
+          notify(t('fa.scan.rejected', { what, reason: [...new Set(rejected?.get(scan.scanId))].join(' ') }), 'error');
+        }
       }
       if (results !== undefined) {
         // Rezultatul unei retrimiteri (duplicate) s-a spus deja, în afară de scanările care încă își așteaptă mesajul.

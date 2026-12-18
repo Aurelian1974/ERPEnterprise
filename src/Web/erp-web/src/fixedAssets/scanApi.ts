@@ -2,7 +2,7 @@ import { addDecimals, decimalOrNull } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { fileToBase64 } from '../api/download';
-import { unwrap } from '../api/problem';
+import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 
 // Scanarea inventarului pe telefon (02.15 M7 3.2; pasul M7.2; ecranul m7-02): locațiile comisiei, lista locației păstrată pentru lucrul offline,
@@ -152,6 +152,23 @@ export function useScanScope() {
       return scope;
     },
   });
+}
+
+/**
+ * Scanările unui lot pe care serverul le-a refuzat pe rând (400 cu erorile pe `scans[i]`, de exemplu un cod mai lung de 40 de caractere): ScanId -> mesajele lor.
+ * Numai ele ies din coadă, restul lotului pleacă din nou (R137). `undefined` = refuzul privește tot lotul (inventar închis, fără drept, eroare fără scanare).
+ */
+export function rejectedScans(error: unknown, batch: readonly QueuedScan[]): Map<string, string[]> | undefined {
+  if (!(error instanceof ApiError) || error.status !== 400) return undefined;
+  const rejected = new Map<string, string[]>();
+  const fields = Object.entries(error.fieldErrors);
+  for (const [field, messages] of fields) {
+    const index = /^scans\[(\d+)\]/.exec(field)?.[1];
+    const scan = index === undefined ? undefined : batch[Number(index)];
+    if (scan === undefined) return undefined;
+    rejected.set(scan.scanId, [...(rejected.get(scan.scanId) ?? []), ...messages]);
+  }
+  return rejected.size > 0 ? rejected : undefined;
 }
 
 export const scanApi = {
