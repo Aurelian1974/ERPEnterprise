@@ -109,7 +109,12 @@ public sealed class AccountFlow(
 
         if (await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, normalized))
         {
-            await users.ResetAccessFailedCountAsync(user);
+            // Readucerea la zero refuzată pentru că alte cereri au blocat contul între timp: codul corect nu mai deschide nimic (R139).
+            if (!(await users.ResetAccessFailedCountAsync(user)).Succeeded && await IsLockedOutAsync(user))
+            {
+                return await LockedOutAsync(user);
+            }
+
             return PasswordCheck.Ok;
         }
 
@@ -204,6 +209,51 @@ public sealed class AccountFlow(
 
     /// <summary>Un cod TOTP are exact 6 cifre; altceva nu se trimite la verificare (nu consumă o încercare).</summary>
     public static bool IsTotpFormat(string code) => code.Length == 6 && code.All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// Activarea 2FA, dupa parola si codul din aplicatie, cu codurile de rezerva noi; <c>null</c> = contul s-a modificat intre timp
+    /// (ConcurrencyStamp), deci 2FA nu s-a activat, iar <paramref name="user"/> e recitit (R139).
+    /// </summary>
+    public async Task<IReadOnlyList<string>?> EnableTwoFactorAsync(UserAccount user, int recoveryCodes)
+    {
+        if (!(await users.SetTwoFactorEnabledAsync(user, true)).Succeeded)
+        {
+            await ReloadAsync(user);
+            return null;
+        }
+
+        IReadOnlyList<string> codes = [.. await users.GenerateNewTwoFactorRecoveryCodesAsync(user, recoveryCodes) ?? []];
+        // Amprenta de securitate s-a schimbat: cookie-ul se reemite (aceeasi sesiune), fara pasul 2FA obligatoriu.
+        await signIn.RefreshSignInAsync(user);
+        return codes;
+    }
+
+    /// <summary>
+    /// Dezactivarea 2FA intr-o singura scriere a contului: 2FA oprit si cheia TOTP stearsa (la o activare noua se creeaza alta), apoi codurile de
+    /// rezerva sterse. <c>false</c> = contul s-a modificat intre timp, nimic schimbat, iar <paramref name="user"/> e recitit (R139).
+    /// </summary>
+    public async Task<bool> DisableTwoFactorAsync(UserAccount user)
+    {
+        user.TwoFactorEnabled = false;
+        user.AuthenticatorKeyEncrypted = null;
+        if (!(await users.UpdateSecurityStampAsync(user)).Succeeded)
+        {
+            await ReloadAsync(user);
+            return false;
+        }
+
+        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
+        await signIn.RefreshSignInAsync(user);
+        return true;
+    }
+
+    private async Task ReloadAsync(UserAccount user)
+    {
+        if (await users.FindByIdAsync(user.SubjectId.ToString()) is { } current)
+        {
+            user.CopyStateFrom(current);
+        }
+    }
 
     /// <summary>
     /// Cheia TOTP a contului (creată la prima cerere și păstrată până la confirmare, ca să nu se schimbe între afișare și

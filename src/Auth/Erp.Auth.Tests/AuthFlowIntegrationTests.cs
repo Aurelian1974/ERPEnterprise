@@ -60,7 +60,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it", "concurent2fa.it", "concurentactivare.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -478,6 +478,66 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
             new() { ["Password"] = password, ["Code"] = Totp.Compute(newKey, start.AddSeconds(30)) });
         Assert.Contains("a fost dezactivată", await disabled.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
         Assert.Equal(0, await database.ScalarAsync<int>(enabled));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task Two_factor_writes_refused_by_a_concurrent_change_are_not_reported_as_done()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var (_, post, key) = await OpenTwoFactorAsync(host, "concurent2fa.it");
+        Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password = AuthDatabase.UserPassword, code = Totp.Compute(key, DateTimeOffset.UtcNow) }));
+        const string state = """
+            SELECT CONCAT(CAST(a.TwoFactorEnabled AS int), '|', IIF(a.AuthenticatorKeyEncrypted IS NULL, 0, 1), '|', a.AccessFailedCount, '|',
+                (SELECT COUNT(*) FROM ids.UserRecoveryCode r WHERE r.UserAccountId = a.Id AND r.UsedAt IS NULL))
+            FROM ids.UserAccount a WHERE a.UserName = @UserName;
+            """;
+        Task<string> StateAsync(string userName) => database.ScalarAsync<string>(state, new { UserName = userName });
+        // Alta cerere scrie contul intre citirea lui si scrierea de aici (o incercare gresita din alta sesiune): ConcurrencyStamp se schimba.
+        Task ChangeAsync(string userName, string set) =>
+            database.ExecuteAsync($"UPDATE ids.UserAccount SET {set}, ConcurrencyStamp = CONVERT(nvarchar(36), NEWID()) WHERE UserName = @UserName;", new { UserName = userName });
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<UserAccount>>();
+        var flow = scope.ServiceProvider.GetRequiredService<AccountFlow>();
+
+        // Dezactivarea refuzata nu schimba nimic: 2FA, cheia si codurile raman, iar contul se reciteste.
+        var stale = (await users.FindByNameAsync("concurent2fa.it"))!;
+        await ChangeAsync("concurent2fa.it", "AccessFailedCount = 2");
+        Assert.False(await flow.DisableTwoFactorAsync(stale));
+        Assert.Equal("1|1|2|10", await StateAsync("concurent2fa.it"));
+        Assert.True(stale.TwoFactorEnabled);
+        Assert.Equal(2, stale.AccessFailedCount);
+
+        // Codurile de rezerva noi se salveaza si se intorc si cu starea contului veche (nu mai depind de scrierea contului).
+        stale = (await users.FindByNameAsync("concurent2fa.it"))!;
+        await ChangeAsync("concurent2fa.it", "AccessFailedCount = 3");
+        Assert.Equal(10, (await users.GenerateNewTwoFactorRecoveryCodesAsync(stale, 10))!.Count());
+        Assert.Equal("1|1|3|10", await StateAsync("concurent2fa.it"));
+
+        // Codul corect readuce incercarile la zero peste scrierea concurenta; contul blocat intre timp ramane blocat.
+        Assert.True((await users.ResetAccessFailedCountAsync(stale)).Succeeded);
+        Assert.Equal("1|1|0|10", await StateAsync("concurent2fa.it"));
+        await ChangeAsync("concurent2fa.it", "AccessFailedCount = 1");
+        stale = (await users.FindByNameAsync("concurent2fa.it"))!;
+        await ChangeAsync("concurent2fa.it", "AccessFailedCount = 5, LockoutEndAt = DATEADD(minute, 15, SYSUTCDATETIME())");
+        Assert.False((await users.ResetAccessFailedCountAsync(stale)).Succeeded);
+        Assert.Equal("1|1|5|10", await StateAsync("concurent2fa.it"));
+
+        // In flux: codul corect, dar contul blocat intre timp de alte cereri, raspunde „blocat”, nu „corect”, deci dezactivarea nu mai urmeaza.
+        await ChangeAsync("concurent2fa.it", "AccessFailedCount = 1, LockoutEndAt = NULL");
+        stale = (await users.FindByNameAsync("concurent2fa.it"))!;
+        await ChangeAsync("concurent2fa.it", "AccessFailedCount = 5, LockoutEndAt = DATEADD(minute, 15, SYSUTCDATETIME())");
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        Assert.Equal(PasswordCheck.LockedOut, await flow.CheckAuthenticatorCodeAsync(stale, Totp.Compute(key, DateTimeOffset.UtcNow.AddSeconds(30))));
+        Assert.Equal("1|1|5|10", await StateAsync("concurent2fa.it"));
+
+        // Activarea refuzata: 2FA ramane oprit, fara coduri de rezerva.
+        var inactive = (await users.FindByNameAsync("concurentactivare.it"))!;
+        await ChangeAsync("concurentactivare.it", "AccessFailedCount = 1");
+        Assert.Null(await flow.EnableTwoFactorAsync(inactive, 10));
+        Assert.Equal("0|0|1|0", await StateAsync("concurentactivare.it"));
+        Assert.False(inactive.TwoFactorEnabled);
     }
 
     [Fact]

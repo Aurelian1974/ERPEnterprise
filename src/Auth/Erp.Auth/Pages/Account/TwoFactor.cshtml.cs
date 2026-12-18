@@ -14,7 +14,6 @@ namespace Erp.Auth.Pages.Account;
 /// </summary>
 [Authorize]
 public sealed class TwoFactorModel(
-    SignInManager<UserAccount> signIn,
     UserManager<UserAccount> users,
     AccountFlow flow,
     IStringLocalizer<AccountText> text,
@@ -112,10 +111,20 @@ public sealed class TwoFactorModel(
                 return Page();
         }
 
-        await users.SetTwoFactorEnabledAsync(user, true);
-        RecoveryCodes = [.. await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount) ?? []];
-        // Amprenta de securitate s-a schimbat: cookie-ul se reemite (aceeasi sesiune), fara pasul 2FA obligatoriu.
-        await signIn.RefreshSignInAsync(user);
+        if (await flow.EnableTwoFactorAsync(user, RecoveryCodeCount) is not { } codes)
+        {
+            // Contul s-a modificat între timp (R139): 2FA nu s-a activat, se reîncearcă pe starea recitită.
+            Error = text["Error.ConcurrencyFailure"];
+            Describe(user);
+            if (!AlreadyEnabled)
+            {
+                await PrepareKeyAsync(user);
+            }
+
+            return Page();
+        }
+
+        RecoveryCodes = codes;
         return Page();
     }
 
@@ -169,10 +178,13 @@ public sealed class TwoFactorModel(
                 return Page();
         }
 
-        await users.SetTwoFactorEnabledAsync(user, false);
-        await users.ResetAuthenticatorKeyAsync(user);
-        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
-        await signIn.RefreshSignInAsync(user);
+        if (!await flow.DisableTwoFactorAsync(user))
+        {
+            Error = text["Error.ConcurrencyFailure"];
+            Describe(user);
+            return Page();
+        }
+
         logger.LogInformation("2FA dezactivat de utilizatorul {User}.", user.UserName);
         Describe(user);
         Disabled = true;

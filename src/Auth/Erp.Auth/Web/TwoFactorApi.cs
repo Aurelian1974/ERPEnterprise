@@ -34,6 +34,7 @@ public static class TwoFactorApi
     public const string DisableRefused = "IDS_TWO_FACTOR_REQUIRED";
     public const string LockedOut = "IDS_ACCOUNT_LOCKED";
     public const string NotEnabled = "IDS_TWO_FACTOR_NOT_ENABLED";
+    public const string AccountChanged = "IDS_ACCOUNT_CHANGED";
 
     public static IEndpointRouteBuilder MapTwoFactorApi(this IEndpointRouteBuilder endpoints)
     {
@@ -59,7 +60,7 @@ public static class TwoFactorApi
     }
 
     private static async Task<RecoveryCodesDto> EnableAsync(EnableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,
-        SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, AccountFlow flow)
+        IStringLocalizer<AccountText> text, AccountFlow flow)
     {
         var user = await CurrentAsync(http, users, text);
         if (user.TwoFactorEnabled)
@@ -69,14 +70,12 @@ public static class TwoFactorApi
 
         await RequirePasswordAsync(flow, user, request.Password, text, codeFollows: true);
         await RequireCodeAsync(flow, user, request.Code, text);
-        await users.SetTwoFactorEnabledAsync(user, true);
-        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, TwoFactorModel.RecoveryCodeCount) ?? [];
-        await signIn.RefreshSignInAsync(user);
+        var codes = await flow.EnableTwoFactorAsync(user, TwoFactorModel.RecoveryCodeCount) ?? throw Changed(text);
         return new RecoveryCodesDto([.. codes]);
     }
 
     private static async Task<IResult> DisableAsync(DisableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,
-        SignInManager<UserAccount> signIn, IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow)
+        IStringLocalizer<AccountText> text, ILoggerFactory loggers, AccountFlow flow)
     {
         var user = await CurrentAsync(http, users, text);
         if (!user.TwoFactorEnabled || user.TwoFactorRequired)
@@ -86,10 +85,11 @@ public static class TwoFactorApi
 
         await RequirePasswordAsync(flow, user, request.Password, text, codeFollows: true);
         await RequireCodeAsync(flow, user, request.Code, text);
-        await users.SetTwoFactorEnabledAsync(user, false);
-        await users.ResetAuthenticatorKeyAsync(user);
-        await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
-        await signIn.RefreshSignInAsync(user);
+        if (!await flow.DisableTwoFactorAsync(user))
+        {
+            throw Changed(text);
+        }
+
         loggers.CreateLogger("Erp.Auth.TwoFactor").LogInformation("2FA dezactivat de utilizatorul {User}.", user.UserName);
         return Results.NoContent();
     }
@@ -111,6 +111,9 @@ public static class TwoFactorApi
         loggers.CreateLogger("Erp.Auth.TwoFactor").LogInformation("Coduri de rezerva 2FA inlocuite de utilizatorul {User}.", user.UserName);
         return new RecoveryCodesDto([.. codes]);
     }
+
+    /// <summary>Contul s-a modificat intre timp (alta sesiune, administratorul): scrierea refuzata de ConcurrencyStamp nu se raporteaza ca reusita (R139).</summary>
+    private static ErpException Changed(IStringLocalizer<AccountText> text) => new(ErpErrorKind.Conflict, AccountChanged, text["Error.ConcurrencyFailure"]);
 
     private static async Task<UserAccount> CurrentAsync(HttpContext http, UserManager<UserAccount> users, IStringLocalizer<AccountText> text) =>
         await users.GetUserAsync(http.User) ?? throw new ErpException(ErpErrorKind.Unauthenticated, "IDS_UNAUTHENTICATED", text["Common.Unauthenticated"]);

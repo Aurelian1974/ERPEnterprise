@@ -47,4 +47,43 @@ public sealed class ErpUserManager(
         attempt.LockedNow = result.Succeeded && await IsLockedOutAsync(user);
         return result;
     }
+
+    /// <summary>
+    /// Codul corect readuce incercarile la zero si cand contul s-a modificat intre timp (R139): scrierea refuzata de ConcurrencyStamp se reia peste
+    /// starea recitita, ca numararea. Contul blocat intre timp ramane blocat, cu rezultatul refuzat.
+    /// </summary>
+    public override async Task<IdentityResult> ResetAccessFailedCountAsync(UserAccount user)
+    {
+        var result = await base.ResetAccessFailedCountAsync(user);
+        for (var retry = 0; retry < MaxRetries && result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)); retry++)
+        {
+            if (await FindByIdAsync(user.SubjectId.ToString()) is not { } current)
+            {
+                return result;
+            }
+
+            user.CopyStateFrom(current);
+            if (await IsLockedOutAsync(user))
+            {
+                return result;
+            }
+
+            result = await base.ResetAccessFailedCountAsync(user);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Codurile de rezerva se salveaza direct in ids.UserRecoveryCode (store-ul nu le tine pe cont), deci fara scrierea contului de dupa, din
+    /// UserManager: refuzata de ConcurrencyStamp, intorcea null desi codurile se schimbasera, iar ecranul nu le arata (R139).
+    /// </summary>
+    public override async Task<IEnumerable<string>?> GenerateNewTwoFactorRecoveryCodesAsync(UserAccount user, int number)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(user);
+        var codes = Enumerable.Range(0, number).Select(_ => CreateTwoFactorRecoveryCode()).ToList();
+        await ((IUserTwoFactorRecoveryCodeStore<UserAccount>)Store).ReplaceCodesAsync(user, codes, CancellationToken);
+        return codes;
+    }
 }
