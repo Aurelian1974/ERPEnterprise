@@ -5,7 +5,7 @@ CREATE OR ALTER PROCEDURE fin.usp_OpeningBalance_Import
 AS
 BEGIN
     -- Un lot din importul soldurilor initiale (F3 4.9; 02.01, 4.8 pasul 4), in tranzactia apelantului, pe seturi: partidele noi (cele deja
-    -- importate se sar, deci reluarea nu dubleaza nimic, F3-A13) si profilul financiar al partenerilor fara profil. Restul de plata e valoarea
+    -- importate in aceeasi firma se sar, deci reluarea nu dubleaza nimic, F3-A13; alta firma are partidele ei, R127) si profilul financiar al partenerilor fara profil. Restul de plata e valoarea
     -- importata (restul de la data pornirii). Intoarce cate partide s-au creat.
     -- Un partener unit intre validarea fisierului si confirmare: partida si profilul sunt ale celui efectiv (N5.6, SP-24); cheia sursei ramane cu
     -- partenerul din fisier, ca reluarea sa o recunoasca. Profilul nu se creeaza daca unul dintre cei uniti in el il are inca: consumatorul unirii
@@ -25,7 +25,7 @@ BEGIN
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = r.PartnerId
     WHERE NOT EXISTS (SELECT 1 FROM fin.OpenItem AS o WITH (UPDLOCK, HOLDLOCK)
                       WHERE o.SourceDocumentType = 'Finance.OpeningBalance' AND o.SourceDocumentId = r.PartnerId AND o.SourceLineKey = r.LineKey
-                        AND o.Role = r.Role);
+                        AND o.Role = r.Role AND o.CompanyId = @CompanyId);
 
     INSERT INTO fin.PartnerFinanceProfile (CompanyId, PartnerId, Role, CreatedBy)
     SELECT DISTINCT @CompanyId, x.PartnerId, r.Role, @UserId

@@ -5,6 +5,7 @@ using Erp.Finance.Application.Periods;
 using Erp.Finance.Application.Reporting;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Finance.Domain.Settlement;
 using Microsoft.Extensions.DependencyInjection;
 using Erp.Finance.Contracts.Periods;
 using Microsoft.Data.SqlClient;
@@ -99,6 +100,27 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
         await Send(new CancelOpeningBalances(id));
         Assert.Empty((await Send(new RunTrialBalance(April, new DateOnly(2026, 4, 30)))).Rows);
         Assert.All((await Send(new GetAccountingPeriods())).Single(y => y.Year == 2026).Periods, p => Assert.Equal(PeriodState.Open, p.Status));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-A13")]
+    public async Task Two_companies_import_the_same_partner_document_and_role_each_with_its_own_open_item()
+    {
+        // Partenerii sunt comuni firmelor (SP-25): aceeasi partida de sold initial, in doua firme, sunt doua partide (R127); reluarea nu dubleaza.
+        var partner = await Scalar("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Client Comun SRL', 1, @Fiscal, 1, 0, 1, N'Str. Mare 3', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("CC-"), Fiscal = Unique("RO9") });
+        var date = new DateOnly(2025, 12, 31);
+        OpeningItemRow[] rows = [new(1, partner, PartnerRole.Customer, OpenItemKind.OpeningBalance, "SI-COMUN", "SI-COMUN", date, date, "RON", 1m, 700m, 700m, 0m, false)];
+        Task<int> Import(int company) => InTransaction(sp => sp.GetRequiredService<Application.Settlement.IOpeningBalanceStore>().ImportAsync(company, rows, 1, Ct));
+
+        Assert.Equal((1, 1, 0, 0), (await Import(Database.CompanyId), await Import(Database.LimitCompanyId), await Import(Database.CompanyId), await Import(Database.LimitCompanyId)));
+        Assert.Equal(2, await Scalar("""
+            SELECT COUNT(*) FROM fin.OpenItem WHERE SourceDocumentType = 'Finance.OpeningBalance' AND SourceDocumentId = @partner
+              AND CompanyId IN (@A, @B) AND OpenAmount = 700
+            """, new { partner, A = Database.CompanyId, B = Database.LimitCompanyId }));
     }
 
     private static OpeningBalanceRowInput Row(int n, string code, string od = "0", string oc = "0", string td = "0", string tc = "0", string cd = "0", string cc = "0",
