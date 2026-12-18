@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCountScanPage } from './AssetCountScanPage';
-import { readQueue, scanApi, type ScanLine, type ScanList, type ScanScope } from './scanApi';
+import { readQueue, scanApi, type QueuedScan, type ScanLine, type ScanList, type ScanScope } from './scanApi';
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
@@ -42,6 +42,18 @@ const place: ScanScope = {
 
 const list = { header: { assetCountId: 5, locationId: 10 }, lines: [line(1, 'MF 1', 10), line(2, 'MF 2', 11)], extras: [] } as unknown as ScanList;
 
+/** Pagina de scanare, cu locația „DEP” aleasă. */
+function openPlace() {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(['fa', 'count-scan', 'scope'], [place]);
+  render(
+    <QueryClientProvider client={client}>
+      <AssetCountScanPage />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'DEP · Depozit' }));
+}
+
 /** Pagina cu locația aleasă și lista locației încă pe drum; `arrive` o livrează. */
 async function openBeforeTheList(): Promise<(value: ScanList) => Promise<void>> {
   const waiting: ((value: ScanList) => void)[] = [];
@@ -51,14 +63,7 @@ async function openBeforeTheList(): Promise<(value: ScanList) => Promise<void>> 
         waiting.push(resolve);
       }),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-  client.setQueryData(['fa', 'count-scan', 'scope'], [place]);
-  render(
-    <QueryClientProvider client={client}>
-      <AssetCountScanPage />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'DEP · Depozit' }));
+  openPlace();
   await vi.waitFor(() => expect(waiting).toHaveLength(1));
   return async (value) =>
     act(async () => {
@@ -76,21 +81,23 @@ function scan(code: string) {
 const said = (message: string) => notify.mock.calls.filter(([text]) => text === message).length;
 
 /** Serverul confirmă scanările: „MF 2” e din altă locație, „NECUNOSCUT” nu e pe nicio listă, restul găsite; `duplicate` = le avea deja (retrimitere). */
+function answer(scans: readonly QueuedScan[], duplicate: boolean): Awaited<ReturnType<typeof scanApi.send>> {
+  return {
+    data: scans.map((q) => ({
+      scanId: q.scanId,
+      duplicate,
+      resultKind: q.code === 'MF 2' ? 2 : q.code === 'NECUNOSCUT' ? 3 : 1,
+      code: q.code,
+      labelCode: q.code,
+      expectedLocationName: 'Hala',
+      alreadyFoundCommitteeNo: null,
+    })),
+    response: new Response(null, { status: 200 }),
+  } as unknown as Awaited<ReturnType<typeof scanApi.send>>;
+}
+
 function serverAnswers(duplicate: boolean) {
-  vi.mocked(scanApi.send).mockImplementation((_, scans) =>
-    Promise.resolve({
-      data: scans.map((q) => ({
-        scanId: q.scanId,
-        duplicate,
-        resultKind: q.code === 'MF 2' ? 2 : q.code === 'NECUNOSCUT' ? 3 : 1,
-        code: q.code,
-        labelCode: q.code,
-        expectedLocationName: 'Hala',
-        alreadyFoundCommitteeNo: null,
-      })),
-      response: new Response(null, { status: 200 }),
-    } as unknown as Awaited<ReturnType<typeof scanApi.send>>),
-  );
+  vi.mocked(scanApi.send).mockImplementation((_, scans) => Promise.resolve(answer(scans, duplicate)));
 }
 
 describe('scanarea înainte ca lista locației să sosească', () => {
@@ -171,5 +178,66 @@ describe('scanarea înainte ca lista locației să sosească', () => {
     await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(2));
     await arrive(list);
     expect(notify.mock.calls.slice(1)).toEqual([['Inventarul este închis.', 'error']]);
+  });
+});
+
+describe('trimiterea cozii (R136)', () => {
+  /** Serverul răspunde numai când testul o cere: `answers[0]()` confirmă prima trimitere încă fără răspuns. */
+  let answers: (() => void)[];
+
+  beforeEach(() => {
+    localStorage.clear();
+    notify.mockReset();
+    vi.restoreAllMocks();
+    answers = [];
+    vi.spyOn(scanApi, 'list').mockResolvedValue(list);
+    vi.spyOn(scanApi, 'send').mockImplementation(
+      (_, scans) =>
+        new Promise((resolve) => {
+          answers.push(() => resolve(answer(scans, false)));
+        }),
+    );
+  });
+
+  async function confirm() {
+    await act(async () => {
+      answers.shift()?.();
+      await Promise.resolve();
+    });
+  }
+
+  const sentCodes = () => vi.mocked(scanApi.send).mock.calls.map(([, scans]) => scans.map((q) => q.code));
+
+  it('scanarea făcută cât timp pleacă cea dinainte pleacă imediat după ea', async () => {
+    openPlace();
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(1));
+    scan('MF 1');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    scan('MF 2');
+
+    await confirm();
+    await vi.waitFor(() => expect(sentCodes()).toEqual([['MF 1'], ['MF 2']]));
+    await confirm();
+    await vi.waitFor(() => expect(readQueue()).toEqual([]));
+  });
+
+  it('„Încheie locația” așteaptă și scanarea făcută în timpul trimiterii, fără să refuze ca offline', async () => {
+    const finish = vi
+      .spyOn(scanApi, 'finish')
+      .mockResolvedValue({ assetCountId: 5, locationId: 10, finishedAt: '2026-12-18T10:00:00Z', found: 1, expected: 1, missing: 0 });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    openPlace();
+    await vi.waitFor(() => expect(scanApi.list).toHaveBeenCalledTimes(1));
+    scan('MF 1');
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    scan('MF 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Încheie locația' }));
+
+    await confirm();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    expect(finish).not.toHaveBeenCalled();
+    await confirm();
+    await vi.waitFor(() => expect(finish).toHaveBeenCalledTimes(1));
+    expect(said('Locația se poate încheia numai cu legătură la server, după trimiterea scanărilor din coadă.')).toBe(0);
   });
 });

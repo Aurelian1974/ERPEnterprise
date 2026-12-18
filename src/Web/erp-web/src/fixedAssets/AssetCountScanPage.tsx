@@ -221,19 +221,35 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     }
   }, [countId, load, notify, queryClient]);
 
+  // Coada pleacă lot după lot cât timp fiecare trimitere o micșorează: scanarea făcută cât timp pleca cea dinainte pleacă imediat după ea,
+  // nu la următoarea scanare sau la temporizator (R136). Fără progres (fără rețea, server indisponibil), se oprește până la următoarea încercare.
+  const drain = useCallback(async () => {
+    const waiting = () => readQueue().filter((q) => q.countId === countId).length;
+    for (let before = waiting(); before > 0 && navigator.onLine;) {
+      await send();
+      const after = waiting();
+      if (after >= before) return;
+      before = after;
+    }
+  }, [countId, send]);
+
   const flush = useCallback(async () => {
     if (sending.current !== null) {
       await sending.current;
-      return;
+      // Ce s-a pus în coadă după ultima verificare a trimiterii de mai sus pleacă acum; altfel așteaptă trimiterea pornită de alt apel.
+      if (sending.current !== null) {
+        await sending.current;
+        return;
+      }
     }
     if (!navigator.onLine) return;
-    sending.current = send();
+    sending.current = drain();
     try {
       await sending.current;
     } finally {
       sending.current = null;
     }
-  }, [send]);
+  }, [drain]);
 
   useEffect(() => {
     // Prima încărcare și trimiterea cozii pornesc din callback-uri (temporizator, reconectare), nu direct din efect.
