@@ -9,7 +9,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Detaliază `GIT-03` ([Git și li
 
 ## 2. Cine
 
-Agentul `code-reviewer` (`.claude/agents/code-reviewer.md`), în context separat de cel care a scris codul, numai cu `Read`, `Grep` și `Glob`. Nu are `Bash`, `Edit` sau `Write`: nu rulează nimic și nu repară nimic. Verificările mecanice le rulează scriptul, nu el.
+Agentul `code-reviewer` (`.claude/agents/code-reviewer.md`), în context separat de cel care a scris codul, numai cu `Read`, `Grep` și `Glob`. Nu are `Bash`, `Edit` sau `Write`: nu rulează nimic și nu repară nimic. Verificările mecanice le rulează scriptul, nu el. Înaintea lui rulează, în paralel, specialiștii de revizuire `review-sql`, `review-csharp` și `review-ui`, câte unul pentru fiecare strat atins de diff, numai cu `Read`, `Grep`, `Glob`. Rapoartele lor sunt intrări pentru `code-reviewer`, nu verdicte.
 
 ## 3. Ce primește
 
@@ -20,6 +20,7 @@ Agentul `code-reviewer` (`.claude/agents/code-reviewer.md`), în context separat
 | `cerinta.md` | [Cerința pasului](StepDefinition.md), scrisă înaintea codului |
 | `diff.patch` | Diff-ul schimbărilor pasului |
 | `verificari.log` | Ieșirea compilării, a testelor unitare și a lint-ului, cu codul de ieșire al fiecăreia |
+| `review-sql.md`, `review-csharp.md`, `review-ui.md` | Constatările specialiștilor, salvate neschimbate de agentul principal |
 
 Testele de integrare SQL nu sunt în jurnal: rulează după push, în `build/eod.ps1` ([anexa de rulare](Verificari_Rulare.md)).
 
@@ -27,7 +28,7 @@ Testele de integrare SQL nu sunt în jurnal: rulează după push, în `build/eod
 
 1. **Verificările:** `verificari.log` arată compilarea, testele și lint-ul trecute. Dacă nu, raportul are o singură constatare `BLOCANT` și revizuirea se oprește.
 2. **Cerința:** s-a făcut ce cere `cerinta.md`, fiecare criteriu de acceptare e acoperit și nu s-a atins nimic din „În afara scopului”. Un criteriu care cere test de integrare se verifică prin citirea testului (acoperă criteriul și fiecare `THROW`, `TST-03`) și se trece în raport la „Dovedite după push”: dovada lui e integrarea SQL din `eod.ps1`, nu jurnalul.
-3. **Regulile:** cele din Bune practici pentru tipurile de fișiere atinse, citite din fișierele indicate de [index](../BUNE_PRACTICI.md); [excepțiile](Exceptii.md) marcate se acceptă dacă motivul e concret.
+3. **Regulile:** pentru straturile cu specialist, se verifică fiecare constatare a lui; o constatare se respinge numai cu demonstrație, notată la «Note pentru apelant». Pentru fișierele fără specialist (scripturi, configurări, documentație), regulile se citesc din fișierele indicate de [index](../BUNE_PRACTICI.md). [Excepțiile](Exceptii.md) marcate se acceptă dacă motivul e concret.
 4. **Riscurile ERP:** tranzacții și atomicitate, sume și rotunjiri, migrații, izolarea pe firmă, securitate.
 
 ## 5. Reguli

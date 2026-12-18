@@ -23,7 +23,7 @@ Pasi mici, livrabili si verificabili independent: fisiere, obiecte SQL, criterii
 ## Faza 2 - fiecare pas
 
 1. La cod, intai cerinta (`./build/prepare-review.ps1 -Pas <id> -Init`); implementeaza minimul.
-2. La cod, [revizuire](../../../Docs/arhitectura/bune-practici/00_Proces/CodeReview.md): `./build/prepare-review.ps1 -Pas <id>` (build, teste, lint), apoi `code-reviewer`; fara `APROBAT` nu livrezi; doua `RESPINS` = `BLOCAT`. La documente: `./build/check-docs.ps1`.
+2. La cod, [revizuire](../../../Docs/arhitectura/bune-practici/00_Proces/CodeReview.md): `./build/prepare-review.ps1 -Pas <id>` (build, teste, lint), apoi [erp-review](../erp-review/SKILL.md); fara `APROBAT` nu livrezi; doua `RESPINS` = `BLOCAT`. La documente: `./build/check-docs.ps1`.
 3. Livrare: `./build/eod.ps1 -Message "<Modul>: ... Revizuire: APROBAT, runda N"` (`GIT-02`), cu `-WaitSql` cand pasul atinge SQL sau store-uri; migrarea intra in commitul codului care depinde de ea.
 4. Asteapta integrarea (`integrare.json` diferit de `running`) fara alte compilari/teste; la `failed` repari intai. Actualizeaza `PROGRESS.md`.
 

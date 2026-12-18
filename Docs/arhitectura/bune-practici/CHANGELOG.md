@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Revizuirea pe specialiști din 18.12.2026
+
+Făcută de Claude la pasul G62, cu textul propus în documentul de predare al variantei A2 (revizuirea pe specialiști SQL, C# și UI), aleasă de Aurelian, care a deblocat `00_Proces` pentru această modificare pe 18.12.2026. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `00_Proces/CodeReview.md` | §2: înaintea lui `code-reviewer` rulează, în paralel, specialiștii `review-sql`, `review-csharp`, `review-ui`, numai citire; rapoartele lor sunt intrări, nu verdicte. §3: fișierele `review-<domeniu>.md`. §4 pasul 3: pe straturile cu specialist, `code-reviewer` verifică fiecare constatare a lui și o respinge numai cu demonstrație; regulile se citesc din index numai pentru fișierele fără specialist | Fiecare specialist citește integral regulile stratului lui; `code-reviewer` nu le mai recitește și rămâne singurul verdict. Procedura e în skill-ul `erp-review` |
+
 ## Răspunsul 400 în contractul API din 17.12.2026
 
 Făcute de Claude la pasul G53 (punctele R93 și R138 din [Rămase generale](../RAMASE-GENERALE.md)). Declararea centrală (varianta A) a fost aleasă de Aurelian pe 17.12.2026. Nicio regulă nouă.

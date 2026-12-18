@@ -30,10 +30,12 @@ Globurile urmeaza structura reala a depozitului. Cand structura se schimba, ajus
 | --- | --- |
 | [ERP Architect](agents/erp-architect.agent.md) | Analiza si plan, numai citire/cautare; fara modificari sau teste executate |
 | [ERP Implementer](agents/erp-implementer.agent.md) | Implementare limitata la cerinta, teste si raportarea rezultatului |
+| [review-sql](agents/review-sql.agent.md), [review-csharp](agents/review-csharp.agent.md), [review-ui](agents/review-ui.agent.md) | Specialistii revizuirii, numai citire, ascunsi din lista (`user-invocable: false`): constatarile pe stratul lor, fara verdict; porniti de [/erp-review](skills/erp-review/SKILL.md) |
+| [erp-reviewer](agents/erp-reviewer.agent.md) | Verdictul revizuirii, numai citire: cerinta, riscurile ERP si constatarile specialistilor (echivalentul lui `code-reviewer`) |
 
-In Claude Code exista in plus agentul de revizuire `.claude/agents/code-reviewer.md` (numai `Read`, `Grep`, `Glob`): poarta obligatorie inaintea commitului la pasii cu cod, dupa `./build/prepare-review.ps1 -Pas <id>`, care scrie diff-ul si jurnalul verificarilor in `artifacts/review/<pas>/` ([procedura](../Docs/arhitectura/bune-practici/00_Proces/CodeReview.md)). Copilot nu il are: acolo revizuirea ramane pe checklist.
+Revizuirea e poarta obligatorie inaintea commitului la pasii cu cod ([procedura](../Docs/arhitectura/bune-practici/00_Proces/CodeReview.md)): `./build/prepare-review.ps1 -Pas <id>` scrie diff-ul si jurnalul verificarilor in `artifacts/review/<pas>/`, apoi [/erp-review](skills/erp-review/SKILL.md) porneste specialistii straturilor atinse si, ultimul, revizorul care da verdictul. In Claude Code agentii sunt in `.claude/agents` (`review-sql`, `review-csharp`, `review-ui`, `code-reviewer`, numai `Read`, `Grep`, `Glob`); in Copilot, cei din tabel.
 
-Selecteaza un singur rol potrivit. Nu exista handoff sau echipa automata de agenti; niciun model nu este fixat. Agentul standard poate folosi aceleasi instructiuni si skill-uri.
+Selecteaza un singur rol potrivit. Nu exista handoff sau echipa automata de agenti; singura delegare automata e revizuirea pe specialisti; niciun model nu este fixat. Agentul standard poate folosi aceleasi instructiuni si skill-uri.
 
 ## Skill-uri la nevoie
 
@@ -43,6 +45,7 @@ Selecteaza un singur rol potrivit. Nu exista handoff sau echipa automata de agen
 | [/erp-vertical-slice](skills/erp-vertical-slice/SKILL.md) | Un caz de utilizare de business, cu teste | „Implementeaza cazul aprobat de modificare a partenerului.” |
 | [/erp-installer](skills/erp-installer/SKILL.md) | O sarcina T1-T13, cu verificarile IA aferente | „Implementeaza T1; nu instala nimic pe acest calculator.” |
 | [/erp-autonomous](skills/erp-autonomous/SKILL.md) | Lucru autonom pe mai multi pasi: plan, livrare pe pas, blocaje, raport | „Lucreaza autonom pasii 1-5 din M3; la final fa kitul de testare.” |
+| [/erp-review](skills/erp-review/SKILL.md) | Revizuirea unui pas cu cod: specialistii SQL, C#, UI in paralel, apoi verdictul unic | „Revizuieste pasul G62, runda 1.” |
 
 Pentru o editare triviala nu este necesar un skill. Imbunatateste skill-ul existent pentru un caz repetat in loc de a crea unul care dubleaza acelasi flux.
 
@@ -66,7 +69,7 @@ Obiectiv: **consum cat mai mic de tokeni fara pierderea corectitudinii**. Limite
 - Nucleu global (`AGENTS.md`) + `copilot-instructions.md`: maximum 650 de cuvinte. `CLAUDE.md`: maximum 650 de cuvinte, fara reguli copiate.
 - Fiecare punte din `.claude/rules` si `.claude/skills`: o singura trimitere, fara continut propriu.
 - Fiecare instructiune pe domeniu: maximum 400 de cuvinte.
-- Fiecare agent: maximum 200 de cuvinte (agentul de revizuire din `.claude/agents`: 300); fiecare skill: maximum 500.
+- Fiecare agent: maximum 200 de cuvinte (agentii din `.claude/agents`: 300); fiecare skill: maximum 500 (fisierele lui de lucru, ca listele specialistilor, nu au limita: cat mai scurte, cu ID-uri, fara reguli copiate).
 - Ghidul de fata si documentele-sursa nu se incarca integral la fiecare cerere. Exceptia de citire integrala pentru implementarea installer-ului este obligatorie.
 
 La modificari ruleaza `./build/check-docs.ps1` (si din hook-ul pre-commit): verifica legaturile locale, intervalele de reguli din indexul Bunelor practici, limitele de mai sus, globurile puntilor si numele/descrierile skill-urilor. Frontmatter-ul si potrivirea globurilor pe un fisier pozitiv si unul negativ se verifica manual. Numararea cuvintelor separate prin spatii este doar o masura reproductibila a dimensiunii; numarul real de tokeni depinde de model si de contextul incarcat.
