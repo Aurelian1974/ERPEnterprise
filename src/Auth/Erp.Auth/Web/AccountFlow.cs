@@ -139,6 +139,12 @@ public sealed class AccountFlow(
         }
 
         var result = await signIn.TwoFactorRecoveryCodeSignInAsync(code);
+        if (result.IsLockedOut)
+        {
+            // Blocat între timp de alte cereri (R140): codul nu se mai numără.
+            return result;
+        }
+
         if (!result.Succeeded && await users.GetLockoutEnabledAsync(user))
         {
             await users.AccessFailedAsync(user);

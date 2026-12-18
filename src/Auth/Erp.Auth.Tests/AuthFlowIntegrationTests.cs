@@ -60,7 +60,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it", "concurent2fa.it", "concurentactivare.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it", "concurent2fa.it", "concurentactivare.it", "blocatintretimp.it", "blocatintretimp2fa.it", "blocatpasul2.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -538,6 +538,129 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Null(await flow.EnableTwoFactorAsync(inactive, 10));
         Assert.Equal("0|0|1|0", await StateAsync("concurentactivare.it"));
         Assert.False(inactive.TwoFactorEnabled);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A20")]
+    public async Task Correct_password_or_code_does_not_open_an_account_locked_after_the_request_read_it()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var (_, post, key) = await OpenTwoFactorAsync(host, "blocatintretimp2fa.it");
+        Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password = AuthDatabase.UserPassword, code = Totp.Compute(key, DateTimeOffset.UtcNow) }));
+        const string state = "SELECT CONCAT(AccessFailedCount, '|', IIF(LockoutEndAt > SYSUTCDATETIME(), 1, 0)) FROM ids.UserAccount WHERE UserName = @UserName;";
+        Task<string> StateAsync(string userName) => database.ScalarAsync<string>(state, new { UserName = userName });
+        // Cererile gresite pornite odata cu cea corecta blocheaza contul dupa ce aceasta l-a citit, cu numaratoarea la zero (R140).
+        Task LockAsync(string userName) => database.ExecuteAsync("""
+            UPDATE ids.UserAccount SET AccessFailedCount = 5, LockoutEndAt = DATEADD(minute, 15, SYSUTCDATETIME()), ConcurrencyStamp = CONVERT(nvarchar(36), NEWID())
+            WHERE UserName = @UserName;
+            """, new { UserName = userName });
+        Task UnlockAsync(string userName) =>
+            database.ExecuteAsync("UPDATE ids.UserAccount SET AccessFailedCount = 0, LockoutEndAt = NULL WHERE UserName = @UserName;", new { UserName = userName });
+
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<UserAccount>>();
+        var signIn = scope.ServiceProvider.GetRequiredService<SignInManager<UserAccount>>();
+        var flow = scope.ServiceProvider.GetRequiredService<AccountFlow>();
+
+        // Readucerea la zero nu mai trece de blocare doar pentru ca numaratoarea citita era zero.
+        var stale = (await users.FindByNameAsync("blocatintretimp.it"))!;
+        await LockAsync("blocatintretimp.it");
+        Assert.False((await users.ResetAccessFailedCountAsync(stale)).Succeeded);
+        Assert.Equal("5|1", await StateAsync("blocatintretimp.it"));
+
+        // Autentificarea cu parola corecta raspunde „blocat”, nu „reusit” si nici „parola gresita”.
+        await UnlockAsync("blocatintretimp.it");
+        stale = (await users.FindByNameAsync("blocatintretimp.it"))!;
+        await LockAsync("blocatintretimp.it");
+        Assert.True((await signIn.CheckPasswordSignInAsync(stale, AuthDatabase.UserPassword, lockoutOnFailure: true)).IsLockedOut);
+        Assert.Equal("5|1", await StateAsync("blocatintretimp.it"));
+
+        // Parola ceruta intr-o sesiune deschisa: la fel, cu sesiunile contului revocate.
+        await UnlockAsync("blocatintretimp.it");
+        stale = (await users.FindByNameAsync("blocatintretimp.it"))!;
+        await LockAsync("blocatintretimp.it");
+        Assert.Equal(PasswordCheck.LockedOut, await flow.CheckPasswordAsync(stale, AuthDatabase.UserPassword));
+        Assert.Equal("5|1", await StateAsync("blocatintretimp.it"));
+
+        // Codul corect din aplicatie, cu numaratoarea citita la zero.
+        stale = (await users.FindByNameAsync("blocatintretimp2fa.it"))!;
+        Assert.Equal(0, stale.AccessFailedCount);
+        await LockAsync("blocatintretimp2fa.it");
+        Assert.Equal(PasswordCheck.LockedOut, await flow.CheckAuthenticatorCodeAsync(stale, Totp.Compute(key, DateTimeOffset.UtcNow.AddSeconds(30))));
+        Assert.Equal("5|1", await StateAsync("blocatintretimp2fa.it"));
+
+        // Parola corecta a contului cu 2FA: SignInManager nu readuce la zero, deci blocarea se verifica pe contul recitit.
+        await UnlockAsync("blocatintretimp2fa.it");
+        stale = (await users.FindByNameAsync("blocatintretimp2fa.it"))!;
+        await LockAsync("blocatintretimp2fa.it");
+        Assert.True((await signIn.CheckPasswordSignInAsync(stale, AuthDatabase.UserPassword, lockoutOnFailure: true)).IsLockedOut);
+        await UnlockAsync("blocatintretimp2fa.it");
+        stale = (await users.FindByNameAsync("blocatintretimp2fa.it"))!;
+        await LockAsync("blocatintretimp2fa.it");
+        Assert.Equal(PasswordCheck.LockedOut, await flow.CheckPasswordAsync(stale, AuthDatabase.UserPassword));
+        Assert.Equal("5|1", await StateAsync("blocatintretimp2fa.it"));
+
+        // Fara blocare, parola corecta trece si readuce la zero.
+        await database.ExecuteAsync("UPDATE ids.UserAccount SET AccessFailedCount = 2, LockoutEndAt = NULL WHERE UserName = N'blocatintretimp.it';");
+        stale = (await users.FindByNameAsync("blocatintretimp.it"))!;
+        Assert.True((await signIn.CheckPasswordSignInAsync(stale, AuthDatabase.UserPassword, lockoutOnFailure: true)).Succeeded);
+        Assert.Equal("0|0", await StateAsync("blocatintretimp.it"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A20")]
+    public async Task Second_sign_in_step_with_a_correct_code_does_not_open_an_account_locked_during_the_request()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var browser = host.Browser();
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "blocatpasul2.it", ["Password"] = AuthDatabase.UserPassword });
+        var key = await SharedKeyAsync(browser);
+        var enabled = await browser.PostFormAsync("/account/2fa", "/account/2fa",
+            new() { ["Password"] = AuthDatabase.UserPassword, ["Code"] = Totp.Compute(key, DateTimeOffset.UtcNow) });
+        var codes = Regex.Matches(await enabled.Content.ReadAsStringAsync(Ct), "<span>([A-Z0-9-]{8,})</span>").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(10, codes.Count);
+        await browser.PostFormAsync("/account/logout", "/account/password", []);
+        const string state = "SELECT CONCAT(AccessFailedCount, '|', IIF(LockoutEndAt > SYSUTCDATETIME(), 1, 0)) FROM ids.UserAccount WHERE UserName = N'blocatpasul2.it';";
+        const string lockAccount = """
+            UPDATE a SET AccessFailedCount = 5, LockoutEndAt = DATEADD(minute, 15, SYSUTCDATETIME()), ConcurrencyStamp = CONVERT(nvarchar(36), NEWID())
+            FROM ids.UserAccount a JOIN inserted i ON i.{0} = a.Id WHERE a.UserName = N'blocatpasul2.it';
+            """;
+
+        // Alte cereri blocheaza contul in timpul cererii, intre citirea contului si readucerea incercarilor la zero (R140): triggerul de test
+        // ruleaza la retinerea codului din aplicatie, respectiv la consumarea codului de rezerva.
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "blocatpasul2.it", ["Password"] = AuthDatabase.UserPassword });
+        await database.ExecuteAsync("CREATE TRIGGER ids.trg_TestR140_Step ON ids.UserAccount AFTER UPDATE AS IF UPDATE(LastAuthenticatorStep) "
+            + lockAccount.Replace("{0}", "Id", StringComparison.Ordinal));
+        try
+        {
+            var page = await browser.PostFormAsync("/account/login-2fa", "/account/login-2fa", new() { ["Code"] = Totp.Compute(key, DateTimeOffset.UtcNow.AddSeconds(30)) });
+            Assert.Contains("blocat", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
+            Assert.Equal("5|1", await database.ScalarAsync<string>(state));
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP TRIGGER ids.trg_TestR140_Step;");
+        }
+
+        await database.ExecuteAsync("UPDATE ids.UserAccount SET AccessFailedCount = 0, LockoutEndAt = NULL WHERE UserName = N'blocatpasul2.it';");
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "blocatpasul2.it", ["Password"] = AuthDatabase.UserPassword });
+        await database.ExecuteAsync("CREATE TRIGGER ids.trg_TestR140_Recovery ON ids.UserRecoveryCode AFTER UPDATE AS "
+            + lockAccount.Replace("{0}", "UserAccountId", StringComparison.Ordinal));
+        try
+        {
+            const string recovery = "/account/login-2fa?UseRecoveryCode=true";
+            var page = await browser.PostFormAsync(recovery, recovery, new() { ["Code"] = codes[0], ["UseRecoveryCode"] = "true" });
+            Assert.Contains("blocat", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
+            // Codul corect nu se mai numara ca incercare gresita.
+            Assert.Equal("5|1", await database.ScalarAsync<string>(state));
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP TRIGGER ids.trg_TestR140_Recovery;");
+        }
     }
 
     [Fact]

@@ -51,9 +51,20 @@ public sealed class ErpUserManager(
     /// <summary>
     /// Codul corect readuce incercarile la zero si cand contul s-a modificat intre timp (R139): scrierea refuzata de ConcurrencyStamp se reia peste
     /// starea recitita, ca numararea. Contul blocat intre timp ramane blocat, cu rezultatul refuzat.
+    /// Contul se reciteste inainte (R140): cu numaratoarea citita la inceputul cererii la zero, UserManager nu scrie nimic, deci nu vedea
+    /// blocarea facuta intre timp de cererile gresite pornite odata cu aceasta, iar parola sau codul corect deschidea contul blocat.
     /// </summary>
     public override async Task<IdentityResult> ResetAccessFailedCountAsync(UserAccount user)
     {
+        if (await FindByIdAsync(user.SubjectId.ToString()) is { } fresh)
+        {
+            user.CopyStateFrom(fresh);
+            if (await IsLockedOutAsync(user))
+            {
+                return IdentityResult.Failed(new IdentityError { Code = "UserLockedOut", Description = "User is locked out." });
+            }
+        }
+
         var result = await base.ResetAccessFailedCountAsync(user);
         for (var retry = 0; retry < MaxRetries && result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)); retry++)
         {

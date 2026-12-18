@@ -102,6 +102,38 @@ public sealed class ErpSignInManager(
 {
     public override async Task<bool> CanSignInAsync(UserAccount user) => user.CanSignIn && await base.CanSignInAsync(user);
 
+    // Parola sau codul corect, dar contul blocat intre timp de alte cereri (R140): ResetAccessFailedCountAsync refuza, iar SignInManager
+    // raspunde doar „esuat”; utilizatorul afla ca e blocat, nu ca a gresit. La parola, contul se reciteste si la reusita: cu 2FA activ,
+    // SignInManager nu readuce incercarile la zero, deci nu ar vedea blocarea, iar parola ar fi confirmata pe un cont blocat.
+    public override async Task<SignInResult> CheckPasswordSignInAsync(UserAccount user, string password, bool lockoutOnFailure)
+    {
+        var result = await base.CheckPasswordSignInAsync(user, password, lockoutOnFailure);
+        return result.Succeeded || IsPlainFailure(result) ? await LockedMeanwhileAsync(user, result) : result;
+    }
+
+    public override async Task<SignInResult> TwoFactorAuthenticatorSignInAsync(string code, bool isPersistent, bool rememberClient) =>
+        await LockedMeanwhileAsync(await base.TwoFactorAuthenticatorSignInAsync(code, isPersistent, rememberClient));
+
+    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode) =>
+        await LockedMeanwhileAsync(await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode));
+
+    private async Task<SignInResult> LockedMeanwhileAsync(SignInResult result) =>
+        IsPlainFailure(result) && await GetTwoFactorAuthenticationUserAsync() is { } user ? await LockedMeanwhileAsync(user, result) : result;
+
+    private async Task<SignInResult> LockedMeanwhileAsync(UserAccount user, SignInResult result)
+    {
+        if (await UserManager.FindByIdAsync(user.SubjectId.ToString()) is not { } current)
+        {
+            return result;
+        }
+
+        user.CopyStateFrom(current);
+        return await IsLockedOut(user) ? await LockedOut(user) : result;
+    }
+
+    private static bool IsPlainFailure(SignInResult result) =>
+        !result.Succeeded && !result.IsLockedOut && !result.IsNotAllowed && !result.RequiresTwoFactor;
+
     public override async Task SignInWithClaimsAsync(UserAccount user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
     {
         var current = Context.User;
