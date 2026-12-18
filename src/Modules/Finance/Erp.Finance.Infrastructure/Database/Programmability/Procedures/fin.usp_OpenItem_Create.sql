@@ -31,7 +31,11 @@ BEGIN
     -- Partida deschisa a unui document (02.02, F3 3.1, 4.1, 4.2), idempotenta pe documentul sursa: a doua livrare intoarce partida existenta
     -- (Created = 0). Creeaza profilul financiar al partenerului la prima partida (3.2). Partenerul si moneda exista (51021); scadentele, daca
     -- exista, dau exact valoarea (51021). Intoarce partida si modul de alocare automata al partenerului.
-    -- Partida e pe partenerul documentului; profilul (alocarea, blocarea la plata) e al celui efectiv (N5.6, SP-24).
+    -- Partida e pe partenerul documentului; profilul (alocarea, blocarea la plata) e al celui efectiv (N5.6, SP-24). Intre unire si consumatorul
+    -- Finantelor profilul poate fi inca pe un partener unit (R129): nu se creeaza alt profil daca grupul are unul, alocarea se ia de la profilul
+    -- efectivului sau, daca nu il are, de la al celui unit, iar blocarea la plata a oricarui membru se aplica (ca dupa mutarea profilului).
+    -- Cu mai multi uniti cu profil si efectivul fara profil, alocarea se ia de la cel cu Id-ul cel mai mic, nu neaparat de la profilul pe care
+    -- consumatorul il va muta (primul procesat); nu exista momentul unirii dupa care sa se departajeze (revizuirea G70, acceptat).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -66,11 +70,20 @@ BEGIN
         INSERT INTO fin.PartnerFinanceProfile (CompanyId, PartnerId, Role, CreatedBy)
         SELECT @CompanyId, @EffectivePartnerId, @Role, @UserId
         WHERE NOT EXISTS (SELECT 1 FROM fin.PartnerFinanceProfile WITH (UPDLOCK, HOLDLOCK)
-                          WHERE CompanyId = @CompanyId AND PartnerId = @EffectivePartnerId AND Role = @Role);
+                          WHERE CompanyId = @CompanyId AND Role = @Role
+                            AND PartnerId IN (SELECT m.PartnerId FROM core.fn_PartnerMembers(@EffectivePartnerId) AS m));
     END
 
-    SELECT o.Id, @Created AS Created, ISNULL(p.AutoAllocationMode, 2) AS AutoAllocationMode, ISNULL(p.IsPaymentBlocked, 0) AS IsPartnerPaymentBlocked
+    SELECT o.Id, @Created AS Created, ISNULL(p.AutoAllocationMode, 2) AS AutoAllocationMode, CAST(ISNULL(b.IsPaymentBlocked, 0) AS bit) AS IsPartnerPaymentBlocked
     FROM fin.OpenItem AS o
-    LEFT JOIN fin.PartnerFinanceProfile AS p ON p.CompanyId = o.CompanyId AND p.PartnerId = @EffectivePartnerId AND p.Role = o.Role
+    OUTER APPLY (SELECT TOP (1) f.AutoAllocationMode
+                 FROM fin.PartnerFinanceProfile AS f
+                 JOIN core.fn_PartnerMembers(@EffectivePartnerId) AS m ON m.PartnerId = f.PartnerId
+                 WHERE f.CompanyId = o.CompanyId AND f.Role = o.Role
+                 ORDER BY CASE WHEN f.PartnerId = @EffectivePartnerId THEN 0 ELSE 1 END, f.PartnerId) AS p
+    OUTER APPLY (SELECT MAX(CAST(f.IsPaymentBlocked AS tinyint)) AS IsPaymentBlocked
+                 FROM fin.PartnerFinanceProfile AS f
+                 JOIN core.fn_PartnerMembers(@EffectivePartnerId) AS m ON m.PartnerId = f.PartnerId
+                 WHERE f.CompanyId = o.CompanyId AND f.Role = o.Role) AS b
     WHERE o.Id = @Id;
 END;

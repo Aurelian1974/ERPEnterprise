@@ -192,6 +192,32 @@ public sealed class PartnerMergeReportsIntegrationTests : FinanceTestBase, IClas
             """, new { Database.CompanyId, kept, merged }));
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-A13")]
+    public async Task An_open_item_created_before_the_worker_moves_the_profile_keeps_the_settings_and_payment_block_of_the_merged_partner()
+    {
+        var (kept, merged) = (await Partner("Partidă păstrat"), await Partner("Partidă unit"));
+        await Query<int>("""
+            INSERT INTO fin.PartnerFinanceProfile (CompanyId, PartnerId, Role, AutoAllocationMode, PenaltyGraceDays, IsPaymentBlocked, BlockReason, CreatedBy)
+            VALUES (@CompanyId, @merged, 1, 3, 9, 1, N'Litigiu', 1); SELECT 0;
+            """, new { Database.CompanyId, merged });
+        await MergePartners(kept, merged, consume: false);
+        var date = new DateOnly(2026, 3, 10);
+        var item = new OpenItemRecord(Database.CompanyId, kept, PartnerRole.Customer, OpenItemKind.Invoice, "Test", "Test.R129", kept, "1", "R129-1", date, date,
+            date.AddDays(30), "RON", 1m, 100m, 100m, 0m, 0m, false, null, EInvoiceStatus.NotApplicable, null, null, null, null, []);
+
+        // Partida noua, inainte de consumator: alocarea si blocarea vin de la profilul celui unit, fara alt profil pe cel pastrat.
+        var created = await InTransaction(sp => sp.GetRequiredService<ISettlementStore>().CreateItemAsync(item, 1, Ct));
+        Assert.Equal((true, AutoAllocationMode.None, true), (created.Created, created.Mode, created.IsPartnerPaymentBlocked));
+        await ConsumePartnerMerge(kept, merged);
+
+        // Un singur profil, al celui pastrat, cu setarile celui unit.
+        Assert.Equal([(kept, (byte)3, 9, true, "Litigiu")], await QueryList<(int, byte, int, bool, string)>("""
+            SELECT PartnerId, AutoAllocationMode, PenaltyGraceDays, IsPaymentBlocked, BlockReason FROM fin.PartnerFinanceProfile
+            WHERE CompanyId = @CompanyId AND Role = 1 AND PartnerId IN (@kept, @merged)
+            """, new { Database.CompanyId, kept, merged }));
+    }
+
     private async Task EnsureYear()
     {
         if (!(await Send(new GetAccountingPeriods())).Any(y => y.Year == 2026))
