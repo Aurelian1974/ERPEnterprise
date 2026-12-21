@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ajutoarele comune peste Dapper pentru clasele de acces din Infrastructure (NET-07, NET-08): comanda pe conexiunea si tranzactia
+       IDbSession si parametrii de tip tabel. Nu se refera din Application (NET-06). -->
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Core\Erp.Core.Contracts\Erp.Core.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

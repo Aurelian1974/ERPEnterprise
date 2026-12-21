@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Inventory.Infrastructure.Items;
 
@@ -21,8 +21,8 @@ public sealed class ItemMergeCheck(IDbSession session) : IMergeCheck
             return null;
         }
 
-        var warehouses = (await session.Connection.QueryAsync<(string Code, string Name)>(new CommandDefinition("inv.usp_Item_MergeCheck",
-            new { ItemId = removeId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var warehouses = (await session.Connection.QueryAsync<(string Code, string Name)>(session.Proc("inv.usp_Item_MergeCheck",
+            new { ItemId = removeId }, ct)).ConfigureAwait(false)).ToList();
         if (warehouses.Count == 0)
         {
             return null;

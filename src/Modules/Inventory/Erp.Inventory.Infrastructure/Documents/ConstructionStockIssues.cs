@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Contracts;
 
 namespace Erp.Inventory.Infrastructure.Documents;
@@ -16,7 +16,7 @@ public sealed class ConsumptionLinkSource(IDbSession session) : ILinkableDocumen
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("inv.usp_Consumption_Source", new
         {
             query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.WarehouseId,
         }, ct)).ConfigureAwait(false);
@@ -26,13 +26,10 @@ public sealed class ConsumptionLinkSource(IDbSession session) : ILinkableDocumen
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("inv.usp_Consumption_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("inv.usp_Consumption_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(int DocumentId, string Number, DateTime DocDate, byte Status);
 
@@ -44,9 +41,8 @@ public sealed class ConstructionStockIssueReader(IDbSession session) : IConstruc
 {
     public async Task<IReadOnlyList<ConstructionStockIssueLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, int? projectId, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(new CommandDefinition("inv.usp_Consumption_ConstructionLines",
-            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds), ProjectId = projectId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_Consumption_ConstructionLines",
+            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds), ProjectId = projectId }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new ConstructionStockIssueLineDto(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocumentDate),
             DateOnly.FromDateTime(r.AccountingDate), r.LineId, r.LineNumber, r.ItemVariantId, r.VariantCode, r.ItemName, r.QtyBase, r.CostAmount, r.ProjectId,
             r.CostCenterId, r.WarehouseId, r.WarehouseCode))];

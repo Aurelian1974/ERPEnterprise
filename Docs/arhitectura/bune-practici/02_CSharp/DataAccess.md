@@ -19,18 +19,20 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## NET-07 — Toate apelurile folosesc conexiunea și tranzacția curentă din `IDbSession`
 - Nivel: O
-- Detalii: Toate apelurile folosesc conexiunea și tranzacția curentă din `IDbSession` (furnizat de `TransactionBehavior`); nimeni nu deschide `SqlConnection` pe cont propriu în handler. Mereu `CommandType.StoredProcedure` pentru proceduri și parametri Dapper pentru valori (niciodată concatenare).
-- Motiv: O conexiune deschisă pe cont propriu iese din tranzacția pipeline-ului, deci din atomicitatea documentului.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
-- Greșit: `new SqlConnection(...)` într-un handler sau store; valori concatenate în textul comenzii
-- Verificare: manual la revizuire
+- Detalii: Toate apelurile folosesc conexiunea și tranzacția curentă din `IDbSession` (furnizat de `TransactionBehavior`); nimeni nu deschide `SqlConnection` pe cont propriu în handler. Mereu `CommandType.StoredProcedure` pentru proceduri și parametri Dapper pentru valori (niciodată concatenare). Comanda se construiește cu ajutorul comun din `src/Shared/Erp.Data`: `session.Proc("schema.usp_...", parametri, ct)` pentru proceduri și `session.Sql("SELECT ...", parametri, ct)` pentru citirile text, cu `commandTimeout` numai unde e nevoie (rapoartele). Ajutorul pune tranzacția curentă, tipul comenzii și anularea; nu se mai scrie `new CommandDefinition(...)` și nici un ajutor `Command(...)` propriu în fiecare clasă de acces. Excepție: consumatorii de evenimente, care cer tranzacția explicit (`NET-22`).
+- Motiv: O conexiune deschisă pe cont propriu iese din tranzacția pipeline-ului, deci din atomicitatea documentului. Un ajutor copiat în 170 de clase poate uita tranzacția sau tipul comenzii într-una singură; cel comun nu.
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026; ajutorul comun cerut de Aurelian pe 21.12.2026
+- Corect: `session.Connection.ExecuteAsync(session.Proc("inv.usp_Depot_Save", new { ... }, ct))`
+- Greșit: `new SqlConnection(...)` într-un handler sau store; valori concatenate în textul comenzii; `new CommandDefinition(..., session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)` scris în store
+- Verificare: `Erp.Architecture.Tests` (`DataAccessHelperTests`) refuză `new CommandDefinition` în proiectele `Infrastructure` ale modulelor trecute pe ajutor (lista crește cu fiecare modul migrat); restul, manual la revizuire
 
 ## NET-08 — Parametrii au tipuri explicite când contează, iar TVP-urile se construiesc cu helperul comun
 - Nivel: O
-- Detalii: Parametrii au tipuri explicite când contează: `DbType.String` cu lungime pentru `nvarchar`, `DbType.AnsiString` pentru `varchar`, `decimal` cu precizie și scală (`SP-09`). TVP-urile se construiesc cu un helper comun, nu manual în fiecare modul.
-- Motiv: Un parametru de alt tip decât coloana produce o conversie implicită, care scoate indexul din joc (`SP-09`).
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
-- Verificare: manual la revizuire
+- Detalii: Parametrii au tipuri explicite când contează: `DbType.String` cu lungime pentru `nvarchar`, `DbType.AnsiString` pentru `varchar`, `decimal` cu precizie și scală (`SP-09`). TVP-urile se construiesc cu ajutorul comun `Tvp` din `src/Shared/Erp.Data`, nu manual în fiecare modul: `Tvp.Ids(ids, "core.IdList")` pentru listele de identificatori (fără dubluri, tipurile au cheie primară pe `Id`), `Tvp.Create(("Coloana", typeof(int)), ...)` cu coloanele în ordinea din `CREATE TYPE`, apoi `AddRow(...)` (`null` trimis ca `DBNull`) și `AsTableValuedParameter("schema.Tip")`.
+- Motiv: Un parametru de alt tip decât coloana produce o conversie implicită, care scoate indexul din joc (`SP-09`). Tabelele construite de mână în fiecare clasă repetă coloanele și conversiile la `DBNull`.
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026; ajutorul `Tvp` cerut de Aurelian pe 21.12.2026
+- Greșit: `var table = new DataTable(); table.Columns.Add(...)` în store
+- Verificare: `Erp.Architecture.Tests` (`DataAccessHelperTests`) refuză `new DataTable` în modulele trecute pe ajutor; tipurile parametrilor, manual la revizuire
 
 ## NET-22 — Consumatorii de evenimente lucrează în tranzacția dispecerului și o cer explicit
 - Nivel: O

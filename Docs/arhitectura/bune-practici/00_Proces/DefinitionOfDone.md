@@ -28,6 +28,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 - [ ] Comanda are modul, permisiune și audit declarate; endpoint-ul e subțire (`NET-03`, `NET-04`).
 - [ ] Handler-ul nu conține SQL și nu deschide conexiuni; tot I/O-ul e asincron, cu `CancellationToken` (`NET-06`, `NET-07`, `NET-16`).
+- [ ] Clasele de acces construiesc comenzile cu `session.Proc`/`session.Sql` și parametrii de tip tabel cu `Tvp` (`Erp.Data`), nu de mână (`NET-07`, `NET-08`).
 - [ ] Sumele circulă în API ca text; firma și utilizatorul vin din context, nu din cerere (`NET-25`, `SEC-07`).
 - [ ] Banii și cantitățile sunt `decimal`, rotunjite doar prin `IPrecisionService` (`NET-14`, `UI-05`).
 - [ ] Evenimentele pleacă prin outbox, în aceeași tranzacție; nimic extern în tranzacție (`SP-15`).

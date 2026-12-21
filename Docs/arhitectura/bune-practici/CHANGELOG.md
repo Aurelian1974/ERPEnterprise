@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Ajutoarele comune pentru accesul la date din 21.12.2026
+
+Făcute de Claude la pasul DA1, la cererea lui Aurelian din 21.12.2026 (analiza codului repetitiv din accesul la date cu Dapper), care a deblocat fișierele de reguli pentru această modificare. Închide R145 din [Rămase generale](../RAMASE-GENERALE.md). Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-07` | Detalii: comanda se construiește cu `session.Proc`/`session.Sql` din `src/Shared/Erp.Data`; consumatorii rămân cu tranzacția cerută explicit (`NET-22`). Verificare: `DataAccessHelperTests` pe modulele migrate | 183 de ajutoare `Command(...)` identice, copiate în 170 de clase, plus 334 de `new CommandDefinition` |
+| `NET-08` | Detalii: ajutorul comun pentru parametrii de tip tabel e `Tvp` (`Ids`, `Create`, `AddRow`). Verificare: `DataAccessHelperTests` | Regula cerea un ajutor care nu exista (R145): 71 de fișiere își construiau singure `DataTable` |
+| `00_Proces/DefinitionOfDone.md` | Punct nou pentru `NET-07`/`NET-08` la backend | Regulă obligatorie fără punct de verificare |
+
 ## Revizuirea pe specialiști din 18.12.2026
 
 Făcută de Claude la pasul G62, cu textul propus în documentul de predare al variantei A2 (revizuirea pe specialiști SQL, C# și UI), aleasă de Aurelian, care a deblocat `00_Proces` pentru această modificare pe 18.12.2026. Nicio regulă nouă.

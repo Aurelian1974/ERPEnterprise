@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Lots;
 using Erp.Inventory.Contracts;
@@ -12,9 +12,6 @@ namespace Erp.Inventory.Infrastructure.Lots;
 /// <summary>Schimbarea lotului, retragerea si trasabilitatea prin inv.usp_LotChange_*, inv.usp_Recall_*, inv.usp_Lot_Trace (NET-06).</summary>
 public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
 {
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
@@ -24,16 +21,16 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
         int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var table = StockMovementStore.Table(("LineNumber", typeof(int)), ("ItemVariantId", typeof(int)), ("FromLotId", typeof(int)), ("ToLotId", typeof(int)),
+        var table = Tvp.Create(("LineNumber", typeof(int)), ("ItemVariantId", typeof(int)), ("FromLotId", typeof(int)), ("ToLotId", typeof(int)),
             ("NewLotCode", typeof(string)), ("NewExpiryDate", typeof(DateTime)), ("QtyBase", typeof(decimal)));
         var number = 0;
         foreach (var l in lines)
         {
-            table.Rows.Add(++number, l.ItemVariantId, l.FromLotId, (object?)l.ToLotId ?? DBNull.Value, (object?)l.NewLotCode ?? DBNull.Value,
-                (object?)Date(l.NewExpiryDate) ?? DBNull.Value, l.Qty);
+            table.AddRow(++number, l.ItemVariantId, l.FromLotId, l.ToLotId, l.NewLotCode,
+                Date(l.NewExpiryDate), l.Qty);
         }
 
-        return session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_LotChange_Save", new
+        return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LotChange_Save", new
         {
             Id = id, CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, DocumentDate = date.ToDateTime(TimeOnly.MinValue), Notes = notes,
             Lines = table.AsTableValuedParameter("inv.tt_LotChangeLine"), RowVersion = rowVersion, UserId = userId,
@@ -42,7 +39,7 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
 
     public async Task<LotChangeDto?> GetLotChangeAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_LotChange_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_LotChange_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<LotChangeRow>().ConfigureAwait(false);
         if (head is null)
@@ -59,13 +56,13 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     }
 
     public async Task<IReadOnlyList<LotChangeItemDto>> ListLotChangesAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<LotChangeItemRow>(Command("inv.usp_LotChange_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<LotChangeItemRow>(session.Proc("inv.usp_LotChange_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new LotChangeItemDto(r.Id, r.Number, r.WarehouseId, r.WarehouseCode, DateOnly.FromDateTime(r.DocumentDate), r.Status, r.LineCount))
         .ToList();
 
     public Task<InventorySaved> SetLotChangeStatusAsync(int companyId, int id, byte status, string? number, byte[] rowVersion, bool check, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_LotChange_SetStatus", new
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LotChange_SetStatus", new
         {
             CompanyId = companyId, Id = id, Status = status, Number = number, RowVersion = rowVersion, Check = check, UserId = userId,
         }, ct));
@@ -74,23 +71,17 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
         string? supplierLotCode, IReadOnlyList<int> lotIds, byte[]? rowVersion, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lotIds);
-        var table = StockMovementStore.Table(("Id", typeof(int)));
-        foreach (var lot in lotIds.Distinct())
-        {
-            table.Rows.Add(lot);
-        }
-
-        return session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_Recall_Save", new
+        return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_Recall_Save", new
         {
             Id = id, CompanyId = companyId, DocumentDate = date.ToDateTime(TimeOnly.MinValue), SourceKind = sourceKind, Reason = reason,
-            SupplierPartnerId = supplierPartnerId, SupplierLotCode = supplierLotCode, LotIds = table.AsTableValuedParameter("inv.IdList"), RowVersion = rowVersion,
+            SupplierPartnerId = supplierPartnerId, SupplierLotCode = supplierLotCode, LotIds = Tvp.Ids(lotIds, "inv.IdList"), RowVersion = rowVersion,
             UserId = userId,
         }, ct));
     }
 
     public async Task<RecallDto?> GetRecallAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Recall_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Recall_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<RecallRow>().ConfigureAwait(false);
         if (head is null)
@@ -111,7 +102,7 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     }
 
     public async Task<IReadOnlyList<RecallItemDto>> ListRecallsAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RecallItemRow>(Command("inv.usp_Recall_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<RecallItemRow>(session.Proc("inv.usp_Recall_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new RecallItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.SourceKind, r.SupplierLotCode, r.Status, r.LotCount,
             r.CustomerCount))
         .ToList();
@@ -119,7 +110,7 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     public async Task<(InventorySaved Saved, IReadOnlyList<(int LotId, LotStatus Status, int? SupplierPartnerId)> Lots, int Customers)> ValidateRecallAsync(
         int companyId, int id, byte[] rowVersion, string number, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Recall_Validate", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Recall_Validate", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, Number = number, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -131,21 +122,20 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     }
 
     public Task<InventorySaved> CloseRecallAsync(int companyId, int id, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_Recall_Close", new
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_Recall_Close", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public Task SetRecallOutcomeAsync(int companyId, long customerLineId, byte outcome, string? note, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("inv.usp_RecallCustomer_SetOutcome", new
+        session.Connection.ExecuteAsync(session.Proc("inv.usp_RecallCustomer_SetOutcome", new
         {
             CompanyId = companyId, Id = customerLineId, Outcome = outcome, Note = note, UserId = userId,
         }, ct));
 
     public async Task<LotTraceDto?> TraceAsync(int companyId, int lotId, int maxDepth, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Lot_Trace", new { CompanyId = companyId, LotId = lotId, MaxDepth = maxDepth },
-            ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_Trace", new { CompanyId = companyId, LotId = lotId, MaxDepth = maxDepth }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<TraceHeadRow>().ConfigureAwait(false);
         if (head is null)
         {

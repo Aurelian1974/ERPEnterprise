@@ -11,7 +11,7 @@ Regulile globale sunt in `AGENTS.md`, importat mai sus (sursa unica; nu le copia
 | `src/Modules/<Modul>/Erp.<Modul>.{Contracts,Domain,Application,Infrastructure,Api,Tests}` | Modulele implementate: `Core`, `Finance`, `Inventory`, `Purchasing`, `Sales`. Restul modulelor din Docs sunt numai specificatii |
 | `src/Modules/<Modul>/Erp.<Modul>.Infrastructure/Database/{Migrations,Programmability,Seed}` | Scripturile SQL ale modulului (la fel in `src/Auth/Erp.Auth/Database`) |
 | `src/Host/Erp.Host`, `src/Worker/Erp.Worker` | API + Identity + `wwwroot`; outbox, consumatori si joburi |
-| `src/Auth`, `src/Shared` | Identity cu Dapper; licenta, configurare, hosting, PDF, BNR |
+| `src/Auth`, `src/Shared` | Identity cu Dapper; licenta, configurare, hosting, PDF, BNR, ajutoarele Dapper comune (`Erp.Data`) |
 | `src/Setup`, `src/Tools` | Installer (WPF + CLI), generatorul de licente, `Erp.DevDatabase` |
 | `src/Tests` | `Erp.Architecture.Tests` (granite), `Erp.Testing.Sql` (server SQL de test) |
 | `src/Web/erp-web` | React + TypeScript (Vite); `tests` = Vitest, `e2e` = Playwright |

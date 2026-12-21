@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application.Lots;
 using Erp.Inventory.Domain;
 using Microsoft.Data.SqlClient;
@@ -12,27 +12,24 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
 {
     private static readonly InventorySqlErrors Errors = new();
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
 
     public async Task<IReadOnlyList<SerialInfoDto>> FindAsync(int? companyId, int? itemVariantId, string value, string? typeCode, bool exact, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int SerialId, string SerialNo, int ItemVariantId, int CompanyId, byte Status, int? WarehouseId, DateTime? WarrantyUntil)>(
-            Command("inv.usp_Serial_Find", new { CompanyId = companyId, ItemVariantId = itemVariantId, Value = value, TypeCode = typeCode, Exact = exact }, ct))
+            session.Proc("inv.usp_Serial_Find", new { CompanyId = companyId, ItemVariantId = itemVariantId, Value = value, TypeCode = typeCode, Exact = exact }, ct))
             .ConfigureAwait(false))
         .Select(s => new SerialInfoDto(s.SerialId, s.SerialNo, s.ItemVariantId, s.CompanyId, (SerialStatus)s.Status, s.WarehouseId, Date(s.WarrantyUntil)))
         .ToList();
 
     public async Task<IReadOnlyList<SerialItemDto>> ListAsync(int companyId, int? itemVariantId, int? warehouseId, byte? status, string? search, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SerialRow>(Command("inv.usp_Serial_List", new
+        (await session.Connection.QueryAsync<SerialRow>(session.Proc("inv.usp_Serial_List", new
         {
             CompanyId = companyId, ItemVariantId = itemVariantId, WarehouseId = warehouseId, Status = status, Search = search,
         }, ct)).ConfigureAwait(false)).Select(ToDto).ToList();
 
     public async Task<SerialDto?> GetAsync(int companyId, int serialId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Serial_Get", new { CompanyId = companyId, SerialId = serialId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Serial_Get", new { CompanyId = companyId, SerialId = serialId }, ct))
             .ConfigureAwait(false);
         var serial = await grid.ReadSingleOrDefaultAsync<SerialRow>().ConfigureAwait(false);
         if (serial is null)
@@ -52,7 +49,7 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
     {
         try
         {
-            await session.Connection.ExecuteAsync(Command("inv.usp_SerialIdentifier_Edit", new
+            await session.Connection.ExecuteAsync(session.Proc("inv.usp_SerialIdentifier_Edit", new
             {
                 CompanyId = companyId, SerialId = serialId, TypeCode = typeCode, Value = value, Reason = reason, UserId = userId,
             }, ct)).ConfigureAwait(false);
@@ -65,7 +62,7 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
 
     public async Task<IReadOnlyList<SerialIdentifierRuleDto>> SaveRuleAsync(int? itemId, int? itemGroupId, string typeCode, int sortOrder, bool requiredAtReceipt,
         bool requiredAtIssue, bool isUnique, bool onDocuments, bool delete, int userId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SerialIdentifierRuleDto>(Command("inv.usp_ItemSerialIdentifierRule_Save", new
+        (await session.Connection.QueryAsync<SerialIdentifierRuleDto>(session.Proc("inv.usp_ItemSerialIdentifierRule_Save", new
         {
             ItemId = itemId, ItemGroupId = itemGroupId, TypeCode = typeCode, SortOrder = sortOrder, RequiredAtReceipt = requiredAtReceipt,
             RequiredAtIssue = requiredAtIssue, IsUnique = isUnique, OnDocuments = onDocuments, Delete = delete, UserId = userId,
@@ -73,7 +70,7 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
 
     public async Task<IReadOnlyList<(string Code, string? Mask, byte CheckKind)>> TypesAsync(CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int Id, string Code, string Name, string? Mask, byte CheckKind, bool IsSystem, bool IsActive)>(
-            Command("inv.usp_SerialIdentifierType_List", new { }, ct)).ConfigureAwait(false))
+            session.Proc("inv.usp_SerialIdentifierType_List", new { }, ct)).ConfigureAwait(false))
         .Where(t => t.IsActive).Select(t => (t.Code, t.Mask, t.CheckKind)).ToList();
 
     private static SerialItemDto ToDto(SerialRow r) => new(r.SerialId, r.SerialNo, r.ItemVariantId, r.VariantCode, r.VariantName, (SerialStatus)r.Status,

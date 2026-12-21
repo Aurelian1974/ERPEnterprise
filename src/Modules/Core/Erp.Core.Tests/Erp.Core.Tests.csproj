@@ -24,6 +24,8 @@
     <!-- Conturile ids create din administrarea utilizatorilor (IIdentityAccountAdmin), verificate pe aceeasi baza. -->
     <ProjectReference Include="..\..\..\Auth\Erp.Auth\Erp.Auth.csproj" />
     <ProjectReference Include="..\Erp.Core.Infrastructure\Erp.Core.Infrastructure.csproj" />
+    <!-- Ajutoarele comune Dapper (NET-07, NET-08), verificate fara baza. -->
+    <ProjectReference Include="..\..\..\Shared\Erp.Data\Erp.Data.csproj" />
     <ProjectReference Include="..\..\..\Tests\Erp.Testing.Sql\Erp.Testing.Sql.csproj" />
     <ProjectReference Include="..\..\..\Tools\Erp.LicenseGen.Core\Erp.LicenseGen.Core.csproj" />
   </ItemGroup>

@@ -1,7 +1,7 @@
-using System.Data;
 using System.Globalization;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Costing;
 using Erp.Inventory.Application.Movements;
@@ -31,21 +31,12 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
         }
     }
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     public Task<IReadOnlyList<LandedCostTarget>> TargetsAsync(int companyId, IReadOnlyCollection<long> ids, string? sourceModule, CancellationToken ct) =>
         Translated<IReadOnlyList<LandedCostTarget>>(async () =>
         {
-            var table = StockMovementStore.Table(("Id", typeof(long)));
-            foreach (var id in ids.Distinct())
+            return (await session.Connection.QueryAsync<TargetRow>(session.Proc("inv.usp_LandedCost_Targets", new
             {
-                table.Rows.Add(id);
-            }
-
-            return (await session.Connection.QueryAsync<TargetRow>(Command("inv.usp_LandedCost_Targets", new
-            {
-                CompanyId = companyId, MovementIds = table.AsTableValuedParameter("inv.BigIdList"), SourceModule = sourceModule,
+                CompanyId = companyId, MovementIds = Tvp.Ids(ids, "inv.BigIdList"), SourceModule = sourceModule,
             }, ct)).ConfigureAwait(false))
             .Select(r => new LandedCostTarget(r.RequestedId, r.MovementId, new CostKey(r.WarehouseId, r.DepotId, r.ItemVariantId, r.LotId), r.QtyBase,
                 r.CostAmount, r.WeightKg, r.VolumeM3))
@@ -55,15 +46,15 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
     public Task<InventorySaved> SaveAsync(LandedCostRecord record, int userId, CancellationToken ct) =>
         Translated(() =>
         {
-            var lines = StockMovementStore.Table(("LineNumber", typeof(int)), ("MovementId", typeof(long)), ("ManualAmount", typeof(decimal)),
+            var lines = Tvp.Create(("LineNumber", typeof(int)), ("MovementId", typeof(long)), ("ManualAmount", typeof(decimal)),
                 ("AllocatedAmount", typeof(decimal)));
             var lineNo = 0;
             foreach (var l in record.Lines)
             {
-                lines.Rows.Add(++lineNo, l.MovementId, StockMovementStore.Db(l.ManualAmount), l.AllocatedAmount);
+                lines.AddRow(++lineNo, l.MovementId, l.ManualAmount, l.AllocatedAmount);
             }
 
-            return session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_LandedCost_Save", new
+            return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LandedCost_Save", new
             {
                 record.Id, record.CompanyId, DocumentDate = record.DocumentDate.ToDateTime(TimeOnly.MinValue),
                 AccountingDate = record.AccountingDate.ToDateTime(TimeOnly.MinValue), record.SourceKind, record.SupplierInvoiceId, record.PartnerId,
@@ -74,7 +65,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
 
     public async Task<LandedCostDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_LandedCost_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_LandedCost_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<HeadRow>().ConfigureAwait(false);
         if (head is null)
@@ -93,7 +84,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
     }
 
     public async Task<IReadOnlyList<LandedCostItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(Command("inv.usp_LandedCost_List", new { CompanyId = companyId, Status = status }, ct))
+        (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_LandedCost_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false))
         .Select(r => new LandedCostItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), DateOnly.FromDateTime(r.AccountingDate), r.SourceKind,
             r.SupplierInvoiceId, r.PartnerName, Money(r.Amount), r.AllocationBasis, r.Status, MoneyOptional(r.StockAmount), MoneyOptional(r.ExpenseAmount),
@@ -101,12 +92,12 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
         .ToList();
 
     public Task BeginValidationAsync(int companyId, int id, byte[]? rowVersion, CancellationToken ct) =>
-        Translated(() => session.Connection.ExecuteAsync(Command("inv.usp_LandedCost_BeginValidation",
+        Translated(() => session.Connection.ExecuteAsync(session.Proc("inv.usp_LandedCost_BeginValidation",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct)));
 
     public Task<InventorySaved> SetStatusAsync(int companyId, int id, byte status, string? number, decimal? stockAmount, decimal? expenseAmount,
         byte[]? rowVersion, int userId, CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_LandedCost_SetStatus", new
+        Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LandedCost_SetStatus", new
         {
             CompanyId = companyId, Id = id, Status = status, Number = number, StockAmount = stockAmount, ExpenseAmount = expenseAmount, RowVersion = rowVersion,
             UserId = userId,

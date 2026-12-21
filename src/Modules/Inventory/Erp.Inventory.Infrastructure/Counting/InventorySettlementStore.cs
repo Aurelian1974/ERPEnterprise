@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Counting;
 using Erp.Inventory.Domain;
@@ -32,12 +32,9 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
 
     private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     public async Task<InventorySettlementDto?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_InventoryCount_Settlement", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_InventoryCount_Settlement", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         if (grid.IsConsumed)
         {
@@ -70,23 +67,19 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
     }
 
     public Task<SettlementProposed> ProposeAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<SettlementProposed>(Command("inv.usp_InventoryCount_ProposeSettlement",
+        Translated(() => session.Connection.QuerySingleAsync<SettlementProposed>(session.Proc("inv.usp_InventoryCount_ProposeSettlement",
             new { CompanyId = companyId, Id = id, UserId = userId }, ct)));
 
     public Task<DifferenceSettled> SettleAsync(int companyId, DifferenceSettlement settlement, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("RowNo", typeof(int));
-        table.Columns.Add("EmployeeId", typeof(int));
-        table.Columns.Add("PartnerId", typeof(int));
-        table.Columns.Add("SharePct", typeof(decimal));
+        var table = Tvp.Create(("RowNo", typeof(int)), ("EmployeeId", typeof(int)), ("PartnerId", typeof(int)), ("SharePct", typeof(decimal)));
         var row = 0;
         foreach (var (employeeId, partnerId, share) in settlement.Imputations)
         {
-            table.Rows.Add(++row, (object?)employeeId ?? DBNull.Value, (object?)partnerId ?? DBNull.Value, share);
+            table.AddRow(++row, employeeId, partnerId, share);
         }
 
-        return Translated(() => session.Connection.QuerySingleAsync<DifferenceSettled>(Command("inv.usp_InventoryDifference_Settle", new
+        return Translated(() => session.Connection.QuerySingleAsync<DifferenceSettled>(session.Proc("inv.usp_InventoryDifference_Settle", new
         {
             CompanyId = companyId, settlement.InventoryCountId, settlement.Id, settlement.ShrinkageQty, settlement.ChargeableQty, settlement.NonChargeableQty,
             settlement.NonChargeableReason, settlement.ReplacementPrice, Imputations = table.AsTableValuedParameter("inv.tt_Imputation"), settlement.RowVersion,
@@ -96,32 +89,32 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
 
     public Task<int> SavePairAsync(int companyId, long countId, byte kind, long minusId, long plusId, decimal qty, int? employeeId, int userId,
         CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<int>(Command("inv.usp_InventoryCompensation_Save", new
+        Translated(() => session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_InventoryCompensation_Save", new
         {
             CompanyId = companyId, InventoryCountId = countId, Kind = kind, MinusDifferenceId = minusId, PlusDifferenceId = plusId, Qty = qty,
             EmployeeId = employeeId, UserId = userId,
         }, ct)));
 
     public Task DeletePairAsync(int companyId, long countId, int id, int userId, CancellationToken ct) =>
-        Translated(() => session.Connection.ExecuteAsync(Command("inv.usp_InventoryCompensation_Delete",
+        Translated(() => session.Connection.ExecuteAsync(session.Proc("inv.usp_InventoryCompensation_Delete",
             new { CompanyId = companyId, InventoryCountId = countId, Id = id, UserId = userId }, ct)));
 
     public Task<SettlementChanged> ChangeAsync(int companyId, long id, byte action, byte[] rowVersion, int userId, CancellationToken ct) =>
         Translated(async () =>
         {
-            var r = await session.Connection.QuerySingleAsync<ChangedRow>(Command("inv.usp_InventoryCount_Settlement_Change",
+            var r = await session.Connection.QuerySingleAsync<ChangedRow>(session.Proc("inv.usp_InventoryCount_Settlement_Change",
                 new { CompanyId = companyId, Id = id, Action = action, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false);
             return new SettlementChanged(r.Id, r.Number, r.RowVersion, (InventoryCountStatus)r.Status, r.NeedsApproval, r.IsApproved);
         });
 
     public async Task<IReadOnlyList<ShrinkageNormDto>> NormsAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<NormRow>(Command("inv.usp_ShrinkageNorm_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<NormRow>(session.Proc("inv.usp_ShrinkageNorm_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(n => new ShrinkageNormDto(n.Id, n.ItemGroupId, n.ItemGroupName, n.ItemId, n.ItemCode, n.ItemName, n.WarehouseKind, Quantity.Format(n.Percent), n.Base,
             n.LegalReference, DateOnly.FromDateTime(n.ValidFrom), Date(n.ValidTo), n.RowVersion))
         .ToList();
 
     public Task<InventorySaved> SaveNormAsync(int companyId, SaveShrinkageNorm norm, int userId, CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_ShrinkageNorm_Save", new
+        Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ShrinkageNorm_Save", new
         {
             CompanyId = companyId, norm.Id, norm.ItemGroupId, norm.ItemId, norm.WarehouseKind, Percent = Quantity.ParseOptional(norm.Percent) ?? 0, norm.Base,
             LegalReference = string.IsNullOrWhiteSpace(norm.LegalReference) ? null : norm.LegalReference.Trim(), ValidFrom = Date(norm.ValidFrom),
@@ -130,7 +123,7 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
 
     public async Task<IReadOnlyList<ConfusableGroupDto>> GroupsAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_ConfusableGroup_List", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_ConfusableGroup_List", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var groups = (await grid.ReadAsync<GroupRow>().ConfigureAwait(false)).ToList();
         var items = (await grid.ReadAsync<GroupItemRow>().ConfigureAwait(false)).ToLookup(i => i.ConfusableGroupId);
@@ -140,18 +133,11 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
 
     public Task<InventorySaved> SaveGroupAsync(int companyId, SaveConfusableGroup group, int userId, CancellationToken ct)
     {
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(int));
-        foreach (var id in group.ItemVariantIds.Distinct())
-        {
-            ids.Rows.Add(id);
-        }
-
-        return Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_ConfusableGroup_Save", new
+        return Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ConfusableGroup_Save", new
         {
             CompanyId = companyId, group.Id, Code = group.Code.Trim(), Name = group.Name.Trim(),
             DecisionNo = string.IsNullOrWhiteSpace(group.DecisionNo) ? null : group.DecisionNo.Trim(), DecisionDate = Date(group.DecisionDate),
-            ValidFrom = Date(group.ValidFrom), ValidTo = Date(group.ValidTo), Variants = ids.AsTableValuedParameter("inv.IdList"), group.RowVersion, UserId = userId,
+            ValidFrom = Date(group.ValidFrom), ValidTo = Date(group.ValidTo), Variants = Tvp.Ids(group.ItemVariantIds, "inv.IdList"), group.RowVersion, UserId = userId,
         }, ct)));
     }
 

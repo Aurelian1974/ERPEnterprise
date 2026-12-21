@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Infrastructure.Movements;
 
 namespace Erp.Inventory.Infrastructure.Reports;
@@ -16,15 +16,15 @@ public sealed class StockValuationQuery(IDbSession session) : IStockValuationQue
             return [];
         }
 
-        var table = StockMovementStore.Table(("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)));
+        var table = Tvp.Create(("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)));
         foreach (var (warehouseId, variantId) in keys.Distinct())
         {
-            table.Rows.Add(warehouseId, DBNull.Value, variantId, DBNull.Value);
+            table.AddRow(warehouseId, null, variantId, null);
         }
 
-        return (await session.Connection.QueryAsync<StockUnitCostDto>(new CommandDefinition("inv.usp_StockValuation_UnitCosts", new
+        return (await session.Connection.QueryAsync<StockUnitCostDto>(session.Proc("inv.usp_StockValuation_UnitCosts", new
         {
             CompanyId = companyId, Keys = table.AsTableValuedParameter("inv.tt_CostKey"),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
     }
 }

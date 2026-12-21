@@ -1,0 +1,58 @@
+using System.Text.RegularExpressions;
+
+namespace Erp.Architecture.Tests;
+
+/// <summary>
+/// NET-07 si NET-08: clasele de acces construiesc comenzile cu <c>session.Proc</c>/<c>session.Sql</c> si parametrii de tip tabel cu <c>Tvp</c>
+/// (<c>src/Shared/Erp.Data</c>), nu cu <c>new CommandDefinition</c> sau <c>new DataTable</c> copiate in fiecare store. Se citesc sursele
+/// proiectelor <c>Infrastructure</c> ale modulelor trecute deja pe ajutoarele comune; lista creste cu fiecare modul migrat.
+/// </summary>
+public sealed partial class DataAccessHelperTests
+{
+    // Modulele ale caror clase de acces folosesc numai ajutoarele comune.
+    private static readonly string[] MigratedModules = ["Inventory"];
+
+    // Orice CommandDefinition scris in store (constructor explicit sau ajutor propriu cu „=> new(...)”) si orice DataTable creat cu new,
+    // cu tipul scris sau dedus. Tipul DataTable ramane permis ca tip intors de o metoda care foloseste Tvp.Create.
+    [GeneratedRegex(@"\bCommandDefinition\b|\bnew\s+(?:System\.Data\.)?DataTable\s*\(|\bDataTable\s+\w+\s*=\s*new\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex ManualCommandOrTable();
+
+    // Consumatorii de evenimente cer tranzactia explicit (NET-22): CommandDefinition cu session.RequireTransaction() ramane permis acolo.
+    [GeneratedRegex(@"\bnew\s+CommandDefinition\s*\((?:[^;](?!\bnew\s+CommandDefinition\b))*?session\.RequireTransaction\(\)", RegexOptions.CultureInvariant)]
+    private static partial Regex ConsumerCommand();
+
+    internal static bool BuildsCommandsByHand(string source) => ManualCommandOrTable().IsMatch(ConsumerCommand().Replace(source, string.Empty));
+
+    [Theory]
+    [Trait("Regula", "NET-07")]
+    [InlineData("session.Connection.ExecuteAsync(new CommandDefinition(\"inv.usp_X\", p, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));", true)]
+    [InlineData("private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>\n    new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);", true)]
+    [InlineData("session.Connection.QueryAsync<int>(new Dapper.CommandDefinition(\"SELECT 1\", transaction: session.Transaction, cancellationToken: ct));", true)]
+    [InlineData("var table = new DataTable();", true)]
+    [InlineData("DataTable table = new();", true)]
+    [InlineData("internal static DataTable LayerTable(IEnumerable<LayerWrite> writes)\n{\n    var table = Tvp.Create((\"Id\", typeof(long)));", false)]
+    [InlineData("session.Connection.ExecuteAsync(session.Proc(\"inv.usp_X\", p, ct));", false)]
+    [InlineData("var table = Tvp.Create((\"Id\", typeof(int)));", false)]
+    [InlineData("session.Connection.ExecuteAsync(new CommandDefinition(\"inv.usp_Item_Merge\",\n    new { evt.KeptItemId },\n    session.RequireTransaction(),\n    commandType: CommandType.StoredProcedure, cancellationToken: ct));", false)]
+    public void A_command_or_table_built_by_hand_is_found(string source, bool expected) => Assert.Equal(expected, BuildsCommandsByHand(source));
+
+    [Fact]
+    [Trait("Regula", "NET-07")]
+    [Trait("Regula", "NET-08")]
+    public void Migrated_modules_build_commands_and_table_parameters_with_the_common_helpers()
+    {
+        var root = TodaySourceTests.RepositoryRoot();
+        var offenders = MigratedModules
+            .Select(module => Path.Combine(root, "src", "Modules", module, $"Erp.{module}.Infrastructure"))
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+            .Select(path => (Path: path, Relative: Path.GetRelativePath(root, path).Replace('\\', '/')))
+            .Where(f => !f.Relative.Contains("/obj/", StringComparison.Ordinal) && !f.Relative.Contains("/bin/", StringComparison.Ordinal))
+            .Where(f => BuildsCommandsByHand(File.ReadAllText(f.Path)))
+            .Select(f => f.Relative)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "NET-07/NET-08: comenzile se construiesc cu session.Proc/session.Sql, iar parametrii de tip tabel cu Tvp (Erp.Data): "
+            + string.Join(", ", offenders));
+    }
+}

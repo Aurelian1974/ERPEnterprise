@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application.Movements;
 using Erp.Inventory.Domain.Costing;
 using Microsoft.Data.SqlClient;
@@ -29,29 +30,23 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
     }
 
     public async Task<BackdatingSettings> GetBackdatingAsync(int companyId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<BackdatingSettings>(new CommandDefinition("""
+        await session.Connection.QuerySingleOrDefaultAsync<BackdatingSettings>(session.Sql("""
             SELECT BackdatingDays, BackdatingWithRight FROM inv.StockSettings WHERE CompanyId = @CompanyId;
-            """, new { CompanyId = companyId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false)
+            """, new { CompanyId = companyId }, ct)).ConfigureAwait(false)
         ?? new BackdatingSettings(5, true);
 
     public async Task<CostLoad> LoadCostAsync(int companyId, IReadOnlyCollection<CostKey> keys, IReadOnlyCollection<long> reversalOf, CancellationToken ct)
     {
-        var keyTable = Table(("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)));
+        var keyTable = Tvp.Create(("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)));
         foreach (var k in keys)
         {
-            keyTable.Rows.Add(k.WarehouseId, (object?)k.DepotId ?? DBNull.Value, k.ItemVariantId, (object?)k.LotId ?? DBNull.Value);
+            keyTable.AddRow(k.WarehouseId, k.DepotId, k.ItemVariantId, k.LotId);
         }
 
-        var ids = Table(("Id", typeof(long)));
-        foreach (var id in reversalOf.Distinct())
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_StockCost_Load", new
         {
-            ids.Rows.Add(id);
-        }
-
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("inv.usp_StockCost_Load", new
-        {
-            CompanyId = companyId, Keys = keyTable.AsTableValuedParameter("inv.tt_CostKey"), ReversalOf = ids.AsTableValuedParameter("inv.BigIdList"),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            CompanyId = companyId, Keys = keyTable.AsTableValuedParameter("inv.tt_CostKey"), ReversalOf = Tvp.Ids(reversalOf, "inv.BigIdList"),
+        }, ct)).ConfigureAwait(false);
         var keyRows = (await grid.ReadAsync<KeyRow>().ConfigureAwait(false)).ToList();
         var layerRows = (await grid.ReadAsync<LayerRow>().ConfigureAwait(false)).ToList();
         var amounts = (await grid.ReadAsync<(long MovementId, decimal CostAmount)>().ConfigureAwait(false)).ToDictionary(r => r.MovementId, r => r.CostAmount);
@@ -81,34 +76,34 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
     }
 
     public async Task<IReadOnlyList<(string Code, string? Mask, byte CheckKind)>> SerialIdentifierTypesAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string Code, string? Mask, byte CheckKind)>(new CommandDefinition(
-            "SELECT Code, Mask, CheckKind FROM inv.SerialIdentifierType WHERE IsActive = 1", transaction: session.Transaction, cancellationToken: ct))
+        (await session.Connection.QueryAsync<(string Code, string? Mask, byte CheckKind)>(session.Sql(
+            "SELECT Code, Mask, CheckKind FROM inv.SerialIdentifierType WHERE IsActive = 1", null, ct))
             .ConfigureAwait(false)).ToList();
 
     public Task<IReadOnlyDictionary<int, (int SerialId, int? LotId)>> ResolveSerialsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, int userId,
         CancellationToken ct)
     {
-        var table = Table(("RowNo", typeof(int)), ("MovementTypeCode", typeof(string)), ("WarehouseId", typeof(int)), ("DepotId", typeof(int)),
+        var table = Tvp.Create(("RowNo", typeof(int)), ("MovementTypeCode", typeof(string)), ("WarehouseId", typeof(int)), ("DepotId", typeof(int)),
             ("ItemVariantId", typeof(int)), ("QtyBase", typeof(decimal)), ("SerialId", typeof(int)), ("SerialNo", typeof(string)), ("ReversalOfId", typeof(long)),
             ("IsCounter", typeof(bool)));
-        var identifiers = Table(("RowNo", typeof(int)), ("TypeCode", typeof(string)), ("Value", typeof(string)));
+        var identifiers = Tvp.Create(("RowNo", typeof(int)), ("TypeCode", typeof(string)), ("Value", typeof(string)));
         foreach (var line in lines)
         {
             var r = line.Request;
-            table.Rows.Add(line.Row, r.MovementTypeCode, r.WarehouseId, Db(r.DepotId), r.ItemVariantId, r.QtyBase, Db(r.SerialId), (object?)r.NewSerialNo ?? DBNull.Value,
-                Db(line.ReversalOfId), line.CounterRow is not null);
+            table.AddRow(line.Row, r.MovementTypeCode, r.WarehouseId, r.DepotId, r.ItemVariantId, r.QtyBase, r.SerialId, r.NewSerialNo,
+                line.ReversalOfId, line.CounterRow is not null);
             foreach (var value in (r.SerialIdentifiers ?? []).GroupBy(v => v.TypeCode.Trim().ToUpperInvariant()).Select(g => g.First()))
             {
-                identifiers.Rows.Add(line.Row, value.TypeCode.Trim(), value.Value);
+                identifiers.AddRow(line.Row, value.TypeCode.Trim(), value.Value);
             }
         }
 
         return Translated<IReadOnlyDictionary<int, (int SerialId, int? LotId)>>(async () =>
-            (await session.Connection.QueryAsync<(int RowNo, int? SerialId, int? LotId)>(new CommandDefinition("inv.usp_Serial_ResolveForMovements", new
+            (await session.Connection.QueryAsync<(int RowNo, int? SerialId, int? LotId)>(session.Proc("inv.usp_Serial_ResolveForMovements", new
             {
                 request.CompanyId, request.IsExternalFact, Lines = table.AsTableValuedParameter("inv.tt_SerialRequest"),
                 Identifiers = identifiers.AsTableValuedParameter("inv.tt_SerialIdentifierValue"), UserId = userId,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+            }, ct)).ConfigureAwait(false))
             .Where(r => r.SerialId is not null)
             .ToDictionary(r => r.RowNo, r => (r.SerialId!.Value, r.LotId)));
     }
@@ -116,7 +111,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
     public Task<LotResolution> ResolveLotsAsync(StockPostingRequest request, IReadOnlyList<CostedPostingLine> lines, bool allowExpiredReceipt, int userId,
         CancellationToken ct)
     {
-        var table = Table(("RowNo", typeof(int)), ("SourceLineId", typeof(long)), ("SourceRole", typeof(byte)), ("MovementTypeCode", typeof(string)),
+        var table = Tvp.Create(("RowNo", typeof(int)), ("SourceLineId", typeof(long)), ("SourceRole", typeof(byte)), ("MovementTypeCode", typeof(string)),
             ("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("QtyBase", typeof(decimal)), ("LotId", typeof(int)),
             ("CkuUid", typeof(Guid)), ("NewLotCode", typeof(string)), ("ExpiryDate", typeof(DateTime)), ("ProductionDate", typeof(DateTime)),
             ("SupplierLotCode", typeof(string)), ("CountryOfOriginCode", typeof(string)), ("ConfirmNewExpiry", typeof(bool)), ("ReversalOfId", typeof(long)),
@@ -124,27 +119,21 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         foreach (var line in lines)
         {
             var r = line.Request;
-            table.Rows.Add(line.Row, r.SourceLineId, r.SourceRole, r.MovementTypeCode, r.WarehouseId, Db(r.DepotId), r.ItemVariantId, r.QtyBase, Db(r.LotId),
-                Db(r.CkuUid), (object?)r.NewLotCode ?? DBNull.Value, Db(r.ExpiryDate?.ToDateTime(TimeOnly.MinValue)),
-                Db(r.ProductionDate?.ToDateTime(TimeOnly.MinValue)), (object?)r.SupplierLotCode ?? DBNull.Value, (object?)r.CountryOfOriginCode ?? DBNull.Value,
-                r.ConfirmNewExpiry, Db(line.ReversalOfId), line.CounterRow is not null);
+            table.AddRow(line.Row, r.SourceLineId, r.SourceRole, r.MovementTypeCode, r.WarehouseId, r.DepotId, r.ItemVariantId, r.QtyBase, r.LotId,
+                r.CkuUid, r.NewLotCode, r.ExpiryDate?.ToDateTime(TimeOnly.MinValue),
+                r.ProductionDate?.ToDateTime(TimeOnly.MinValue), r.SupplierLotCode, r.CountryOfOriginCode,
+                r.ConfirmNewExpiry, line.ReversalOfId, line.CounterRow is not null);
         }
 
         // Erorile SQL apar la citirea rezultatelor, deci toata citirea e in traducere (NET-09).
-        var own = Table(("Id", typeof(long)));
-        foreach (var id in lines.Select(l => l.Request.ConsumesReservationOfSourceLineId).OfType<long>().Distinct())
-        {
-            own.Rows.Add(id);
-        }
-
         return Translated(async () =>
         {
-            using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("inv.usp_Lot_ResolveForMovements", new
+            using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_ResolveForMovements", new
             {
                 request.CompanyId, request.SourceModule, request.SourceDocumentType, MovementDate = request.MovementDate.ToDateTime(TimeOnly.MinValue), request.IsExternalFact,
                 request.PartnerId, AllowExpiredReceipt = allowExpiredReceipt, Lines = table.AsTableValuedParameter("inv.tt_LotRequest"),
-                OwnReservationLines = own.AsTableValuedParameter("inv.BigIdList"), UserId = userId,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+                OwnReservationLines = Tvp.Ids(lines.Select(l => l.Request.ConsumesReservationOfSourceLineId).OfType<long>(), "inv.BigIdList"), UserId = userId,
+            }, ct)).ConfigureAwait(false);
             if (await grid.ReadSingleAsync<bool>().ConfigureAwait(false))
             {
                 var existing = (await grid.ReadAsync<(int RowNo, int? LotId, decimal QtyBase)>().ConfigureAwait(false))
@@ -170,35 +159,35 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
 
     public async Task<StockPostingOutcome> PostAsync(StockPostingRequest request, CostedPosting costed, int? employeeId, int userId, CancellationToken ct)
     {
-        var lines = Table(("RowNo", typeof(int)), ("SourceLineId", typeof(long)), ("SourceRole", typeof(byte)), ("MovementTypeCode", typeof(string)),
+        var lines = Tvp.Create(("RowNo", typeof(int)), ("SourceLineId", typeof(long)), ("SourceRole", typeof(byte)), ("MovementTypeCode", typeof(string)),
             ("DepotId", typeof(int)), ("WarehouseId", typeof(int)), ("ItemVariantId", typeof(int)), ("QtyBase", typeof(decimal)), ("UnitCost", typeof(decimal)),
             ("CostAmount", typeof(decimal)), ("LotId", typeof(int)), ("SerialId", typeof(int)), ("CostCenterId", typeof(int)), ("ProjectId", typeof(int)),
             ("ReasonId", typeof(int)), ("CounterRowNo", typeof(int)), ("ReversalOfId", typeof(long)), ("LotOverrideReason", typeof(byte)));
         foreach (var c in costed.Lines)
         {
             var l = c.Line.Request;
-            lines.Rows.Add(c.Line.Row, l.SourceLineId, l.SourceRole, l.MovementTypeCode, Db(l.DepotId), l.WarehouseId, l.ItemVariantId, l.QtyBase, c.UnitCost,
-                c.CostAmount, Db(l.LotId), Db(l.SerialId), Db(l.CostCenterId), Db(l.ProjectId), Db(l.ReasonId), Db(c.Line.CounterRow), Db(c.Line.ReversalOfId),
-                Db(l.LotOverrideReason));
+            lines.AddRow(c.Line.Row, l.SourceLineId, l.SourceRole, l.MovementTypeCode, l.DepotId, l.WarehouseId, l.ItemVariantId, l.QtyBase, c.UnitCost,
+                c.CostAmount, l.LotId, l.SerialId, l.CostCenterId, l.ProjectId, l.ReasonId, c.Line.CounterRow, c.Line.ReversalOfId,
+                l.LotOverrideReason);
         }
 
-        var keys = Table(("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)), ("Qty", typeof(decimal)),
+        var keys = Tvp.Create(("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)), ("Qty", typeof(decimal)),
             ("Value", typeof(decimal)), ("LastUnitCost", typeof(decimal)));
         foreach (var (k, state) in costed.Keys)
         {
-            keys.Rows.Add(k.WarehouseId, Db(k.DepotId), k.ItemVariantId, Db(k.LotId), state.Qty, state.Value, Db(state.LastUnitCost));
+            keys.AddRow(k.WarehouseId, k.DepotId, k.ItemVariantId, k.LotId, state.Qty, state.Value, state.LastUnitCost);
         }
 
         var layers = LayerTable(costed.Layers);
-        var consumptions = Table(("RowNo", typeof(int)), ("MovementId", typeof(long)), ("LayerRef", typeof(int)), ("LayerId", typeof(long)), ("Qty", typeof(decimal)),
+        var consumptions = Tvp.Create(("RowNo", typeof(int)), ("MovementId", typeof(long)), ("LayerRef", typeof(int)), ("LayerId", typeof(long)), ("Qty", typeof(decimal)),
             ("CostAmount", typeof(decimal)));
         foreach (var c in costed.Consumptions)
         {
-            consumptions.Rows.Add(Db(c.Row), Db(c.MovementId), Db(c.LayerRef), Db(c.LayerId), c.Qty, c.Value);
+            consumptions.AddRow(c.Row, c.MovementId, c.LayerRef, c.LayerId, c.Qty, c.Value);
         }
 
         var adjustments = AdjustmentTable(costed.Adjustments);
-        var rows = await Translated(() => session.Connection.QueryAsync<Row>(new CommandDefinition("inv.usp_StockMovement_Post", new
+        var rows = await Translated(() => session.Connection.QueryAsync<Row>(session.Proc("inv.usp_StockMovement_Post", new
         {
             request.CompanyId, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId, request.SourceDocumentNumber,
             MovementDate = request.MovementDate.ToDateTime(TimeOnly.MinValue), AccountingDate = request.AccountingDate.ToDateTime(TimeOnly.MinValue),
@@ -206,22 +195,16 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
             KeyStates = keys.AsTableValuedParameter("inv.tt_CostKeyState"), Layers = layers.AsTableValuedParameter("inv.tt_CostLayerWrite"),
             Consumptions = consumptions.AsTableValuedParameter("inv.tt_CostConsumptionWrite"),
             Adjustments = adjustments.AsTableValuedParameter("inv.tt_CostAdjustmentWrite"), UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))).ConfigureAwait(false);
+        }, ct))).ConfigureAwait(false);
         return Outcome(rows.ToList());
     }
 
     public async Task<IReadOnlyList<(long MovementId, StockMovementRequest Request)>> ForReversalAsync(StockReversalRequest request, CancellationToken ct)
     {
-        var ids = Table(("Id", typeof(long)));
-        foreach (var id in request.SourceLineIds ?? [])
+        var rows = await Translated(() => session.Connection.QueryAsync<ReversalRow>(session.Proc("inv.usp_StockMovement_ForReversal", new
         {
-            ids.Rows.Add(id);
-        }
-
-        var rows = await Translated(() => session.Connection.QueryAsync<ReversalRow>(new CommandDefinition("inv.usp_StockMovement_ForReversal", new
-        {
-            request.CompanyId, request.SourceModule, request.SourceDocumentId, SourceLineIds = ids.AsTableValuedParameter("inv.BigIdList"), request.SourceDocumentType,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))).ConfigureAwait(false);
+            request.CompanyId, request.SourceModule, request.SourceDocumentId, SourceLineIds = Tvp.Ids(request.SourceLineIds ?? [], "inv.BigIdList"), request.SourceDocumentType,
+        }, ct))).ConfigureAwait(false);
         return rows.Select(r => (r.Id, new StockMovementRequest(r.SourceLineId, r.SourceRole, r.MovementTypeCode, r.DepotId, r.WarehouseId, r.ItemVariantId,
             -r.QtyBase, null, r.LotId, null, null, r.SerialId, r.CostCenterId, r.ProjectId, r.ReasonId))).ToList();
     }
@@ -229,30 +212,24 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
     public async Task<IReadOnlyList<StockAvailabilityDto>> GetAvailabilityAsync(int companyId, int? depotId, int? warehouseId,
         IReadOnlyCollection<int> itemVariantIds, DateOnly onDate, CancellationToken ct)
     {
-        var ids = Table(("Id", typeof(int)));
-        foreach (var id in itemVariantIds.Distinct())
+        return (await session.Connection.QueryAsync<StockAvailabilityDto>(session.Proc("inv.usp_Stock_Availability", new
         {
-            ids.Rows.Add(id);
-        }
-
-        return (await session.Connection.QueryAsync<StockAvailabilityDto>(new CommandDefinition("inv.usp_Stock_Availability", new
-        {
-            CompanyId = companyId, DepotId = depotId, WarehouseId = warehouseId, Variants = ids.AsTableValuedParameter("inv.IdList"),
+            CompanyId = companyId, DepotId = depotId, WarehouseId = warehouseId, Variants = Tvp.Ids(itemVariantIds, "inv.IdList"),
             OnDate = onDate.ToDateTime(TimeOnly.MinValue),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
     }
 
     internal static DataTable LayerTable(IEnumerable<LayerWrite> writes)
     {
-        var table = Table(("LayerRef", typeof(int)), ("LayerId", typeof(long)), ("RowNo", typeof(int)), ("MovementId", typeof(long)), ("WarehouseId", typeof(int)),
+        var table = Tvp.Create(("LayerRef", typeof(int)), ("LayerId", typeof(long)), ("RowNo", typeof(int)), ("MovementId", typeof(long)), ("WarehouseId", typeof(int)),
             ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)), ("LotId", typeof(int)), ("LayerDate", typeof(DateTime)), ("SeqOverride", typeof(long)),
             ("QtyIn", typeof(decimal)), ("QtyRemaining", typeof(decimal)), ("ValueRemaining", typeof(decimal)), ("UnitCost", typeof(decimal)),
             ("IsNegative", typeof(bool)), ("OriginLayerId", typeof(long)));
         foreach (var l in writes)
         {
-            table.Rows.Add(Db(l.LayerRef), Db(l.LayerId), Db(l.Row), Db(l.MovementId), l.Key.WarehouseId, Db(l.Key.DepotId), l.Key.ItemVariantId, Db(l.Key.LotId),
-                l.LayerDate.ToDateTime(TimeOnly.MinValue), Db(l.SeqOverride), l.QtyIn, l.QtyRemaining, l.ValueRemaining, l.UnitCost, l.IsNegative,
-                Db(l.OriginLayerId));
+            table.AddRow(l.LayerRef, l.LayerId, l.Row, l.MovementId, l.Key.WarehouseId, l.Key.DepotId, l.Key.ItemVariantId, l.Key.LotId,
+                l.LayerDate.ToDateTime(TimeOnly.MinValue), l.SeqOverride, l.QtyIn, l.QtyRemaining, l.ValueRemaining, l.UnitCost, l.IsNegative,
+                l.OriginLayerId);
         }
 
         return table;
@@ -260,24 +237,11 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
 
     internal static DataTable AdjustmentTable(IEnumerable<AdjustmentWrite> writes)
     {
-        var table = Table(("RowNo", typeof(int)), ("MovementId", typeof(long)), ("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)),
+        var table = Tvp.Create(("RowNo", typeof(int)), ("MovementId", typeof(long)), ("WarehouseId", typeof(int)), ("DepotId", typeof(int)), ("ItemVariantId", typeof(int)),
             ("LotId", typeof(int)), ("Kind", typeof(byte)), ("InStock", typeof(bool)), ("Amount", typeof(decimal)));
         foreach (var a in writes)
         {
-            table.Rows.Add(Db(a.Row), Db(a.MovementId), a.Key.WarehouseId, Db(a.Key.DepotId), a.Key.ItemVariantId, Db(a.Key.LotId), a.Kind, a.InStock, a.Amount);
-        }
-
-        return table;
-    }
-
-    internal static object Db<T>(T? value) where T : struct => value is { } v ? v : DBNull.Value;
-
-    internal static DataTable Table(params (string Name, Type Type)[] columns)
-    {
-        var table = new DataTable();
-        foreach (var (name, type) in columns)
-        {
-            table.Columns.Add(name, type);
+            table.AddRow(a.Row, a.MovementId, a.Key.WarehouseId, a.Key.DepotId, a.Key.ItemVariantId, a.Key.LotId, a.Kind, a.InStock, a.Amount);
         }
 
         return table;
@@ -312,11 +276,11 @@ public sealed class StockMovementQueries(IDbSession session) : IStockMovementQue
 {
     public async Task<IReadOnlyList<(Erp.Inventory.Contracts.StockMovementDto Movement, int WarehouseDimension)>> SearchAsync(int companyId, int? warehouseId,
         int? itemVariantId, DateOnly? from, DateOnly? to, long? afterSeq, int top, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(new CommandDefinition("inv.usp_StockMovement_Search", new
+        (await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_StockMovement_Search", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, ItemVariantId = itemVariantId, DateFrom = from?.ToDateTime(TimeOnly.MinValue),
             DateTo = to?.ToDateTime(TimeOnly.MinValue), AfterSeq = afterSeq, Top = top,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        }, ct)).ConfigureAwait(false))
         .Select(r => (new Erp.Inventory.Contracts.StockMovementDto(r.Id, r.PostingSeq, DateOnly.FromDateTime(r.MovementDate), r.WarehouseId, r.WarehouseCode,
             r.DepotId, r.ItemVariantId, r.VariantCode, r.MovementTypeCode, Erp.Inventory.Domain.Quantity.Format(r.QtyBase),
             Erp.Inventory.Domain.Quantity.Format(r.UnitCost), r.CostAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
@@ -334,9 +298,8 @@ public sealed class StockMovementQueries(IDbSession session) : IStockMovementQue
 public sealed class StockVariantSearch(IDbSession session) : IStockVariantSearch
 {
     public async Task<IReadOnlyList<StockVariantOptionDto>> SearchAsync(int companyId, string? search, int? warehouseId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(new CommandDefinition("inv.usp_StockVariant_Search",
-            new { CompanyId = companyId, Search = search, WarehouseId = warehouseId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_StockVariant_Search",
+            new { CompanyId = companyId, Search = search, WarehouseId = warehouseId }, ct)).ConfigureAwait(false))
         .Select(r => new StockVariantOptionDto(r.Id, r.Code, r.Name, r.ItemId, r.BaseUomCode, Erp.Inventory.Domain.Quantity.Format(r.OnHand)))
         .ToList();
 

@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
@@ -15,7 +15,7 @@ public sealed class DepotStore(IDbSession session) : IDepotStore
         StockKeepingLevel companyLevel;
         List<StockLevelOverrideDto> overrides;
         List<LocationLevelDto> locations;
-        using (var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_StockLevel_Get", new { CompanyId = companyId }, ct))
+        using (var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_StockLevel_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false))
         {
             companyLevel = (StockKeepingLevel)await grid.ReadSingleAsync<byte>().ConfigureAwait(false);
@@ -25,7 +25,7 @@ public sealed class DepotStore(IDbSession session) : IDepotStore
                 (StockKeepingLevel)l.StockKeepingLevel, l.Source)).ToList();
         }
 
-        using var depots = await session.Connection.QueryMultipleAsync(Command("inv.usp_Depot_List", new { CompanyId = companyId }, ct))
+        using var depots = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Depot_List", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var rows = (await depots.ReadAsync<DepotRow>().ConfigureAwait(false)).ToList();
         var links = (await depots.ReadAsync<LinkRow>().ConfigureAwait(false)).ToList();
@@ -38,37 +38,34 @@ public sealed class DepotStore(IDbSession session) : IDepotStore
     }
 
     public Task<WarehouseWritten> SaveAsync(DepotRecord d, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<WarehouseWritten>(Command("inv.usp_Depot_Save", new
+        session.Connection.QuerySingleAsync<WarehouseWritten>(session.Proc("inv.usp_Depot_Save", new
         {
             d.Id, d.CompanyId, d.Code, d.Name, d.LocationId, d.DefaultWarehouseId, d.DimensionValueId, d.IsActive, d.RowVersion, UserId = userId,
         }, ct));
 
     public Task<WarehouseWritten> SetBlockedAsync(int companyId, int id, bool isBlocked, string? reason, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<WarehouseWritten>(Command("inv.usp_Depot_SetBlocked", new
+        session.Connection.QuerySingleAsync<WarehouseWritten>(session.Proc("inv.usp_Depot_SetBlocked", new
         {
             CompanyId = companyId, Id = id, IsBlocked = isBlocked, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public Task SetWarehouseAsync(int companyId, int depotId, int warehouseId, bool isActive, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("inv.usp_DepotWarehouse_Save", new
+        session.Connection.ExecuteAsync(session.Proc("inv.usp_DepotWarehouse_Save", new
         {
             CompanyId = companyId, DepotId = depotId, WarehouseId = warehouseId, IsActive = isActive, UserId = userId,
         }, ct));
 
     public Task SaveRuleAsync(int companyId, int depotId, int? itemGroupId, int? itemId, int? warehouseId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("inv.usp_DepotWarehouseRule_Save", new
+        session.Connection.ExecuteAsync(session.Proc("inv.usp_DepotWarehouseRule_Save", new
         {
             CompanyId = companyId, DepotId = depotId, ItemGroupId = itemGroupId, ItemId = itemId, WarehouseId = warehouseId, UserId = userId,
         }, ct));
 
     public Task SetLevelAsync(int companyId, int? branchId, int? locationId, StockKeepingLevel? level, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("inv.usp_StockLevel_Set", new
+        session.Connection.ExecuteAsync(session.Proc("inv.usp_StockLevel_Set", new
         {
             CompanyId = companyId, BranchId = branchId, LocationId = locationId, Level = (byte?)level, UserId = userId,
         }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record OverrideRow(int Id, int? BranchId, string? BranchName, int? LocationId, string? LocationName, byte StockKeepingLevel);
 
@@ -84,46 +81,45 @@ public sealed class DepotStore(IDbSession session) : IDepotStore
 public sealed class WarehouseLookup(IDbSession session, ICurrentContext context) : IWarehouseLookup
 {
     public async Task<WarehouseDto?> GetAsync(int warehouseId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("""
+        await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Sql("""
             SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive,
                    DeliveryOrderMode, ReturnWarehouseId, Purpose
             FROM inv.Warehouse WHERE Id = @Id;
-            """, new { Id = warehouseId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false) is { } r ? Map(r) : null;
+            """, new { Id = warehouseId }, ct)).ConfigureAwait(false) is { } r ? Map(r) : null;
 
     public async Task<IReadOnlyList<WarehouseDto>> ListForUserAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(new CommandDefinition("""
+        (await session.Connection.QueryAsync<Row>(session.Sql("""
             SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive,
                    DeliveryOrderMode, ReturnWarehouseId, Purpose
             FROM inv.Warehouse WHERE CompanyId = @CompanyId AND IsActive = 1 ORDER BY CodeKey;
-            """, new { CompanyId = companyId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false))
+            """, new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Where(r => context.HasPermission(Application.InventoryPermissions.WarehouseView, new DimensionRef(DimensionTypes.Warehouse, r.DimensionValueId)))
         .Select(Map).ToList();
 
     public Task<int?> GetKeeperEmployeeIdAsync(int warehouseId, DateOnly onDate, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition("inv.usp_WarehouseLookup_Keeper",
-            new { WarehouseId = warehouseId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("inv.usp_WarehouseLookup_Keeper",
+            new { WarehouseId = warehouseId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct));
 
     public async Task<StockKeepingLevel> GetLevelAsync(int locationId, CancellationToken ct) =>
-        (StockKeepingLevel)await session.Connection.QuerySingleAsync<byte>(new CommandDefinition("""
+        (StockKeepingLevel)await session.Connection.QuerySingleAsync<byte>(session.Sql("""
             SELECT ISNULL((SELECT e.StockKeepingLevel FROM core.Location AS l CROSS APPLY inv.ufn_LocationStockLevel(l.CompanyId) AS e
                            WHERE l.Id = @Id AND e.LocationId = l.Id), 1);
-            """, new { Id = locationId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false);
+            """, new { Id = locationId }, ct)).ConfigureAwait(false);
 
     public async Task<DepotDto?> GetDepotAsync(int depotId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("""
+        using var grid = await session.Connection.QueryMultipleAsync(session.Sql("""
             SELECT Id, CompanyId, Code, Name, LocationId, DefaultWarehouseId, IsBlocked, IsActive FROM inv.Depot WHERE Id = @Id;
             SELECT WarehouseId FROM inv.DepotWarehouse WHERE DepotId = @Id AND IsActive = 1 ORDER BY WarehouseId;
-            """, new { Id = depotId }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false);
+            """, new { Id = depotId }, ct)).ConfigureAwait(false);
         var d = await grid.ReadSingleOrDefaultAsync<DepotRow>().ConfigureAwait(false);
         var warehouses = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         return d is null ? null : new DepotDto(d.Id, d.CompanyId, d.Code, d.Name, d.LocationId, d.DefaultWarehouseId, warehouses, d.IsBlocked, d.IsActive);
     }
 
     public Task<int?> ProposeWarehouseAsync(int depotId, int itemVariantId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition("inv.usp_Depot_ProposeWarehouse",
-            new { DepotId = depotId, ItemVariantId = itemVariantId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("inv.usp_Depot_ProposeWarehouse",
+            new { DepotId = depotId, ItemVariantId = itemVariantId }, ct));
 
     private static WarehouseDto Map(Row r) => new(r.Id, r.CompanyId, r.Code, r.Name, (WarehouseKind)r.Kind, (ValuationBasis)r.ValuationBasis, r.LocationId,
         r.ThirdPartyId, r.DimensionValueId, (NegativeStockPolicy)r.NegativeStockPolicy, r.IsBlocked, r.IsActive, r.DeliveryOrderMode, r.ReturnWarehouseId, r.Purpose);
@@ -145,13 +141,13 @@ public sealed class StockCostReader(IDbSession session) : Contracts.IStockCostRe
             return new Dictionary<int, decimal>();
         }
 
-        var rows = await session.Connection.QueryAsync<(int ItemVariantId, decimal Cost)>(new CommandDefinition("""
+        var rows = await session.Connection.QueryAsync<(int ItemVariantId, decimal Cost)>(session.Sql("""
             SELECT s.ItemVariantId, SUM(s.CostOnHand) / SUM(s.QtyOnHand) AS Cost
             FROM inv.Stock AS s
             WHERE s.CompanyId = @CompanyId AND s.QtyOnHand > 0 AND s.ItemVariantId IN (SELECT TRY_CAST(v.[value] AS int) FROM OPENJSON(@Ids) AS v)
             GROUP BY s.ItemVariantId
             HAVING SUM(s.CostOnHand) > 0;
-            """, new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds) }, session.Transaction, cancellationToken: ct))
+            """, new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds) }, ct))
             .ConfigureAwait(false);
         return rows.ToDictionary(r => r.ItemVariantId, r => r.Cost);
     }
@@ -168,14 +164,13 @@ public sealed class RetailPriceReader(IDbSession session) : Contracts.IRetailPri
             return new Dictionary<int, decimal>();
         }
 
-        var rows = await session.Connection.QueryAsync<(int ItemVariantId, decimal Price)>(new CommandDefinition("""
+        var rows = await session.Connection.QueryAsync<(int ItemVariantId, decimal Price)>(session.Sql("""
             SELECT v.[value] AS ItemVariantId, p.Price
             FROM OPENJSON(@Ids) AS v
             CROSS APPLY (SELECT TOP (1) x.Price FROM inv.RetailPrice AS x
                          WHERE x.WarehouseId = @WarehouseId AND x.ItemVariantId = TRY_CAST(v.[value] AS int) AND x.ValidFrom <= @OnDate
                          ORDER BY x.ValidFrom DESC) AS p;
-            """, new { WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate.ToDateTime(TimeOnly.MinValue) },
-            session.Transaction, cancellationToken: ct)).ConfigureAwait(false);
+            """, new { WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         return rows.ToDictionary(r => r.ItemVariantId, r => r.Price);
     }
 }

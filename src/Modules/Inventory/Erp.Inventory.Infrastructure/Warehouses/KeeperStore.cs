@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Domain;
@@ -13,7 +13,7 @@ namespace Erp.Inventory.Infrastructure.Warehouses;
 public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperStore
 {
     public async Task<IReadOnlyList<LeavingKeeperDto>> ListLeavingAsync(int companyId, DateOnly today, int days, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<LeavingRow>(Command("inv.usp_WarehouseKeeper_Leaving",
+        [.. (await session.Connection.QueryAsync<LeavingRow>(session.Proc("inv.usp_WarehouseKeeper_Leaving",
             new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue), Days = days }, ct)).ConfigureAwait(false))
             .Select(r => new LeavingKeeperDto(r.WarehouseId, r.WarehouseCode, r.Role, r.EmployeeId, r.EmployeeName, DateOnly.FromDateTime(r.LeaveDate)))];
 
@@ -21,7 +21,7 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
 
     public async Task<WarehouseKeepersDto> ListAsync(int companyId, int warehouseId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_WarehouseKeeper_List",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_WarehouseKeeper_List",
             new { CompanyId = companyId, WarehouseId = warehouseId }, ct)).ConfigureAwait(false);
         var keepers = (await grid.ReadAsync<KeeperRow>().ConfigureAwait(false)).Select(k => new WarehouseKeeperDto(k.Id, k.EmployeeId, k.EmployeeName, k.Role,
             DateOnly.FromDateTime(k.ValidFrom), Date(k.ValidTo), k.GuaranteeNote, k.HandoverId, Date(k.LeaveDate), k.RowVersion)).ToList();
@@ -34,7 +34,7 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
     }
 
     public Task<InventorySaved> SaveKeeperAsync(int companyId, WarehouseKeeperRecord k, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_WarehouseKeeper_Save", new
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_WarehouseKeeper_Save", new
         {
             CompanyId = companyId, k.Id, k.WarehouseId, k.EmployeeId, k.Role, ValidFrom = k.ValidFrom.ToDateTime(TimeOnly.MinValue),
             ValidTo = k.ValidTo?.ToDateTime(TimeOnly.MinValue), k.GuaranteeNote, k.RowVersion, UserId = userId,
@@ -42,7 +42,7 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
 
     public Task<InventorySaved> StartHandoverAsync(int companyId, int warehouseId, DateOnly handoverDate, int toEmployeeId, string? notes, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_WarehouseHandover_Start", new
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_WarehouseHandover_Start", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, HandoverDate = handoverDate.ToDateTime(TimeOnly.MinValue), ToEmployeeId = toEmployeeId,
             Notes = notes, UserId = userId,
@@ -50,20 +50,17 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
 
     public async Task<HandoverCompleted> CompleteHandoverAsync(int companyId, int id, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<CompletedRow>(Command("inv.usp_WarehouseHandover_Complete",
+        var r = await session.Connection.QuerySingleAsync<CompletedRow>(session.Proc("inv.usp_WarehouseHandover_Complete",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false);
         return new HandoverCompleted(r.Id, r.RowVersion, r.WarehouseId, DateOnly.FromDateTime(r.HandoverDate), r.FromEmployeeId, r.ToEmployeeId,
             r.InventoryCountId);
     }
 
     public Task<InventorySaved> CancelHandoverAsync(int companyId, int id, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_WarehouseHandover_Cancel",
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_WarehouseHandover_Cancel",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId }, ct));
 
     private static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record KeeperRow(int Id, int EmployeeId, string EmployeeName, byte Role, DateTime ValidFrom, DateTime? ValidTo, string? GuaranteeNote,
         int? HandoverId, DateTime? LeaveDate, byte[] RowVersion);
@@ -93,8 +90,7 @@ public sealed class KeeperLeavingJob(IServiceScopeFactory scopes, TimeProvider t
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM inv.StockSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM inv.StockSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var created = 0;

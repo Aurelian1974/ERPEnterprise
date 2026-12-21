@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application.Counting;
 using Erp.Inventory.Contracts;
 using Microsoft.Data.SqlClient;
@@ -26,18 +26,15 @@ public sealed class InventoryFinalizeStore(IDbSession session) : IInventoryFinal
 
     private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     public Task<InventoryCountSaved> SetFileAsync(int companyId, long id, byte kind, int attachmentId, int userId, CancellationToken ct) =>
-        Translated(async () => await session.Connection.QuerySingleAsync<SavedRow>(Command("inv.usp_InventoryCount_SetFile",
+        Translated(async () => await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("inv.usp_InventoryCount_SetFile",
             new { CompanyId = companyId, Id = id, Kind = kind, AttachmentId = attachmentId, UserId = userId }, ct)).ConfigureAwait(false) is var r
             ? new InventoryCountSaved(r.Id, r.Number, r.RowVersion)
             : throw new InvalidOperationException());
 
     public Task<DifferenceSettled> SetDepreciationAsync(int companyId, long countId, long id, bool isProposal, decimal? pct, string? reason, int userId,
         CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<DifferenceSettled>(Command("inv.usp_InventoryDifference_SetDepreciation", new
+        Translated(() => session.Connection.QuerySingleAsync<DifferenceSettled>(session.Proc("inv.usp_InventoryDifference_SetDepreciation", new
         {
             CompanyId = companyId, InventoryCountId = countId, Id = id, IsProposal = isProposal, Pct = pct, Reason = reason, UserId = userId,
         }, ct)));
@@ -45,7 +42,7 @@ public sealed class InventoryFinalizeStore(IDbSession session) : IInventoryFinal
     public Task<FinalizePlan> BeginAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         Translated(async () =>
         {
-            using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_InventoryCount_FinalizeBegin",
+            using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_InventoryCount_FinalizeBegin",
                 new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
             var h = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);
             var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
@@ -61,24 +58,22 @@ public sealed class InventoryFinalizeStore(IDbSession session) : IInventoryFinal
         });
 
     public Task LinkLotChangeAsync(int companyId, int lotChangeId, long countId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition(
+        session.Connection.ExecuteAsync(session.Sql(
             "UPDATE inv.LotChange SET InventoryCountId = @CountId WHERE Id = @Id AND CompanyId = @CompanyId AND InventoryCountId IS NULL;",
-            new { CountId = countId, Id = lotChangeId, CompanyId = companyId }, session.Transaction, cancellationToken: ct));
+            new { CountId = countId, Id = lotChangeId, CompanyId = companyId }, ct));
 
     public Task<FinalizeResult> EndAsync(int companyId, long id, string? differenceNumber, DateOnly accountingDate, int? lotChangeId,
         IReadOnlyList<(long DifferenceId, long MovementId)> movements, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("InventoryDifferenceId", typeof(long));
-        table.Columns.Add("MovementId", typeof(long));
+        var table = Tvp.Create(("InventoryDifferenceId", typeof(long)), ("MovementId", typeof(long)));
         foreach (var (differenceId, movementId) in movements.Distinct())
         {
-            table.Rows.Add(differenceId, movementId);
+            table.AddRow(differenceId, movementId);
         }
 
         return Translated(async () =>
         {
-            using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_InventoryCount_FinalizeEnd", new
+            using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_InventoryCount_FinalizeEnd", new
             {
                 CompanyId = companyId, Id = id, DifferenceNumber = differenceNumber, AccountingDate = accountingDate.ToDateTime(TimeOnly.MinValue),
                 LotChangeId = lotChangeId, Movements = table.AsTableValuedParameter("inv.tt_DifferenceMovement"), UserId = userId,

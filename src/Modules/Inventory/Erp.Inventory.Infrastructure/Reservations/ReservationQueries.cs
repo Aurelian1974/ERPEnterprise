@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application.Reservations;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Domain;
@@ -28,12 +28,9 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
         }
     }
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     public async Task<IReadOnlyList<ReservationItemDto>> ListAsync(int companyId, int? warehouseId, int? itemVariantId, int? partnerId, ReservationStatus? status,
         bool openOnly, bool waitingOnly, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(Command("inv.usp_Reservation_List", new
+        (await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_Reservation_List", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, ItemVariantId = itemVariantId, PartnerId = partnerId, Status = (byte?)status, OpenOnly = openOnly,
             WaitingOnly = waitingOnly,
@@ -41,7 +38,7 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
 
     public async Task<ReservationDetailDto?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Reservation_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Reservation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<Row>().ConfigureAwait(false);
         if (head is null)
@@ -57,7 +54,7 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
     }
 
     public async Task<IReadOnlyList<AvailabilityRowDto>> AvailabilityAsync(int companyId, int itemVariantId, int? depotId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AvailabilityRow>(Command("inv.usp_Availability_Get",
+        (await session.Connection.QueryAsync<AvailabilityRow>(session.Proc("inv.usp_Availability_Get",
             new { CompanyId = companyId, ItemVariantId = itemVariantId, DepotId = depotId }, ct)).ConfigureAwait(false))
         .Select(a => new AvailabilityRowDto(a.WarehouseId, a.WarehouseCode, a.WarehouseName, a.DepotId, a.IsBlocked, Quantity.Format(a.OnHand),
             Quantity.Format(a.Unavailable), Quantity.Format(a.Reserved), Quantity.Format(a.Available), Quantity.Format(a.Waiting), Quantity.Format(a.InTransitIn))
@@ -67,12 +64,11 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
         .ToList();
 
     public Task<long> NextManualLineAsync(CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(new CommandDefinition("SELECT NEXT VALUE FOR inv.seq_ManualReservation;", transaction: session.Transaction,
-            cancellationToken: ct));
+        session.Connection.ExecuteScalarAsync<long>(session.Sql("SELECT NEXT VALUE FOR inv.seq_ManualReservation;", null, ct));
 
     public Task<ReservationChange> ChangeAsync(int companyId, long id, byte action, DateTime? expiresAt, byte? priority, string? reason, byte[] rowVersion,
         int userId, CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<ReservationChange>(Command("inv.usp_Reservation_Change", new
+        Translated(() => session.Connection.QuerySingleAsync<ReservationChange>(session.Proc("inv.usp_Reservation_Change", new
         {
             CompanyId = companyId, Id = id, Action = action, ExpiresAt = expiresAt, Priority = priority, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct)));
@@ -81,7 +77,7 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
         string reason, int userId, CancellationToken ct) =>
         Translated(async () =>
         {
-            using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Reservation_TakeOver", new
+            using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Reservation_TakeOver", new
             {
                 CompanyId = companyId, SourceId = sourceId, TargetId = targetId, Qty = qty, Reason = reason, UserId = userId,
             }, ct)).ConfigureAwait(false);

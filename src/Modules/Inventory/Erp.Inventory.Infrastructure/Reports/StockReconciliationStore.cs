@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Periods;
 using Erp.Inventory.Application.Reports;
 using Microsoft.Data.SqlClient;
@@ -16,43 +16,36 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
 
     private static DateTime Date(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct, commandTimeout: 300);
-
     public async Task<IReadOnlyList<SubledgerBalance>> StockBalancesAsync(int companyId, DateOnly atDate, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SubledgerBalance>(Command("inv.usp_StockSubledger_Balance", new { CompanyId = companyId, AsOf = Date(atDate) }, ct))
+        (await session.Connection.QueryAsync<SubledgerBalance>(session.Proc("inv.usp_StockSubledger_Balance", new { CompanyId = companyId, AsOf = Date(atDate) }, ct, commandTimeout: 300))
             .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<PendingStockEvents>> PendingEventsAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PendingStockEvents>(Command("inv.usp_Reconciliation_PendingEvents", new { CompanyId = companyId }, ct))
+        (await session.Connection.QueryAsync<PendingStockEvents>(session.Proc("inv.usp_Reconciliation_PendingEvents", new { CompanyId = companyId }, ct, commandTimeout: 300))
             .ConfigureAwait(false)).ToList();
 
     public Task<int> SaveAsync(int companyId, DateOnly atDate, byte runKind, IReadOnlyList<StockReconciliationLineInput> lines, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("WarehouseId", typeof(int));
-        table.Columns.Add("Accounts", typeof(string));
-        table.Columns.Add("StockValue", typeof(decimal));
-        table.Columns.Add("LedgerValue", typeof(decimal));
-        table.Columns.Add("Causes", typeof(string));
+        var table = Tvp.Create(("WarehouseId", typeof(int)), ("Accounts", typeof(string)), ("StockValue", typeof(decimal)),
+            ("LedgerValue", typeof(decimal)), ("Causes", typeof(string)));
         foreach (var l in lines)
         {
-            table.Rows.Add(l.WarehouseId, (object?)l.Accounts ?? DBNull.Value, l.StockValue, l.LedgerValue, (object?)l.Causes ?? DBNull.Value);
+            table.AddRow(l.WarehouseId, l.Accounts, l.StockValue, l.LedgerValue, l.Causes);
         }
 
-        return session.Connection.QuerySingleAsync<int>(Command("inv.usp_Reconciliation_Save", new
+        return session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_Reconciliation_Save", new
         {
             CompanyId = companyId, AtDate = Date(atDate), RunKind = runKind, Lines = table.AsTableValuedParameter("inv.tt_ReconciliationLine"), UserId = userId,
-        }, ct));
+        }, ct, commandTimeout: 300));
     }
 
     public async Task<(StockReconciliationRunHead? Head, IReadOnlyList<StockReconciliationLineRow> Lines)> GetAsync(int companyId, DateOnly? atDate, int? runId,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Reconciliation_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Reconciliation_Get", new
         {
             CompanyId = companyId, AtDate = atDate is { } d ? Date(d) : (DateTime?)null, RunId = runId,
-        }, ct)).ConfigureAwait(false);
+        }, ct, commandTimeout: 300)).ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<StockReconciliationRunHead>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<StockReconciliationLineRow>().ConfigureAwait(false)).ToList();
         return (head, lines);
@@ -62,10 +55,10 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
     {
         try
         {
-            return await session.Connection.QuerySingleAsync<int>(Command("inv.usp_ReconciliationLine_Explain", new
+            return await session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_ReconciliationLine_Explain", new
             {
                 CompanyId = companyId, Id = lineId, Reason = reason, Document = document, RowVersion = rowVersion, UserId = userId,
-            }, ct)).ConfigureAwait(false);
+            }, ct, commandTimeout: 300)).ConfigureAwait(false);
         }
         catch (SqlException e) when (Errors.Errors.TryGetValue(e.Number, out var error))
         {
@@ -74,8 +67,8 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
     }
 
     public async Task<IReadOnlyDictionary<int, decimal>> ExplainedAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int KeyId, decimal Difference)>(Command("inv.usp_Reconciliation_Explained",
-            new { CompanyId = companyId, AsOf = Date(asOf) }, ct)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
+        (await session.Connection.QueryAsync<(int KeyId, decimal Difference)>(session.Proc("inv.usp_Reconciliation_Explained",
+            new { CompanyId = companyId, AsOf = Date(asOf) }, ct, commandTimeout: 300)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
 }
 
 /// <summary>
@@ -126,9 +119,8 @@ public sealed class StockReconciliationJob(IServiceScopeFactory scopes, TimeProv
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition(
-                "SELECT CompanyId FROM inv.StockSettings WHERE DATEPART(HOUR, ReconciliationTime) = @Hour", new { Hour = now.Hour },
-                session.Transaction, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql(
+                "SELECT CompanyId FROM inv.StockSettings WHERE DATEPART(HOUR, ReconciliationTime) = @Hour", new { Hour = now.Hour }, ct)).ConfigureAwait(false)).ToList();
         }
 
         foreach (var company in companies)

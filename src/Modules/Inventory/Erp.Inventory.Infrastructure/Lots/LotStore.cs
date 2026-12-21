@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Lots;
 using Erp.Inventory.Contracts;
@@ -29,16 +29,13 @@ public sealed class LotStore(IDbSession session) : ILotStore
         }
     }
 
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
 
     public async Task<IReadOnlyList<LotItemDto>> ListAsync(int companyId, int? itemVariantId, int? warehouseId, string? search, int? expiringWithinDays,
         DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(Command("inv.usp_Lot_List", new
+        (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_Lot_List", new
         {
             CompanyId = companyId, ItemVariantId = itemVariantId, WarehouseId = warehouseId, Search = search, ExpiringWithinDays = expiringWithinDays,
             Today = today.ToDateTime(TimeOnly.MinValue),
@@ -50,7 +47,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
     public async Task<LotDto?> GetAsync(int companyId, LotLookup lookup, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(lookup);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Lot_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_Get", new
         {
             CompanyId = companyId, lookup.LotId, lookup.CkuCode, lookup.CkuUid, lookup.ItemVariantId, lookup.LotCode, ExpiryDate = Date(lookup.ExpiryDate),
         }, ct)).ConfigureAwait(false);
@@ -74,7 +71,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
         long? documentId, bool isSystem, int userId, CancellationToken ct) =>
         Translated(async () =>
         {
-            var r = await session.Connection.QuerySingleAsync<ChangeRow>(Command("inv.usp_Lot_ChangeStatus", new
+            var r = await session.Connection.QuerySingleAsync<ChangeRow>(session.Proc("inv.usp_Lot_ChangeStatus", new
             {
                 CompanyId = companyId, LotId = lotId, ToStatus = (byte)to, Reason = reason, RowVersion = rowVersion, SourceDocumentType = documentType,
                 SourceDocumentId = documentId, IsSystem = isSystem, UserId = userId,
@@ -84,7 +81,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
 
     public Task<InventorySaved> UpdateAsync(int companyId, int lotId, string? supplierLotCode, string? countryCode, DateOnly? productionDate, DateOnly? expiryDate,
         string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
-        Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_Lot_Update", new
+        Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_Lot_Update", new
         {
             CompanyId = companyId, LotId = lotId, SupplierLotCode = supplierLotCode, CountryOfOriginCode = countryCode, ProductionDate = Date(productionDate),
             ExpiryDate = Date(expiryDate), Reason = reason, RowVersion = rowVersion, UserId = userId,
@@ -92,7 +89,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
 
     public async Task<LotExpiryScan> ExpiryScanAsync(int companyId, DateOnly today, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Lot_ExpiryScan",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_ExpiryScan",
             new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue), UserId = userId }, ct)).ConfigureAwait(false);
         var expired = (await grid.ReadAsync<(int LotId, int ItemVariantId, string LotCode, byte FromStatus, int? SupplierPartnerId)>().ConfigureAwait(false))
             .Select(e => (e.LotId, e.ItemVariantId, e.LotCode, (LotStatus)e.FromStatus, e.SupplierPartnerId)).ToList();
@@ -104,7 +101,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
     public async Task<(IReadOnlyList<LotCandidate> Lots, int MinRemainingDays, byte PickRule)> ProposeAsync(int companyId, int warehouseId, int? depotId,
         int itemVariantId, int? partnerId, DateOnly onDate, long? excludeReservationsOfSourceLineId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_Lot_Propose", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_Propose", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, ItemVariantId = itemVariantId, PartnerId = partnerId,
             OnDate = onDate.ToDateTime(TimeOnly.MinValue), ExcludeReservationsOfSourceLineId = excludeReservationsOfSourceLineId,
@@ -119,7 +116,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
 
     public Task<IReadOnlyList<PartnerShelfLifeRuleDto>> SaveShelfLifeRuleAsync(int companyId, int partnerId, int? itemId, int? itemGroupId, int? minRemainingDays,
         int userId, CancellationToken ct) =>
-        Translated<IReadOnlyList<PartnerShelfLifeRuleDto>>(async () => (await session.Connection.QueryAsync<PartnerShelfLifeRuleDto>(Command(
+        Translated<IReadOnlyList<PartnerShelfLifeRuleDto>>(async () => (await session.Connection.QueryAsync<PartnerShelfLifeRuleDto>(session.Proc(
             "inv.usp_PartnerShelfLifeRule_Save", new
             {
                 CompanyId = companyId, PartnerId = partnerId, ItemId = itemId, ItemGroupId = itemGroupId, MinRemainingDays = minRemainingDays, UserId = userId,
@@ -158,8 +155,7 @@ public sealed class LotExpiryJob(IServiceScopeFactory scopes, TimeProvider time,
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM inv.StockSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM inv.StockSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var expired = 0;

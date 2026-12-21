@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Items;
 using Erp.Inventory.Application.Warehouses;
@@ -14,7 +14,7 @@ public sealed class ItemStockSettingsStore(IDbSession session) : IItemStockSetti
 {
     public async Task<ItemStockTabDto> GetAsync(int companyId, int itemId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("inv.usp_ItemStockSettings_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_ItemStockSettings_Get",
             new { CompanyId = companyId, ItemId = itemId }, ct)).ConfigureAwait(false);
         var c = await grid.ReadSingleAsync<CompanyRow>().ConfigureAwait(false);
         var company = new ItemCompanyStockDto(c.Id, c.DefaultWarehouseId, (ValuationMethod)c.ValuationMethod, (TrackingMode)c.TrackingMode,
@@ -29,7 +29,7 @@ public sealed class ItemStockSettingsStore(IDbSession session) : IItemStockSetti
     }
 
     public Task<InventorySaved> SaveAsync(int companyId, SaveItemStockSettings s, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_ItemStockSettings_Save", new
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ItemStockSettings_Save", new
         {
             CompanyId = companyId, s.ItemId, s.DefaultWarehouseId, ValuationMethod = (byte)s.ValuationMethod, TrackingMode = (byte)s.TrackingMode,
             MinQty = Quantity.ParseOptional(s.MinQty), MaxQty = Quantity.ParseOptional(s.MaxQty), ReplenishmentMethod = (byte?)s.ReplenishmentMethod,
@@ -37,7 +37,7 @@ public sealed class ItemStockSettingsStore(IDbSession session) : IItemStockSetti
         }, ct));
 
     public Task<InventorySaved> SaveWarehouseAsync(int companyId, SaveItemWarehouseSettings s, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<InventorySaved>(Command("inv.usp_ItemWarehouseSettings_Save", new
+        session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ItemWarehouseSettings_Save", new
         {
             CompanyId = companyId, s.Id, s.WarehouseId, s.ItemId, s.ItemVariantId, MinQty = Quantity.ParseOptional(s.MinQty),
             MaxQty = Quantity.ParseOptional(s.MaxQty), ReorderQty = Quantity.ParseOptional(s.ReorderQty),
@@ -45,13 +45,10 @@ public sealed class ItemStockSettingsStore(IDbSession session) : IItemStockSetti
         }, ct));
 
     public Task DeleteWarehouseAsync(int companyId, int id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("inv.usp_ItemWarehouseSettings_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("inv.usp_ItemWarehouseSettings_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public Task EnsureDefaultsAsync(int itemId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("inv.usp_ItemStockSettings_EnsureDefaults", new { ItemId = itemId, UserId = userId }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+        session.Connection.ExecuteAsync(session.Proc("inv.usp_ItemStockSettings_EnsureDefaults", new { ItemId = itemId, UserId = userId }, ct));
 
     private sealed record CompanyRow(int? Id, int? DefaultWarehouseId, byte ValuationMethod, byte TrackingMode, decimal? MinQty, decimal? MaxQty,
         byte ReplenishmentMethod, bool IsBlockedForIssue, byte[]? RowVersion);
@@ -74,17 +71,10 @@ public sealed class StockPolicyProvider(IDbSession session, ICurrentContext cont
     public async Task<IReadOnlyDictionary<int, ItemStockPolicyDto>> GetManyAsync(int warehouseId, IReadOnlyCollection<int> itemVariantIds,
         CancellationToken ct)
     {
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(int));
-        foreach (var id in itemVariantIds.Distinct())
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_StockPolicy_Layers", new
         {
-            ids.Rows.Add(id);
-        }
-
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("inv.usp_StockPolicy_Layers", new
-        {
-            context.CompanyId, WarehouseId = warehouseId, Variants = ids.AsTableValuedParameter("inv.IdList"),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            context.CompanyId, WarehouseId = warehouseId, Variants = Tvp.Ids(itemVariantIds, "inv.IdList"),
+        }, ct)).ConfigureAwait(false);
         var w = await grid.ReadSingleAsync<WarehouseRow>().ConfigureAwait(false);
         var warehouse = new WarehousePolicyLayer(warehouseId, (WarehouseKind)w.Kind, (NegativeStockPolicy)w.NegativeStockPolicy,
             (ValuationMethod)w.DefaultValuationMethod);
