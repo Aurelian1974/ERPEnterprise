@@ -11,6 +11,7 @@ Făcute de Claude la pasul DA1, la cererea lui Aurelian din 21.12.2026 (analiza 
 | `NET-07` | Detalii: comanda se construiește cu `session.Proc`/`session.Sql` din `src/Shared/Erp.Data`; consumatorii rămân cu tranzacția cerută explicit (`NET-22`). Verificare: `DataAccessHelperTests` pe modulele migrate | 183 de ajutoare `Command(...)` identice, copiate în 170 de clase, plus 334 de `new CommandDefinition` |
 | `NET-08` | Detalii: ajutorul comun pentru parametrii de tip tabel e `Tvp` (`Ids`, `Create`, `AddRow`). Verificare: `DataAccessHelperTests` | Regula cerea un ajutor care nu exista (R145): 71 de fișiere își construiau singure `DataTable` |
 | `00_Proces/DefinitionOfDone.md` | Punct nou pentru `NET-07`/`NET-08` la backend | Regulă obligatorie fără punct de verificare |
+| `NET-07` (pasul DA2) | Detalii: forma statică `DbCommands.Proc/Sql(..., tranzacție, ct)` pentru lucrul de fundal cu conexiune proprie | Dispecerul outbox-ului, licența și joburile Worker nu au `IDbSession` |
 
 ## Revizuirea pe specialiști din 18.12.2026
 

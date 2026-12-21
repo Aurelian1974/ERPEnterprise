@@ -1,7 +1,7 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Infrastructure.Data;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Users;
 
@@ -11,8 +11,8 @@ public sealed class UserContextLoader(DbSession session) : IUserContextLoader
     public async Task<UserContextData?> LoadAsync(Guid subjectId, int? companyId, CancellationToken ct)
     {
         var connection = await session.OpenAsync(ct).ConfigureAwait(false);
-        await using var grid = await connection.QueryMultipleAsync(new CommandDefinition("core.usp_User_GetPermissions",
-            new { SubjectId = subjectId, CompanyId = companyId }, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        await using var grid = await connection.QueryMultipleAsync(DbCommands.Proc("core.usp_User_GetPermissions",
+            new { SubjectId = subjectId, CompanyId = companyId }, null, ct)).ConfigureAwait(false);
         var user = await grid.ReadSingleOrDefaultAsync<UserRow>().ConfigureAwait(false);
         var permissions = (await grid.ReadAsync<string>().ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
         return user is null

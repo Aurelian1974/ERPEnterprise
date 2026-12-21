@@ -3,6 +3,7 @@ using Dapper;
 using Erp.Core.Application.Partners;
 using Erp.Core.Application.Users;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Users;
 
@@ -11,7 +12,7 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
 {
     public async Task<UserPageDto> SearchAsync(UserSearchCriteria criteria, int? licensedUsers, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_User_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_User_Search", new
         {
             criteria.Search, criteria.Kind, criteria.Filter, criteria.CompanyId, criteria.RoleId, Today = Date(criteria.Today), criteria.Offset,
             criteria.PageSize, criteria.ActorId,
@@ -35,7 +36,7 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
 
     public async Task<UserDetailDto?> GetAsync(int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_User_Get", new { Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_User_Get", new { Id = id }, ct)).ConfigureAwait(false);
         var r = await grid.ReadSingleOrDefaultAsync<DetailRow>().ConfigureAwait(false);
         var roles = (await grid.ReadAsync<UserRoleAssignmentDto>().ConfigureAwait(false)).ToList();
         return r is null ? null : new UserDetailDto(r.Id, r.UserName, r.DisplayName, r.FirstName, r.LastName, r.Email, r.Phone, r.IsActive, r.IsSystem,
@@ -49,11 +50,11 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
     }
 
     public Task<UserAccountRef?> GetAccountAsync(int id, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<UserAccountRef>(Command("core.usp_User_GetAccount", new { Id = id }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<UserAccountRef>(session.Proc("core.usp_User_GetAccount", new { Id = id }, ct));
 
     public async Task<UserLookupsDto> GetLookupsAsync(int actorUserId, int externalAccessMaxMonths, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_UserLookups_Get", new { ActorId = actorUserId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_UserLookups_Get", new { ActorId = actorUserId }, ct))
             .ConfigureAwait(false);
         var roles = (await grid.ReadAsync<RoleOptionDto>().ConfigureAwait(false)).ToList();
         var companies = (await grid.ReadAsync<CompanyOptionDto>().ConfigureAwait(false)).ToList();
@@ -67,12 +68,12 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
     }
 
     public async Task<IReadOnlyList<PartnerHistoryEntryDto>> GetHistoryAsync(int id, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<HistoryRow>(Command("core.usp_User_History", new { Id = id }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<HistoryRow>(session.Proc("core.usp_User_History", new { Id = id }, ct)).ConfigureAwait(false))
             .Select(h => new PartnerHistoryEntryDto(h.Id, DateTime.SpecifyKind(h.OccurredAt, DateTimeKind.Utc), h.Action, h.EntityType, h.EntityId,
                 h.UserName, h.Changes))];
 
     public Task<UserSaveResult> SaveAsync(UserRecord user, int? maxActiveUsers, int actorUserId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<UserSaveResult>(Command("core.usp_User_Save", new
+        session.Connection.QuerySingleAsync<UserSaveResult>(session.Proc("core.usp_User_Save", new
         {
             user.Id, user.SubjectId, user.UserName, user.IsEmployee, user.EmployeeId, user.FirstName, user.LastName, user.Email, user.Phone,
             ExternalAccessType = new DbString { Value = user.ExternalAccessType, Length = 20, IsAnsi = true },
@@ -85,7 +86,7 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
     {
         try
         {
-            await session.Connection.ExecuteAsync(Command("core.usp_User_EnsureManageable", new
+            await session.Connection.ExecuteAsync(session.Proc("core.usp_User_EnsureManageable", new
             {
                 ActorId = actorUserId,
                 TargetId = targetId,
@@ -101,7 +102,7 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
     }
 
     public Task<bool> SaveRolesAsync(int userId, IReadOnlyList<UserRoleInput> roles, int actorUserId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Command("core.usp_UserRoleAssignment_Save", new
+        session.Connection.QuerySingleAsync<bool>(session.Proc("core.usp_UserRoleAssignment_Save", new
         {
             UserId = userId,
             Assignments = AssignmentTable(roles).AsTableValuedParameter("core.UserRoleAssignmentList"),
@@ -110,23 +111,16 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
 
     private static DataTable AssignmentTable(IReadOnlyList<UserRoleInput> roles)
     {
-        var table = new DataTable();
-        table.Columns.Add("RoleId", typeof(int));
-        table.Columns.Add("CompanyGroupId", typeof(int));
-        table.Columns.Add("CompanyId", typeof(int));
-        table.Columns.Add("BranchId", typeof(int));
-        table.Columns.Add("LocationId", typeof(int));
+        var table = Tvp.Create(("RoleId", typeof(int)), ("CompanyGroupId", typeof(int)), ("CompanyId", typeof(int)), ("BranchId", typeof(int)),
+            ("LocationId", typeof(int)));
         foreach (var role in roles)
         {
-            table.Rows.Add(role.RoleId, (object?)role.CompanyGroupId ?? DBNull.Value, (object?)role.CompanyId ?? DBNull.Value,
-                (object?)role.BranchId ?? DBNull.Value, (object?)role.LocationId ?? DBNull.Value);
+            table.AddRow(role.RoleId, role.CompanyGroupId, role.CompanyId,
+                role.BranchId, role.LocationId);
         }
 
         return table;
     }
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
 

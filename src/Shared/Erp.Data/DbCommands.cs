@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Dapper;
 using Erp.Core.Contracts;
 
@@ -24,5 +25,22 @@ public static class DbCommands
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
         return new CommandDefinition(sql, parameters, session.Transaction, commandTimeout, CommandType.Text, cancellationToken: ct);
+    }
+
+    /// <summary>
+    /// Apelul unei proceduri pe o conexiune proprie, in afara <see cref="IDbSession"/>: lucrul de fundal cu scope si tranzactie proprii
+    /// (dispecerul outbox-ului, joburile, licenta, NET-27). <paramref name="transaction"/> e tranzactia deschisa de apelant sau <c>null</c>.
+    /// </summary>
+    public static CommandDefinition Proc(string procedure, object? parameters, DbTransaction? transaction, CancellationToken ct, int? commandTimeout = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(procedure);
+        return new CommandDefinition(procedure, parameters, transaction, commandTimeout, CommandType.StoredProcedure, cancellationToken: ct);
+    }
+
+    /// <summary>O interogare text pe o conexiune proprie, ca <see cref="Proc(string, object?, DbTransaction?, CancellationToken, int?)"/>.</summary>
+    public static CommandDefinition Sql(string sql, object? parameters, DbTransaction? transaction, CancellationToken ct, int? commandTimeout = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+        return new CommandDefinition(sql, parameters, transaction, commandTimeout, CommandType.Text, cancellationToken: ct);
     }
 }

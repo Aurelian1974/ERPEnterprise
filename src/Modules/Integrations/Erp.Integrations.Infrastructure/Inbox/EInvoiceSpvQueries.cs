@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Integrations.Contracts;
 using Erp.Integrations.Domain;
 
@@ -18,9 +18,8 @@ public sealed class EInvoiceSpvQueries(IDbSession session, IAttachmentStore atta
         var kind = direction == SpvDirection.Received ? "P" : "T";
         var windowFrom = from.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var windowTo = to.AddYears(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var rows = (await session.Connection.QueryAsync<Row>(new CommandDefinition("intg.usp_AnafMessage_SpvInvoices",
-            new { CompanyId = companyId, Kind = kind, From = windowFrom, To = windowTo }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var rows = (await session.Connection.QueryAsync<Row>(session.Proc("intg.usp_AnafMessage_SpvInvoices",
+            new { CompanyId = companyId, Kind = kind, From = windowFrom, To = windowTo }, ct)).ConfigureAwait(false)).ToList();
 
         var result = new List<SpvInvoiceDto>();
         foreach (var row in rows)

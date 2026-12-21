@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Employees;
 
@@ -12,12 +12,10 @@ public sealed class OrganizationChoices(IDbSession session) : IOrganizationChoic
         var pattern = string.IsNullOrWhiteSpace(search) ? null
             : search.Trim().Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal)
                 .Replace("_", "[_]", StringComparison.Ordinal);
-        return [.. await session.Connection.QueryAsync<EmployeeChoice>(new CommandDefinition("core.usp_EmployeeChoice_Search",
-            new { CompanyId = companyId, Search = pattern, Take = Math.Clamp(take, 1, 100) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)];
+        return [.. await session.Connection.QueryAsync<EmployeeChoice>(session.Proc("core.usp_EmployeeChoice_Search",
+            new { CompanyId = companyId, Search = pattern, Take = Math.Clamp(take, 1, 100) }, ct)).ConfigureAwait(false)];
     }
 
     public async Task<IReadOnlyList<LocationChoice>> ActiveLocationsAsync(int companyId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<LocationChoice>(new CommandDefinition("core.usp_LocationChoice_List", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<LocationChoice>(session.Proc("core.usp_LocationChoice_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false)];
 }

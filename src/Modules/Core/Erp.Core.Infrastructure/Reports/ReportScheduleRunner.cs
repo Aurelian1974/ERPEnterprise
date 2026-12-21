@@ -1,9 +1,9 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Reports;
 using Erp.Core.Contracts;
 using Erp.Core.Infrastructure.Messaging;
+using Erp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -27,8 +27,7 @@ public sealed class ReportScheduleRunner(IServiceScopeFactory scopes, TimeProvid
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            due = [.. await session.Connection.QueryAsync<DueRow>(new CommandDefinition("core.usp_ReportSchedule_Due", new { Now = now.UtcDateTime },
-                commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+            due = [.. await session.Connection.QueryAsync<DueRow>(DbCommands.Proc("core.usp_ReportSchedule_Due", new { Now = now.UtcDateTime }, null, ct)).ConfigureAwait(false)];
         }
 
         var sent = 0;
@@ -58,8 +57,7 @@ public sealed class ReportScheduleRunner(IServiceScopeFactory scopes, TimeProvid
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            recipients = [.. await session.Connection.QueryAsync<RecipientRow>(new CommandDefinition("core.usp_ReportSchedule_Recipients", new { ScheduleId = schedule.Id },
-                commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+            recipients = [.. await session.Connection.QueryAsync<RecipientRow>(DbCommands.Proc("core.usp_ReportSchedule_Recipients", new { ScheduleId = schedule.Id }, null, ct)).ConfigureAwait(false)];
         }
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Zone).DateTime);
@@ -158,9 +156,8 @@ public sealed class ReportScheduleRunner(IServiceScopeFactory scopes, TimeProvid
         var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
         // Fara urmatoarea rulare (esec neasteptat), programarea ramane scadenta doar pana la urmatorul ciclu: o mutam cu o ora, ca sa nu rescrie mesaje in bucla.
         var target = next ?? now.UtcDateTime.AddHours(1);
-        await session.Connection.ExecuteAsync(new CommandDefinition("core.usp_ReportSchedule_Complete",
-            new { schedule.Id, RanAt = now.UtcDateTime, NextRunAt = target, Status = status, Message = message?.Length > 500 ? message[..500] : message },
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        await session.Connection.ExecuteAsync(DbCommands.Proc("core.usp_ReportSchedule_Complete",
+            new { schedule.Id, RanAt = now.UtcDateTime, NextRunAt = target, Status = status, Message = message?.Length > 500 ? message[..500] : message }, null, ct)).ConfigureAwait(false);
     }
 
     private enum Outcome

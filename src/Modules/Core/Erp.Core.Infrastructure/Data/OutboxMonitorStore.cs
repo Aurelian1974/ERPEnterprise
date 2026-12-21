@@ -1,7 +1,7 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Integration;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Data;
 
@@ -10,14 +10,14 @@ public sealed class OutboxMonitorStore(IDbSession session) : IOutboxMonitorStore
 {
     public async Task<OutboxSummaryDto> GetSummaryAsync(int userId, DateTime now, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SummaryRow>(Command("core.usp_Outbox_Summary", new { UserId = userId, Now = now }, ct))
+        var row = await session.Connection.QuerySingleAsync<SummaryRow>(session.Proc("core.usp_Outbox_Summary", new { UserId = userId, Now = now }, ct))
             .ConfigureAwait(false);
         return new OutboxSummaryDto(row.Pending, row.OldestPendingAt is { } o ? Utc(o) : null, row.Failed, row.ProcessedLast24h, row.AverageProcessingMs);
     }
 
     public async Task<OutboxPageDto> SearchAsync(OutboxSearchCriteria criteria, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Outbox_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Outbox_Search", new
         {
             criteria.UserId, criteria.Status, EventType = new DbString { Value = criteria.EventType, Length = 200 }, criteria.From, criteria.To,
             Search = new DbString { Value = criteria.Search, Length = 100 }, criteria.Offset, criteria.PageSize,
@@ -31,7 +31,7 @@ public sealed class OutboxMonitorStore(IDbSession session) : IOutboxMonitorStore
 
     public async Task<OutboxMessageDetailDto?> GetAsync(int userId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Outbox_Get", new { UserId = userId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Outbox_Get", new { UserId = userId, Id = id }, ct))
             .ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<DetailRow>().ConfigureAwait(false);
         var consumers = (await grid.ReadAsync<ConsumerRow>().ConfigureAwait(false))
@@ -43,19 +43,9 @@ public sealed class OutboxMonitorStore(IDbSession session) : IOutboxMonitorStore
 
     public Task<int> RetryAsync(int userId, IReadOnlyCollection<long>? ids, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in ids ?? [])
-        {
-            table.Rows.Add(id);
-        }
-
-        return session.Connection.QuerySingleAsync<int>(Command("core.usp_Outbox_Retry",
-            new { UserId = userId, Ids = table.AsTableValuedParameter("core.BigIdList"), All = ids is null }, ct));
+        return session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_Outbox_Retry",
+            new { UserId = userId, Ids = Tvp.Ids(ids ?? [], "core.BigIdList"), All = ids is null }, ct));
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 

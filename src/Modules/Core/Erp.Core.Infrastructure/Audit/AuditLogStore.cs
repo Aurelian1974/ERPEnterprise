@@ -1,9 +1,9 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Audit;
 using Erp.Core.Application.Partners;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Audit;
 
@@ -12,7 +12,7 @@ public sealed class AuditLogStore(IDbSession session) : IAuditLogStore
 {
     public async Task<AuditPageDto> SearchAsync(AuditSearchCriteria criteria, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Audit_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Audit_Search", new
         {
             criteria.UserId, criteria.From, criteria.To, criteria.ActorUserId, EntityType = Text(criteria.EntityType), criteria.EntityId,
             Action = Text(criteria.Action), Search = Text(criteria.Search), criteria.Offset, criteria.PageSize,
@@ -29,7 +29,7 @@ public sealed class AuditLogStore(IDbSession session) : IAuditLogStore
 
     public async Task<AuditEntryDetailDto?> GetAsync(int userId, long id, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(Command("core.usp_Audit_Get", new { UserId = userId, Id = id }, ct))
+        var row = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(session.Proc("core.usp_Audit_Get", new { UserId = userId, Id = id }, ct))
             .ConfigureAwait(false);
         return row is null ? null : new AuditEntryDetailDto(row.Id, Utc(row.OccurredAt), row.UserId, row.UserName, row.Login, row.CompanyId,
             row.CompanyName, row.Action, row.EntityType, row.EntityId, row.RecordLabel, row.Changes, row.PreviousChanges,
@@ -38,7 +38,7 @@ public sealed class AuditLogStore(IDbSession session) : IAuditLogStore
 
     public async Task<LoginEventPageDto> SearchLoginsAsync(LoginEventCriteria criteria, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_LoginEvent_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_LoginEvent_Search", new
         {
             criteria.UserId, criteria.From, criteria.To, Search = Text(criteria.Search), criteria.Success, criteria.Offset, criteria.PageSize,
         }, ct)).ConfigureAwait(false);
@@ -50,11 +50,8 @@ public sealed class AuditLogStore(IDbSession session) : IAuditLogStore
     }
 
     public async Task<IReadOnlyList<PartnerHistoryEntryDto>> GetCompanyHistoryAsync(int companyId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<HistoryRow>(Command("core.usp_Company_History", new { Id = companyId }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<HistoryRow>(session.Proc("core.usp_Company_History", new { Id = companyId }, ct)).ConfigureAwait(false))
             .Select(h => new PartnerHistoryEntryDto(h.Id, Utc(h.OccurredAt), h.Action, h.EntityType, h.EntityId, h.UserName, h.Changes))];
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DbString Text(string? value) => new() { Value = value, Length = 100 };
 

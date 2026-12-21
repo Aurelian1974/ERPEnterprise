@@ -1,9 +1,9 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Notifications;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Notifications;
 
@@ -12,9 +12,8 @@ public sealed class NotificationStore(IDbSession session) : INotificationStore
 {
     public async Task<NotificationListDto> ListAsync(int userId, int companyId, bool unreadOnly, int skip, int take, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_Notification_List",
-            new { UserId = userId, CompanyId = Company(companyId), UnreadOnly = unreadOnly, Skip = skip, Take = take }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Notification_List",
+            new { UserId = userId, CompanyId = Company(companyId), UnreadOnly = unreadOnly, Skip = skip, Take = take }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<Row>().ConfigureAwait(false)).ToList();
         var unread = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
         return new NotificationListDto([.. rows.Select(r => new NotificationItemDto(r.Id, r.TypeCode, r.Title, r.Body, r.Link, r.EntityType, r.EntityId,
@@ -22,9 +21,8 @@ public sealed class NotificationStore(IDbSession session) : INotificationStore
     }
 
     public Task<int> MarkReadAsync(int userId, int companyId, long? id, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Notification_MarkRead",
-            new { UserId = userId, CompanyId = Company(companyId), Id = id }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_Notification_MarkRead",
+            new { UserId = userId, CompanyId = Company(companyId), Id = id }, ct));
 
     internal static int? Company(int companyId) => companyId == 0 ? null : companyId;
 
@@ -82,9 +80,8 @@ public sealed class NotificationService(IDbSession session, IEmailOutbox emails,
         string? fallbackRoleCode = null)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        var recipients = (await session.Connection.QueryAsync<Recipient>(new CommandDefinition("core.usp_Notification_Recipients",
-            new { CompanyId = NotificationStore.Company(companyId), RoleCode = roleCode, RoleId = roleId, UserIds = userIdsJson }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var recipients = (await session.Connection.QueryAsync<Recipient>(session.Proc("core.usp_Notification_Recipients",
+            new { CompanyId = NotificationStore.Company(companyId), RoleCode = roleCode, RoleId = roleId, UserIds = userIdsJson }, ct)).ConfigureAwait(false)).ToList();
         if (recipients.Count == 0)
         {
             return fallbackRoleCode is null ? 0 : await SendAsync(companyId, fallbackRoleCode, null, null, notification, ct).ConfigureAwait(false);
@@ -96,7 +93,7 @@ public sealed class NotificationService(IDbSession session, IEmailOutbox emails,
                 !string.IsNullOrWhiteSpace(r.Email));
             return new { r.UserId, r.Email, InApp = inApp, EmailMode = mode };
         });
-        var created = (await session.Connection.QueryAsync<Created>(new CommandDefinition("core.usp_Notification_Create", new
+        var created = (await session.Connection.QueryAsync<Created>(session.Proc("core.usp_Notification_Create", new
         {
             CompanyId = NotificationStore.Company(companyId),
             notification.TypeCode,
@@ -107,7 +104,7 @@ public sealed class NotificationService(IDbSession session, IEmailOutbox emails,
             notification.EntityId,
             notification.DedupKey,
             Recipients = JsonSerializer.Serialize(plan.Values.Select(p => new { p.UserId, p.InApp, p.EmailMode }), Json),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
 
         foreach (var row in created.Where(c => c.EmailMode == Application.Notifications.NotificationDelivery.EmailImmediate))
         {

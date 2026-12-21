@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\Core\Erp.Core.Contracts\Erp.Core.Contracts.csproj" />
+    <ProjectReference Include="..\..\Shared\Erp.Data\Erp.Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>

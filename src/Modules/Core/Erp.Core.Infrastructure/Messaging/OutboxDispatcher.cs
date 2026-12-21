@@ -1,8 +1,8 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Core.Infrastructure.Data;
+using Erp.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -145,8 +145,8 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<In
         List<Message> batch;
         await using (var sql = new SqlConnection(connection.ConnectionString))
         {
-            batch = (await sql.QueryAsync<Message>(new CommandDefinition("core.usp_Outbox_FetchBatch",
-                new { BatchSize = batchSize, LeaseSeconds, Now = now }, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+            batch = (await sql.QueryAsync<Message>(DbCommands.Proc("core.usp_Outbox_FetchBatch",
+                new { BatchSize = batchSize, LeaseSeconds, Now = now }, null, ct)).ConfigureAwait(false))
                 .ToList();
         }
 
@@ -157,28 +157,27 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<In
             await using var sql = new SqlConnection(connection.ConnectionString);
             if (error is null && waiting.Count > 0)
             {
-                await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Defer", new
+                await sql.ExecuteAsync(DbCommands.Proc("core.usp_Outbox_Defer", new
                 {
                     message.Id, Reason = $"Așteaptă licența modulelor: {string.Join(", ", waiting)}.", NextAttemptAt = clock.GetUtcNow().UtcDateTime + LicenseWait,
-                }, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+                }, null, ct)).ConfigureAwait(false);
                 deferred++;
                 continue;
             }
 
             if (error is null)
             {
-                await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Complete", new { message.Id, Now = clock.GetUtcNow().UtcDateTime },
-                    commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+                await sql.ExecuteAsync(DbCommands.Proc("core.usp_Outbox_Complete", new { message.Id, Now = clock.GetUtcNow().UtcDateTime }, null, ct)).ConfigureAwait(false);
                 delivered++;
                 continue;
             }
 
             var final = message.Attempts >= Backoff.Length;
-            await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Fail", new
+            await sql.ExecuteAsync(DbCommands.Proc("core.usp_Outbox_Fail", new
             {
                 message.Id, Error = error.Length <= 2000 ? error : error[..2000],
                 NextAttemptAt = final ? (DateTime?)null : clock.GetUtcNow().UtcDateTime + Backoff[message.Attempts], Failed = final,
-            }, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, null, ct)).ConfigureAwait(false);
             if (final)
             {
                 failed++;
@@ -234,8 +233,8 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, IEnumerable<In
         await session.BeginAsync(ct).ConfigureAwait(false);
         try
         {
-            var claimed = await session.Connection.ExecuteScalarAsync<bool>(new CommandDefinition("core.usp_InboxProcessed_Claim",
-                new { message.EventId, registration.Consumer }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))
+            var claimed = await session.Connection.ExecuteScalarAsync<bool>(session.Proc("core.usp_InboxProcessed_Claim",
+                new { message.EventId, registration.Consumer }, ct))
                 .ConfigureAwait(false);
             if (claimed)
             {

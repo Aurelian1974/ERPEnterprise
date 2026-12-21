@@ -1,7 +1,7 @@
-using System.Data;
 using System.Security.Cryptography;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Data;
 
@@ -81,11 +81,11 @@ public sealed class AttachmentStore(IDbSession session, ICurrentContext context)
             throw Invalid("Conținutul fișierului nu corespunde tipului lui.");
         }
 
-        return await session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Attachment_Save", new
+        return await session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_Attachment_Save", new
         {
             CompanyId = context.CompanyId == 0 ? (int?)null : context.CompanyId, EntityType = entityType, EntityId = entityId, normalized.FileName,
             normalized.ContentType, Size = (long)bytes.Length, Sha256 = SHA256.HashData(bytes), Content = bytes, context.UserId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
     }
 
     public async Task<Stream> OpenAsync(int attachmentId, CancellationToken ct)
@@ -98,23 +98,23 @@ public sealed class AttachmentStore(IDbSession session, ICurrentContext context)
         await GetRowAsync(attachmentId, false, ct).ConfigureAwait(false) is { } row ? Info(row) : null;
 
     public async Task<IReadOnlyList<AttachmentInfo>> ListAsync(string entityType, long entityId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(new CommandDefinition("core.usp_Attachment_List", new
+        (await session.Connection.QueryAsync<Row>(session.Proc("core.usp_Attachment_List", new
         {
             CompanyId = context.CompanyId == 0 ? (int?)null : context.CompanyId, EntityType = entityType, EntityId = entityId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).Select(Info).ToList();
+        }, ct)).ConfigureAwait(false)).Select(Info).ToList();
 
     public Task<int> CopyAsync(string entityType, long fromEntityId, int toCompanyId, string toEntityType, long toEntityId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Attachment_Copy", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_Attachment_Copy", new
         {
             FromCompanyId = context.CompanyId, EntityType = entityType, FromEntityId = fromEntityId, ToCompanyId = toCompanyId, ToEntityType = toEntityType,
             ToEntityId = toEntityId, context.UserId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     private Task<Row?> GetRowAsync(int id, bool withContent, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<Row?>(new CommandDefinition("core.usp_Attachment_Get", new
+        session.Connection.QuerySingleOrDefaultAsync<Row?>(session.Proc("core.usp_Attachment_Get", new
         {
             Id = id, CompanyId = context.CompanyId == 0 ? (int?)null : context.CompanyId, WithContent = withContent,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     private static async Task CopyLimitedAsync(Stream source, Stream target, CancellationToken ct)
     {

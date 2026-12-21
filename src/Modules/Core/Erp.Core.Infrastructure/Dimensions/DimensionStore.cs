@@ -1,4 +1,3 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Dimensions;
@@ -6,6 +5,7 @@ using Erp.Core.Application.Organization;
 using Erp.Core.Application.Partners;
 using Erp.Core.Application.Users;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Dimensions;
 
@@ -14,10 +14,10 @@ public sealed class DimensionStore(IDbSession session) : IDimensionStore
 {
     public async Task<DimensionPageDto> ListAsync(DimensionSearchCriteria criteria, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_Dimension_List", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Dimension_List", new
         {
             criteria.UserId, DimensionType = Type(criteria.DimensionType), criteria.CompanyId, criteria.Search, criteria.IncludeInactive,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         var types = (await grid.ReadAsync<DimensionTypeDto>().ConfigureAwait(false)).ToList();
         var values = (await grid.ReadAsync<ValueRow>().ConfigureAwait(false)).Select(v => new DimensionValueItemDto(v.Id, v.CompanyId, v.CompanyName,
             v.DimensionType, v.Code, v.Name, v.ParentId, v.ParentCode, v.ParentName, v.ResponsibleUserId, v.ResponsibleName, Date(v.ValidFrom),
@@ -28,11 +28,11 @@ public sealed class DimensionStore(IDbSession session) : IDimensionStore
     }
 
     public Task<SavedEntity> SaveAsync(DimensionValueRecord value, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(new CommandDefinition("core.usp_DimensionValue_Save", new
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_DimensionValue_Save", new
         {
             value.Id, value.CompanyId, DimensionType = Type(value.DimensionType), value.Code, value.Name, value.ParentId, value.ResponsibleUserId,
             ValidFrom = DateTime(value.ValidFrom), ValidTo = DateTime(value.ValidTo), value.IsActive, value.RowVersion, UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     internal static DbString Type(string type) => new() { Value = type, Length = 20, IsAnsi = true };
 
@@ -50,8 +50,8 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
 {
     public async Task<DimensionValueDto?> GetAsync(int dimensionValueId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("core.usp_DimensionValue_Get",
-            new { Id = dimensionValueId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("core.usp_DimensionValue_Get",
+            new { Id = dimensionValueId }, ct)).ConfigureAwait(false);
         return row is null ? null : new DimensionValueDto(row.Id, row.CompanyId, row.DimensionType, row.Code, row.Name, row.ParentId,
             DimensionStore.Date(row.ValidFrom), DimensionStore.Date(row.ValidTo), row.IsActive);
     }
@@ -60,10 +60,10 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
     {
         try
         {
-            return await session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_DimensionValue_Ensure", new
+            return await session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_DimensionValue_Ensure", new
             {
                 CompanyId = companyId, DimensionType = DimensionStore.Type(dimensionType), Code = code, Name = name, context.UserId,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, ct)).ConfigureAwait(false);
         }
         catch (Exception exception) when (errors.Translate(exception) is { } translated)
         {
@@ -75,10 +75,10 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
     {
         try
         {
-            await session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DimensionValue_Sync", new
+            await session.Connection.ExecuteAsync(session.Proc("core.usp_DimensionValue_Sync", new
             {
                 Id = dimensionValueId, Code = code, Name = name, IsActive = isActive, context.UserId,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, ct)).ConfigureAwait(false);
         }
         catch (Exception exception) when (errors.Translate(exception) is { } translated)
         {

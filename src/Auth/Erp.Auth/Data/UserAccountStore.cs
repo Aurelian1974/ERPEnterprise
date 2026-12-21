@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -66,7 +67,7 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
         var newStamp = Guid.NewGuid().ToString();
         try
         {
-            await (await OpenAsync(cancellationToken)).ExecuteAsync(new CommandDefinition("ids.usp_UserAccount_Update", new
+            await (await OpenAsync(cancellationToken)).ExecuteAsync(session.Proc("ids.usp_UserAccount_Update", new
             {
                 user.Id,
                 ExpectedConcurrencyStamp = user.ConcurrencyStamp,
@@ -84,7 +85,7 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
                 user.LockoutEndAt,
                 user.AccessFailedCount,
                 ModifiedBy = user.CoreUserId,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            }, cancellationToken));
         }
         catch (SqlException ex) when (ex.Number == ConcurrencyError)
         {
@@ -195,38 +196,34 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
 
     public async Task ReplaceCodesAsync(UserAccount user, IEnumerable<string> recoveryCodes, CancellationToken cancellationToken)
     {
-        var table = new DataTable();
-        table.Columns.Add("CodeHash", typeof(string));
+        var table = Tvp.Create(("CodeHash", typeof(string)));
         foreach (var hash in recoveryCodes.Select(HashRecoveryCode).Distinct(StringComparer.Ordinal))
         {
-            table.Rows.Add(hash);
+            table.AddRow(hash);
         }
 
-        await (await OpenAsync(cancellationToken)).ExecuteAsync(new CommandDefinition("ids.usp_UserRecoveryCode_Replace",
-            new { UserAccountId = user.Id, Codes = table.AsTableValuedParameter("ids.tt_RecoveryCode") },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+        await (await OpenAsync(cancellationToken)).ExecuteAsync(session.Proc("ids.usp_UserRecoveryCode_Replace",
+            new { UserAccountId = user.Id, Codes = table.AsTableValuedParameter("ids.tt_RecoveryCode") }, cancellationToken));
     }
 
     public async Task<bool> RedeemCodeAsync(UserAccount user, string code, CancellationToken cancellationToken) =>
-        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(new CommandDefinition("ids.usp_UserRecoveryCode_Redeem",
-            new { UserAccountId = user.Id, CodeHash = new DbString { Value = HashRecoveryCode(code), Length = 64, IsAnsi = true, IsFixedLength = true } },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken)) == 1;
+        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(session.Proc("ids.usp_UserRecoveryCode_Redeem",
+            new { UserAccountId = user.Id, CodeHash = new DbString { Value = HashRecoveryCode(code), Length = 64, IsAnsi = true, IsFixedLength = true } }, cancellationToken)) == 1;
 
     /// <summary>Retine intervalul codului TOTP folosit; false daca acel cod sau unul mai nou s-a folosit deja (R95).</summary>
     public async Task<bool> UseAuthenticatorStepAsync(UserAccount user, long step, CancellationToken cancellationToken) =>
-        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(new CommandDefinition("ids.usp_UserAccount_UseAuthenticatorStep",
-            new { UserAccountId = user.Id, Step = step }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken)) == 1;
+        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(session.Proc("ids.usp_UserAccount_UseAuthenticatorStep",
+            new { UserAccountId = user.Id, Step = step }, cancellationToken)) == 1;
 
     public async Task<int> CountCodesAsync(UserAccount user, CancellationToken cancellationToken) =>
-        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(new CommandDefinition(
-            "SELECT COUNT(*) FROM ids.UserRecoveryCode WHERE UserAccountId = @Id AND UsedAt IS NULL;", new { user.Id }, session.Transaction,
-            cancellationToken: cancellationToken));
+        await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(session.Sql(
+            "SELECT COUNT(*) FROM ids.UserRecoveryCode WHERE UserAccountId = @Id AND UsedAt IS NULL;", new { user.Id }, cancellationToken));
 
     /// <summary>Hash-urile ultimelor parole (cea curenta inclusa), pentru regula „diferita de ultimele 5”.</summary>
     public async Task<IReadOnlyList<string>> RecentPasswordHashesAsync(UserAccount user, int count, CancellationToken cancellationToken) =>
-        [.. await (await OpenAsync(cancellationToken)).QueryAsync<string>(new CommandDefinition(
+        [.. await (await OpenAsync(cancellationToken)).QueryAsync<string>(session.Sql(
             "SELECT TOP (@Count) PasswordHash FROM ids.PasswordHistory WHERE UserAccountId = @Id ORDER BY CreatedAt DESC, Id DESC;",
-            new { Count = count, user.Id }, session.Transaction, cancellationToken: cancellationToken))];
+            new { Count = count, user.Id }, cancellationToken))];
 
     // Codurile se compara fara spatii, cratime si diferenta de majuscule; se pastreaza doar SHA-256 (hex).
     internal static string HashRecoveryCode(string code) =>
@@ -236,8 +233,8 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
     {
         var parameters = new DynamicParameters();
         parameters.Add("Value", value);
-        return await (await OpenAsync(ct)).QuerySingleOrDefaultAsync<UserAccount>(new CommandDefinition(
-            SelectAccount + "\n" + where + ";", parameters, session.Transaction, cancellationToken: ct));
+        return await (await OpenAsync(ct)).QuerySingleOrDefaultAsync<UserAccount>(session.Sql(
+            SelectAccount + "\n" + where + ";", parameters, ct));
     }
 
     private async Task<System.Data.Common.DbConnection> OpenAsync(CancellationToken ct)

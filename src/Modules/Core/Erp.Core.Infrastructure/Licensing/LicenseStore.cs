@@ -1,9 +1,9 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Application.Licensing;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Licensing;
 
 namespace Erp.Core.Infrastructure.Licensing;
@@ -13,7 +13,7 @@ public sealed class LicenseStore(IDbSession session) : ILicenseStore
 {
     public async Task<int> SaveAsync(byte[] file, License license, byte keyId, int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(new CommandDefinition("core.usp_InstallationLicense_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("core.usp_InstallationLicense_Save", new
         {
             LicenseFile = file,
             license.LicenseId,
@@ -29,22 +29,20 @@ public sealed class LicenseStore(IDbSession session) : ILicenseStore
             ValidUntil = license.ValidUntil?.ToDateTime(TimeOnly.MinValue),
             UpdatesUntil = license.UpdatesUntil?.ToDateTime(TimeOnly.MinValue),
             UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         return row.Id;
     }
 
     public async Task<IReadOnlyList<LicenseHistoryItem>> ListAsync(CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<HistoryRow>(new CommandDefinition("core.usp_InstallationLicense_List", null,
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<HistoryRow>(session.Proc("core.usp_InstallationLicense_List", null, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new LicenseHistoryItem(r.LicenseId, r.KeyId, r.CustomerName, r.LimitCompanies, DateOnly.FromDateTime(r.IssuedDate),
             r.ValidUntil is { } v ? DateOnly.FromDateTime(v) : null, r.UpdatesUntil is { } u ? DateOnly.FromDateTime(u) : null, r.IsCurrent,
             DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc)))];
     }
 
     public Task<LicenseUsage> GetUsageAsync(CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<LicenseUsage>(new CommandDefinition("core.usp_InstallationLicense_Usage", null,
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<LicenseUsage>(session.Proc("core.usp_InstallationLicense_Usage", null, ct));
 
     private sealed record SavedRow(int Id, string LicenseId, DateTime? ValidUntil);
 

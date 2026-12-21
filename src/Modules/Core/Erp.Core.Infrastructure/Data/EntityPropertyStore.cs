@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using Dapper;
 using Erp.Core.Application.Properties;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Data;
 
@@ -11,9 +11,8 @@ public sealed class EntityPropertyStore(IDbSession session) : IEntityPropertySto
 {
     public async Task<EntityPropertiesDto> GetAsync(string entityType, long entityId, int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_EntityProperty_Get",
-            new { EntityType = Type(entityType), EntityId = entityId, CompanyId = companyId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_EntityProperty_Get",
+            new { EntityType = Type(entityType), EntityId = entityId, CompanyId = companyId }, ct)).ConfigureAwait(false);
         var definitions = (await grid.ReadAsync<DefinitionRow>().ConfigureAwait(false))
             .Select(d => new EntityPropertyDefinitionDto(d.Id, d.Code, d.Name, d.DataType, d.Section, d.SortOrder, d.IsRequired)).ToList();
         var options = (await grid.ReadAsync<EntityPropertyOptionDto>().ConfigureAwait(false)).ToList();
@@ -26,27 +25,21 @@ public sealed class EntityPropertyStore(IDbSession session) : IEntityPropertySto
 
     public Task SaveAsync(string entityType, long entityId, int companyId, IReadOnlyList<EntityPropertyValue> values, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("PropertyDefinitionId", typeof(int));
-        table.Columns.Add("ValueText", typeof(string));
-        table.Columns.Add("ValueNumber", typeof(decimal));
-        table.Columns.Add("ValueDate", typeof(DateTime));
-        table.Columns.Add("ValueBool", typeof(bool));
-        table.Columns.Add("ValueOptionId", typeof(int));
-        table.Columns.Add("ValueUserId", typeof(int));
+        var table = Tvp.Create(("PropertyDefinitionId", typeof(int)), ("ValueText", typeof(string)), ("ValueNumber", typeof(decimal)),
+            ("ValueDate", typeof(DateTime)), ("ValueBool", typeof(bool)), ("ValueOptionId", typeof(int)), ("ValueUserId", typeof(int)));
         foreach (var v in values)
         {
-            table.Rows.Add(v.PropertyDefinitionId, (object?)v.ValueText ?? DBNull.Value,
-                v.ValueNumber is null ? DBNull.Value : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : DBNull.Value,
-                (object?)v.ValueBool ?? DBNull.Value, (object?)v.ValueOptionId ?? DBNull.Value, (object?)v.ValueUserId ?? DBNull.Value);
+            table.AddRow(v.PropertyDefinitionId, v.ValueText,
+                v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
+                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : null,
+                v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }
 
-        return session.Connection.ExecuteAsync(new CommandDefinition("core.usp_EntityProperty_Save", new
+        return session.Connection.ExecuteAsync(session.Proc("core.usp_EntityProperty_Save", new
         {
             EntityType = Type(entityType), EntityId = entityId, CompanyId = companyId,
             Properties = table.AsTableValuedParameter("core.PropertyValueList"), UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
     }
 
     private static DbString Type(string entityType) => new() { Value = entityType, Length = 20, IsAnsi = true };

@@ -1,7 +1,7 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Settings;
 using Erp.Core.Contracts;
+using Erp.Data;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -52,13 +52,13 @@ public sealed class EmailOutbox(IDbSession session, IOutbox outbox, ICurrentCont
             throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["to"] = ["Adresa de email nu este validă."] });
         }
 
-        var id = await session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_EmailMessage_Create", new
+        var id = await session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_EmailMessage_Create", new
         {
             CompanyId = context.CompanyId == 0 ? (int?)null : context.CompanyId, ToAddress = email.To.Trim(), CcAddress = email.Cc?.Trim(),
             Subject = email.Subject.Length <= 300 ? email.Subject : email.Subject[..300], email.Body, email.IsHtml, email.EntityType, email.EntityId,
             AttachmentIds = System.Text.Json.JsonSerializer.Serialize(email.AttachmentIds), BodyProtected = expiresAtUtc is not null, ExpiresAt = expiresAtUtc,
             context.UserId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         await outbox.EnqueueAsync(new EmailCerut(id), ct).ConfigureAwait(false);
         return id;
     }
@@ -148,8 +148,7 @@ public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecr
     {
         session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_EmailMessage_Get", new { Id = evt.EmailMessageId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_EmailMessage_Get", new { Id = evt.EmailMessageId }, ct)).ConfigureAwait(false);
         var message = await grid.ReadSingleOrDefaultAsync<MessageRow>().ConfigureAwait(false);
         var attachmentIds = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         if (message is null || message.Status != 1)
@@ -188,16 +187,14 @@ public sealed class SendEmail(IDbSession session, ISettingsStore settings, ISecr
         {
             // Tranzactia consumatorului se anuleaza la eroare; eroarea se noteaza pe mesaj separat, ca sa ramana vizibila.
             await using var connection = new Microsoft.Data.SqlClient.SqlConnection(outboxConnection.ConnectionString);
-            await connection.ExecuteAsync(new CommandDefinition("core.usp_EmailMessage_SetResult",
-                new { message.Id, Sent = false, Error = e.Message.Length <= 1000 ? e.Message : e.Message[..1000] }, commandType: CommandType.StoredProcedure,
-                cancellationToken: ct)).ConfigureAwait(false);
+            await connection.ExecuteAsync(DbCommands.Proc("core.usp_EmailMessage_SetResult",
+                new { message.Id, Sent = false, Error = e.Message.Length <= 1000 ? e.Message : e.Message[..1000] }, null, ct)).ConfigureAwait(false);
             throw;
         }
     }
 
     private Task SetResultAsync(int id, bool sent, string? error, CancellationToken ct, bool expired = false) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_EmailMessage_SetResult", new { Id = id, Sent = sent, Error = error, Expired = expired }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("core.usp_EmailMessage_SetResult", new { Id = id, Sent = sent, Error = error, Expired = expired }, ct));
 
     private sealed record MessageRow(int Id, int? CompanyId, string ToAddress, string? CcAddress, string Subject, string Body, bool IsHtml, byte Status,
         bool BodyProtected, bool IsExpired);

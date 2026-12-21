@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Partners;
 
@@ -8,6 +8,5 @@ namespace Erp.Core.Infrastructure.Partners;
 public sealed class FormerCreditLimits(IDbSession session) : IFormerCreditLimits
 {
     public async Task<IReadOnlyList<FormerCreditLimit>> ListAsync(int companyId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<FormerCreditLimit>(new CommandDefinition("core.usp_PartnerCredit_ListFormer", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<FormerCreditLimit>(session.Proc("core.usp_PartnerCredit_ListFormer", new { CompanyId = companyId }, ct)).ConfigureAwait(false)];
 }

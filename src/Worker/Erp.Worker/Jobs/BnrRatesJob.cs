@@ -1,8 +1,8 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Bnr;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Microsoft.Data.SqlClient;
 
 namespace Erp.Worker.Jobs;
@@ -30,9 +30,9 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
         var today = RomaniaTime.Today(clock);
         await using var connection = connect();
         await connection.OpenAsync(ct);
-        var hasToday = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
+        var hasToday = await connection.ExecuteScalarAsync<int?>(DbCommands.Sql(
             "SELECT TOP (1) 1 FROM core.ExchangeRate WHERE Source = 'BNR' AND RateDate = @Today",
-            new { Today = today.ToDateTime(TimeOnly.MinValue) }, cancellationToken: ct)) is not null;
+            new { Today = today.ToDateTime(TimeOnly.MinValue) }, null, ct)) is not null;
         if (hasToday)
         {
             log.LogDebug("Cursurile BNR din {Date} sunt deja salvate.", today);
@@ -55,19 +55,15 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
     private static async Task<IReadOnlyList<BnrRate>> SaveAsync(SqlConnection connection, SqlTransaction transaction, IReadOnlyList<BnrRate> rates,
         CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("CurrencyCode", typeof(string));
-        table.Columns.Add("RateDate", typeof(DateTime));
-        table.Columns.Add("Rate", typeof(decimal));
-        table.Columns.Add("Multiplier", typeof(int));
+        var table = Tvp.Create(("CurrencyCode", typeof(string)), ("RateDate", typeof(DateTime)), ("Rate", typeof(decimal)),
+            ("Multiplier", typeof(int)));
         foreach (var rate in rates.DistinctBy(r => (r.Currency, r.Date)))
         {
-            table.Rows.Add(rate.Currency, rate.Date.ToDateTime(TimeOnly.MinValue), rate.Rate, rate.Multiplier);
+            table.AddRow(rate.Currency, rate.Date.ToDateTime(TimeOnly.MinValue), rate.Rate, rate.Multiplier);
         }
 
-        var rows = await connection.QueryAsync<(string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier)>(new CommandDefinition(
-            "core.usp_ExchangeRate_SaveBatch", new { Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = SystemUserId },
-            transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        var rows = await connection.QueryAsync<(string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier)>(DbCommands.Proc(
+            "core.usp_ExchangeRate_SaveBatch", new { Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = SystemUserId }, transaction, ct));
         return [.. rows.Select(r => new BnrRate(r.CurrencyCode.Trim(), DateOnly.FromDateTime(r.RateDate), r.Rate, r.Multiplier))];
     }
 
@@ -75,7 +71,7 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
     private async Task EnqueueAsync(SqlConnection connection, SqlTransaction transaction, CursValutarActualizat evt, CancellationToken ct)
     {
         var envelope = evt with { OccurredAtUtc = clock.GetUtcNow().UtcDateTime, CorrelationId = Guid.NewGuid() };
-        await connection.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Enqueue", new
+        await connection.ExecuteAsync(DbCommands.Proc("core.usp_Outbox_Enqueue", new
         {
             envelope.EventId,
             EventType = new DbString { Value = typeof(CursValutarActualizat).FullName, Length = 200 },
@@ -84,6 +80,6 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
             envelope.CorrelationId,
             Payload = JsonSerializer.Serialize(envelope, Json),
             OccurredAt = envelope.OccurredAtUtc,
-        }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, transaction, ct));
     }
 }

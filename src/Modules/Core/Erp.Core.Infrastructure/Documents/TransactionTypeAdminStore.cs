@@ -1,8 +1,8 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Documents;
 using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Documents;
 
@@ -11,8 +11,7 @@ public sealed class TransactionTypeAdminStore(IDbSession session) : ITransaction
 {
     public async Task<TransactionsPageDto> ListAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_TransactionType_List", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_TransactionType_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<Row>().ConfigureAwait(false)).ToList();
         var sources = (await grid.ReadAsync<SourceRow>().ConfigureAwait(false)).ToLookup(s => s.TransactionTypeId);
         var roles = (await grid.ReadAsync<RoleRow>().ConfigureAwait(false)).ToLookup(r => r.TransactionTypeId);
@@ -29,7 +28,7 @@ public sealed class TransactionTypeAdminStore(IDbSession session) : ITransaction
     }
 
     public Task<SavedEntity> SaveAsync(TransactionSaveArgs args, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(new CommandDefinition("core.usp_TransactionType_Save", new
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_TransactionType_Save", new
         {
             args.Id, args.CopiedFromId, args.CompanyId, Module = DocumentLinkSql.Ansi(args.Module, 10),
             DocumentType = DocumentLinkSql.Ansi(args.DocumentType, 40), Behavior = DocumentLinkSql.Ansi(args.Behavior, 60), args.Code, args.Name,
@@ -37,7 +36,7 @@ public sealed class TransactionTypeAdminStore(IDbSession session) : ITransaction
             args.OverTolerancePct, args.LimitsConsumption, args.AllowManualLines, args.AllowCostCenter, PostingFlags = args.PostingFlagsJson,
             args.DefaultsJson, args.Description, args.IsActive, args.SortOrder, args.SourcesJson, args.RolesJson, args.UsedDocuments, args.RowVersion,
             args.ContextCompanyId, UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     private sealed record Row(int Id, int? CompanyId, string? CompanyName, string Module, string DocumentType, string Behavior, string Code, string Name,
         byte Mode, string? ConsumptionGroup, decimal OverTolerancePct, bool LimitsConsumption, bool AllowManualLines, bool AllowCostCenter,

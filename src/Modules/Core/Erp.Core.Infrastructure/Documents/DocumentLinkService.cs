@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Documents;
 
@@ -32,17 +33,16 @@ public sealed class TransactionTypeService(IDbSession session, ICurrentContext c
 {
     public async Task<IReadOnlyList<TransactionTypeDto>> ListForUserAsync(int companyId, string documentType, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<TransactionTypeRow>(new CommandDefinition("core.usp_TransactionType_ListForUser", new
+        var rows = await session.Connection.QueryAsync<TransactionTypeRow>(session.Proc("core.usp_TransactionType_ListForUser", new
         {
             CompanyId = companyId, context.UserId, DocumentType = DocumentLinkSql.Ansi(documentType, 40),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         return rows.Select(r => r.ToDto([])).ToList();
     }
 
     public async Task<TransactionTypeDto> GetAsync(int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_TransactionType_Get", new { Id = id },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_TransactionType_Get", new { Id = id }, ct)).ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<TransactionTypeRow>().ConfigureAwait(false)
             ?? throw ErpException.NotFound("CORE_ENTITY_NOT_FOUND", "Tranzacția nu există.");
         var sources = (await grid.ReadAsync<SourceRow>().ConfigureAwait(false))
@@ -86,12 +86,12 @@ public sealed class DocumentLinkService(
             DocumentLinkSql.AddLine(table, link.Source, source, link.DestLineId, link.Qty, link.Amount, link.AmountRon, consumptionGroup: null);
         }
 
-        await session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLink_Consume", new
+        await session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLink_Consume", new
         {
             CompanyId = companyId, context.UserId, DestModule = DocumentLinkSql.Ansi(dest.Module, 10),
             DestDocumentType = DocumentLinkSql.Ansi(dest.DocumentType, 40), DestDocumentId = dest.DocumentId, TransactionTypeId = transactionTypeId,
             State = (byte)state, IgnoreTolerance = behavior.ForbidsTolerance, AllowOver = allowOverConsumption, Lines = table.AsTableValuedParameter("core.DocumentLinkLineList"),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
     }
 
     public Task ActivateAsync(DocumentRef dest, CancellationToken ct) => SetStateAsync(dest, LinkState.Active, ct);
@@ -113,20 +113,20 @@ public sealed class DocumentLinkService(
                 line.ConsumptionGroup);
         }
 
-        var rows = await session.Connection.QueryAsync<AvailableRow>(new CommandDefinition("core.usp_DocumentLink_Available", new
+        var rows = await session.Connection.QueryAsync<AvailableRow>(session.Proc("core.usp_DocumentLink_Available", new
         {
             Lines = table.AsTableValuedParameter("core.DocumentLinkLineList"),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         return rows.Select(r => new AvailableLine(new SourceLineKey(r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId,
             r.ConsumptionGroup), r.Total, r.InDraft, r.Consumed, r.Closed, r.Available)).ToList();
     }
 
     public async Task<DocumentTrail> GetTrailAsync(DocumentRef document, CancellationToken ct, bool includeInactive = false)
     {
-        var rows = await session.Connection.QueryAsync<TrailRow>(new CommandDefinition("core.usp_DocumentLink_Trail", new
+        var rows = await session.Connection.QueryAsync<TrailRow>(session.Proc("core.usp_DocumentLink_Trail", new
         {
             DocumentType = DocumentLinkSql.Ansi(document.DocumentType, 40), document.DocumentId, IncludeInactive = includeInactive, context.CompanyId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         return new DocumentTrail(document, rows.Select(r => new TrailLink(r.Direction, r.Depth,
             new DocumentRef(r.SourceModule, r.SourceDocumentType, r.SourceDocumentId), new DocumentRef(r.DestModule, r.DestDocumentType, r.DestDocumentId),
             r.ConsumptionGroup, r.TransactionTypeId, r.TransactionCode, r.TransactionName, (LinkState)r.State, r.Qty, r.Amount, r.AmountRon)).ToList());
@@ -142,64 +142,55 @@ public sealed class DocumentLinkService(
 
         await LockAsync([line], ct).ConfigureAwait(false);
         var source = (await ReadSourceLinesAsync(context.CompanyId, [line], ct).ConfigureAwait(false))[(line.DocumentType, line.DocumentId, line.LineId)];
-        await session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLine_Close", new
+        await session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLine_Close", new
         {
             context.CompanyId, context.UserId, SourceModule = DocumentLinkSql.Ansi(line.Module, 10),
             SourceDocumentType = DocumentLinkSql.Ansi(line.DocumentType, 40), SourceDocumentId = line.DocumentId, SourceLineId = line.LineId,
             ConsumptionGroup = DocumentLinkSql.Ansi(line.ConsumptionGroup, 20), SourceQty = source.Qty ?? 0m, ClosedQty = closedQty, Reason = reason,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
     }
 
     public Task ReopenLineAsync(SourceLineKey line, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLine_Reopen", new
+        session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLine_Reopen", new
         {
             context.UserId, SourceDocumentType = DocumentLinkSql.Ansi(line.DocumentType, 40), SourceLineId = line.LineId,
             ConsumptionGroup = DocumentLinkSql.Ansi(line.ConsumptionGroup, 20),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     public Task EnsureSourceFreeAsync(DocumentRef source, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
     {
         RequireTransaction();
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(long));
-        foreach (var id in (lineIds ?? []).Distinct())
-        {
-            ids.Rows.Add(id);
-        }
-
-        return session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLink_EnsureSourceFree", new
+        return session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLink_EnsureSourceFree", new
         {
             SourceDocumentType = DocumentLinkSql.Ansi(source.DocumentType, 40), SourceDocumentId = source.DocumentId,
-            AllLines = lineIds is null || lineIds.Count == 0, LineIds = ids.AsTableValuedParameter("core.BigIdList"),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            AllLines = lineIds is null || lineIds.Count == 0, LineIds = Tvp.Ids((lineIds ?? []), "core.BigIdList"),
+        }, ct));
     }
 
     private Task SetStateAsync(DocumentRef dest, LinkState state, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null)
     {
         RequireTransaction();
-        return session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLink_SetState", new
+        return session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLink_SetState", new
         {
             DestDocumentType = DocumentLinkSql.Ansi(dest.DocumentType, 40), DestDocumentId = dest.DocumentId, State = (byte)state, context.UserId,
             DestLineIds = destLineIds is null ? null : System.Text.Json.JsonSerializer.Serialize(destLineIds),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
     }
 
     private Task LockAsync(IEnumerable<SourceLineKey> lines, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("SourceDocumentType", typeof(string));
-        table.Columns.Add("SourceDocumentId", typeof(long));
+        var table = Tvp.Create(("SourceDocumentType", typeof(string)), ("SourceDocumentId", typeof(long)));
         foreach (var (type, id) in lines.Select(l => (l.DocumentType, l.DocumentId)).Distinct())
         {
-            table.Rows.Add(type, id);
+            table.AddRow(type, id);
         }
 
         return table.Rows.Count == 0
             ? Task.CompletedTask
-            : session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentLink_Lock", new
+            : session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLink_Lock", new
             {
                 Sources = table.AsTableValuedParameter("core.SourceDocumentList"),
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            }, ct));
     }
 
     /// <summary>Liniile sursa cerute, citite de la modulele care le detin; o linie lipsa (alta firma, stearsa) e o referinta invalida.</summary>
@@ -251,11 +242,11 @@ public sealed class DocumentLinkService(
 public sealed class DocumentStatusLog(IDbSession session, ICurrentContext context) : IDocumentStatusLog
 {
     public Task WriteAsync(DocumentRef document, byte? fromStatus, byte toStatus, string? reason, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_DocumentStatusLog_Write", new
+        session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentStatusLog_Write", new
         {
             context.CompanyId, Module = DocumentLinkSql.Ansi(document.Module, 10), DocumentType = DocumentLinkSql.Ansi(document.DocumentType, 40),
             document.DocumentId, FromStatus = fromStatus, ToStatus = toStatus, Reason = reason, context.UserId, context.CorrelationId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 }
 
 internal sealed class TransactionTypeRow
@@ -310,29 +301,15 @@ internal static class DocumentLinkSql
     /// <summary>core.DocumentLinkLineList, cu coloanele in ordinea tipului.</summary>
     public static DataTable LineTable()
     {
-        var table = new DataTable();
-        table.Columns.Add("SourceModule", typeof(string));
-        table.Columns.Add("SourceDocumentType", typeof(string));
-        table.Columns.Add("SourceDocumentId", typeof(long));
-        table.Columns.Add("SourceLineId", typeof(long));
-        table.Columns.Add("ConsumptionGroup", typeof(string));
-        table.Columns.Add("SourceStatus", typeof(byte));
-        table.Columns.Add("SourceQty", typeof(decimal));
-        table.Columns.Add("SourceAmount", typeof(decimal));
-        table.Columns.Add("SourceAmountRon", typeof(decimal));
-        table.Columns.Add("DestLineId", typeof(long));
-        table.Columns.Add("Qty", typeof(decimal));
-        table.Columns.Add("Amount", typeof(decimal));
-        table.Columns.Add("AmountRon", typeof(decimal));
+        var table = Tvp.Create(("SourceModule", typeof(string)), ("SourceDocumentType", typeof(string)), ("SourceDocumentId", typeof(long)),
+            ("SourceLineId", typeof(long)), ("ConsumptionGroup", typeof(string)), ("SourceStatus", typeof(byte)), ("SourceQty", typeof(decimal)),
+            ("SourceAmount", typeof(decimal)), ("SourceAmountRon", typeof(decimal)), ("DestLineId", typeof(long)), ("Qty", typeof(decimal)),
+            ("Amount", typeof(decimal)), ("AmountRon", typeof(decimal)));
         return table;
     }
 
     public static void AddLine(DataTable table, SourceLineKey key, SourceLineRow source, long? destLineId, decimal? qty, decimal? amount,
         decimal? amountRon, string? consumptionGroup) =>
-        table.Rows.Add(key.Module, key.DocumentType, key.DocumentId, Db(key.LineId), Db(consumptionGroup), source.DocumentStatus, Db(source.Qty),
-            Db(source.Amount), Db(source.AmountRon), Db(destLineId), Db(qty), Db(amount), Db(amountRon));
-
-    private static object Db<T>(T? value) where T : struct => value.HasValue ? value.Value : DBNull.Value;
-
-    private static object Db(string? value) => (object?)value ?? DBNull.Value;
+        table.AddRow(key.Module, key.DocumentType, key.DocumentId, key.LineId, consumptionGroup, source.DocumentStatus, source.Qty,
+            source.Amount, source.AmountRon, destLineId, qty, amount, amountRon);
 }

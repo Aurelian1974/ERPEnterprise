@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Microsoft.Data.SqlClient;
 
 namespace Erp.Worker.Jobs;
@@ -20,21 +20,20 @@ public sealed class UserAccessExpirationJob(Func<SqlConnection> connect, TimePro
         await connection.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var correlationId = Guid.NewGuid();
-        var deactivated = (await connection.QueryAsync<(int Id, Guid SubjectId, string Reason)>(new CommandDefinition(
+        var deactivated = (await connection.QueryAsync<(int Id, Guid SubjectId, string Reason)>(DbCommands.Proc(
             "core.usp_User_DeactivateExpired",
-            new { Today = RomaniaTime.Today(clock).ToDateTime(TimeOnly.MinValue), CorrelationId = correlationId },
-            transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))).ToList();
+            new { Today = RomaniaTime.Today(clock).ToDateTime(TimeOnly.MinValue), CorrelationId = correlationId }, transaction, ct))).ToList();
 
         foreach (var user in deactivated)
         {
-            var hasAccount = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(
-                "SELECT 1 FROM ids.UserAccount WHERE SubjectId = @SubjectId", new { user.SubjectId }, transaction, cancellationToken: ct)) is not null;
+            var hasAccount = await connection.ExecuteScalarAsync<int?>(DbCommands.Sql(
+                "SELECT 1 FROM ids.UserAccount WHERE SubjectId = @SubjectId", new { user.SubjectId }, transaction, ct)) is not null;
             if (!hasAccount)
             {
                 continue;
             }
 
-            await connection.ExecuteAsync(new CommandDefinition("ids.usp_UserAccount_AdminReset", new
+            await connection.ExecuteAsync(DbCommands.Proc("ids.usp_UserAccount_AdminReset", new
             {
                 user.SubjectId,
                 Action = new DbString { Value = "RevokeSessions", Length = 20, IsAnsi = true },
@@ -42,7 +41,7 @@ public sealed class UserAccessExpirationJob(Func<SqlConnection> connect, TimePro
                 SecurityStamp = Stamp(),
                 ConcurrencyStamp = Stamp(),
                 ModifiedBy = 1,
-            }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            }, transaction, ct));
         }
 
         await transaction.CommitAsync(ct);

@@ -1,8 +1,8 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Data;
 
@@ -10,14 +10,12 @@ namespace Erp.Core.Infrastructure.Data;
 public sealed class IdempotencyStore(IDbSession session) : IIdempotencyStore
 {
     public Task<IdempotentResult?> ClaimAsync(int userId, string key, string requestType, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<IdempotentResult>(new CommandDefinition("core.usp_IdempotencyKey_Claim",
-            new { UserId = userId, Key = new DbString { Value = key, Length = 100 }, RequestType = new DbString { Value = requestType, Length = 300 } },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleOrDefaultAsync<IdempotentResult>(session.Proc("core.usp_IdempotencyKey_Claim",
+            new { UserId = userId, Key = new DbString { Value = key, Length = 100 }, RequestType = new DbString { Value = requestType, Length = 300 } }, ct));
 
     public Task CompleteAsync(int userId, string key, string resultJson, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_IdempotencyKey_Complete",
-            new { UserId = userId, Key = new DbString { Value = key, Length = 100 }, ResultJson = resultJson },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("core.usp_IdempotencyKey_Complete",
+            new { UserId = userId, Key = new DbString { Value = key, Length = 100 }, ResultJson = resultJson }, ct));
 }
 
 /// <summary>IOutbox (P8): evenimentul, cu anvelopa completata din context si TimeProvider, in tranzactia curenta.</summary>
@@ -38,7 +36,7 @@ public sealed class OutboxWriter(IDbSession session, ICurrentContext context, Ti
             CorrelationId = evt.CorrelationId == Guid.Empty ? context.CorrelationId : evt.CorrelationId,
             CompanyId = evt.CompanyId == 0 ? context.CompanyId : evt.CompanyId,
         };
-        return session.Connection.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Enqueue", new
+        return session.Connection.ExecuteAsync(session.Proc("core.usp_Outbox_Enqueue", new
         {
             envelope.EventId,
             EventType = new DbString { Value = evt.GetType().FullName ?? evt.GetType().Name, Length = 200 },
@@ -47,7 +45,7 @@ public sealed class OutboxWriter(IDbSession session, ICurrentContext context, Ti
             envelope.CorrelationId,
             Payload = JsonSerializer.Serialize(envelope, envelope.GetType(), Json),
             OccurredAt = envelope.OccurredAtUtc,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
     }
 }
 
@@ -57,7 +55,7 @@ public sealed class AuditWriter(IDbSession session, ICurrentContext context, Tim
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public Task WriteAsync(AuditRecord record, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("core.usp_AuditEntry_Insert", new
+        session.Connection.ExecuteAsync(session.Proc("core.usp_AuditEntry_Insert", new
         {
             OccurredAt = time.GetUtcNow().UtcDateTime,
             context.UserId,
@@ -68,7 +66,7 @@ public sealed class AuditWriter(IDbSession session, ICurrentContext context, Tim
             Changes = record.Changes is null ? null : JsonSerializer.Serialize(record.Changes, Json),
             IpAddress = new DbString { Value = context.IpAddress, Length = 45, IsAnsi = true },
             context.CorrelationId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 }
 
 /// <summary>Pana la modulul Finante nu exista perioade inchise.</summary>

@@ -2,6 +2,7 @@ using System.Data;
 using System.Security.Cryptography;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 
@@ -78,8 +79,7 @@ public sealed class IdentityAccountAdmin(IDbSession session, IPasswordHasher<Use
     public Task ResetTwoFactorAsync(Guid subjectId, int actorUserId, CancellationToken ct) => Reset(subjectId, "ResetTwoFactor", null, actorUserId, ct);
 
     public async Task<IReadOnlyList<IdentityAccountSession>> GetSessionsAsync(Guid subjectId, CancellationToken ct) =>
-        [.. (await (await OpenAsync(ct)).QueryAsync<SessionRow>(new CommandDefinition("ids.usp_UserSession_List", new { SubjectId = subjectId },
-                session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)))
+        [.. (await (await OpenAsync(ct)).QueryAsync<SessionRow>(session.Proc("ids.usp_UserSession_List", new { SubjectId = subjectId }, ct)))
             .Select(s => new IdentityAccountSession(s.SessionId, DateTime.SpecifyKind(s.CreatedAt, DateTimeKind.Utc),
                 DateTime.SpecifyKind(s.LastSeenAt, DateTimeKind.Utc), s.IpAddress, s.UserAgent))];
 
@@ -92,8 +92,7 @@ public sealed class IdentityAccountAdmin(IDbSession session, IPasswordHasher<Use
         }
 
         var accountId = await AccountIdAsync(subjectId, ct) ?? throw MissingAccount();
-        await (await OpenAsync(ct)).ExecuteAsync(new CommandDefinition("ids.usp_UserSession_Revoke", new { SessionId = sessionId, UserAccountId = accountId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        await (await OpenAsync(ct)).ExecuteAsync(session.Proc("ids.usp_UserSession_Revoke", new { SessionId = sessionId, UserAccountId = accountId }, ct));
     }
 
     private async Task Reset(Guid subjectId, string action, string? passwordHash, int actorUserId, CancellationToken ct)
@@ -117,8 +116,8 @@ public sealed class IdentityAccountAdmin(IDbSession session, IPasswordHasher<Use
     private async Task<bool> ExistsAsync(Guid subjectId, CancellationToken ct) => await AccountIdAsync(subjectId, ct) is not null;
 
     private async Task<int?> AccountIdAsync(Guid subjectId, CancellationToken ct) =>
-        await (await OpenAsync(ct)).QuerySingleOrDefaultAsync<int?>(new CommandDefinition(
-            "SELECT Id FROM ids.UserAccount WHERE SubjectId = @SubjectId", new { SubjectId = subjectId }, session.Transaction, cancellationToken: ct));
+        await (await OpenAsync(ct)).QuerySingleOrDefaultAsync<int?>(session.Sql(
+            "SELECT Id FROM ids.UserAccount WHERE SubjectId = @SubjectId", new { SubjectId = subjectId }, ct));
 
     private static string NewStamp() => Convert.ToHexString(RandomNumberGenerator.GetBytes(20));
 
@@ -129,8 +128,7 @@ public sealed class IdentityAccountAdmin(IDbSession session, IPasswordHasher<Use
     {
         try
         {
-            await (await OpenAsync(ct)).ExecuteAsync(new CommandDefinition(procedure, parameters, session.Transaction,
-                commandType: CommandType.StoredProcedure, cancellationToken: ct));
+            await (await OpenAsync(ct)).ExecuteAsync(session.Proc(procedure, parameters, ct));
         }
         catch (SqlException ex) when (ex.Number == DuplicateUserName)
         {

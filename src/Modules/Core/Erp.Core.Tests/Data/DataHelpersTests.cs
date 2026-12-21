@@ -49,6 +49,22 @@ public sealed class DataHelpersTests
     }
 
     [Fact]
+    [Trait("Regula", "NET-07")]
+    public void The_static_forms_use_the_transaction_given_by_background_code()
+    {
+        var transaction = new FakeTransaction();
+
+        var proc = DbCommands.Proc("core.usp_Outbox_Complete", null, transaction, CancellationToken.None, commandTimeout: 120);
+        var sql = DbCommands.Sql("SELECT 1;", null, null, CancellationToken.None);
+
+        Assert.Equal(CommandType.StoredProcedure, proc.CommandType);
+        Assert.Same(transaction, proc.Transaction);
+        Assert.Equal(120, proc.CommandTimeout);
+        Assert.Equal(CommandType.Text, sql.CommandType);
+        Assert.Null(sql.Transaction);
+    }
+
+    [Fact]
     [Trait("Regula", "NET-08")]
     public void Create_keeps_the_column_order_and_maps_nullable_types_to_their_base_type()
     {

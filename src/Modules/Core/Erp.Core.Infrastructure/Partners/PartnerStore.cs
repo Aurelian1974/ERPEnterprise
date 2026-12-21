@@ -4,6 +4,7 @@ using Dapper;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Partners;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Partners;
 
@@ -12,7 +13,7 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
 {
     public async Task<PartnerPageDto> SearchAsync(PartnerSearchCriteria criteria, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Partner_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Partner_Search", new
         {
             criteria.Search, criteria.FiscalSearch, criteria.Role, criteria.PartnerType, criteria.IsActive, criteria.AnafInactive,
             criteria.PropertyDefinitionId, criteria.PropertyOptionId, criteria.PropertyBool, criteria.Offset, criteria.PageSize, criteria.UserId,
@@ -37,7 +38,7 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
 
     public async Task<PartnerDetailDto?> GetAsync(int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Partner_Get", new { Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Partner_Get", new { Id = id }, ct)).ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<PartnerRow>().ConfigureAwait(false);
         var addresses = (await grid.ReadAsync<PartnerAddressDto>().ConfigureAwait(false)).ToList();
         var accounts = (await grid.ReadAsync<PartnerBankAccountDto>().ConfigureAwait(false)).ToList();
@@ -56,17 +57,17 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
     }
 
     public async Task<IReadOnlyList<PartnerExportRow>> ExportAsync(PartnerSearchCriteria criteria, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<PartnerExportRow>(new CommandDefinition("core.usp_Partner_Export", new
+        [.. await session.Connection.QueryAsync<PartnerExportRow>(session.Proc("core.usp_Partner_Export", new
         {
             criteria.Search, criteria.FiscalSearch, criteria.Role, criteria.PartnerType, criteria.IsActive, criteria.AnafInactive,
             criteria.PropertyDefinitionId, criteria.PropertyOptionId, criteria.PropertyBool, criteria.UserId, criteria.CompanyId,
             OwnerFilter = criteria.Owner, criteria.OwnerBranchId, criteria.OwnerLocationId, criteria.ContextBranchId,
             criteria.ContextLocationId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, commandTimeout: 300, cancellationToken: ct)).ConfigureAwait(false)];
+        }, ct, commandTimeout: 300)).ConfigureAwait(false)];
 
     public async Task<PartnerLookupsDto> GetLookupsAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_PartnerLookups_Get", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_PartnerLookups_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var groups = (await grid.ReadAsync<PartnerGroupDto>().ConfigureAwait(false)).ToList();
         var properties = (await grid.ReadAsync<PropertyDefinitionDto>().ConfigureAwait(false)).ToList();
@@ -77,12 +78,12 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
     }
 
     public async Task<IReadOnlyList<PartnerHistoryEntryDto>> GetHistoryAsync(int id, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<HistoryRow>(Command("core.usp_Partner_History", new { Id = id }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<HistoryRow>(session.Proc("core.usp_Partner_History", new { Id = id }, ct)).ConfigureAwait(false))
             .Select(h => new PartnerHistoryEntryDto(h.Id, DateTime.SpecifyKind(h.OccurredAt, DateTimeKind.Utc), h.Action, h.EntityType, h.EntityId,
                 h.UserName, h.Changes))];
 
     public Task<byte[]?> GetPersonalIdAsync(int id, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]?>(Command("core.usp_Partner_GetPersonalId", new { Id = id }, ct));
+        session.Connection.QuerySingleAsync<byte[]?>(session.Proc("core.usp_Partner_GetPersonalId", new { Id = id }, ct));
 
     public Task<SavedEntity> SaveAsync(PartnerRecord partner, int userId, CancellationToken ct)
     {
@@ -99,18 +100,18 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
         });
         parameters.Add("PersonalIdEncrypted", partner.PersonalIdEncrypted, DbType.Binary, size: 256);
         parameters.Add("Properties", PropertyTable(partner.Properties ?? []).AsTableValuedParameter("core.PropertyValueList"));
-        return session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_Partner_Save", parameters, ct));
+        return session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_Partner_Save", parameters, ct));
     }
 
     public Task<bool> EnsureCodeSeriesAsync(int companyId, short year, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Command("core.usp_NumberSeries_EnsureDefault", new
+        session.Connection.QuerySingleAsync<bool>(session.Proc("core.usp_NumberSeries_EnsureDefault", new
         {
             CompanyId = companyId, DocumentTypeCode = PartnerCodeSeries.DocumentType, Year = year, Prefix = PartnerCodeSeries.DefaultPrefix,
             Padding = PartnerCodeSeries.DefaultPadding, UserId = userId,
         }, ct));
 
     public Task<bool> CodeExistsAsync(string code, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Command("core.usp_Partner_CodeExists", new { Code = code }, ct));
+        session.Connection.QuerySingleAsync<bool>(session.Proc("core.usp_Partner_CodeExists", new { Code = code }, ct));
 
     public Task<SavedEntity> SaveAddressAsync(SavePartnerAddress command, int userId, CancellationToken ct) => Save("core.usp_PartnerAddress_Save", new
     {
@@ -138,30 +139,21 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
 
     private static DataTable PropertyTable(IReadOnlyList<PartnerPropertyValue> values)
     {
-        var table = new DataTable();
-        table.Columns.Add("PropertyDefinitionId", typeof(int));
-        table.Columns.Add("ValueText", typeof(string));
-        table.Columns.Add("ValueNumber", typeof(decimal));
-        table.Columns.Add("ValueDate", typeof(DateTime));
-        table.Columns.Add("ValueBool", typeof(bool));
-        table.Columns.Add("ValueOptionId", typeof(int));
-        table.Columns.Add("ValueUserId", typeof(int));
+        var table = Tvp.Create(("PropertyDefinitionId", typeof(int)), ("ValueText", typeof(string)), ("ValueNumber", typeof(decimal)),
+            ("ValueDate", typeof(DateTime)), ("ValueBool", typeof(bool)), ("ValueOptionId", typeof(int)), ("ValueUserId", typeof(int)));
         foreach (var v in values)
         {
-            table.Rows.Add(v.PropertyDefinitionId, (object?)v.ValueText?.Trim() ?? DBNull.Value,
-                v.ValueNumber is null ? DBNull.Value : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : DBNull.Value,
-                (object?)v.ValueBool ?? DBNull.Value, (object?)v.ValueOptionId ?? DBNull.Value, (object?)v.ValueUserId ?? DBNull.Value);
+            table.AddRow(v.PropertyDefinitionId, v.ValueText?.Trim(),
+                v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
+                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : null,
+                v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }
 
         return table;
     }
 
     private Task<SavedEntity> Save(string procedure, object parameters, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command(procedure, parameters, ct));
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc(procedure, parameters, ct));
 
     private static DbString Ansi(string value, int length) => new() { Value = value, Length = length, IsAnsi = true, IsFixedLength = length <= 3 };
 

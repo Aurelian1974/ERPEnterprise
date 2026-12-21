@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Auth.Data;
 
@@ -8,30 +9,30 @@ namespace Erp.Auth.Data;
 public sealed class AuthSessionStore(IDbSession session)
 {
     public async Task CreateAsync(Guid sessionId, int userAccountId, string? ipAddress, string? userAgent, CancellationToken ct) =>
-        await (await OpenAsync(ct)).ExecuteAsync(new CommandDefinition("ids.usp_UserSession_Create", new
+        await (await OpenAsync(ct)).ExecuteAsync(session.Proc("ids.usp_UserSession_Create", new
         {
             SessionId = sessionId,
             UserAccountId = userAccountId,
             IpAddress = new DbString { Value = ipAddress, Length = 45, IsAnsi = true },
             UserAgent = new DbString { Value = Truncate(userAgent, 300), Length = 300 },
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     /// <summary>true = sesiunea exista si nu e revocata (LastSeenAt actualizat).</summary>
     public async Task<bool> TouchAsync(Guid sessionId, CancellationToken ct) =>
-        await (await OpenAsync(ct)).ExecuteScalarAsync<int>(new CommandDefinition("ids.usp_UserSession_Touch",
-            new { SessionId = sessionId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)) == 1;
+        await (await OpenAsync(ct)).ExecuteScalarAsync<int>(session.Proc("ids.usp_UserSession_Touch",
+            new { SessionId = sessionId }, ct)) == 1;
 
     public async Task RevokeAsync(Guid sessionId, CancellationToken ct) =>
-        await (await OpenAsync(ct)).ExecuteAsync(new CommandDefinition("ids.usp_UserSession_Revoke",
-            new { SessionId = sessionId, UserAccountId = (int?)null }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        await (await OpenAsync(ct)).ExecuteAsync(session.Proc("ids.usp_UserSession_Revoke",
+            new { SessionId = sessionId, UserAccountId = (int?)null }, ct));
 
     public async Task RevokeAllAsync(int userAccountId, CancellationToken ct) =>
-        await (await OpenAsync(ct)).ExecuteAsync(new CommandDefinition("ids.usp_UserSession_Revoke",
-            new { SessionId = (Guid?)null, UserAccountId = userAccountId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        await (await OpenAsync(ct)).ExecuteAsync(session.Proc("ids.usp_UserSession_Revoke",
+            new { SessionId = (Guid?)null, UserAccountId = userAccountId }, ct));
 
     /// <param name="lockedOut">Incercarea curenta a blocat contul: evenimentul UtilizatorBlocat intra in outbox (A20).</param>
     public async Task WriteLoginEventAsync(LoginEvent loginEvent, CancellationToken ct) =>
-        await (await OpenAsync(ct)).ExecuteAsync(new CommandDefinition("core.usp_LoginEvent_Insert", new
+        await (await OpenAsync(ct)).ExecuteAsync(session.Proc("core.usp_LoginEvent_Insert", new
         {
             UserName = new DbString { Value = Truncate(loginEvent.UserName, 256), Length = 256 },
             loginEvent.SubjectId,
@@ -41,7 +42,7 @@ public sealed class AuthSessionStore(IDbSession session)
             UserAgent = new DbString { Value = Truncate(loginEvent.UserAgent, 300), Length = 300 },
             loginEvent.LockedOut,
             loginEvent.CorrelationId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     private static string? Truncate(string? value, int length) => value is { Length: > 0 } && value.Length > length ? value[..length] : value;
 

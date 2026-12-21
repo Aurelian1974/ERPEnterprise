@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Integrations.Application.Connections;
 using Erp.Integrations.Application.Settings;
 using Erp.Integrations.Domain;
@@ -69,9 +70,8 @@ public sealed class AnafTokenRefreshJob(IServiceScopeFactory scopes, TimeProvide
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            var deleted = await session.Connection.QuerySingleAsync<int>(new CommandDefinition("intg.usp_AnafCallLog_Purge",
-                new { Before = clock.GetUtcNow().UtcDateTime - CallLogRetention }, session.Transaction, commandType: System.Data.CommandType.StoredProcedure,
-                cancellationToken: ct)).ConfigureAwait(false);
+            var deleted = await session.Connection.QuerySingleAsync<int>(session.Proc("intg.usp_AnafCallLog_Purge",
+                new { Before = clock.GetUtcNow().UtcDateTime - CallLogRetention }, ct)).ConfigureAwait(false);
             log.LogInformation("Conexiuni ANAF: {Refreshed} token-uri reîmprospătate din {Count}; {Deleted} apeluri vechi șterse din jurnal.", refreshed, due.Count,
                 deleted);
         }

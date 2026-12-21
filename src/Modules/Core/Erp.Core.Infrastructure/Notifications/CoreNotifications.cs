@@ -1,10 +1,10 @@
-using System.Data;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Notifications;
 
@@ -59,9 +59,8 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     public async Task<int> NotifyExternalAccessExpiringAsync(CancellationToken ct)
     {
         var today = Today;
-        var rows = (await session.Connection.QueryAsync<ExpiringAccess>(new CommandDefinition("core.usp_User_ExternalAccessExpiring",
-            new { Today = today.ToDateTime(TimeOnly.MinValue), Days = ExternalAccessWarningDays }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var rows = (await session.Connection.QueryAsync<ExpiringAccess>(session.Proc("core.usp_User_ExternalAccessExpiring",
+            new { Today = today.ToDateTime(TimeOnly.MinValue), Days = ExternalAccessWarningDays }, ct)).ConfigureAwait(false)).ToList();
         var created = 0;
         foreach (var row in rows)
         {
@@ -78,8 +77,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     public async Task<int> NotifyFailedOutboxAsync(int days, CancellationToken ct)
     {
         var since = clock.GetUtcNow().UtcDateTime.AddDays(-days);
-        var rows = (await session.Connection.QueryAsync<FailedMessage>(new CommandDefinition("core.usp_Outbox_FailedSince", new { Since = since },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var rows = (await session.Connection.QueryAsync<FailedMessage>(session.Proc("core.usp_Outbox_FailedSince", new { Since = since }, ct)).ConfigureAwait(false)).ToList();
         var created = 0;
         foreach (var row in rows)
         {
@@ -102,8 +100,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     /// </summary>
     public async Task<(TimeSpan Skew, int Created)> CheckClockAsync(CancellationToken ct)
     {
-        var sqlNow = DateTime.SpecifyKind(await session.Connection.ExecuteScalarAsync<DateTime>(new CommandDefinition("SELECT SYSUTCDATETIME();",
-            transaction: session.Transaction, cancellationToken: ct)).ConfigureAwait(false), DateTimeKind.Utc);
+        var sqlNow = DateTime.SpecifyKind(await session.Connection.ExecuteScalarAsync<DateTime>(session.Sql("SELECT SYSUTCDATETIME();", null, ct)).ConfigureAwait(false), DateTimeKind.Utc);
         var appNow = clock.GetUtcNow().UtcDateTime;
         var skew = appNow - sqlNow;
         if (!IsClockSkewed(appNow, sqlNow))
@@ -122,8 +119,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     /// <summary>Rezumatul zilnic (4.7 pasul 3): un email pe utilizator cu notificarile in asteptare; ele trec in „trimis” in aceeasi tranzactie. Intoarce emailurile puse in outbox.</summary>
     public async Task<int> SendDigestAsync(CancellationToken ct)
     {
-        var rows = (await session.Connection.QueryAsync<DigestRow>(new CommandDefinition("core.usp_Notification_DigestPending", new { Take = 5000 },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var rows = (await session.Connection.QueryAsync<DigestRow>(session.Proc("core.usp_Notification_DigestPending", new { Take = 5000 }, ct)).ConfigureAwait(false)).ToList();
         var sent = 0;
         foreach (var group in rows.GroupBy(r => r.UserId))
         {
@@ -141,8 +137,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
             var count = group.Count();
             await emails.EnqueueAsync(new EmailRequest(first.Email, null, count == 1 ? "O notificare nouă" : $"{count} notificări noi", text.ToString(), false, [],
                 DigestEntityType, first.UserId), ct).ConfigureAwait(false);
-            await session.Connection.ExecuteAsync(new CommandDefinition("core.usp_Notification_DigestMarkSent", new { Ids = JsonSerializer.Serialize(group.Select(r => r.Id), Json) },
-                session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            await session.Connection.ExecuteAsync(session.Proc("core.usp_Notification_DigestMarkSent", new { Ids = JsonSerializer.Serialize(group.Select(r => r.Id), Json) }, ct)).ConfigureAwait(false);
             sent++;
         }
 
@@ -154,9 +149,8 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     public async Task<int> PurgeReadAsync(CancellationToken ct)
     {
         var days = (await Application.Settings.RetentionPolicy.LoadAsync(settings, ct).ConfigureAwait(false)).ReadNotificationDays;
-        return await session.Connection.QuerySingleAsync<int>(new CommandDefinition("core.usp_Notification_Purge",
-            new { ReadBefore = clock.GetUtcNow().UtcDateTime.AddDays(-days) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        return await session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_Notification_Purge",
+            new { ReadBefore = clock.GetUtcNow().UtcDateTime.AddDays(-days) }, ct)).ConfigureAwait(false);
     }
 
     private sealed record ExpiringAccess(int UserId, string UserName, string DisplayName, int SponsorUserId, DateTime ValidUntil);

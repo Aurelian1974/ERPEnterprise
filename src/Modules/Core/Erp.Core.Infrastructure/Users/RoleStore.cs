@@ -3,6 +3,7 @@ using Dapper;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Users;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Users;
 
@@ -11,7 +12,7 @@ public sealed class RoleStore(IDbSession session) : IRoleStore
 {
     public async Task<RoleMatrixDto> GetMatrixAsync(int? companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_RoleMatrix_Get", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_RoleMatrix_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var permissions = (await grid.ReadAsync<PermissionDto>().ConfigureAwait(false)).ToList();
         var roles = (await grid.ReadAsync<RoleRow>().ConfigureAwait(false)).ToList();
@@ -32,52 +33,45 @@ public sealed class RoleStore(IDbSession session) : IRoleStore
     }
 
     public Task<SavedEntity> SaveAsync(RoleRecord role, int actorUserId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_Role_Save", new
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_Role_Save", new
         {
             role.Id, role.Code, role.Name, role.Description,
-            Permissions = Ids(role.PermissionIds, "PermissionId").AsTableValuedParameter("core.PermissionIdList"),
+            Permissions = PermissionIds(role.PermissionIds).AsTableValuedParameter("core.PermissionIdList"),
             role.RowVersion, UserId = actorUserId,
         }, ct));
 
     public Task DeleteAsync(int id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("core.usp_Role_Delete", new { Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("core.usp_Role_Delete", new { Id = id, RowVersion = rowVersion }, ct));
 
     public Task SaveOverridesAsync(int userId, int? companyId, IReadOnlyList<PermissionOverrideInput> overrides, int actorUserId,
         CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("UserId", typeof(int));
-        table.Columns.Add("PermissionId", typeof(int));
-        table.Columns.Add("Effect", typeof(string));
-        table.Columns.Add("Reason", typeof(string));
+        var table = Tvp.Create(("UserId", typeof(int)), ("PermissionId", typeof(int)), ("Effect", typeof(string)), ("Reason", typeof(string)));
         foreach (var o in overrides)
         {
-            table.Rows.Add(userId, o.PermissionId, o.Effect, (object?)o.Reason ?? DBNull.Value);
+            table.AddRow(userId, o.PermissionId, o.Effect, o.Reason);
         }
 
-        return session.Connection.ExecuteAsync(Command("core.usp_UserPermissionOverride_Save", new
+        return session.Connection.ExecuteAsync(session.Proc("core.usp_UserPermissionOverride_Save", new
         {
             CompanyId = companyId,
-            UserIds = Ids([userId], "Id").AsTableValuedParameter("core.IdList"),
+            UserIds = Tvp.Ids([userId], "core.IdList"),
             Overrides = table.AsTableValuedParameter("core.UserPermissionOverrideList"),
             UserId = actorUserId,
         }, ct));
     }
 
-    private static DataTable Ids(IEnumerable<int> ids, string column)
+    // core.PermissionIdList are coloana PermissionId, deci nu intra sub Tvp.Ids (coloana Id).
+    private static DataTable PermissionIds(IEnumerable<int> ids)
     {
-        var table = new DataTable();
-        table.Columns.Add(column, typeof(int));
+        var table = Tvp.Create(("PermissionId", typeof(int)));
         foreach (var id in ids)
         {
-            table.Rows.Add(id);
+            table.AddRow(id);
         }
 
         return table;
     }
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record RoleRow(int Id, string Code, string Name, string? Description, bool IsSystem, bool HasAllPermissions, int UserCount,
         byte[] RowVersion);

@@ -1,8 +1,8 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Organization;
 
@@ -34,10 +34,10 @@ public sealed class OwnerAccess(IDbSession session, ICurrentContext context, ISq
             return null;
         }
 
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_OwnerOptions_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_OwnerOptions_Get", new
         {
             context.UserId, context.CompanyId, ViewPermission = viewPermission, ManagePermission = managePermission,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         var company = await grid.ReadSingleOrDefaultAsync<CompanyRow>().ConfigureAwait(false);
         var nodes = (await grid.ReadAsync<OwnerNodeDto>().ConfigureAwait(false)).ToList();
         return company is null ? null : new OwnerOptionsDto(company.Id, company.Name, company.ViewWholeCompany, company.ManageWholeCompany, nodes);
@@ -48,12 +48,12 @@ public sealed class OwnerAccess(IDbSession session, ICurrentContext context, ISq
     {
         try
         {
-            await session.Connection.ExecuteAsync(new CommandDefinition("core.usp_OwnerAccess_Check", new
+            await session.Connection.ExecuteAsync(session.Proc("core.usp_OwnerAccess_Check", new
             {
                 EntityType = new DbString { Value = entityType, IsAnsi = true, Length = 10 }, Id = id, CheckNewOwner = newOwner is not null,
                 OwnerCompanyId = newOwner?.CompanyId, OwnerBranchId = newOwner?.BranchId, OwnerLocationId = newOwner?.LocationId,
                 Permission = permission, Manage = manage, context.UserId, context.CompanyId,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, ct)).ConfigureAwait(false);
         }
         catch (Exception exception) when (errors.Translate(exception) is { } translated)
         {

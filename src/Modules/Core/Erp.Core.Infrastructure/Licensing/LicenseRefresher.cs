@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Application.Licensing;
+using Erp.Data;
 using Erp.Licensing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Hosting;
@@ -66,7 +66,7 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
         var clockBehind = today < highest.AddDays(-1);
 
         var row = await connection.QuerySingleOrDefaultAsync<LicenseRow>(
-            new CommandDefinition("core.usp_InstallationLicense_GetCurrent", commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            DbCommands.Proc("core.usp_InstallationLicense_GetCurrent", null, null, ct)).ConfigureAwait(false);
         var reference = highest > today ? highest : today;
         var result = row is null ? null : reader.Read(row.LicenseFile, reference);
         if (result is { IsAuthentic: false })
@@ -76,7 +76,7 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
 
         var license = result is { IsAuthentic: true } ? result.License : null;
         var companies = await connection.QueryAsync<CompanyRow>(
-            new CommandDefinition("core.usp_Company_ListActiveFiscalCodes", commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            DbCommands.Proc("core.usp_Company_ListActiveFiscalCodes", null, null, ct)).ConfigureAwait(false);
         var unlicensed = license is null
             ? new HashSet<int>()
             : companies.Where(c => !license.ContainsFiscalCode(c.FiscalCode)).Select(c => c.Id).ToHashSet();
@@ -87,15 +87,14 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
     private async Task<DateOnly> TouchClockAsync(SqlConnection connection, DateOnly today, CancellationToken ct)
     {
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
-        var clock = await connection.QuerySingleAsync<ClockRow>(new CommandDefinition("core.usp_LicenseClock_Touch",
-            new { Today = today.ToDateTime(TimeOnly.MinValue), UserId = SystemUserId }, transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        var clock = await connection.QuerySingleAsync<ClockRow>(DbCommands.Proc("core.usp_LicenseClock_Touch",
+            new { Today = today.ToDateTime(TimeOnly.MinValue), UserId = SystemUserId }, transaction, ct)).ConfigureAwait(false);
         var highest = DateOnly.FromDateTime(clock.Highest);
         if (today < highest.AddDays(-1) && !info.ClockBehind)
         {
             // 08, 4.4: ceasul dat inapoi nu prelungeste licenta; administratorii vad avertismentul, iar faptul ramane in audit.
             log.LogWarning("Ceasul serverului ({Today}) este în urma celei mai mari date văzute de aplicație ({Highest}).", today, highest);
-            await connection.ExecuteAsync(new CommandDefinition("core.usp_AuditEntry_Insert", new
+            await connection.ExecuteAsync(DbCommands.Proc("core.usp_AuditEntry_Insert", new
             {
                 OccurredAt = time.GetUtcNow().UtcDateTime,
                 UserId = SystemUserId,
@@ -106,7 +105,7 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
                 Changes = JsonSerializer.Serialize(new { today, highestSeenDate = highest }),
                 IpAddress = (string?)null,
                 CorrelationId = Guid.NewGuid(),
-            }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, transaction, ct)).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);

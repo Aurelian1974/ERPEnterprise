@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Auth.Data;
 
@@ -10,8 +10,8 @@ public sealed class PasswordResetRequestStore(IDbSession session)
     /// <summary>Inregistreaza cererea, in tranzactia apelantului; false = contul a atins limita pe ora.</summary>
     public Task<bool> RegisterAsync(int userAccountId, int maxPerHour, CancellationToken ct)
     {
-        var transaction = session.RequireTransaction();
-        return session.Connection.QuerySingleAsync<bool>(new CommandDefinition("ids.usp_PasswordResetRequest_Register",
-            new { UserAccountId = userAccountId, MaxPerHour = maxPerHour }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.RequireTransaction();
+        return session.Connection.QuerySingleAsync<bool>(session.Proc("ids.usp_PasswordResetRequest_Register",
+            new { UserAccountId = userAccountId, MaxPerHour = maxPerHour }, ct));
     }
 }

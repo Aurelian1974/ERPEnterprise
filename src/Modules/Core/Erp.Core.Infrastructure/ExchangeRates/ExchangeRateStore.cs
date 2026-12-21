@@ -1,4 +1,3 @@
-using System.Data;
 using Dapper;
 using Erp.Bnr;
 using Erp.Core.Application.Abstractions;
@@ -6,6 +5,7 @@ using Erp.Core.Application.ExchangeRates;
 using Erp.Core.Application.Items;
 using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.ExchangeRates;
 
@@ -14,7 +14,7 @@ public sealed class ExchangeRateStore(IDbSession session) : IExchangeRateStore
 {
     public async Task<ExchangeRatesDto> ListAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_ExchangeRate_List",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_ExchangeRate_List",
             new { From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
         var currencies = (await grid.ReadAsync<CurrencyDto>().ConfigureAwait(false)).ToList();
         var bnr = (await grid.ReadAsync<RateRow>().ConfigureAwait(false)).Select(Bnr).ToList();
@@ -27,17 +27,17 @@ public sealed class ExchangeRateStore(IDbSession session) : IExchangeRateStore
     }
 
     public async Task<IReadOnlyList<CurrencyDto>> ListCurrenciesAsync(CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<CurrencyDto>(Command("core.usp_Currency_List", new { }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<CurrencyDto>(session.Proc("core.usp_Currency_List", new { }, ct)).ConfigureAwait(false)];
 
     public Task<SavedEntity> SaveManualAsync(ManualRateRecord rate, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_ExchangeRate_SaveManual", new
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_ExchangeRate_SaveManual", new
         {
             rate.Id, CurrencyCode = Code(rate.CurrencyCode), RateDate = Date(rate.RateDate), rate.Rate, rate.Multiplier, rate.Note, rate.RowVersion,
             UserId = userId,
         }, ct));
 
     public Task<byte[]> SetCurrencyActiveAsync(string code, bool isActive, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("core.usp_Currency_SetActive", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("core.usp_Currency_SetActive", new
         {
             Code = Code(code), IsActive = isActive, RowVersion = rowVersion, UserId = userId,
         }, ct));
@@ -50,9 +50,6 @@ public sealed class ExchangeRateStore(IDbSession session) : IExchangeRateStore
     private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record RateRow(string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier, DateTime CreatedAt);
 
@@ -73,10 +70,10 @@ public sealed class ExchangeRateProvider(IDbSession session, ISqlErrorTranslator
     {
         try
         {
-            var row = await session.Connection.QuerySingleAsync<Row>(new CommandDefinition("core.usp_ExchangeRate_Get", new
+            var row = await session.Connection.QuerySingleAsync<Row>(session.Proc("core.usp_ExchangeRate_Get", new
             {
                 CurrencyCode = ExchangeRateStore.Code(currency), Date = date.ToDateTime(TimeOnly.MinValue), Closing = closing,
-            }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, ct)).ConfigureAwait(false);
             return new ExchangeRateDto(row.Currency.Trim(), DateOnly.FromDateTime(row.RateDate), row.Rate, row.Multiplier, row.Source);
         }
         catch (Exception exception) when (errors.Translate(exception) is { } translated)
@@ -93,20 +90,17 @@ public sealed class ExchangeRateWriter(IDbSession session, IOutbox outbox, ICurr
 {
     public async Task<IReadOnlyList<ExchangeRateDto>> SaveBnrRatesAsync(IReadOnlyList<ExchangeRateDto> rates, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("CurrencyCode", typeof(string));
-        table.Columns.Add("RateDate", typeof(DateTime));
-        table.Columns.Add("Rate", typeof(decimal));
-        table.Columns.Add("Multiplier", typeof(int));
+        var table = Tvp.Create(("CurrencyCode", typeof(string)), ("RateDate", typeof(DateTime)), ("Rate", typeof(decimal)),
+            ("Multiplier", typeof(int)));
         foreach (var rate in rates.DistinctBy(r => (r.Currency, r.RateDate)))
         {
-            table.Rows.Add(rate.Currency, rate.RateDate.ToDateTime(TimeOnly.MinValue), rate.Rate, rate.Multiplier);
+            table.AddRow(rate.Currency, rate.RateDate.ToDateTime(TimeOnly.MinValue), rate.Rate, rate.Multiplier);
         }
 
-        var added = (await session.Connection.QueryAsync<Row>(new CommandDefinition("core.usp_ExchangeRate_SaveBatch", new
+        var added = (await session.Connection.QueryAsync<Row>(session.Proc("core.usp_ExchangeRate_SaveBatch", new
         {
             Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = context.UserId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        }, ct)).ConfigureAwait(false))
             .Select(r => new ExchangeRateDto(r.CurrencyCode.Trim(), DateOnly.FromDateTime(r.RateDate), r.Rate, r.Multiplier, "BNR")).ToList();
 
         foreach (var day in added.GroupBy(r => r.RateDate))

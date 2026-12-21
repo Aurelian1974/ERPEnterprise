@@ -1,9 +1,9 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Employees;
 using Erp.Core.Application.Partners;
 using Erp.Core.Application.Users;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Employees;
 
@@ -12,7 +12,7 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
 {
     public async Task<EmployeePageDto> SearchAsync(EmployeeSearchCriteria criteria, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Employee_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Employee_Search", new
         {
             criteria.Search, criteria.CompanyId, criteria.IsActive, criteria.WithoutUser, criteria.Offset, criteria.PageSize, criteria.ActorId,
         }, ct)).ConfigureAwait(false);
@@ -31,7 +31,7 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
 
     public async Task<EmployeeDetailDto?> GetAsync(int id, int actorId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(Command("core.usp_Employee_Get", new { Id = id, ActorId = actorId }, ct))
+        var r = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(session.Proc("core.usp_Employee_Get", new { Id = id, ActorId = actorId }, ct))
             .ConfigureAwait(false);
         return r is null ? null : new EmployeeDetailDto(r.Id, r.CompanyId, r.CompanyName, r.BranchId, r.BranchName, r.EmployeeNo, r.FirstName,
             r.LastName, r.Department, r.JobTitle, r.WorkEmail, r.Phone, Date(r.HireDate), Date(r.LeaveDate), r.IsActive, r.UserId, r.UserName,
@@ -41,7 +41,7 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
 
     public async Task<EmployeeLookupsDto> GetLookupsAsync(int actorId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_EmployeeLookups_Get", new { ActorId = actorId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_EmployeeLookups_Get", new { ActorId = actorId }, ct))
             .ConfigureAwait(false);
         var companies = (await grid.ReadAsync<CompanyOptionDto>().ConfigureAwait(false)).ToList();
         var branches = (await grid.ReadAsync<BranchOptionDto>().ConfigureAwait(false)).ToList();
@@ -49,20 +49,17 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
     }
 
     public async Task<IReadOnlyList<PartnerHistoryEntryDto>> GetHistoryAsync(int id, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<HistoryRow>(Command("core.usp_Employee_History", new { Id = id }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<HistoryRow>(session.Proc("core.usp_Employee_History", new { Id = id }, ct)).ConfigureAwait(false))
             .Select(h => new PartnerHistoryEntryDto(h.Id, DateTime.SpecifyKind(h.OccurredAt, DateTimeKind.Utc), h.Action, h.EntityType, h.EntityId,
                 h.UserName, h.Changes))];
 
     public Task<EmployeeSaveResult> SaveAsync(SaveEmployee command, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<EmployeeSaveResult>(Command("core.usp_Employee_Save", new
+        session.Connection.QuerySingleAsync<EmployeeSaveResult>(session.Proc("core.usp_Employee_Save", new
         {
             command.Id, command.CompanyId, command.BranchId, command.EmployeeNo, command.FirstName, command.LastName, command.Department,
             command.JobTitle, command.WorkEmail, command.Phone, HireDate = command.HireDate?.ToDateTime(TimeOnly.MinValue),
             LeaveDate = command.LeaveDate?.ToDateTime(TimeOnly.MinValue), command.IsActive, command.RowVersion, UserId = userId,
         }, ct));
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
 

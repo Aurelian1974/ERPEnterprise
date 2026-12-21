@@ -1,8 +1,8 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Settings;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -84,8 +84,7 @@ public sealed class RetentionRunner(IServiceScopeFactory scopes, TimeProvider cl
         await unit.BeginAsync(ct).ConfigureAwait(false);
         try
         {
-            var deleted = await session.Connection.QuerySingleAsync<int>(new CommandDefinition(procedure, new { Before = before, Take = BatchSize },
-                session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            var deleted = await session.Connection.QuerySingleAsync<int>(session.Proc(procedure, new { Before = before, Take = BatchSize }, ct)).ConfigureAwait(false);
             await unit.CommitAsync(ct).ConfigureAwait(false);
             return deleted;
         }

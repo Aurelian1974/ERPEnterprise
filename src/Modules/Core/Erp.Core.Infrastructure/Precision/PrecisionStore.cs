@@ -1,9 +1,9 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Abstractions;
 using Erp.Core.Application.Organization;
 using Erp.Core.Application.Precision;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Precision;
 
@@ -12,8 +12,7 @@ public sealed class PrecisionStore(IDbSession session) : IPrecisionStore
 {
     public async Task<PrecisionPageDto> ListAsync(CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("core.usp_PrecisionPolicy_List", null, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_PrecisionPolicy_List", null, ct)).ConfigureAwait(false);
         var policies = (await grid.ReadAsync<PrecisionPolicyItemDto>().ConfigureAwait(false)).ToList();
         var companies = (await grid.ReadAsync<PrecisionUsageDto>().ConfigureAwait(false)).ToList();
         var items = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
@@ -21,11 +20,11 @@ public sealed class PrecisionStore(IDbSession session) : IPrecisionStore
     }
 
     public Task<SavedEntity> SaveAsync(SavePrecisionPolicy policy, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(new CommandDefinition("core.usp_PrecisionPolicy_Save", new
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_PrecisionPolicy_Save", new
         {
             policy.Id, policy.Code, policy.Name, policy.PricePrecision, policy.QuantityPrecision, policy.RoundingMode, policy.IsActive, policy.RowVersion,
             UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 }
 
 /// <summary>IPrecisionService (02.01, 6): precizia din core.usp_Precision_Resolve, rotunjirea din PrecisionRounding.</summary>
@@ -35,8 +34,8 @@ public sealed class PrecisionService(IDbSession session, ISqlErrorTranslator err
     {
         try
         {
-            var row = await session.Connection.QuerySingleAsync<Row>(new CommandDefinition("core.usp_Precision_Resolve",
-                new { CompanyId = companyId, ItemId = itemId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))
+            var row = await session.Connection.QuerySingleAsync<Row>(session.Proc("core.usp_Precision_Resolve",
+                new { CompanyId = companyId, ItemId = itemId }, ct))
                 .ConfigureAwait(false);
             return new PrecisionInfo(row.PriceDecimals, row.QuantityDecimals, row.AmountDecimals, (MidpointRounding)row.RoundingMode);
         }

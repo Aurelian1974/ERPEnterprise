@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Microsoft.Data.SqlClient;
 
 namespace Erp.Worker.Jobs;
@@ -18,9 +18,8 @@ public sealed class CompanyVersionJob(Func<SqlConnection> connect, TimeProvider 
         await using var connection = connect();
         await connection.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        var changed = (await connection.QueryAsync<int>(new CommandDefinition("core.usp_CompanyVersion_Apply",
-            new { Today = RomaniaTime.Today(clock).ToDateTime(TimeOnly.MinValue) },
-            transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))).ToList();
+        var changed = (await connection.QueryAsync<int>(DbCommands.Proc("core.usp_CompanyVersion_Apply",
+            new { Today = RomaniaTime.Today(clock).ToDateTime(TimeOnly.MinValue) }, transaction, ct))).ToList();
         await transaction.CommitAsync(ct);
         log.LogInformation("Date de firmă aplicate de la data programată: {Count} ({CompanyIds}).", changed.Count, string.Join(",", changed));
     }

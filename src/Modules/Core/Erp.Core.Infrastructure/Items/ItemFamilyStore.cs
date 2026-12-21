@@ -1,8 +1,8 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Application.Items;
 using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Items;
 
@@ -10,11 +10,11 @@ namespace Erp.Core.Infrastructure.Items;
 public sealed class ItemFamilyStore(IDbSession session) : IItemFamilyStore
 {
     public async Task<IReadOnlyList<ItemFamilyDto>> ListAsync(CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ItemFamilyDto>(Command("core.usp_ItemFamily_List", null, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<ItemFamilyDto>(session.Proc("core.usp_ItemFamily_List", null, ct)).ConfigureAwait(false)];
 
     public async Task<ItemFamilyDetailDto> GetAsync(int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_ItemFamily_Get", new { Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_ItemFamily_Get", new { Id = id }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleAsync<FamilyHead>().ConfigureAwait(false);
         var attributes = (await grid.ReadAsync<FamilyAttributeInput>().ConfigureAwait(false)).ToList();
         var levels = (await grid.ReadAsync<FamilyStockLevelInput>().ConfigureAwait(false)).ToList();
@@ -25,35 +25,26 @@ public sealed class ItemFamilyStore(IDbSession session) : IItemFamilyStore
 
     public Task<ItemFamilySaved> SaveAsync(SaveItemFamily command, int userId, CancellationToken ct)
     {
-        var attributes = new DataTable();
-        attributes.Columns.Add("AttributeId", typeof(int));
-        attributes.Columns.Add("SortOrder", typeof(int));
-        attributes.Columns.Add("IsRequired", typeof(bool));
-        attributes.Columns.Add("TemplateCode", typeof(string));
+        var attributes = Tvp.Create(("AttributeId", typeof(int)), ("SortOrder", typeof(int)), ("IsRequired", typeof(bool)),
+            ("TemplateCode", typeof(string)));
         foreach (var a in command.Attributes ?? [])
         {
-            attributes.Rows.Add(a.AttributeId, a.SortOrder, a.IsRequired, a.TemplateCode.Trim());
+            attributes.AddRow(a.AttributeId, a.SortOrder, a.IsRequired, a.TemplateCode.Trim());
         }
 
-        var levels = new DataTable();
-        levels.Columns.Add("Level", typeof(byte));
-        levels.Columns.Add("Slot", typeof(byte));
-        levels.Columns.Add("Source", typeof(byte));
-        levels.Columns.Add("GroupDepth", typeof(byte));
+        var levels = Tvp.Create(("Level", typeof(byte)), ("Slot", typeof(byte)), ("Source", typeof(byte)), ("GroupDepth", typeof(byte)));
         foreach (var l in command.StockLevels ?? [])
         {
-            levels.Rows.Add(l.Level, l.Slot, l.Source, (object?)l.GroupDepth ?? DBNull.Value);
+            levels.AddRow(l.Level, l.Slot, l.Source, l.GroupDepth);
         }
 
-        var defaults = new DataTable();
-        defaults.Columns.Add("Slot", typeof(byte));
-        defaults.Columns.Add("ValueId", typeof(int));
+        var defaults = Tvp.Create(("Slot", typeof(byte)), ("ValueId", typeof(int)));
         foreach (var d in (command.Defaults ?? []).DistinctBy(x => (x.Slot, x.ValueId)))
         {
-            defaults.Rows.Add(d.Slot, d.ValueId);
+            defaults.AddRow(d.Slot, d.ValueId);
         }
 
-        return session.Connection.QuerySingleAsync<ItemFamilySaved>(Command("core.usp_ItemFamily_Save", new
+        return session.Connection.QuerySingleAsync<ItemFamilySaved>(session.Proc("core.usp_ItemFamily_Save", new
         {
             command.Id, command.Code, command.Name, command.CnCode, command.IsActive, command.Axis1AttributeId, command.Axis2AttributeId, command.Axis3AttributeId,
             command.VariantCreationMode, command.CollapseSingleGroup, command.NameTemplate, command.SkuTemplate,
@@ -66,20 +57,17 @@ public sealed class ItemFamilyStore(IDbSession session) : IItemFamilyStore
 
     public async Task<ItemFamilyCnPreviewDto> PreviewCnAsync(int id, string? cnCode, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int? WillChange, int? KeepOwn)>(Command("core.usp_ItemFamily_CnPreview", new { Id = id, CnCode = cnCode }, ct))
+        var row = await session.Connection.QuerySingleAsync<(int? WillChange, int? KeepOwn)>(session.Proc("core.usp_ItemFamily_CnPreview", new { Id = id, CnCode = cnCode }, ct))
             .ConfigureAwait(false);
         return new ItemFamilyCnPreviewDto(row.WillChange ?? 0, row.KeepOwn ?? 0);
     }
 
     public Task<SavedEntity> SetItemFamilyAsync(int itemId, int? familyId, bool resetCnCode, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_Item_SetFamily", new { ItemId = itemId, FamilyId = familyId, ResetCnCode = resetCnCode, UserId = userId }, ct));
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_Item_SetFamily", new { ItemId = itemId, FamilyId = familyId, ResetCnCode = resetCnCode, UserId = userId }, ct));
 
     public Task<SavedEntity> SaveTradeInfoAsync(int itemId, string? countryOfOriginCode, byte[]? rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command("core.usp_ItemTradeInfo_Save",
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_ItemTradeInfo_Save",
             new { ItemId = itemId, CountryOfOriginCode = countryOfOriginCode, RowVersion = rowVersion, UserId = userId }, ct));
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 }
 
 internal sealed record FamilyHead(int Id, string Code, string Name, string? CnCode, bool IsActive, byte[] RowVersion, int? Axis1AttributeId, int? Axis2AttributeId, int? Axis3AttributeId,

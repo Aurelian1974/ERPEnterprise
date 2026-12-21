@@ -1,10 +1,10 @@
-using System.Data;
 using System.Globalization;
 using Dapper;
 using Erp.Core.Application.NumberSeries;
 using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
 using Erp.Core.Domain;
+using Erp.Data;
 
 namespace Erp.Core.Infrastructure.Organization;
 
@@ -13,7 +13,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 {
     public async Task<OrgTreeDto> GetTreeAsync(int userId, DateOnly atDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_OrgTree_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_OrgTree_Get",
             new { UserId = userId, AtDate = atDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         var groups = (await grid.ReadAsync<CompanyGroupNode>().ConfigureAwait(false)).ToList();
         var companies = (await grid.ReadAsync<CompanyNode>().ConfigureAwait(false)).ToList();
@@ -33,7 +33,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 
     public async Task<CompanyDetailDto?> GetCompanyAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_Company_Get", new { Id = companyId }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_Company_Get", new { Id = companyId }, ct)).ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<CompanyRow>().ConfigureAwait(false);
         var accounts = (await grid.ReadAsync<CompanyBankAccountDto>().ConfigureAwait(false)).ToList();
         var addresses = (await grid.ReadAsync<CompanyAddressDto>().ConfigureAwait(false)).ToList();
@@ -46,7 +46,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 
     public async Task<OrgLookupsDto> GetLookupsAsync(CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_OrgLookups_Get", null, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_OrgLookups_Get", null, ct)).ConfigureAwait(false);
         var countries = (await grid.ReadAsync<CountryDto>().ConfigureAwait(false)).ToList();
         var counties = (await grid.ReadAsync<CountyDto>().ConfigureAwait(false)).ToList();
         var policies = (await grid.ReadAsync<PrecisionPolicyDto>().ConfigureAwait(false)).ToList();
@@ -56,12 +56,12 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
     }
 
     public async Task<IReadOnlyList<CompanySummaryDto>> GetUserCompaniesAsync(int userId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<CompanySummaryDto>(Command("core.usp_User_GetCompanies", new { UserId = userId }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<CompanySummaryDto>(session.Proc("core.usp_User_GetCompanies", new { UserId = userId }, ct)).ConfigureAwait(false)];
 
     public async Task<(bool WholeCompany, IReadOnlyList<Application.Me.ContextNodeDto> Nodes)> GetUserNodesAsync(int userId, int companyId,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("core.usp_User_GetNodes", new { UserId = userId, CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_User_GetNodes", new { UserId = userId, CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var whole = await grid.ReadSingleAsync<bool>().ConfigureAwait(false);
         var nodes = (await grid.ReadAsync<Application.Me.ContextNodeDto>().ConfigureAwait(false)).ToList();
@@ -133,7 +133,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
     }, ct);
 
     public async Task<IReadOnlyList<NumberSeriesDto>> ListNumberSeriesAsync(int companyId, short? year, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<NumberSeriesDto>(Command("core.usp_NumberSeries_List", new { CompanyId = companyId, Year = year }, ct))
+        [.. await session.Connection.QueryAsync<NumberSeriesDto>(session.Proc("core.usp_NumberSeries_List", new { CompanyId = companyId, Year = year }, ct))
             .ConfigureAwait(false)];
 
     public Task<SavedEntity> SaveNumberSeriesAsync(SaveNumberSeries command, int userId, CancellationToken ct) => SaveAsync("core.usp_NumberSeries_Save", new
@@ -148,10 +148,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
     }, ct);
 
     private Task<SavedEntity> SaveAsync(string procedure, object parameters, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(Command(procedure, parameters, ct));
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc(procedure, parameters, ct));
 
     private static DbString Ansi(string value, int length) => new() { Value = value, Length = length, IsAnsi = true, IsFixedLength = length <= 3 };
 
@@ -171,10 +168,10 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 public sealed class NumberSeriesService(IDbSession session) : INumberSeriesService
 {
     public Task<bool> EnsureDefaultAsync(int companyId, string documentType, short year, string prefix, byte padding, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(new CommandDefinition("core.usp_NumberSeries_EnsureDefault", new
+        session.Connection.QuerySingleAsync<bool>(session.Proc("core.usp_NumberSeries_EnsureDefault", new
             {
                 CompanyId = companyId, DocumentTypeCode = documentType, Year = year, Prefix = prefix, Padding = padding, UserId = userId,
-            }, session.Transaction, commandType: System.Data.CommandType.StoredProcedure, cancellationToken: ct));
+            }, ct));
 
     public async Task<DocumentNumber> NextAsync(int companyId, string documentType, DateOnly documentDate, CancellationToken ct, int? branchId = null,
         NumberSeriesChoice? choice = null)
@@ -184,24 +181,22 @@ public sealed class NumberSeriesService(IDbSession session) : INumberSeriesServi
             throw new InvalidOperationException("Numărul se alocă doar în tranzacția documentului (4.2).");
         }
 
-        var row = await session.Connection.QuerySingleAsync<AllocatedNumber>(new CommandDefinition("core.usp_NumberSeries_Next", new
+        var row = await session.Connection.QuerySingleAsync<AllocatedNumber>(session.Proc("core.usp_NumberSeries_Next", new
             {
                 CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate.ToDateTime(TimeOnly.MinValue),
                 choice?.SeriesId, choice?.UserId, choice?.LocationId, PartnerScope = (byte?)choice?.PartnerScope,
-            },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, ct)).ConfigureAwait(false);
         return new DocumentNumber(row.Prefix, row.Year, row.Number, DocumentNumberFormat.Format(row.Prefix, row.Year, row.Number, row.Padding));
     }
 
     public async Task<NumberSeriesOptions> GetOptionsAsync(int companyId, string documentType, DateOnly documentDate, int? branchId,
         NumberSeriesChoice? choice, CancellationToken ct)
     {
-        var rows = (await session.Connection.QueryAsync<OptionRow>(new CommandDefinition("core.usp_NumberSeries_Options", new
+        var rows = (await session.Connection.QueryAsync<OptionRow>(session.Proc("core.usp_NumberSeries_Options", new
             {
                 CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate.ToDateTime(TimeOnly.MinValue),
                 choice?.UserId, choice?.LocationId, PartnerScope = (byte?)choice?.PartnerScope,
-            },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            }, ct)).ConfigureAwait(false)).ToList();
         var options = rows.Select(r => new NumberSeriesOption(r.SeriesId, r.Prefix, r.Year, DocumentNumberFormat.Format(r.Prefix, r.Year, r.NextNumber, r.Padding),
             r.IsFiscal, r.IsDefault, r.BranchId)).ToList();
         var proposed = rows.FirstOrDefault(r => r.MatchesRule) ?? rows.FirstOrDefault(r => r.IsDefault);
