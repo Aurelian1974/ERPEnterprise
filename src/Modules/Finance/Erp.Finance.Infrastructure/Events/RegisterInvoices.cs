@@ -1,5 +1,5 @@
-using System.Data;
 using Dapper;
+using Erp.Data;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Core.Contracts;
@@ -38,9 +38,9 @@ public sealed class RegisterInvoices(InvoiceOpenItems invoices, IDbSession sessi
     }
 
     private Task SetBlockAsync(int companyId, long invoiceId, bool blocked, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_OpenItem_SetPaymentBlockBySource", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_OpenItem_SetPaymentBlockBySource", new
         {
             CompanyId = companyId != 0 ? companyId : context.CompanyId, SourceDocumentType = FacturaFurnizorValidata.DocumentType, SourceDocumentId = invoiceId,
             Role = (byte)PartnerRole.Supplier, IsBlocked = blocked, UserId = context.UserId == 0 ? 1 : context.UserId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 }

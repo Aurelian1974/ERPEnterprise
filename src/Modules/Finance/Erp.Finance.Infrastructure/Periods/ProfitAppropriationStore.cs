@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Domain;
 
@@ -11,7 +11,7 @@ public sealed class ProfitAppropriationStore(IDbSession session) : IProfitApprop
 {
     public async Task<ProfitAppropriationData> DataAsync(int companyId, int year, DateOnly decisionDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_ProfitAppropriation_Data", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ProfitAppropriation_Data", new
         {
             CompanyId = companyId, Year = (short)year, DecisionDate = decisionDate.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false);
@@ -24,26 +24,23 @@ public sealed class ProfitAppropriationStore(IDbSession session) : IProfitApprop
 
     public Task<int> SaveAsync(int companyId, int fiscalYearId, DateOnly decisionDate, string decisionNumber, decimal amount, long entryId, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_ProfitAppropriation_Save", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_ProfitAppropriation_Save", new
         {
             CompanyId = companyId, FiscalYearId = fiscalYearId, DecisionDate = decisionDate.ToDateTime(TimeOnly.MinValue), DecisionNumber = decisionNumber,
             AmountRon = amount, EntryId = entryId, UserId = userId,
         }, ct));
 
     public Task SetAttachmentAsync(int companyId, int id, int attachmentId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_ProfitAppropriation_SetAttachment", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_ProfitAppropriation_SetAttachment", new
         {
             CompanyId = companyId, Id = id, AttachmentId = attachmentId, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<ProfitAppropriationDto>> ListAsync(int companyId, int year, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(Command("fin.usp_ProfitAppropriation_List", new { CompanyId = companyId, Year = (short)year }, ct))
+        (await session.Connection.QueryAsync<Row>(session.Proc("fin.usp_ProfitAppropriation_List", new { CompanyId = companyId, Year = (short)year }, ct))
             .ConfigureAwait(false))
         .Select(r => new ProfitAppropriationDto(r.Id, DateOnly.FromDateTime(r.DecisionDate), r.DecisionNumber, Money.Format(r.AmountRon), r.EntryId, r.EntryNumber,
             r.EntryStatus, r.AttachmentId, r.AttachmentName)).ToList();
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record Header(int? FiscalYearId, DateTime? YearEnd, byte? YearStatus, int? RetainedAccountId, decimal Available);
 

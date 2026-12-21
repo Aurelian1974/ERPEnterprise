@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Domain;
@@ -14,15 +14,13 @@ public sealed class PaymentBatchStore(IDbSession session) : IPaymentBatchStore
     public async Task<FinanceSaved> SaveAsync(int companyId, int? id, int treasuryAccountId, IReadOnlyList<int> orderIds, byte[]? rowVersion, int userId,
         CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(int));
-        table.Columns.Add("RowVersion", typeof(byte[]));
+        var table = Tvp.Create(("Id", typeof(int)), ("RowVersion", typeof(byte[])));
         foreach (var orderId in orderIds)
         {
-            table.Rows.Add(orderId, DBNull.Value);
+            table.AddRow(orderId, null);
         }
 
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PaymentBatch_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentBatch_Save", new
         {
             Id = id, CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Orders = table.AsTableValuedParameter("fin.IdVersionList"),
             RowVersion = rowVersion, UserId = userId,
@@ -32,7 +30,7 @@ public sealed class PaymentBatchStore(IDbSession session) : IPaymentBatchStore
 
     public async Task<PaymentBatchData?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PaymentBatch_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PaymentBatch_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         if (grid.IsConsumed)
         {
@@ -52,32 +50,29 @@ public sealed class PaymentBatchStore(IDbSession session) : IPaymentBatchStore
     }
 
     public async Task<IReadOnlyList<PaymentBatchItemDto>> ListAsync(int companyId, int? treasuryAccountId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(Command("fin.usp_PaymentBatch_List", new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId }, ct))
+        (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_PaymentBatch_List", new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId }, ct))
             .ConfigureAwait(false)).Select(b => new PaymentBatchItemDto(b.Id, b.TreasuryAccountId, b.AccountCode, b.Number,
             b.Format is { } f ? (PaymentFileFormat)f : null, b.OrderCount, Money.Format(b.TotalAmount), (PaymentBatchStatus)b.Status, b.ExportCount, b.ExportedAt,
             b.RowVersion)).ToList();
 
     public Task<byte[]> MarkExportedAsync(int companyId, int id, byte[] rowVersion, PaymentFileFormat format, PaymentFile file, string sha256,
         string? reExportReason, bool requireApproval, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<byte[]>(Command("fin.usp_PaymentBatch_MarkExported", new
+        session.Connection.ExecuteScalarAsync<byte[]>(session.Proc("fin.usp_PaymentBatch_MarkExported", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, Format = (byte)format, file.FileName, FileSha256 = sha256, FileContent = file.Content,
             ReExportReason = reExportReason, RequireApproval = requireApproval, UserId = userId,
         }, ct))!;
 
     public Task<byte[]> CancelAsync(int companyId, int id, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<byte[]>(Command("fin.usp_PaymentBatch_Cancel",
+        session.Connection.ExecuteScalarAsync<byte[]>(session.Proc("fin.usp_PaymentBatch_Cancel",
             new { CompanyId = companyId, Id = id, Reason = reason, RowVersion = rowVersion, UserId = userId }, ct))!;
 
     public async Task<(string FileName, string Sha256, byte[] Content)?> GetFileAsync(int companyId, int id, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<FileRow>(Command("fin.usp_PaymentBatch_File", new { CompanyId = companyId, Id = id }, ct))
+        var row = await session.Connection.QuerySingleOrDefaultAsync<FileRow>(session.Proc("fin.usp_PaymentBatch_File", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         return row is null ? null : (row.FileName, row.FileSha256.Trim(), row.FileContent);
     }
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(int Id, int TreasuryAccountId, string AccountCode, string CurrencyCode, string? AccountIban, string? BankBic,
         byte? PaymentFormat, string? PaymentMapping, short MaxRemittanceLength, string CompanyName, string CompanyFiscalCode, string? Number, byte? Format,

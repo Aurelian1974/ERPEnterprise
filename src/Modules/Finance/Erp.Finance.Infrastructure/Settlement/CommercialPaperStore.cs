@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Domain;
 
@@ -10,7 +10,7 @@ namespace Erp.Finance.Infrastructure.Settlement;
 public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperStore
 {
     public async Task<(int Id, long OpenItemId)> RegisterAsync(int companyId, CommercialPaperRecord paper, int userId, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<(int Id, long OpenItemId)>(Command("fin.usp_CommercialPaper_Register", new
+        await session.Connection.QuerySingleAsync<(int Id, long OpenItemId)>(session.Proc("fin.usp_CommercialPaper_Register", new
         {
             CompanyId = companyId, paper.PartnerId, Direction = (byte)paper.Direction, Kind = (byte)paper.Kind, paper.Series, paper.Number, paper.IssuerBank,
             paper.IssuerAccount, paper.Amount, paper.CurrencyCode, paper.ExchangeRate, IssueDate = Day(paper.IssueDate), MaturityDate = Day(paper.MaturityDate),
@@ -20,7 +20,7 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
     public async Task<(PaperStatus Previous, PaperDirection Direction, long OpenItemId, byte[] RowVersion)> ChangeStatusAsync(int companyId, PaperStatusChange change,
         int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<(byte PreviousStatus, byte Direction, long OpenItemId, byte[] RowVersion)>(Command(
+        var r = await session.Connection.QuerySingleAsync<(byte PreviousStatus, byte Direction, long OpenItemId, byte[] RowVersion)>(session.Proc(
             "fin.usp_CommercialPaper_ChangeStatus", new
             {
                 change.Id, CompanyId = companyId, Status = (byte)change.Status, EventDate = Day(change.EventDate), change.TreasuryAccountId, change.BankStatementLineId,
@@ -31,7 +31,7 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
 
     public async Task<CommercialPaperDetailDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_CommercialPaper_Get", new { Id = id, CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CommercialPaper_Get", new { Id = id, CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -54,7 +54,7 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
     public async Task<CommercialPaperListDto> ListAsync(int companyId, PaperDirection? direction, bool activeOnly, DateOnly? maturityTo, int? year,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_CommercialPaper_List", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CommercialPaper_List", new
         {
             CompanyId = companyId, Direction = (byte?)direction, ActiveOnly = activeOnly, MaturityTo = maturityTo is { } m ? Day(m) : (DateTime?)null, Year = year,
         }, ct)).ConfigureAwait(false);
@@ -69,9 +69,6 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
     }
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(int Id, int PartnerId, string PartnerName, byte Direction, byte Kind, string Series, string Number, string? IssuerBank,
         string? IssuerAccount, decimal Amount, string CurrencyCode, DateTime IssueDate, DateTime MaturityDate, int? TreasuryAccountId, string? TreasuryAccountCode,

@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Infrastructure.Events;
 
@@ -19,16 +19,15 @@ public sealed class PostingInTransitStore(IDbSession session) : IPostingInTransi
 
     public async Task<PostingInTransitDto> SummaryAsync(int companyId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int Count, DateTime? OldestAt)>(new CommandDefinition("fin.usp_PostingInTransit_Summary",
-            new { CompanyId = companyId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var row = await session.Connection.QuerySingleAsync<(int Count, DateTime? OldestAt)>(session.Proc("fin.usp_PostingInTransit_Summary",
+            new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         return new PostingInTransitDto(row.Count, row.OldestAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null);
     }
 
     public async Task<IReadOnlyList<PostingRequest?>> ClaimAsync(int companyId, int take, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<(Guid EventId, string EventType, string Payload)>(new CommandDefinition("fin.usp_PostingInTransit_Claim",
-            new { CompanyId = companyId, EventTypes = TypeList, Consumer = new DbString { Value = PostEvents.ConsumerName, Length = 200 }, Take = take },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<(Guid EventId, string EventType, string Payload)>(session.Proc("fin.usp_PostingInTransit_Claim",
+            new { CompanyId = companyId, EventTypes = TypeList, Consumer = new DbString { Value = PostEvents.ConsumerName, Length = 200 }, Take = take }, ct)).ConfigureAwait(false);
         return rows.Select(r =>
         {
             var type = Types[r.EventType];

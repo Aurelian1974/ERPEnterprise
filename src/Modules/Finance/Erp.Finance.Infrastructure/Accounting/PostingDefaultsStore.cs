@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Accounting;
 
 namespace Erp.Finance.Infrastructure.Accounting;
@@ -10,8 +10,7 @@ public sealed class PostingDefaultsStore(IDbSession session) : IPostingDefaultsS
 {
     public async Task<PostingDefaultsDto> GetAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_PostingDefaults_Get", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PostingDefaults_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var costCenterId = await grid.ReadSingleAsync<int?>().ConfigureAwait(false);
         var costCenters = (await grid.ReadAsync<PostingCostCenterOptionDto>().ConfigureAwait(false)).ToList();
         return new PostingDefaultsDto(costCenterId, costCenters);

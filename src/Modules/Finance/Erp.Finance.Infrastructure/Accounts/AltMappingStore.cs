@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Accounts;
 using Erp.Finance.Domain;
@@ -14,7 +14,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
 {
     public async Task<AltChartDto?> GetChartAsync(int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_AltChart_Get", new { Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AltChart_Get", new { Id = id }, ct)).ConfigureAwait(false);
         var c = (await grid.ReadAsync<ChartRow>().ConfigureAwait(false)).SingleOrDefault();
         if (c is null)
         {
@@ -29,7 +29,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
     public async Task<FinanceSaved> SaveChartAsync(int? id, string code, string name, byte purpose, string languageCode, bool requireCompleteMapping,
         bool isActive, IReadOnlyList<int> companies, byte[]? rowVersion, int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_AltChart_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_AltChart_Save", new
         {
             Id = id, Code = code, Name = name, Purpose = purpose, LanguageCode = languageCode, RequireCompleteMapping = requireCompleteMapping,
             IsActive = isActive, Companies = JsonSerializer.Serialize(companies), RowVersion = rowVersion, UserId = userId,
@@ -40,7 +40,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
     public async Task<FinanceSaved> SaveAccountAsync(int? id, int chartId, int? parentId, string code, string name, bool isActive, byte[]? rowVersion,
         int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_AltGlAccount_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_AltGlAccount_Save", new
         {
             Id = id, ChartId = chartId, ParentId = parentId, Code = code, Name = name, IsActive = isActive, RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -49,7 +49,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
 
     public async Task<IReadOnlyList<MappingRuleDto>> RulesAsync(int chartId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_AccountMappingRule_List", new { ChartId = chartId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AccountMappingRule_List", new { ChartId = chartId }, ct))
             .ConfigureAwait(false);
         var rules = (await grid.ReadAsync<RuleRow>().ConfigureAwait(false)).ToList();
         var sources = (await grid.ReadAsync<(int RuleId, int AccountId, string Code)>().ConfigureAwait(false)).ToLookup(s => s.RuleId);
@@ -64,7 +64,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
 
     public async Task<FinanceSaved> SaveRuleAsync(MappingRuleRecord rule, int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_AccountMappingRule_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_AccountMappingRule_Save", new
         {
             rule.Id, rule.ChartId, rule.Priority, rule.SourceKind, rule.SourceAccountId, rule.SourceFrom, rule.SourceTo,
             SourceAccounts = JsonSerializer.Serialize(rule.SourceAccounts), rule.CompanyId, rule.Side, rule.PartnerKind, rule.PartnerGroupId, rule.PartnerId,
@@ -76,7 +76,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
     }
 
     public Task ReorderAsync(int chartId, IReadOnlyList<(int Id, int Priority)> order, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_AccountMappingRule_Reorder", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_AccountMappingRule_Reorder", new
         {
             ChartId = chartId, UserId = userId, Order = JsonSerializer.Serialize(order.Select(o => new { id = o.Id, priority = o.Priority })),
         }, ct));
@@ -85,7 +85,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
         int? warehouseId, int? siteId, int? itemGroupId, string? currencyCode, DateOnly onDate, CancellationToken ct)
     {
         var rows = (await session.Connection.QueryAsync<(int RuleId, int Priority, string? Note, int TargetAccountId, string Code, string Name, decimal Percent)>(
-            Command("fin.usp_AltMapping_Simulate", new
+            session.Proc("fin.usp_AltMapping_Simulate", new
             {
                 ChartId = chartId, CompanyId = companyId, AccountCode = accountCode, Side = side, PartnerId = partnerId, CostCenterId = costCenterId,
                 ProjectId = projectId, WarehouseId = warehouseId, SiteId = siteId, ItemGroupId = itemGroupId, CurrencyCode = currencyCode,
@@ -97,12 +97,9 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
     }
 
     public async Task<IReadOnlyList<AltAccountRefDto>> AccountsWithoutSourceAsync(int chartId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AltAccountRefDto>(Command("fin.usp_AltMapping_Check", new { ChartId = chartId }, ct)).ConfigureAwait(false)).ToList();
+        (await session.Connection.QueryAsync<AltAccountRefDto>(session.Proc("fin.usp_AltMapping_Check", new { ChartId = chartId }, ct)).ConfigureAwait(false)).ToList();
 
     private static string Percent(decimal value) => value.ToString("0.######", CultureInfo.InvariantCulture);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ChartRow(int Id, string Code, string Name, byte Kind, byte? Purpose, string LanguageCode, bool RequireCompleteMapping, bool IsActive,
         byte[] RowVersion, int AccountCount, int RuleCount);

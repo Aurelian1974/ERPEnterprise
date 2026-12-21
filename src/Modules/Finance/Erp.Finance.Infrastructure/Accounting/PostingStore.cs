@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Domain.Accounting;
@@ -15,7 +15,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
 
     public async Task<PostingModelDef?> LoadModelAsync(string eventType, DateOnly onDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PostingModel_Load", new { EventType = eventType, OnDate = Day(onDate) }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PostingModel_Load", new { EventType = eventType, OnDate = Day(onDate) }, ct))
             .ConfigureAwait(false);
         var model = (await grid.ReadAsync<ModelRow>().ConfigureAwait(false)).SingleOrDefault();
         var variants = (await grid.ReadAsync<VariantRow>().ConfigureAwait(false)).ToList();
@@ -34,7 +34,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     public async Task<ResolutionData> LoadContextAsync(int companyId, DateOnly onDate, IReadOnlyCollection<int> partnerIds, IReadOnlyCollection<int> itemIds,
         IReadOnlyCollection<int> variantIds, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_AccountResolution_LoadContext", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AccountResolution_LoadContext", new
         {
             CompanyId = companyId, OnDate = Day(onDate), Partners = JsonSerializer.Serialize(partnerIds), Items = JsonSerializer.Serialize(itemIds),
             Variants = JsonSerializer.Serialize(variantIds),
@@ -68,7 +68,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     public async Task<PostingInsertResult> InsertAsync(PostingRequest request, int journalId, int? variantId, IReadOnlyList<PostingLine> lines, CancellationToken ct)
     {
         var p = request.Payload;
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_JournalEntry_Insert", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Insert", new
         {
             request.CompanyId, JournalId = journalId, AccountingDate = Day(p.AccountingDate), DocumentDate = Day(p.DocumentDate), p.SourceModule,
             SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
@@ -82,7 +82,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     public async Task<PostingInsertResult> ReverseFromEventAsync(PostingRequest request, long originalDocumentId, bool black, CancellationToken ct)
     {
         var p = request.Payload;
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_JournalEntry_ReverseFromEvent", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_ReverseFromEvent", new
         {
             request.CompanyId, OriginalDocumentType = p.DocumentType, OriginalDocumentId = originalDocumentId, SourceEventId = request.EventId,
             AccountingDate = Day(p.AccountingDate), SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
@@ -92,7 +92,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     }
 
     public Task<byte?> PendingReasonAsync(int companyId, string documentType, long documentId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<byte?>(Command("fin.usp_PostingQueue_PendingFor", new
+        session.Connection.QuerySingleOrDefaultAsync<byte?>(session.Proc("fin.usp_PostingQueue_PendingFor", new
         {
             CompanyId = companyId, SourceDocumentType = documentType, SourceDocumentId = documentId,
         }, ct));
@@ -100,7 +100,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     public async Task<IReadOnlyList<QueuedEvent>> DueAsync(QueueFilter filter, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var rows = await session.Connection.QueryAsync<(long Id, Guid EventId, string EventType, int CompanyId, string Payload)>(Command(
+        var rows = await session.Connection.QueryAsync<(long Id, Guid EventId, string EventType, int CompanyId, string Payload)>(session.Proc(
             "fin.usp_PostingQueue_Due", new
             {
                 filter.CompanyId, filter.Id, Reason = (byte?)filter.Reason, From = filter.From is { } f ? Day(f) : (DateTime?)null,
@@ -110,21 +110,21 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     }
 
     public async Task<IReadOnlyList<PostingQueueItemDto>> ListQueueAsync(int companyId, byte? status, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<QueueRow>(Command("fin.usp_PostingQueue_List", new { CompanyId = companyId, Status = status }, ct))
+        (await session.Connection.QueryAsync<QueueRow>(session.Proc("fin.usp_PostingQueue_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false))
         .Select(q => new PostingQueueItemDto(q.Id, q.EventId, q.EventType, q.SourceDocumentType, q.SourceDocumentId, q.SourceDocumentNumber,
             DateOnly.FromDateTime(q.AccountingDate), (PostingFailureReason)q.Reason, q.Details, q.Status, q.Attempts, q.LastAttemptAt, q.ResolvedEntryId,
             q.IgnoreReason, q.RowVersion, q.MissingRole)).ToList();
 
     public Task IgnoreAsync(int companyId, long id, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PostingQueue_Ignore", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PostingQueue_Ignore", new
         {
             CompanyId = companyId, Id = id, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<RepostCandidate>> RepostCandidatesAsync(int companyId, DateOnly from, DateOnly to, string? eventType, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_JournalEntry_RepostCandidates", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_RepostCandidates", new
         {
             CompanyId = companyId, From = Day(from), To = Day(to), EventType = eventType,
         }, ct)).ConfigureAwait(false);
@@ -137,13 +137,13 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
 
     public async Task<(int OldVersion, decimal OldTotal, decimal NewTotal)> RepostAsync(int companyId, long entryId, byte[] rowVersion, int? variantId,
         IReadOnlyList<PostingLine> lines, string reason, int userId, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<(int, decimal, decimal)>(Command("fin.usp_JournalEntry_Repost", new
+        await session.Connection.QuerySingleAsync<(int, decimal, decimal)>(session.Proc("fin.usp_JournalEntry_Repost", new
         {
             CompanyId = companyId, Id = entryId, RowVersion = rowVersion, VariantId = variantId, Lines = LinesJson(lines), Reason = reason, UserId = userId,
         }, ct)).ConfigureAwait(false);
 
     public async Task<bool> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, string? missingRole, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<bool>(Command("fin.usp_PostingQueue_Upsert", new
+        await session.Connection.QuerySingleAsync<bool>(session.Proc("fin.usp_PostingQueue_Upsert", new
         {
             request.EventId, request.EventType, request.CompanyId, SourceDocumentType = request.Payload.DocumentType,
             SourceDocumentId = request.Payload.DocumentId == 0 ? (long?)null : request.Payload.DocumentId, SourceDocumentNumber = request.Payload.DocumentNumber,
@@ -152,7 +152,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         }, ct)).ConfigureAwait(false);
 
     public Task WriteInvoiceItemsAsync(int companyId, AccountingPayload payload, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_InvoiceItemLine_Write", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_InvoiceItemLine_Write", new
         {
             CompanyId = companyId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
             DocumentDate = payload.DocumentDate.ToDateTime(TimeOnly.MinValue),
@@ -166,7 +166,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
 
     public Task WriteVatAsync(int companyId, long entryId, AccountingPayload payload, byte direction, bool vatOnCollection,
         IReadOnlyList<Domain.Declarations.VatRow> rows, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_VatEntry_Write", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_VatEntry_Write", new
         {
             CompanyId = companyId, EntryId = entryId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
             DocumentNumber = payload.DocumentNumber, DocumentDate = Day(payload.DocumentDate), Direction = direction, payload.PartnerId,
@@ -181,14 +181,14 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
 
     public Task WriteExigibleVatAsync(int companyId, long entryId, string documentType, long documentId, DateOnly date, decimal baseRon, decimal vatRon,
         CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_VatEntry_WriteExigible", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_VatEntry_WriteExigible", new
         {
             CompanyId = companyId, EntryId = entryId, SourceDocumentType = documentType, SourceDocumentId = documentId, ExigibilityDate = Day(date),
             BaseRon = baseRon, VatRon = vatRon,
         }, ct));
 
     public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 
     private static string LinesJson(IReadOnlyList<PostingLine> lines) => JsonSerializer.Serialize(lines.Select(l => new
     {
@@ -216,9 +216,6 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         string.IsNullOrWhiteSpace(csv) ? [] : csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record QueueRow(long Id, Guid EventId, string EventType, string? SourceDocumentType, long? SourceDocumentId, string? SourceDocumentNumber,
         DateTime AccountingDate, byte Reason, string? Details, byte Status, int Attempts, DateTime LastAttemptAt, long? ResolvedEntryId, string? IgnoreReason,

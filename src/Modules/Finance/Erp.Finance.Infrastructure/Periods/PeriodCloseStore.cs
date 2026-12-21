@@ -1,6 +1,6 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
+using Erp.Data;
 using MediatR;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,16 +19,16 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
 
     public async Task<(DateOnly Start, DateOnly End, PeriodState Status)?> PeriodAsync(int companyId, int periodId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<(int Id, DateTime Start, DateTime End, byte Status)?>(Command("fin.usp_AccountingPeriod_Get",
+        var row = await session.Connection.QuerySingleOrDefaultAsync<(int Id, DateTime Start, DateTime End, byte Status)?>(session.Proc("fin.usp_AccountingPeriod_Get",
             new { CompanyId = companyId, Id = periodId }, ct)).ConfigureAwait(false);
         return row is { } r ? (DateOnly.FromDateTime(r.Start), DateOnly.FromDateTime(r.End), (PeriodState)r.Status) : null;
     }
 
     public async Task<IReadOnlySet<string>> ActiveStepsAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<string>(Command("fin.usp_PeriodCloseStep_Active", null, ct)).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
+        (await session.Connection.QueryAsync<string>(session.Proc("fin.usp_PeriodCloseStep_Active", null, ct)).ConfigureAwait(false)).ToHashSet(StringComparer.Ordinal);
 
     public async Task<long> SaveRunAsync(int companyId, int periodId, bool canClose, IReadOnlyList<CloseStepRecord> steps, int userId, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<long>(Command("fin.usp_PeriodCloseRun_Save", new
+        await session.Connection.QuerySingleAsync<long>(session.Proc("fin.usp_PeriodCloseRun_Save", new
         {
             CompanyId = companyId, PeriodId = periodId, CanClose = canClose, UserId = userId,
             Steps = JsonSerializer.Serialize(steps.Select(s => new
@@ -40,7 +40,7 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
 
     public async Task<CloseRunDto?> LatestAsync(int companyId, int periodId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PeriodCloseRun_Latest", new { CompanyId = companyId, PeriodId = periodId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PeriodCloseRun_Latest", new { CompanyId = companyId, PeriodId = periodId }, ct))
             .ConfigureAwait(false);
         var run = (await grid.ReadAsync<(long Id, int PeriodId, bool CanClose, DateTime StartedAt, string? StartedByName)>().ConfigureAwait(false)).ToList();
         var steps = (await grid.ReadAsync<StepRow>().ConfigureAwait(false)).Select(s => new CloseStepDto(s.StepCode, s.Name, (CloseCheckSeverity)s.Severity,
@@ -50,14 +50,14 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
     }
 
     public Task OverrideAsync(int companyId, long runId, string stepCode, string reason, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PeriodCloseRunStep_Override", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PeriodCloseRunStep_Override", new
         {
             CompanyId = companyId, RunId = runId, StepCode = stepCode, Reason = reason, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<ReconciliationRowDto>> ReconciliationAsync(int companyId, DateOnly asOf, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Reconciliation_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Reconciliation_Get", new
         {
             CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue), Explain = true,
         }, ct)).ConfigureAwait(false);
@@ -72,7 +72,7 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
         // Evidentele operative ale celorlalte module (Stocuri: zona 4, pe gestiune), fata de soldul contabil al rolurilor lor.
         foreach (var provider in subledgers)
         {
-            var ledger = (await session.Connection.QueryAsync<(int KeyId, decimal Amount)>(Command("fin.usp_Reconciliation_Ledger", new
+            var ledger = (await session.Connection.QueryAsync<(int KeyId, decimal Amount)>(session.Proc("fin.usp_Reconciliation_Ledger", new
             {
                 CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue), Roles = string.Join(',', provider.LedgerRoles),
             }, ct)).ConfigureAwait(false)).ToDictionary(l => l.KeyId, l => l.Amount);
@@ -95,7 +95,7 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
 
     public async Task<ClosingWrite> GenerateClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<(long? EntryId, bool IsNew, int OldVersion, decimal OldTotal)>(Command("fin.usp_ClosingEntry_Generate", new
+        var r = await session.Connection.QuerySingleAsync<(long? EntryId, bool IsNew, int OldVersion, decimal OldTotal)>(session.Proc("fin.usp_ClosingEntry_Generate", new
         {
             CompanyId = companyId, PeriodId = periodId, Kind = (byte)kind, AnnualOnly = annualOnly, Preview = false, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -103,7 +103,7 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
     }
 
     public async Task<IReadOnlyList<ClosingLineDto>> PreviewClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string Code, string Name, byte Side, decimal Amount)>(Command("fin.usp_ClosingEntry_Generate", new
+        (await session.Connection.QueryAsync<(string Code, string Name, byte Side, decimal Amount)>(session.Proc("fin.usp_ClosingEntry_Generate", new
         {
             CompanyId = companyId, PeriodId = periodId, Kind = (byte)kind, AnnualOnly = annualOnly, Preview = true, UserId = 1,
         }, ct)).ConfigureAwait(false)).Select(l => new ClosingLineDto(l.Code, l.Name, l.Side, Domain.Money.Format(l.Amount))).ToList();
@@ -111,18 +111,15 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
     public async Task<Application.Accounting.JournalEntryHeader> HeaderAsync(long entryId, CancellationToken ct)
     {
         var h = await session.Connection.QuerySingleAsync<(long Id, int CompanyId, string JournalCode, int Number, DateTime AccountingDate, byte SourceKind,
-            string? SourceDocumentType, long? SourceDocumentId, decimal TotalDebit, byte[] RowVersion)>(Command("fin.usp_JournalEntry_Header", new { Id = entryId }, ct))
+            string? SourceDocumentType, long? SourceDocumentId, decimal TotalDebit, byte[] RowVersion)>(session.Proc("fin.usp_JournalEntry_Header", new { Id = entryId }, ct))
             .ConfigureAwait(false);
         return new Application.Accounting.JournalEntryHeader(h.Id, h.CompanyId, h.JournalCode, h.Number, DateOnly.FromDateTime(h.AccountingDate),
             (Contracts.Accounting.EntrySourceKind)h.SourceKind, h.SourceDocumentType, h.SourceDocumentId, h.TotalDebit, h.RowVersion);
     }
 
     public async Task<bool> AnnualOnlyAsync(int companyId, CancellationToken ct) =>
-        string.Equals(await session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get",
+        string.Equals(await session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get",
             new { CompanyId = companyId, Code = ClosingEntries.AnnualOnlySetting }, ct)).ConfigureAwait(false), "true", StringComparison.OrdinalIgnoreCase);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record StepRow(string StepCode, string Name, byte Severity, bool AllowOverride, byte Outcome, string Summary, string? Issues,
         string? OverrideReason, string? OverriddenByName, DateTime? OverriddenAt);
@@ -143,10 +140,10 @@ public sealed class SqlPeriodCloseCheck(IDbSession session, string code, CloseCh
 
     public async Task<CloseCheckResult> RunAsync(int companyId, DateOnly periodStart, DateOnly periodEnd, CancellationToken ct)
     {
-        var issues = (await session.Connection.QueryAsync<CloseCheckIssue>(new CommandDefinition("fin.usp_PeriodClose_Check", new
+        var issues = (await session.Connection.QueryAsync<CloseCheckIssue>(session.Proc("fin.usp_PeriodClose_Check", new
         {
             CompanyId = companyId, Code = code, Start = periodStart.ToDateTime(TimeOnly.MinValue), End = periodEnd.ToDateTime(TimeOnly.MinValue),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
         return issues.Count == 0
             ? new CloseCheckResult(CloseCheckOutcome.Ok, okSummary, [])
             : new CloseCheckResult(CloseCheckOutcome.Failed, string.Format(System.Globalization.CultureInfo.InvariantCulture, failSummary, issues.Count), issues);
@@ -208,32 +205,29 @@ public sealed class ReconciliationCheck(IPeriodCloseStore store, IEnumerable<ISu
 public sealed class CloseChecklistStore(IDbSession session) : ICloseChecklistStore
 {
     public async Task<IReadOnlyList<CloseStepDefinitionRecord>> ListAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<CloseStepDefinitionRecord>(Command("fin.usp_PeriodCloseStep_List", null, ct)).ConfigureAwait(false)).ToList();
+        (await session.Connection.QueryAsync<CloseStepDefinitionRecord>(session.Proc("fin.usp_PeriodCloseStep_List", null, ct)).ConfigureAwait(false)).ToList();
 
     public Task SaveAsync(string code, string name, string? description, int sortOrder, bool isActive, byte[]? rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PeriodCloseStep_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PeriodCloseStep_Save", new
         {
             Code = code, Name = name, Description = description, SortOrder = sortOrder, IsActive = isActive, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<ManualStepRecord>> ManualAsync(int companyId, int periodId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ManualStepRecord>(Command("fin.usp_PeriodCloseStep_Manual", new { CompanyId = companyId, PeriodId = periodId }, ct))
+        (await session.Connection.QueryAsync<ManualStepRecord>(session.Proc("fin.usp_PeriodCloseStep_Manual", new { CompanyId = companyId, PeriodId = periodId }, ct))
             .ConfigureAwait(false)).ToList();
 
     public Task ConfirmAsync(int companyId, int periodId, string stepCode, bool confirm, string? note, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PeriodCloseStep_Confirm", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PeriodCloseStep_Confirm", new
         {
             CompanyId = companyId, PeriodId = periodId, StepCode = stepCode, Confirm = confirm, Note = note, UserId = userId,
         }, ct));
 
     public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 
     public Task SaveSettingAsync(int companyId, string code, string value, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
 }
 
 /// <summary>
@@ -256,13 +250,13 @@ public sealed class AutoSoftCloseJob(IServiceScopeFactory scopes, FinanceConnect
         List<(int CompanyId, string Value, int PeriodId, DateTime EndDate, byte[] RowVersion)> candidates;
         await using (var sql = new SqlConnection(connection.ConnectionString))
         {
-            candidates = (await sql.QueryAsync<(int, string, int, DateTime, byte[])>(new CommandDefinition("""
+            candidates = (await sql.QueryAsync<(int, string, int, DateTime, byte[])>(DbCommands.Sql("""
                 SELECT s.CompanyId, s.Value, p.Id, p.EndDate, p.RowVersion
                 FROM fin.CompanySetting AS s
                 JOIN fin.AccountingPeriod AS p ON p.CompanyId = s.CompanyId AND p.Status = 1 AND p.EndDate < @Today
                 WHERE s.Code = @Code
                 ORDER BY s.CompanyId, p.StartDate
-                """, new { Code = AutoSoftClose.Setting, Today = today.ToDateTime(TimeOnly.MinValue) }, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+                """, new { Code = AutoSoftClose.Setting, Today = today.ToDateTime(TimeOnly.MinValue) }, null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var closed = 0;

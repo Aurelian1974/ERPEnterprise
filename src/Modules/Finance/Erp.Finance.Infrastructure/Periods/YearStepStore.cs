@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Periods;
 
 namespace Erp.Finance.Infrastructure.Periods;
@@ -9,6 +9,6 @@ namespace Erp.Finance.Infrastructure.Periods;
 public sealed class YearStepStore(IDbSession session) : IYearStepStore
 {
     public Task<YearCloseStepsDto?> StepDatesAsync(int companyId, int year, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<YearCloseStepsDto?>(new CommandDefinition("fin.usp_FiscalYear_StepDates",
-            new { CompanyId = companyId, Year = (short)year }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleOrDefaultAsync<YearCloseStepsDto?>(session.Proc("fin.usp_FiscalYear_StepDates",
+            new { CompanyId = companyId, Year = (short)year }, ct));
 }

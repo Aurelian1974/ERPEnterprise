@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Domain.Bank;
 using Erp.Finance.Infrastructure.Treasury;
@@ -38,8 +38,7 @@ public sealed class BankFolderImport(IServiceScopeFactory scopes, FinanceConnect
         List<Account> accounts;
         await using (var sql = new SqlConnection(connection.ConnectionString))
         {
-            accounts = (await sql.QueryAsync<Account>(new CommandDefinition("fin.usp_BankFolderImport_Accounts", commandType: CommandType.StoredProcedure,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            accounts = (await sql.QueryAsync<Account>(DbCommands.Proc("fin.usp_BankFolderImport_Accounts", null, null, ct)).ConfigureAwait(false)).ToList();
         }
 
         int imported = 0, failed = 0, postponed = 0;

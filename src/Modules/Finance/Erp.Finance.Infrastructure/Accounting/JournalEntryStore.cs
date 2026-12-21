@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Domain;
@@ -12,12 +12,12 @@ namespace Erp.Finance.Infrastructure.Accounting;
 public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
 {
     public async Task<IReadOnlyList<JournalDto>> JournalsAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<JournalDto>(Command("fin.usp_Journal_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false)).ToList();
+        (await session.Connection.QueryAsync<JournalDto>(session.Proc("fin.usp_Journal_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<EntrySaved> SaveDraftAsync(long? id, int companyId, int journalId, DateOnly entryDate, DateOnly accountingDate, EntrySourceKind kind,
         string? description, string? documentRef, IReadOnlyList<JournalLineRecord> lines, byte[]? rowVersion, int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(long Id, byte[] RowVersion)>(Command("fin.usp_JournalEntry_SaveDraft", new
+        var row = await session.Connection.QuerySingleAsync<(long Id, byte[] RowVersion)>(session.Proc("fin.usp_JournalEntry_SaveDraft", new
         {
             Id = id, CompanyId = companyId, JournalId = journalId, EntryDate = Day(entryDate), AccountingDate = Day(accountingDate), SourceKind = (byte)kind,
             Description = description, DocumentRef = documentRef, RowVersion = rowVersion, UserId = userId,
@@ -32,25 +32,25 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
     }
 
     public async Task<JournalEntryHeader> ValidateAsync(int companyId, long id, byte[] rowVersion, bool fourEyes, int userId, CancellationToken ct) =>
-        Header(await session.Connection.QuerySingleAsync<HeaderRow>(Command("fin.usp_JournalEntry_Validate", new
+        Header(await session.Connection.QuerySingleAsync<HeaderRow>(session.Proc("fin.usp_JournalEntry_Validate", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, FourEyes = fourEyes, UserId = userId,
         }, ct)).ConfigureAwait(false));
 
     public async Task<JournalEntryHeader> ReverseAsync(int companyId, long id, DateOnly accountingDate, string description, bool black, bool allowAutomatic,
         int userId, CancellationToken ct) =>
-        Header(await session.Connection.QuerySingleAsync<HeaderRow>(Command("fin.usp_JournalEntry_Reverse", new
+        Header(await session.Connection.QuerySingleAsync<HeaderRow>(session.Proc("fin.usp_JournalEntry_Reverse", new
         {
             CompanyId = companyId, Id = id, AccountingDate = Day(accountingDate), Description = description, Black = black, AllowAutomatic = allowAutomatic,
             UserId = userId,
         }, ct)).ConfigureAwait(false));
 
     public Task DeleteDraftAsync(int companyId, long id, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_JournalEntry_DeleteDraft", new { CompanyId = companyId, Id = id }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_JournalEntry_DeleteDraft", new { CompanyId = companyId, Id = id }, ct));
 
     public async Task<JournalEntryDto?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_JournalEntry_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var e = (await grid.ReadAsync<EntryRow>().ConfigureAwait(false)).SingleOrDefault();
         if (e is null)
@@ -70,7 +70,7 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
 
     public async Task<JournalEntryPageDto> SearchAsync(int companyId, JournalSearch search, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_JournalEntry_Search", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Search", new
         {
             CompanyId = companyId, From = Day(search.From), To = Day(search.To), search.JournalId, SourceKind = (byte?)search.SourceKind, search.Status,
             search.AccountCode, search.Search, search.Skip, search.Take,
@@ -83,10 +83,10 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
     }
 
     public Task<bool> TouchesControlledAccountsAsync(int companyId, long id, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Command("fin.usp_JournalEntry_ControlledAccounts", new { CompanyId = companyId, Id = id }, ct));
+        session.Connection.QuerySingleAsync<bool>(session.Proc("fin.usp_JournalEntry_ControlledAccounts", new { CompanyId = companyId, Id = id }, ct));
 
     public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 
     private static JournalEntryHeader Header(HeaderRow h) =>
         new(h.Id, h.CompanyId, h.JournalCode, h.Number, D(h.AccountingDate), (EntrySourceKind)h.SourceKind, h.SourceDocumentType, h.SourceDocumentId, h.TotalDebit,
@@ -95,9 +95,6 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly D(DateTime value) => DateOnly.FromDateTime(value);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(long Id, int CompanyId, string JournalCode, int Number, DateTime AccountingDate, byte SourceKind, string? SourceDocumentType,
         long? SourceDocumentId, decimal TotalDebit, byte[] RowVersion);

@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Planning;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Domain;
@@ -22,7 +22,7 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
 
     public async Task<CashFlowInputs> InputsAsync(int companyId, DateOnly start, DateOnly to, int? treasuryAccountId, string? currencyCode, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_CashFlow_ForecastInputs", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashFlow_ForecastInputs", new
         {
             CompanyId = companyId, Start = Day(start), To = Day(to), TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
         }, ct)).ConfigureAwait(false);
@@ -46,7 +46,7 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
     }
 
     public async Task<IReadOnlyList<CashFlowCategoryDto>> CategoriesAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<CashFlowCategoryDto>(Command("fin.usp_CashFlowCategory_List", null, ct)).ConfigureAwait(false)).ToList();
+        (await session.Connection.QueryAsync<CashFlowCategoryDto>(session.Proc("fin.usp_CashFlowCategory_List", null, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<ForecastSettings> SettingsAsync(int companyId, CancellationToken ct)
     {
@@ -57,25 +57,25 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
     }
 
     public async Task<bool> AutoSnapshotAsync(int companyId, CancellationToken ct) =>
-        !string.Equals(await session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = "Fin.Forecast.AutoSnapshot" }, ct))
+        !string.Equals(await session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = "Fin.Forecast.AutoSnapshot" }, ct))
             .ConfigureAwait(false), "false", StringComparison.OrdinalIgnoreCase);
 
     public Task SaveSettingAsync(int companyId, string code, string value, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
 
     public Task<int> RecalculateBehaviorAsync(int companyId, DateOnly asOf, int historyMonths, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_PartnerPaymentBehavior_Recalculate", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_PartnerPaymentBehavior_Recalculate", new
         {
             CompanyId = companyId, AsOf = Day(asOf), HistoryMonths = historyMonths, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<DelayBucketDto>> BucketsAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int Id, string Code, string Name, int? DaysFrom, int? DaysTo, byte SortOrder, bool IsUncollectible)>(
-            Command("fin.usp_PaymentDelayBucket_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+            session.Proc("fin.usp_PaymentDelayBucket_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(b => new DelayBucketDto(b.Code, b.Name, b.DaysFrom, b.DaysTo, b.IsUncollectible)).ToList();
 
     public Task SaveBucketsAsync(int companyId, IReadOnlyList<DelayBucketDefinition> buckets, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PaymentDelayBucket_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PaymentDelayBucket_Save", new
         {
             CompanyId = companyId, UserId = userId,
             Buckets = JsonSerializer.Serialize(buckets.Select(b => new
@@ -85,14 +85,14 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
         }, ct));
 
     public async Task<IReadOnlyList<CashFlowPlanItemDto>> PlanItemsAsync(int companyId, bool includeInactive, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PlanItemRow>(Command("fin.usp_CashFlowPlanItem_List", new { CompanyId = companyId, IncludeInactive = includeInactive }, ct))
+        (await session.Connection.QueryAsync<PlanItemRow>(session.Proc("fin.usp_CashFlowPlanItem_List", new { CompanyId = companyId, IncludeInactive = includeInactive }, ct))
             .ConfigureAwait(false))
         .Select(p => new CashFlowPlanItemDto(p.Id, p.CategoryId, p.CategoryCode, p.CategoryName, p.Direction, p.Description, p.CurrencyCode.Trim(),
             Money.Format(p.Amount), p.TreasuryAccountId, p.TreasuryAccountCode, DateOnly.FromDateTime(p.FirstDate), (Recurrence)p.Recurrence, p.RecurrenceDay,
             p.EndDate is { } e ? DateOnly.FromDateTime(e) : null, p.IsActive, p.Probability, p.RowVersion)).ToList();
 
     public Task<int> SavePlanItemAsync(int companyId, CashFlowPlanItemRecord item, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_CashFlowPlanItem_Save", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowPlanItem_Save", new
         {
             CompanyId = companyId, item.Id, item.CategoryId, item.Description, item.CurrencyCode, item.Amount, item.TreasuryAccountId,
             FirstDate = Day(item.FirstDate), Recurrence = (byte)item.Recurrence, item.RecurrenceDay, EndDate = item.EndDate is { } e ? Day(e) : (DateTime?)null,
@@ -100,16 +100,13 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
         }, ct));
 
     public Task DeletePlanItemAsync(int companyId, int id, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_CashFlowPlanItem_Delete", new { CompanyId = companyId, Id = id }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_CashFlowPlanItem_Delete", new { CompanyId = companyId, Id = id }, ct));
 
     private async Task<int?> IntAsync(int companyId, string code, CancellationToken ct) =>
-        int.TryParse(await session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct))
+        int.TryParse(await session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct))
             .ConfigureAwait(false), NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record PlanRow(int Id, int CategoryId, byte Direction, string Description, string CurrencyCode, decimal Amount, int? TreasuryAccountId,
         DateTime FirstDate, byte Recurrence, byte? RecurrenceDay, DateTime? EndDate, byte Probability);
@@ -135,13 +132,11 @@ public sealed class PaymentBehaviorRecalculation(FinanceConnection connection, T
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
         var today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue);
-        var companies = (await sql.QueryAsync<(int CompanyId, int HistoryMonths)>(new CommandDefinition("fin.usp_PartnerPaymentBehavior_Companies",
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var companies = (await sql.QueryAsync<(int CompanyId, int HistoryMonths)>(DbCommands.Proc("fin.usp_PartnerPaymentBehavior_Companies", null, null, ct)).ConfigureAwait(false)).ToList();
         foreach (var (companyId, months) in companies)
         {
-            var partners = await sql.QuerySingleAsync<int>(new CommandDefinition("fin.usp_PartnerPaymentBehavior_Recalculate",
-                new { CompanyId = companyId, AsOf = today, HistoryMonths = months is >= 1 and <= 60 ? months : 12, UserId = 1 },
-                commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            var partners = await sql.QuerySingleAsync<int>(DbCommands.Proc("fin.usp_PartnerPaymentBehavior_Recalculate",
+                new { CompanyId = companyId, AsOf = today, HistoryMonths = months is >= 1 and <= 60 ? months : 12, UserId = 1 }, null, ct)).ConfigureAwait(false);
             log.LogInformation("Istoric de plată recalculat pentru firma {CompanyId}: {Partners} clienți.", companyId, partners);
         }
 

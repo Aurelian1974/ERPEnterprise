@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Periods;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Periods;
@@ -14,14 +14,14 @@ namespace Erp.Finance.Infrastructure.Periods;
 public sealed class AccountingPeriodStore(IDbSession session) : IAccountingPeriodStore
 {
     public Task<int> CreateYearAsync(int companyId, int year, DateOnly start, DateOnly end, byte vatPeriodicity, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_FiscalYear_Create", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_FiscalYear_Create", new
         {
             CompanyId = companyId, Year = (short)year, StartDate = Day(start), EndDate = Day(end), VatPeriodicity = vatPeriodicity, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<FiscalYearDto>> ListAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_AccountingPeriod_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AccountingPeriod_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var years = (await grid.ReadAsync<YearRow>().ConfigureAwait(false)).ToList();
         var periods = (await grid.ReadAsync<PeriodRow>().ConfigureAwait(false)).ToLookup(p => p.FiscalYearId);
         return years.Select(y => new FiscalYearDto(y.Id, y.Year, D(y.StartDate), D(y.EndDate), y.Status, y.VatPeriodicity, y.ClosedAt, y.LockedAt, y.LockReason,
@@ -32,7 +32,7 @@ public sealed class AccountingPeriodStore(IDbSession session) : IAccountingPerio
     public async Task<PeriodChange> SetStatusAsync(int companyId, int id, PeriodState status, string? reason, byte[] rowVersion, int userId, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<(int Id, short Year, byte PeriodNo, DateTime StartDate, DateTime EndDate, byte FromStatus, byte Status,
-            byte[] RowVersion)>(Command("fin.usp_AccountingPeriod_SetStatus", new
+            byte[] RowVersion)>(session.Proc("fin.usp_AccountingPeriod_SetStatus", new
             {
                 CompanyId = companyId, Id = id, Status = (byte)status, Reason = reason, RowVersion = rowVersion, UserId = userId,
             }, ct)).ConfigureAwait(false);
@@ -40,22 +40,19 @@ public sealed class AccountingPeriodStore(IDbSession session) : IAccountingPerio
     }
 
     public async Task<PeriodState?> StateAsync(int companyId, DateOnly day, CancellationToken ct) =>
-        (PeriodState?)await session.Connection.QuerySingleOrDefaultAsync<byte?>(Command("fin.usp_AccountingPeriod_State", new
+        (PeriodState?)await session.Connection.QuerySingleOrDefaultAsync<byte?>(session.Proc("fin.usp_AccountingPeriod_State", new
         {
             CompanyId = companyId, Day = Day(day),
         }, ct)).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<PeriodHistoryDto>> HistoryAsync(int companyId, int id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(byte FromStatus, byte ToStatus, string? Reason, DateTime ChangedAt, string? ChangedByName)>(Command(
+        (await session.Connection.QueryAsync<(byte FromStatus, byte ToStatus, string? Reason, DateTime ChangedAt, string? ChangedByName)>(session.Proc(
             "fin.usp_AccountingPeriod_History", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false))
         .Select(h => new PeriodHistoryDto((PeriodState)h.FromStatus, (PeriodState)h.ToStatus, h.Reason, h.ChangedAt, h.ChangedByName)).ToList();
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly D(DateTime value) => DateOnly.FromDateTime(value);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record YearRow(int Id, short Year, DateTime StartDate, DateTime EndDate, byte Status, byte VatPeriodicity, DateTime? ClosedAt, DateTime? LockedAt,
         string? LockReason, byte[] RowVersion);
@@ -75,15 +72,14 @@ public sealed class FiscalYearCreation(FinanceConnection connection, TimeProvide
     {
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
-        var due = (await sql.QueryAsync<(int CompanyId, short Year, DateTime StartDate, DateTime EndDate, byte VatPeriodicity)>(new CommandDefinition(
-            "fin.usp_FiscalYear_DueForCreation", new { Today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue) }, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var due = (await sql.QueryAsync<(int CompanyId, short Year, DateTime StartDate, DateTime EndDate, byte VatPeriodicity)>(DbCommands.Proc(
+            "fin.usp_FiscalYear_DueForCreation", new { Today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue) }, null, ct)).ConfigureAwait(false)).ToList();
         foreach (var y in due)
         {
-            await sql.ExecuteAsync(new CommandDefinition("fin.usp_FiscalYear_Create", new
+            await sql.ExecuteAsync(DbCommands.Proc("fin.usp_FiscalYear_Create", new
             {
                 y.CompanyId, y.Year, y.StartDate, y.EndDate, y.VatPeriodicity, UserId = 1,
-            }, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            }, null, ct)).ConfigureAwait(false);
             log.LogInformation("An financiar {Year} creat pentru firma {CompanyId}.", y.Year, y.CompanyId);
         }
 

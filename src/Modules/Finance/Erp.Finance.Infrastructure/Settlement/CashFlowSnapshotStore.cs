@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Planning;
 using Erp.Finance.Domain.Planning;
 using Erp.Finance.Infrastructure.Treasury;
@@ -18,7 +18,7 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
     public Task<int> CreateAsync(int companyId, string name, int userId, DateOnly start, DateOnly from, DateOnly to, Granularity granularity,
         int? treasuryAccountId, string? currencyCode, bool isAutomatic, decimal openingBalanceRon, string parameters, IReadOnlyList<SnapshotLineRecord> lines,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_CashFlowSnapshot_Create", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowSnapshot_Create", new
         {
             CompanyId = companyId, Name = name, UserId = userId, StartDate = Day(start), HorizonFrom = Day(from), HorizonTo = Day(to),
             Granularity = (byte)granularity, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode, IsAutomatic = isAutomatic,
@@ -31,7 +31,7 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
         }, ct));
 
     public async Task<IReadOnlyList<CashFlowSnapshotItemDto>> ListAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(Command("fin.usp_CashFlowSnapshot_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_CashFlowSnapshot_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(s => new CashFlowSnapshotItemDto(s.Id, s.Name, s.TakenAt, s.TakenByName, DateOnly.FromDateTime(s.StartDate), DateOnly.FromDateTime(s.HorizonFrom),
             DateOnly.FromDateTime(s.HorizonTo), (Granularity)s.Granularity, s.TreasuryAccountId, s.TreasuryAccountCode, s.CurrencyCode?.Trim(), s.IsAutomatic,
             Erp.Finance.Domain.Money.Format(s.OpeningBalanceRon))).ToList();
@@ -39,7 +39,7 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
     public async Task<(SnapshotHeader Header, IReadOnlyList<(DateOnly PeriodStart, int? CategoryId, decimal AmountRon)> Lines)?> GetAsync(int companyId, int id,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_CashFlowSnapshot_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashFlowSnapshot_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -55,7 +55,7 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
 
     public async Task<IReadOnlyList<ActualRow>> ActualsAsync(int companyId, DateOnly from, DateOnly to, int? treasuryAccountId, string? currencyCode,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(DateTime Date, int? CategoryId, string CurrencyCode, decimal Amount, decimal? AmountRon)>(Command(
+        (await session.Connection.QueryAsync<(DateTime Date, int? CategoryId, string CurrencyCode, decimal Amount, decimal? AmountRon)>(session.Proc(
             "fin.usp_CashFlow_Actuals", new
             {
                 CompanyId = companyId, From = Day(from), To = Day(to), TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
@@ -65,7 +65,7 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
     public async Task<IReadOnlyList<ActualDocumentRow>> ActualDocumentsAsync(int companyId, DateOnly from, DateOnly to, int? categoryId, int? treasuryAccountId,
         string? currencyCode, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(byte Source, long DocumentId, int? ParentId, string? Reference, DateTime Date, int? PartnerId, string? PartnerName,
-            int AccountId, string AccountCode, string CurrencyCode, decimal Amount, decimal? AmountRon)>(Command("fin.usp_CashFlow_ActualDocuments", new
+            int AccountId, string AccountCode, string CurrencyCode, decimal Amount, decimal? AmountRon)>(session.Proc("fin.usp_CashFlow_ActualDocuments", new
         {
             CompanyId = companyId, From = Day(from), To = Day(to), CategoryId = categoryId, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
         }, ct)).ConfigureAwait(false))
@@ -73,13 +73,13 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
             d.CurrencyCode.Trim(), d.Amount, d.AmountRon)).ToList();
 
     public async Task<IReadOnlyList<AlertRuleRow>> AlertRulesAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RuleRow>(Command("fin.usp_CashFlowAlertRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<RuleRow>(session.Proc("fin.usp_CashFlowAlertRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new AlertRuleRow(r.Id, r.TreasuryAccountId, r.TreasuryAccountCode, r.MinBalanceRon, r.HorizonDays, r.NotifyRoleId, r.NotifyRoleName,
             r.IsActive, r.LastAlertedOn is { } d ? DateOnly.FromDateTime(d) : null)).ToList();
 
     public Task SaveAlertRulesAsync(int companyId, IReadOnlyList<(int? Id, int? TreasuryAccountId, decimal MinBalanceRon, short HorizonDays, int? NotifyRoleId,
         bool IsActive)> rules, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_CashFlowAlertRule_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_CashFlowAlertRule_Save", new
         {
             CompanyId = companyId, UserId = userId,
             Rules = JsonSerializer.Serialize(rules.Select(r => new
@@ -90,13 +90,10 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
         }, ct));
 
     public async Task<bool> MarkAlertedAsync(int companyId, int ruleId, DateOnly today, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<int>(Command("fin.usp_CashFlowAlertRule_MarkAlerted", new { CompanyId = companyId, Id = ruleId, Today = Day(today) },
+        await session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowAlertRule_MarkAlerted", new { CompanyId = companyId, Id = ruleId, Today = Day(today) },
             ct)).ConfigureAwait(false) == 1;
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ItemRow(int Id, string Name, DateTime TakenAt, string? TakenByName, DateTime StartDate, DateTime HorizonFrom, DateTime HorizonTo,
         byte Granularity, int? TreasuryAccountId, string? TreasuryAccountCode, string? CurrencyCode, bool IsAutomatic, decimal OpeningBalanceRon);
@@ -151,8 +148,7 @@ public sealed class CashFlowJobs(IServiceScopeFactory scopes, FinanceConnection 
     private async Task<IReadOnlyList<(int CompanyId, bool AutoSnapshot, bool HasAlertRules)>> CompaniesAsync(CancellationToken ct)
     {
         await using var sql = new SqlConnection(connection.ConnectionString);
-        return (await sql.QueryAsync<(int, bool, bool)>(new CommandDefinition("fin.usp_CashFlow_Companies", commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        return (await sql.QueryAsync<(int, bool, bool)>(DbCommands.Proc("fin.usp_CashFlow_Companies", null, null, ct)).ConfigureAwait(false)).ToList();
     }
 
     private async Task<int> TryAsync(int companyId, IRequest<int> request, CancellationToken ct)

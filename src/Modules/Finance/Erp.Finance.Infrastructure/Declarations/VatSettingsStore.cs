@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Declarations;
 
 namespace Erp.Finance.Infrastructure.Declarations;
@@ -9,10 +9,8 @@ namespace Erp.Finance.Infrastructure.Declarations;
 public sealed class VatSettingsStore(IDbSession session) : IVatSettingsStore
 {
     public Task<string?> GetAsync(int companyId, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(new CommandDefinition("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 
     public Task SaveAsync(int companyId, string code, string? value, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value ?? string.Empty, UserId = userId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value ?? string.Empty, UserId = userId }, ct));
 }

@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Reporting;
 using Erp.Finance.Domain;
 
@@ -11,11 +11,11 @@ namespace Erp.Finance.Infrastructure.Reporting;
 public sealed class InventoryRegisterStore(IDbSession session) : IInventoryRegisterStore
 {
     public async Task<IReadOnlyDictionary<int, string>> PartnerNamesAsync(IReadOnlyCollection<int> ids, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int Id, string Name)>(Command("fin.usp_InventoryRegister_Names", new { Partners = JsonSerializer.Serialize(ids) }, ct))
+        (await session.Connection.QueryAsync<(int Id, string Name)>(session.Proc("fin.usp_InventoryRegister_Names", new { Partners = JsonSerializer.Serialize(ids) }, ct))
             .ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.Name);
 
     public Task<int> SaveAsync(int companyId, int year, IReadOnlyList<InventoryLine> lines, byte[] pdf, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_InventoryRegister_Save", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_InventoryRegister_Save", new
         {
             CompanyId = companyId, Year = (short)year, Pdf = pdf, UserId = userId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
@@ -27,7 +27,7 @@ public sealed class InventoryRegisterStore(IDbSession session) : IInventoryRegis
 
     public async Task<(InventoryRegisterDto Register, byte[]? Pdf)?> GetAsync(int companyId, int year, bool withPdf, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_InventoryRegister_Get", new { CompanyId = companyId, Year = (short)year, WithPdf = withPdf },
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_InventoryRegister_Get", new { CompanyId = companyId, Year = (short)year, WithPdf = withPdf },
             ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<Header>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<(string AccountCode, string AccountName, int? PartnerId, string? PartnerName, byte Side, decimal BookValue, decimal InventoryValue,
@@ -35,9 +35,6 @@ public sealed class InventoryRegisterStore(IDbSession session) : IInventoryRegis
             Money.Format(l.BookValue), Money.Format(l.InventoryValue), Money.Format(l.Difference))).ToList();
         return h is null ? null : (new InventoryRegisterDto(h.Id, h.Year, h.IsFinal, h.GeneratedAt, lines), h.Pdf);
     }
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record Header(int Id, short Year, bool IsFinal, DateTime GeneratedAt, byte[]? Pdf);
 }

@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Domain;
@@ -15,17 +15,16 @@ public sealed class JournalContextStore(IDbSession session) : IJournalContextSto
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<IReadOnlyList<JournalRegisterLine>> RegisterAsync(int companyId, DateOnly from, DateOnly to, int? journalId, int maxLines, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RegisterRow>(new CommandDefinition("fin.usp_JournalRegister_Get", new
+        (await session.Connection.QueryAsync<RegisterRow>(session.Proc("fin.usp_JournalRegister_Get", new
         {
             CompanyId = companyId, From = Day(from), To = Day(to), JournalId = journalId, MaxLines = maxLines,
-        }, session.Transaction, 300, CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        }, ct, commandTimeout: 300)).ConfigureAwait(false))
         .Select(r => new JournalRegisterLine(DateOnly.FromDateTime(r.AccountingDate), r.JournalCode, r.Number, r.SourceDocumentType, r.SourceDocumentNumber,
             r.Description, r.AccountCode, r.AccountName, r.Side, r.AmountRon)).ToList();
 
     public async Task<JournalEntryContextDto> ContextAsync(int companyId, long entryId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_JournalEntry_Context", new { CompanyId = companyId, EntryId = entryId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Context", new { CompanyId = companyId, EntryId = entryId }, ct)).ConfigureAwait(false);
         var source = (await grid.ReadAsync<(string EventType, string Payload)>().ConfigureAwait(false)).Select(s => Source(s.EventType, s.Payload)).FirstOrDefault();
         var related = (await grid.ReadAsync<RelatedRow>().ConfigureAwait(false)).Select(r => new RelatedEntryDto(r.Id, JournalEntryNumbers.Display(r.JournalCode, r.Number),
             r.JournalCode, DateOnly.FromDateTime(r.AccountingDate), (EntrySourceKind)r.SourceKind, r.Status, r.SourceDocumentType, r.SourceDocumentNumber, r.Description,

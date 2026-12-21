@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Declarations;
 using Erp.Finance.Domain;
 
@@ -11,10 +11,10 @@ public sealed class VatRegisterStore(IDbSession session) : IVatRegisterStore
 {
     public async Task<VatJournalDto> JournalAsync(int companyId, int year, int month, byte direction, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_VatJournal_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_VatJournal_Get", new
         {
             CompanyId = companyId, Year = (short)year, Month = (byte)month, Direction = direction,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<Row>().ConfigureAwait(false)).Select(r => new VatJournalRowDto(r.Id, r.DocumentNumber, DateOnly.FromDateTime(r.DocumentDate),
             r.ExigibilityDate is { } e ? DateOnly.FromDateTime(e) : null, r.PartnerName, r.PartnerFiscalCode, r.PartnerCountryCode?.Trim(), r.OperationTypeCode,
             r.VatRateCode, r.VatRatePercent, Money.Format(r.BaseRon), Money.Format(r.VatRon), r.IsVatOnCollection, r.IsReversal, r.EntryId,

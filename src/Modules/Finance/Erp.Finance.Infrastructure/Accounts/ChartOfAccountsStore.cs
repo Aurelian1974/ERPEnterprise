@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Accounts;
 using Erp.Finance.Contracts.Accounts;
@@ -12,19 +12,19 @@ namespace Erp.Finance.Infrastructure.Accounts;
 public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsStore
 {
     public async Task<IReadOnlyList<ChartDto>> ChartsAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ChartRow>(Command("fin.usp_ChartOfAccounts_List", null, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<ChartRow>(session.Proc("fin.usp_ChartOfAccounts_List", null, ct)).ConfigureAwait(false))
         .Select(c => new ChartDto(c.Id, c.Code, c.Name, c.Kind, c.Purpose, c.LanguageCode.Trim(), c.RequireCompleteMapping, c.IsActive, c.AccountCount, c.RuleCount,
             c.CompanyCount)).ToList();
 
     public async Task<IReadOnlyList<GlAccountItemDto>> AccountsAsync(int? chartId, int companyId, bool includeInactive, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AccountRow>(Command("fin.usp_GlAccount_List", new
+        (await session.Connection.QueryAsync<AccountRow>(session.Proc("fin.usp_GlAccount_List", new
         {
             ChartId = chartId, CompanyId = companyId, IncludeInactive = includeInactive,
         }, ct)).ConfigureAwait(false)).Select(Item).ToList();
 
     public async Task<GlAccountDetailDto?> GetAsync(int id, int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_GlAccount_Get", new { Id = id, CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_GlAccount_Get", new { Id = id, CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var a = (await grid.ReadAsync<DetailRow>().ConfigureAwait(false)).SingleOrDefault();
         if (a is null)
@@ -45,7 +45,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
 
     public async Task<FinanceSaved> SaveAsync(GlAccountRecord account, int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_GlAccount_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_GlAccount_Save", new
         {
             account.Id, account.ParentId, account.Code, account.Name, account.CompanyId, account.CurrencyMode, account.CurrencyCode,
             account.PartyRequirement, account.StatutoryReporting, account.ManualPosting, account.TaxTreatment,
@@ -56,25 +56,25 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     }
 
     public Task<byte[]> SetActiveAsync(int id, bool isActive, byte[] rowVersion, int contextCompanyId, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_GlAccount_SetActive", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_GlAccount_SetActive", new
         {
             Id = id, IsActive = isActive, RowVersion = rowVersion, ContextCompanyId = contextCompanyId, UserId = userId,
         }, ct));
 
     public Task SaveDimensionRulesAsync(int accountId, IReadOnlyList<DimensionRuleInput> rules, int contextCompanyId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_GlAccountDimensionRule_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_GlAccountDimensionRule_Save", new
         {
             AccountId = accountId, ContextCompanyId = contextCompanyId, UserId = userId,
             Rules = JsonSerializer.Serialize(rules.Select(r => new { dimensionType = r.DimensionType, mode = r.Mode })),
         }, ct));
 
     public async Task<IReadOnlyList<RoleAssignmentDto>> RolesAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RoleRow>(Command("fin.usp_GlAccountRole_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<RoleRow>(session.Proc("fin.usp_GlAccountRole_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new RoleAssignmentDto(r.Id, r.CompanyId, r.Role, r.AccountId, r.AccountCode, r.AccountName, r.PartnerKind, r.CurrencyCode?.Trim(),
             Day(r.ValidFrom), r.ValidTo is { } t ? Day(t) : null)).ToList();
 
     public Task SaveRolesAsync(int companyId, IReadOnlyList<RoleAssignmentInput> roles, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_GlAccountRole_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_GlAccountRole_Save", new
         {
             CompanyId = companyId, UserId = userId,
             Roles = JsonSerializer.Serialize(roles.Select(r => new
@@ -87,7 +87,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
 
     public async Task<(GlAccountDto? Account, PostableReason Reason)> FindPostableAsync(int companyId, string code, DateOnly onDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_GlAccount_FindPostable", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_GlAccount_FindPostable", new
         {
             CompanyId = companyId, Code = code, OnDate = Date(onDate),
         }, ct)).ConfigureAwait(false);
@@ -98,7 +98,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
 
     public async Task<GlAccountDto?> FindByRoleAsync(int companyId, string role, byte? partnerKind, string? currencyCode, DateOnly onDate, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<PostableRow>(Command("fin.usp_GlAccount_FindByRole", new
+        var row = await session.Connection.QuerySingleOrDefaultAsync<PostableRow>(session.Proc("fin.usp_GlAccount_FindByRole", new
         {
             CompanyId = companyId, Role = role, PartnerKind = partnerKind, CurrencyCode = currencyCode, OnDate = Date(onDate),
         }, ct)).ConfigureAwait(false);
@@ -106,7 +106,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     }
 
     public async Task<IReadOnlyList<GlAccountRuleDto>> DimensionRulesAsync(int accountId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<GlAccountRuleDto>(Command("fin.usp_GlAccount_DimensionRules", new { AccountId = accountId }, ct))
+        (await session.Connection.QueryAsync<GlAccountRuleDto>(session.Proc("fin.usp_GlAccount_DimensionRules", new { AccountId = accountId }, ct))
             .ConfigureAwait(false)).ToList();
 
     private static GlAccountDto Dto(PostableRow a) =>
@@ -120,9 +120,6 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     private static DateOnly Day(DateTime value) => DateOnly.FromDateTime(value);
 
     private static DateTime Date(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ChartRow(int Id, string Code, string Name, byte Kind, byte? Purpose, string LanguageCode, bool RequireCompleteMapping, bool IsActive,
         int AccountCount, int RuleCount, int CompanyCount);

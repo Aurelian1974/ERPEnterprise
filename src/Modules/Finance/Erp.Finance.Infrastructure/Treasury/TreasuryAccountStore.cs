@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Treasury;
@@ -13,17 +13,16 @@ namespace Erp.Finance.Infrastructure.Treasury;
 public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountStore
 {
     public async Task<IReadOnlyList<TreasuryAccountItemDto>> ListAsync(int companyId, string? search, bool includeInactive, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(new CommandDefinition("fin.usp_TreasuryAccount_List",
-            new { CompanyId = companyId, Search = search, IncludeInactive = includeInactive }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_TreasuryAccount_List",
+            new { CompanyId = companyId, Search = search, IncludeInactive = includeInactive }, ct)).ConfigureAwait(false))
         .Select(r => new TreasuryAccountItemDto(r.Id, (TreasuryAccountKind)r.Kind, r.Code, r.Name, r.BranchId, r.BranchName, r.CurrencyCode.Trim(),
             r.GlAccountCode, r.CompanyBankAccountId, r.BankName, r.Iban, r.IsActive, r.CashierCount, r.LocationId, r.LocationName))
         .ToList();
 
     public async Task<TreasuryLookupsDto> GetLookupsAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_TreasuryAccount_Lookups",
-            new { CompanyId = companyId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_TreasuryAccount_Lookups",
+            new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var branches = (await grid.ReadAsync<TreasuryOptionDto>().ConfigureAwait(false)).ToList();
         var locations = (await grid.ReadAsync<TreasuryLocationOptionDto>().ConfigureAwait(false)).ToList();
         var banks = (await grid.ReadAsync<BankRow>().ConfigureAwait(false)).Select(b => new TreasuryBankAccountOptionDto(b.Id, b.Iban, b.BankName,
@@ -36,8 +35,8 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
 
     public async Task<TreasuryAccountDetailDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_TreasuryAccount_Get",
-            new { CompanyId = companyId, Id = id }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_TreasuryAccount_Get",
+            new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<DetailRow>().ConfigureAwait(false);
         if (row is null)
@@ -55,29 +54,26 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
 
     public Task<FinanceSaved> SaveAsync(TreasuryAccountRecord account, int userId, CancellationToken ct)
     {
-        var cashiers = new DataTable();
-        cashiers.Columns.Add("UserId", typeof(int));
-        cashiers.Columns.Add("CanValidate", typeof(bool));
-        cashiers.Columns.Add("ValidFrom", typeof(DateTime));
-        cashiers.Columns.Add("ValidTo", typeof(DateTime));
+        var cashiers = Tvp.Create(("UserId", typeof(int)), ("CanValidate", typeof(bool)), ("ValidFrom", typeof(DateTime)),
+            ("ValidTo", typeof(DateTime)));
         foreach (var c in account.Cashiers ?? [])
         {
-            cashiers.Rows.Add(c.UserId, c.CanValidate, (object?)DateTime(c.ValidFrom) ?? DBNull.Value, (object?)DateTime(c.ValidTo) ?? DBNull.Value);
+            cashiers.AddRow(c.UserId, c.CanValidate, DateTime(c.ValidFrom), DateTime(c.ValidTo));
         }
 
-        return session.Connection.QuerySingleAsync<FinanceSaved>(new CommandDefinition("fin.usp_TreasuryAccount_Save", new
+        return session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_TreasuryAccount_Save", new
         {
             account.Id, account.CompanyId, Kind = (byte)account.Kind, account.Code, account.Name, account.BranchId, account.LocationId,
             CurrencyCode = new DbString { Value = account.CurrencyCode, Length = 3, IsAnsi = true, IsFixedLength = true },
             account.CompanyBankAccountId, account.GlAccountCode, account.ResponsibleUserId, account.ReceiptSeriesId, account.CashInSeriesId,
             account.CashOutSeriesId, account.MaxClosingBalance, CloseMode = (byte)account.CloseMode, OpeningDate = DateTime(account.OpeningDate),
             account.IsActive, Cashiers = cashiers.AsTableValuedParameter("fin.TreasuryCashierList"), account.RowVersion, UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
     }
 
     public async Task<IReadOnlyList<FinanceHistoryEntryDto>> HistoryAsync(int companyId, int id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<FinanceHistoryEntryDto>(new CommandDefinition("fin.usp_TreasuryAccount_History",
-            new { CompanyId = companyId, Id = id }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct))
+        (await session.Connection.QueryAsync<FinanceHistoryEntryDto>(session.Proc("fin.usp_TreasuryAccount_History",
+            new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)).ToList();
 
     internal static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
@@ -102,9 +98,8 @@ public sealed class TreasuryAccountQueries(IDbSession session, IExchangeRateProv
 {
     public async Task<TreasuryBalanceDto> GetBalanceAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<BalanceRow>(new CommandDefinition("fin.usp_TreasuryAccount_GetBalance",
-            new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = TreasuryAccountStore.DateTime(day) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)
+        var row = await session.Connection.QuerySingleOrDefaultAsync<BalanceRow>(session.Proc("fin.usp_TreasuryAccount_GetBalance",
+            new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = TreasuryAccountStore.DateTime(day) }, ct)).ConfigureAwait(false)
             ?? throw ErpException.NotFound(FinanceErrorCodes.TreasuryAccountNotFound, "Contul de trezorerie nu există.");
         var currency = row.CurrencyCode.Trim();
         var rate = await rates.GetClosingRateAsync(currency, day, ct).ConfigureAwait(false);

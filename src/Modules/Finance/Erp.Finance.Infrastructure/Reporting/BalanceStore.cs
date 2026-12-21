@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Reporting;
 using Erp.Finance.Contracts.Reporting;
 using Erp.Finance.Domain.Reporting;
@@ -13,7 +13,7 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
     public async Task<BalanceData> BalanceAsync(BalanceRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Balance_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Balance_Get", new
         {
             request.CompanyId, request.ChartId, From = Day(request.From), To = Day(request.To), IncludeClosing = request.IncludeClosingEntries,
             request.AccountFilter, request.ByPartner, request.ByCostCenter, request.ByProject,
@@ -27,7 +27,7 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
     public async Task<(LedgerHeader Header, IReadOnlyList<LedgerLineRecord> Lines)> LedgerAsync(int companyId, LedgerFilter filter, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_AccountLedger_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AccountLedger_Get", new
         {
             CompanyId = companyId, filter.AccountCode, From = Day(filter.From), To = Day(filter.To), filter.PartnerId, filter.CostCenterId, filter.ProjectId,
             filter.IncludeClosing, filter.Skip, filter.Take,
@@ -41,22 +41,19 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
 
     public async Task<IReadOnlyList<(string AccountCode, string CounterAccount, decimal Debit, decimal Credit)>> GeneralLedgerAsync(int companyId, DateOnly from,
         DateOnly to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string, string, decimal, decimal)>(Command("fin.usp_GeneralLedger_Get", new
+        (await session.Connection.QueryAsync<(string, string, decimal, decimal)>(session.Proc("fin.usp_GeneralLedger_Get", new
         {
             CompanyId = companyId, From = Day(from), To = Day(to),
         }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<CurrencyBalanceRecord>> CurrencyBalanceAsync(int companyId, DateOnly from, DateOnly to, string? accountFilter,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<CurrencyBalanceRecord>(Command("fin.usp_Balance_Currency", new
+        (await session.Connection.QueryAsync<CurrencyBalanceRecord>(session.Proc("fin.usp_Balance_Currency", new
         {
             CompanyId = companyId, From = Day(from), To = Day(to), AccountFilter = accountFilter,
         }, ct)).ConfigureAwait(false)).ToList();
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record LineRow(long LineId, long EntryId, string JournalCode, int? Number, DateTime AccountingDate, string AccountCode, byte SourceKind,
         string? SourceDocumentType, string? SourceDocumentNumber, string? Description, string? PartnerName, string? CostCenterCode, string? ProjectCode,

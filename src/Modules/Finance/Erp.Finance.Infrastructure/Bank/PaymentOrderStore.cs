@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Domain;
@@ -13,20 +13,15 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
 {
     public async Task<FinanceSaved> SaveAsync(int companyId, PaymentOrderDraft draft, int userId, CancellationToken ct)
     {
-        var lines = new DataTable();
-        lines.Columns.Add("LineNumber", typeof(short));
-        lines.Columns.Add("TreasuryOperationTypeId", typeof(int));
-        lines.Columns.Add("SettlementRef", typeof(string));
-        lines.Columns.Add("Amount", typeof(decimal));
-        lines.Columns.Add("CostCenterId", typeof(int));
-        lines.Columns.Add("ProjectId", typeof(int));
+        var lines = Tvp.Create(("LineNumber", typeof(short)), ("TreasuryOperationTypeId", typeof(int)), ("SettlementRef", typeof(string)),
+            ("Amount", typeof(decimal)), ("CostCenterId", typeof(int)), ("ProjectId", typeof(int)));
         foreach (var l in draft.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.OperationTypeId, (object?)l.SettlementRef ?? DBNull.Value, l.Amount, (object?)l.CostCenterId ?? DBNull.Value,
-                (object?)l.ProjectId ?? DBNull.Value);
+            lines.AddRow(l.LineNumber, l.OperationTypeId, l.SettlementRef, l.Amount, l.CostCenterId,
+                l.ProjectId);
         }
 
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PaymentOrder_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentOrder_Save", new
         {
             draft.Id, CompanyId = companyId, draft.TreasuryAccountId, DocumentDate = draft.DocumentDate.ToDateTime(TimeOnly.MinValue),
             RequestedExecutionDate = draft.RequestedExecutionDate.ToDateTime(TimeOnly.MinValue), draft.IsUrgent, Origin = (byte)draft.Origin,
@@ -38,11 +33,11 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
     }
 
     public Task DeleteAsync(int companyId, int id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PaymentOrder_Delete", new { Id = id, CompanyId = companyId, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PaymentOrder_Delete", new { Id = id, CompanyId = companyId, RowVersion = rowVersion }, ct));
 
     public async Task<PaymentOrderState?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PaymentOrder_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PaymentOrder_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         if (grid.IsConsumed)
         {
@@ -65,7 +60,7 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
 
     public async Task<IReadOnlyList<PaymentOrderItemDto>> ListAsync(int companyId, int? treasuryAccountId, PaymentOrderStatus? status, bool unconfirmed,
         DateOnly? from, DateOnly? to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(Command("fin.usp_PaymentOrder_List", new
+        (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_PaymentOrder_List", new
         {
             CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Status = (byte?)status, Unconfirmed = unconfirmed,
             From = from?.ToDateTime(TimeOnly.MinValue), To = to?.ToDateTime(TimeOnly.MinValue),
@@ -75,7 +70,7 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
             o.ConfirmationStatus is { } c ? (PaymentConfirmationStatus)c : null, o.ApprovedAt is not null, o.PaymentBatchId, o.ReversalOfId, o.RowVersion)).ToList();
 
     public Task<byte[]> ValidateAsync(int companyId, int id, string number, bool anafInactiveConfirmed, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<byte[]>(Command("fin.usp_PaymentOrder_Validate", new
+        session.Connection.ExecuteScalarAsync<byte[]>(session.Proc("fin.usp_PaymentOrder_Validate", new
         {
             Id = id, CompanyId = companyId, Number = number, AnafInactiveConfirmed = anafInactiveConfirmed, RowVersion = rowVersion, UserId = userId,
         }, ct))!;
@@ -83,15 +78,13 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
     public async Task<IReadOnlyList<PaymentOrderVersion>> ApproveAsync(int companyId, IReadOnlyList<PaymentOrderVersion> orders, bool approve,
         bool requireApproval, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(int));
-        table.Columns.Add("RowVersion", typeof(byte[]));
+        var table = Tvp.Create(("Id", typeof(int)), ("RowVersion", typeof(byte[])));
         foreach (var o in orders)
         {
-            table.Rows.Add(o.Id, o.RowVersion);
+            table.AddRow(o.Id, o.RowVersion);
         }
 
-        return (await session.Connection.QueryAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PaymentOrder_Approve", new
+        return (await session.Connection.QueryAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentOrder_Approve", new
         {
             CompanyId = companyId, Orders = table.AsTableValuedParameter("fin.IdVersionList"), Approve = approve, RequireApproval = requireApproval,
             UserId = userId,
@@ -100,15 +93,12 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
 
     public async Task<FinanceSaved> ReverseAsync(int companyId, int id, string number, DateOnly reversalDate, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PaymentOrder_Reverse", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentOrder_Reverse", new
         {
             Id = id, CompanyId = companyId, Number = number, ReversalDate = reversalDate.ToDateTime(TimeOnly.MinValue), RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(row.Id, row.RowVersion);
     }
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(int Id, int TreasuryAccountId, string AccountCode, int? BranchId, string? Number, DateTime DocumentDate,
         DateTime RequestedExecutionDate, bool IsUrgent, byte Origin, byte Purpose, int? PartnerId, string? PartnerName, bool PartnerAnafInactive, int? EmployeeId,
@@ -125,8 +115,7 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
         byte Status, byte? ConfirmationStatus, DateTime? ApprovedAt, int? PaymentBatchId, int? ReversalOfId, byte[] RowVersion);
 
     public Task<int> OperationTypeIdAsync(string code, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("fin.usp_TreasuryOperationType_IdByCode", new { Code = code }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_TreasuryOperationType_IdByCode", new { Code = code }, ct));
 }
 
 /// <summary>
@@ -204,10 +193,8 @@ public sealed class FinanceSettings(IDbSession session) : IFinanceSettings
             System.Globalization.CultureInfo.InvariantCulture, out var level) && level is >= 0 and <= 2 ? level : 2;
 
     public Task SaveAsync(int companyId, string code, string value, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_CompanySetting_Save", new { CompanyId = companyId, Code = code, Value = value, UserId = userId }, ct));
 
     private Task<string?> GetAsync(int companyId, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(new CommandDefinition("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 }

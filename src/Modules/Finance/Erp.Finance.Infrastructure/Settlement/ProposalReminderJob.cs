@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Planning;
 using Erp.Finance.Infrastructure.Treasury;
 using MediatR;
@@ -26,7 +27,7 @@ public sealed class ProposalReminderJob(IServiceScopeFactory scopes, FinanceConn
         IReadOnlyList<int> companies;
         await using (var sql = new SqlConnection(connection.ConnectionString))
         {
-            companies = (await sql.QueryAsync<int>(new CommandDefinition("SELECT DISTINCT CompanyId FROM fin.PaymentProposal WHERE Status = 2", cancellationToken: ct))
+            companies = (await sql.QueryAsync<int>(DbCommands.Sql("SELECT DISTINCT CompanyId FROM fin.PaymentProposal WHERE Status = 2", null, null, ct))
                 .ConfigureAwait(false)).ToList();
         }
 
@@ -67,7 +68,7 @@ public sealed class TaxDeadlineJob(IServiceScopeFactory scopes, FinanceConnectio
         IReadOnlyList<int> companies;
         await using (var sql = new SqlConnection(connection.ConnectionString))
         {
-            companies = (await sql.QueryAsync<int>(new CommandDefinition("SELECT DISTINCT CompanyId FROM fin.TaxCalendarItem", cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await sql.QueryAsync<int>(DbCommands.Sql("SELECT DISTINCT CompanyId FROM fin.TaxCalendarItem", null, null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = RomaniaTime.Today(time);

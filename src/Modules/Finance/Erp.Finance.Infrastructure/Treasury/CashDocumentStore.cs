@@ -1,7 +1,7 @@
-using System.Data;
 using System.Globalization;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Domain;
@@ -15,7 +15,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
 {
     public async Task<CashDeskLookupsDto> GetDeskLookupsAsync(int companyId, int userId, bool viewAll, DateOnly day, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_CashDesk_Lookups", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashDesk_Lookups", new
         {
             CompanyId = companyId, UserId = userId, ViewAll = viewAll, Day = Date(day),
         }, ct)).ConfigureAwait(false);
@@ -33,7 +33,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     public async Task<(CashDaySummaryDto? Day, IReadOnlyList<CashDayDocumentDto> Documents)> GetDayAsync(int companyId, int treasuryAccountId, DateOnly day,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_CashDay_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashDay_Get", new
         {
             CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = Date(day),
         }, ct)).ConfigureAwait(false);
@@ -59,7 +59,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
 
     public async Task<CashDocumentState?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_CashDocument_Get", new { CompanyId = companyId, CashDocumentId = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashDocument_Get", new { CompanyId = companyId, CashDocumentId = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -83,32 +83,24 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     }
 
     public Task<bool> IsAssignedAsync(int treasuryAccountId, int userId, DateOnly day, bool forValidation, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Proc("fin.usp_TreasuryAccountUser_IsAssigned", new
+        session.Connection.QuerySingleAsync<bool>(session.Proc("fin.usp_TreasuryAccountUser_IsAssigned", new
         {
             TreasuryAccountId = treasuryAccountId, UserId = userId, Day = Date(day), ForValidation = forValidation,
         }, ct));
 
     public Task<FinanceSaved> SaveAsync(CashDocumentRecord document, bool requireAssignment, int userId, CancellationToken ct)
     {
-        var lines = new DataTable();
-        lines.Columns.Add("LineNumber", typeof(short));
-        lines.Columns.Add("TreasuryOperationTypeId", typeof(int));
-        lines.Columns.Add("Amount", typeof(decimal));
-        lines.Columns.Add("AmountRon", typeof(decimal));
-        lines.Columns.Add("CounterTreasuryAccountId", typeof(int));
-        lines.Columns.Add("SettlementRef", typeof(string));
-        lines.Columns.Add("CostCenterId", typeof(int));
-        lines.Columns.Add("ProjectId", typeof(int));
-        lines.Columns.Add("Note", typeof(string));
-        lines.Columns.Add("GlAccountCode", typeof(string));
+        var lines = Tvp.Create(("LineNumber", typeof(short)), ("TreasuryOperationTypeId", typeof(int)), ("Amount", typeof(decimal)),
+            ("AmountRon", typeof(decimal)), ("CounterTreasuryAccountId", typeof(int)), ("SettlementRef", typeof(string)),
+            ("CostCenterId", typeof(int)), ("ProjectId", typeof(int)), ("Note", typeof(string)), ("GlAccountCode", typeof(string)));
         foreach (var l in document.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.OperationTypeId, l.Amount, l.AmountRon, (object?)l.CounterTreasuryAccountId ?? DBNull.Value,
-                (object?)l.SettlementRef ?? DBNull.Value, (object?)l.CostCenterId ?? DBNull.Value, (object?)l.ProjectId ?? DBNull.Value,
-                (object?)l.Note ?? DBNull.Value, (object?)l.GlAccountCode ?? DBNull.Value);
+            lines.AddRow(l.LineNumber, l.OperationTypeId, l.Amount, l.AmountRon, l.CounterTreasuryAccountId,
+                l.SettlementRef, l.CostCenterId, l.ProjectId,
+                l.Note, l.GlAccountCode);
         }
 
-        return session.Connection.QuerySingleAsync<FinanceSaved>(Proc("fin.usp_CashDocument_Save", new
+        return session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_CashDocument_Save", new
         {
             document.Id, document.CompanyId, document.TreasuryAccountId, Kind = (byte)document.Kind, DocumentDate = Date(document.DocumentDate),
             document.PartnerId, document.EmployeeId, document.PersonName, document.PersonIdEncrypted, document.KeepPersonId, document.ExchangeRate,
@@ -119,38 +111,35 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     }
 
     public Task DeleteAsync(int companyId, int id, byte[] rowVersion, bool requireAssignment, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Proc("fin.usp_CashDocument_Delete", new
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("fin.usp_CashDocument_Delete", new
         {
             CashDocumentId = id, CompanyId = companyId, RowVersion = rowVersion, RequireAssignment = requireAssignment, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyDictionary<string, decimal>> GetDayTotalsAsync(int companyId, DateOnly day, int? partnerId, int? employeeId,
         string? personName, int excludeId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string Category, decimal Total)>(Proc("fin.usp_CashLimit_GetDayTotals", new
+        (await session.Connection.QueryAsync<(string Category, decimal Total)>(session.Proc("fin.usp_CashLimit_GetDayTotals", new
         {
             CompanyId = companyId, Day = Date(day), PartnerId = partnerId, EmployeeId = employeeId, PersonName = personName, ExcludeId = excludeId,
         }, ct)).ConfigureAwait(false)).ToDictionary(r => r.Category, r => r.Total, StringComparer.Ordinal);
 
     public async Task<IReadOnlyList<CashLimit>> GetLimitsAsync(int companyId, DateOnly day, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string Category, decimal Amount, byte Action)>(Proc("fin.usp_CashLimitRule_ListEffective", new
+        (await session.Connection.QueryAsync<(string Category, decimal Amount, byte Action)>(session.Proc("fin.usp_CashLimitRule_ListEffective", new
         {
             CompanyId = companyId, Day = Date(day),
         }, ct)).ConfigureAwait(false)).Select(r => new CashLimit(r.Category, r.Amount, (CashLimitAction)r.Action)).ToList();
 
     public Task<CashValidation> ValidateAsync(int companyId, int id, string? number, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<CashValidation>(Proc("fin.usp_CashDocument_Validate", new
+        session.Connection.QuerySingleAsync<CashValidation>(session.Proc("fin.usp_CashDocument_Validate", new
         {
             CashDocumentId = id, CompanyId = companyId, Number = number, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public Task<CashValidation> ReverseAsync(int companyId, int id, byte[] rowVersion, DateOnly day, string? number, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<CashValidation>(Proc("fin.usp_CashDocument_Reverse", new
+        session.Connection.QuerySingleAsync<CashValidation>(session.Proc("fin.usp_CashDocument_Reverse", new
         {
             CashDocumentId = id, CompanyId = companyId, RowVersion = rowVersion, Day = Date(day), Number = number, UserId = userId,
         }, ct));
-
-    private CommandDefinition Proc(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
@@ -198,15 +187,13 @@ public sealed class CashLimitLog(IDbSession session, FinanceConnection connectio
         };
         if (!outsideTransaction)
         {
-            await session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_CashLimitCheck_Log", parameters, session.Transaction,
-                commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+            await session.Connection.ExecuteAsync(session.Proc("fin.usp_CashLimitCheck_Log", parameters, ct)).ConfigureAwait(false);
             return;
         }
 
         await using var own = new SqlConnection(connection.ConnectionString);
         await own.OpenAsync(ct).ConfigureAwait(false);
-        await own.ExecuteAsync(new CommandDefinition("fin.usp_CashLimitCheck_Log", parameters, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        await own.ExecuteAsync(DbCommands.Proc("fin.usp_CashLimitCheck_Log", parameters, null, ct)).ConfigureAwait(false);
     }
 }
 

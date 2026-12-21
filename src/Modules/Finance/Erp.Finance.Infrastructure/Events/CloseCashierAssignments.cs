@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Treasury;
 
 namespace Erp.Finance.Infrastructure.Events;
@@ -14,8 +14,7 @@ public sealed class CloseCashierAssignments(IDbSession session, TimeProvider tim
     public Task HandleAsync(UtilizatorDezactivat evt, CancellationToken ct)
     {
         session.RequireTransaction();
-        return session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_TreasuryAccountUser_CloseForUser",
-            new { evt.UserId, Day = BusinessDay.Today(time).ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct));
+        return session.Connection.ExecuteAsync(session.Proc("fin.usp_TreasuryAccountUser_CloseForUser",
+            new { evt.UserId, Day = BusinessDay.Today(time).ToDateTime(TimeOnly.MinValue) }, ct));
     }
 }

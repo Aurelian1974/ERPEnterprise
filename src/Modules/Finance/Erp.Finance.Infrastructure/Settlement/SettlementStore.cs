@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Domain;
@@ -13,16 +14,13 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 {
     public async Task<OpenItemCreated> CreateItemAsync(OpenItemRecord item, int userId, CancellationToken ct)
     {
-        var schedules = new DataTable();
-        schedules.Columns.Add("RowNo", typeof(int));
-        schedules.Columns.Add("DueDate", typeof(DateTime));
-        schedules.Columns.Add("Amount", typeof(decimal));
+        var schedules = Tvp.Create(("RowNo", typeof(int)), ("DueDate", typeof(DateTime)), ("Amount", typeof(decimal)));
         for (var i = 0; i < item.Schedules.Count; i++)
         {
-            schedules.Rows.Add(i + 1, item.Schedules[i].DueDate.ToDateTime(TimeOnly.MinValue), item.Schedules[i].Amount);
+            schedules.AddRow(i + 1, item.Schedules[i].DueDate.ToDateTime(TimeOnly.MinValue), item.Schedules[i].Amount);
         }
 
-        var row = await session.Connection.QuerySingleAsync<(long Id, bool Created, byte AutoAllocationMode, bool IsPartnerPaymentBlocked)>(Command(
+        var row = await session.Connection.QuerySingleAsync<(long Id, bool Created, byte AutoAllocationMode, bool IsPartnerPaymentBlocked)>(session.Proc(
             "fin.usp_OpenItem_Create", new
             {
                 item.CompanyId, item.PartnerId, Role = (byte)item.Role, Kind = (byte)item.Kind, item.SourceModule, item.SourceDocumentType, item.SourceDocumentId,
@@ -35,12 +33,12 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     }
 
     public Task<CreditNoteVatExcess?> CreditNoteVatExcessAsync(int companyId, long creditNoteId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<CreditNoteVatExcess?>(Command("fin.usp_VatCashEntry_CreditNote",
+        session.Connection.QuerySingleOrDefaultAsync<CreditNoteVatExcess?>(session.Proc("fin.usp_VatCashEntry_CreditNote",
             new { CompanyId = companyId, CreditNoteId = creditNoteId }, ct));
 
     public async Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon,
         int userId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<VatRow>(Command("fin.usp_VatCashEntry_CreditNoteWrite", new
+        (await session.Connection.QueryAsync<VatRow>(session.Proc("fin.usp_VatCashEntry_CreditNoteWrite", new
         {
             CompanyId = companyId, CreditNoteId = creditNoteId, BaseAmountRon = baseAmountRon, VatAmountRon = vatAmountRon, UserId = userId,
         }, ct)).ConfigureAwait(false))
@@ -49,7 +47,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<IReadOnlyList<OpenItemCandidate>> CandidatesAsync(int companyId, int partnerId, PartnerRole role, string currencyCode, byte side,
         IReadOnlyCollection<long>? ids, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<CandidateRow>(Command("fin.usp_OpenItem_Candidates", new
+        (await session.Connection.QueryAsync<CandidateRow>(session.Proc("fin.usp_OpenItem_Candidates", new
         {
             CompanyId = companyId, PartnerId = partnerId, Role = (byte)role, CurrencyCode = currencyCode, Side = side,
             Ids = ids is null ? null : System.Text.Json.JsonSerializer.Serialize(ids),
@@ -60,43 +58,33 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<AllocationOutcome> AllocateAsync(int companyId, IReadOnlyList<PlannedAllocation> allocations, int userId, CancellationToken ct)
     {
-        using var table = new DataTable();
-        foreach (var (name, type) in new (string, Type)[]
-        {
+        using var table = Tvp.Create(
             ("RowNo", typeof(int)), ("DebitOpenItemId", typeof(long)), ("CreditOpenItemId", typeof(long)), ("DebitAmount", typeof(decimal)),
             ("CreditAmount", typeof(decimal)), ("AmountRonDebit", typeof(decimal)), ("AmountRonCredit", typeof(decimal)), ("AllocationDate", typeof(DateTime)),
             ("Source", typeof(byte)), ("CompensationId", typeof(int)), ("WriteOffId", typeof(int)), ("CommercialPaperId", typeof(int)),
             ("CrossRate", typeof(decimal)), ("CrossRateSource", typeof(byte)), ("DifferenceRon", typeof(decimal)), ("FxOpenItemId", typeof(long)),
-            ("IsIndexed", typeof(bool)), ("IndexedAmount", typeof(decimal)),
-        })
-        {
-            table.Columns.Add(name, type);
-        }
+            ("IsIndexed", typeof(bool)), ("IndexedAmount", typeof(decimal)));
 
         for (var i = 0; i < allocations.Count; i++)
         {
             var (a, date, fx) = allocations[i];
-            table.Rows.Add(i + 1, a.DebitOpenItemId, a.CreditOpenItemId, fx.DebitAmount, fx.CreditAmount, fx.AmountRonDebit, fx.AmountRonCredit, Day(date),
-                (byte)a.Source, (object?)a.CompensationId ?? DBNull.Value, (object?)a.WriteOffId ?? DBNull.Value, (object?)a.CommercialPaperId ?? DBNull.Value,
-                (object?)fx.CrossRate ?? DBNull.Value, fx.CrossRateSource is { } source ? (byte)source : DBNull.Value, fx.DifferenceRon,
-                (object?)fx.FxOpenItemId ?? DBNull.Value, fx.IsIndexed, (object?)fx.IndexedAmount ?? DBNull.Value);
+            table.AddRow(i + 1, a.DebitOpenItemId, a.CreditOpenItemId, fx.DebitAmount, fx.CreditAmount, fx.AmountRonDebit, fx.AmountRonCredit, Day(date),
+                (byte)a.Source, a.CompensationId, a.WriteOffId, a.CommercialPaperId,
+                fx.CrossRate, fx.CrossRateSource is { } source ? (byte)source : null, fx.DifferenceRon,
+                fx.FxOpenItemId, fx.IsIndexed, fx.IndexedAmount);
         }
 
-        using var corrections = new DataTable();
-        corrections.Columns.Add("RowNo", typeof(int));
-        corrections.Columns.Add("OpenItemId", typeof(long));
-        corrections.Columns.Add("RunId", typeof(int));
-        corrections.Columns.Add("ForeignAmount", typeof(decimal));
-        corrections.Columns.Add("DifferenceRon", typeof(decimal));
+        var corrections = Tvp.Create(("RowNo", typeof(int)), ("OpenItemId", typeof(long)), ("RunId", typeof(int)),
+            ("ForeignAmount", typeof(decimal)), ("DifferenceRon", typeof(decimal)));
         for (var i = 0; i < allocations.Count; i++)
         {
             foreach (var c in allocations[i].Fx.Corrections)
             {
-                corrections.Rows.Add(i + 1, c.OpenItemId, c.RunId, c.ForeignAmount, c.DifferenceRon);
+                corrections.AddRow(i + 1, c.OpenItemId, c.RunId, c.ForeignAmount, c.DifferenceRon);
             }
         }
 
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Allocation_CreateBatch", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Allocation_CreateBatch", new
         {
             CompanyId = companyId, Allocations = table.AsTableValuedParameter("fin.AllocationList"),
             Corrections = corrections.AsTableValuedParameter("fin.FxCorrectionList"), UserId = userId,
@@ -106,7 +94,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<IReadOnlyList<FxLockedItem>> LockForAllocationAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_OpenItem_LockForAllocation",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_OpenItem_LockForAllocation",
             new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false);
         var items = (await grid.ReadAsync<LockedRow>().ConfigureAwait(false)).ToList();
         var runs = (await grid.ReadAsync<(long OpenItemId, int RunId, DateTime RevaluationDate, decimal AppliedDifferenceRon, decimal AppliedOn)>().ConfigureAwait(false))
@@ -120,13 +108,13 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     }
 
     public Task SetIndexAsync(int companyId, long openItemId, string indexCurrencyCode, decimal indexedAmount, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_OpenItem_SetIndex",
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_OpenItem_SetIndex",
             new { CompanyId = companyId, Id = openItemId, IndexCurrencyCode = indexCurrencyCode, IndexedAmount = indexedAmount }, ct));
 
     public async Task<AllocationOutcome> UndoAsync(int companyId, IReadOnlyCollection<long> allocationIds, string? reason, bool allowDocumentSource, DateOnly today,
         int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Allocation_Undo", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Allocation_Undo", new
         {
             CompanyId = companyId, AllocationIds = System.Text.Json.JsonSerializer.Serialize(allocationIds), Reason = reason, AllowDocumentSource = allowDocumentSource,
             Today = Day(today), UserId = userId,
@@ -137,7 +125,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     public async Task<(IReadOnlyList<PaymentOpenItem> Items, IReadOnlyList<ActiveAllocation> Allocations)> PaymentItemsAsync(int companyId,
         string sourceDocumentType, long sourceDocumentId, string? sourceLineKey, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_OpenItem_PaymentItems", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_OpenItem_PaymentItems", new
         {
             CompanyId = companyId, SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId, SourceLineKey = sourceLineKey,
         }, ct)).ConfigureAwait(false);
@@ -153,7 +141,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<IReadOnlyList<OpenItemListDto>> ListOpenAsync(int companyId, int partnerId, PartnerRole? role, CancellationToken ct, bool onlyOpen = true,
         DateOnly? from = null, DateOnly? to = null) =>
-        (await session.Connection.QueryAsync<OpenRow>(Command("fin.usp_OpenItem_ListOpen", new
+        (await session.Connection.QueryAsync<OpenRow>(session.Proc("fin.usp_OpenItem_ListOpen", new
         {
             CompanyId = companyId, PartnerId = partnerId, Role = (byte?)role, OnlyOpen = onlyOpen, From = from is { } f ? Day(f) : (DateTime?)null,
             To = to is { } t ? Day(t) : (DateTime?)null,
@@ -165,7 +153,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<PartnerBalanceListDto> ListBalancesAsync(int companyId, PartnerBalanceFilter filter, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PartnerBalance_List", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PartnerBalance_List", new
         {
             CompanyId = companyId, AsOf = Day(filter.AsOf), Role = (byte?)filter.Role, filter.Search, filter.OnlyOverdue, filter.OnlyUnallocated, filter.BothRoles,
             PartnerIds = filter.PartnerIds is null ? null : System.Text.Json.JsonSerializer.Serialize(filter.PartnerIds),
@@ -181,26 +169,26 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     }
 
     public async Task<IReadOnlyList<PartnerAllocationDto>> ListAllocationsAsync(int companyId, int partnerId, PartnerRole? role, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PartnerAllocationRow>(Command("fin.usp_Allocation_ListForPartner",
+        (await session.Connection.QueryAsync<PartnerAllocationRow>(session.Proc("fin.usp_Allocation_ListForPartner",
             new { CompanyId = companyId, PartnerId = partnerId, Role = (byte?)role }, ct)).ConfigureAwait(false))
         .Select(a => new PartnerAllocationDto(a.Id, (PartnerRole)a.Role, DateOnly.FromDateTime(a.AllocationDate), (AllocationSource)a.Source, a.Status,
             Money.Format(a.Amount), a.CurrencyCode, a.DebitOpenItemId, a.DebitDocumentNo, (OpenItemKind)a.DebitKind, a.CreditOpenItemId, a.CreditDocumentNo,
             (OpenItemKind)a.CreditKind, a.UndoneAt, a.UndoReason, a.CreatedAt, a.CreatedByName)).ToList();
 
     public async Task<IReadOnlyList<InvoiceToPay>> InvoicesToPayAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<InvoiceToPayRow>(Command("fin.usp_OpenItem_ForPaymentOrders",
+        (await session.Connection.QueryAsync<InvoiceToPayRow>(session.Proc("fin.usp_OpenItem_ForPaymentOrders",
             new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false))
         .Select(r => new InvoiceToPay(r.OpenItemId, r.PartnerId, r.PartnerName, (PartnerRole)r.Role, (OpenItemKind)r.Kind, r.DocumentNo, r.CurrencyCode, r.OpenAmount,
             r.IsDisputed, r.IsBlockedForPayment, r.PartnerBlocked, r.PartnerBankAccountId)).ToList();
 
     public async Task<IReadOnlyList<DueScheduleDayDto>> DueScheduleAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(DateTime? DueDay, int ReceivableCount, decimal ReceivableRon, int PayableCount, decimal PayableRon)>(Command(
+        (await session.Connection.QueryAsync<(DateTime? DueDay, int ReceivableCount, decimal ReceivableRon, int PayableCount, decimal PayableRon)>(session.Proc(
             "fin.usp_DueSchedule_Report", new { CompanyId = companyId, From = Day(from), To = Day(to) }, ct)).ConfigureAwait(false))
         .Select(d => new DueScheduleDayDto(d.DueDay is { } day ? DateOnly.FromDateTime(day) : null, d.ReceivableCount, Money.Format(d.ReceivableRon), d.PayableCount,
             Money.Format(d.PayableRon))).ToList();
 
     public async Task<IReadOnlyList<DueItemDto>> DueItemsAsync(int companyId, PartnerRole role, DateOnly? day, DateOnly? before, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<DueItemRow>(Command("fin.usp_DueSchedule_Items", new
+        (await session.Connection.QueryAsync<DueItemRow>(session.Proc("fin.usp_DueSchedule_Items", new
         {
             CompanyId = companyId, Role = (byte)role, Day = day is { } d ? Day(d) : (DateTime?)null, Before = before is { } b ? Day(b) : (DateTime?)null,
         }, ct)).ConfigureAwait(false))
@@ -209,14 +197,14 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
             r.PartnerBlocked, (EInvoiceStatus)r.EInvoiceStatus, r.SpvExempt, r.PartnerBankAccountId)).ToList();
 
     public async Task<IReadOnlyList<PartnerBalanceDto>> BalanceAsync(int companyId, int partnerId, PartnerRole? role, DateOnly asOf, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<BalanceRow>(Command("fin.usp_PartnerBalance_Get",
+        (await session.Connection.QueryAsync<BalanceRow>(session.Proc("fin.usp_PartnerBalance_Get",
             new { CompanyId = companyId, PartnerId = partnerId, Role = (byte?)role, AsOf = Day(asOf) }, ct)).ConfigureAwait(false))
         .Select(r => new PartnerBalanceDto(r.CompanyId, r.PartnerId, (PartnerRole)r.Role, r.CurrencyCode, r.Balance, r.BalanceRon, r.OverdueRon, r.MaxOverdueDays,
             r.UnallocatedPaymentsRon, asOf)).ToList();
 
     public Task<byte[]> SetFlagsAsync(int companyId, long id, bool? isDisputed, string? disputeNote, bool? isBlockedForPayment, byte[] rowVersion, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_OpenItem_SetFlags", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_OpenItem_SetFlags", new
         {
             CompanyId = companyId, Id = id, IsDisputed = isDisputed, DisputeNote = disputeNote, IsBlockedForPayment = isBlockedForPayment, RowVersion = rowVersion,
             UserId = userId,
@@ -224,7 +212,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<PartnerFinanceProfileDto> GetProfileAsync(int companyId, int partnerId, PartnerRole role, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<ProfileRow>(Command("fin.usp_PartnerFinanceProfile_Get",
+        var r = await session.Connection.QuerySingleAsync<ProfileRow>(session.Proc("fin.usp_PartnerFinanceProfile_Get",
             new { CompanyId = companyId, PartnerId = partnerId, Role = (byte)role }, ct)).ConfigureAwait(false);
         return new PartnerFinanceProfileDto(r.PartnerId, (PartnerRole)r.Role, (AutoAllocationMode)r.AutoAllocationMode,
             r.PenaltyRatePerDay.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture), r.PenaltyGraceDays, r.PenaltyCapAtPrincipal,
@@ -232,7 +220,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     }
 
     public Task<byte[]> SaveProfileAsync(int companyId, PartnerFinanceProfileRecord profile, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_PartnerFinanceProfile_Save", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_PartnerFinanceProfile_Save", new
         {
             CompanyId = companyId, profile.PartnerId, Role = (byte)profile.Role, AutoAllocationMode = (byte)profile.AutoAllocationMode, profile.PenaltyRatePerDay,
             profile.PenaltyGraceDays, profile.PenaltyCapAtPrincipal, profile.ApplyFixedRecoveryCost, profile.IsPaymentBlocked, profile.BlockReason,
@@ -242,7 +230,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     public async Task<WriteOffCreated> CreateWriteOffAsync(int companyId, long openItemId, decimal? amount, WriteOffReason reason, string? note,
         DateOnly documentDate, decimal maxAmountRon, bool allowAboveThreshold, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<(int WriteOffId, long WriteOffOpenItemId, decimal Amount, bool ItemIsDebit)>(Command(
+        var r = await session.Connection.QuerySingleAsync<(int WriteOffId, long WriteOffOpenItemId, decimal Amount, bool ItemIsDebit)>(session.Proc(
             "fin.usp_WriteOff_Create", new
             {
                 CompanyId = companyId, OpenItemId = openItemId, Amount = amount, Reason = (byte)reason, Note = note, DocumentDate = Day(documentDate),
@@ -252,15 +240,15 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     }
 
     public Task<long?> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<long?>(Command("fin.usp_OpenItem_FindBySource",
+        session.Connection.QuerySingleOrDefaultAsync<long?>(session.Proc("fin.usp_OpenItem_FindBySource",
             new { SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId, Role = (byte)role }, ct));
 
     public async Task<DateOnly?> AllocationDateAsync(int companyId, long allocationId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<DateTime?>(Command("fin.usp_Allocation_Date", new { CompanyId = companyId, AllocationId = allocationId }, ct))
+        await session.Connection.QuerySingleOrDefaultAsync<DateTime?>(session.Proc("fin.usp_Allocation_Date", new { CompanyId = companyId, AllocationId = allocationId }, ct))
             .ConfigureAwait(false) is { } date ? DateOnly.FromDateTime(date) : null;
 
     public async Task<IReadOnlyDictionary<string, (byte SettlementKind, byte Direction)>> OperationTypeKindsAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string Code, byte SettlementKind, byte Direction)>(Command("fin.usp_TreasuryOperationType_Kinds", new { }, ct))
+        (await session.Connection.QueryAsync<(string Code, byte SettlementKind, byte Direction)>(session.Proc("fin.usp_TreasuryOperationType_Kinds", new { }, ct))
             .ConfigureAwait(false)).ToDictionary(t => t.Code, t => (t.SettlementKind, t.Direction), StringComparer.Ordinal);
 
     private static async Task<AllocationOutcome> ReadOutcomeAsync(SqlMapper.GridReader grid)
@@ -285,9 +273,6 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     }
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record CandidateRow(long Id, byte Kind, string DocumentNo, DateTime DocumentDate, DateTime DueDate, string CurrencyCode, decimal Amount,
         decimal OpenAmount, bool IsDisputed, bool IsBlockedForPayment, byte EInvoiceStatus, bool SpvExempt, bool IsIndexed);
@@ -354,9 +339,9 @@ public sealed class PartnerBalanceQueries(ISettlementStore store) : IPartnerBala
 public sealed class OpenItemAllocationQuery(IDbSession session) : IOpenItemAllocationQuery
 {
     public Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<decimal>(new CommandDefinition("""
+        session.Connection.QuerySingleAsync<decimal>(session.Sql("""
             SELECT CAST(ISNULL(SUM(ABS(Amount) - ABS(OpenAmount)), 0) AS decimal(19,2))
             FROM fin.OpenItem
             WHERE CompanyId = @companyId AND SourceDocumentType = @sourceDocumentType AND SourceDocumentId = @sourceDocumentId;
-            """, new { companyId, sourceDocumentType, sourceDocumentId }, session.Transaction, cancellationToken: ct));
+            """, new { companyId, sourceDocumentType, sourceDocumentId }, ct));
 }

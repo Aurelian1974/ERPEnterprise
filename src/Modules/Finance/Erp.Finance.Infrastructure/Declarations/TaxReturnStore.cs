@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Declarations;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Declarations;
@@ -13,7 +14,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 {
     public async Task<(IReadOnlyList<VatSummaryRow> Rows, int Hash)> VatSummaryAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_VatRegister_Summary", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_VatRegister_Summary", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
             .ConfigureAwait(false);
         var rows = (await grid.ReadAsync<VatSummaryRow>().ConfigureAwait(false)).ToList();
         var hash = await grid.ReadSingleAsync<(int Hash, int Rows)>().ConfigureAwait(false);
@@ -21,15 +22,15 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
     }
 
     public async Task<IReadOnlyList<PartnerVatRow>> VatByPartnerAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PartnerVatRow>(Command("fin.usp_VatRegister_ByPartner", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
+        (await session.Connection.QueryAsync<PartnerVatRow>(session.Proc("fin.usp_VatRegister_ByPartner", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<InvoiceNumber>> InvoiceNumbersAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<InvoiceNumber>(Command("fin.usp_VatRegister_InvoiceNumbers", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
+        (await session.Connection.QueryAsync<InvoiceNumber>(session.Proc("fin.usp_VatRegister_InvoiceNumbers", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
             .ConfigureAwait(false)).ToList();
 
     public Task SavePartnerLinesAsync(int companyId, int id, IReadOnlyList<PartnerLine> lines, IReadOnlyList<InvoiceSeriesLine>? series, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_SavePartnerLines", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_SavePartnerLines", new
         {
             CompanyId = companyId, Id = id,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
@@ -47,7 +48,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
     public Task<int> SaveAsync(int companyId, string formCode, DateOnly from, DateOnly to, DateOnly? dueDate, TaxComputation computation, int hash, int userId,
         int? formVersionId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_TaxReturn_Save", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_TaxReturn_Save", new
         {
             CompanyId = companyId, FormCode = formCode, PeriodFrom = D(from), PeriodTo = D(to), DueDate = dueDate is { } d ? D(d) : (DateTime?)null,
             Lines = JsonSerializer.Serialize(computation.Lines.Select(l => new
@@ -59,7 +60,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
     public async Task<TaxFormMapping> FormMappingAsync(string formCode, DateOnly date, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_TaxFormMapping_Get", new { FormCode = formCode, Date = D(date) }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_TaxFormMapping_Get", new { FormCode = formCode, Date = D(date) }, ct))
             .ConfigureAwait(false);
         var version = await grid.ReadSingleAsync<(int Id, string Version, string? XmlNamespace)>().ConfigureAwait(false);
         var rows = (await grid.ReadAsync<TaxFormRow>().ConfigureAwait(false)).ToList();
@@ -67,13 +68,13 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
     }
 
     public Task<decimal> CarriedRefundAsync(int companyId, DateOnly before, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<decimal>(Command("fin.usp_TaxReturn_CarriedRefund", new { CompanyId = companyId, Before = D(before) }, ct));
+        session.Connection.QuerySingleAsync<decimal>(session.Proc("fin.usp_TaxReturn_CarriedRefund", new { CompanyId = companyId, Before = D(before) }, ct));
 
     public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 
     public Task<byte[]> SetRefundOptionAsync(int companyId, int id, byte[] rowVersion, bool requestRefund, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_TaxReturn_SetRefundOption", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_TaxReturn_SetRefundOption", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, RequestRefund = requestRefund, UserId = userId,
         }, ct));
@@ -81,13 +82,13 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
     public async Task<VatClosingLedger> VatClosingAsync(int companyId, DateOnly start, DateOnly end, CancellationToken ct)
     {
         var row = await session.Connection.QuerySingleAsync<(bool IsVatPeriodEnd, DateTime VatFrom, decimal Collected, decimal Deductible)>(
-            Command("fin.usp_VatClosing_Balances", new { CompanyId = companyId, Start = D(start), End = D(end) }, ct)).ConfigureAwait(false);
+            session.Proc("fin.usp_VatClosing_Balances", new { CompanyId = companyId, Start = D(start), End = D(end) }, ct)).ConfigureAwait(false);
         return new VatClosingLedger(row.IsVatPeriodEnd, DateOnly.FromDateTime(row.VatFrom), row.Collected, row.Deductible);
     }
 
     public async Task<TaxReturnDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_TaxReturn_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_TaxReturn_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<Header>().ConfigureAwait(false);
         if (h is null)
         {
@@ -114,12 +115,12 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
     }
 
     public Task<int?> FindAsync(int companyId, string formCode, DateOnly periodFrom, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(Command("fin.usp_TaxReturn_Find", new { CompanyId = companyId, FormCode = formCode, PeriodFrom = D(periodFrom) }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("fin.usp_TaxReturn_Find", new { CompanyId = companyId, FormCode = formCode, PeriodFrom = D(periodFrom) }, ct));
 
     public async Task<TaxReturnState> TransitionAsync(int companyId, int id, byte[] rowVersion, string action, int? hash, string? registrationNumber, int userId,
         CancellationToken ct)
     {
-        var s = await session.Connection.QuerySingleAsync<StateRow>(Command("fin.usp_TaxReturn_Transition", new
+        var s = await session.Connection.QuerySingleAsync<StateRow>(session.Proc("fin.usp_TaxReturn_Transition", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, Action = action, Hash = hash, RegistrationNumber = registrationNumber, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -129,7 +130,7 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
     }
 
     public Task SaveComparisonAsync(int companyId, int id, IReadOnlyList<PrecompletedDifference> rows, bool imported, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_SaveComparison", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_SaveComparison", new
         {
             CompanyId = companyId, Id = id, Imported = imported, UserId = userId,
             Rows = JsonSerializer.Serialize(rows.Select(r => new
@@ -139,52 +140,52 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
         }, ct));
 
     public Task ExplainAsync(int companyId, int id, string rowCode, string columnCode, string explanation, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_Explain", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_Explain", new
         {
             CompanyId = companyId, Id = id, RowCode = rowCode, ColumnCode = columnCode, Explanation = explanation, UserId = userId,
         }, ct));
 
     public Task SaveFileAsync(int companyId, int id, byte kind, string fileName, byte[] content, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_SaveFile", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_SaveFile", new
         {
             CompanyId = companyId, Id = id, Kind = kind, FileName = fileName, Content = content, UserId = userId,
         }, ct));
 
     public async Task<TaxFile?> GetFileAsync(int companyId, int fileId, CancellationToken ct)
     {
-        var f = await session.Connection.QuerySingleOrDefaultAsync<(string FileName, byte[] Content)?>(Command("fin.usp_TaxReturn_GetFile",
+        var f = await session.Connection.QuerySingleOrDefaultAsync<(string FileName, byte[] Content)?>(session.Proc("fin.usp_TaxReturn_GetFile",
             new { CompanyId = companyId, FileId = fileId }, ct)).ConfigureAwait(false);
         return f is { } v ? new TaxFile(v.FileName, v.Content) : null;
     }
 
     public async Task<IReadOnlyList<(int Id, string FormCode, DateOnly From, DateOnly To, int? Hash)>> MarkReviewAsync(int companyId, DateOnly from, DateOnly to,
         bool reopened, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int Id, string FormCode, DateTime From, DateTime To, int? Hash)>(Command("fin.usp_TaxReturn_MarkReview", new
+        (await session.Connection.QueryAsync<(int Id, string FormCode, DateTime From, DateTime To, int? Hash)>(session.Proc("fin.usp_TaxReturn_MarkReview", new
         {
             CompanyId = companyId, From = D(from), To = D(to), Reopened = reopened,
         }, ct)).ConfigureAwait(false)).Select(r => (r.Id, r.FormCode, DateOnly.FromDateTime(r.From), DateOnly.FromDateTime(r.To), r.Hash)).ToList();
 
     public Task ClearReviewAsync(int companyId, int id, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_ClearReview", new { CompanyId = companyId, Id = id }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_ClearReview", new { CompanyId = companyId, Id = id }, ct));
 
     public Task SaveCalendarAsync(int companyId, IReadOnlyList<TaxDeadline> items, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxCalendar_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxCalendar_Save", new
         {
             CompanyId = companyId,
             Items = JsonSerializer.Serialize(items.Select(i => new { formCode = i.FormCode, periodFrom = D(i.PeriodFrom), periodTo = D(i.PeriodTo), dueDate = D(i.DueDate) })),
         }, ct));
 
     public async Task<IReadOnlyList<TaxCalendarItemDto>> CalendarAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<CalendarRow>(Command("fin.usp_TaxCalendar_List", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
+        (await session.Connection.QueryAsync<CalendarRow>(session.Proc("fin.usp_TaxCalendar_List", new { CompanyId = companyId, From = D(from), To = D(to) }, ct))
             .ConfigureAwait(false)).Select(r => new TaxCalendarItemDto(r.FormCode, r.FormName, DateOnly.FromDateTime(r.PeriodFrom), DateOnly.FromDateTime(r.PeriodTo),
             DateOnly.FromDateTime(r.DueDate), r.ReturnId, r.Status, r.NeedsReview ?? false, r.AmountDue is { } a ? Money.Format(a) : null)).ToList();
 
     public Task<int> CreateCorrectiveAsync(int companyId, int id, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_TaxReturn_CreateCorrective", new { CompanyId = companyId, Id = id, UserId = userId }, ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_TaxReturn_CreateCorrective", new { CompanyId = companyId, Id = id, UserId = userId }, ct));
 
     public Task SetManualValueAsync(int companyId, int id, byte[] rowVersion, string rowCode, string columnCode, decimal? value, string? reason, int userId,
         CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_TaxReturn_SetManualValue", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_SetManualValue", new
         {
             CompanyId = companyId, Id = id, RowVersion = rowVersion, RowCode = rowCode, ColumnCode = columnCode, Value = value, Reason = reason, UserId = userId,
         }, ct));
@@ -248,9 +249,6 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
         command.Parameters.Add(p);
     }
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record Header(int Id, string FormCode, string FormName, DateTime PeriodFrom, DateTime PeriodTo, byte Kind, byte Status, bool NeedsReview,
         DateTime? DueDate, DateTime? CalculatedAt, int? CalculationHash, DateTime? GeneratedAt, DateTime? SubmittedAt, string? RegistrationNumber, decimal AmountDue,

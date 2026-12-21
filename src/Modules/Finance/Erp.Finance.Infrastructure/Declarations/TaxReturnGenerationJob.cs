@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Declarations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -11,24 +11,21 @@ namespace Erp.Finance.Infrastructure.Declarations;
 public sealed class TaxReturnGenerationStore(IDbSession session) : ITaxReturnGenerationStore
 {
     public Task<int> QueueAsync(int companyId, int returnId, byte[] rowVersion, int hash, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_TaxReturnGeneration_Queue", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_TaxReturnGeneration_Queue", new
         {
             CompanyId = companyId, Id = returnId, RowVersion = rowVersion, Hash = hash, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<QueuedTaxReturnGeneration>> NextAsync(int take, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<QueuedTaxReturnGeneration>(Command("fin.usp_TaxReturnGeneration_Next", new { Take = take }, ct))
+        (await session.Connection.QueryAsync<QueuedTaxReturnGeneration>(session.Proc("fin.usp_TaxReturnGeneration_Next", new { Take = take }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<bool> UpdateAsync(int id, byte status, byte progress, string? stage, int? segments, string? error, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<int>(Command("fin.usp_TaxReturnGeneration_Update", new
+        await session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_TaxReturnGeneration_Update", new
         {
             Id = id, Status = status, Progress = progress, Stage = stage, Segments = segments,
             Error = error is { Length: > 1000 } ? error[..1000] : error,
         }, ct)).ConfigureAwait(false) > 0;
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 }
 
 /// <summary>

@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Finance.Domain.Treasury;
@@ -19,29 +19,29 @@ public sealed class CashRegisterStore(IDbSession session) : ICashRegisterStore
     internal static async Task<CashDayClosing> CloseAsync(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction? transaction,
         int companyId, int treasuryAccountId, DateOnly day, int userId, CancellationToken ct)
     {
-        var row = await connection.QuerySingleAsync<ClosingRow>(new CommandDefinition("fin.usp_CashRegisterDay_Close", new
+        var row = await connection.QuerySingleAsync<ClosingRow>(DbCommands.Proc("fin.usp_CashRegisterDay_Close", new
         {
             TreasuryAccountId = treasuryAccountId, CompanyId = companyId, Day = day.ToDateTime(TimeOnly.MinValue), UserId = userId,
-        }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, transaction, ct)).ConfigureAwait(false);
         return new CashDayClosing(row.CashRegisterDayId, DateOnly.FromDateTime(row.Day), row.OpeningBalance, row.TotalIn, row.TotalOut, row.ClosingBalance,
             row.FirstPageNo, row.LastPageNo, row.MaxClosingBalance, row.LegalLimit, row.CurrencyCode.Trim());
     }
 
     public async Task<IReadOnlyList<DateOnly>> ReopenAsync(int companyId, int treasuryAccountId, DateOnly day, string reason, int userId,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<DateTime>(new CommandDefinition("fin.usp_CashRegisterDay_Reopen", new
+        (await session.Connection.QueryAsync<DateTime>(session.Proc("fin.usp_CashRegisterDay_Reopen", new
         {
             TreasuryAccountId = treasuryAccountId, CompanyId = companyId, Day = day.ToDateTime(TimeOnly.MinValue), Reason = reason, UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        }, ct)).ConfigureAwait(false))
         .Select(DateOnly.FromDateTime).ToList();
 
     public async Task<(IReadOnlyList<CashRegisterDayRow> Days, IReadOnlyList<CashRegisterDocumentRow> Documents)?> GetAsync(int companyId,
         int treasuryAccountId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_CashRegister_Get", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashRegister_Get", new
         {
             CompanyId = companyId, TreasuryAccountId = treasuryAccountId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         if (grid.IsConsumed)
         {
             return null;
@@ -57,15 +57,14 @@ public sealed class CashRegisterStore(IDbSession session) : ICashRegisterStore
     }
 
     public async Task<CashRegisterPdfTarget?> PdfTargetAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<CashRegisterPdfTarget>(new CommandDefinition("fin.usp_CashRegisterDay_PdfTarget", new
+        await session.Connection.QuerySingleOrDefaultAsync<CashRegisterPdfTarget>(session.Proc("fin.usp_CashRegisterDay_PdfTarget", new
         {
             CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = day.ToDateTime(TimeOnly.MinValue),
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
 
     public async Task<bool> SetPdfAsync(int cashRegisterDayId, int attachmentId, int userId, CancellationToken ct) =>
-        await session.Connection.ExecuteScalarAsync<int>(new CommandDefinition("fin.usp_CashRegisterDay_SetPdf",
-            new { Id = cashRegisterDayId, AttachmentId = attachmentId, UserId = userId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false) == 1;
+        await session.Connection.ExecuteScalarAsync<int>(session.Proc("fin.usp_CashRegisterDay_SetPdf",
+            new { Id = cashRegisterDayId, AttachmentId = attachmentId, UserId = userId }, ct)).ConfigureAwait(false) == 1;
 
     private sealed record ClosingRow(int CashRegisterDayId, DateTime Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance,
         int? FirstPageNo, int? LastPageNo, decimal? MaxClosingBalance, decimal? LegalLimit, string CurrencyCode);
@@ -114,9 +113,8 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
         var yesterday = BusinessDay.Today(clock).AddDays(-1);
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
-        var candidates = (await sql.QueryAsync<(int TreasuryAccountId, int CompanyId, string Code, DateTime Day)>(new CommandDefinition(
-            "fin.usp_CashRegisterDay_ListAutoClose", new { UpTo = yesterday.ToDateTime(TimeOnly.MinValue) }, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var candidates = (await sql.QueryAsync<(int TreasuryAccountId, int CompanyId, string Code, DateTime Day)>(DbCommands.Proc(
+            "fin.usp_CashRegisterDay_ListAutoClose", new { UpTo = yesterday.ToDateTime(TimeOnly.MinValue) }, null, ct)).ConfigureAwait(false)).ToList();
 
         var closed = new List<(int, DateOnly)>();
         var leftOpen = new List<(int, DateOnly, string)>();
@@ -168,7 +166,7 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
     }
 
     private static async Task WriteOutboxAsync(SqlConnection sql, SqlTransaction transaction, int companyId, IntegrationEvent envelope, Type type, CancellationToken ct) =>
-        await sql.ExecuteAsync(new CommandDefinition("core.usp_Outbox_Enqueue", new
+        await sql.ExecuteAsync(DbCommands.Proc("core.usp_Outbox_Enqueue", new
         {
             envelope.EventId,
             EventType = new DbString { Value = type.FullName, Length = 200 },
@@ -177,17 +175,17 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
             envelope.CorrelationId,
             Payload = JsonSerializer.Serialize(envelope, type, Json),
             OccurredAt = envelope.OccurredAtUtc,
-        }, transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, transaction, ct)).ConfigureAwait(false);
 
     private async Task AuditAsync(SqlConnection sql, SqlTransaction transaction, int companyId, CashDayClosing day, CancellationToken ct) =>
-        await sql.ExecuteAsync(new CommandDefinition("""
+        await sql.ExecuteAsync(DbCommands.Sql("""
             INSERT INTO core.AuditEntry (OccurredAt, UserId, CompanyId, Action, EntityType, EntityId, Changes, IpAddress, CorrelationId)
             VALUES (@OccurredAt, 1, @CompanyId, N'Fin.Cash.CloseDay', N'Fin.CashRegisterDay', @Id, @Changes, NULL, NEWID());
             """, new
         {
             OccurredAt = clock.GetUtcNow().UtcDateTime, CompanyId = companyId, Id = (long)day.CashRegisterDayId,
             Changes = JsonSerializer.Serialize(new { day.Day, day.ClosingBalance, day.FirstPageNo, day.LastPageNo, Automatic = true }, Json),
-        }, transaction, cancellationToken: ct)).ConfigureAwait(false);
+        }, transaction, ct)).ConfigureAwait(false);
 }
 
 /// <summary>
@@ -205,8 +203,8 @@ public sealed class CashAdvanceOverdue(FinanceConnection connection, TimeProvide
     {
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
-        var marked = (await sql.QueryAsync<int>(new CommandDefinition("fin.usp_CashAdvance_MarkOverdue",
-            new { Today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue) }, commandType: CommandType.StoredProcedure, cancellationToken: ct))
+        var marked = (await sql.QueryAsync<int>(DbCommands.Proc("fin.usp_CashAdvance_MarkOverdue",
+            new { Today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue) }, null, ct))
             .ConfigureAwait(false)).Count();
         log.LogInformation("Avansuri spre decontare marcate depășite: {Count}.", marked);
         return marked;

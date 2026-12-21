@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Accounts;
 
 namespace Erp.Finance.Infrastructure.Accounts;
@@ -10,9 +10,8 @@ public sealed class AccountSplitStore(IDbSession session) : IAccountSplitStore
 {
     public async Task<SplitInfo> LoadAsync(int companyId, int accountId, DateOnly splitDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fin.usp_Account_SplitInfo",
-            new { CompanyId = companyId, AccountId = accountId, SplitDate = splitDate.ToDateTime(TimeOnly.MinValue) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Account_SplitInfo",
+            new { CompanyId = companyId, AccountId = accountId, SplitDate = splitDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         var account = (await grid.ReadAsync<AccountRow>().ConfigureAwait(false)).Select(a => new SplitSourceAccount(a.Id, a.Code, a.Level, a.IsActive,
             a.CompanyId, a.IsPostable)).SingleOrDefault();
         var children = (await grid.ReadAsync<ChildRow>().ConfigureAwait(false)).Select(c => new SplitChildAccount(c.Id, c.Code, c.IsActive, c.IsPostable,

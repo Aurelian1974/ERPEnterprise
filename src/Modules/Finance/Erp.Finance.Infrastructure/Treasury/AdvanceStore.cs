@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Domain;
@@ -12,7 +13,7 @@ namespace Erp.Finance.Infrastructure.Treasury;
 public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
 {
     public async Task<IReadOnlyList<CashAdvanceItemDto>> ListAdvancesAsync(int companyId, byte filter, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AdvanceRow>(Proc("fin.usp_CashAdvance_List", new { CompanyId = companyId, Filter = filter, Today = D(today) }, ct))
+        (await session.Connection.QueryAsync<AdvanceRow>(session.Proc("fin.usp_CashAdvance_List", new { CompanyId = companyId, Filter = filter, Today = D(today) }, ct))
             .ConfigureAwait(false))
         .Select(a => new CashAdvanceItemDto(a.Id, a.EmployeeId, a.EmployeeName, (AdvancePurpose)a.Purpose, a.CurrencyCode.Trim(), Money.Format(a.Amount),
             Money.Format(a.SettledAmount), Money.Format(a.ReturnedAmount), Money.Format(a.PaidDifference), Money.Format(a.Balance),
@@ -21,7 +22,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
 
     public async Task<IReadOnlyList<ExpenseTypeRates>> GetExpenseTypesAsync(DateOnly day, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_ExpenseReport_Lookups", new { CompanyId = 0, Day = D(day) }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ExpenseReport_Lookups", new { CompanyId = 0, Day = D(day) }, ct))
             .ConfigureAwait(false);
         return (await grid.ReadAsync<ExpenseTypeRates>().ConfigureAwait(false)).ToList();
     }
@@ -30,7 +31,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     {
         // Primul set (tipurile in vigoare la @Day) nu trebuie aici: @Day = NULL il lasa gol. DateOnly.MinValue (anul 1) nu incape
         // in parametrul datetime trimis de Dapper si oprea lista cu eroare 500.
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_ExpenseReport_Lookups", new { CompanyId = companyId, Day = (DateTime?)null },
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ExpenseReport_Lookups", new { CompanyId = companyId, Day = (DateTime?)null },
             ct)).ConfigureAwait(false);
         await grid.ReadAsync<ExpenseTypeRates>().ConfigureAwait(false);
         return (await grid.ReadAsync<ReportItemRow>().ConfigureAwait(false)).Select(r => new ExpenseReportItemDto(r.Id, r.Number,
@@ -39,10 +40,10 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     }
 
     public Task<bool> HasOverdueAsync(int companyId, int employeeId, DateOnly today, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<bool>(Proc("fin.usp_CashAdvance_HasOverdue", new { CompanyId = companyId, EmployeeId = employeeId, Today = D(today) }, ct));
+        session.Connection.QuerySingleAsync<bool>(session.Proc("fin.usp_CashAdvance_HasOverdue", new { CompanyId = companyId, EmployeeId = employeeId, Today = D(today) }, ct));
 
     public Task<int> CreateAdvanceAsync(CashAdvanceRecord advance, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Proc("fin.usp_CashAdvance_Create", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashAdvance_Create", new
         {
             advance.CompanyId, advance.EmployeeId, Purpose = (byte)advance.Purpose,
             CurrencyCode = new DbString { Value = advance.CurrencyCode, Length = 3, IsAnsi = true, IsFixedLength = true }, advance.Amount, advance.Description,
@@ -51,43 +52,36 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
         }, ct));
 
     public Task<int> GetOperationTypeIdAsync(string code, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("SELECT Id FROM fin.TreasuryOperationType WHERE CodeKey = UPPER(@Code)",
-            new { Code = code }, session.Transaction, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<int>(session.Sql("SELECT Id FROM fin.TreasuryOperationType WHERE CodeKey = UPPER(@Code)",
+            new { Code = code }, ct));
 
     public async Task<IReadOnlyDictionary<int, ExpenseReportInvoiceItem>> SupplierInvoicesAsync(int companyId, IReadOnlyCollection<int> invoiceIds, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int InvoiceId, int PartnerId, string DocumentNo, decimal OpenAmount)>(new CommandDefinition("fin.usp_ExpenseReport_SupplierPartners",
-            new { CompanyId = companyId, InvoiceIds = System.Text.Json.JsonSerializer.Serialize(invoiceIds) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<(int InvoiceId, int PartnerId, string DocumentNo, decimal OpenAmount)>(session.Proc("fin.usp_ExpenseReport_SupplierPartners",
+            new { CompanyId = companyId, InvoiceIds = System.Text.Json.JsonSerializer.Serialize(invoiceIds) }, ct)).ConfigureAwait(false))
             .ToDictionary(r => r.InvoiceId, r => new ExpenseReportInvoiceItem(r.PartnerId, r.DocumentNo, r.OpenAmount));
 
     public async Task<IReadOnlyList<ExpenseReportInvoiceDto>> SearchInvoicesAsync(int companyId, string? search, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int Id, string DocumentNo, DateTime DocumentDate, string SupplierName, string CurrencyCode, decimal OpenAmount)>(
-            Proc("fin.usp_ExpenseReport_InvoiceSearch", new { CompanyId = companyId, Search = search }, ct)).ConfigureAwait(false))
+            session.Proc("fin.usp_ExpenseReport_InvoiceSearch", new { CompanyId = companyId, Search = search }, ct)).ConfigureAwait(false))
         .Select(r => new ExpenseReportInvoiceDto(r.Id, r.DocumentNo, DateOnly.FromDateTime(r.DocumentDate), r.SupplierName, r.CurrencyCode.Trim(),
             Money.Format(r.OpenAmount))).ToList();
 
     public Task<FinanceSaved> SaveReportAsync(ExpenseReportRecord report, int userId, CancellationToken ct)
     {
-        var lines = new DataTable();
-        foreach (var (name, type) in new (string, Type)[]
-        {
+        var lines = Tvp.Create(
             ("LineNumber", typeof(short)), ("ExpenseTypeId", typeof(int)), ("JustificationKind", typeof(byte)), ("DocumentNo", typeof(string)),
             ("DocumentDate", typeof(DateTime)), ("SupplierFiscalCode", typeof(string)), ("SupplierInvoiceId", typeof(int)), ("Amount", typeof(decimal)),
             ("VatAmount", typeof(decimal)), ("CostCenterId", typeof(int)), ("ProjectId", typeof(int)), ("Days", typeof(decimal)), ("DailyAmount", typeof(decimal)),
-            ("NonTaxableAmount", typeof(decimal)), ("TaxableAmount", typeof(decimal)), ("Note", typeof(string)),
-        })
-        {
-            lines.Columns.Add(name, type);
-        }
+            ("NonTaxableAmount", typeof(decimal)), ("TaxableAmount", typeof(decimal)), ("Note", typeof(string)));
 
         foreach (var l in report.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.ExpenseTypeId, (byte)l.JustificationKind, V(l.DocumentNo), V(N(l.DocumentDate)), V(l.SupplierFiscalCode),
-                V(l.SupplierInvoiceId), l.Amount, l.VatAmount, V(l.CostCenterId), V(l.ProjectId), V(l.Days), V(l.DailyAmount), V(l.NonTaxableAmount),
-                V(l.TaxableAmount), V(l.Note));
+            lines.AddRow(l.LineNumber, l.ExpenseTypeId, (byte)l.JustificationKind, l.DocumentNo, N(l.DocumentDate), l.SupplierFiscalCode,
+                l.SupplierInvoiceId, l.Amount, l.VatAmount, l.CostCenterId, l.ProjectId, l.Days, l.DailyAmount, l.NonTaxableAmount,
+                l.TaxableAmount, l.Note);
         }
 
-        return session.Connection.QuerySingleAsync<FinanceSaved>(Proc("fin.usp_ExpenseReport_Save", new
+        return session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_ExpenseReport_Save", new
         {
             report.Id, report.CompanyId, report.EmployeeId, report.CashAdvanceId, DocumentDate = D(report.DocumentDate), report.Description, report.TotalJustified,
             Lines = lines.AsTableValuedParameter("fin.ExpenseReportLineList"), report.RowVersion, UserId = userId,
@@ -96,7 +90,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
 
     public async Task<ExpenseReportDetailDto?> GetReportAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Proc("fin.usp_ExpenseReport_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ExpenseReport_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<ReportRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -119,7 +113,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     public async Task<ExpenseReportStep> TransitionAsync(int companyId, int id, byte[] rowVersion, string action, string? number, bool separateDuties, int userId,
         CancellationToken ct, string? reason = null)
     {
-        var row = await session.Connection.QuerySingleAsync<StepRow>(Proc("fin.usp_ExpenseReport_Transition", new
+        var row = await session.Connection.QuerySingleAsync<StepRow>(session.Proc("fin.usp_ExpenseReport_Transition", new
         {
             Id = id, CompanyId = companyId, RowVersion = rowVersion, Action = new DbString { Value = action, Length = 10, IsAnsi = true }, Number = number,
             SeparateDuties = separateDuties, UserId = userId, Reason = reason,
@@ -128,10 +122,7 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
     }
 
     public Task SetSettlementAsync(int reportId, int cashDocumentId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Proc("fin.usp_ExpenseReport_SetSettlement", new { Id = reportId, CashDocumentId = cashDocumentId }, ct));
-
-    private CommandDefinition Proc(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_ExpenseReport_SetSettlement", new { Id = reportId, CashDocumentId = cashDocumentId }, ct));
 
     private static DateTime D(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
@@ -141,8 +132,6 @@ public sealed class AdvanceStore(IDbSession session) : IAdvanceStore
 
     /// <summary>datetime2 vine din SQL fara fel; fara UTC, JSON-ul pleaca fara Z si ecranul ar arata ora decalata.</summary>
     private static DateTime? Utc(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
-
-    private static object V<T>(T? value) => value is null ? DBNull.Value : value;
 
     private sealed record AdvanceRow(int Id, int EmployeeId, string EmployeeName, byte Purpose, string CurrencyCode, decimal Amount, decimal SettledAmount,
         decimal ReturnedAmount, decimal PaidDifference, decimal Balance, DateTime SettlementDueDate, DateTime? TripStartDate, DateTime? TripEndDate, byte Status,

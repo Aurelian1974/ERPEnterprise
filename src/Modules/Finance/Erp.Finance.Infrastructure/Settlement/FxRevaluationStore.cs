@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Fx;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
@@ -14,7 +14,7 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
     public async Task<(IReadOnlyList<string> Currencies, (int Year, int Month)? LastValidated)> InputsAsync(int companyId, DateOnly revaluationDate,
         bool includeAdvances, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_FxRevaluation_Inputs",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_FxRevaluation_Inputs",
             new { CompanyId = companyId, RevaluationDate = Day(revaluationDate), IncludeAdvances = includeAdvances }, ct)).ConfigureAwait(false);
         var currencies = (await grid.ReadAsync<string>().ConfigureAwait(false)).Select(c => c.Trim()).ToList();
         var last = (await grid.ReadAsync<(short Year, byte Month)>().ConfigureAwait(false)).ToList();
@@ -24,28 +24,24 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
     public async Task<int> GenerateAsync(int companyId, int year, int month, DateOnly revaluationDate, DateOnly rateDate, bool includeAdvances,
         IReadOnlyList<FxRateRecord> rates, int userId, CancellationToken ct)
     {
-        using var table = new DataTable();
-        table.Columns.Add("CurrencyCode", typeof(string));
-        table.Columns.Add("Rate", typeof(decimal));
-        table.Columns.Add("Multiplier", typeof(int));
-        table.Columns.Add("RateDate", typeof(DateTime));
-        table.Columns.Add("Source", typeof(string));
+        var table = Tvp.Create(("CurrencyCode", typeof(string)), ("Rate", typeof(decimal)), ("Multiplier", typeof(int)),
+            ("RateDate", typeof(DateTime)), ("Source", typeof(string)));
         foreach (var r in rates)
         {
-            table.Rows.Add(r.CurrencyCode, r.Rate, r.Multiplier, Day(r.RateDate), r.Source);
+            table.AddRow(r.CurrencyCode, r.Rate, r.Multiplier, Day(r.RateDate), r.Source);
         }
 
-        return await session.Connection.QuerySingleAsync<int>(Command("fin.usp_FxRevaluation_Generate", new
+        return await session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_FxRevaluation_Generate", new
         {
             CompanyId = companyId, Year = (short)year, Month = (byte)month, RevaluationDate = Day(revaluationDate), RateDate = Day(rateDate),
             IncludeAdvances = includeAdvances, Rates = table.AsTableValuedParameter("fin.FxRateList"), UserId = userId,
-        }, ct, 600)).ConfigureAwait(false);
+        }, ct, commandTimeout: 600)).ConfigureAwait(false);
     }
 
     public async Task<FxRunChanged> ValidateAsync(int companyId, int runId, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_FxRevaluation_Validate",
-            new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion, UserId = userId }, ct, 600)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_FxRevaluation_Validate",
+            new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion, UserId = userId }, ct, commandTimeout: 600)).ConfigureAwait(false);
         var run = await grid.ReadSingleAsync<ChangedRow>().ConfigureAwait(false);
         var totals = (await grid.ReadAsync<(string GlAccountCode, string? CounterGlAccountCode, string CurrencyCode, decimal DifferenceRon, int? PartnerId, byte? Role)>()
             .ConfigureAwait(false)).Select(t => new ReevaluareTotal(t.GlAccountCode, t.CounterGlAccountCode, t.CurrencyCode.Trim(), t.DifferenceRon, t.PartnerId,
@@ -56,18 +52,18 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
 
     public async Task<FxRunChanged> ReverseAsync(int companyId, int runId, byte[] rowVersion, DateOnly today, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_FxRevaluation_Reverse",
-            new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion, Today = Day(today), UserId = userId }, ct, 600)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_FxRevaluation_Reverse",
+            new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion, Today = Day(today), UserId = userId }, ct, commandTimeout: 600)).ConfigureAwait(false);
         var run = await grid.ReadSingleAsync<ChangedRow>().ConfigureAwait(false);
         var corrections = await ReadFxAsync(grid).ConfigureAwait(false);
         return run.ToChanged([], corrections);
     }
 
     public Task DeleteAsync(int companyId, int runId, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_FxRevaluation_Delete", new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_FxRevaluation_Delete", new { CompanyId = companyId, RunId = runId, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<FxRunItemDto>> ListAsync(int companyId, int? year, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("fin.usp_FxRevaluation_List", new { CompanyId = companyId, Year = (short?)year }, ct))
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("fin.usp_FxRevaluation_List", new { CompanyId = companyId, Year = (short?)year }, ct))
             .ConfigureAwait(false))
         .Select(r => new FxRunItemDto(r.Id, r.Number, r.PeriodYear, r.PeriodMonth, DateOnly.FromDateTime(r.RevaluationDate), DateOnly.FromDateTime(r.RateDate),
             (FxRunStatus)r.Status, Money.Format(r.TotalGainRon), Money.Format(r.TotalLossRon), Money.Format(r.NetRon), r.LineCount, r.IsStale, r.GeneratedAt,
@@ -75,7 +71,7 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
 
     public async Task<FxRunDto?> GetAsync(int companyId, int runId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_FxRevaluation_Get", new { CompanyId = companyId, RunId = runId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_FxRevaluation_Get", new { CompanyId = companyId, RunId = runId }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -106,9 +102,6 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
     private static string Rate(decimal value) => (value / 1.000000000000000000000000000000000m).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct, int? timeout = null) =>
-        new(name, parameters, session.Transaction, commandTimeout: timeout, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ChangedRow(int Id, string Number, short PeriodYear, byte PeriodMonth, DateTime RevaluationDate, decimal TotalGainRon, decimal TotalLossRon,
         byte[] RowVersion, int LineCount)

@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
@@ -15,16 +15,13 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
     public async Task<FinanceSaved> SaveAsync(int companyId, int? id, DateOnly documentDate, CompensationKind kind, string? externalRef, string currencyCode,
         string? note, IReadOnlyList<CompensationLineRecord> lines, byte[]? rowVersion, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("LineNumber", typeof(short));
-        table.Columns.Add("OpenItemId", typeof(long));
-        table.Columns.Add("Amount", typeof(decimal));
+        var table = Tvp.Create(("LineNumber", typeof(short)), ("OpenItemId", typeof(long)), ("Amount", typeof(decimal)));
         foreach (var l in lines)
         {
-            table.Rows.Add(l.LineNumber, l.OpenItemId, l.Amount);
+            table.AddRow(l.LineNumber, l.OpenItemId, l.Amount);
         }
 
-        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_Compensation_Save", new
+        var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_Compensation_Save", new
         {
             Id = id, CompanyId = companyId, DocumentDate = Day(documentDate), Kind = (byte)kind, ExternalRef = externalRef, CurrencyCode = currencyCode, Note = note,
             Lines = table.AsTableValuedParameter("fin.CompensationLineList"), RowVersion = rowVersion, UserId = userId,
@@ -33,11 +30,11 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
     }
 
     public Task DeleteAsync(int companyId, int id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_Compensation_Delete", new { Id = id, CompanyId = companyId, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_Compensation_Delete", new { Id = id, CompanyId = companyId, RowVersion = rowVersion }, ct));
 
     public async Task<CompensationDetailDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Compensation_Get", new { Id = id, CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Compensation_Get", new { Id = id, CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -56,7 +53,7 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
 
     public async Task<IReadOnlyList<CompensationItemDto>> ListAsync(int companyId, int? year, CompensationStatus? status, bool withoutSigned, string? search,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("fin.usp_Compensation_List", new
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("fin.usp_Compensation_List", new
         {
             CompanyId = companyId, Year = year, Status = (byte?)status, WithoutSigned = withoutSigned, Search = search,
         }, ct)).ConfigureAwait(false))
@@ -65,14 +62,14 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
 
     public async Task<IReadOnlyList<CompensationValidatedLine>> ValidateAsync(int companyId, int id, string number, byte[] rowVersion, int userId,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(short LineNumber, long OpenItemId, decimal Amount, long TechnicalOpenItemId, int PartnerId, byte Role)>(Command(
+        (await session.Connection.QueryAsync<(short LineNumber, long OpenItemId, decimal Amount, long TechnicalOpenItemId, int PartnerId, byte Role)>(session.Proc(
             "fin.usp_Compensation_Validate", new { Id = id, CompanyId = companyId, Number = number, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false))
         .Select(l => new CompensationValidatedLine(l.LineNumber, l.OpenItemId, l.Amount, l.TechnicalOpenItemId, l.PartnerId, (PartnerRole)l.Role)).ToList();
 
     public async Task<(IReadOnlyList<long> Allocations, IReadOnlyList<(long Id, decimal Amount)> TechnicalItems)> ReverseAsync(int companyId, int id,
         byte[] rowVersion, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Compensation_Reverse",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Compensation_Reverse",
             new { Id = id, CompanyId = companyId, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false);
         var allocations = (await grid.ReadAsync<long>().ConfigureAwait(false)).ToList();
         var technical = (await grid.ReadAsync<(long Id, decimal Amount)>().ConfigureAwait(false)).ToList();
@@ -80,18 +77,15 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
     }
 
     public Task<byte[]> SetSignedAsync(int companyId, int id, int attachmentId, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_Compensation_SetSigned",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_Compensation_SetSigned",
             new { Id = id, CompanyId = companyId, AttachmentId = attachmentId, UserId = userId }, ct));
 
     public async Task<IReadOnlyList<CompensationProposalDto>> ProposalsAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int PartnerId, string PartnerName, string CurrencyCode, decimal Amount)>(Command("fin.usp_Compensation_Proposals",
+        (await session.Connection.QueryAsync<(int PartnerId, string PartnerName, string CurrencyCode, decimal Amount)>(session.Proc("fin.usp_Compensation_Proposals",
             new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(p => new CompensationProposalDto(p.PartnerId, p.PartnerName, p.CurrencyCode, Money.Format(p.Amount))).ToList();
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(int Id, string? Number, DateTime DocumentDate, byte Kind, string? ExternalRef, string CurrencyCode, decimal TotalAmount, byte Status,
         int? SignedAttachmentId, string? Note, DateTime? ValidatedAt, DateTime? ReversedAt, DateTime CreatedAt, string? CreatedByName, byte[] RowVersion);

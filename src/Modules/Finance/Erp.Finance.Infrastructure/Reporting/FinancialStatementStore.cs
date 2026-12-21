@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application.Reporting;
 using Erp.Finance.Domain;
 
@@ -12,7 +12,7 @@ public sealed class FinancialStatementStore(IDbSession session) : IFinancialStat
 {
     public Task<int> SaveAsync(int companyId, int year, byte kind, byte category, string? variant, bool isBalanced, IReadOnlyList<StatementLine> lines,
         IReadOnlyList<StatementCheck> checks, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fin.usp_FinancialStatement_Save", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_FinancialStatement_Save", new
         {
             CompanyId = companyId, Year = (short)year, Kind = kind, Category = category, Variant = variant, IsBalanced = isBalanced, UserId = userId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
@@ -27,7 +27,7 @@ public sealed class FinancialStatementStore(IDbSession session) : IFinancialStat
 
     public async Task<FinancialStatementDto?> GetAsync(int companyId, int year, byte kind, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_FinancialStatement_Get", new { CompanyId = companyId, Year = (short)year, Kind = kind }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_FinancialStatement_Get", new { CompanyId = companyId, Year = (short)year, Kind = kind }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<Header>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<(string FormCode, string RowCode, string Label, bool IsTotal, decimal? CurrentYear, decimal? PriorYear)>().ConfigureAwait(false))
@@ -42,34 +42,31 @@ public sealed class FinancialStatementStore(IDbSession session) : IFinancialStat
 
     public Task<byte[]> TransitionAsync(int companyId, int year, byte kind, byte[] rowVersion, string action, string? fileName, byte[]? content,
         string? registrationNumber, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_FinancialStatement_Transition", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_FinancialStatement_Transition", new
         {
             CompanyId = companyId, Year = (short)year, Kind = kind, RowVersion = rowVersion, Action = action, FileName = fileName, FileContent = content,
             RegistrationNumber = registrationNumber, UserId = userId,
         }, ct));
 
     public async Task<(string FileName, byte[] Content)?> GetFileAsync(int companyId, int year, byte kind, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<(string FileName, byte[] Content)?>(Command("fin.usp_FinancialStatement_GetFile",
+        await session.Connection.QuerySingleOrDefaultAsync<(string FileName, byte[] Content)?>(session.Proc("fin.usp_FinancialStatement_GetFile",
             new { CompanyId = companyId, Year = (short)year, Kind = kind }, ct)).ConfigureAwait(false);
 
     public Task<byte[]> ConfirmCategoryAsync(int companyId, int year, byte kind, byte category, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_FinancialStatement_ConfirmCategory", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_FinancialStatement_ConfirmCategory", new
         {
             CompanyId = companyId, Year = (short)year, Kind = kind, Category = category, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public Task<byte[]> SetManualValueAsync(int companyId, int year, byte kind, string elementCode, decimal? amount, string? reason, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_FinancialStatement_SetManualValue", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_FinancialStatement_SetManualValue", new
         {
             CompanyId = companyId, Year = (short)year, Kind = kind, ElementCode = elementCode, Amount = amount, Reason = reason, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<StatementCorrelation>> CorrelationsAsync(string variant, DateOnly onDate, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<StatementCorrelation>(Command("fin.usp_StatementCorrelation_List", new { Variant = variant, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct))
+        (await session.Connection.QueryAsync<StatementCorrelation>(session.Proc("fin.usp_StatementCorrelation_List", new { Variant = variant, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct))
             .ConfigureAwait(false)).ToList();
-
-    private CommandDefinition Command(string name, object? parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record Header(int Id, short Year, byte Kind, byte EntityCategory, bool CategoryConfirmed, string? Variant, int FailedChecks, byte Status,
         bool IsBalanced, DateTime CalculatedAt, DateTime? GeneratedAt, DateTime? SubmittedAt, string? RegistrationNumber, string? FileName, byte[] RowVersion);

@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Domain;
@@ -15,7 +15,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
 {
     public async Task<PenaltySources> SourcesAsync(int companyId, int? partnerId, DateOnly from, DateOnly to, int? excludeCalculationId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_Penalty_Sources", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Penalty_Sources", new
         {
             CompanyId = companyId, PartnerId = partnerId, PeriodFrom = Day(from), PeriodTo = Day(to), ExcludeCalculationId = excludeCalculationId,
         }, ct)).ConfigureAwait(false);
@@ -34,28 +34,18 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
     public async Task<FinanceSaved> SaveAsync(int companyId, int? id, string? number, DateOnly calculationDate, DateOnly from, DateOnly to, int? partnerId,
         int disputedCount, IReadOnlyList<PenaltyLineRecord> lines, byte[]? rowVersion, int userId, CancellationToken ct)
     {
-        using var table = new DataTable();
-        table.Columns.Add("LineNumber", typeof(int));
-        table.Columns.Add("Kind", typeof(byte));
-        table.Columns.Add("PartnerId", typeof(int));
-        table.Columns.Add("OpenItemId", typeof(long));
-        table.Columns.Add("DueDate", typeof(DateTime));
-        table.Columns.Add("FromDate", typeof(DateTime));
-        table.Columns.Add("ToDate", typeof(DateTime));
-        table.Columns.Add("Days", typeof(int));
-        table.Columns.Add("BaseAmount", typeof(decimal));
-        table.Columns.Add("CurrencyCode", typeof(string));
-        table.Columns.Add("RatePerDay", typeof(decimal));
-        table.Columns.Add("AnnualRate", typeof(decimal));
-        table.Columns.Add("PenaltyAmount", typeof(decimal));
+        var table = Tvp.Create(("LineNumber", typeof(int)), ("Kind", typeof(byte)), ("PartnerId", typeof(int)), ("OpenItemId", typeof(long)),
+            ("DueDate", typeof(DateTime)), ("FromDate", typeof(DateTime)), ("ToDate", typeof(DateTime)), ("Days", typeof(int)),
+            ("BaseAmount", typeof(decimal)), ("CurrencyCode", typeof(string)), ("RatePerDay", typeof(decimal)), ("AnnualRate", typeof(decimal)),
+            ("PenaltyAmount", typeof(decimal)));
         foreach (var l in lines)
         {
-            table.Rows.Add(l.LineNumber, (byte)l.Kind, l.PartnerId, l.OpenItemId, Day(l.DueDate), l.FromDate is { } f ? Day(f) : DBNull.Value,
-                l.ToDate is { } t ? Day(t) : DBNull.Value, l.Days, l.BaseAmount, l.CurrencyCode, l.RatePerDay is { } r ? r : DBNull.Value,
-                l.AnnualRate is { } a ? a : DBNull.Value, l.PenaltyAmount);
+            table.AddRow(l.LineNumber, (byte)l.Kind, l.PartnerId, l.OpenItemId, Day(l.DueDate), l.FromDate is { } f ? Day(f) : null,
+                l.ToDate is { } t ? Day(t) : null, l.Days, l.BaseAmount, l.CurrencyCode, l.RatePerDay is { } r ? r : null,
+                l.AnnualRate is { } a ? a : null, l.PenaltyAmount);
         }
 
-        var saved = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PenaltyCalculation_Save", new
+        var saved = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PenaltyCalculation_Save", new
         {
             Id = id, CompanyId = companyId, Number = number, CalculationDate = Day(calculationDate), PeriodFrom = Day(from), PeriodTo = Day(to), PartnerId = partnerId,
             DisputedCount = disputedCount, Lines = table.AsTableValuedParameter("fin.PenaltyLineList"), RowVersion = rowVersion, UserId = userId,
@@ -65,7 +55,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
 
     public Task<byte[]> ChangeAsync(int companyId, int id, PenaltyStatus? status, IReadOnlyList<long>? removeLines, byte[] rowVersion, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fin.usp_PenaltyCalculation_Change", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_PenaltyCalculation_Change", new
         {
             Id = id, CompanyId = companyId, Status = (byte?)status, RemoveLines = removeLines is null ? null : JsonSerializer.Serialize(removeLines),
             RowVersion = rowVersion, UserId = userId,
@@ -73,7 +63,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
 
     public async Task<PenaltyCalculationDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PenaltyCalculation_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PenaltyCalculation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -94,7 +84,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
 
     public async Task<IReadOnlyList<PenaltyCalculationItemDto>> ListAsync(int companyId, int? year, PenaltyStatus? status, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PenaltyCalculation_List",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PenaltyCalculation_List",
             new { CompanyId = companyId, Year = year, Status = (byte?)status }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
         var totals = (await grid.ReadAsync<(int CalculationId, string CurrencyCode, decimal Total)>().ConfigureAwait(false))
@@ -104,14 +94,14 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
     }
 
     public async Task<IReadOnlyList<ReferenceRateDto>> ReferenceRatesAsync(CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(DateTime ValidFrom, decimal Rate)>(Command("fin.usp_ReferenceRate_List", new { }, ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<(DateTime ValidFrom, decimal Rate)>(session.Proc("fin.usp_ReferenceRate_List", new { }, ct)).ConfigureAwait(false))
         .Select(r => new ReferenceRateDto(DateOnly.FromDateTime(r.ValidFrom), Rate(r.Rate)!, Rate(r.Rate + PenaltyRules.LegalSpread)!)).ToList();
 
     public Task SaveReferenceRateAsync(DateOnly validFrom, decimal rate, bool delete, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_ReferenceRate_Save", new { ValidFrom = Day(validFrom), Rate = rate, Delete = delete, UserId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_ReferenceRate_Save", new { ValidFrom = Day(validFrom), Rate = rate, Delete = delete, UserId = userId }, ct));
 
     public Task InvoicedAsync(int companyId, int calculationId, int partnerId, string currencyCode, long openItemId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PenaltyCalculation_Invoiced", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PenaltyCalculation_Invoiced", new
         {
             CompanyId = companyId, CalculationId = calculationId, PartnerId = partnerId, CurrencyCode = currencyCode, OpenItemId = openItemId, UserId = userId,
         }, ct));
@@ -120,9 +110,6 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
     private static string? Rate(decimal? value) => value is { } v ? (v / 1.000000000000000000000000000000000m).ToString(CultureInfo.InvariantCulture) : null;
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SourceRow(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateTime DueDate, decimal Amount, string CurrencyCode,
         decimal RatePerDay, int GraceDays, bool CapAtPrincipal, bool ApplyFixedRecoveryCost, decimal AlreadyCharged, DateTime? ChargedThrough, bool HasFixedCost);

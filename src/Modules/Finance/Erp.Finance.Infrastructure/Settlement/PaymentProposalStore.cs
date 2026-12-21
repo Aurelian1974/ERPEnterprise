@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Planning;
 using Erp.Finance.Contracts.Settlement;
@@ -14,7 +15,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
 {
     public async Task<IReadOnlyList<PayableCandidate>> CandidatesAsync(int companyId, DateOnly dueUntil, IReadOnlyList<int>? partnerIds,
         IReadOnlyList<string>? currencies, byte? maxPriority, int? excludeProposalId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<CandidateRow>(Command("fin.usp_PaymentProposal_Candidates", new
+        (await session.Connection.QueryAsync<CandidateRow>(session.Proc("fin.usp_PaymentProposal_Candidates", new
         {
             CompanyId = companyId, DueUntil = Day(dueUntil), PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds),
             Currencies = currencies is null ? null : JsonSerializer.Serialize(currencies), MaxPriority = maxPriority, ExcludeProposalId = excludeProposalId,
@@ -25,31 +26,25 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
 
     public async Task<IReadOnlyList<AccountFunds>> FundsAsync(int companyId, int? excludeProposalId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int TreasuryAccountId, string Code, string CurrencyCode, decimal BookBalance, decimal OverdraftLimit,
-            decimal AlreadyProposed)>(Command("fin.usp_PaymentProposal_Funds", new { CompanyId = companyId, ExcludeProposalId = excludeProposalId }, ct))
+            decimal AlreadyProposed)>(session.Proc("fin.usp_PaymentProposal_Funds", new { CompanyId = companyId, ExcludeProposalId = excludeProposalId }, ct))
             .ConfigureAwait(false))
         .Select(f => new AccountFunds(f.TreasuryAccountId, f.Code, f.CurrencyCode.Trim(), f.BookBalance, f.OverdraftLimit, f.AlreadyProposed)).ToList();
 
     public async Task<FinanceSaved> SaveAsync(int companyId, int? id, string? name, DateOnly proposalDate, DateOnly plannedPaymentDate, DateOnly dueDateUntil,
         int defaultAccountId, IReadOnlyList<ProposalLineRecord> lines, byte[]? rowVersion, int userId, CancellationToken ct)
     {
-        using var table = new DataTable();
-        foreach (var (column, type) in new (string, Type)[]
-        {
+        using var table = Tvp.Create(
             ("LineNumber", typeof(int)), ("OpenItemId", typeof(long)), ("PartnerId", typeof(int)), ("DueDate", typeof(DateTime)), ("CurrencyCode", typeof(string)),
             ("OpenAmount", typeof(decimal)), ("ProposedAmount", typeof(decimal)), ("ProposedAmountRon", typeof(decimal)), ("TreasuryAccountId", typeof(int)),
-            ("Priority", typeof(byte)), ("Warnings", typeof(string)), ("LineStatus", typeof(byte)), ("RejectReason", typeof(string)),
-        })
-        {
-            table.Columns.Add(column, type);
-        }
+            ("Priority", typeof(byte)), ("Warnings", typeof(string)), ("LineStatus", typeof(byte)), ("RejectReason", typeof(string)));
 
         foreach (var l in lines)
         {
-            table.Rows.Add(l.LineNumber, l.OpenItemId, l.PartnerId, Day(l.DueDate), l.CurrencyCode, l.OpenAmount, l.ProposedAmount, l.ProposedAmountRon, l.TreasuryAccountId,
-                l.Priority, l.Warnings.Count == 0 ? DBNull.Value : JsonSerializer.Serialize(l.Warnings), (byte)l.LineStatus, (object?)l.RejectReason ?? DBNull.Value);
+            table.AddRow(l.LineNumber, l.OpenItemId, l.PartnerId, Day(l.DueDate), l.CurrencyCode, l.OpenAmount, l.ProposedAmount, l.ProposedAmountRon, l.TreasuryAccountId,
+                l.Priority, l.Warnings.Count == 0 ? null : JsonSerializer.Serialize(l.Warnings), (byte)l.LineStatus, l.RejectReason);
         }
 
-        var saved = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(Command("fin.usp_PaymentProposal_Save", new
+        var saved = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentProposal_Save", new
         {
             Id = id, CompanyId = companyId, Name = name, ProposalDate = Day(proposalDate), PlannedPaymentDate = Day(plannedPaymentDate),
             DueDateUntil = Day(dueDateUntil), DefaultTreasuryAccountId = defaultAccountId, Lines = table.AsTableValuedParameter("fin.PaymentProposalLineList"),
@@ -60,7 +55,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
 
     public async Task<ProposalDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PaymentProposal_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PaymentProposal_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -84,14 +79,14 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
     }
 
     public async Task<IReadOnlyList<ProposalItemDto>> ListAsync(int companyId, ProposalStatus? status, int? pendingForUser, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("fin.usp_PaymentProposal_List",
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("fin.usp_PaymentProposal_List",
             new { CompanyId = companyId, Status = (byte?)status, PendingForUser = pendingForUser }, ct)).ConfigureAwait(false))
         .Select(r => new ProposalItemDto(r.Id, r.Number, r.Name, DateOnly.FromDateTime(r.ProposalDate), DateOnly.FromDateTime(r.PlannedPaymentDate),
             Money.Format(r.TotalAmountRon), (ProposalStatus)r.Status, r.RequiredApprovalLevel, r.CurrentApprovalLevel, r.CreatedByName, r.LineCount, r.PartnerCount))
         .ToList();
 
     public Task<byte[]?> TransitionAsync(int companyId, int id, byte action, int? requiredLevel, string? reason, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<byte[]?>(Command("fin.usp_PaymentProposal_Transition", new
+        session.Connection.QuerySingleOrDefaultAsync<byte[]?>(session.Proc("fin.usp_PaymentProposal_Transition", new
         {
             Id = id, CompanyId = companyId, Action = action, RequiredLevel = (byte?)requiredLevel, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct));
@@ -99,7 +94,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
     public async Task<(ProposalStatus Status, byte[] RowVersion, int? LastApproverId)> DecideAsync(int companyId, int id, ApprovalDecision decision, string? comment,
         IReadOnlyList<long>? rejectedLineIds, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<(byte Status, byte[] RowVersion, int? LastApproverId)>(Command("fin.usp_PaymentProposal_Decide", new
+        var r = await session.Connection.QuerySingleAsync<(byte Status, byte[] RowVersion, int? LastApproverId)>(session.Proc("fin.usp_PaymentProposal_Decide", new
         {
             Id = id, CompanyId = companyId, Decision = (byte)decision, Comment = comment,
             RejectedLineIds = rejectedLineIds is { Count: > 0 } ? JsonSerializer.Serialize(rejectedLineIds) : null, RowVersion = rowVersion, UserId = userId,
@@ -109,19 +104,19 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
 
     public Task<byte[]?> MarkGeneratedAsync(int companyId, int id, IReadOnlyList<(long LineId, int? PaymentOrderId, string? Reason)> lines, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<byte[]?>(Command("fin.usp_PaymentProposal_MarkGenerated", new
+        session.Connection.QuerySingleOrDefaultAsync<byte[]?>(session.Proc("fin.usp_PaymentProposal_MarkGenerated", new
         {
             Id = id, CompanyId = companyId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new { id = l.LineId, paymentOrderId = l.PaymentOrderId, reason = l.Reason })), UserId = userId,
         }, ct));
 
     public Task ApproveOrdersAsync(int companyId, IReadOnlyList<int> paymentOrderIds, int approverId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PaymentOrder_ApproveFromProposal",
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PaymentOrder_ApproveFromProposal",
             new { CompanyId = companyId, Ids = JsonSerializer.Serialize(paymentOrderIds), ApproverId = approverId }, ct));
 
     public async Task<ApprovalRulesDto> RulesAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fin.usp_PaymentApprovalRule_List", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PaymentApprovalRule_List", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var rules = (await grid.ReadAsync<(int Id, byte Level, decimal ThresholdRon, byte Basis, int ApproverRoleId, string ApproverRoleCode, string ApproverRoleName)>()
             .ConfigureAwait(false))
@@ -131,16 +126,13 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
     }
 
     public Task SaveRulesAsync(int companyId, IReadOnlyList<(int Level, decimal ThresholdRon, byte Basis, int ApproverRoleId)> rules, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fin.usp_PaymentApprovalRule_Save", new
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PaymentApprovalRule_Save", new
         {
             CompanyId = companyId, UserId = userId,
             Rules = JsonSerializer.Serialize(rules.Select(r => new { level = r.Level, thresholdRon = r.ThresholdRon, basis = r.Basis, approverRoleId = r.ApproverRoleId })),
         }, ct));
 
     private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string name, object parameters, CancellationToken ct) =>
-        new(name, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record CandidateRow(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateTime DueDate, string CurrencyCode, decimal OpenAmount,
         decimal ExchangeRate, byte PaymentPriority, int? PreferredTreasuryAccountId, bool AnafInactive, byte EInvoiceStatus, bool SpvExempt, int? PartnerBankAccountId);
