@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Commissioning;
 using Erp.FixedAssets.Contracts;
 
@@ -12,7 +12,7 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
 {
     public async Task<IReadOnlyList<AssetCommissioningListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetCommissioning_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetCommissioning_List",
             new { CompanyId = companyId, Status = status, DateFrom = Date(from), DateTo = Date(to) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetCommissioningListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.CommissioningDate), r.TransactionCode, r.Status,
             r.IsAutomatic, r.AssetCount, r.ChairmanName))];
@@ -20,7 +20,7 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
 
     public async Task<AssetCommissioningDto?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCommissioning_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCommissioning_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -43,30 +43,21 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
     public async Task<WrittenCommissioning> SaveAsync(CommissioningRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var lines = new DataTable();
-        lines.Columns.Add("LineNumber", typeof(short));
-        lines.Columns.Add("SourceDocumentType", typeof(string));
-        lines.Columns.Add("SourceDocumentId", typeof(long));
-        lines.Columns.Add("SourceLineId", typeof(long));
-        lines.Columns.Add("Finding", typeof(byte));
-        lines.Columns.Add("Observations", typeof(string));
-        lines.Columns.Add("CustodyId", typeof(int));
+        var lines = Tvp.Create(("LineNumber", typeof(short)), ("SourceDocumentType", typeof(string)), ("SourceDocumentId", typeof(long)),
+            ("SourceLineId", typeof(long)), ("Finding", typeof(byte)), ("Observations", typeof(string)), ("CustodyId", typeof(int)));
         foreach (var l in record.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, (object?)l.Observations ?? DBNull.Value,
-                (object?)l.CustodyId ?? DBNull.Value);
+            lines.AddRow(l.LineNumber, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Finding, l.Observations,
+                l.CustodyId);
         }
 
-        var members = new DataTable();
-        members.Columns.Add("EmployeeId", typeof(int));
-        members.Columns.Add("IsChairman", typeof(bool));
-        members.Columns.Add("Role", typeof(string));
+        var members = Tvp.Create(("EmployeeId", typeof(int)), ("IsChairman", typeof(bool)), ("Role", typeof(string)));
         foreach (var m in record.Members)
         {
-            members.Rows.Add(m.EmployeeId, m.IsChairman, (object?)m.Role ?? DBNull.Value);
+            members.AddRow(m.EmployeeId, m.IsChairman, m.Role);
         }
 
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCommissioning_Save", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCommissioning_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, CommissioningDate = Date(record.CommissioningDate), record.IsAutomatic,
             record.Notes, record.RowVersion, Lines = lines.AsTableValuedParameter("fa.AssetCommissioningLineList"),
@@ -89,19 +80,19 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
 
     public async Task<SavedCommissioning> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetCommissioning_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetCommissioning_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedCommissioning(row.Id, row.RowVersion);
     }
 
     public Task<int> AutomaticTransactionIdAsync(CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition(
+        session.Connection.QuerySingleAsync<int>(session.Sql(
             "SELECT Id FROM core.TransactionType WHERE CompanyId IS NULL AND IsSystem = 1 AND DocumentType = @DocumentType AND Behavior = @Behavior",
-            new { DocumentType = FixedAssetDocumentTypes.AssetCommissioning, Behavior = "Commissioning.FromIntake" }, session.Transaction, cancellationToken: ct));
+            new { DocumentType = FixedAssetDocumentTypes.AssetCommissioning, Behavior = "Commissioning.FromIntake" }, ct));
 
     private async Task<PostedCommissioning> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var assets = (await grid.ReadAsync<AssetRow>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<StartRow>().ConfigureAwait(false)).ToLookup(b => b.AssetId);
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
@@ -110,9 +101,6 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
                 [.. books[a.AssetId].Select(b => new AssetBookStart(b.BookCode, Date(b.DepreciationStart)))]))],
             rowVersion);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 
@@ -151,7 +139,7 @@ public sealed class AssetIntakeLinkSource(IDbSession session) : ILinkableDocumen
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("fa.usp_AssetIntake_Source", new
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId,
         }, ct)).ConfigureAwait(false);
@@ -162,13 +150,10 @@ public sealed class AssetIntakeLinkSource(IDbSession session) : ILinkableDocumen
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("fa.usp_AssetIntake_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("fa.usp_AssetIntake_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(long DocumentId, string? Number, DateTime DocDate, byte Status, int? PartnerId, string? PartnerName, string? CurrencyCode);
 
@@ -188,7 +173,7 @@ public sealed class AssetRestructureLinkSource(IDbSession session) : ILinkableDo
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("fa.usp_AssetRestructure_Source", new
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses),
         }, ct)).ConfigureAwait(false);
@@ -199,13 +184,10 @@ public sealed class AssetRestructureLinkSource(IDbSession session) : ILinkableDo
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("fa.usp_AssetRestructure_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("fa.usp_AssetRestructure_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(long DocumentId, string? Number, DateTime DocDate, byte Status);
 
@@ -216,9 +198,9 @@ public sealed class AssetRestructureLinkSource(IDbSession session) : ILinkableDo
 public sealed class FixedAssetUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("""
+        session.Connection.QuerySingleAsync<int>(session.Sql("""
             SELECT (SELECT COUNT(*) FROM fa.AssetIntake WHERE TransactionTypeId = @Id) + (SELECT COUNT(*) FROM fa.AssetCommissioning WHERE TransactionTypeId = @Id)
                 + (SELECT COUNT(*) FROM fa.ConstructionInProgress WHERE TransactionTypeId = @Id) + (SELECT COUNT(*) FROM fa.ConstructionCost WHERE TransactionTypeId = @Id)
                 + (SELECT COUNT(*) FROM fa.AssetTransfer WHERE TransactionTypeId = @Id)
-            """, new { Id = transactionTypeId }, session.Transaction, cancellationToken: ct));
+            """, new { Id = transactionTypeId }, ct));
 }

@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Depreciation;
 
 namespace Erp.FixedAssets.Infrastructure.Depreciation;
@@ -12,32 +12,24 @@ public sealed class UsageReadingStore(IDbSession session) : IUsageReadingStore
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(readings);
-        var table = new DataTable();
-        table.Columns.Add("RowNo", typeof(int));
-        table.Columns.Add("AssetId", typeof(long));
-        table.Columns.Add("InventoryNumber", typeof(string));
-        table.Columns.Add("PeriodMonth", typeof(DateTime));
-        table.Columns.Add("Units", typeof(decimal));
-        table.Columns.Add("MeterValue", typeof(decimal));
+        var table = Tvp.Create(("RowNo", typeof(int)), ("AssetId", typeof(long)), ("InventoryNumber", typeof(string)),
+            ("PeriodMonth", typeof(DateTime)), ("Units", typeof(decimal)), ("MeterValue", typeof(decimal)));
         var rowNo = 0;
         foreach (var r in readings)
         {
-            table.Rows.Add(++rowNo, r.AssetId is { } id ? id : DBNull.Value, (object?)r.InventoryNumber ?? DBNull.Value, r.PeriodMonth.ToDateTime(TimeOnly.MinValue),
-                r.Units, r.MeterValue is { } m ? m : DBNull.Value);
+            table.AddRow(++rowNo, r.AssetId is { } id ? id : null, r.InventoryNumber, r.PeriodMonth.ToDateTime(TimeOnly.MinValue),
+                r.Units, r.MeterValue is { } m ? m : null);
         }
 
-        return [.. await session.Connection.QueryAsync<long>(Command("fa.usp_AssetUsageReading_Save", new
+        return [.. await session.Connection.QueryAsync<long>(session.Proc("fa.usp_AssetUsageReading_Save", new
         {
             CompanyId = companyId, UserId = userId, Source = (byte)source, Readings = table.AsTableValuedParameter("fa.AssetUsageReadingList"),
         }, ct)).ConfigureAwait(false)];
     }
 
     public async Task<IReadOnlyList<UsageReadingRecord>> MonthAsync(int companyId, DateOnly periodMonth, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<UsageReadingRecord>(Command("fa.usp_AssetUsageReading_Month", new
+        [.. await session.Connection.QueryAsync<UsageReadingRecord>(session.Proc("fa.usp_AssetUsageReading_Month", new
         {
             CompanyId = companyId, PeriodMonth = periodMonth.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false)];
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 }

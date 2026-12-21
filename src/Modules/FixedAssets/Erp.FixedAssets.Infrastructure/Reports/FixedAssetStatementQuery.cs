@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Contracts;
 
 namespace Erp.FixedAssets.Infrastructure.Reports;
@@ -9,22 +9,20 @@ namespace Erp.FixedAssets.Infrastructure.Reports;
 public sealed class FixedAssetStatementQuery(IDbSession session) : IFixedAssetStatementQuery
 {
     public async Task<IReadOnlyList<FixedAssetStatementRowDto>> GetAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<FixedAssetStatementRowDto>(new CommandDefinition("fa.usp_Report_FixedAssetStatement",
+        [.. await session.Connection.QueryAsync<FixedAssetStatementRowDto>(session.Proc("fa.usp_Report_FixedAssetStatement",
             new
             {
                 CompanyId = companyId,
                 FromMonth = new DateTime(from.Year, from.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
                 ToMonth = new DateTime(to.Year, to.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
-            },
-            session.Transaction, 120, CommandType.StoredProcedure, cancellationToken: ct))];
+            }, ct, commandTimeout: 120))];
 
     public async Task<IReadOnlyList<FixedAssetScrapDto>> GetScrapByCostCenterAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<FixedAssetScrapDto>(new CommandDefinition("fa.usp_Report_FixedAssetScrap",
+        [.. await session.Connection.QueryAsync<FixedAssetScrapDto>(session.Proc("fa.usp_Report_FixedAssetScrap",
             new
             {
                 CompanyId = companyId,
                 FromMonth = new DateTime(from.Year, from.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
                 ToMonth = new DateTime(to.Year, to.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
-            },
-            session.Transaction, 120, CommandType.StoredProcedure, cancellationToken: ct))];
+            }, ct, commandTimeout: 120))];
 }

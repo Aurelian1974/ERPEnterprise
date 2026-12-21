@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Erp.FixedAssets.Application\Erp.FixedAssets.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\Erp.Data\Erp.Data.csproj" />
     <ProjectReference Include="..\..\..\Shared\Erp.Pdf\Erp.Pdf.csproj" />
   </ItemGroup>
 

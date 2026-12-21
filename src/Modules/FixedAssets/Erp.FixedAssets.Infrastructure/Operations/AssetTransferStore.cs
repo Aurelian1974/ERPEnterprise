@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
 
@@ -12,7 +12,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     public async Task<IReadOnlyList<AssetTransferListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, bool unconfirmed,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetTransfer_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetTransfer_List",
             new { CompanyId = companyId, Status = status, DateFrom = Date(from), DateTo = Date(to), Unconfirmed = unconfirmed }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetTransferListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Status,
             r.ReasonName, r.ToEmployeeName, r.RequiresReceipt, r.AssetCount, r.PendingReceiptCount))];
@@ -20,7 +20,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
 
     public async Task<AssetTransferDto?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetTransfer_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetTransfer_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -37,22 +37,16 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     public async Task<SavedAssetTransfer> SaveAsync(AssetTransferRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var lines = new DataTable();
-        lines.Columns.Add("LineNumber", typeof(short));
-        lines.Columns.Add("AssetId", typeof(long));
-        lines.Columns.Add("LocationId", typeof(int));
-        lines.Columns.Add("ResponsibleEmployeeId", typeof(int));
-        lines.Columns.Add("CostCenterId", typeof(int));
-        lines.Columns.Add("DepartmentId", typeof(int));
-        lines.Columns.Add("CustodyId", typeof(int));
+        var lines = Tvp.Create(("LineNumber", typeof(short)), ("AssetId", typeof(long)), ("LocationId", typeof(int)),
+            ("ResponsibleEmployeeId", typeof(int)), ("CostCenterId", typeof(int)), ("DepartmentId", typeof(int)), ("CustodyId", typeof(int)));
         short number = 0;
         foreach (var l in record.Lines)
         {
-            lines.Rows.Add(++number, l.AssetId, (object?)l.LocationId ?? DBNull.Value, (object?)l.ResponsibleEmployeeId ?? DBNull.Value,
-                (object?)l.CostCenterId ?? DBNull.Value, (object?)l.DepartmentId ?? DBNull.Value, (object?)l.CustodyId ?? DBNull.Value);
+            lines.AddRow(++number, l.AssetId, l.LocationId, l.ResponsibleEmployeeId,
+                l.CostCenterId, l.DepartmentId, l.CustodyId);
         }
 
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetTransfer_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetTransfer_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = Date(record.DocumentDate), record.ReasonId,
             record.FromEmployeeId, record.ToEmployeeId, record.Notes, record.RowVersion, Lines = lines.AsTableValuedParameter("fa.AssetTransferLineList"),
@@ -71,7 +65,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         bool onlyAsReceiver, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
-        var row = await session.Connection.QuerySingleAsync<ReceiptRow>(Command("fa.usp_AssetTransfer_ConfirmReceipt", new
+        var row = await session.Connection.QuerySingleAsync<ReceiptRow>(session.Proc("fa.usp_AssetTransfer_ConfirmReceipt", new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Assets = Ids(assetIds), OnlyAsReceiver = onlyAsReceiver,
         }, ct)).ConfigureAwait(false);
@@ -87,7 +81,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
 
     public async Task<SavedAssetTransfer> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetTransfer_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetTransfer_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedAssetTransfer(row.Id, row.RowVersion);
     }
@@ -95,7 +89,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     public async Task<IReadOnlyList<AssetPlacementDto>> PlacementsAsync(int companyId, DateOnly date, long? assetId, int? employeeId, int? locationId,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<PlacementRow>(Command("fa.usp_AssetPlacement_At", new
+        var rows = await session.Connection.QueryAsync<PlacementRow>(session.Proc("fa.usp_AssetPlacement_At", new
         {
             CompanyId = companyId, Date = Date(date), AssetId = assetId, EmployeeId = employeeId, LocationId = locationId,
         }, ct)).ConfigureAwait(false);
@@ -104,12 +98,12 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     }
 
     public async Task<IReadOnlyList<TransferAccountingLine>> AccountingAsync(int companyId, long id, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<TransferAccountingLine>(Command("fa.usp_AssetTransfer_Accounting", new { CompanyId = companyId, Id = id }, ct))
+        [.. await session.Connection.QueryAsync<TransferAccountingLine>(session.Proc("fa.usp_AssetTransfer_Accounting", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)];
 
     private async Task<PostedAssetTransfer> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var moves = (await grid.ReadAsync<MoveRow>().ConfigureAwait(false)).ToList();
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedAssetTransfer(
@@ -121,18 +115,8 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
 
     private static SqlMapper.ICustomQueryParameter Ids(IEnumerable<long> ids)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in ids.Distinct())
-        {
-            table.Rows.Add(id);
-        }
-
-        return table.AsTableValuedParameter("fa.AssetIdList");
+        return Tvp.Ids(ids, "fa.AssetIdList");
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 

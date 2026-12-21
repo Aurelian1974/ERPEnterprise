@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.InUse;
 
 namespace Erp.FixedAssets.Infrastructure.InUse;
@@ -10,7 +10,7 @@ public sealed class InUseSheetStore(IDbSession session) : IInUseSheetStore
 {
     public async Task<InUseSheetData> SheetAsync(int companyId, int? employeeId, int? locationId, DateOnly atDate, DateOnly? fromDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseSheet", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseSheet", new
         {
             CompanyId = companyId, EmployeeId = employeeId, LocationId = locationId, AtDate = atDate.ToDateTime(TimeOnly.MinValue),
             FromDate = fromDate?.ToDateTime(TimeOnly.MinValue),
@@ -27,33 +27,23 @@ public sealed class InUseSheetStore(IDbSession session) : IInUseSheetStore
     }
 
     public Task<int?> EmployeeOfUserAsync(int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(Command("fa.usp_User_Employee", new { UserId = userId }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("fa.usp_User_Employee", new { UserId = userId }, ct));
 
     public async Task<int> ConfirmAsync(int companyId, int userId, DateOnly atDate, IReadOnlyCollection<long> recordIds, CancellationToken ct)
     {
-        using var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in recordIds.Distinct())
+        return await session.Connection.QuerySingleAsync<int>(session.Proc("fa.usp_InUseReceipt_Confirm", new
         {
-            table.Rows.Add(id);
-        }
-
-        return await session.Connection.QuerySingleAsync<int>(Command("fa.usp_InUseReceipt_Confirm", new
-        {
-            CompanyId = companyId, UserId = userId, AtDate = atDate.ToDateTime(TimeOnly.MinValue), Records = table.AsTableValuedParameter("fa.AssetIdList"),
+            CompanyId = companyId, UserId = userId, AtDate = atDate.ToDateTime(TimeOnly.MinValue), Records = Tvp.Ids(recordIds, "fa.AssetIdList"),
         }, ct)).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<UnconfirmedReceiptDto>> UnconfirmedAsync(int companyId, DateOnly atDate, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<UnconfirmedRow>(Command("fa.usp_InUseReceipt_Unconfirmed",
+        [.. (await session.Connection.QueryAsync<UnconfirmedRow>(session.Proc("fa.usp_InUseReceipt_Unconfirmed",
             new { CompanyId = companyId, AtDate = atDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
             .Select(r => new UnconfirmedReceiptDto(r.EmployeeId, r.EmployeeNo, r.EmployeeName, r.Positions, r.Unconfirmed,
                 r.LastConfirmedOn is { } c ? DateOnly.FromDateTime(c) : null))];
 
     private sealed record UnconfirmedRow(int EmployeeId, string EmployeeNo, string EmployeeName, int Positions, int Unconfirmed, DateTime? LastConfirmedOn);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record PositionRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
         decimal UnitValue, decimal Value, DateTime IssuedOn, DateTime PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,

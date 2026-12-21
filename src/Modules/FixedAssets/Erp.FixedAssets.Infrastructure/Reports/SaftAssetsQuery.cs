@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Contracts;
 
 namespace Erp.FixedAssets.Infrastructure.Reports;
@@ -10,9 +10,8 @@ public sealed class SaftAssetsQuery(IDbSession session) : ISaftAssetsQuery
 {
     public async Task<SaftAssetsDto> GetAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fa.usp_Saft_Assets",
-            new { CompanyId = companyId, FromMonth = Month(from), ToMonth = Month(to) }, session.Transaction, 300, CommandType.StoredProcedure,
-            cancellationToken: ct));
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_Saft_Assets",
+            new { CompanyId = companyId, FromMonth = Month(from), ToMonth = Month(to) }, ct, commandTimeout: 300));
         var assets = (await grid.ReadAsync<AssetRow>()).Select(r => new SaftAssetDto(r.AssetId, r.InventoryNumber ?? r.AssetId.ToString(System.Globalization.CultureInfo.InvariantCulture),
             r.AccountCode, r.Name, DateOnly.FromDateTime(r.IntakeDate), DateOnly.FromDateTime(r.CommissioningDate ?? r.IntakeDate), r.ValuationClass,
             r.UsefulLifeMonths ?? 0, MethodName(r.DepreciationMethod), r.GrossBegin, r.GrossEnd, r.Additions, r.Transfers, r.Disposals, r.BookValueBegin,

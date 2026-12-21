@@ -1,6 +1,7 @@
 using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Intakes;
 using Erp.FixedAssets.Contracts;
@@ -12,7 +13,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
 {
     public async Task<IReadOnlyList<AssetIntakeListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetIntake_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetIntake_List",
             new { CompanyId = companyId, Status = status, DateFrom = Date(from), DateTo = Date(to) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetIntakeListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.AcquisitionModeCode,
             r.PartnerId, r.PartnerName, r.Status, r.LineCount, FaAmounts.Money(r.TotalValue)))];
@@ -20,7 +21,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
 
     public async Task<AssetIntakeData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetIntake_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetIntake_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -47,7 +48,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
     {
         ArgumentNullException.ThrowIfNull(intake);
         var (lines, books) = Tables(intake.Lines);
-        return await session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_Save", new
+        return await session.Connection.QuerySingleAsync<SavedIntake>(session.Proc("fa.usp_AssetIntake_Save", new
         {
             intake.Id, intake.CompanyId, UserId = userId, intake.TransactionTypeId, DocumentDate = Date(intake.DocumentDate),
             AccountingDate = Date(intake.AccountingDate), intake.AcquisitionModeId, intake.PartnerId, intake.SourceDocumentRef, intake.CurrencyCode,
@@ -60,7 +61,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         IReadOnlyList<AssetIntakeLineRecord> lines, byte[] rowVersion, CancellationToken ct)
     {
         var (lineTable, bookTable) = Tables(lines);
-        return await session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_SaveDetails", new
+        return await session.Connection.QuerySingleAsync<SavedIntake>(session.Proc("fa.usp_AssetIntake_SaveDetails", new
         {
             Id = id, CompanyId = companyId, UserId = userId, AccountingDate = Date(accountingDate), CommissionImmediately = commissionImmediately, Notes = notes,
             RowVersion = rowVersion, Lines = lineTable.AsTableValuedParameter("fa.AssetIntakeLineList"),
@@ -71,41 +72,29 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
     /// <summary>Liniile si regimurile ca TVP-uri fa.AssetIntakeLineList / fa.AssetIntakeBookList.</summary>
     private static (DataTable Lines, DataTable Books) Tables(IReadOnlyList<AssetIntakeLineRecord> records)
     {
-        var lines = new DataTable();
-        foreach (var (name, type) in new (string, Type)[]
-        {
+        var lines = Tvp.Create(
             ("LineNumber", typeof(short)), ("Name", typeof(string)), ("ItemId", typeof(int)), ("ItemVariantId", typeof(int)), ("AssetGroupId", typeof(int)),
             ("ClassificationId", typeof(int)), ("IntakeValue", typeof(decimal)), ("NonDeductibleVat", typeof(decimal)), ("AdditionalCost", typeof(decimal)),
             ("LocationId", typeof(int)), ("ResponsibleEmployeeId", typeof(int)), ("CostCenterId", typeof(int)), ("DepartmentId", typeof(int)),
             ("SerialNumber", typeof(string)), ("ManufactureYear", typeof(short)), ("WarrantyUntil", typeof(DateTime)), ("ParentLineNumber", typeof(short)),
             ("SupplierPartnerId", typeof(int)), ("SourceDocumentType", typeof(string)), ("SourceDocumentId", typeof(long)), ("SourceLineId", typeof(long)),
-            ("Notes", typeof(string)), ("CustodyId", typeof(int)),
-        })
-        {
-            lines.Columns.Add(name, type);
-        }
+            ("Notes", typeof(string)), ("CustodyId", typeof(int)));
 
-        var books = new DataTable();
-        foreach (var (name, type) in new (string, Type)[]
-        {
+        var books = Tvp.Create(
             ("LineNumber", typeof(short)), ("BookCode", typeof(string)), ("DepreciationProfileId", typeof(int)), ("UsefulLifeMonths", typeof(short)),
             ("LifeReasonId", typeof(int)), ("PriorDepreciationMonths", typeof(short)), ("PriorAccumulatedDepreciation", typeof(decimal)),
-            ("SalvageValue", typeof(decimal)), ("UnitsTotal", typeof(decimal)),
-        })
-        {
-            books.Columns.Add(name, type);
-        }
+            ("SalvageValue", typeof(decimal)), ("UnitsTotal", typeof(decimal)));
 
         foreach (var l in records)
         {
-            lines.Rows.Add(l.LineNumber, l.Name, Db(l.ItemId), Db(l.ItemVariantId), l.AssetGroupId, Db(l.ClassificationId), l.IntakeValue, l.NonDeductibleVat,
-                l.AdditionalCost, Db(l.LocationId), Db(l.ResponsibleEmployeeId), Db(l.CostCenterId), Db(l.DepartmentId), Db(l.SerialNumber),
-                Db(l.ManufactureYear), l.WarrantyUntil is { } w ? w.ToDateTime(TimeOnly.MinValue) : DBNull.Value, Db(l.ParentLineNumber),
-                Db(l.SupplierPartnerId), Db(l.SourceDocumentType), Db(l.SourceDocumentId), Db(l.SourceLineId), Db(l.Notes), Db(l.CustodyId));
+            lines.AddRow(l.LineNumber, l.Name, l.ItemId, l.ItemVariantId, l.AssetGroupId, l.ClassificationId, l.IntakeValue, l.NonDeductibleVat,
+                l.AdditionalCost, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber,
+                l.ManufactureYear, l.WarrantyUntil is { } w ? w.ToDateTime(TimeOnly.MinValue) : null, l.ParentLineNumber,
+                l.SupplierPartnerId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Notes, l.CustodyId);
             foreach (var b in l.Books)
             {
-                books.Rows.Add(l.LineNumber, b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, Db(b.LifeReasonId), b.PriorDepreciationMonths,
-                    b.PriorAccumulatedDepreciation, b.SalvageValue, Db(b.UnitsTotal));
+                books.AddRow(l.LineNumber, b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId, b.PriorDepreciationMonths,
+                    b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal);
             }
         }
 
@@ -115,17 +104,10 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
     public Task<PostedIntake> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, IReadOnlyCollection<long> belowThresholdAssetIds,
         CancellationToken ct)
     {
-        var below = new DataTable();
-        below.Columns.Add("Id", typeof(long));
-        foreach (var assetId in belowThresholdAssetIds.Distinct())
-        {
-            below.Rows.Add(assetId);
-        }
-
         return PostedAsync("fa.usp_AssetIntake_Validate", new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
-            BelowThreshold = below.AsTableValuedParameter("core.BigIdList"),
+            BelowThreshold = Tvp.Ids(belowThresholdAssetIds, "core.BigIdList"),
         }, ct);
     }
 
@@ -136,20 +118,20 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         }, ct, withCommissionings: true);
 
     public Task<SavedIntake> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedIntake>(Command("fa.usp_AssetIntake_Cancel",
+        session.Connection.QuerySingleAsync<SavedIntake>(session.Proc("fa.usp_AssetIntake_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<GroupIntakeRef>> ListGroupIntakesAsync(int companyId, int partnerId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<GroupIntakeRef>(Command("fa.usp_AssetIntake_GroupIntakes", new { CompanyId = companyId, PartnerId = partnerId }, ct))
+        [.. await session.Connection.QueryAsync<GroupIntakeRef>(session.Proc("fa.usp_AssetIntake_GroupIntakes", new { CompanyId = companyId, PartnerId = partnerId }, ct))
             .ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<GroupTransferOriginDto>> GroupTransferOriginAsync(int companyId, long intakeId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<GroupTransferOriginDto>(Command("fa.usp_GroupTransfer_Origin",
+        [.. await session.Connection.QueryAsync<GroupTransferOriginDto>(session.Proc("fa.usp_GroupTransfer_Origin",
             new { CompanyId = companyId, AssetIntakeId = intakeId }, ct)).ConfigureAwait(false)];
 
     private async Task<PostedIntake> PostedAsync(string procedure, object parameters, CancellationToken ct, bool withCommissionings = false)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var assets = (await grid.ReadAsync<PostedRow>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<PostedBookRow>().ConfigureAwait(false)).ToLookup(b => b.AssetId);
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
@@ -159,11 +141,6 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
                 a.CostCenterId, [.. books[a.AssetId].Select(b => new AssetBookAmount(b.BookCode, b.GrossValue, b.PriorDepreciation))]))],
             rowVersion, commissionings);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
-    private static object Db<T>(T? value) => value is null ? DBNull.Value : value;
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 

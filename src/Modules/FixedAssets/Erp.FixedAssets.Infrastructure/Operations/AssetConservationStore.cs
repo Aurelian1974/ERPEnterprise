@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Operations;
 
 namespace Erp.FixedAssets.Infrastructure.Operations;
@@ -10,7 +10,7 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
 {
     public async Task<IReadOnlyList<AssetConservationListItemDto>> ListAsync(int companyId, byte? status, bool open, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetConservation_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetConservation_List",
             new { CompanyId = companyId, Status = status, Open = open }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetConservationListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate),
             DateOnly.FromDateTime(r.EffectiveMonth), r.TransactionCode, r.ConservationKind, r.Status, r.ReasonName, Date(r.ExpectedEndDate), r.AssetCount,
@@ -19,7 +19,7 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
 
     public async Task<AssetConservationData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetConservation_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetConservation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -39,7 +39,7 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
     public async Task<SavedAssetConservation> SaveAsync(AssetConservationRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetConservation_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetConservation_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.ConservationKind, DocumentDate = Date(record.DocumentDate),
             EffectiveMonth = Date(record.EffectiveMonth), record.ReasonId, ExpectedEndDate = Date(record.ExpectedEndDate), record.SourceConservationId,
@@ -60,14 +60,14 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
 
     public async Task<SavedAssetConservation> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetConservation_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetConservation_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedAssetConservation(row.Id, row.RowVersion);
     }
 
     private async Task<PostedAssetConservation> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var lines = (await grid.ReadAsync<EffectRow>().ConfigureAwait(false)).ToList();
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedAssetConservation(
@@ -77,18 +77,8 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
 
     private static SqlMapper.ICustomQueryParameter Ids(IEnumerable<long> ids)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in ids.Distinct())
-        {
-            table.Rows.Add(id);
-        }
-
-        return table.AsTableValuedParameter("fa.AssetIdList");
+        return Tvp.Ids(ids, "fa.AssetIdList");
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 

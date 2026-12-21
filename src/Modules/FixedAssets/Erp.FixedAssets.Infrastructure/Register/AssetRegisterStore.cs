@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Register;
 
 namespace Erp.FixedAssets.Infrastructure.Register;
@@ -12,7 +12,7 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
     {
         ArgumentNullException.ThrowIfNull(filter);
         var today = filter.Today.ToDateTime(TimeOnly.MinValue);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_Asset_List", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_Asset_List", new
         {
             CompanyId = companyId, filter.Search, filter.Scope, filter.AssetGroupId, filter.LocationId, filter.ResponsibleEmployeeId, filter.WithoutCommissioning,
             filter.BelowThreshold, WarrantyFrom = today, WarrantyTo = filter.WarrantyExpiring ? today.AddDays(60) : (DateTime?)null, filter.Page, filter.PageSize,
@@ -29,7 +29,7 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
 
     public async Task<AssetRecord?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_Asset_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_Asset_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -63,12 +63,12 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
     }
 
     public async Task<byte[]> TouchAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_Asset_Touch", new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion },
+        await session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_Asset_Touch", new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion },
             ct)).ConfigureAwait(false);
 
     public async Task<byte[]> SaveDescriptiveAsync(int companyId, int userId, long id, string name, string? serialNumber, short? manufactureYear,
         DateOnly? warrantyUntil, string? notes, byte[] rowVersion, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_Asset_SaveDescriptive", new
+        await session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_Asset_SaveDescriptive", new
         {
             CompanyId = companyId, UserId = userId, Id = id, Name = name, SerialNumber = serialNumber, ManufactureYear = manufactureYear,
             WarrantyUntil = warrantyUntil?.ToDateTime(TimeOnly.MinValue), Notes = notes, RowVersion = rowVersion,
@@ -76,13 +76,10 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
 
     public async Task<byte[]> SavePropertyVatAsync(int companyId, int userId, long id, byte? propertyVatClass, bool propertyVatOption, byte[] rowVersion,
         CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_Asset_SavePropertyVat", new
+        await session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_Asset_SavePropertyVat", new
         {
             CompanyId = companyId, UserId = userId, Id = id, PropertyVatClass = propertyVatClass, PropertyVatOption = propertyVatOption, RowVersion = rowVersion,
         }, ct)).ConfigureAwait(false);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateOnly? Day(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
 

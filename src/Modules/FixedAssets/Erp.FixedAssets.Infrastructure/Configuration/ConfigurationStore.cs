@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Configuration;
 
 namespace Erp.FixedAssets.Infrastructure.Configuration;
@@ -12,12 +12,9 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
 
     private static DateOnly? Day(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
 
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
     public async Task<FixedAssetSettingsDto?> GetSettingsAsync(int companyId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<SettingsRow>(Command("fa.usp_FixedAssetSettings_Get", new { CompanyId = companyId }, ct))
+        var row = await session.Connection.QuerySingleOrDefaultAsync<SettingsRow>(session.Proc("fa.usp_FixedAssetSettings_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         return row is null
             ? null
@@ -30,7 +27,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     }
 
     public Task<byte[]> SaveSettingsAsync(int companyId, FixedAssetSettingsDto s, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_FixedAssetSettings_Save", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_FixedAssetSettings_Save", new
         {
             CompanyId = companyId, s.IfrsBookEnabled, s.IntakeFromInvoiceMode, s.AutoCommissionOnIntake, s.DepreciationRunDay, s.DepreciationByCostCenter,
             s.DepreciationPostingDetail, s.ConservationSuspendsBook, s.ConservationSuspendsTax, s.RevaluationMethod, s.RevaluationSurplusTransfer,
@@ -40,31 +37,31 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
         }, ct));
 
     public async Task<IReadOnlyList<AssetThresholdDto>> ListThresholdsAsync(int companyId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ThresholdRow>(Command("fa.usp_AssetThreshold_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<ThresholdRow>(session.Proc("fa.usp_AssetThreshold_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
             .Select(r => new AssetThresholdDto(r.Id, DateOnly.FromDateTime(r.ValidFrom), r.Amount, r.LegalReference))];
 
     public Task<int> AddThresholdAsync(int companyId, DateOnly validFrom, decimal amount, string legalReference, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fa.usp_AssetThreshold_Add", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fa.usp_AssetThreshold_Add", new
         {
             CompanyId = companyId, ValidFrom = Day(validFrom), Amount = amount, LegalReference = legalReference, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<DepreciationProfileDto>> ListProfilesAsync(CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<DepreciationProfileDto>(Command("fa.usp_DepreciationProfile_List", null, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<DepreciationProfileDto>(session.Proc("fa.usp_DepreciationProfile_List", null, ct)).ConfigureAwait(false)];
 
     public Task<SavedItem> SaveProfileAsync(DepreciationProfileDto p, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_DepreciationProfile_Save", new
+        session.Connection.QuerySingleAsync<SavedItem>(session.Proc("fa.usp_DepreciationProfile_Save", new
         {
             p.Id, p.Code, p.Name, p.Method, p.DegressiveCoefficients, p.AcceleratedFirstYearPct, p.SwitchToLinear, p.StartConvention, p.StopConvention,
             p.RoundingMode, p.UnitsBasis, p.AllowedBooks, p.DefaultLifeMonths, p.IsActive, p.RowVersion, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<AssetGroupListItemDto>> ListGroupsAsync(int companyId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<AssetGroupListItemDto>(Command("fa.usp_AssetGroup_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<AssetGroupListItemDto>(session.Proc("fa.usp_AssetGroup_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false)];
 
     public async Task<AssetGroupEditDto?> GetGroupAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetGroup_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetGroup_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var g = await grid.ReadSingleOrDefaultAsync<GroupRow>().ConfigureAwait(false);
         var books = (await grid.ReadAsync<BookRow>().ConfigureAwait(false)).ToList();
@@ -86,24 +83,19 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
 
     public Task<SavedItem> SaveGroupAsync(int companyId, AssetGroupEditDto g, int userId, CancellationToken ct)
     {
-        var books = new DataTable();
-        books.Columns.Add("BookCode", typeof(string));
-        books.Columns.Add("DepreciationProfileId", typeof(int));
-        books.Columns.Add("DefaultLifeMonths", typeof(short));
-        books.Columns.Add("StartConvention", typeof(byte));
-        var allowed = new DataTable();
-        allowed.Columns.Add("BookCode", typeof(string));
-        allowed.Columns.Add("DepreciationProfileId", typeof(int));
+        var books = Tvp.Create(("BookCode", typeof(string)), ("DepreciationProfileId", typeof(int)), ("DefaultLifeMonths", typeof(short)),
+            ("StartConvention", typeof(byte)));
+        var allowed = Tvp.Create(("BookCode", typeof(string)), ("DepreciationProfileId", typeof(int)));
         foreach (var b in g.Books)
         {
-            books.Rows.Add(b.BookCode, b.DepreciationProfileId, (object?)b.DefaultLifeMonths ?? DBNull.Value, (object?)b.StartConvention ?? DBNull.Value);
+            books.AddRow(b.BookCode, b.DepreciationProfileId, b.DefaultLifeMonths, b.StartConvention);
             foreach (var profileId in b.AllowedProfileIds.Distinct())
             {
-                allowed.Rows.Add(b.BookCode, profileId);
+                allowed.AddRow(b.BookCode, profileId);
             }
         }
 
-        return session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_AssetGroup_Save", new
+        return session.Connection.QuerySingleAsync<SavedItem>(session.Proc("fa.usp_AssetGroup_Save", new
         {
             CompanyId = companyId, g.Id, g.Code, g.Name, g.Nature, g.DefaultClassificationId, g.AssetAccountCode, g.DepreciationAccountCode,
             g.DepreciationExpenseAccountCode, g.ImpairmentAccountCode, g.RevaluationReserveAccountCode, g.RevaluationAffectsTax, g.NonDeductibleShare,
@@ -116,13 +108,13 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     }
 
     public async Task<IReadOnlyList<ClassificationNodeDto>> ListClassificationsAsync(CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ClassificationRow>(Command("fa.usp_AssetClassification_List", null, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<ClassificationRow>(session.Proc("fa.usp_AssetClassification_List", null, ct)).ConfigureAwait(false))
             .Select(r => new ClassificationNodeDto(r.Id, r.Code, r.ParentId, r.Level, r.Name, r.MinLifeYears, r.MaxLifeYears, r.FiscalCategory,
                 r.IsSelectable, Day(r.ValidTo)))];
 
     public async Task<FixedAssetNomenclaturesDto> ListNomenclaturesAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_FixedAssetNomenclature_List", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_FixedAssetNomenclature_List", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var items = (await grid.ReadAsync<NomenclatureItemDto>().ConfigureAwait(false)).ToList();
         var labels = (await grid.ReadAsync<LabelFormatDto>().ConfigureAwait(false)).ToList();
@@ -131,21 +123,21 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     }
 
     public Task<SavedItem> SaveNomenclatureAsync(int companyId, NomenclatureItemDto item, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_FixedAssetNomenclature_Save", new
+        session.Connection.QuerySingleAsync<SavedItem>(session.Proc("fa.usp_FixedAssetNomenclature_Save", new
         {
             CompanyId = companyId, item.Kind, item.Id, item.Code, item.Name, item.ReasonKind, item.IntakeBehavior, item.Flag, item.IsActive, item.RowVersion,
             UserId = userId,
         }, ct));
 
     public Task<SavedItem> SaveLabelFormatAsync(LabelFormatDto format, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_LabelFormat_Save", new
+        session.Connection.QuerySingleAsync<SavedItem>(session.Proc("fa.usp_LabelFormat_Save", new
         {
             Id = format.Id > 0 ? format.Id : (int?)null, format.Code, format.Name, format.Symbology, format.WidthMm, format.HeightMm, format.Fields,
             format.Material, format.IsActive, format.RowVersion, UserId = userId,
         }, ct));
 
     public Task<SavedItem> SaveInventoryNumberSeriesAsync(int companyId, InventoryNumberSeriesDto series, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedItem>(Command("fa.usp_InventoryNumberSeries_Save", new
+        session.Connection.QuerySingleAsync<SavedItem>(session.Proc("fa.usp_InventoryNumberSeries_Save", new
         {
             CompanyId = companyId, Id = series.Id > 0 ? series.Id : (int?)null, series.Kind, series.Prefix, series.NextNumber, series.Padding,
             series.IsDefault, series.IsActive, series.RowVersion, UserId = userId,

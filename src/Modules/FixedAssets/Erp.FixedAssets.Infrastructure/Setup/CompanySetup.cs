@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Setup;
 
 namespace Erp.FixedAssets.Infrastructure.Setup;
@@ -9,8 +9,7 @@ namespace Erp.FixedAssets.Infrastructure.Setup;
 public sealed class FixedAssetCompanySetup(IDbSession session) : IFixedAssetCompanySetup
 {
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fa.usp_FixedAssetCompany_Ensure", new { CompanyId = companyId, UserId = userId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_FixedAssetCompany_Ensure", new { CompanyId = companyId, UserId = userId }, ct));
 }
 
 /// <summary>

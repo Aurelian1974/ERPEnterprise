@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Reports;
 
 namespace Erp.FixedAssets.Infrastructure.Reports;
@@ -11,7 +11,7 @@ public sealed class DisposalReportStore(IDbSession session) : IDisposalReportSto
     public async Task<IReadOnlyList<DisposalRegisterRow>> RegisterAsync(int companyId, DateOnly from, DateOnly to, int? transactionTypeId, int? assetGroupId,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<RegisterRow>(Command("fa.usp_DisposalReport_Register",
+        var rows = await session.Connection.QueryAsync<RegisterRow>(session.Proc("fa.usp_DisposalReport_Register",
             new { CompanyId = companyId, From = Date(from), To = Date(to), TransactionTypeId = transactionTypeId, AssetGroupId = assetGroupId }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new DisposalRegisterRow(r.DisposalId, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.DisposalKind,
@@ -21,7 +21,7 @@ public sealed class DisposalReportStore(IDbSession session) : IDisposalReportSto
 
     public async Task<IReadOnlyList<DisposalChargeReportRow>> ChargesAsync(int companyId, DateOnly from, DateOnly to, int? employeeId, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ChargeRow>(Command("fa.usp_DisposalReport_Charges",
+        var rows = await session.Connection.QueryAsync<ChargeRow>(session.Proc("fa.usp_DisposalReport_Charges",
             new { CompanyId = companyId, From = Date(from), To = Date(to), EmployeeId = employeeId }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new DisposalChargeReportRow(r.DisposalId, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.AssetId, r.InventoryNumber,
             r.Name, r.EmployeeId, r.PersonName, r.IsEmployee, r.Amount, r.DueDate is { } d ? DateOnly.FromDateTime(d) : null, r.DecisionRef))];
@@ -29,14 +29,11 @@ public sealed class DisposalReportStore(IDbSession session) : IDisposalReportSto
 
     public async Task<IReadOnlyList<RecoveredMaterialReportRow>> RecoveriesAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<RecoveryRow>(Command("fa.usp_DisposalReport_Recoveries",
+        var rows = await session.Connection.QueryAsync<RecoveryRow>(session.Proc("fa.usp_DisposalReport_Recoveries",
             new { CompanyId = companyId, From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new RecoveredMaterialReportRow(r.DisposalId, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.VariantCode, r.VariantName,
             r.UomCode, r.Qty, r.UnitPrice, r.Amount, r.RecoveryStockNumber))];
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime Date(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
 

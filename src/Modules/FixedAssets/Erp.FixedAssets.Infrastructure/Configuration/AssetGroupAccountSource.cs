@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Accounting;
 using Erp.FixedAssets.Domain;
 
@@ -17,8 +17,7 @@ public sealed class AssetGroupAccountSource(IDbSession session) : IAssetGroupAcc
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(assetGroupIds);
-        var rows = await session.Connection.QueryAsync<GroupAccountRow>(new CommandDefinition("fa.usp_AssetGroupAccount_List", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<GroupAccountRow>(session.Proc("fa.usp_AssetGroupAccount_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var wanted = assetGroupIds.ToHashSet();
         var accounts = new Dictionary<(int, string), string>();
         foreach (var g in rows.Where(r => wanted.Contains(r.Id)))

@@ -18,6 +18,7 @@ public sealed partial class DataAccessHelperTests
         "Auth/Erp.Auth",
         "Worker/Erp.Worker",
         "Modules/Finance/Erp.Finance.Infrastructure",
+        "Modules/FixedAssets/Erp.FixedAssets.Infrastructure",
     ];
 
     // Orice CommandDefinition scris in store (constructor explicit sau ajutor propriu cu „=> new(...)”), orice DataTable creat cu new,

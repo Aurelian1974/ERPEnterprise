@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Depreciation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -24,8 +25,8 @@ public sealed class DepreciationRunJob(IServiceScopeFactory scopes, TimeProvider
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition(
-                "SELECT CompanyId FROM fa.FixedAssetSettings WHERE DepreciationRunDay > 0", transaction: session.Transaction, cancellationToken: ct))
+            companies = (await session.Connection.QueryAsync<int>(session.Sql(
+                "SELECT CompanyId FROM fa.FixedAssetSettings WHERE DepreciationRunDay > 0", null, ct))
                 .ConfigureAwait(false)).ToList();
         }
 

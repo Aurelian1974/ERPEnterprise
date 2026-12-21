@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Depreciation;
 
 namespace Erp.FixedAssets.Infrastructure.Depreciation;
@@ -12,16 +12,9 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         CancellationToken ct, DateOnly? effectiveMonth = null)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(long));
-        foreach (var id in assetIds.Distinct())
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationPlan_Inputs", new
         {
-            ids.Rows.Add(id);
-        }
-
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_DepreciationPlan_Inputs", new
-        {
-            CompanyId = companyId, AssetIds = ids.AsTableValuedParameter("fa.AssetIdList"), OnlyMissing = onlyMissing,
+            CompanyId = companyId, AssetIds = Tvp.Ids(assetIds, "fa.AssetIdList"), OnlyMissing = onlyMissing,
             EffectiveMonth = effectiveMonth?.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<InputRow>().ConfigureAwait(false)).ToList();
@@ -37,30 +30,21 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         long? sourceDocumentId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(plans);
-        var books = new DataTable();
-        books.Columns.Add("AssetBookId", typeof(long));
-        books.Columns.Add("FromMonth", typeof(DateTime));
-        var rows = new DataTable();
-        rows.Columns.Add("AssetBookId", typeof(long));
-        rows.Columns.Add("PeriodMonth", typeof(DateTime));
-        rows.Columns.Add("MonthNo", typeof(short));
-        rows.Columns.Add("OpeningNet", typeof(decimal));
-        rows.Columns.Add("Amount", typeof(decimal));
-        rows.Columns.Add("ClosingNet", typeof(decimal));
-        rows.Columns.Add("MethodPhase", typeof(byte));
-        rows.Columns.Add("IsSuspended", typeof(bool));
-        rows.Columns.Add("Units", typeof(decimal));
+        var books = Tvp.Create(("AssetBookId", typeof(long)), ("FromMonth", typeof(DateTime)));
+        var rows = Tvp.Create(("AssetBookId", typeof(long)), ("PeriodMonth", typeof(DateTime)), ("MonthNo", typeof(short)),
+            ("OpeningNet", typeof(decimal)), ("Amount", typeof(decimal)), ("ClosingNet", typeof(decimal)), ("MethodPhase", typeof(byte)),
+            ("IsSuspended", typeof(bool)), ("Units", typeof(decimal)));
         foreach (var plan in plans)
         {
-            books.Rows.Add(plan.AssetBookId, plan.FromMonth.ToDateTime(TimeOnly.MinValue));
+            books.AddRow(plan.AssetBookId, plan.FromMonth.ToDateTime(TimeOnly.MinValue));
             foreach (var r in plan.Rows)
             {
-                rows.Rows.Add(plan.AssetBookId, r.PeriodMonth.ToDateTime(TimeOnly.MinValue), checked((short)r.MonthNo), r.OpeningNet, r.Amount, r.ClosingNet,
-                    (byte)r.Phase, r.IsSuspended, r.Units is { } u ? u : DBNull.Value);
+                rows.AddRow(plan.AssetBookId, r.PeriodMonth.ToDateTime(TimeOnly.MinValue), checked((short)r.MonthNo), r.OpeningNet, r.Amount, r.ClosingNet,
+                    (byte)r.Phase, r.IsSuspended, r.Units is { } u ? u : null);
             }
         }
 
-        return await session.Connection.ExecuteScalarAsync<int>(Command("fa.usp_DepreciationSchedule_Replace", new
+        return await session.Connection.ExecuteScalarAsync<int>(session.Proc("fa.usp_DepreciationSchedule_Replace", new
         {
             CompanyId = companyId, UserId = userId, Books = books.AsTableValuedParameter("fa.DepreciationPlanBookList"),
             Rows = rows.AsTableValuedParameter("fa.DepreciationScheduleRowList"), SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId,
@@ -70,7 +54,7 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
     public async Task<(IReadOnlyList<DepreciationScheduleRecord> Rows, IReadOnlyList<DepreciationPlanVersionRecord> Versions)> GetAsync(int companyId,
         long assetId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_DepreciationSchedule_Get", new { CompanyId = companyId, AssetId = assetId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationSchedule_Get", new { CompanyId = companyId, AssetId = assetId }, ct))
             .ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ScheduleRowData>().ConfigureAwait(false)).Select(r => new DepreciationScheduleRecord(r.BookCode,
             DateOnly.FromDateTime(r.PeriodMonth), r.MonthNo, r.PlanVersion, r.OpeningNet, r.Amount, r.ClosingNet, r.MethodPhase, r.IsSuspended, r.Units,
@@ -82,9 +66,6 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
     }
 
     private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record InputRow(long AssetBookId, long AssetId, string BookCode, byte AssetStatus, byte Method, string? DegressiveCoefficients,
         decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,

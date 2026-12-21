@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Domain;
 
@@ -42,9 +42,8 @@ public sealed class AssetThresholdPolicy(IDbSession session) : IAssetThresholdPo
 
     // Fara grupa data, grupa (si clasa) vin din profilul de imobilizare al articolului (M2.4b).
     private Task<ContextRow> ContextAsync(int companyId, DateOnly date, int? assetGroupId, CancellationToken ct, int? itemId = null) =>
-        session.Connection.QuerySingleAsync<ContextRow>(new CommandDefinition("fa.usp_AssetThreshold_Context",
-            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue), AssetGroupId = assetGroupId, ItemId = itemId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<ContextRow>(session.Proc("fa.usp_AssetThreshold_Context",
+            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue), AssetGroupId = assetGroupId, ItemId = itemId }, ct));
 
     private sealed record ContextRow(decimal? Threshold, byte? BelowThresholdPolicy, int? AssetGroupId, byte? Nature, bool? AllowBelowThreshold,
         decimal? MinCapitalizationAmount, int? DefaultClassificationId);
@@ -55,17 +54,15 @@ public sealed class AssetCatalogQueries(IDbSession session) : IAssetCatalogQueri
 {
     public async Task<IReadOnlyList<AssetGroupDto>> GetGroupsAsync(int companyId, bool activeOnly, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fa.usp_AssetCatalog_Get",
-            new { CompanyId = companyId, ActiveOnly = activeOnly }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCatalog_Get",
+            new { CompanyId = companyId, ActiveOnly = activeOnly }, ct)).ConfigureAwait(false);
         return [.. await grid.ReadAsync<AssetGroupDto>().ConfigureAwait(false)];
     }
 
     public async Task<ClassificationDto?> GetClassificationAsync(int classificationId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fa.usp_AssetCatalog_Get",
-            new { ClassificationId = classificationId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCatalog_Get",
+            new { ClassificationId = classificationId }, ct)).ConfigureAwait(false);
         await grid.ReadAsync<AssetGroupDto>().ConfigureAwait(false);
         var row = await grid.ReadSingleOrDefaultAsync<ClassificationRow>().ConfigureAwait(false);
         return row is null

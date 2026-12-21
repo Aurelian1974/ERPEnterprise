@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Configuration;
 using Erp.FixedAssets.Contracts;
 using Erp.Purchasing.Contracts;
@@ -12,14 +12,12 @@ namespace Erp.FixedAssets.Infrastructure.Configuration;
 public sealed class ItemAssetProfileStore(IDbSession session) : IItemAssetProfileStore
 {
     public async Task<IReadOnlyList<ItemAssetProfileDto>> ListAsync(int companyId, IReadOnlyCollection<int>? itemIds, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ItemAssetProfileDto>(new CommandDefinition("fa.usp_ItemAssetProfile_List",
-            new { CompanyId = companyId, ItemIds = itemIds is null ? null : JsonSerializer.Serialize(itemIds) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<ItemAssetProfileDto>(session.Proc("fa.usp_ItemAssetProfile_List",
+            new { CompanyId = companyId, ItemIds = itemIds is null ? null : JsonSerializer.Serialize(itemIds) }, ct)).ConfigureAwait(false)];
 
     public Task SaveAsync(int companyId, int userId, int itemId, int? assetGroupId, int? classificationId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fa.usp_ItemAssetProfile_Save",
-            new { CompanyId = companyId, UserId = userId, ItemId = itemId, AssetGroupId = assetGroupId, ClassificationId = classificationId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_ItemAssetProfile_Save",
+            new { CompanyId = companyId, UserId = userId, ItemId = itemId, AssetGroupId = assetGroupId, ClassificationId = classificationId }, ct));
 }
 
 /// <summary>

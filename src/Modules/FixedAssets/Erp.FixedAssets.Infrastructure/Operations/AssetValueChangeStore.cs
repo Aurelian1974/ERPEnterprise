@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Operations;
 
@@ -12,7 +12,7 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
     public async Task<IReadOnlyList<AssetValueChangeListItemDto>> ListAsync(int companyId, string? changeKind, byte? status, DateOnly? from, DateOnly? to,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetValueChange_List", new
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetValueChange_List", new
         {
             CompanyId = companyId, ChangeKind = changeKind is null ? null : new DbString { Value = changeKind, IsAnsi = true, Length = 20 }, Status = status,
             DateFrom = Date(from), DateTo = Date(to),
@@ -23,7 +23,7 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
 
     public async Task<AssetValueChangeData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetValueChange_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetValueChange_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -46,34 +46,20 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
     public async Task<SavedAssetValueChange> SaveAsync(AssetValueChangeRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var lines = new DataTable();
-        lines.Columns.Add("LineNumber", typeof(short));
-        lines.Columns.Add("AssetId", typeof(long));
-        lines.Columns.Add("BookCode", typeof(string));
-        lines.Columns.Add("Amount", typeof(decimal));
-        lines.Columns.Add("RemainingLifeMonths", typeof(short));
-        lines.Columns.Add("AsComponent", typeof(bool));
-        lines.Columns.Add("ComponentName", typeof(string));
-        lines.Columns.Add("SourceDocumentType", typeof(string));
-        lines.Columns.Add("SourceDocumentId", typeof(long));
-        lines.Columns.Add("SourceLineId", typeof(long));
-        lines.Columns.Add("NewAssetGroupId", typeof(int));
-        lines.Columns.Add("NewDepreciationProfileId", typeof(int));
-        lines.Columns.Add("NewSalvageValue", typeof(decimal));
-        lines.Columns.Add("NewUnitsTotal", typeof(decimal));
-        lines.Columns.Add("Notes", typeof(string));
-        lines.Columns.Add("RecoverableValue", typeof(decimal));
-        lines.Columns.Add("NewClassificationId", typeof(int));
-        lines.Columns.Add("ReclassCause", typeof(byte));
-        lines.Columns.Add("ReplacementCost", typeof(decimal));
+        var lines = Tvp.Create(("LineNumber", typeof(short)), ("AssetId", typeof(long)), ("BookCode", typeof(string)), ("Amount", typeof(decimal)),
+            ("RemainingLifeMonths", typeof(short)), ("AsComponent", typeof(bool)), ("ComponentName", typeof(string)),
+            ("SourceDocumentType", typeof(string)), ("SourceDocumentId", typeof(long)), ("SourceLineId", typeof(long)),
+            ("NewAssetGroupId", typeof(int)), ("NewDepreciationProfileId", typeof(int)), ("NewSalvageValue", typeof(decimal)),
+            ("NewUnitsTotal", typeof(decimal)), ("Notes", typeof(string)), ("RecoverableValue", typeof(decimal)),
+            ("NewClassificationId", typeof(int)), ("ReclassCause", typeof(byte)), ("ReplacementCost", typeof(decimal)));
         foreach (var l in record.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.AssetId, Db(l.BookCode), Db(l.Amount), Db(l.RemainingLifeMonths), l.AsComponent, Db(l.ComponentName),
-                Db(l.SourceDocumentType), Db(l.SourceDocumentId), Db(l.SourceLineId), Db(l.NewAssetGroupId), Db(l.NewDepreciationProfileId),
-                Db(l.NewSalvageValue), Db(l.NewUnitsTotal), Db(l.Notes), Db(l.RecoverableValue), Db(l.NewClassificationId), Db(l.ReclassCause), Db(l.ReplacementCost));
+            lines.AddRow(l.LineNumber, l.AssetId, l.BookCode, l.Amount, l.RemainingLifeMonths, l.AsComponent, l.ComponentName,
+                l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.NewAssetGroupId, l.NewDepreciationProfileId,
+                l.NewSalvageValue, l.NewUnitsTotal, l.Notes, l.RecoverableValue, l.NewClassificationId, l.ReclassCause, l.ReplacementCost);
         }
 
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetValueChange_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetValueChange_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId,
             ChangeKind = new DbString { Value = record.ChangeKind, IsAnsi = true, Length = 20 }, DocumentDate = Date(record.DocumentDate),
@@ -86,16 +72,11 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
     public Task<PostedValueChange> ValidateAsync(int companyId, int userId, long id, byte[] rowVersion, string number, CancellationToken ct,
         IReadOnlyList<RevaluationBookDelta>? deltas = null)
     {
-        var table = new DataTable();
-        table.Columns.Add("LineId", typeof(long));
-        table.Columns.Add("BookCode", typeof(string));
-        table.Columns.Add("GrossDelta", typeof(decimal));
-        table.Columns.Add("DepreciationDelta", typeof(decimal));
-        table.Columns.Add("ImpairmentDelta", typeof(decimal));
-        table.Columns.Add("ReserveDelta", typeof(decimal));
+        var table = Tvp.Create(("LineId", typeof(long)), ("BookCode", typeof(string)), ("GrossDelta", typeof(decimal)),
+            ("DepreciationDelta", typeof(decimal)), ("ImpairmentDelta", typeof(decimal)), ("ReserveDelta", typeof(decimal)));
         foreach (var d in deltas ?? [])
         {
-            table.Rows.Add(d.LineId, d.BookCode, d.GrossDelta, d.DepreciationDelta, d.ImpairmentDelta, d.ReserveDelta);
+            table.AddRow(d.LineId, d.BookCode, d.GrossDelta, d.DepreciationDelta, d.ImpairmentDelta, d.ReserveDelta);
         }
 
         return PostedAsync("fa.usp_AssetValueChange_Validate", new
@@ -108,7 +89,7 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
     public async Task<(byte Method, IReadOnlyList<RevaluationInputRow> Rows)> RevaluationInputsAsync(int companyId, long id, CancellationToken ct,
         bool preview = false)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetValueChange_RevaluationInputs",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetValueChange_RevaluationInputs",
             new { CompanyId = companyId, Id = id, Preview = preview }, ct)).ConfigureAwait(false);
         var method = await grid.ReadSingleAsync<byte>().ConfigureAwait(false);
         var rows = (await grid.ReadAsync<RevaluationInputRow>().ConfigureAwait(false)).ToList();
@@ -117,7 +98,7 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
 
     public async Task<IReadOnlyList<RevaluationCandidate>> RevaluationCandidatesAsync(int companyId, int? assetGroupId, int? locationId, int? custodyId,
         string? classificationCode, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<RevaluationCandidate>(Command("fa.usp_AssetValueChange_RevaluationCandidates",
+        [.. await session.Connection.QueryAsync<RevaluationCandidate>(session.Proc("fa.usp_AssetValueChange_RevaluationCandidates",
             new
             {
                 CompanyId = companyId, AssetGroupId = assetGroupId, LocationId = locationId, CustodyId = custodyId,
@@ -133,24 +114,19 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
 
     public async Task<SavedAssetValueChange> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetValueChange_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetValueChange_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedAssetValueChange(row.Id, row.RowVersion);
     }
 
     private async Task<PostedValueChange> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var lines = (await grid.ReadAsync<ValueChangeEffectLine>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<ValueChangeEffectBook>().ConfigureAwait(false)).ToList();
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedValueChange(lines, books, rowVersion);
     }
-
-    private static object Db<T>(T? value) => value is null ? DBNull.Value : value;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 

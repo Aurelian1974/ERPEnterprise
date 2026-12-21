@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Register;
 
 namespace Erp.FixedAssets.Infrastructure.Register;
@@ -10,8 +10,7 @@ public sealed class DocumentLookupsStore(IDbSession session) : IDocumentLookupsS
 {
     public async Task<FixedAssetDocumentLookupsDto> GetAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fa.usp_DocumentLookups_Get", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DocumentLookups_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var transactions = (await grid.ReadAsync<FaTransactionDto>().ConfigureAwait(false)).ToList();
         var locations = (await grid.ReadAsync<FaLocationDto>().ConfigureAwait(false)).ToList();
         var employees = (await grid.ReadAsync<FaEmployeeDto>().ConfigureAwait(false)).ToList();

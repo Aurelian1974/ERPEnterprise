@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Register;
 
 namespace Erp.FixedAssets.Infrastructure.Register;
@@ -12,18 +12,11 @@ public sealed class InUseLabelStore(IDbSession session) : IInUseLabelStore
         IReadOnlyCollection<long> recordIds, int? labelFormatId, LabelOutput output, short copies, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(recordIds);
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(long));
-        foreach (var id in recordIds)
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseLabel_Print", new
         {
-            ids.Rows.Add(id);
-        }
-
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fa.usp_InUseLabel_Print", new
-        {
-            CompanyId = companyId, UserId = userId, Records = ids.AsTableValuedParameter("fa.InUseRecordIdList"), LabelFormatId = labelFormatId,
+            CompanyId = companyId, UserId = userId, Records = Tvp.Ids(recordIds, "fa.InUseRecordIdList"), LabelFormatId = labelFormatId,
             OutputKind = (byte)output, Copies = copies,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         var formats = (await grid.ReadAsync<LabelFormatRow>().ConfigureAwait(false)).ToList();
         var labels = (await grid.ReadAsync<LabelRow>().ConfigureAwait(false)).Select(l => new AssetLabelRow(l.InUseRecordId, l.LabelFormatId, l.Code, l.Name,
             l.CompanyName, l.LocationName, DateOnly.FromDateTime(l.PlacedOn))).ToList();

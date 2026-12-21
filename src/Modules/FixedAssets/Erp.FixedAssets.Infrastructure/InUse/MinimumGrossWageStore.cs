@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.InUse;
 
@@ -10,17 +10,14 @@ namespace Erp.FixedAssets.Infrastructure.InUse;
 public sealed class MinimumGrossWageStore(IDbSession session) : IMinimumGrossWageStore
 {
     public async Task<IReadOnlyList<MinimumGrossWageDto>> ListAsync(int companyId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<Row>(Command("fa.usp_MinimumGrossWage_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<Row>(session.Proc("fa.usp_MinimumGrossWage_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
             .Select(r => new MinimumGrossWageDto(r.Id, DateOnly.FromDateTime(r.ValidFrom), FaAmounts.Money(r.Amount), r.LegalReference))];
 
     public Task<int> AddAsync(int companyId, DateOnly validFrom, decimal amount, string legalReference, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("fa.usp_MinimumGrossWage_Add", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("fa.usp_MinimumGrossWage_Add", new
         {
             CompanyId = companyId, ValidFrom = validFrom.ToDateTime(TimeOnly.MinValue), Amount = amount, LegalReference = legalReference, UserId = userId,
         }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record Row(int Id, DateTime ValidFrom, decimal Amount, string LegalReference);
 }

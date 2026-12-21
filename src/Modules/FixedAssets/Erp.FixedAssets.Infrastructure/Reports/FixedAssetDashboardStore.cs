@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Reports;
 
@@ -11,9 +11,8 @@ public sealed class FixedAssetDashboardStore(IDbSession session) : IFixedAssetDa
 {
     public async Task<FixedAssetDashboardDto> GetAsync(int companyId, DateOnly asOf, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("fa.usp_Dashboard",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_Dashboard",
+            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         var k = await grid.ReadSingleAsync<KpiRow>().ConfigureAwait(false);
         var groups = await grid.ReadAsync<GroupRow>().ConfigureAwait(false);
         var months = await grid.ReadAsync<MonthRow>().ConfigureAwait(false);

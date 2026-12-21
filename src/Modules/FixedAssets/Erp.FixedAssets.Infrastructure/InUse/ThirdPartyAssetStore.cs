@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.InUse;
 
 namespace Erp.FixedAssets.Infrastructure.InUse;
@@ -11,7 +11,7 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
     public async Task<IReadOnlyList<ThirdPartyAssetData>> ListAsync(int companyId, byte? status, int? ownerPartnerId, int? employeeId, DateOnly? expiringBy,
         long? id, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(Command("fa.usp_ThirdPartyAsset_List", new
+        var rows = await session.Connection.QueryAsync<Row>(session.Proc("fa.usp_ThirdPartyAsset_List", new
         {
             CompanyId = companyId, Status = status, OwnerPartnerId = ownerPartnerId, EmployeeId = employeeId, ExpiringBy = Day(expiringBy), Id = id,
         }, ct)).ConfigureAwait(false);
@@ -22,7 +22,7 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
 
     public async Task<(SavedThirdPartyAsset Saved, bool IsNew)> SaveAsync(int companyId, int userId, ThirdPartyAssetRecord record, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_ThirdPartyAsset_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_ThirdPartyAsset_Save", new
         {
             CompanyId = companyId, UserId = userId, record.Id, record.Kind, record.InventoryNumber, record.Name, record.OwnerPartnerId, record.ContractNumber,
             ContractStart = Day(record.ContractStart), ContractEnd = Day(record.ContractEnd), record.DeclaredValue, record.LocationId, record.EmployeeId,
@@ -32,13 +32,10 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
     }
 
     public Task<byte[]> CloseAsync(int companyId, int userId, long id, byte status, DateOnly? returnedOn, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_ThirdPartyAsset_Close", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_ThirdPartyAsset_Close", new
         {
             CompanyId = companyId, UserId = userId, Id = id, Status = status, ReturnedOn = Day(returnedOn), RowVersion = rowVersion,
         }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Day(DateOnly? d) => d?.ToDateTime(TimeOnly.MinValue);
 

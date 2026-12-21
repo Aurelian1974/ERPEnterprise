@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Operations;
 using Erp.FixedAssets.Contracts;
 
@@ -11,7 +11,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 {
     public async Task<IReadOnlyList<AssetRestructureListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetRestructure_List", new { CompanyId = companyId, Status = status }, ct))
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetRestructure_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetRestructureListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate),
             DateOnly.FromDateTime(r.EffectiveMonth), r.TransactionCode, r.RestructureKind, r.Status, r.SourceCount, r.TargetCount))];
@@ -19,7 +19,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 
     public async Task<AssetRestructureData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetRestructure_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetRestructure_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -41,7 +41,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
     public async Task<SavedAssetRestructure> SaveAsync(AssetRestructureRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetRestructure_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetRestructure_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.RestructureKind, DocumentDate = Date(record.DocumentDate),
             EffectiveMonth = Date(record.EffectiveMonth), record.Notes, record.RowVersion, Sources = Ids(record.SourceAssetIds), Targets = Targets(record.Targets),
@@ -52,7 +52,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 
     public async Task<RestructureInputs> InputsAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetRestructure_Inputs", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetRestructure_Inputs", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var balances = await grid.ReadAsync<RestructureBalance>().ConfigureAwait(false);
         var targets = await grid.ReadAsync<RestructureShare>().ConfigureAwait(false);
@@ -75,14 +75,14 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 
     public async Task<SavedAssetRestructure> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetRestructure_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetRestructure_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedAssetRestructure(row.Id, row.RowVersion);
     }
 
     private async Task<PostedAssetRestructure> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var effects = (await grid.ReadAsync<EffectRow>().ConfigureAwait(false)).ToList();
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedAssetRestructure([.. effects.Select(Effect)], rowVersion);
@@ -93,34 +93,20 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 
     private static SqlMapper.ICustomQueryParameter Ids(IEnumerable<long> ids)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in ids.Distinct())
-        {
-            table.Rows.Add(id);
-        }
-
-        return table.AsTableValuedParameter("fa.AssetIdList");
+        return Tvp.Ids(ids, "fa.AssetIdList");
     }
 
     private static SqlMapper.ICustomQueryParameter Targets(IReadOnlyList<RestructureTargetInput> targets)
     {
-        var table = new DataTable();
-        table.Columns.Add("LineNumber", typeof(short));
-        table.Columns.Add("KeepsSource", typeof(bool));
-        table.Columns.Add("Name", typeof(string));
-        table.Columns.Add("SharePercent", typeof(decimal));
-        table.Columns.Add("GrossAmount", typeof(decimal));
-        table.Columns.Add("LocationId", typeof(int));
-        table.Columns.Add("ResponsibleEmployeeId", typeof(int));
-        table.Columns.Add("CostCenterId", typeof(int));
-        table.Columns.Add("RemainingLifeMonths", typeof(short));
+        var table = Tvp.Create(("LineNumber", typeof(short)), ("KeepsSource", typeof(bool)), ("Name", typeof(string)),
+            ("SharePercent", typeof(decimal)), ("GrossAmount", typeof(decimal)), ("LocationId", typeof(int)), ("ResponsibleEmployeeId", typeof(int)),
+            ("CostCenterId", typeof(int)), ("RemainingLifeMonths", typeof(short)));
         short line = 0;
         foreach (var t in targets)
         {
-            table.Rows.Add(++line, t.KeepsSource, (object?)t.Name ?? DBNull.Value, (object?)t.SharePercent ?? DBNull.Value,
-                (object?)t.GrossAmount ?? DBNull.Value, (object?)t.LocationId ?? DBNull.Value, (object?)t.ResponsibleEmployeeId ?? DBNull.Value,
-                (object?)t.CostCenterId ?? DBNull.Value, (object?)t.RemainingLifeMonths ?? DBNull.Value);
+            table.AddRow(++line, t.KeepsSource, t.Name, t.SharePercent,
+                t.GrossAmount, t.LocationId, t.ResponsibleEmployeeId,
+                t.CostCenterId, t.RemainingLifeMonths);
         }
 
         return table.AsTableValuedParameter("fa.AssetRestructureTargetList");
@@ -128,24 +114,16 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 
     private static SqlMapper.ICustomQueryParameter Moves(IReadOnlyList<RestructureMove> moves)
     {
-        var table = new DataTable();
-        table.Columns.Add("TargetLineNumber", typeof(short));
-        table.Columns.Add("SourceAssetId", typeof(long));
-        table.Columns.Add("BookCode", typeof(string));
-        table.Columns.Add("GrossDelta", typeof(decimal));
-        table.Columns.Add("DepreciationDelta", typeof(decimal));
-        table.Columns.Add("ImpairmentDelta", typeof(decimal));
-        table.Columns.Add("ReserveDelta", typeof(decimal));
+        var table = Tvp.Create(("TargetLineNumber", typeof(short)), ("SourceAssetId", typeof(long)), ("BookCode", typeof(string)),
+            ("GrossDelta", typeof(decimal)), ("DepreciationDelta", typeof(decimal)), ("ImpairmentDelta", typeof(decimal)),
+            ("ReserveDelta", typeof(decimal)));
         foreach (var m in moves)
         {
-            table.Rows.Add(m.TargetLineNumber, m.SourceAssetId, m.BookCode, m.GrossDelta, m.DepreciationDelta, m.ImpairmentDelta, m.ReserveDelta);
+            table.AddRow(m.TargetLineNumber, m.SourceAssetId, m.BookCode, m.GrossDelta, m.DepreciationDelta, m.ImpairmentDelta, m.ReserveDelta);
         }
 
         return table.AsTableValuedParameter("fa.AssetRestructureMoveList");
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 

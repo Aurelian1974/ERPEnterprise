@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Disposals;
@@ -13,7 +13,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 {
     public async Task<IReadOnlyList<InUseOperationListItemDto>> ListAsync(int companyId, byte? kind, byte? status, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_InUseOperation_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_InUseOperation_List",
             new { CompanyId = companyId, Kind = kind, Status = status }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new InUseOperationListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Kind, r.Status,
             r.Reason, r.LineCount, FaAmounts.Qty(r.Quantity), FaAmounts.Money(r.Value)))];
@@ -21,7 +21,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 
     public async Task<InUseOperationData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseOperation_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseOperation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -46,47 +46,30 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
     public async Task<SavedInUseOperation> SaveAsync(InUseOperationRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var lines = new DataTable();
-        lines.Columns.Add("LineNumber", typeof(short));
-        lines.Columns.Add("InUseRecordId", typeof(long));
-        lines.Columns.Add("Quantity", typeof(decimal));
-        lines.Columns.Add("ToEmployeeId", typeof(int));
-        lines.Columns.Add("ToLocationId", typeof(int));
-        lines.Columns.Add("ToCostCenterId", typeof(int));
-        lines.Columns.Add("Condition", typeof(byte));
-        lines.Columns.Add("Treatment", typeof(byte));
-        lines.Columns.Add("ChargeEmployeeId", typeof(int));
-        lines.Columns.Add("ChargePartnerId", typeof(int));
-        lines.Columns.Add("ChargeAmount", typeof(decimal));
-        lines.Columns.Add("DueDate", typeof(DateTime));
-        lines.Columns.Add("DecisionRef", typeof(string));
-        lines.Columns.Add("Notes", typeof(string));
+        var lines = Tvp.Create(("LineNumber", typeof(short)), ("InUseRecordId", typeof(long)), ("Quantity", typeof(decimal)),
+            ("ToEmployeeId", typeof(int)), ("ToLocationId", typeof(int)), ("ToCostCenterId", typeof(int)), ("Condition", typeof(byte)),
+            ("Treatment", typeof(byte)), ("ChargeEmployeeId", typeof(int)), ("ChargePartnerId", typeof(int)), ("ChargeAmount", typeof(decimal)),
+            ("DueDate", typeof(DateTime)), ("DecisionRef", typeof(string)), ("Notes", typeof(string)));
         foreach (var l in record.Lines)
         {
-            lines.Rows.Add(l.LineNumber, l.InUseRecordId, l.Quantity, Db(l.ToEmployeeId), Db(l.ToLocationId), Db(l.ToCostCenterId), Db(l.Condition),
-                Db(l.Treatment), Db(l.ChargeEmployeeId), Db(l.ChargePartnerId), Db(l.ChargeAmount), Db(Date(l.DueDate)), Db(l.DecisionRef), Db(l.Notes));
+            lines.AddRow(l.LineNumber, l.InUseRecordId, l.Quantity, l.ToEmployeeId, l.ToLocationId, l.ToCostCenterId, l.Condition,
+                l.Treatment, l.ChargeEmployeeId, l.ChargePartnerId, l.ChargeAmount, Date(l.DueDate), l.DecisionRef, l.Notes);
         }
 
-        var members = new DataTable();
-        members.Columns.Add("EmployeeId", typeof(int));
-        members.Columns.Add("IsChairman", typeof(bool));
-        members.Columns.Add("Role", typeof(string));
+        var members = Tvp.Create(("EmployeeId", typeof(int)), ("IsChairman", typeof(bool)), ("Role", typeof(string)));
         foreach (var m in record.Members)
         {
-            members.Rows.Add(m.EmployeeId, m.IsChairman, Db(m.Role));
+            members.AddRow(m.EmployeeId, m.IsChairman, m.Role);
         }
 
-        var recoveries = new DataTable();
-        recoveries.Columns.Add("ItemVariantId", typeof(int));
-        recoveries.Columns.Add("Qty", typeof(decimal));
-        recoveries.Columns.Add("UnitPrice", typeof(decimal));
-        recoveries.Columns.Add("Amount", typeof(decimal));
+        var recoveries = Tvp.Create(("ItemVariantId", typeof(int)), ("Qty", typeof(decimal)), ("UnitPrice", typeof(decimal)),
+            ("Amount", typeof(decimal)));
         foreach (var r in record.Recoveries)
         {
-            recoveries.Rows.Add(r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount);
+            recoveries.AddRow(r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount);
         }
 
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseOperation_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_InUseOperation_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = Date(record.DocumentDate), record.Reason, record.Notes,
             record.RecoveryWarehouseId, record.RowVersion, Lines = lines.AsTableValuedParameter("fa.InUseOperationLineList"),
@@ -100,15 +83,13 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
         IReadOnlyDictionary<long, decimal> values, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(values);
-        var table = new DataTable();
-        table.Columns.Add("LineId", typeof(long));
-        table.Columns.Add("Value", typeof(decimal));
+        var table = Tvp.Create(("LineId", typeof(long)), ("Value", typeof(decimal)));
         foreach (var (line, value) in values)
         {
-            table.Rows.Add(line, value);
+            table.AddRow(line, value);
         }
 
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseOperation_Validate", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseOperation_Validate", new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
             Values = table.AsTableValuedParameter("fa.InUseOperationValueList"),
@@ -118,7 +99,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 
     public async Task<SavedInUseOperation> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseOperation_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_InUseOperation_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedInUseOperation(row.Id, row.RowVersion);
     }
@@ -126,7 +107,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
     public async Task<PostedInUseOperation> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseOperation_Reverse", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseOperation_Reverse", new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
         }, ct)).ConfigureAwait(false);
@@ -134,7 +115,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
     }
 
     public Task<byte[]> SetRecoveryAsync(int companyId, long id, int? stockDocumentId, string? stockNumber, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_InUseOperation_SetRecovery",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_InUseOperation_SetRecovery",
             new { CompanyId = companyId, Id = id, StockDocumentId = stockDocumentId, StockNumber = stockNumber }, ct));
 
     private static async Task<PostedInUseOperation> PostedAsync(SqlMapper.GridReader grid)
@@ -145,11 +126,6 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
             p.IndividualNumber, p.FromEmployeeId, p.FromLocationId, p.FromCostCenterId, p.ToEmployeeId, p.ToLocationId, p.ToCostCenterId, p.Quantity, p.Value,
             p.Condition, p.Treatment, p.ChargeEmployeeId, p.ChargePartnerId, p.ChargeAmount, Date(p.DueDate), p.DecisionRef))], version);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
-
-    private static object Db(object? value) => value ?? DBNull.Value;
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 
@@ -196,8 +172,7 @@ public sealed class InUseSubledgerBalanceProvider(IDbSession session, ILicenseIn
             return [];
         }
 
-        return [.. await session.Connection.QueryAsync<SubledgerBalance>(new CommandDefinition("fa.usp_InUseSubledger_Balance",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)];
+        return [.. await session.Connection.QueryAsync<SubledgerBalance>(session.Proc("fa.usp_InUseSubledger_Balance",
+            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
     }
 }

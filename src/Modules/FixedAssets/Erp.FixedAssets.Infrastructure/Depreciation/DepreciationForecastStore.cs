@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Depreciation;
 
 namespace Erp.FixedAssets.Infrastructure.Depreciation;
@@ -11,7 +11,7 @@ public sealed class DepreciationForecastStore(IDbSession session) : IDepreciatio
     public async Task<(IReadOnlyList<ForecastPlanRow> Plans, IReadOnlyList<ForecastConstruction> Constructions)> LoadAsync(int companyId, string bookCode,
         DateOnly fromMonth, DateOnly toMonth, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_DepreciationForecast", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationForecast", new
         {
             CompanyId = companyId, BookCode = bookCode, FromMonth = fromMonth.ToDateTime(TimeOnly.MinValue), ToMonth = toMonth.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false);
@@ -27,13 +27,10 @@ public sealed class DepreciationForecastStore(IDbSession session) : IDepreciatio
     }
 
     public Task SetEstimatedCommissioningAsync(int companyId, int userId, long constructionId, DateOnly? date, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fa.usp_Construction_SetEstimatedCommissioning", new
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_Construction_SetEstimatedCommissioning", new
         {
             CompanyId = companyId, UserId = userId, Id = constructionId, EstimatedCommissioningDate = date?.ToDateTime(TimeOnly.MinValue),
         }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record PlanRow(DateTime PeriodMonth, int AssetGroupId, string AssetGroupCode, string AssetGroupName, int? CostCenterId, string? CostCenterCode,
         decimal Amount);

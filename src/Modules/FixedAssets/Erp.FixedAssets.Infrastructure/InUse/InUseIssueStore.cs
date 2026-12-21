@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Contracts;
@@ -12,7 +12,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 {
     public async Task<IReadOnlyList<InUseIssueListItemDto>> ListAsync(int companyId, byte? status, bool pending, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_InUseIssue_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_InUseIssue_List",
             new { CompanyId = companyId, Status = status, Pending = pending }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new InUseIssueListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Status,
             r.SourceNumber, r.LineCount, r.PendingCount, FaAmounts.Money(r.Amount)))];
@@ -20,7 +20,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
     public async Task<InUseIssueData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseIssue_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseIssue_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -43,27 +43,18 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     public async Task<SavedInUseIssue> SaveAsync(InUseIssueRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var table = new DataTable();
-        table.Columns.Add("LineNumber", typeof(short));
-        table.Columns.Add("SourceLineId", typeof(long));
-        table.Columns.Add("ItemId", typeof(int));
-        table.Columns.Add("ItemVariantId", typeof(int));
-        table.Columns.Add("Quantity", typeof(decimal));
-        table.Columns.Add("UnitValue", typeof(decimal));
-        table.Columns.Add("Amount", typeof(decimal));
-        table.Columns.Add("EmployeeId", typeof(int));
-        table.Columns.Add("LocationId", typeof(int));
-        table.Columns.Add("CostCenterId", typeof(int));
-        table.Columns.Add("Notes", typeof(string));
-        table.Columns.Add("PlacedOn", typeof(DateTime));
+        var table = Tvp.Create(("LineNumber", typeof(short)), ("SourceLineId", typeof(long)), ("ItemId", typeof(int)),
+            ("ItemVariantId", typeof(int)), ("Quantity", typeof(decimal)), ("UnitValue", typeof(decimal)), ("Amount", typeof(decimal)),
+            ("EmployeeId", typeof(int)), ("LocationId", typeof(int)), ("CostCenterId", typeof(int)), ("Notes", typeof(string)),
+            ("PlacedOn", typeof(DateTime)));
         foreach (var l in record.Lines)
         {
-            table.Rows.Add(l.LineNumber, (object?)l.SourceLineId ?? DBNull.Value, l.ItemId, (object?)l.ItemVariantId ?? DBNull.Value, l.Quantity, l.UnitValue,
-                l.Amount, (object?)l.EmployeeId ?? DBNull.Value, (object?)l.LocationId ?? DBNull.Value, (object?)l.CostCenterId ?? DBNull.Value,
-                (object?)l.Notes ?? DBNull.Value, l.PlacedOn is { } placed ? placed.ToDateTime(TimeOnly.MinValue) : DBNull.Value);
+            table.AddRow(l.LineNumber, l.SourceLineId, l.ItemId, l.ItemVariantId, l.Quantity, l.UnitValue,
+                l.Amount, l.EmployeeId, l.LocationId, l.CostCenterId,
+                l.Notes, l.PlacedOn is { } placed ? placed.ToDateTime(TimeOnly.MinValue) : null);
         }
 
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseIssue_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_InUseIssue_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = Date(record.DocumentDate), record.SourceStockIssueId,
             record.SourceNumber, record.PostsOffBalance, record.Notes, record.RowVersion, Lines = table.AsTableValuedParameter("fa.InUseIssueLineList"),
@@ -75,17 +66,13 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(pieces);
-        var table = new DataTable();
-        table.Columns.Add("IssueLineId", typeof(long));
-        table.Columns.Add("Seq", typeof(short));
-        table.Columns.Add("Quantity", typeof(decimal));
-        table.Columns.Add("Value", typeof(decimal));
+        var table = Tvp.Create(("IssueLineId", typeof(long)), ("Seq", typeof(short)), ("Quantity", typeof(decimal)), ("Value", typeof(decimal)));
         foreach (var p in pieces)
         {
-            table.Rows.Add(p.IssueLineId, p.Seq, p.Quantity, p.Value);
+            table.AddRow(p.IssueLineId, p.Seq, p.Quantity, p.Value);
         }
 
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseIssue_Validate", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseIssue_Validate", new
         {
             CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Number = number,
             Records = table.AsTableValuedParameter("fa.InUseRecordValueList"),
@@ -94,26 +81,26 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     }
 
     public async Task<IReadOnlyList<(int? EmployeeId, decimal Amount)>> SubledgerByEmployeeAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int? EmployeeId, decimal Amount)>(Command("fa.usp_InUseSubledger_EmployeeBalance",
+        (await session.Connection.QueryAsync<(int? EmployeeId, decimal Amount)>(session.Proc("fa.usp_InUseSubledger_EmployeeBalance",
             new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int KeyId, string? KeyName, decimal Amount)>(Command("fa.usp_InUseSubledger_Balance",
+        (await session.Connection.QueryAsync<(int KeyId, string? KeyName, decimal Amount)>(session.Proc("fa.usp_InUseSubledger_Balance",
             new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).Sum(r => r.Amount);
 
     public Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_InUseIssue_SetOpeningReason", new { CompanyId = companyId, Id = id, Reason = reason }, ct));
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_InUseIssue_SetOpeningReason", new { CompanyId = companyId, Id = id, Reason = reason }, ct));
 
     public async Task<SavedInUseIssue> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct, bool fromSource = false)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_InUseIssue_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_InUseIssue_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, FromSource = fromSource }, ct)).ConfigureAwait(false);
         return new SavedInUseIssue(row.Id, row.RowVersion);
     }
 
     public async Task<PostedInUseIssue> ReverseAsync(int companyId, int userId, long id, DateOnly reversalDate, string reason, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseIssue_Reverse", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseIssue_Reverse", new
         {
             CompanyId = companyId, UserId = userId, Id = id, ReversalDate = Date(reversalDate), Reason = reason,
         }, ct)).ConfigureAwait(false);
@@ -122,7 +109,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
     public async Task<InUseStockContext> StockContextAsync(int companyId, long stockIssueId, IReadOnlyCollection<int> variantIds, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseStock_Context", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseStock_Context", new
         {
             CompanyId = companyId, SourceStockIssueId = stockIssueId, VariantIds = System.Text.Json.JsonSerializer.Serialize(variantIds),
         }, ct)).ConfigureAwait(false);
@@ -143,7 +130,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     public async Task<InUseRecordPage> ListRecordsAsync(int companyId, DateOnly atDate, int? employeeId, int? locationId, int? itemId, string? search,
         int skip, int take, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_InUseRecord_List", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseRecord_List", new
         {
             CompanyId = companyId, AtDate = Date(atDate), EmployeeId = employeeId, LocationId = locationId, ItemId = itemId, Search = search,
             Skip = skip, Take = take,
@@ -157,17 +144,14 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     }
 
     public Task SetSerialNumberAsync(int companyId, long id, string? serialNumber, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fa.usp_InUseRecord_SetSerial", new { CompanyId = companyId, Id = id, SerialNumber = serialNumber }, ct));
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_InUseRecord_SetSerial", new { CompanyId = companyId, Id = id, SerialNumber = serialNumber }, ct));
 
     public async Task<IReadOnlyList<InUseItemOption>> SearchItemsAsync(string? search, int take, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<InUseItemOption>(Command("fa.usp_InUseItem_Search", new { Search = search, Take = take }, ct))
+        var rows = await session.Connection.QueryAsync<InUseItemOption>(session.Proc("fa.usp_InUseItem_Search", new { Search = search, Take = take }, ct))
             .ConfigureAwait(false);
         return [.. rows];
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 

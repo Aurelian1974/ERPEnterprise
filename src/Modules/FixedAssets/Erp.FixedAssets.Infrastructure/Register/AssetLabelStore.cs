@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Register;
 
 namespace Erp.FixedAssets.Infrastructure.Register;
@@ -12,16 +12,9 @@ public sealed class AssetLabelStore(IDbSession session) : IAssetLabelStore
         IReadOnlyCollection<long> assetIds, int? labelFormatId, LabelOutput output, short copies, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(long));
-        foreach (var id in assetIds)
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetLabel_Print", new
         {
-            ids.Rows.Add(id);
-        }
-
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetLabel_Print", new
-        {
-            CompanyId = companyId, UserId = userId, Assets = ids.AsTableValuedParameter("fa.AssetIdList"), LabelFormatId = labelFormatId,
+            CompanyId = companyId, UserId = userId, Assets = Tvp.Ids(assetIds, "fa.AssetIdList"), LabelFormatId = labelFormatId,
             OutputKind = (byte)output, Copies = copies,
         }, ct)).ConfigureAwait(false);
         var formats = (await grid.ReadAsync<LabelFormatRow>().ConfigureAwait(false)).ToList();
@@ -31,12 +24,9 @@ public sealed class AssetLabelStore(IDbSession session) : IAssetLabelStore
     }
 
     public async Task<IReadOnlyList<AssetLabelPrintDto>> HistoryAsync(int companyId, long assetId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<HistoryRow>(Command("fa.usp_AssetLabel_History", new { CompanyId = companyId, AssetId = assetId }, ct))
+        [.. (await session.Connection.QueryAsync<HistoryRow>(session.Proc("fa.usp_AssetLabel_History", new { CompanyId = companyId, AssetId = assetId }, ct))
             .ConfigureAwait(false)).Select(h => new AssetLabelPrintDto(DateTime.SpecifyKind(h.PrintedAt, DateTimeKind.Utc), h.PrintedBy, h.LabelFormatCode,
                 h.OutputKind, h.Copies, h.IsReprint))];
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record LabelRow(long AssetId, int LabelFormatId, string InventoryNumber, string Name, string CompanyName, string? LocationName,
         DateTime? CommissioningDate);

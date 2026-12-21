@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Reports;
 using Erp.FixedAssets.Domain;
 
@@ -10,14 +10,14 @@ namespace Erp.FixedAssets.Infrastructure.Reports;
 public sealed class RegisterReportStore(IDbSession session) : IRegisterReportStore
 {
     public async Task<IReadOnlyList<AssetGroupBalanceRow>> GroupBalanceAsync(int companyId, string bookCode, DateOnly fromMonth, DateOnly toMonth, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<AssetGroupBalanceRow>(Command("fa.usp_AssetReport_GroupBalance",
-            new { CompanyId = companyId, BookCode = bookCode, FromMonth = Date(fromMonth), ToMonth = Date(toMonth) }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<AssetGroupBalanceRow>(session.Proc("fa.usp_AssetReport_GroupBalance",
+            new { CompanyId = companyId, BookCode = bookCode, FromMonth = Date(fromMonth), ToMonth = Date(toMonth) }, ct, commandTimeout: 120)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<DepreciationStatementRow>> DepreciationStatementAsync(int companyId, string bookCode, DateOnly month, int? assetGroupId,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<StatementRow>(Command("fa.usp_AssetReport_DepreciationStatement",
-            new { CompanyId = companyId, BookCode = bookCode, PeriodMonth = Date(month), AssetGroupId = assetGroupId }, ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<StatementRow>(session.Proc("fa.usp_AssetReport_DepreciationStatement",
+            new { CompanyId = companyId, BookCode = bookCode, PeriodMonth = Date(month), AssetGroupId = assetGroupId }, ct, commandTimeout: 120)).ConfigureAwait(false);
         return [.. rows.Select(r => new DepreciationStatementRow(r.AssetId, r.InventoryNumber, r.Name, r.AssetGroupId, r.AssetGroupCode, r.AssetGroupName,
             Day(r.CommissioningDate), r.GrossValue, r.MonthAmount, r.YearAmount, r.Accumulated, r.NetValue))];
     }
@@ -25,11 +25,11 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
     public async Task<(IReadOnlyList<NumberRegisterRow> Rows, NumberRegisterSummary Summary)> NumberRegisterAsync(int companyId, string? search,
         bool includeDisposed, bool includeCancelled, bool includeComponents, int offset, int take, int year, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetReport_NumberRegister", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetReport_NumberRegister", new
         {
             CompanyId = companyId, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(), IncludeDisposed = includeDisposed,
             IncludeCancelled = includeCancelled, IncludeComponents = includeComponents, Offset = offset, Take = take, Year = year,
-        }, ct)).ConfigureAwait(false);
+        }, ct, commandTimeout: 120)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<NumberRow>().ConfigureAwait(false)).Select(r => new NumberRegisterRow(r.AssetId, r.InventoryNumber, r.Name,
             DateOnly.FromDateTime(r.IntakeDate), r.Status, Day(r.DisposalDate), r.ParentAssetId, r.ParentInventoryNumber, r.AssetGroupCode, r.IntakeId,
             r.IntakeNumber, r.IntakeTransactionCode, r.TotalCount, r.AllocatedAt is { } at
@@ -40,13 +40,13 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
     }
 
     public async Task<IReadOnlyList<InUseGroupedRow>> InUseGroupedAsync(int companyId, DateOnly asOf, byte groupBy, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<InUseGroupedRow>(Command("fa.usp_InUseReport_Grouped",
-            new { CompanyId = companyId, AsOf = Date(asOf), GroupBy = groupBy }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<InUseGroupedRow>(session.Proc("fa.usp_InUseReport_Grouped",
+            new { CompanyId = companyId, AsOf = Date(asOf), GroupBy = groupBy }, ct, commandTimeout: 120)).ConfigureAwait(false)];
 
     public async Task<AssetSheetData?> SheetAsync(int companyId, long assetId, string bookCode, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetReport_Sheet",
-            new { CompanyId = companyId, AssetId = assetId, BookCode = bookCode }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetReport_Sheet",
+            new { CompanyId = companyId, AssetId = assetId, BookCode = bookCode }, ct, commandTimeout: 120)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -62,9 +62,6 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
             h.IntakeNumber, Day(h.IntakeAccountingDate), h.IntakeSourceRef, h.SupplierName, h.CommissioningNumber, h.UsefulLifeMonths, h.DepreciationProfileName,
             h.DepreciationMethod, h.IntakeValue, h.LocationName, h.ResponsibleName), components, movements);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct, commandTimeout: 120);
 
     private static DateTime Date(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
 

@@ -1,7 +1,7 @@
-using System.Data;
 using System.Globalization;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Periods;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Contracts;
@@ -12,9 +12,8 @@ namespace Erp.FixedAssets.Infrastructure.Depreciation;
 public sealed class DepreciationStatusQuery(IDbSession session) : IDepreciationStatusQuery
 {
     public async Task<DepreciationMonthStatusDto> GetMonthStatusAsync(int companyId, DateOnly periodMonth, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<DepreciationMonthStatusDto>(new CommandDefinition("fa.usp_DepreciationRun_MonthStatus",
-            new { CompanyId = companyId, PeriodMonth = new DateOnly(periodMonth.Year, periodMonth.Month, 1).ToDateTime(TimeOnly.MinValue) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        await session.Connection.QuerySingleAsync<DepreciationMonthStatusDto>(session.Proc("fa.usp_DepreciationRun_MonthStatus",
+            new { CompanyId = companyId, PeriodMonth = new DateOnly(periodMonth.Year, periodMonth.Month, 1).ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
 }
 
 /// <summary>

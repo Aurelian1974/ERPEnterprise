@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Accounting;
 
 namespace Erp.FixedAssets.Infrastructure.Events;
@@ -21,16 +21,8 @@ public sealed class AssetAccountAnalytics(IDbSession session)
             return payload;
         }
 
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in assets)
-        {
-            table.Rows.Add(id);
-        }
-
-        var rows = await session.Connection.QueryAsync<Row>(new CommandDefinition("fa.usp_AssetAccountAnalytic_List",
-            new { CompanyId = companyId, Date = payload.AccountingDate.ToDateTime(TimeOnly.MinValue), Assets = table.AsTableValuedParameter("fa.AssetIdList") },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<Row>(session.Proc("fa.usp_AssetAccountAnalytic_List",
+            new { CompanyId = companyId, Date = payload.AccountingDate.ToDateTime(TimeOnly.MinValue), Assets = Tvp.Ids(assets, "fa.AssetIdList") }, ct)).ConfigureAwait(false);
         var analytics = rows.ToDictionary(r => r.AssetId, r => r.AccountAnalytic);
         if (analytics.Count == 0)
         {

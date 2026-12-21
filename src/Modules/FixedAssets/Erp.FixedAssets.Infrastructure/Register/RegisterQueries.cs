@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Register;
 using Erp.FixedAssets.Contracts;
 
@@ -22,9 +22,8 @@ public sealed class AssetRegisterQueries(IDbSession session) : IAssetRegisterQue
             return [];
         }
 
-        var rows = await session.Connection.QueryAsync<BookValueRow>(new CommandDefinition("fa.usp_AssetBookValue_List",
-            new { AssetId = assetId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<BookValueRow>(session.Proc("fa.usp_AssetBookValue_List",
+            new { AssetId = assetId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetBookValueDto(r.BookCode, r.GrossValue, r.AccumulatedDepreciation, r.Impairment, r.RevaluationReserve,
             r.NetValue, r.RemainingMonths, r.IsSuspended))];
     }
@@ -34,8 +33,7 @@ public sealed class AssetRegisterQueries(IDbSession session) : IAssetRegisterQue
 
     private async Task<AssetSummaryDto?> GetAsync(object parameters, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(new CommandDefinition("fa.usp_AssetRegister_Get", parameters,
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var row = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(session.Proc("fa.usp_AssetRegister_Get", parameters, ct)).ConfigureAwait(false);
         return row is null
             ? null
             : new AssetSummaryDto(row.Id, row.CompanyId, row.InventoryNumber, row.Name, row.AssetGroupId, row.ClassificationId, row.Status,
@@ -53,21 +51,12 @@ public sealed class InventoryNumberStore(IDbSession session) : IInventoryNumberS
     public async Task<IReadOnlyList<AllocatedInventoryNumber>> AssignAsync(int companyId, int userId, IReadOnlyCollection<long> assetIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(assetIds);
-        var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(long));
-        foreach (var id in assetIds.Distinct())
-        {
-            ids.Rows.Add(id);
-        }
-
-        var rows = await session.Connection.QueryAsync<AllocatedInventoryNumber>(new CommandDefinition("fa.usp_Asset_AssignInventoryNumbers",
-            new { CompanyId = companyId, UserId = userId, AssetIds = ids.AsTableValuedParameter("core.BigIdList") }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<AllocatedInventoryNumber>(session.Proc("fa.usp_Asset_AssignInventoryNumbers",
+            new { CompanyId = companyId, UserId = userId, AssetIds = Tvp.Ids(assetIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
         return [.. rows];
     }
 
     public Task ReserveAsync(int companyId, int userId, string inventoryNumber, long? excludeAssetId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("fa.usp_InventoryNumber_Reserve",
-            new { CompanyId = companyId, UserId = userId, InventoryNumber = inventoryNumber, ExcludeAssetId = excludeAssetId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_InventoryNumber_Reserve",
+            new { CompanyId = companyId, UserId = userId, InventoryNumber = inventoryNumber, ExcludeAssetId = excludeAssetId }, ct));
 }

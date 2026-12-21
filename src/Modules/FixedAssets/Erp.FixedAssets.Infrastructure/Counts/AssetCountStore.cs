@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Counts;
 
 namespace Erp.FixedAssets.Infrastructure.Counts;
@@ -10,7 +10,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 {
     public async Task<IReadOnlyList<AssetCountListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetCount_List", new { CompanyId = companyId, Status = status }, ct))
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetCount_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetCountListItemDto(r.Id, r.Number, r.TransactionCode, DateOnly.FromDateTime(r.CountDate), Date(r.DueDate),
             r.Status, r.Lines, r.Checked))];
@@ -18,7 +18,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     public async Task<AssetCountData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCount_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var locations = (await grid.ReadAsync<RefRow>().ConfigureAwait(false)).Select(r => new AssetCountRefDto(r.Id, r.Code, r.Name)).ToList();
@@ -45,7 +45,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     public async Task<IReadOnlyList<AssetCountLineData>> LinesAsync(int companyId, long id, int? locationId, byte? lineKind, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_Lines",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCount_Lines",
             new { CompanyId = companyId, Id = id, LocationId = locationId, LineKind = lineKind }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var components = (await grid.ReadAsync<ComponentRow>().ConfigureAwait(false))
@@ -58,32 +58,24 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     public async Task<SavedAssetCount> SaveAsync(int companyId, int userId, AssetCountRecord record, CancellationToken ct)
     {
-        var committees = new DataTable();
-        committees.Columns.Add("CommitteeNo", typeof(short));
-        committees.Columns.Add("Name", typeof(string));
-        committees.Columns.Add("IsCentral", typeof(bool));
-        var members = new DataTable();
-        members.Columns.Add("CommitteeNo", typeof(short));
-        members.Columns.Add("EmployeeId", typeof(int));
-        members.Columns.Add("IsChair", typeof(bool));
-        var committeeLocations = new DataTable();
-        committeeLocations.Columns.Add("CommitteeNo", typeof(short));
-        committeeLocations.Columns.Add("LocationId", typeof(int));
+        var committees = Tvp.Create(("CommitteeNo", typeof(short)), ("Name", typeof(string)), ("IsCentral", typeof(bool)));
+        var members = Tvp.Create(("CommitteeNo", typeof(short)), ("EmployeeId", typeof(int)), ("IsChair", typeof(bool)));
+        var committeeLocations = Tvp.Create(("CommitteeNo", typeof(short)), ("LocationId", typeof(int)));
         foreach (var c in record.Committees)
         {
-            committees.Rows.Add(c.CommitteeNo, c.Name, c.IsCentral);
+            committees.AddRow(c.CommitteeNo, c.Name, c.IsCentral);
             foreach (var m in c.Members)
             {
-                members.Rows.Add(c.CommitteeNo, m.EmployeeId, m.IsChair);
+                members.AddRow(c.CommitteeNo, m.EmployeeId, m.IsChair);
             }
 
             foreach (var l in c.LocationIds.Distinct())
             {
-                committeeLocations.Rows.Add(c.CommitteeNo, l);
+                committeeLocations.AddRow(c.CommitteeNo, l);
             }
         }
 
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetCount_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetCount_Save", new
         {
             CompanyId = companyId, UserId = userId, record.Id, record.Number, record.TransactionTypeId, CountDate = Day(record.CountDate),
             DueDate = record.DueDate is { } due ? Day(due) : (DateTime?)null, record.IncludeAssets, record.IncludeInUse, record.IncludeThirdParty,
@@ -96,25 +88,25 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     public async Task<StartedAssetCount> StartAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<StartedRow>(Command("fa.usp_AssetCount_Start",
+        var row = await session.Connection.QuerySingleAsync<StartedRow>(session.Proc("fa.usp_AssetCount_Start",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new StartedAssetCount(id, row.RowVersion, row.Assets, row.InUseRecords, row.ThirdParty);
     }
 
     public async Task<RefreshedAssetCount> RefreshAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<RefreshedRow>(Command("fa.usp_AssetCount_Refresh",
+        var row = await session.Connection.QuerySingleAsync<RefreshedRow>(session.Proc("fa.usp_AssetCount_Refresh",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new RefreshedAssetCount(id, row.RowVersion, row.Added, row.Updated, row.Removed);
     }
 
     public Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetCount_Cancel",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_AssetCount_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<RunningAssetCountDto>> RunningAsync(int companyId, IReadOnlyList<int> locationIds, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<RunningRow>(Command("fa.usp_AssetCount_Running",
+        var rows = await session.Connection.QueryAsync<RunningRow>(session.Proc("fa.usp_AssetCount_Running",
             new { CompanyId = companyId, Locations = Ids(locationIds) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new RunningAssetCountDto(r.Id, r.Number, DateOnly.FromDateTime(r.CountDate), r.IncludeAssets, r.IncludeInUse))];
     }
@@ -122,7 +114,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
     public async Task<(Application.Register.LabelFormatRow? Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id,
         int? labelFormatId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_LocationLabels",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCount_LocationLabels",
             new { CompanyId = companyId, Id = id, LabelFormatId = labelFormatId }, ct)).ConfigureAwait(false);
         var format = await grid.ReadSingleOrDefaultAsync<Application.Register.LabelFormatRow>().ConfigureAwait(false);
         var locations = (await grid.ReadAsync<RefRow>().ConfigureAwait(false)).Select(r => new AssetCountRefDto(r.Id, r.Code, r.Name)).ToList();
@@ -131,18 +123,8 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     private static SqlMapper.ICustomQueryParameter Ids(IReadOnlyList<int> ids)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(int));
-        foreach (var id in ids.Distinct())
-        {
-            table.Rows.Add(id);
-        }
-
-        return table.AsTableValuedParameter("fa.IntIdList");
+        return Tvp.Ids(ids, "fa.IntIdList");
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
@@ -155,7 +137,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         int Lines, int Checked, decimal BookValue, int ChangedLines, byte[] RowVersion, int? DecisionAttachmentId, string? DecisionFileName);
 
     public Task<byte[]> SetDecisionAsync(int companyId, int userId, long id, int attachmentId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetCount_SetDecision",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_AssetCount_SetDecision",
             new { CompanyId = companyId, UserId = userId, Id = id, AttachmentId = attachmentId }, ct));
 
     private sealed record RefRow(int Id, string Code, string Name);

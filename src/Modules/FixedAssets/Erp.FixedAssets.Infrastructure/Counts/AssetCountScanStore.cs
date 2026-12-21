@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application.Counts;
 
 namespace Erp.FixedAssets.Infrastructure.Counts;
@@ -10,7 +10,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
 {
     public async Task<IReadOnlyList<AssetCountScopeDto>> ScopeAsync(int companyId, int userId, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ScopeRow>(Command("fa.usp_AssetCount_ScanScope", new { CompanyId = companyId, UserId = userId }, ct))
+        var rows = await session.Connection.QueryAsync<ScopeRow>(session.Proc("fa.usp_AssetCount_ScanScope", new { CompanyId = companyId, UserId = userId }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetCountScopeDto(r.AssetCountId, r.Number, DateOnly.FromDateTime(r.CountDate), r.LocationId, r.LocationCode,
             r.LocationName, r.CommitteeNo, r.CommitteeName, r.Expected, r.Found, Utc(r.FinishedAt)))];
@@ -18,7 +18,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
 
     public async Task<AssetCountScanListDto> ListAsync(int companyId, long id, int userId, int locationId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetCount_ScanList",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCount_ScanList",
             new { CompanyId = companyId, AssetCountId = id, UserId = userId, LocationId = locationId }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);
         var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
@@ -36,22 +36,15 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
     public async Task<IReadOnlyList<AssetCountScanResultDto>> ScanAsync(int companyId, long id, int userId, IReadOnlyList<AssetCountScanInput> scans,
         CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("ScanId", typeof(Guid));
-        table.Columns.Add("LocationId", typeof(int));
-        table.Columns.Add("Code", typeof(string));
-        table.Columns.Add("Quantity", typeof(decimal));
-        table.Columns.Add("Condition", typeof(byte));
-        table.Columns.Add("Description", typeof(string));
-        table.Columns.Add("ScannedAt", typeof(DateTime));
-        table.Columns.Add("LabelRenewal", typeof(bool));
+        var table = Tvp.Create(("ScanId", typeof(Guid)), ("LocationId", typeof(int)), ("Code", typeof(string)), ("Quantity", typeof(decimal)),
+            ("Condition", typeof(byte)), ("Description", typeof(string)), ("ScannedAt", typeof(DateTime)), ("LabelRenewal", typeof(bool)));
         foreach (var s in scans)
         {
-            table.Rows.Add(s.ScanId, s.LocationId, (object?)s.Code ?? DBNull.Value, (object?)s.Quantity ?? DBNull.Value, (object?)s.Condition ?? DBNull.Value,
-                (object?)s.Description ?? DBNull.Value, s.ScannedAt.Kind == DateTimeKind.Local ? s.ScannedAt.ToUniversalTime() : s.ScannedAt, s.LabelRenewal);
+            table.AddRow(s.ScanId, s.LocationId, s.Code, s.Quantity, s.Condition,
+                s.Description, s.ScannedAt.Kind == DateTimeKind.Local ? s.ScannedAt.ToUniversalTime() : s.ScannedAt, s.LabelRenewal);
         }
 
-        var rows = await session.Connection.QueryAsync<ResultRow>(Command("fa.usp_AssetCount_Scan",
+        var rows = await session.Connection.QueryAsync<ResultRow>(session.Proc("fa.usp_AssetCount_Scan",
             new { CompanyId = companyId, AssetCountId = id, UserId = userId, Scans = table.AsTableValuedParameter("fa.AssetCountScanList") }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetCountScanResultDto(r.ScanId, r.ResultKind, r.LineId, r.Code, r.LabelCode, r.Name, r.LineKind,
@@ -59,31 +52,28 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
     }
 
     public Task SetPhotoAsync(int companyId, long id, int userId, Guid scanId, int attachmentId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fa.usp_AssetCount_ScanPhoto",
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_AssetCount_ScanPhoto",
             new { CompanyId = companyId, AssetCountId = id, UserId = userId, ScanId = scanId, AttachmentId = attachmentId }, ct));
 
     public async Task<IReadOnlyList<AssetLabelRenewalDto>> LabelRenewalsAsync(int companyId, long? id, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<RenewalRow>(Command("fa.usp_AssetLabel_Renewals", new { CompanyId = companyId, AssetCountId = id }, ct))
+        var rows = await session.Connection.QueryAsync<RenewalRow>(session.Proc("fa.usp_AssetLabel_Renewals", new { CompanyId = companyId, AssetCountId = id }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new AssetLabelRenewalDto(r.AssetCountId, r.CountNumber, r.LineId, r.AssetId, r.InventoryNumber, r.Name, r.LocationName,
             DateTime.SpecifyKind(r.ScannedAt, DateTimeKind.Utc)) { InUseRecordId = r.InUseRecordId })];
     }
 
     public async Task<IReadOnlyList<AssetCountScanSearchDto>> SearchAsync(int companyId, long id, int userId, string text, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<AssetCountScanSearchDto>(Command("fa.usp_AssetCount_ScanSearch",
+        [.. await session.Connection.QueryAsync<AssetCountScanSearchDto>(session.Proc("fa.usp_AssetCount_ScanSearch",
             new { CompanyId = companyId, AssetCountId = id, UserId = userId, Text = text }, ct)).ConfigureAwait(false)];
 
     public async Task<AssetCountLocationFinishDto> FinishLocationAsync(int companyId, long id, int userId, int locationId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<FinishRow>(Command("fa.usp_AssetCount_FinishLocation",
+        var r = await session.Connection.QuerySingleAsync<FinishRow>(session.Proc("fa.usp_AssetCount_FinishLocation",
             new { CompanyId = companyId, AssetCountId = id, UserId = userId, LocationId = locationId }, ct)).ConfigureAwait(false);
         return new AssetCountLocationFinishDto(r.AssetCountId, r.LocationId, r.Expected, r.Found ?? 0, r.Missing ?? 0,
             DateTime.SpecifyKind(r.FinishedAt, DateTimeKind.Utc));
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Utc(DateTime? d) => d is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
 

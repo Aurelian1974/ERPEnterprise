@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Disposals;
 using Erp.FixedAssets.Contracts;
@@ -13,7 +13,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 {
     public async Task<IReadOnlyList<AssetDisposalListItemDto>> ListAsync(int companyId, byte? status, string? kind, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(Command("fa.usp_AssetDisposal_List",
+        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetDisposal_List",
             new { CompanyId = companyId, Status = status, Kind = kind }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetDisposalListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.DisposalKind,
             r.Status, r.ReasonName, r.PartnerName, r.ApprovedAt, r.AssetCount, FaAmounts.Money(r.GrossValue), FaAmounts.Money(r.NetValue)))];
@@ -21,7 +21,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     public async Task<AssetDisposalData?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetDisposal_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -39,7 +39,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         InUseLinkRow? link = null;
         if (h.DisposalKind == DisposalKinds.ToInventoryObject)
         {
-            using var extra = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_InUseItems", new { CompanyId = companyId, Id = id }, ct))
+            using var extra = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetDisposal_InUseItems", new { CompanyId = companyId, Id = id }, ct))
                 .ConfigureAwait(false);
             items = [.. await extra.ReadAsync<AssetDisposalInUseItemDto>().ConfigureAwait(false)];
             link = await extra.ReadSingleOrDefaultAsync<InUseLinkRow>().ConfigureAwait(false);
@@ -56,14 +56,14 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     }
 
     public Task SetInUseItemsAsync(int companyId, long id, IReadOnlyList<DisposalInUseItemInput> items, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fa.usp_AssetDisposal_SetInUseItems", new
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_AssetDisposal_SetInUseItems", new
         {
             CompanyId = companyId, Id = id, Items = JsonSerializer.Serialize(items.Select(i => new { a = i.AssetId, i = i.ItemId })),
         }, ct));
 
     public async Task<DisposalInUseContext> InUseContextAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_InUseSources", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetDisposal_InUseSources", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var lines = (await grid.ReadAsync<DisposalInUseSource>().ConfigureAwait(false)).ToList();
         var transaction = await grid.ReadSingleOrDefaultAsync<int?>().ConfigureAwait(false);
@@ -72,13 +72,13 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     }
 
     public Task<byte[]> SetInUseIssueAsync(int companyId, long id, long inUseIssueId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetDisposal_SetInUseIssue",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_AssetDisposal_SetInUseIssue",
             new { CompanyId = companyId, Id = id, InUseIssueId = inUseIssueId }, ct));
 
     public async Task<SavedAssetDisposal> SaveAsync(AssetDisposalRecord record, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetDisposal_Save", new
         {
             record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.DisposalKind, DocumentDate = Date(record.DocumentDate),
             record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
@@ -91,7 +91,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     public async Task<SavedAssetDisposal> ApproveAsync(int companyId, int userId, long id, byte[] rowVersion, bool approve, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Approve",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetDisposal_Approve",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, Approve = approve }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
     }
@@ -109,7 +109,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private async Task<PostedAssetDisposal> ReversedAsync(object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_AssetDisposal_Reverse", parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetDisposal_Reverse", parameters, ct)).ConfigureAwait(false);
         var effects = (await grid.ReadAsync<DisposalEffect>().ConfigureAwait(false)).ToList();
         var state = await grid.ReadSingleAsync<ReversedRow>().ConfigureAwait(false);
         return new PostedAssetDisposal(effects, state.RowVersion, state.IsLate);
@@ -119,61 +119,54 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     public async Task<SavedAssetDisposal> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("fa.usp_AssetDisposal_Cancel",
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetDisposal_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
         return new SavedAssetDisposal(row.Id, row.RowVersion);
     }
 
     public Task<byte[]> SetRecoveryAsync(int companyId, long id, int? stockDocumentId, string? stockNumber, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("fa.usp_AssetDisposal_SetRecovery",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_AssetDisposal_SetRecovery",
             new { CompanyId = companyId, Id = id, StockDocumentId = stockDocumentId, StockNumber = stockNumber }, ct));
 
     public async Task<IReadOnlyList<RecoveryVariantDto>> SearchRecoveryVariantsAsync(string? search, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<RecoveryVariantDto>(Command("fa.usp_RecoveryVariant_Search", new { Search = search }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<RecoveryVariantDto>(session.Proc("fa.usp_RecoveryVariant_Search", new { Search = search }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<SaleableAssetDto>> SearchSaleableAsync(int companyId, string? search, long? salesInvoiceId, DateOnly date,
         CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<SaleableAssetDto>(Command("fa.usp_AssetSale_Search",
+        [.. await session.Connection.QueryAsync<SaleableAssetDto>(session.Proc("fa.usp_AssetSale_Search",
             new { CompanyId = companyId, Search = search, SalesInvoiceId = salesInvoiceId, Date = Date(date) }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<SaleableAssetDto>> GetSaleableAsync(int companyId, IReadOnlyList<long> assetIds, DateOnly date, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<SaleableAssetDto>(Command("fa.usp_AssetSale_Get",
+        [.. await session.Connection.QueryAsync<SaleableAssetDto>(session.Proc("fa.usp_AssetSale_Get",
             new { CompanyId = companyId, Date = Date(date), Assets = AssetIds(assetIds) }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<SaleableAssetDto>> ReserveForSaleAsync(int companyId, int userId, long salesInvoiceId, DateOnly date,
         IReadOnlyList<long> assetIds, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<SaleableAssetDto>(Command("fa.usp_AssetSale_Reserve", new
+        [.. await session.Connection.QueryAsync<SaleableAssetDto>(session.Proc("fa.usp_AssetSale_Reserve", new
         {
             CompanyId = companyId, UserId = userId, SalesInvoiceId = salesInvoiceId, Date = Date(date), Assets = AssetIds(assetIds),
         }, ct)).ConfigureAwait(false)];
 
     private static SqlMapper.ICustomQueryParameter AssetIds(IEnumerable<long> assetIds)
     {
-        var table = new DataTable();
-        table.Columns.Add("Id", typeof(long));
-        foreach (var id in assetIds.Distinct())
-        {
-            table.Rows.Add(id);
-        }
-
-        return table.AsTableValuedParameter("fa.AssetIdList");
+        return Tvp.Ids(assetIds, "fa.AssetIdList");
     }
 
     public async Task<IReadOnlyList<AssetSalePreviewBook>> PreviewSaleAsync(int companyId, long assetId, DateOnly date, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<AssetSalePreviewBook>(Command("fa.usp_AssetSale_Preview",
+        [.. await session.Connection.QueryAsync<AssetSalePreviewBook>(session.Proc("fa.usp_AssetSale_Preview",
             new { CompanyId = companyId, AssetId = assetId, Date = Date(date) }, ct)).ConfigureAwait(false)];
 
     public Task<AssetSaleTransaction?> SaleTransactionAsync(int companyId, int partnerId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<AssetSaleTransaction?>(Command("fa.usp_AssetSale_Transaction",
+        session.Connection.QuerySingleOrDefaultAsync<AssetSaleTransaction?>(session.Proc("fa.usp_AssetSale_Transaction",
             new { CompanyId = companyId, PartnerId = partnerId }, ct));
 
     public Task<GroupTransferIntake?> GroupTransferIntakeAsync(int companyId, long disposalId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<GroupTransferIntake?>(Command("fa.usp_GroupTransfer_Intake",
+        session.Connection.QuerySingleOrDefaultAsync<GroupTransferIntake?>(session.Proc("fa.usp_GroupTransfer_Intake",
             new { CompanyId = companyId, AssetDisposalId = disposalId }, ct));
 
     public async Task<GroupTransferSource> GroupTransferSourceAsync(int companyId, long disposalId, int targetCompanyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("fa.usp_GroupTransfer_Source",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_GroupTransfer_Source",
             new { CompanyId = companyId, AssetDisposalId = disposalId, TargetCompanyId = targetCompanyId }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleAsync<GroupTransferHeadRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<GroupTransferLineRow>().ConfigureAwait(false)).Select(r => new GroupTransferLine(r.DisposalLineId, r.AssetId,
@@ -184,7 +177,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     }
 
     public async Task<IReadOnlyList<GroupTransferRemaining>> GroupTransferRemainingAsync(int companyId, long intakeId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<GroupTransferRemaining>(Command("fa.usp_GroupTransfer_Lives",
+        [.. await session.Connection.QueryAsync<GroupTransferRemaining>(session.Proc("fa.usp_GroupTransfer_Lives",
             new { CompanyId = companyId, AssetIntakeId = intakeId }, ct)).ConfigureAwait(false)];
 
     private sealed record GroupTransferLineRow(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
@@ -193,22 +186,19 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     private sealed record GroupTransferHeadRow(int TransactionTypeId, int? SellerPartnerId, string? Number, DateTime DocumentDate);
 
     public Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<long?>(Command("fa.usp_AssetDisposal_FindBySource",
+        session.Connection.QuerySingleOrDefaultAsync<long?>(session.Proc("fa.usp_AssetDisposal_FindBySource",
             new { CompanyId = companyId, SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId }, ct));
 
     public Task AdjustIncomeAsync(int companyId, int userId, string sourceDocumentType, long salesInvoiceId, long creditNoteId, DateOnly date,
         IReadOnlyList<AssetSaleIncomeAdjustmentLine> lines, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("CreditNoteLineId", typeof(long));
-        table.Columns.Add("AssetId", typeof(long));
-        table.Columns.Add("Amount", typeof(decimal));
+        var table = Tvp.Create(("CreditNoteLineId", typeof(long)), ("AssetId", typeof(long)), ("Amount", typeof(decimal)));
         foreach (var l in lines)
         {
-            table.Rows.Add(l.CreditNoteLineId, l.AssetId, l.AmountRon);
+            table.AddRow(l.CreditNoteLineId, l.AssetId, l.AmountRon);
         }
 
-        return session.Connection.ExecuteAsync(Command("fa.usp_AssetDisposal_AdjustIncome", new
+        return session.Connection.ExecuteAsync(session.Proc("fa.usp_AssetDisposal_AdjustIncome", new
         {
             CompanyId = companyId, SourceDocumentType = sourceDocumentType, SalesInvoiceId = salesInvoiceId, CreditNoteId = creditNoteId,
             AdjustmentDate = date.ToDateTime(TimeOnly.MinValue), Lines = table.AsTableValuedParameter("fa.AssetSaleIncomeAdjustmentList"), UserId = userId,
@@ -216,19 +206,15 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     }
 
     public Task ConfirmRecoveryAsync(int companyId, int stockDocumentId, string stockNumber, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("fa.usp_Recovery_Confirm",
+        session.Connection.ExecuteAsync(session.Proc("fa.usp_Recovery_Confirm",
             new { CompanyId = companyId, StockDocumentId = stockDocumentId, StockNumber = stockNumber }, ct));
 
     private static SqlMapper.ICustomQueryParameter RecoveryTable(IEnumerable<AssetDisposalRecoveryRecord> recoveries)
     {
-        var table = new DataTable();
-        table.Columns.Add("ItemVariantId", typeof(int));
-        table.Columns.Add("Qty", typeof(decimal));
-        table.Columns.Add("UnitPrice", typeof(decimal));
-        table.Columns.Add("Amount", typeof(decimal));
+        var table = Tvp.Create(("ItemVariantId", typeof(int)), ("Qty", typeof(decimal)), ("UnitPrice", typeof(decimal)), ("Amount", typeof(decimal)));
         foreach (var r in recoveries)
         {
-            table.Rows.Add(r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount);
+            table.AddRow(r.ItemVariantId, r.Qty, r.UnitPrice, r.Amount);
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalRecoveryList");
@@ -236,19 +222,12 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private static SqlMapper.ICustomQueryParameter ChargeTable(IEnumerable<AssetDisposalChargeInput> charges)
     {
-        var table = new DataTable();
-        table.Columns.Add("AssetId", typeof(long));
-        table.Columns.Add("Treatment", typeof(byte));
-        table.Columns.Add("EmployeeId", typeof(int));
-        table.Columns.Add("PartnerId", typeof(int));
-        table.Columns.Add("Amount", typeof(decimal));
-        table.Columns.Add("DueDate", typeof(DateTime));
-        table.Columns.Add("DecisionRef", typeof(string));
-        table.Columns.Add("IsCalamity", typeof(bool));
+        var table = Tvp.Create(("AssetId", typeof(long)), ("Treatment", typeof(byte)), ("EmployeeId", typeof(int)), ("PartnerId", typeof(int)),
+            ("Amount", typeof(decimal)), ("DueDate", typeof(DateTime)), ("DecisionRef", typeof(string)), ("IsCalamity", typeof(bool)));
         foreach (var c in charges)
         {
-            table.Rows.Add(c.AssetId, c.Treatment, (object?)c.EmployeeId ?? DBNull.Value, (object?)c.PartnerId ?? DBNull.Value, (object?)c.Amount ?? DBNull.Value,
-                (object?)Date(c.DueDate) ?? DBNull.Value, (object?)c.DecisionRef ?? DBNull.Value, c.IsCalamity);
+            table.AddRow(c.AssetId, c.Treatment, c.EmployeeId, c.PartnerId, c.Amount,
+                Date(c.DueDate), c.DecisionRef, c.IsCalamity);
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalChargeList");
@@ -256,7 +235,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private async Task<PostedAssetDisposal> PostedAsync(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var effects = (await grid.ReadAsync<DisposalEffect>().ConfigureAwait(false)).ToList();
         var rowVersion = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedAssetDisposal(effects, rowVersion);
@@ -264,16 +243,12 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private static SqlMapper.ICustomQueryParameter LineTable(IEnumerable<AssetDisposalLineInput> lines)
     {
-        var table = new DataTable();
-        table.Columns.Add("AssetId", typeof(long));
-        table.Columns.Add("SourceLineId", typeof(long));
-        table.Columns.Add("IncomeAmount", typeof(decimal));
-        table.Columns.Add("ConditionNote", typeof(string));
-        table.Columns.Add("ContractValue", typeof(decimal));
+        var table = Tvp.Create(("AssetId", typeof(long)), ("SourceLineId", typeof(long)), ("IncomeAmount", typeof(decimal)),
+            ("ConditionNote", typeof(string)), ("ContractValue", typeof(decimal)));
         foreach (var line in lines)
         {
-            table.Rows.Add(line.AssetId, (object?)line.SourceLineId ?? DBNull.Value, (object?)line.IncomeAmount ?? DBNull.Value,
-                (object?)line.ConditionNote ?? DBNull.Value, (object?)line.ContractValue ?? DBNull.Value);
+            table.AddRow(line.AssetId, line.SourceLineId, line.IncomeAmount,
+                line.ConditionNote, line.ContractValue);
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalLineList");
@@ -281,20 +256,14 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private static SqlMapper.ICustomQueryParameter MemberTable(IEnumerable<DisposalMemberInput> members)
     {
-        var table = new DataTable();
-        table.Columns.Add("EmployeeId", typeof(int));
-        table.Columns.Add("IsChairman", typeof(bool));
-        table.Columns.Add("Role", typeof(string));
+        var table = Tvp.Create(("EmployeeId", typeof(int)), ("IsChairman", typeof(bool)), ("Role", typeof(string)));
         foreach (var member in members)
         {
-            table.Rows.Add(member.EmployeeId, member.IsChairman, (object?)member.Role?.Trim() ?? DBNull.Value);
+            table.AddRow(member.EmployeeId, member.IsChairman, member.Role?.Trim());
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalMemberList");
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
 
