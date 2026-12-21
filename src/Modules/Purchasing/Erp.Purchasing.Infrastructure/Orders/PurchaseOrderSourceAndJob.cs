@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Contracts;
@@ -23,7 +23,7 @@ public sealed class PurchaseOrderLinkSource(IDbSession session) : ILinkableDocum
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_PurchaseOrder_Source", new
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
@@ -33,12 +33,9 @@ public sealed class PurchaseOrderLinkSource(IDbSession session) : ILinkableDocum
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_PurchaseOrder_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("purch.usp_PurchaseOrder_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
@@ -49,8 +46,7 @@ public sealed class PurchaseOrderLinkSource(IDbSession session) : ILinkableDocum
 public sealed class PurchaseOrderUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("purch.usp_PurchaseOrder_Source", new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(System.Globalization.CultureInfo.InvariantCulture) },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_PurchaseOrder_Source", new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct));
 }
 
 /// <summary>
@@ -70,8 +66,7 @@ public sealed class PurchaseOrderFollowUpJob(IServiceScopeFactory scopes, TimePr
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM purch.PurchaseSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM purch.PurchaseSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = RomaniaTime.Today(time);
@@ -113,8 +108,7 @@ public sealed class ApprovalReminderJob(IServiceScopeFactory scopes, ILogger<App
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM purch.PurchaseSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM purch.PurchaseSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var reminded = 0;

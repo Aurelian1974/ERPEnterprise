@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Orders;
@@ -13,7 +13,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
 {
     public async Task<IReadOnlyList<InvoiceDeliverySource>> GetDeliverySourcesAsync(int companyId, IReadOnlyCollection<long> noteIds,
         IReadOnlyCollection<long> lineIds, long? excludeInvoiceId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<DeliveryRow>(Command("sales.usp_Invoice_DeliverySources", new
+        [.. (await session.Connection.QueryAsync<DeliveryRow>(session.Proc("sales.usp_Invoice_DeliverySources", new
         {
             CompanyId = companyId, NoteIds = JsonSerializer.Serialize(noteIds), LineIds = JsonSerializer.Serialize(lineIds), ExcludeInvoiceId = excludeInvoiceId,
         }, ct)).ConfigureAwait(false)).Select(r => new InvoiceDeliverySource(r.DeliveryNoteId, r.Number, Of(r.DocDate), (SalesDeliveryNoteStatus)r.NoteStatus,
@@ -24,7 +24,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
 
     public async Task<IReadOnlyList<InvoiceOrderSource>> GetOrderSourcesAsync(int companyId, IReadOnlyCollection<long> orderIds, IReadOnlyCollection<long> lineIds,
         long? excludeInvoiceId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<OrderRow>(Command("sales.usp_Invoice_OrderSources", new
+        [.. (await session.Connection.QueryAsync<OrderRow>(session.Proc("sales.usp_Invoice_OrderSources", new
         {
             CompanyId = companyId, OrderIds = JsonSerializer.Serialize(orderIds), LineIds = JsonSerializer.Serialize(lineIds), ExcludeInvoiceId = excludeInvoiceId,
         }, ct)).ConfigureAwait(false)).Select(r => new InvoiceOrderSource(r.SalesOrderId, r.Number, (SalesOrderStatus)r.OrderStatus, r.PartnerId,
@@ -35,7 +35,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     public async Task<InvoiceContext> GetContextAsync(int companyId, int partnerId, DateOnly docDate, IReadOnlyCollection<int> variantIds,
         int? scheduleTemplateId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Invoice_Context", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Invoice_Context", new
         {
             CompanyId = companyId, PartnerId = partnerId, DocDate = Day(docDate), VariantIds = JsonSerializer.Serialize(variantIds),
             ScheduleTemplateId = scheduleTemplateId,
@@ -59,21 +59,21 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     }
 
     public Task<decimal> GetCashTotalAsync(int companyId, int partnerId, DateOnly docDate, long excludeInvoiceId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<decimal>(Command("sales.usp_Invoice_CashTotal",
+        session.Connection.QuerySingleAsync<decimal>(session.Proc("sales.usp_Invoice_CashTotal",
             new { CompanyId = companyId, PartnerId = partnerId, DocDate = Day(docDate), ExcludeInvoiceId = excludeInvoiceId }, ct));
 
     public Task<AssetSaleItem?> GetAssetSaleItemAsync(CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<AssetSaleItem?>(Command("sales.usp_Invoice_AssetSaleItem", new { }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<AssetSaleItem?>(session.Proc("sales.usp_Invoice_AssetSaleItem", new { }, ct));
 
     public async Task<IReadOnlyList<AssetSaleLineRow>> GetAssetSaleLinesAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<AssetSaleLineDbRow>(Command("sales.usp_Invoice_AssetSaleLines",
+        [.. (await session.Connection.QueryAsync<AssetSaleLineDbRow>(session.Proc("sales.usp_Invoice_AssetSaleLines",
             new { CompanyId = companyId, From = Day(from), To = Day(to) }, ct)).ConfigureAwait(false))
             .Select(r => new AssetSaleLineRow(r.InvoiceId, r.Number, Of(r.DocDate), r.LineId, r.AssetId, r.InventoryNumber, r.NetAmountRon))];
 
     public async Task<InvoiceWritten> SaveAsync(int companyId, InvoiceSave save, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(save);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Invoice_Save", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Invoice_Save", new
         {
             CompanyId = companyId, Header = JsonSerializer.Serialize(save with { Lines = [], Vat = [], DueDates = [], RowVersion = null }),
             Lines = JsonSerializer.Serialize(save.Lines), Vat = JsonSerializer.Serialize(save.Vat), Dues = JsonSerializer.Serialize(save.DueDates),
@@ -86,7 +86,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
 
     public async Task<SalesInvoiceDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Invoice_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Invoice_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -121,7 +121,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     public async Task<IReadOnlyList<SalesInvoiceRow>> ListAsync(int companyId, GetInvoices query, int userId, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_Invoice_List", new
+        return [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Invoice_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(), From = query.From is { } f ? Day(f) : (DateTime?)null,
@@ -133,13 +133,13 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     }
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_Invoice_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_Invoice_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<(byte[] RowVersion, IReadOnlyList<long> ClosedNoteIds)> ValidateAsync(int companyId, long id, DocumentNumber number,
         IReadOnlyList<InvoiceLineCost> costs, SalesEInvoiceStatus eInvoiceStatus, DateOnly? eInvoiceDeadline, byte[] rowVersion, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(number);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Invoice_Validate", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Invoice_Validate", new
         {
             CompanyId = companyId, Id = id, Number = number.Formatted, number.Prefix, Year = (short)number.Year, Costs = JsonSerializer.Serialize(costs),
             EInvoiceStatus = (byte)eInvoiceStatus, EInvoiceDeadline = eInvoiceDeadline is { } d ? Day(d) : (DateTime?)null, RowVersion = rowVersion,
@@ -152,7 +152,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
 
     public async Task<SalesInvoiceSummaryDto?> GetAsync(long invoiceId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(Command("sales.usp_Invoice_Summary", new { Id = invoiceId }, ct))
+        var r = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(session.Proc("sales.usp_Invoice_Summary", new { Id = invoiceId }, ct))
             .ConfigureAwait(false);
         return r is null
             ? null
@@ -161,7 +161,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     }
 
     public async Task<IReadOnlyList<InvoiceAdvanceOpen>> GetOpenAdvancesAsync(int companyId, int partnerId, long? excludeInvoiceId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<AdvanceRow>(Command("sales.usp_Invoice_OpenAdvances",
+        [.. (await session.Connection.QueryAsync<AdvanceRow>(session.Proc("sales.usp_Invoice_OpenAdvances",
             new { CompanyId = companyId, PartnerId = partnerId, ExcludeInvoiceId = excludeInvoiceId }, ct)).ConfigureAwait(false))
             .Select(r => new InvoiceAdvanceOpen(r.AdvanceInvoiceId, r.Number, Of(r.DocDate), r.PartnerId, r.SalesOrderId, r.SalesOrderNumber, r.CurrencyCode.Trim(),
                 r.VatRateId, r.VatCategoryCode.Trim(), r.VatPercent, r.UomId, r.Base, r.Vat, r.SettledBase, r.OpenBase))];
@@ -176,7 +176,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         var holidays = await calendar.GetHolidaysAsync(today, today.AddDays(20), ct).ConfigureAwait(false);
         var alert = Application.Invoices.InvoiceCalculator.AddWorkingDays(today, 1, holidays.Contains);
 
-        return [.. (await session.Connection.QueryAsync<IssueRow>(Command("sales.usp_EInvoice_Issues",
+        return [.. (await session.Connection.QueryAsync<IssueRow>(session.Proc("sales.usp_EInvoice_Issues",
             new { CompanyId = companyId, AlertBefore = alert.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
             .Select(r => new EInvoiceIssueDto(r.InvoiceId, r.Number, DateOnly.FromDateTime(r.DocDate), r.PartnerId, r.PartnerName, (SalesEInvoiceStatus)r.Status,
                 r.Deadline is { } d ? DateOnly.FromDateTime(d) : null, Application.EInvoices.EInvoiceMessages.FromJson(r.LastMessage).LastOrDefault()))];
@@ -188,11 +188,11 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         string? LastMessage);
 
     public Task<decimal> GetOrderAdvancedAsync(int companyId, long salesOrderId, long? excludeInvoiceId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<decimal>(Command("sales.usp_Invoice_OrderAdvanced",
+        session.Connection.QuerySingleAsync<decimal>(session.Proc("sales.usp_Invoice_OrderAdvanced",
             new { CompanyId = companyId, SalesOrderId = salesOrderId, ExcludeInvoiceId = excludeInvoiceId }, ct));
 
     public async Task<IReadOnlyList<InvoiceConsignmentSource>> GetConsignmentSourceAsync(int companyId, long reportId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ConsignmentRow>(Command("sales.usp_Invoice_ConsignmentSource",
+        [.. (await session.Connection.QueryAsync<ConsignmentRow>(session.Proc("sales.usp_Invoice_ConsignmentSource",
             new { CompanyId = companyId, ReportId = reportId }, ct)).ConfigureAwait(false))
             .Select(r => new InvoiceConsignmentSource(r.ReportId, r.Number, (ConsignmentReportStatusCode)r.Status, r.PartnerId, r.WarehouseId, Of(r.PeriodTo),
                 r.InvoiceId, r.LineId, r.LineNo, r.ItemVariantId, r.UomId, r.QtyBase))];
@@ -200,9 +200,6 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

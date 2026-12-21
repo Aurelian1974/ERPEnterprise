@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.Pricing;
@@ -14,7 +14,7 @@ namespace Erp.Sales.Infrastructure.Pricing;
 public sealed class RebateStore(IDbSession session) : IRebateStore
 {
     public async Task<IReadOnlyList<RebateAgreementListItem>> ListAsync(int companyId, int? partnerId, RebateAgreementStatus? status, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_RebateAgreement_List",
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_RebateAgreement_List",
             new { CompanyId = companyId, PartnerId = partnerId, Status = (byte?)status }, ct)).ConfigureAwait(false))
         .Select(r => new RebateAgreementListItem(r.Id, r.Code, r.Name, r.PartnerId, r.PartnerName, (RebatePeriodKind)r.PeriodKind, (RebateBasis)r.Basis,
             r.IsRetroactive, Day(r.ValidFrom), Day(r.ValidTo), (RebateAgreementStatus)r.Status,
@@ -25,7 +25,7 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
 
     public async Task<RebateAgreementDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_RebateAgreement_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_RebateAgreement_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var r = await grid.ReadSingleOrDefaultAsync<AgreementRow>().ConfigureAwait(false);
         if (r is null)
@@ -46,21 +46,16 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
     public async Task<SalesSaved> SaveAsync(int companyId, SaveRebateAgreement agreement, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(agreement);
-        var targets = new DataTable();
-        targets.Columns.Add("TargetKind", typeof(byte));
-        targets.Columns.Add("TargetId", typeof(int));
-        targets.Columns.Add("IsExcluded", typeof(bool));
+        var targets = Tvp.Create(("TargetKind", typeof(byte)), ("TargetId", typeof(int)), ("IsExcluded", typeof(bool)));
         foreach (var t in agreement.Targets ?? [])
         {
-            targets.Rows.Add(t.TargetKind, t.TargetId, t.IsExcluded);
+            targets.AddRow(t.TargetKind, t.TargetId, t.IsExcluded);
         }
 
-        var tiers = new DataTable();
-        tiers.Columns.Add("Threshold", typeof(decimal));
-        tiers.Columns.Add("Value", typeof(decimal));
+        var tiers = Tvp.Create(("Threshold", typeof(decimal)), ("Value", typeof(decimal)));
         foreach (var t in agreement.Tiers ?? [])
         {
-            tiers.Rows.Add(t.Threshold, t.Value);
+            tiers.AddRow(t.Threshold, t.Value);
         }
 
         var parameters = new DynamicParameters(new
@@ -72,20 +67,20 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
         });
         parameters.Add("Targets", targets.AsTableValuedParameter("sales.DiscountTargetList"));
         parameters.Add("Tiers", tiers.AsTableValuedParameter("sales.DiscountTierList"));
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_RebateAgreement_Save", parameters, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_RebateAgreement_Save", parameters, ct)).ConfigureAwait(false);
         return new SalesSaved(r.Id, r.RowVersion);
     }
 
     public async Task<SalesSaved> SetStatusAsync(int companyId, int id, RebateAgreementStatus status, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_RebateAgreement_SetStatus",
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_RebateAgreement_SetStatus",
             new { CompanyId = companyId, Id = id, Status = (byte)status, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false);
         return new SalesSaved(r.Id, r.RowVersion);
     }
 
     public async Task<ActiveRebates> ActiveAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_RebateAgreement_Active", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_RebateAgreement_Active", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var settings = await grid.ReadSingleAsync<SettingsRow>().ConfigureAwait(false);
         var agreements = (await grid.ReadAsync<ActiveRow>().ConfigureAwait(false)).ToList();
@@ -98,7 +93,7 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
 
     public async Task<RebateTurnover> TurnoverAsync(int companyId, int agreementId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Rebate_Turnover",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Rebate_Turnover",
             new { CompanyId = companyId, AgreementId = agreementId, From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
         var total = await grid.ReadSingleAsync<TurnoverRow>().ConfigureAwait(false);
         var bases = (await grid.ReadAsync<CreditPeriodBase>().ConfigureAwait(false)).ToList();
@@ -108,7 +103,7 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
     public Task WriteAccrualAsync(int companyId, int agreementId, RebateAccrualDto accrual, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(accrual);
-        return session.Connection.ExecuteAsync(Command("sales.usp_RebateAccrual_Write", new
+        return session.Connection.ExecuteAsync(session.Proc("sales.usp_RebateAccrual_Write", new
         {
             CompanyId = companyId, AgreementId = agreementId, PeriodStart = Date(accrual.PeriodStart), PeriodEnd = Date(accrual.PeriodEnd),
             AccrualDate = Date(accrual.AccrualDate), accrual.Turnover, accrual.TierPct, accrual.RebateAmount, accrual.NextThreshold,
@@ -120,16 +115,11 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
     {
         ArgumentNullException.ThrowIfNull(turnover);
         ArgumentNullException.ThrowIfNull(computed);
-        var vat = new DataTable();
-        vat.Columns.Add("VatRateId", typeof(int));
-        vat.Columns.Add("VatPercent", typeof(decimal));
-        vat.Columns.Add("VatCategoryCode", typeof(string));
-        vat.Columns.Add("VatExemptionReasonId", typeof(int));
-        vat.Columns.Add("BaseAmount", typeof(decimal));
-        vat.Columns.Add("RebateAmount", typeof(decimal));
+        var vat = Tvp.Create(("VatRateId", typeof(int)), ("VatPercent", typeof(decimal)), ("VatCategoryCode", typeof(string)),
+            ("VatExemptionReasonId", typeof(int)), ("BaseAmount", typeof(decimal)), ("RebateAmount", typeof(decimal)));
         foreach (var v in computed.Vat)
         {
-            vat.Rows.Add(v.VatRateId, v.VatPercent, v.VatCategoryCode, (object?)v.VatExemptionReasonId ?? DBNull.Value, v.BaseAmount, v.RebateAmount);
+            vat.AddRow(v.VatRateId, v.VatPercent, v.VatCategoryCode, v.VatExemptionReasonId, v.BaseAmount, v.RebateAmount);
         }
 
         var parameters = new DynamicParameters(new
@@ -138,28 +128,28 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
             computed.TierPct, computed.RebateAmount, turnover.AlreadyGranted, UserId = userId,
         });
         parameters.Add("Vat", vat.AsTableValuedParameter("sales.RebateVatList"));
-        return Saved(await session.Connection.QuerySingleAsync<SettlementSavedRow>(Command("sales.usp_RebateSettlement_Calculate", parameters, ct))
+        return Saved(await session.Connection.QuerySingleAsync<SettlementSavedRow>(session.Proc("sales.usp_RebateSettlement_Calculate", parameters, ct))
             .ConfigureAwait(false));
     }
 
     public async Task<IReadOnlyList<RebateSettlementDto>> ListSettlementsAsync(int companyId, RebateSettlementStatus? status, int? agreementId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SettlementRow>(Command("sales.usp_RebateSettlement_List",
+        (await session.Connection.QueryAsync<SettlementRow>(session.Proc("sales.usp_RebateSettlement_List",
             new { CompanyId = companyId, Status = (byte?)status, AgreementId = agreementId }, ct)).ConfigureAwait(false)).Select(r => Map(r, [])).ToList();
 
     public async Task<RebateSettlementDto?> GetSettlementAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_RebateSettlement_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_RebateSettlement_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var r = await grid.ReadSingleOrDefaultAsync<SettlementRow>().ConfigureAwait(false);
         return r is null ? null : Map(r, (await grid.ReadAsync<RebateVatDto>().ConfigureAwait(false)).ToList());
     }
 
     public async Task<SalesDocumentSaved> ApproveAsync(int companyId, long id, byte[] rowVersion, int userId, CancellationToken ct) =>
-        Saved(await session.Connection.QuerySingleAsync<SettlementSavedRow>(Command("sales.usp_RebateSettlement_Approve",
+        Saved(await session.Connection.QuerySingleAsync<SettlementSavedRow>(session.Proc("sales.usp_RebateSettlement_Approve",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false));
 
     public async Task<byte[]> SetCreditNoteAsync(int companyId, long id, long creditNoteId, byte[] rowVersion, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_RebateSettlement_SetCreditNote",
+        await session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_RebateSettlement_SetCreditNote",
             new { CompanyId = companyId, Id = id, CreditNoteId = creditNoteId, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
 
     private static RebateSettlementDto Map(SettlementRow r, IReadOnlyList<RebateVatDto> vat) =>
@@ -172,9 +162,6 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
     private static DateOnly Day(DateTime value) => DateOnly.FromDateTime(value);
 
     private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ListRow(int Id, string Code, string Name, int PartnerId, string PartnerName, byte PeriodKind, byte Basis, bool IsRetroactive,
         DateTime ValidFrom, DateTime ValidTo, byte Status, DateTime? PeriodStart, DateTime? PeriodEnd, DateTime? AccrualDate, decimal? Turnover, decimal? TierPct,
@@ -225,8 +212,7 @@ public sealed class RebateJob(IServiceScopeFactory scopes, TimeProvider time, IL
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM sales.SalesSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM sales.SalesSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = SalesDays.Today(time);

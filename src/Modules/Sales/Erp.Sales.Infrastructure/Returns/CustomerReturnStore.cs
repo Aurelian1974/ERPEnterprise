@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.Returns;
 using Erp.Sales.Contracts;
@@ -14,7 +14,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     public async Task<ReturnWritten> SaveAsync(int companyId, ReturnSave header, IReadOnlyList<ReturnLineSave> lines, IReadOnlyList<ReturnLotSave> lots,
         byte[]? rowVersion, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Return_Save", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Return_Save", new
         {
             CompanyId = companyId, Header = JsonSerializer.Serialize(header), Lines = JsonSerializer.Serialize(lines), Lots = JsonSerializer.Serialize(lots),
             RowVersion = rowVersion, UserId = userId,
@@ -27,7 +27,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
 
     public async Task<CustomerReturnDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Return_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Return_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -53,7 +53,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     public async Task<IReadOnlyList<CustomerReturnRow>> ListAsync(int companyId, GetReturns query, int userId, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_Return_List", new
+        return [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Return_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(), From = query.From is { } f ? Day(f) : (DateTime?)null,
@@ -64,7 +64,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     }
 
     public Task<byte[]> SetStatusAsync(int companyId, long id, byte action, DateOnly? validUntil, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_Return_SetStatus", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_Return_SetStatus", new
         {
             CompanyId = companyId, Id = id, Action = action, ValidUntil = validUntil is { } d ? Day(d) : (DateTime?)null, RowVersion = rowVersion, UserId = userId,
         }, ct));
@@ -72,7 +72,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     public async Task<byte[]> ReceiveAsync(int companyId, long id, IReadOnlyList<ReturnReceivedLine> lines, IReadOnlyList<ReturnReceivedLot> lots, DateOnly today,
         byte[] rowVersion, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Return_Receive", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Return_Receive", new
         {
             CompanyId = companyId, Id = id, Lines = JsonSerializer.Serialize(lines), Lots = JsonSerializer.Serialize(lots), Today = Day(today),
             RowVersion = rowVersion, UserId = userId,
@@ -81,13 +81,13 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     }
 
     public Task<byte[]> SetMovementsAsync(int companyId, long id, IReadOnlyList<ReturnMovement> movements, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_Return_SetMovements",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_Return_SetMovements",
             new { CompanyId = companyId, Id = id, Movements = JsonSerializer.Serialize(movements) }, ct));
 
     public async Task<(byte[] RowVersion, CustomerReturnStatus Status)> DispositionAsync(int companyId, long id, IReadOnlyList<ReturnDispositionSave> lines,
         byte[] rowVersion, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<StateRow>(Command("sales.usp_Return_Disposition", new
+        var r = await session.Connection.QuerySingleAsync<StateRow>(session.Proc("sales.usp_Return_Disposition", new
         {
             CompanyId = companyId, Id = id, Lines = JsonSerializer.Serialize(lines), RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -95,13 +95,13 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     }
 
     public Task<byte[]> SetCreditAsync(int companyId, long id, long? creditNoteId, bool close, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_Return_SetCredit",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_Return_SetCredit",
             new { CompanyId = companyId, Id = id, CreditNoteId = creditNoteId, Close = close, UserId = userId }, ct));
 
     public async Task<(IReadOnlyDictionary<long, decimal> Lines, IReadOnlyDictionary<long, decimal> Lots)> GetNoteStateAsync(int companyId, long deliveryNoteId,
         long? excludeReturnId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Return_NoteState",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Return_NoteState",
             new { CompanyId = companyId, DeliveryNoteId = deliveryNoteId, ExcludeReturnId = excludeReturnId }, ct)).ConfigureAwait(false);
         var lines = (await grid.ReadAsync<QtyRow>().ConfigureAwait(false)).ToDictionary(r => r.Id, r => r.ReturnedQtyBase);
         var lots = (await grid.ReadAsync<QtyRow>().ConfigureAwait(false)).ToDictionary(r => r.Id, r => r.ReturnedQtyBase);
@@ -110,7 +110,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
 
     public async Task<IReadOnlyList<ReturnPolicyDto>> GetPoliciesAsync(int companyId, int? partnerId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_ReturnPolicy_List", new { CompanyId = companyId, PartnerId = partnerId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_ReturnPolicy_List", new { CompanyId = companyId, PartnerId = partnerId }, ct))
             .ConfigureAwait(false);
         var policies = (await grid.ReadAsync<PolicyRow>().ConfigureAwait(false)).ToList();
         var reasons = (await grid.ReadAsync<PolicyReasonRow>().ConfigureAwait(false)).ToLookup(r => r.PolicyId, r => r.ReasonId);
@@ -121,7 +121,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     public Task<int> SavePolicyAsync(int companyId, SaveReturnPolicy policy, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(policy);
-        return session.Connection.QuerySingleAsync<int>(Command("sales.usp_ReturnPolicy_Save", new
+        return session.Connection.QuerySingleAsync<int>(session.Proc("sales.usp_ReturnPolicy_Save", new
         {
             CompanyId = companyId, policy.Id, Code = policy.Code.Trim(), Name = policy.Name.Trim(), policy.MaxDays, policy.RequiresApproval,
             policy.ApprovalValidDays, policy.RestockingFeePct, policy.CreditMode, policy.IsDefault, policy.IsActive,
@@ -130,16 +130,16 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     }
 
     public async Task<ReturnSettings> GetSettingsAsync(int companyId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<ReturnSettings>(Command("sales.usp_Return_Settings", new { CompanyId = companyId }, ct))
+        await session.Connection.QuerySingleOrDefaultAsync<ReturnSettings>(session.Proc("sales.usp_Return_Settings", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false) ?? new ReturnSettings(true, true, null, 381);
 
     public Task<ReturnSettingsDto> GetSettingsFormAsync(int companyId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<ReturnSettingsDto>(Command("sales.usp_ReturnSettings_Get", new { CompanyId = companyId }, ct));
+        session.Connection.QuerySingleAsync<ReturnSettingsDto>(session.Proc("sales.usp_ReturnSettings_Get", new { CompanyId = companyId }, ct));
 
     public Task<Application.SalesSaved> SaveSettingsAsync(int companyId, SaveReturnSettings s, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(s);
-        return session.Connection.QuerySingleAsync<Application.SalesSaved>(Command("sales.usp_ReturnSettings_Save", new
+        return session.Connection.QuerySingleAsync<Application.SalesSaved>(session.Proc("sales.usp_ReturnSettings_Save", new
         {
             CompanyId = companyId, s.ReturnQualityCheck, s.AutoCreditOnReturn, s.CreditNoteSeriesId, s.EInvoiceCreditNoteFormat, s.SgrReturnLookbackDays,
             s.RebateSettlementDay, s.RowVersion, UserId = userId,
@@ -147,7 +147,7 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     }
 
     public async Task<IReadOnlyList<PendingSupplierReturnDto>> GetPendingSupplierReturnsAsync(int companyId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<PendingSupplierReturnDto>(Command("sales.usp_Return_PendingSupplier", new { CompanyId = companyId }, ct))
+        [.. await session.Connection.QueryAsync<PendingSupplierReturnDto>(session.Proc("sales.usp_Return_PendingSupplier", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false)];
 
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
@@ -155,9 +155,6 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
 
     private static DateOnly? OfN(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -198,7 +195,7 @@ public sealed class CreditNoteStore(IDbSession session) : ICreditNoteStore
 {
     public async Task<IReadOnlyList<CreditSourceLine>> GetSourcesAsync(int companyId, IReadOnlyCollection<long> invoiceIds,
         IReadOnlyCollection<long>? deliveryNoteLineIds, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SourceRow>(Command("sales.usp_Credit_Remaining", new
+        [.. (await session.Connection.QueryAsync<SourceRow>(session.Proc("sales.usp_Credit_Remaining", new
         {
             CompanyId = companyId, InvoiceIds = JsonSerializer.Serialize(invoiceIds),
             NoteLineIds = deliveryNoteLineIds is null ? null : JsonSerializer.Serialize(deliveryNoteLineIds),
@@ -212,7 +209,7 @@ public sealed class CreditNoteStore(IDbSession session) : ICreditNoteStore
 
     public async Task<IReadOnlyList<CreditPeriodBase>> GetPeriodBaseAsync(int companyId, int partnerId, DateOnly from, DateOnly to, string currencyCode,
         CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<CreditPeriodBase>(Command("sales.usp_Credit_PeriodBase", new
+        [.. await session.Connection.QueryAsync<CreditPeriodBase>(session.Proc("sales.usp_Credit_PeriodBase", new
         {
             CompanyId = companyId, PartnerId = partnerId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue),
             CurrencyCode = currencyCode,
@@ -220,7 +217,7 @@ public sealed class CreditNoteStore(IDbSession session) : ICreditNoteStore
 
     public async Task<(byte[] RowVersion, IReadOnlyList<long> ReopenedNoteIds)> ValidateAsync(int companyId, long id, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Credit_Validate", new { CompanyId = companyId, Id = id, UserId = userId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Credit_Validate", new { CompanyId = companyId, Id = id, UserId = userId }, ct))
             .ConfigureAwait(false);
         var version = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         var reopened = (await grid.ReadAsync<long>().ConfigureAwait(false)).ToList();
@@ -229,16 +226,13 @@ public sealed class CreditNoteStore(IDbSession session) : ICreditNoteStore
 
     public async Task<CreditApprovalState> ApprovalAsync(int companyId, long id, byte action, string? comment, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<ApprovalRow>(Command("sales.usp_Credit_Approval", new
+        var r = await session.Connection.QuerySingleAsync<ApprovalRow>(session.Proc("sales.usp_Credit_Approval", new
         {
             CompanyId = companyId, Id = id, Action = action, Comment = comment, RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new CreditApprovalState(r.Id, r.Number, (SalesInvoiceStatus)r.Status, (SalesCreditApprovalStatus?)r.ApprovalStatus, r.RequiredApprovalLevel,
             r.RowVersion);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ApprovalRow(long Id, string? Number, byte Status, byte? ApprovalStatus, byte? RequiredApprovalLevel, byte[] RowVersion);
 

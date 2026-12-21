@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Contracts;
@@ -14,13 +14,13 @@ namespace Erp.Sales.Infrastructure.Orders;
 public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
 {
     public async Task<OrderSettings> LoadSettingsAsync(int companyId, int partnerId, CancellationToken ct, long? orderId = null) =>
-        await session.Connection.QuerySingleOrDefaultAsync<OrderSettings>(Command("sales.usp_SalesOrder_Settings",
+        await session.Connection.QuerySingleOrDefaultAsync<OrderSettings>(session.Proc("sales.usp_SalesOrder_Settings",
             new { CompanyId = companyId, PartnerId = partnerId == 0 ? (int?)null : partnerId, OrderId = orderId }, ct)).ConfigureAwait(false)
         ?? throw SalesNotInitialized.Error();
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, OrderSave order, int userId, DateOnly today, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_SalesOrder_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_SalesOrder_Save", new
         {
             CompanyId = companyId, Header = Header(order), Lines = Lines(order), Today = Day(today), order.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -29,7 +29,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
 
     public async Task<SalesOrderDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_SalesOrder_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_SalesOrder_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
         if (grid.IsConsumed)
         {
@@ -62,7 +62,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     }
 
     public async Task<IReadOnlyList<SalesOrderRow>> ListAsync(int companyId, GetSalesOrders query, int userId, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_SalesOrder_List", new
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_SalesOrder_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesAgentId, query.Search,
             query.OnlyHolds, Attention = (byte?)query.Attention,
@@ -71,10 +71,10 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
             r.AdvanceHold, r.ApprovalHold, Dates.Of(r.FirstPromisedDate), r.IsFullyReserved, r.TransactionCode, r.AtRisk, r.IsLate)).ToList();
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_SalesOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public Task<int> CountCustomerRefAsync(int companyId, int partnerId, string customerOrderRef, long exceptOrderId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("sales.usp_SalesOrder_Lookup",
+        session.Connection.QuerySingleAsync<int>(session.Proc("sales.usp_SalesOrder_Lookup",
             new { CompanyId = companyId, Mode = (byte)1, PartnerId = partnerId, Ref = customerOrderRef, Id = exceptOrderId }, ct));
 
     public Task<SalesOrderState> ConfirmAsync(int companyId, long id, OrderConfirmWrite write, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -97,7 +97,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     public Task SetPromisesAsync(int companyId, long id, IReadOnlyList<OrderSchedulePromise> schedules, CancellationToken ct) =>
         schedules.Count == 0
             ? Task.CompletedTask
-            : session.Connection.ExecuteAsync(Command("sales.usp_SalesOrder_SetPromises",
+            : session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesOrder_SetPromises",
                 new { CompanyId = companyId, Id = id, Schedules = JsonSerializer.Serialize(schedules) }, ct));
 
     public Task<SalesOrderState> CloseLinesAsync(int companyId, long id, IReadOnlyList<long>? lineIds, int reasonId, byte[] rowVersion, int userId,
@@ -118,31 +118,31 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
         State("sales.usp_SalesOrder_SetCreditHold", new { CompanyId = companyId, Id = id, Hold = hold, Reason = (byte?)reason, UserId = userId }, ct);
 
     public async Task<IReadOnlyList<long>> HorizonCandidatesAsync(int companyId, DateOnly until, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<long>(Command("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)2, Until = Day(until) }, ct))
+        (await session.Connection.QueryAsync<long>(session.Proc("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)2, Until = Day(until) }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<long>> OpenOrdersAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<long>(Command("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)7 }, ct)).ConfigureAwait(false)).ToList();
+        (await session.Connection.QueryAsync<long>(session.Proc("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)7 }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<long>> CreditHoldOrdersAsync(int companyId, int partnerId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<long>(Command("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)3, PartnerId = partnerId }, ct))
+        (await session.Connection.QueryAsync<long>(session.Proc("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)3, PartnerId = partnerId }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<SalesRevisionRow>> ListRevisionsAsync(int companyId, long id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SalesRevisionRow>(Command("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)4, Id = id }, ct))
+        (await session.Connection.QueryAsync<SalesRevisionRow>(session.Proc("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)4, Id = id }, ct))
             .ConfigureAwait(false)).ToList();
 
     public Task<string?> GetRevisionSnapshotAsync(int companyId, long id, short revision, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("sales.usp_SalesOrder_Lookup",
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("sales.usp_SalesOrder_Lookup",
             new { CompanyId = companyId, Mode = (byte)5, Id = id, Revision = revision }, ct));
 
     public Task<string?> ReasonCodeAsync(int companyId, int reasonId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("sales.usp_SalesOrder_Lookup",
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("sales.usp_SalesOrder_Lookup",
             new { CompanyId = companyId, Mode = (byte)6, ReasonId = reasonId }, ct));
 
     private async Task<SalesOrderState> State(string procedure, object parameters, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<StateRow>(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleAsync<StateRow>(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         return new SalesOrderState(r.Id, r.Number, (SalesOrderStatus)r.Status, r.Revision, r.RowVersion);
     }
 
@@ -154,9 +154,6 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

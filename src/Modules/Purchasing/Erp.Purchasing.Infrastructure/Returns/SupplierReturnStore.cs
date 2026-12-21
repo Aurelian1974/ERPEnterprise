@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Returns;
 using Erp.Purchasing.Contracts;
 
@@ -12,7 +12,7 @@ namespace Erp.Purchasing.Infrastructure.Returns;
 public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnStore
 {
     public async Task<IReadOnlyList<SupplierReturnRow>> ListAsync(int companyId, SupplierReturnStatus? status, int? partnerId, long? receiptId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_SupplierReturn_List", new
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierReturn_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, ReceiptId = receiptId,
         }, ct)).ConfigureAwait(false)).Select(r => new SupplierReturnRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, DateOnly.FromDateTime(r.ReturnDate),
@@ -20,7 +20,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
 
     public async Task<SupplierReturnDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierReturn_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierReturn_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         if (h is null)
@@ -40,7 +40,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     public async Task<IReadOnlyList<ReturnReceiptLine>> GetReceiptLinesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds, CancellationToken ct) =>
         receiptLineIds.Count == 0
             ? []
-            : [.. (await session.Connection.QueryAsync<ReceiptLineRow>(Command("purch.usp_SupplierReturn_ReceiptLines",
+            : [.. (await session.Connection.QueryAsync<ReceiptLineRow>(session.Proc("purch.usp_SupplierReturn_ReceiptLines",
                 new { CompanyId = companyId, LineIds = JsonSerializer.Serialize(receiptLineIds) }, ct)).ConfigureAwait(false))
                 .Select(r => new ReturnReceiptLine(r.ReceiptId, r.ReceiptNumber, r.PartnerId, r.DepotId, r.WarehouseId, r.CurrencyCode.Trim(), r.ExchangeRate, r.LineId,
                     r.ItemVariantId, r.UomId, r.UomFactor, r.AcceptedQtyBase, r.UnitPrice, r.DiscountPct, r.VatRateId, r.VatPercent, r.UnitCostRon, r.CostCenterId, r.ProjectId,
@@ -48,7 +48,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
 
     public async Task<ReturnWritten> SaveAsync(int companyId, ReturnSave s, int userId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierReturn_Save", new
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierReturn_Save", new
         {
             s.Id, CompanyId = companyId, s.TransactionTypeId, s.PartnerId, s.DepotId, s.WarehouseId, ReturnDate = s.ReturnDate.ToDateTime(TimeOnly.MinValue), s.CurrencyCode,
             s.ExchangeRate, s.ReasonId, s.Reason, s.ExpectCreditNote, s.TransportUit, s.VehicleNo, s.DriverName, s.Notes, s.NetAmount, s.NetAmountRon, s.VatAmountRon,
@@ -60,23 +60,20 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     }
 
     public Task<byte[]> ValidateAsync(int companyId, long id, string number, DateOnly today, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_SupplierReturn_Validate", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_SupplierReturn_Validate", new
         {
             CompanyId = companyId, Id = id, Number = number, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
         }, ct));
 
     public Task SetMovementsAsync(int companyId, long id, IReadOnlyList<ReturnMovement> movements, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierReturn_SetMovements", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierReturn_SetMovements", new
         {
             CompanyId = companyId, Id = id,
             Rows = JsonSerializer.Serialize(movements.Select(m => new { m.LineId, StockMovementId = m.StockMovementId == 0 ? (long?)null : m.StockMovementId, m.CostAmountRon })),
         }, ct));
 
     public Task CancelAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierReturn_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierReturn_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
     private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateTime ReturnDate, byte Status, string CurrencyCode,
         decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, bool ExpectCreditNote, byte[] RowVersion);
@@ -111,7 +108,7 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_SupplierReturn_Source", new
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
@@ -121,13 +118,10 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierReturn_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("purch.usp_SupplierReturn_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
@@ -138,9 +132,8 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
 public sealed class SupplierReturnUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("purch.usp_SupplierReturn_Source",
-            new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_SupplierReturn_Source",
+            new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture) }, ct));
 }
 
 /// <summary>Contarea returului (A4 4.7): TVA-ul nefacturat (și, fără Stocuri, marfa) prin modelul ReturFurnizorValidat din C2; ieșirea din stoc o contează mișcarea.</summary>

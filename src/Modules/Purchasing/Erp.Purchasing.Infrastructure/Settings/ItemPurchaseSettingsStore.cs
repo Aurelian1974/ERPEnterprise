@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Settings;
 
@@ -11,16 +11,15 @@ public sealed class ItemPurchaseSettingsStore(IDbSession session) : IItemPurchas
 {
     public async Task<ItemPurchaseSettingsDto?> GetAsync(int itemId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition("purch.usp_ItemPurchaseSettings_Get", new { ItemId = itemId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("purch.usp_ItemPurchaseSettings_Get", new { ItemId = itemId }, ct)).ConfigureAwait(false);
         return row is null ? null : new ItemPurchaseSettingsDto(row.ItemId, row.IsStockable, (InvoiceLineKind?)row.InvoiceLineKind, row.RowVersion);
     }
 
     public Task SaveAsync(SaveItemPurchaseSettings settings, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("purch.usp_ItemPurchaseSettings_Save", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_ItemPurchaseSettings_Save", new
         {
             settings.ItemId, InvoiceLineKind = (byte?)settings.InvoiceLineKind, settings.RowVersion, UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     private sealed record Row(int ItemId, bool IsStockable, byte? InvoiceLineKind, byte[]? RowVersion);
 }

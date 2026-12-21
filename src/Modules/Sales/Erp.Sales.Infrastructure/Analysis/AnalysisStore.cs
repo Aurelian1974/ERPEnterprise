@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Inventory.Contracts;
 using Erp.Sales.Application;
@@ -20,7 +21,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         byte groupBy, AnalysisScope scope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Report_SalesMargin",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_SalesMargin",
             new { CompanyId = companyId, From = Date(from), To = Date(to), GroupBy = groupBy, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<SalesMarginData>().ConfigureAwait(false)).ToList();
         var changes = (await grid.ReadAsync<MarginCostChange>().ConfigureAwait(false)).ToList();
@@ -30,17 +31,17 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public async Task<IReadOnlyList<SalesTargetRow>> GetTargetsAsync(int companyId, int year, int month, AnalysisScope scope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return (await session.Connection.QueryAsync<TargetRow>(Command("sales.usp_Report_Targets",
+        return (await session.Connection.QueryAsync<TargetRow>(session.Proc("sales.usp_Report_Targets",
                 new { CompanyId = companyId, Year = (short)year, Month = (byte)month, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false))
             .Select(r => new SalesTargetRow(r.Id, r.Dimension, r.DimensionId, r.Name, r.Measure, r.TargetValue, r.Realized, null, Day(r.ReachedOn))).ToList();
     }
 
     public Task SaveTargetsAsync(int companyId, int year, int month, IReadOnlyList<SalesTargetInput> targets, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_SalesTarget_Save",
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesTarget_Save",
             new { CompanyId = companyId, Year = (short)year, Month = (byte)month, Targets = JsonSerializer.Serialize(targets), UserId = userId }, ct));
 
     public Task<int> GenerateTargetsAsync(int companyId, int year, int month, byte dimension, decimal growthPct, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_SalesTarget_Generate",
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_SalesTarget_Generate",
             new { CompanyId = companyId, Year = (short)year, Month = (byte)month, Dimension = dimension, GrowthPct = growthPct, UserId = userId }, ct));
 
     public async Task<IReadOnlyDictionary<int, int?>> ResolveTargetCodesAsync(int companyId, IReadOnlyList<(int Row, byte Dimension, string Code)> codes,
@@ -52,32 +53,29 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
             return new Dictionary<int, int?>();
         }
 
-        using var table = new DataTable();
-        table.Columns.Add("RowNo", typeof(int));
-        table.Columns.Add("Dimension", typeof(byte));
-        table.Columns.Add("Code", typeof(string));
+        var table = Tvp.Create(("RowNo", typeof(int)), ("Dimension", typeof(byte)), ("Code", typeof(string)));
         foreach (var (row, dimension, code) in codes)
         {
-            table.Rows.Add(row, dimension, code);
+            table.AddRow(row, dimension, code);
         }
 
-        var rows = await session.Connection.QueryAsync<(int RowNo, int? DimensionId)>(Command("sales.usp_SalesTarget_ResolveCodes",
+        var rows = await session.Connection.QueryAsync<(int RowNo, int? DimensionId)>(session.Proc("sales.usp_SalesTarget_ResolveCodes",
             new { CompanyId = companyId, Codes = table.AsTableValuedParameter("sales.TargetCodeList") }, ct)).ConfigureAwait(false);
         return rows.ToDictionary(r => r.RowNo, r => r.DimensionId);
     }
 
     public async Task<bool> MarkTargetReachedAsync(int companyId, int id, DateOnly today, CancellationToken ct) =>
-        await session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_SalesTarget_MarkReached", new { CompanyId = companyId, Id = id, Today = Date(today) }, ct))
+        await session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_SalesTarget_MarkReached", new { CompanyId = companyId, Id = id, Today = Date(today) }, ct))
             .ConfigureAwait(false) > 0;
 
     public Task RefreshServiceAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_Service_Update", new { CompanyId = companyId, From = Date(from), To = Date(to) }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_Service_Update", new { CompanyId = companyId, From = Date(from), To = Date(to) }, ct));
 
     public async Task<(ServiceLevelData Summary, IReadOnlyList<LostSaleRow> Lost, IReadOnlyList<ServiceCustomerData> Customers)> GetServiceLevelAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Report_ServiceLevel",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_ServiceLevel",
             new { CompanyId = companyId, From = Date(from), To = Date(to), scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var summary = await grid.ReadSingleAsync<ServiceLevelData>().ConfigureAwait(false);
         var lost = (await grid.ReadAsync<LostSaleRow>().ConfigureAwait(false)).ToList();
@@ -88,7 +86,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public async Task<DashboardSource> GetDashboardAsync(int companyId, DateOnly today, AnalysisScope scope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Report_Dashboard",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_Dashboard",
             new { CompanyId = companyId, Today = Date(today), scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var data = await grid.ReadSingleAsync<DashboardData>().ConfigureAwait(false);
         var months = (await grid.ReadAsync<MonthRow>().ConfigureAwait(false)).Select(m => new DashboardMonthData(Day(m.PeriodMonth), m.NetAmountRon, m.CostAmountRon))
@@ -100,11 +98,11 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     }
 
     public Task<int> FinalizeAsync(int companyId, int year, int month, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_Fact_Finalize", new { CompanyId = companyId, Year = (short)year, Month = (byte)month }, ct));
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_Fact_Finalize", new { CompanyId = companyId, Year = (short)year, Month = (byte)month }, ct));
 
     public Task<int> ReassignAsync(int companyId, int fromAgentId, int toAgentId, DateOnly from, DateOnly to, int? partnerId, string reason, int userId,
         CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_Fact_Reassign", new
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_Fact_Reassign", new
         {
             CompanyId = companyId, FromAgentId = fromAgentId, ToAgentId = toAgentId, From = Date(from), To = Date(to), PartnerId = partnerId, Reason = reason,
             UserId = userId,
@@ -112,13 +110,13 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
 
     public Task<int> ApplyCostAdjustmentAsync(int companyId, Guid eventId, byte adjustmentKind, DateOnly accountingDate, IReadOnlyList<CostAdjustmentShare> lines,
         CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("sales.usp_Fact_ApplyCostAdjustment", new
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_Fact_ApplyCostAdjustment", new
         {
             CompanyId = companyId, EventId = eventId, AdjustmentKind = adjustmentKind, AccountingDate = Date(accountingDate), Lines = JsonSerializer.Serialize(lines),
         }, ct));
 
     public Task ApplyCollectionAsync(int companyId, long allocationId, long invoiceId, decimal amountRon, DateOnly collectedOn, bool isUndo, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_Fact_ApplyCollection", new
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_Fact_ApplyCollection", new
         {
             CompanyId = companyId, AllocationId = allocationId, InvoiceId = invoiceId, AmountRon = amountRon, CollectedOn = Date(collectedOn), IsUndo = isUndo,
         }, ct));
@@ -126,7 +124,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public Task WriteExceptionAsync(SalesExceptionDto exception, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(exception);
-        return session.Connection.ExecuteAsync(Command("sales.usp_ExceptionLog_Write", new
+        return session.Connection.ExecuteAsync(session.Proc("sales.usp_ExceptionLog_Write", new
         {
             exception.CompanyId, exception.ExceptionCode, exception.DocType, exception.DocId, exception.DocLineId, exception.PartnerId, exception.AgentId,
             exception.AmountRon, exception.Details, exception.RequestedBy, exception.ApprovedBy, exception.Reason,
@@ -136,7 +134,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
 
     public async Task<IReadOnlyList<SalesExceptionRow>> ListExceptionsAsync(int companyId, DateOnly from, DateOnly to, string? code, int? approvedBy, int? partnerId,
         int skip, int take, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SalesExceptionRow>(Command("sales.usp_ExceptionLog_List", new
+        (await session.Connection.QueryAsync<SalesExceptionRow>(session.Proc("sales.usp_ExceptionLog_List", new
         {
             CompanyId = companyId, From = Date(from), To = Date(to),
             ExceptionCode = new DbString { Value = string.IsNullOrWhiteSpace(code) ? null : code, IsAnsi = true, Length = 40 }, ApprovedBy = approvedBy,
@@ -146,7 +144,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public async Task<(IReadOnlyList<SalesTraceNodeData> Nodes, IReadOnlyList<SalesTraceAttached> Attached)> GetTraceNodesAsync(int companyId,
         IReadOnlyCollection<(string DocType, long DocId)> docs, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Document_Trace", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Document_Trace", new
         {
             CompanyId = companyId, Docs = JsonSerializer.Serialize(docs.Select(d => new { d.DocType, d.DocId })), Today = Date(today),
         }, ct)).ConfigureAwait(false);
@@ -159,7 +157,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public async Task<(SalesOrderLineQuantities Quantities, IReadOnlyList<SalesOrderLineInvoice> Invoices)> GetOrderLineAsync(int companyId, long orderLineId,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_OrderLine_Trace", new { CompanyId = companyId, OrderLineId = orderLineId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_OrderLine_Trace", new { CompanyId = companyId, OrderLineId = orderLineId }, ct))
             .ConfigureAwait(false);
         var quantities = await grid.ReadSingleAsync<SalesOrderLineQuantities>().ConfigureAwait(false);
         var invoices = (await grid.ReadAsync<SalesOrderLineInvoice>().ConfigureAwait(false)).ToList();
@@ -167,7 +165,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     }
 
     public async Task<ReportSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<ReportSettingsDto>(Command("sales.usp_ReportSettings_Get", new { CompanyId = companyId }, ct))
+        await session.Connection.QuerySingleOrDefaultAsync<ReportSettingsDto>(session.Proc("sales.usp_ReportSettings_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false)
         ?? throw SalesNotInitialized.Error();
 
@@ -180,13 +178,13 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
             settings.DecliningCustomerPct, settings.ClassAPct, settings.ClassBPct, UserId = userId,
         });
         parameters.Add("RowVersion", settings.RowVersion, DbType.Binary, size: 8);
-        var saved = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_ReportSettings_Save", parameters, ct)).ConfigureAwait(false);
+        var saved = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_ReportSettings_Save", parameters, ct)).ConfigureAwait(false);
         return new SalesSaved(saved.Id, saved.RowVersion);
     }
 
     public async Task<CustomerSalesSummaryDto> GetCustomerSummaryAsync(int companyId, int partnerId, DateOnly from, DateOnly to, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SummaryRow>(Command("sales.usp_CustomerSales_Summary",
+        var r = await session.Connection.QuerySingleAsync<SummaryRow>(session.Proc("sales.usp_CustomerSales_Summary",
             new { CompanyId = companyId, PartnerId = partnerId, From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
         return new CustomerSalesSummaryDto(partnerId, r.NetAmountRon, r.QtyBase, r.Invoices, Day(r.LastInvoiceDate));
     }
@@ -196,9 +194,6 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     internal static DateOnly? Day(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
 
     internal static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record TargetRow(int Id, byte Dimension, int DimensionId, byte Measure, decimal TargetValue, DateTime? ReachedOn, string? Name, decimal Realized);
 
@@ -217,7 +212,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
 {
     public async Task<IReadOnlyList<CommissionSchemeDto>> ListSchemesAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_CommissionScheme_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_CommissionScheme_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var schemes = (await grid.ReadAsync<SchemeRow>().ConfigureAwait(false)).ToList();
         var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).ToLookup(t => t.SchemeId);
         var excluded = (await grid.ReadAsync<ExcludedRow>().ConfigureAwait(false)).ToLookup(e => e.SchemeId);
@@ -238,17 +233,17 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
             Tiers = JsonSerializer.Serialize(scheme.Tiers ?? []), ExcludedGroups = JsonSerializer.Serialize(scheme.ExcludedGroupIds ?? []), UserId = userId,
         });
         parameters.Add("RowVersion", scheme.RowVersion, DbType.Binary, size: 8);
-        var saved = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_CommissionScheme_Save", parameters, ct)).ConfigureAwait(false);
+        var saved = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_CommissionScheme_Save", parameters, ct)).ConfigureAwait(false);
         return new SalesSaved(saved.Id, saved.RowVersion);
     }
 
     public Task SetAgentSchemeAsync(int companyId, int agentId, int? schemeId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_SalesAgent_SetCommissionScheme",
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesAgent_SetCommissionScheme",
             new { CompanyId = companyId, AgentId = agentId, SchemeId = schemeId, UserId = userId }, ct));
 
     public async Task<CommissionSource> GetSourceAsync(int companyId, int year, int month, int? agentId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Commission_Source",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Commission_Source",
             new { CompanyId = companyId, Year = (short)year, Month = (byte)month, AgentId = agentId }, ct)).ConfigureAwait(false);
         var agents = (await grid.ReadAsync<CommissionAgent>().ConfigureAwait(false)).ToList();
         var invoices = (await grid.ReadAsync<InvoiceRow>().ConfigureAwait(false))
@@ -263,7 +258,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(result);
-        var saved = await session.Connection.QuerySingleAsync<StatementSavedRow>(Command("sales.usp_Commission_Calculate", new
+        var saved = await session.Connection.QuerySingleAsync<StatementSavedRow>(session.Proc("sales.usp_Commission_Calculate", new
         {
             CompanyId = companyId, AgentId = agentId, Year = (short)year, Month = (byte)month, SchemeId = schemeId, result.RatePct, result.AchievementPct,
             result.BaseAmountRon, result.CommissionRon, result.BonusRon, Lines = JsonSerializer.Serialize(result.Lines), Today = AnalysisStore.Date(today), UserId = userId,
@@ -272,12 +267,12 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
     }
 
     public async Task<IReadOnlyList<CommissionStatementItem>> ListStatementsAsync(int companyId, int year, int? month, int? agentUserId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<StatementRow>(Command("sales.usp_CommissionStatement_List",
+        (await session.Connection.QueryAsync<StatementRow>(session.Proc("sales.usp_CommissionStatement_List",
             new { CompanyId = companyId, Year = (short)year, Month = (byte?)month, AgentUserId = agentUserId }, ct)).ConfigureAwait(false)).Select(Map).ToList();
 
     public async Task<CommissionStatementDetail?> GetStatementAsync(int companyId, long id, int? agentUserId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_CommissionStatement_List",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_CommissionStatement_List",
             new { CompanyId = companyId, Year = (short)0, AgentUserId = agentUserId, Id = id }, ct)).ConfigureAwait(false);
         var statement = await grid.ReadSingleOrDefaultAsync<StatementRow>().ConfigureAwait(false);
         if (statement is null)
@@ -295,20 +290,17 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
     {
         var parameters = new DynamicParameters(new { CompanyId = companyId, Id = id, Status = status, UserId = userId });
         parameters.Add("RowVersion", rowVersion, DbType.Binary, size: 8);
-        var saved = await session.Connection.QuerySingleAsync<StatementSavedRow>(Command("sales.usp_CommissionStatement_SetStatus", parameters, ct)).ConfigureAwait(false);
+        var saved = await session.Connection.QuerySingleAsync<StatementSavedRow>(session.Proc("sales.usp_CommissionStatement_SetStatus", parameters, ct)).ConfigureAwait(false);
         return new SalesDocumentSaved(saved.Id, saved.RowVersion, []);
     }
 
     public async Task<byte> GetCalcDayAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QuerySingleOrDefaultAsync<ReportSettingsDto>(Command("sales.usp_ReportSettings_Get", new { CompanyId = companyId }, ct))
+        (await session.Connection.QuerySingleOrDefaultAsync<ReportSettingsDto>(session.Proc("sales.usp_ReportSettings_Get", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false))?.CommissionCalcDay ?? 3;
 
     private static CommissionStatementItem Map(StatementRow s) => new(s.Id, s.Number, s.AgentId, s.AgentName, s.EmployeeId, s.AgentPartnerId, s.AgentKind, s.Year,
         s.Month, s.SchemeId, s.SchemeCode, s.SchemeName, s.Basis, s.RatePct, s.AchievementPct, s.BaseAmountRon, s.CommissionRon, s.BonusRon, s.AdjustmentRon, s.TotalRon,
         s.Status, s.CalculatedAt, s.ApprovedAt, s.ApprovedByName, s.ExportedAt, s.RowVersion);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SchemeRow(int Id, string Code, string Name, byte Basis, decimal? RatePct, decimal? TargetBonusPct, byte? TargetBonusBasis,
         short LateCollectionDays, DateTime ValidFrom, DateTime? ValidTo, bool IsActive, byte[] RowVersion, int AgentCount, bool IsLocked);
@@ -386,8 +378,7 @@ public sealed class SalesAnalysisJob(IServiceScopeFactory scopes, TimeProvider t
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM sales.SalesSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM sales.SalesSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = SalesDays.Today(time);

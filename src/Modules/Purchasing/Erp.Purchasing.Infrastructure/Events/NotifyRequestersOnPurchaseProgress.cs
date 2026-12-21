@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Infrastructure.Events;
@@ -42,9 +42,8 @@ internal static class RequesterNotifier
     public static async Task NotifyAsync(IDbSession session, INotificationService notifications, int companyId, string documentType, long documentId,
         Func<RequestRow, NotificationDto> build, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<RequestRow>(new CommandDefinition("purch.usp_PurchaseRequest_RequestersOf",
-            new { CompanyId = companyId, DocumentType = documentType, DocumentId = documentId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<RequestRow>(session.Proc("purch.usp_PurchaseRequest_RequestersOf",
+            new { CompanyId = companyId, DocumentType = documentType, DocumentId = documentId }, ct)).ConfigureAwait(false);
         foreach (var r in rows)
         {
             await notifications.NotifyUsersInCompanyAsync(companyId, [r.RequesterUserId], build(r), ct).ConfigureAwait(false);

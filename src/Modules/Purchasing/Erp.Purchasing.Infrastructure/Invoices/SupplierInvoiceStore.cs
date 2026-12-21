@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Contracts;
@@ -14,7 +14,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
 {
     public async Task<IReadOnlyList<SupplierInvoiceRow>> ListAsync(int companyId, SupplierInvoiceStatus? status, int? partnerId, DateOnly? from, DateOnly? to,
         CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_SupplierInvoice_List", new
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierInvoice_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, From = from?.ToDateTime(TimeOnly.MinValue),
             To = to?.ToDateTime(TimeOnly.MinValue),
@@ -24,7 +24,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
 
     public async Task<SupplierInvoiceDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierInvoice_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var vat = (await sets.ReadAsync<VatRow>().ConfigureAwait(false)).ToList();
@@ -55,7 +55,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     }
 
     public async Task<IReadOnlyList<InvoiceSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SourceRow>(Command("purch.usp_SupplierInvoice_SourceLines", new
+        [.. (await session.Connection.QueryAsync<SourceRow>(session.Proc("purch.usp_SupplierInvoice_SourceLines", new
         {
             CompanyId = companyId, Picks = JsonSerializer.Serialize(picks.Select(p => new { p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, Qty = p.Qty ?? 0m })),
         }, ct)).ConfigureAwait(false)).Select(r => new InvoiceSourceLine(r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.PickQtyBase, r.ItemVariantId, r.UomId,
@@ -63,7 +63,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             r.ReceiptVatPerBaseRon, r.AlreadyInvoicedAtReceipt == 1, r.VatOperationType, r.DeductiblePct, r.LineKind, r.NonStockAssetKind, r.ReceiptNetPerBaseRon))];
 
     public async Task<InvoicePartnerData?> GetPartnerAsync(int companyId, int partnerId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<PartnerRow>(Command("purch.usp_SupplierInvoice_PartnerData", new { CompanyId = companyId, PartnerId = partnerId }, ct))
+        await session.Connection.QuerySingleOrDefaultAsync<PartnerRow>(session.Proc("purch.usp_SupplierInvoice_PartnerData", new { CompanyId = companyId, PartnerId = partnerId }, ct))
             .ConfigureAwait(false) is { } p
             ? new InvoicePartnerData(p.PartnerId, p.CountryCode.Trim(), p.IsEu, p.VatPayer, p.VatOnCollection, p.AnafInactive, p.IsActive, p.IsSupplier, p.IsBlocked,
                 p.PaymentTermDays, p.TermsCurrencyCode?.Trim())
@@ -72,12 +72,12 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     public async Task<IReadOnlyDictionary<int, decimal>> GetVatPercentsAsync(IReadOnlyCollection<int> vatRateIds, CancellationToken ct) =>
         vatRateIds.Count == 0
             ? new Dictionary<int, decimal>()
-            : (await session.Connection.QueryAsync<(int Id, decimal Percent)>(new CommandDefinition("SELECT Id, [Percent] FROM core.VatRate WHERE Id IN @Ids",
-                new { Ids = vatRateIds }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false)).ToDictionary(r => r.Id, r => r.Percent);
+            : (await session.Connection.QueryAsync<(int Id, decimal Percent)>(session.Sql("SELECT Id, [Percent] FROM core.VatRate WHERE Id IN @Ids",
+                new { Ids = vatRateIds }, ct)).ConfigureAwait(false)).ToDictionary(r => r.Id, r => r.Percent);
 
     public async Task<InvoiceWritten> SaveAsync(int companyId, InvoiceSave s, int userId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierInvoice_Save", new
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_Save", new
         {
             s.Id, CompanyId = companyId, DocKind = (byte)s.DocKind, s.TransactionTypeId, s.PartnerId, s.SupplierDocNo, DocumentDate = s.DocumentDate.ToDateTime(TimeOnly.MinValue),
             ReceivedDate = s.ReceivedDate?.ToDateTime(TimeOnly.MinValue), AccountingDate = s.AccountingDate.ToDateTime(TimeOnly.MinValue), s.CurrencyCode, s.ExchangeRate,
@@ -100,17 +100,17 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     }
 
     public Task<byte[]> ValidateAsync(int companyId, long id, string number, DateOnly today, byte? paymentBlockReason, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_SupplierInvoice_Validate", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_SupplierInvoice_Validate", new
         {
             CompanyId = companyId, Id = id, Number = number, Today = today.ToDateTime(TimeOnly.MinValue), PaymentBlockReason = paymentBlockReason, ActorId = userId,
         }, ct));
 
     public Task CancelAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoice_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoice_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
     public async Task<MatchData> GetMatchDataAsync(int companyId, long invoiceId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierInvoice_MatchData", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_MatchData", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
             .ConfigureAwait(false);
         var lines = (await sets.ReadAsync<MatchSourceData>().ConfigureAwait(false)).ToList();
         var tracking = (await sets.ReadAsync<ReceiptTrackingRow>().ConfigureAwait(false)).ToList();
@@ -120,12 +120,12 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     public async Task<IReadOnlyDictionary<int, int?>> GetCostCenterResponsiblesAsync(IReadOnlyCollection<int> costCenterIds, CancellationToken ct) =>
         costCenterIds.Count == 0
             ? new Dictionary<int, int?>()
-            : (await session.Connection.QueryAsync<(int Id, int? ResponsibleUserId)>(new CommandDefinition(
-                "SELECT Id, ResponsibleUserId FROM core.DimensionValue WHERE Id IN @Ids", new { Ids = costCenterIds }, session.Transaction, cancellationToken: ct))
+            : (await session.Connection.QueryAsync<(int Id, int? ResponsibleUserId)>(session.Sql(
+                "SELECT Id, ResponsibleUserId FROM core.DimensionValue WHERE Id IN @Ids", new { Ids = costCenterIds }, ct))
                 .ConfigureAwait(false)).ToDictionary(r => r.Id, r => r.ResponsibleUserId);
 
     public Task<byte[]> SaveMatchesAsync(int companyId, long invoiceId, IReadOnlyList<MatchOutcome> outcomes, InvoiceMatchStatus status, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_SupplierInvoice_SaveMatches", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_SupplierInvoice_SaveMatches", new
         {
             CompanyId = companyId, InvoiceId = invoiceId, MatchStatus = (byte)status,
             Matches = JsonSerializer.Serialize(outcomes.Select(o => new
@@ -136,48 +136,45 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
 
     public async Task<InvoiceMatchStatus> DecideMatchAsync(int companyId, long invoiceId, long matchId, MatchDecision decision, string? reason, int? landedCostId, int userId,
         CancellationToken ct) =>
-        (InvoiceMatchStatus)await session.Connection.QuerySingleAsync<byte>(Command("purch.usp_SupplierInvoice_DecideMatch", new
+        (InvoiceMatchStatus)await session.Connection.QuerySingleAsync<byte>(session.Proc("purch.usp_SupplierInvoice_DecideMatch", new
         {
             CompanyId = companyId, InvoiceId = invoiceId, MatchId = matchId, Decision = (byte)decision, Reason = reason, LandedCostId = landedCostId, ActorId = userId,
         }, ct)).ConfigureAwait(false);
 
     public Task SetPaymentBlockAsync(int companyId, long invoiceId, byte? reason, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoice_SetBlock", new { CompanyId = companyId, InvoiceId = invoiceId, Reason = reason }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoice_SetBlock", new { CompanyId = companyId, InvoiceId = invoiceId, Reason = reason }, ct));
 
     public Task SetLineKindAsync(int companyId, long invoiceId, long lineId, InvoiceLineKind kind, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceLine_SetKind",
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceLine_SetKind",
             new { CompanyId = companyId, InvoiceId = invoiceId, LineId = lineId, LineKind = (byte)kind, UserId = userId }, ct));
 
     public Task ReleaseAssetLineAsync(int companyId, long invoiceId, long lineId, string reason, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceLine_ReleaseAsset",
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceLine_ReleaseAsset",
             new { CompanyId = companyId, InvoiceId = invoiceId, LineId = lineId, Reason = reason, UserId = userId }, ct));
 
     public Task<byte> ApprovalAsync(int companyId, long invoiceId, byte action, byte? decision, string? comment, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte>(Command("purch.usp_SupplierInvoice_Approval", new
+        session.Connection.QuerySingleAsync<byte>(session.Proc("purch.usp_SupplierInvoice_Approval", new
         {
             CompanyId = companyId, InvoiceId = invoiceId, Action = action, Decision = decision, Comment = comment, ActorId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<OpenAdvance>> GetOpenAdvancesAsync(int companyId, long invoiceId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<OpenAdvance>(Command("purch.usp_SupplierInvoice_OpenAdvances", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
+        [.. (await session.Connection.QueryAsync<OpenAdvance>(session.Proc("purch.usp_SupplierInvoice_OpenAdvances", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
             .ConfigureAwait(false)).Select(a => a with { CurrencyCode = a.CurrencyCode.Trim() })];
 
     public Task<long> ReverseAsync(int companyId, long id, string number, DateOnly accountingDate, string? reason, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<long>(Command("purch.usp_SupplierInvoice_Reverse", new
+        session.Connection.QuerySingleAsync<long>(session.Proc("purch.usp_SupplierInvoice_Reverse", new
         {
             CompanyId = companyId, Id = id, Number = number, AccountingDate = accountingDate.ToDateTime(TimeOnly.MinValue), Reason = reason, ActorId = userId,
         }, ct));
 
     public async Task<InvoiceMatchStatus> CloseCreditRequestsAsync(int companyId, long invoiceId, string reason, int userId, CancellationToken ct) =>
-        (InvoiceMatchStatus)await session.Connection.QuerySingleAsync<byte>(Command("purch.usp_SupplierInvoice_CloseCreditRequests", new
+        (InvoiceMatchStatus)await session.Connection.QuerySingleAsync<byte>(session.Proc("purch.usp_SupplierInvoice_CloseCreditRequests", new
         {
             CompanyId = companyId, InvoiceId = invoiceId, Reason = reason, ActorId = userId,
         }, ct)).ConfigureAwait(false);
 
     private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ListRow(long Id, byte DocKind, string? Number, string SupplierDocNo, int PartnerId, string PartnerName, DateTime DocumentDate, DateTime AccountingDate,
         byte Status, string CurrencyCode, decimal NetAmount, decimal TotalAmount, decimal TotalAmountRon, byte MatchStatus, byte ApprovalStatus, byte? PaymentBlockReason,
@@ -229,7 +226,7 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_SupplierInvoice_Source", new
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
@@ -239,13 +236,10 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierInvoice_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("purch.usp_SupplierInvoice_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
@@ -256,9 +250,8 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
 public sealed class SupplierInvoiceUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(new CommandDefinition("purch.usp_SupplierInvoice_Source",
-            new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_SupplierInvoice_Source",
+            new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture) }, ct));
 }
 
 /// <summary>Contarea diferențelor acceptate pe factura de furnizor (A5 4.4): cantitatea în plus pe cheltuială, diferența de preț fără Stocuri pe marfă.</summary>
@@ -278,9 +271,8 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
 {
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(new CommandDefinition("purch.usp_SupplierInvoice_AssetLines",
-            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<Row>(session.Proc("purch.usp_SupplierInvoice_AssetLines",
+            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPurchaseLineDto(r.InvoiceId, r.Number, DateOnly.FromDateTime(r.DocumentDate), DateOnly.FromDateTime(r.AccountingDate),
             r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
             Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus, SupplierDocNo: r.SupplierDocNo))];
@@ -288,9 +280,8 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
 
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListReceiptLinesAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ReceiptRow>(new CommandDefinition("purch.usp_GoodsReceipt_AssetLines",
-            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<ReceiptRow>(session.Proc("purch.usp_GoodsReceipt_AssetLines",
+            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPurchaseLineDto(r.ReceiptId, r.Number, DateOnly.FromDateTime(r.ReceiptDate), DateOnly.FromDateTime(r.AccountingDate),
             r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
             r.ValueRon, r.CostCenterId, r.ProjectId, r.ReceiptStatus, PurchaseDocumentTypes.GoodsReceipt))];

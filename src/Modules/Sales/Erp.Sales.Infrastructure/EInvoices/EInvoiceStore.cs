@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.EInvoices;
 using Erp.Sales.Contracts;
@@ -15,7 +15,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
 {
     public async Task<EInvoiceSource?> GetSourceAsync(int companyId, long invoiceId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_EInvoice_Document", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_EInvoice_Document", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -42,13 +42,13 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
     }
 
     public Task<short> EnqueueAsync(int companyId, long invoiceId, string xml, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<short>(Command("sales.usp_EInvoice_Enqueue",
+        session.Connection.QuerySingleAsync<short>(session.Proc("sales.usp_EInvoice_Enqueue",
             new { CompanyId = companyId, InvoiceId = invoiceId, Xml = xml, UserId = userId }, ct));
 
     public async Task<EInvoiceResponseSaved> SaveResponseAsync(int companyId, long invoiceId, short? attempt, SalesEInvoiceStatus status, long? uploadIndex,
         long? downloadId, IReadOnlyList<string>? messages, string? signedXml, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<ResponseRow>(Command("sales.usp_EInvoice_SaveResponse", new
+        var r = await session.Connection.QuerySingleAsync<ResponseRow>(session.Proc("sales.usp_EInvoice_SaveResponse", new
         {
             CompanyId = companyId, InvoiceId = invoiceId, Attempt = attempt, Status = (byte)status, UploadIndex = uploadIndex, DownloadId = downloadId,
             Messages = EInvoiceMessages.ToJson(messages), SignedXml = signedXml, UserId = userId,
@@ -58,20 +58,20 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
 
     public Task<byte[]> CorrectAsync(int companyId, long invoiceId, string? buyerReference, IReadOnlyList<EInvoiceLineCorrection> lines, byte[] rowVersion,
         int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_EInvoice_Correct", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_EInvoice_Correct", new
         {
             CompanyId = companyId, InvoiceId = invoiceId, BuyerReference = buyerReference,
             Lines = JsonSerializer.Serialize(lines.Select(l => new { l.LineId, l.CustomerItemCode })), RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<EInvoiceSubmissionDto>> SubmissionsAsync(int companyId, long invoiceId, short? attempt, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SubmissionRow>(Command("sales.usp_EInvoice_Submissions",
+        [.. (await session.Connection.QueryAsync<SubmissionRow>(session.Proc("sales.usp_EInvoice_Submissions",
             new { CompanyId = companyId, InvoiceId = invoiceId, Attempt = attempt }, ct)).ConfigureAwait(false))
             .Select(s => new EInvoiceSubmissionDto(s.Id, s.Attempt, Status(s.Status), s.UploadIndex, s.DownloadId, EInvoiceMessages.FromJson(s.Messages), s.CreatedAt,
                 s.CreatedByName, s.SentAt, s.RespondedAt, s.XmlContent, s.SignedXml))];
 
     public async Task<IReadOnlyList<EInvoiceLate>> MarkLateAsync(int companyId, DateOnly today, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<EInvoiceLate>(Command("sales.usp_EInvoice_MarkLate",
+        [.. await session.Connection.QueryAsync<EInvoiceLate>(session.Proc("sales.usp_EInvoice_MarkLate",
             new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
 
     /// <summary>Starea incercarii: 1 Generat se arata ca „De trimis”.</summary>
@@ -80,9 +80,6 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
 
     private static DateOnly? OfN(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(long Id, byte InvoiceKind, string? Number, DateTime DocDate, DateTime? TaxPointDate, DateTime DueDate, string CurrencyCode,
         decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef, DateTime? BillingPeriodFrom,
@@ -134,8 +131,8 @@ public sealed class EInvoiceLateJob(IServiceScopeFactory scopes, TimeProvider ti
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition(
-                "SELECT DISTINCT CompanyId FROM sales.SalesInvoice WHERE EInvoiceStatus IN (1, 4, 5)", transaction: session.Transaction, cancellationToken: ct))
+            companies = (await session.Connection.QueryAsync<int>(session.Sql(
+                "SELECT DISTINCT CompanyId FROM sales.SalesInvoice WHERE EInvoiceStatus IN (1, 4, 5)", null, ct))
                 .ConfigureAwait(false)).ToList();
         }
 

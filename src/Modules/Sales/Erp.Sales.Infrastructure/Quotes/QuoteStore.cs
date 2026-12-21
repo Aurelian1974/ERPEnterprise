@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Customers;
@@ -16,7 +16,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
         CancellationToken ct)
     {
         var json = JsonSerializer.Serialize(items.Select(i => new { i.ItemVariantId, i.UomId }));
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Quote_LineData",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Quote_LineData",
             new { CompanyId = companyId, PartnerId = partnerId, DocDate = Day(docDate), Items = json }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(r => new QuoteItemData(r.ItemVariantId, r.RequestedUomId, r.ItemId, r.VariantCode,
             r.IsActive, r.IsStockable, r.UomId, r.FactorToBase, r.VatRateId, r.VatPercent, r.CustomerItemCode)).ToList();
@@ -29,7 +29,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, QuoteSave quote, int userId, DateOnly today, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_Quote_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_Quote_Save", new
         {
             CompanyId = companyId, Header = Header(quote), Lines = Lines(quote), Today = Day(today), quote.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -38,7 +38,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
 
     public async Task<QuoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Quote_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Quote_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
         if (grid.IsConsumed)
         {
@@ -72,7 +72,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
     }
 
     public async Task<IReadOnlyList<QuoteRow>> ListAsync(int companyId, GetQuotes query, int userId, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_Quote_List", new
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Quote_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesAgentId, query.Search,
             query.ExpiringSoon, query.Unanswered,
@@ -81,7 +81,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
             r.SentAt, Dates.Of(r.NextFollowUpDate), r.DaysToExpiry, r.DaysWithoutAnswer, r.ExpiringSoon)).ToList();
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_Quote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_Quote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public Task<QuoteState> SubmitAsync(int companyId, long id, string? number, byte[] rowVersion, Application.Approvals.ApprovalNeed? approval, int userId,
         CancellationToken ct) =>
@@ -124,21 +124,21 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
         State("sales.usp_Quote_Cancel", new { CompanyId = companyId, cancel.Id, cancel.ReasonId, cancel.Note, cancel.RowVersion, UserId = userId }, ct);
 
     public async Task<IReadOnlyList<QuoteExpired>> ExpireAsync(int companyId, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ExpiredRow>(Command("sales.usp_Quote_ExpireScan", new { CompanyId = companyId, Today = Day(today) }, ct))
+        (await session.Connection.QueryAsync<ExpiredRow>(session.Proc("sales.usp_Quote_ExpireScan", new { CompanyId = companyId, Today = Day(today) }, ct))
             .ConfigureAwait(false)).Select(r => new QuoteExpired(r.Id, r.Number, (QuoteStatus)r.NewStatus, r.NetAmountRon, r.MaxNetAmountRon, r.OpportunityId))
         .ToList();
 
     public async Task<IReadOnlyList<SalesRevisionRow>> ListRevisionsAsync(int companyId, long id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SalesRevisionRow>(Command("sales.usp_Quote_Revisions", new { CompanyId = companyId, Id = id }, ct))
+        (await session.Connection.QueryAsync<SalesRevisionRow>(session.Proc("sales.usp_Quote_Revisions", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)).ToList();
 
     public Task<string?> GetRevisionSnapshotAsync(int companyId, long id, short revision, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<string?>(Command("sales.usp_Quote_Revisions",
+        session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("sales.usp_Quote_Revisions",
             new { CompanyId = companyId, Id = id, Revision = revision }, ct));
 
     private async Task<QuoteState> State(string procedure, object parameters, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<StateRow>(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleAsync<StateRow>(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         return new QuoteState(r.Id, r.Number, (QuoteStatus)r.Status, r.Revision, r.RowVersion);
     }
 
@@ -150,9 +150,6 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record ItemRow(int ItemVariantId, int? RequestedUomId, int ItemId, string VariantCode, bool IsActive, bool IsStockable, int UomId,
         decimal? FactorToBase, int VatRateId, decimal VatPercent, string? CustomerItemCode);

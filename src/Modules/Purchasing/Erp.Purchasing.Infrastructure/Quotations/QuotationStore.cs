@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Quotations;
 using Erp.Purchasing.Contracts;
 
@@ -16,7 +16,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     // ---------- Cereri ----------
 
     public Task<long> SaveAsync(int companyId, RfqSave rfq, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(Command("purch.usp_Rfq_Save", new
+        session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_Rfq_Save", new
         {
             rfq.Id, CompanyId = companyId, rfq.TransactionTypeId, DocDate = rfq.DocDate.ToDateTime(TimeOnly.MinValue), rfq.BuyerUserId,
             ResponseDueAt = rfq.ResponseDueAt.ToDateTime(TimeOnly.MinValue), rfq.DeliveryWarehouseId, DeliveryDate = rfq.DeliveryDate?.ToDateTime(TimeOnly.MinValue),
@@ -31,7 +31,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
 
     public async Task<RfqDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_Rfq_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_Rfq_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<RfqHeaderRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -48,39 +48,39 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     }
 
     public async Task<IReadOnlyList<RfqRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<RfqListRow>(Command("purch.usp_Rfq_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<RfqListRow>(session.Proc("purch.usp_Rfq_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
             .Select(r => new RfqRow(r.Id, r.Number, DateOnly.FromDateTime(r.DocDate), r.BuyerName, DateOnly.FromDateTime(r.ResponseDueAt), r.Status, r.LineCount,
                 r.SupplierCount, r.QuotationCount, r.EstimatedValueRon))];
 
     public async Task<IReadOnlyList<RfqNeedLine>> GetNeedLinesAsync(int companyId, long needId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<NeedLineRow>(Command("purch.usp_Rfq_NeedLines", new { CompanyId = companyId, NeedId = needId }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<NeedLineRow>(session.Proc("purch.usp_Rfq_NeedLines", new { CompanyId = companyId, NeedId = needId }, ct)).ConfigureAwait(false))
             .Select(r => new RfqNeedLine(r.NeedLineId, r.ItemVariantId, r.Description, r.WarehouseId, r.UomId, r.UomFactor, r.QtyBase, DateOnly.FromDateTime(r.NeededBy),
                 r.BuyerUserId, r.UnitPrice, r.CurrencyCode?.Trim(), r.DiscountPct))];
 
     public async Task<IReadOnlyList<RfqSentSupplier>> SendAsync(int companyId, long id, string? number, DateOnly today, int userId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SentRow>(Command("purch.usp_Rfq_Send", new
+        [.. (await session.Connection.QueryAsync<SentRow>(session.Proc("purch.usp_Rfq_Send", new
             {
                 CompanyId = companyId, Id = id, Number = number, Today = today.ToDateTime(TimeOnly.MinValue), UserId = userId,
             }, ct)).ConfigureAwait(false))
             .Select(r => new RfqSentSupplier(r.RfqSupplierId, r.PartnerId, r.PartnerName, r.ContactEmail, r.Language.Trim()))];
 
     public Task InviteSupplierAsync(int companyId, long id, RfqSupplierInput supplier, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_Rfq_InviteSupplier", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_Rfq_InviteSupplier", new
         {
             CompanyId = companyId, Id = id, supplier.PartnerId, supplier.ContactEmail, Language = supplier.Language ?? "ro",
         }, ct));
 
     public Task SetSupplierStatusAsync(int companyId, long id, int partnerId, byte status, string? reason, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_Rfq_SetSupplierStatus", new { CompanyId = companyId, Id = id, PartnerId = partnerId, Status = status, Reason = reason }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_Rfq_SetSupplierStatus", new { CompanyId = companyId, Id = id, PartnerId = partnerId, Status = status, Reason = reason }, ct));
 
     public Task CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_Rfq_Cancel", new { CompanyId = companyId, Id = id, Reason = reason, UserId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_Rfq_Cancel", new { CompanyId = companyId, Id = id, Reason = reason, UserId = userId }, ct));
 
     public async Task<IReadOnlyList<ExpiredRfq>> ExpireResponsesAsync(int companyId, DateOnly today, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ExpiredRfq>(Command("purch.usp_Rfq_ExpireResponses", new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<ExpiredRfq>(session.Proc("purch.usp_Rfq_ExpireResponses", new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<RfqResponseLine>> GetResponseLinesAsync(int companyId, long id, int partnerId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ResponseRow>(Command("purch.usp_Rfq_ResponseLines", new { CompanyId = companyId, Id = id, PartnerId = partnerId }, ct))
+        [.. (await session.Connection.QueryAsync<ResponseRow>(session.Proc("purch.usp_Rfq_ResponseLines", new { CompanyId = companyId, Id = id, PartnerId = partnerId }, ct))
                 .ConfigureAwait(false))
             .Select(r => new RfqResponseLine(r.RfqLineId, r.LineNumber, r.VariantCode, r.SupplierCode, r.Name, r.UomCode, r.Qty, ToDate(r.NeededBy), r.Specification))];
 
@@ -88,7 +88,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
 
     public async Task<QuotationSaved> SaveAsync(int companyId, QuotationSave quotation, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("purch.usp_SupplierQuotation_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("purch.usp_SupplierQuotation_Save", new
         {
             quotation.Id, CompanyId = companyId, quotation.TransactionTypeId, quotation.PartnerId, quotation.RfqId, quotation.Number, quotation.SupplierReference,
             QuoteDate = quotation.QuoteDate.ToDateTime(TimeOnly.MinValue), ValidUntil = quotation.ValidUntil.ToDateTime(TimeOnly.MinValue), quotation.CurrencyCode,
@@ -100,7 +100,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
 
     async Task<QuotationDetail?> IQuotationStore.GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierQuotation_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierQuotation_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<QuoteHeaderRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -116,13 +116,13 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     }
 
     async Task<IReadOnlyList<QuotationRow>> IQuotationStore.ListAsync(int companyId, long? rfqId, int? partnerId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<QuoteListRow>(Command("purch.usp_SupplierQuotation_List", new { CompanyId = companyId, RfqId = rfqId, PartnerId = partnerId },
+        [.. (await session.Connection.QueryAsync<QuoteListRow>(session.Proc("purch.usp_SupplierQuotation_List", new { CompanyId = companyId, RfqId = rfqId, PartnerId = partnerId },
                 ct)).ConfigureAwait(false))
             .Select(r => new QuotationRow(r.Id, r.Number, r.SupplierReference, r.PartnerId, r.PartnerName, r.RfqId, r.RfqNumber, r.Version, DateOnly.FromDateTime(r.QuoteDate),
                 DateOnly.FromDateTime(r.ValidUntil), r.CurrencyCode.Trim(), r.Status, r.NetAmount))];
 
     public Task ExtendAsync(int companyId, long id, DateOnly validUntil, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierQuotation_Extend", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierQuotation_Extend", new
         {
             CompanyId = companyId, Id = id, ValidUntil = validUntil.ToDateTime(TimeOnly.MinValue), UserId = userId,
         }, ct));
@@ -131,7 +131,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
 
     public async Task<ComparisonData?> GetComparisonDataAsync(int companyId, long rfqId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_QuotationComparison_Get", new { CompanyId = companyId, RfqId = rfqId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_QuotationComparison_Get", new { CompanyId = companyId, RfqId = rfqId }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<ComparisonHeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -150,22 +150,19 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     }
 
     public Task<bool> HasOrdersAsync(int companyId, long rfqId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<bool>(Command("purch.usp_Rfq_HasOrders", new { CompanyId = companyId, RfqId = rfqId }, ct));
+        session.Connection.ExecuteScalarAsync<bool>(session.Proc("purch.usp_Rfq_HasOrders", new { CompanyId = companyId, RfqId = rfqId }, ct));
 
     public Task SaveAwardAsync(int companyId, long rfqId, IReadOnlyList<AwardSave> awards, decimal awardedValueRon, decimal? incumbentValueRon, int userId,
         CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_RfqAward_Save", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_RfqAward_Save", new
         {
             CompanyId = companyId, RfqId = rfqId, Awards = JsonSerializer.Serialize(awards), AwardedValueRon = awardedValueRon, IncumbentValueRon = incumbentValueRon,
             UserId = userId,
         }, ct));
 
-    public Task RefreshStatusAsync(long rfqId, CancellationToken ct) => session.Connection.ExecuteAsync(Command("purch.usp_Rfq_RefreshStatus", new { RfqId = rfqId }, ct));
+    public Task RefreshStatusAsync(long rfqId, CancellationToken ct) => session.Connection.ExecuteAsync(session.Proc("purch.usp_Rfq_RefreshStatus", new { RfqId = rfqId }, ct));
 
     private static DateOnly? ToDate(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, null, CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record RfqHeaderRow(long Id, string? Number, DateTime DocDate, int TransactionTypeId, string TransactionCode, int BuyerUserId, string? BuyerName,
         DateTime ResponseDueAt, int? DeliveryWarehouseId, DateTime? DeliveryDate, string? CurrencyCode, string? Incoterm, string? MessageToSuppliers, string Language,
@@ -239,8 +236,7 @@ public sealed class QuotationLinkSource(IDbSession session) : ILinkableDocumentS
 internal static class RfqSources
 {
     public static async Task<IReadOnlyList<SourceLineRow>> LinesAsync(IDbSession session, int companyId, byte kind, IReadOnlyCollection<long> ids, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string? Label, string Unit)>(new CommandDefinition(
-                "purch.usp_Rfq_Source", new { CompanyId = companyId, Kind = kind, Ids = JsonSerializer.Serialize(ids) }, session.Transaction,
-                commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string? Label, string Unit)>(session.Proc(
+                "purch.usp_Rfq_Source", new { CompanyId = companyId, Kind = kind, Ids = JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false))
             .Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label ?? string.Empty, r.Unit))];
 }

@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Contracts;
 
@@ -16,21 +16,21 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     private static string? Day(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public Task<long> CreateAsync(int companyId, int? campaignId, int partnerId, DateOnly from, DateOnly to, EvaluationIndicators indicators, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(Command("purch.usp_SupplierEvaluation_Create", new
+        session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_SupplierEvaluation_Create", new
         {
             CompanyId = companyId, CampaignId = campaignId, PartnerId = partnerId, PeriodFrom = At(from), PeriodTo = At(to),
             Indicators = JsonSerializer.Serialize(new[] { indicators }), UserId = userId,
         }, ct));
 
     public Task SetIndicatorsAsync(int companyId, long id, EvaluationIndicators indicators, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierEvaluation_SetIndicators", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierEvaluation_SetIndicators", new
         {
             CompanyId = companyId, Id = id, Indicators = JsonSerializer.Serialize(new[] { indicators }),
         }, ct));
 
     public async Task<SupplierEvaluationDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierEvaluation_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierEvaluation_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -49,13 +49,13 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     }
 
     public async Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
             .Select(r => new SupplierEvaluationRow(r.Id, r.Number, r.PartnerId, r.PartnerName, DateOnly.FromDateTime(r.PeriodFrom), DateOnly.FromDateTime(r.PeriodTo),
                 r.CalculatedScore, r.FinalScore, r.FinalClass, r.Decision, r.NextEvaluationDate is { } n ? DateOnly.FromDateTime(n) : null, r.Status, r.OpenActions))];
 
     public Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
         SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierEvaluation_Save", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierEvaluation_Save", new
         {
             CompanyId = companyId, Id = id,
             Criteria = JsonSerializer.Serialize(criteria.Select(c => new { c.CriterionId, c.Rating, c.Notes, ExpiresOn = Day(c.ExpiresOn) })),
@@ -65,7 +65,7 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         }, ct));
 
     public Task SetStatusAsync(int companyId, long id, byte from, byte to, string? number, string? comment, DateOnly? next, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierEvaluation_SetStatus", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierEvaluation_SetStatus", new
         {
             CompanyId = companyId, Id = id, FromStatus = from, ToStatus = to, Number = number, Comment = comment, NextEvaluation = next is { } n ? At(n) : (DateTime?)null,
             UserId = userId,
@@ -73,7 +73,7 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
 
     public async Task<(int CampaignId, IReadOnlyList<int> Partners)> CreateCampaignAsync(int companyId, string name, DateOnly from, DateOnly to, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_SupplierEvaluationCampaign_Create", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierEvaluationCampaign_Create", new
         {
             CompanyId = companyId, Name = name, PeriodFrom = At(from), PeriodTo = At(to), UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -82,12 +82,8 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     }
 
     public async Task<(byte AutoWeightPct, byte FrequencyMonths)> GetEvaluationSettingsAsync(int companyId, CancellationToken ct) =>
-        await session.Connection.QuerySingleOrDefaultAsync<(byte, byte)?>(new CommandDefinition(
-            "SELECT AutoWeightPct, EvaluationFrequencyMonths FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId", new { CompanyId = companyId }, session.Transaction,
-            cancellationToken: ct)).ConfigureAwait(false) ?? ((byte)80, (byte)12);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, null, CommandType.StoredProcedure, cancellationToken: ct);
+        await session.Connection.QuerySingleOrDefaultAsync<(byte, byte)?>(session.Sql(
+            "SELECT AutoWeightPct, EvaluationFrequencyMonths FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId", new { CompanyId = companyId }, ct)).ConfigureAwait(false) ?? ((byte)80, (byte)12);
 
     private sealed record HeaderRow(long Id, string? Number, int? CampaignId, int PartnerId, string PartnerName, int? BuyerUserId, DateTime PeriodFrom, DateTime PeriodTo,
         int Deliveries, decimal? OtdPct, decimal? InFullPct, decimal? OtifPct, decimal? QualityIssuePct, decimal? PriceDeviationPct, decimal? InvoiceMatchPct,

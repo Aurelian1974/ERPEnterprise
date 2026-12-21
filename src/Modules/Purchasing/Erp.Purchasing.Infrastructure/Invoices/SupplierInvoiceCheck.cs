@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Contracts;
 using Erp.Purchasing.Contracts;
 
@@ -13,6 +13,5 @@ namespace Erp.Purchasing.Infrastructure.Invoices;
 public sealed class SupplierInvoiceCheck(IDbSession session) : ISupplierInvoiceCheck, ISupplierInvoiceDirectory
 {
     public Task<bool> ExistsAsync(int companyId, long supplierInvoiceId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<bool>(new CommandDefinition("purch.usp_SupplierInvoice_Exists", new { CompanyId = companyId, Id = supplierInvoiceId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.ExecuteScalarAsync<bool>(session.Proc("purch.usp_SupplierInvoice_Exists", new { CompanyId = companyId, Id = supplierInvoiceId }, ct));
 }

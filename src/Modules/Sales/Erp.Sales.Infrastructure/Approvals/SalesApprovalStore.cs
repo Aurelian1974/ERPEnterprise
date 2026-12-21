@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Approvals;
 using Erp.Sales.Contracts;
@@ -13,7 +13,7 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
 {
     public async Task<ApprovalPlan> PlanAsync(int companyId, int userId, SalesDocumentType documentType, decimal netAmountRon, short extraDays, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<PlanRow>(Command("sales.usp_SalesApproval_Plan", new
+        var r = await session.Connection.QuerySingleOrDefaultAsync<PlanRow>(session.Proc("sales.usp_SalesApproval_Plan", new
         {
             CompanyId = companyId, UserId = userId, DocumentType = (byte)documentType, NetAmountRon = netAmountRon, ExtraDays = extraDays,
         }, ct)).ConfigureAwait(false) ?? throw SalesNotInitialized.Error();
@@ -21,14 +21,14 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
     }
 
     public Task RequestAsync(int companyId, SalesDocumentType documentType, long id, ApprovalNeed need, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_SalesApproval_Request", new
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesApproval_Request", new
         {
             CompanyId = companyId, DocumentType = (byte)documentType, Id = id, need.Level, need.ExtraDays, UserId = userId,
         }, ct));
 
     public async Task<ApprovalDecisionState> DecideAsync(int companyId, DecideSalesApproval decision, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<StateRow>(Command("sales.usp_SalesApproval_Decide", new
+        var r = await session.Connection.QuerySingleAsync<StateRow>(session.Proc("sales.usp_SalesApproval_Decide", new
         {
             CompanyId = companyId, DocumentType = (byte)decision.DocumentType, decision.Id, decision.Approve, decision.Comment, decision.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -36,31 +36,28 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
     }
 
     public async Task<IReadOnlyList<ApprovalEntryDto>> HistoryAsync(int companyId, SalesDocumentType documentType, long id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<HistoryRow>(Command("sales.usp_SalesApproval_History",
+        (await session.Connection.QueryAsync<HistoryRow>(session.Proc("sales.usp_SalesApproval_History",
             new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, ct)).ConfigureAwait(false))
         .Select(r => new ApprovalEntryDto(r.Id, r.Revision, r.RequiredLevel, (ApprovalAction)r.Action, r.NetAmountRon, r.ExtraDays, r.Comment, r.ActorId, r.ActorName,
             r.At)).ToList();
 
     public async Task<ApprovalAuthorLimit> AuthorLimitAsync(int companyId, int userId, SalesDocumentType documentType, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<ApprovalAuthorLimit>(Command("sales.usp_SalesApproval_AuthorLimit",
+        await session.Connection.QuerySingleAsync<ApprovalAuthorLimit>(session.Proc("sales.usp_SalesApproval_AuthorLimit",
             new { CompanyId = companyId, UserId = userId, DocumentType = (byte)documentType }, ct)).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<SalesApprovalRuleDto>> ListRulesAsync(int companyId, byte? kind, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SalesApprovalRuleDto>(Command("sales.usp_SalesApprovalRule_List", new { CompanyId = companyId, Kind = kind }, ct))
+        (await session.Connection.QueryAsync<SalesApprovalRuleDto>(session.Proc("sales.usp_SalesApprovalRule_List", new { CompanyId = companyId, Kind = kind }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<SalesSaved> SaveRuleAsync(int companyId, SaveSalesApprovalRule rule, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_SalesApprovalRule_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_SalesApprovalRule_Save", new
         {
             CompanyId = companyId, rule.Id, rule.Kind, rule.AppliesTo, rule.Level, rule.RoleId, rule.MaxNetAmountRon, rule.MaxExtraPaymentDays,
             rule.MaxManualDiscountPct, rule.MaxTotalDiscountPct, rule.MinMarginPct, rule.AllowBelowCost, rule.IsActive, rule.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new SalesSaved(r.Id, r.RowVersion);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record PlanRow(byte? RequiredLevel, bool OrderValueApproval, decimal ReapprovalTolerancePct, byte? ApproverLevel, byte? PriceApproverLevel);
 

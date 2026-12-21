@@ -1,9 +1,9 @@
-using System.Data;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Invoices;
 
 namespace Erp.Purchasing.Infrastructure.Invoices;
@@ -19,16 +19,12 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
 
     public Task SaveAsync(int companyId, long invoiceId, InvoiceTradeSave save, int userId, CancellationToken ct)
     {
-        var table = new DataTable();
-        table.Columns.Add("LineId", typeof(long));
-        table.Columns.Add("OriginCountryCode", typeof(string));
-        table.Columns.Add("CnCode", typeof(string));
-        table.Columns.Add("NetMassKg", typeof(decimal));
-        table.Columns.Add("SupplementaryQty", typeof(decimal));
+        var table = Tvp.Create(("LineId", typeof(long)), ("OriginCountryCode", typeof(string)), ("CnCode", typeof(string)),
+            ("NetMassKg", typeof(decimal)), ("SupplementaryQty", typeof(decimal)));
         foreach (var l in save.Lines)
         {
-            table.Rows.Add(l.LineId, (object?)l.OriginCountryCode ?? DBNull.Value, (object?)l.CnCode ?? DBNull.Value, (object?)l.NetMassKg ?? DBNull.Value,
-                (object?)l.SupplementaryQty ?? DBNull.Value);
+            table.AddRow(l.LineId, l.OriginCountryCode, l.CnCode, l.NetMassKg,
+                l.SupplementaryQty);
         }
 
         var parameters = new DynamicParameters(new
@@ -37,31 +33,30 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
             save.ContainerOrVehicleNo, save.DispatchCountryCode, SupplyDate = save.SupplyDate?.ToDateTime(TimeOnly.MinValue), UserId = userId,
         });
         parameters.Add("Lines", table.AsTableValuedParameter("purch.InvoiceLineTradeList"));
-        return session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceTrade_Save", parameters, ct));
+        return session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_Save", parameters, ct));
     }
 
     public Task SetComputedAsync(long invoiceId, DateOnly? exigibility, long? viesCheckId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceTrade_SetComputed",
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_SetComputed",
             new { InvoiceId = invoiceId, VatExigibilityDate = exigibility?.ToDateTime(TimeOnly.MinValue), ViesCheckId = viesCheckId }, ct));
 
     public async Task SetReverseChargeReasonAsync(long invoiceId, string reason, int userId, CancellationToken ct)
     {
-        var current = await session.Connection.QuerySingleOrDefaultAsync<(DateTime? Exigibility, long? ViesCheckId)>(new CommandDefinition(
-            "SELECT VatExigibilityDate, ViesCheckId FROM purch.SupplierInvoiceTrade WHERE InvoiceId = @invoiceId", new { invoiceId }, session.Transaction,
-            cancellationToken: ct)).ConfigureAwait(false);
-        await session.Connection.ExecuteAsync(Command("purch.usp_SupplierInvoiceTrade_SetComputed", new
+        var current = await session.Connection.QuerySingleOrDefaultAsync<(DateTime? Exigibility, long? ViesCheckId)>(session.Sql(
+            "SELECT VatExigibilityDate, ViesCheckId FROM purch.SupplierInvoiceTrade WHERE InvoiceId = @invoiceId", new { invoiceId }, ct)).ConfigureAwait(false);
+        await session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_SetComputed", new
         {
             InvoiceId = invoiceId, VatExigibilityDate = current.Exigibility, current.ViesCheckId, ReverseChargeReason = reason, ApprovedBy = userId,
         }, ct)).ConfigureAwait(false);
     }
 
     public Task<ViesPartner?> GetViesPartnerAsync(int partnerId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<ViesPartner>(new CommandDefinition(
+        session.Connection.QuerySingleOrDefaultAsync<ViesPartner>(session.Sql(
             "SELECT p.Id AS PartnerId, p.CountryCode, c.IsEu, p.FiscalCode FROM core.Partner AS p JOIN core.Country AS c ON c.Code = p.CountryCode WHERE p.Id = @partnerId",
-            new { partnerId }, session.Transaction, cancellationToken: ct));
+            new { partnerId }, ct));
 
     public Task<long> AddViesCheckAsync(int companyId, int partnerId, string countryCode, string vatNumber, ViesResult result, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(Command("purch.usp_ViesCheck_Save", new
+        session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_ViesCheck_Save", new
         {
             CompanyId = companyId, PartnerId = partnerId, CountryCode = countryCode, VatNumber = vatNumber, RequestDate = result.RequestDate.ToDateTime(TimeOnly.MinValue),
             result.IsValid, result.TraderName, result.TraderAddress, result.ConsultationNumber, ErrorMessage = result.Error, UserId = userId,
@@ -69,22 +64,21 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
 
     public async Task<ViesCheckDto?> GetViesCheckAsync(long id, CancellationToken ct)
     {
-        var companyId = await session.Connection.ExecuteScalarAsync<int>(new CommandDefinition("SELECT CompanyId FROM purch.ViesCheck WHERE Id = @id", new { id },
-            session.Transaction, cancellationToken: ct)).ConfigureAwait(false);
+        var companyId = await session.Connection.ExecuteScalarAsync<int>(session.Sql("SELECT CompanyId FROM purch.ViesCheck WHERE Id = @id", new { id }, ct)).ConfigureAwait(false);
         return (await List(companyId, null, id, ct).ConfigureAwait(false)).FirstOrDefault();
     }
 
     public Task<IReadOnlyList<ViesCheckDto>> ListViesChecksAsync(int companyId, int? partnerId, CancellationToken ct) => List(companyId, partnerId, null, ct);
 
     private async Task<IReadOnlyList<ViesCheckDto>> List(int companyId, int? partnerId, long? id, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ViesRow>(Command("purch.usp_ViesCheck_List", new { CompanyId = companyId, PartnerId = partnerId, Id = id }, ct))
+        [.. (await session.Connection.QueryAsync<ViesRow>(session.Proc("purch.usp_ViesCheck_List", new { CompanyId = companyId, PartnerId = partnerId, Id = id }, ct))
                 .ConfigureAwait(false))
             .Select(r => new ViesCheckDto(r.Id, r.PartnerId, r.CountryCode, r.VatNumber, DateOnly.FromDateTime(r.RequestDate), r.IsValid, r.TraderName, r.TraderAddress,
                 r.ConsultationNumber, r.ErrorMessage, r.CheckedAt))];
 
     private async Task<InvoiceTradeDto?> Read(string procedure, object parameters, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command(procedure, parameters, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<InvoiceLineTradeDto>().ConfigureAwait(false)).ToList();
         if (h is null)
@@ -100,9 +94,6 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
             h.TransportModeCode, h.TransactionNatureCode, h.ContainerOrVehicleNo, h.DispatchCountryCode, h.SupplyDate is { } s ? DateOnly.FromDateTime(s) : null,
             h.VatExigibilityDate is { } e ? DateOnly.FromDateTime(e) : null, h.ReverseChargeReason, vies, lines);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record HeaderRow(long InvoiceId, string PartnerCountryCode, bool PartnerIsEu, DateTime DocumentDate, string? Incoterm, string? IncotermPlace,
         string? TransportModeCode, string? TransactionNatureCode, string? ContainerOrVehicleNo, string? DispatchCountryCode, DateTime? SupplyDate,

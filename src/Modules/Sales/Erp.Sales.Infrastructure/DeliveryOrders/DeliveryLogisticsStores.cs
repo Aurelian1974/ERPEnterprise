@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Consignment;
 using Erp.Sales.Application.DeliveryPlans;
@@ -15,7 +15,7 @@ namespace Erp.Sales.Infrastructure.DeliveryOrders;
 public sealed class ETransportStore(IDbSession session) : IETransportStore
 {
     public async Task<IReadOnlyList<ETransportRuleDto>> ListRulesAsync(int companyId, DateOnly? onDate, bool activeOnly, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<RuleRow>(Command("sales.usp_ETransportRule_List",
+        [.. (await session.Connection.QueryAsync<RuleRow>(session.Proc("sales.usp_ETransportRule_List",
             new { CompanyId = companyId, OnDate = onDate?.ToDateTime(TimeOnly.MinValue), ActiveOnly = activeOnly }, ct)).ConfigureAwait(false))
             .Select(r => new ETransportRuleDto(r.Id, r.CompanyId, r.Code, r.Name, r.Scope, r.CnCodePrefixes, r.MinGrossWeightKg, r.MinValueRon, r.ThresholdBasis,
                 DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo), r.IsActive, r.IsSystem, r.RowVersion))];
@@ -23,7 +23,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
     public Task<SalesSaved> SaveRuleAsync(int companyId, SaveETransportRule rule, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(rule);
-        return session.Connection.QuerySingleAsync<SalesSaved>(Command("sales.usp_ETransportRule_Save", new
+        return session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_ETransportRule_Save", new
         {
             CompanyId = companyId, rule.Id, Code = rule.Code.Trim(), Name = rule.Name.Trim(), rule.Scope,
             CnCodePrefixes = string.IsNullOrWhiteSpace(rule.CnCodePrefixes) ? null : rule.CnCodePrefixes.Trim(), rule.MinGrossWeightKg, rule.MinValueRon,
@@ -35,7 +35,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
     public async Task<byte> UpsertAsync(int companyId, ETransportUpsert upsert, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(upsert);
-        var row = await session.Connection.QuerySingleAsync<UpsertRow>(Command("sales.usp_ETransport_Upsert", new
+        var row = await session.Connection.QuerySingleAsync<UpsertRow>(session.Proc("sales.usp_ETransport_Upsert", new
         {
             CompanyId = companyId, upsert.DeliveryNoteId, upsert.Status, upsert.RuleId, upsert.OperationTypeCode, upsert.PurposeCode, upsert.RequestId,
             upsert.VehicleNo, upsert.TrailerNo, TransportDate = upsert.TransportDate?.ToDateTime(TimeOnly.MinValue), upsert.GrossWeightKg, upsert.ValueRon,
@@ -47,7 +47,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
     public async Task<ETransportResponseRow?> SaveResponseAsync(ETransportRaspuns response, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(response);
-        var row = await session.Connection.QuerySingleOrDefaultAsync<ResponseRow>(Command("sales.usp_ETransport_SaveResponse", new
+        var row = await session.Connection.QuerySingleOrDefaultAsync<ResponseRow>(session.Proc("sales.usp_ETransport_SaveResponse", new
         {
             response.RequestId, response.Uit, UitValidUntil = response.UitValidUntil?.ToDateTime(TimeOnly.MinValue), response.Errors,
         }, ct)).ConfigureAwait(false);
@@ -55,7 +55,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
     }
 
     public async Task<IReadOnlyList<ETransportDeclarationRow>> ListAsync(int companyId, long deliveryNoteId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<DeclarationRow>(Command("sales.usp_ETransport_List",
+        [.. (await session.Connection.QueryAsync<DeclarationRow>(session.Proc("sales.usp_ETransport_List",
             new { CompanyId = companyId, DeliveryNoteId = deliveryNoteId }, ct)).ConfigureAwait(false))
             .Select(r => new ETransportDeclarationRow(r.Id, r.Seq, r.RuleId, r.RuleCode, r.OperationTypeCode.Trim(), r.OperationTypeName, r.PurposeCode.Trim(),
                 r.PurposeName, r.Status, r.RequestId, r.Uit, Dates.Of(r.UitValidUntil), r.Errors, r.VehicleNo, r.TrailerNo, DateOnly.FromDateTime(r.TransportDate),
@@ -64,7 +64,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
     public async Task<ETransportNoteData?> GetDataAsync(int companyId, long deliveryNoteId, int? loadingLocationId, int? consignmentLocationId,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_ETransport_Data", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_ETransport_Data", new
         {
             CompanyId = companyId, DeliveryNoteId = deliveryNoteId, LoadingLocationId = loadingLocationId, ConsignmentLocationId = consignmentLocationId,
         }, ct)).ConfigureAwait(false);
@@ -83,12 +83,9 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
     }
 
     public async Task<IReadOnlyList<ETransportGoods>> GetPlanGoodsAsync(int companyId, long deliveryPlanId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<GoodsRow>(Command("sales.usp_ETransport_PlanGoods",
+        [.. (await session.Connection.QueryAsync<GoodsRow>(session.Proc("sales.usp_ETransport_PlanGoods",
             new { CompanyId = companyId, DeliveryPlanId = deliveryPlanId }, ct)).ConfigureAwait(false))
             .Select(r => new ETransportGoods(r.DeliveryNoteId, r.CnCode?.Trim(), r.GrossWeightKg, r.ValueRon))];
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record RuleRow(int Id, int? CompanyId, string Code, string Name, byte Scope, string? CnCodePrefixes, decimal MinGrossWeightKg,
         decimal MinValueRon, byte ThresholdBasis, DateTime ValidFrom, DateTime? ValidTo, bool IsActive, bool IsSystem, byte[] RowVersion);
@@ -124,13 +121,13 @@ public sealed class SaveETransportResponse(IDbSession session, IETransportStore 
 public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
 {
     public async Task<IReadOnlyList<VehicleDto>> ListVehiclesAsync(int companyId, string? search, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<VehicleDto>(Command("sales.usp_Vehicle_List", new { CompanyId = companyId, Search = search }, ct))
+        [.. await session.Connection.QueryAsync<VehicleDto>(session.Proc("sales.usp_Vehicle_List", new { CompanyId = companyId, Search = search }, ct))
             .ConfigureAwait(false)];
 
     public Task<SalesSaved> SaveVehicleAsync(int companyId, SaveVehicle vehicle, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(vehicle);
-        return session.Connection.QuerySingleAsync<SalesSaved>(Command("sales.usp_Vehicle_Save", new
+        return session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_Vehicle_Save", new
         {
             CompanyId = companyId, vehicle.Id, vehicle.PlateNo, vehicle.Name, vehicle.CapacityKg, vehicle.CapacityM3, vehicle.DefaultTrailerNo,
             vehicle.StrictCapacity, vehicle.IsActive, vehicle.RowVersion, UserId = userId,
@@ -140,7 +137,7 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
     public async Task<IReadOnlyList<DeliveryPlanRow>> ListAsync(int companyId, GetDeliveryPlans query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return [.. (await session.Connection.QueryAsync<PlanRow>(Command("sales.usp_DeliveryPlan_List", new
+        return [.. (await session.Connection.QueryAsync<PlanRow>(session.Proc("sales.usp_DeliveryPlan_List", new
         {
             CompanyId = companyId, FromDate = query.FromDate?.ToDateTime(TimeOnly.MinValue), ToDate = query.ToDate?.ToDateTime(TimeOnly.MinValue),
             query.WarehouseId, Status = (byte?)query.Status,
@@ -150,7 +147,7 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
 
     public async Task<DeliveryPlanDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryPlan_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryPlan_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -172,7 +169,7 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, DeliveryPlanSave save, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(save);
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_DeliveryPlan_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_DeliveryPlan_Save", new
         {
             CompanyId = companyId, save.Id, save.Number, PlanDate = save.PlanDate.ToDateTime(TimeOnly.MinValue), save.WarehouseId, save.VehicleId,
             save.DriverUserId, save.DriverName, save.CarrierPartnerId, save.TrailerNo, save.Note, NoteIds = JsonSerializer.Serialize(save.NoteIds),
@@ -183,13 +180,10 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
 
     public Task<byte[]> SetStatusAsync(int companyId, long id, IReadOnlyCollection<DeliveryPlanStatus> from, DeliveryPlanStatus to, byte[] rowVersion, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_DeliveryPlan_SetStatus", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_DeliveryPlan_SetStatus", new
         {
             CompanyId = companyId, Id = id, From = JsonSerializer.Serialize(from.Select(s => (byte)s)), To = (byte)to, RowVersion = rowVersion, UserId = userId,
         }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -210,14 +204,14 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
 public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
 {
     public async Task<IReadOnlyList<ConsignmentReportRow>> ListAsync(int companyId, int? partnerId, ConsignmentReportStatus? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_ConsignmentReport_List",
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_ConsignmentReport_List",
             new { CompanyId = companyId, PartnerId = partnerId, Status = (byte?)status }, ct)).ConfigureAwait(false))
             .Select(r => new ConsignmentReportRow(r.Id, r.Number, DateOnly.FromDateTime(r.DocDate), r.PartnerId, r.PartnerName, r.ConsignmentWarehouseId,
                 DateOnly.FromDateTime(r.PeriodFrom), DateOnly.FromDateTime(r.PeriodTo), (ConsignmentReportStatus)r.Status, r.Source, r.LineCount, r.TotalQtyBase))];
 
     public async Task<ConsignmentReportDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_ConsignmentReport_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_ConsignmentReport_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -234,7 +228,7 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, SaveConsignmentReport report, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(report);
-        var row = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_ConsignmentReport_Save", new
+        var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_ConsignmentReport_Save", new
         {
             CompanyId = companyId, report.Id, DocDate = report.DocDate.ToDateTime(TimeOnly.MinValue), report.PartnerId, report.ConsignmentWarehouseId,
             PeriodFrom = report.PeriodFrom.ToDateTime(TimeOnly.MinValue), PeriodTo = report.PeriodTo.ToDateTime(TimeOnly.MinValue), report.Source, report.Note,
@@ -244,26 +238,23 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
     }
 
     public Task<byte[]> ValidateAsync(int companyId, long id, string number, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_ConsignmentReport_Validate",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_ConsignmentReport_Validate",
             new { CompanyId = companyId, Id = id, Number = number, RowVersion = rowVersion, UserId = userId }, ct));
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_ConsignmentReport_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_ConsignmentReport_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<ConsignmentVariantRow>> VariantsAsync(int companyId, int warehouseId, IReadOnlyCollection<int>? variantIds,
         CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ConsignmentVariantRow>(Command("sales.usp_Consignment_Variants", new
+        [.. await session.Connection.QueryAsync<ConsignmentVariantRow>(session.Proc("sales.usp_Consignment_Variants", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, Variants = variantIds is null ? null : JsonSerializer.Serialize(variantIds),
         }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyDictionary<int, decimal>> PendingAsync(int companyId, int warehouseId, long? excludeId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PendingRow>(Command("sales.usp_ConsignmentReport_Pending",
+        (await session.Connection.QueryAsync<PendingRow>(session.Proc("sales.usp_ConsignmentReport_Pending",
             new { CompanyId = companyId, WarehouseId = warehouseId, ExcludeId = excludeId }, ct)).ConfigureAwait(false))
             .ToDictionary(r => r.ItemVariantId, r => r.QtyBase);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

@@ -1,9 +1,9 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Imports;
 using Erp.Sales.Contracts;
@@ -16,7 +16,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
     public async Task<(int? PartnerId, int? DeliveryPointId)> FindCustomerAsync(int companyId, string? fiscalCode, string? buyerGln, string? deliveryGln,
         CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<PartyRow>(Command("sales.usp_OrderImport_Lookup", new
+        var r = await session.Connection.QuerySingleAsync<PartyRow>(session.Proc("sales.usp_OrderImport_Lookup", new
         {
             CompanyId = companyId, Mode = (byte)1, FiscalCode = fiscalCode, BuyerGln = buyerGln, DeliveryGln = deliveryGln,
         }, ct)).ConfigureAwait(false);
@@ -30,7 +30,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
             return new HashSet<int>();
         }
 
-        var ids = await session.Connection.QueryAsync<int>(Command("sales.usp_OrderImport_Lookup", new
+        var ids = await session.Connection.QueryAsync<int>(session.Proc("sales.usp_OrderImport_Lookup", new
         {
             CompanyId = companyId, Mode = (byte)2, PartnerId = partnerId, Date = date.ToDateTime(TimeOnly.MinValue), VariantIds = JsonSerializer.Serialize(variantIds),
         }, ct)).ConfigureAwait(false);
@@ -50,7 +50,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
                 MatchStatus = (byte)l.MatchStatus, MatchStep = (byte?)l.MatchStep,
             }),
         }));
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_OrderImport_Save", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_OrderImport_Save", new
         {
             CompanyId = companyId, Format = (byte)format, ProfileId = profileId, FileName = fileName, Messages = payload, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -62,7 +62,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
 
     public Task AttachAsync(int companyId, long messageId, long? salesOrderId, ImportMessageStatus? status, IReadOnlyList<ImportLineAttach>? lines, int userId,
         CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_OrderImport_Attach", new
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_OrderImport_Attach", new
         {
             CompanyId = companyId, MessageId = messageId, SalesOrderId = salesOrderId, Status = (byte?)status,
             Lines = lines is null ? null : JsonSerializer.Serialize(lines.Select(l => new
@@ -74,7 +74,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
 
     public async Task<OrderImportDetail?> GetAsync(int companyId, long? id, long? messageId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_OrderImport_Get", new { CompanyId = companyId, Id = id, MessageId = messageId },
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_OrderImport_Get", new { CompanyId = companyId, Id = id, MessageId = messageId },
             ct)).ConfigureAwait(false);
         var head = (await grid.ReadAsync<ImportRow>().ConfigureAwait(false)).SingleOrDefault();
         var messages = (await grid.ReadAsync<MessageRow>().ConfigureAwait(false)).ToList();
@@ -96,20 +96,20 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
     }
 
     public async Task<IReadOnlyList<OrderImportRow>> ListAsync(int companyId, DateOnly? from, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_OrderImport_List",
+        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_OrderImport_List",
             new { CompanyId = companyId, From = from?.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
         .Select(r => new OrderImportRow(r.Id, (OrderImportFormat)r.Format, r.FileName, r.ImportedAt, r.ImportedByName, r.Messages, r.Orders, r.Confirmed,
             r.Duplicates, r.Errors, r.Unresolved)).ToList();
 
     public async Task<IReadOnlyList<OrderImportProfileDto>> ListProfilesAsync(int companyId, int? id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ProfileRow>(Command("sales.usp_OrderImportProfile_List", new { CompanyId = companyId, Id = id }, ct))
+        (await session.Connection.QueryAsync<ProfileRow>(session.Proc("sales.usp_OrderImportProfile_List", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)).Select(r => new OrderImportProfileDto(r.Id, r.Code, r.Name, r.PartnerId, r.PartnerName, r.Delimiter, r.HasHeader,
             r.DecimalSeparator, r.DateFormat, r.ColumnsJson, r.IsActive, r.RowVersion)).ToList();
 
     public async Task<SalesSaved> SaveProfileAsync(int companyId, SaveOrderImportProfile profile, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_OrderImportProfile_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_OrderImportProfile_Save", new
         {
             CompanyId = companyId, profile.Id, profile.Code, profile.Name, profile.PartnerId, profile.Delimiter, profile.HasHeader, profile.DecimalSeparator,
             profile.DateFormat, profile.ColumnsJson, profile.IsActive, profile.RowVersion, UserId = userId,
@@ -118,17 +118,14 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
     }
 
     public Task<long?> MessageOfLineAsync(int companyId, long importLineId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<long?>(new CommandDefinition("""
+        session.Connection.QuerySingleOrDefaultAsync<long?>(session.Sql("""
             SELECT l.MessageId FROM sales.SalesOrderImportLine AS l
             JOIN sales.SalesOrderImportMessage AS m ON m.Id = l.MessageId
             JOIN sales.SalesOrderImport AS i ON i.Id = m.ImportId
             WHERE l.Id = @Id AND i.CompanyId = @CompanyId
-            """, new { Id = importLineId, CompanyId = companyId }, session.Transaction, cancellationToken: ct));
+            """, new { Id = importLineId, CompanyId = companyId }, ct));
 
     private static DateOnly? Day(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record PartyRow(int? PartnerId, int? DeliveryPointId);
 

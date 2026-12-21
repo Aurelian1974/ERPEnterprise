@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Customers;
@@ -13,7 +13,7 @@ namespace Erp.Sales.Infrastructure.DeliveryNotes;
 public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, IDeliveryNoteQueries
 {
     public async Task<IReadOnlyList<DeliverySourceLine>> GetOrderLinesAsync(int companyId, IReadOnlyCollection<long> lineIds, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SourceRow>(Command("sales.usp_DeliveryNote_OrderLines",
+        [.. (await session.Connection.QueryAsync<SourceRow>(session.Proc("sales.usp_DeliveryNote_OrderLines",
             new { CompanyId = companyId, LineIds = JsonSerializer.Serialize(lineIds) }, ct)).ConfigureAwait(false))
             .Select(r => new DeliverySourceLine(r.SalesOrderId, r.SalesOrderNumber, (SalesOrderStatus)r.OrderStatus, r.PartnerId, r.DeliveryPointId,
                 r.PayerPartnerId, r.WarehouseId, r.CurrencyCode.Trim(), r.ExchangeRate, r.CustomerOrderRef, r.ShippingMethodId, r.CreditHold, r.AdvanceHold,
@@ -24,7 +24,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
     public async Task<DeliveryNoteWritten> SaveAsync(int companyId, DeliveryNoteSave save, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(save);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Save", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryNote_Save", new
         {
             CompanyId = companyId, Header = JsonSerializer.Serialize(save with { Lines = [], RowVersion = null }), Lines = JsonSerializer.Serialize(save.Lines),
             save.RowVersion, UserId = userId,
@@ -36,7 +36,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
 
     public async Task<SalesDeliveryNoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryNote_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -66,7 +66,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
     public async Task<IReadOnlyList<SalesDeliveryNoteRow>> ListAsync(int companyId, GetDeliveryNotes query, int userId, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_DeliveryNote_List", new
+        return [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_DeliveryNote_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesOrderId,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(), query.DeliveryOrderId, query.DeliveryPlanId,
@@ -76,23 +76,23 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
     }
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_DeliveryNote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_DeliveryNote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<DeliveryLotRow>> ValidateAsync(int companyId, long id, string number, IReadOnlyList<DeliveryLotWrite> lots,
         byte[] rowVersion, int userId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<DeliveryLotRow>(Command("sales.usp_DeliveryNote_Validate", new
+        [.. await session.Connection.QueryAsync<DeliveryLotRow>(session.Proc("sales.usp_DeliveryNote_Validate", new
         {
             CompanyId = companyId, Id = id, Number = number, Lots = JsonSerializer.Serialize(lots), RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false)];
 
     public Task<byte[]> SetMovementsAsync(int companyId, long id, IReadOnlyList<DeliveryMovement> movements, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_DeliveryNote_SetMovements",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_DeliveryNote_SetMovements",
             new { CompanyId = companyId, Id = id, Movements = JsonSerializer.Serialize(movements) }, ct));
 
     public async Task<DeliveryReversalWritten> ReverseAsync(int companyId, DeliveryReversalSave save, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(save);
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_Reverse", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryNote_Reverse", new
         {
             CompanyId = companyId, Header = JsonSerializer.Serialize(save with { Lines = [] }), Lines = JsonSerializer.Serialize(save.Lines), UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -103,25 +103,25 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
     }
 
     public async Task<SalesDeliveryNoteStatus> MarkReversedAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        (SalesDeliveryNoteStatus)await session.Connection.QuerySingleAsync<byte>(Command("sales.usp_DeliveryNote_MarkReversed",
+        (SalesDeliveryNoteStatus)await session.Connection.QuerySingleAsync<byte>(session.Proc("sales.usp_DeliveryNote_MarkReversed",
             new { CompanyId = companyId, Id = id, UserId = userId }, ct)).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<(long Id, SalesOrderStatus Status)>> SyncOrdersAsync(int companyId, IReadOnlyCollection<long> orderIds, int userId,
         CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<StatusRow>(Command("sales.usp_SalesOrder_SyncDelivered",
+        [.. (await session.Connection.QueryAsync<StatusRow>(session.Proc("sales.usp_SalesOrder_SyncDelivered",
             new { CompanyId = companyId, OrderIds = JsonSerializer.Serialize(orderIds), UserId = userId }, ct)).ConfigureAwait(false))
             .Select(r => (r.Id, (SalesOrderStatus)r.Status))];
 
     public async Task<byte[]> ValidateReversalAsync(int companyId, long id, string number, byte[] rowVersion, int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryNote_ValidateReversal",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryNote_ValidateReversal",
             new { CompanyId = companyId, Id = id, Number = number, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false);
         return (await grid.ReadSingleAsync<SavedRow>().ConfigureAwait(false)).RowVersion;
     }
 
     public async Task<IReadOnlyList<long>> DispatchAsync(int companyId, IReadOnlyCollection<long> ids, string? vehicleNo, string? trailerNo, string? driverName,
         DateTime dispatchAt, int userId, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<long>(Command("sales.usp_DeliveryNote_Dispatch", new
+        [.. await session.Connection.QueryAsync<long>(session.Proc("sales.usp_DeliveryNote_Dispatch", new
         {
             CompanyId = companyId, Ids = JsonSerializer.Serialize(ids), VehicleNo = vehicleNo, TrailerNo = trailerNo, DriverName = driverName,
             DispatchAt = dispatchAt, UserId = userId,
@@ -129,7 +129,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
 
     public Task<byte[]> ConfirmAsync(int companyId, long id, DateTime deliveredAt, string? receivedByName, int? podAttachmentId,
         IReadOnlyList<DeliveryReceiptLine> lines, byte[] rowVersion, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_DeliveryNote_Confirm", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_DeliveryNote_Confirm", new
         {
             CompanyId = companyId, Id = id, DeliveredAt = deliveredAt, ReceivedByName = receivedByName, PodAttachmentId = podAttachmentId,
             Lines = JsonSerializer.Serialize(lines), RowVersion = rowVersion, UserId = userId,
@@ -138,7 +138,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
     public Task<byte[]> SetTransportAsync(int companyId, SetDeliveryNoteTransport transport, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(transport);
-        return session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_DeliveryNote_SetTransport", new
+        return session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_DeliveryNote_SetTransport", new
         {
             CompanyId = companyId, transport.Id, transport.CarrierPartnerId, transport.VehicleNo, transport.TrailerNo, transport.DriverName,
             transport.DelegateName, transport.DelegateIdDocument, transport.RowVersion, UserId = userId,
@@ -147,7 +147,7 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
 
     public async Task<IReadOnlyList<UninvoicedDeliveryDto>> GetUninvoicedAsync(int companyId, int? partnerId, DateOnly upToDate, DateOnly today, int userId,
         CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<UninvoicedRow>(Command("sales.usp_DeliveryNote_Uninvoiced", new
+        [.. (await session.Connection.QueryAsync<UninvoicedRow>(session.Proc("sales.usp_DeliveryNote_Uninvoiced", new
         {
             CompanyId = companyId, PartnerId = partnerId, UpToDate = Day(upToDate), Today = Day(today), UserId = userId,
         }, ct)).ConfigureAwait(false)).Select(r => new UninvoicedDeliveryDto(r.DeliveryNoteId, r.Number, Of(r.DocDate), r.PartnerId, r.PartnerName, r.Status,
@@ -157,16 +157,13 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
         GetUninvoicedAsync(companyId, partnerId, upToDate, upToDate, 0, ct);
 
     public Task<int?> FindReasonAsync(byte kind, string code, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(new CommandDefinition(
+        session.Connection.QuerySingleOrDefaultAsync<int?>(session.Sql(
             "SELECT Id FROM sales.ReasonCode WHERE Kind = @Kind AND CodeKey = UPPER(@Code) AND IsActive = 1;",
-            new { Kind = kind, Code = code }, session.Transaction, cancellationToken: ct));
+            new { Kind = kind, Code = code }, ct));
 
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

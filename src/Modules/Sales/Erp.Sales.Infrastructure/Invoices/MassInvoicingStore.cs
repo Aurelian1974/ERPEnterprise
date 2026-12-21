@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Contracts;
 
@@ -14,7 +14,7 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        return [.. (await session.Connection.QueryAsync<CandidateRow>(Command("sales.usp_MassInvoicing_Candidates", new
+        return [.. (await session.Connection.QueryAsync<CandidateRow>(session.Proc("sales.usp_MassInvoicing_Candidates", new
         {
             CompanyId = companyId, UpTo = Day(filter.UpTo), filter.WarehouseId, filter.SalesAgentId, filter.SalesZoneId, filter.PartnerId, UserId = userId,
             Today = Day(today),
@@ -32,7 +32,7 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
         {
             Seq = i + 1, p.GroupKey, p.PartnerId, p.CurrencyCode, p.NoteIds, NoteCount = p.NoteIds.Count, p.Amount,
         });
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_MassInvoicing_Start", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_MassInvoicing_Start", new
         {
             CompanyId = companyId, UpTo = Day(filter.UpTo), Filters = JsonSerializer.Serialize(filter with { UpTo = filter.UpTo }), AutoValidate = autoValidate,
             IsAutomatic = isAutomatic, Items = JsonSerializer.Serialize(items), UserId = userId,
@@ -44,7 +44,7 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
 
     public async Task<MassInvoicingItemState?> GetItemAsync(int companyId, long itemId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<ItemRow>(Command("sales.usp_MassInvoicing_Item",
+        var r = await session.Connection.QuerySingleOrDefaultAsync<ItemRow>(session.Proc("sales.usp_MassInvoicing_Item",
             new { CompanyId = companyId, ItemId = itemId }, ct)).ConfigureAwait(false);
         return r is null
             ? null
@@ -54,24 +54,24 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
 
     public Task SetItemAsync(int companyId, long itemId, MassInvoicingItemStatus status, long? invoiceId, string? errorCode, string? errorMessage,
         CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_MassInvoicing_SetItem", new
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_MassInvoicing_SetItem", new
         {
             CompanyId = companyId, ItemId = itemId, Status = (byte)status, InvoiceId = invoiceId, ErrorCode = errorCode, ErrorMessage = errorMessage,
         }, ct));
 
     public Task FinishAsync(int companyId, long runId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_MassInvoicing_Finish", new { CompanyId = companyId, RunId = runId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_MassInvoicing_Finish", new { CompanyId = companyId, RunId = runId }, ct));
 
     public async Task<IReadOnlyList<MassInvoicingRunDto>> ListAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_MassInvoicing_Get", new { CompanyId = companyId, RunId = (long?)null }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_MassInvoicing_Get", new { CompanyId = companyId, RunId = (long?)null }, ct))
             .ConfigureAwait(false);
         return [.. (await grid.ReadAsync<RunRow>().ConfigureAwait(false)).Select(r => Run(r, []))];
     }
 
     public async Task<MassInvoicingRunDto?> GetAsync(int companyId, long runId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_MassInvoicing_Get", new { CompanyId = companyId, RunId = runId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_MassInvoicing_Get", new { CompanyId = companyId, RunId = runId }, ct))
             .ConfigureAwait(false);
         var run = (await grid.ReadAsync<RunRow>().ConfigureAwait(false)).SingleOrDefault();
         if (run is null)
@@ -90,9 +90,6 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
             r.StartedAt, r.StartedByName, r.FinishedAt, items);
 
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record CandidateRow(long DeliveryNoteId, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int? PayerPartnerId,
         string CurrencyCode, long? SalesOrderId, byte Grouping, string? SplitDays, string? FiscalCode, byte PartnerType, bool Delivered, bool PodRequired,

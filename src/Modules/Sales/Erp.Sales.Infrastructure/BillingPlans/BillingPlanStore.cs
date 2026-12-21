@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application.BillingPlans;
 using Erp.Sales.Contracts;
 
@@ -13,7 +13,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
     public async Task<IReadOnlyList<BillingPlanRow>> ListAsync(int companyId, BillingPlanStatus? status, int? partnerId, string? search, DateOnly onDate,
         CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_BillingPlan_List",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_BillingPlan_List",
             new { CompanyId = companyId, Status = (byte?)status, PartnerId = partnerId, Search = search, OnDate = Day(onDate) }, ct)).ConfigureAwait(false);
         var plans = (await grid.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<ListLineRow>().ConfigureAwait(false))
@@ -25,7 +25,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
 
     public async Task<BillingPlanDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_BillingPlan_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_BillingPlan_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -51,7 +51,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, SaveBillingPlan plan, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_BillingPlan_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_BillingPlan_Save", new
         {
             CompanyId = companyId, Header = JsonSerializer.Serialize(plan with { Lines = [], RowVersion = null }), Lines = JsonSerializer.Serialize(plan.Lines),
             plan.RowVersion, UserId = userId,
@@ -62,7 +62,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
     public Task<byte[]> SetScheduleAsync(int companyId, long id, BillingPlanSchedule schedule, byte[]? rowVersion, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(schedule);
-        return session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_BillingPlan_SetSchedule", new
+        return session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_BillingPlan_SetSchedule", new
         {
             CompanyId = companyId, Id = id, Status = (byte)schedule.Status, NextPeriodStart = Day(schedule.NextPeriodStart),
             NextBillingDate = Day(schedule.NextBillingDate), LastBilledPeriodEnd = Day(schedule.LastBilledPeriodEnd),
@@ -73,22 +73,22 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
 
     public Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, string? reference, decimal? baseRate, int userId,
         CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_BillingPlan_Index", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_BillingPlan_Index", new
         {
             CompanyId = companyId, Id = id, EffectiveFrom = Day(effectiveFrom), Pct = pct, Source = source, UserId = userId, Reference = reference,
             BaseRate = baseRate,
         }, ct));
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_BillingPlan_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_BillingPlan_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<long>> DueAsync(int companyId, DateOnly onDate, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<long>(Command("sales.usp_BillingPlan_Due", new { CompanyId = companyId, OnDate = Day(onDate) }, ct))
+        [.. await session.Connection.QueryAsync<long>(session.Proc("sales.usp_BillingPlan_Due", new { CompanyId = companyId, OnDate = Day(onDate) }, ct))
             .ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<BillingForecastPlan>> ForecastAsync(int companyId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_BillingPlan_Forecast", new { CompanyId = companyId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_BillingPlan_Forecast", new { CompanyId = companyId }, ct))
             .ConfigureAwait(false);
         var plans = (await grid.ReadAsync<ForecastRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<ForecastLineRow>().ConfigureAwait(false)).ToLookup(l => l.PlanId);
@@ -104,9 +104,6 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
 
     private static DateOnly? OfN(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -140,10 +137,9 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
 public sealed class ConsumerPriceIndexStore(IDbSession session) : IConsumerPriceIndexStore
 {
     public async Task<IReadOnlyList<ConsumerPriceIndexDto>> ListAsync(CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ConsumerPriceIndexDto>(new CommandDefinition("sales.usp_ConsumerPriceIndex_List", null, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)];
+        [.. await session.Connection.QueryAsync<ConsumerPriceIndexDto>(session.Proc("sales.usp_ConsumerPriceIndex_List", null, ct)).ConfigureAwait(false)];
 
     public Task<ConsumerPriceIndexDto> SaveAsync(short year, decimal pct, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<ConsumerPriceIndexDto>(new CommandDefinition("sales.usp_ConsumerPriceIndex_Save",
-            new { Year = year, Pct = pct, UserId = userId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        session.Connection.QuerySingleAsync<ConsumerPriceIndexDto>(session.Proc("sales.usp_ConsumerPriceIndex_Save",
+            new { Year = year, Pct = pct, UserId = userId }, ct));
 }

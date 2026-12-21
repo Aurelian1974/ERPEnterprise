@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Contracts;
 using Erp.Sales.Application.DeliveryOrders;
 using Erp.Sales.Contracts;
@@ -16,7 +16,7 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
     public async Task<IReadOnlyList<DeliveryOrderRow>> ListAsync(int companyId, GetDeliveryOrders query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return [.. (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_DeliveryOrder_List", new
+        return [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_DeliveryOrder_List", new
         {
             CompanyId = companyId, Status = (byte?)query.Status, query.WarehouseId, PlannedDate = Day(query.PlannedDate),
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
@@ -27,7 +27,7 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
 
     public async Task<DeliveryOrderDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryOrder_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryOrder_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -50,7 +50,7 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
     public async Task<DeliveryOrderWritten> SaveAsync(int companyId, DeliveryOrderSave save, IReadOnlyList<DeliveryOrderLineSave>? lines, byte[]? rowVersion,
         int userId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_DeliveryOrder_Save", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DeliveryOrder_Save", new
         {
             CompanyId = companyId, Header = JsonSerializer.Serialize(save), Lines = lines is null ? null : JsonSerializer.Serialize(lines), RowVersion = rowVersion,
             UserId = userId,
@@ -62,44 +62,41 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
 
     public Task<byte[]> SetStatusAsync(int companyId, long id, IReadOnlyCollection<DeliveryOrderStatus> from, DeliveryOrderStatus to, byte[]? rowVersion,
         int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("sales.usp_DeliveryOrder_SetStatus", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_DeliveryOrder_SetStatus", new
         {
             CompanyId = companyId, Id = id, From = JsonSerializer.Serialize(from.Select(s => (byte)s)), To = (byte)to, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<DeliveryPickRow>> WritePicksAsync(int companyId, long id, IReadOnlyList<DeliveryPickLineWrite> lines,
         IReadOnlyList<DeliveryPickWrite> picks, int userId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<PickWrittenRow>(Command("sales.usp_DeliveryOrder_WritePicks", new
+        [.. (await session.Connection.QueryAsync<PickWrittenRow>(session.Proc("sales.usp_DeliveryOrder_WritePicks", new
         {
             CompanyId = companyId, Id = id, Lines = JsonSerializer.Serialize(lines), Picks = JsonSerializer.Serialize(picks), UserId = userId,
         }, ct)).ConfigureAwait(false)).Select(p => new DeliveryPickRow(p.Id, p.LineId, p.LotId, p.SerialId, p.LotCode, Dates.Of(p.ExpiryDate), p.QtyProposed,
             p.QtyPicked))];
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("sales.usp_DeliveryOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_DeliveryOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<long>> CloseOrderRestAsync(int companyId, IReadOnlyList<OrderLineRestClose> lines, int userId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ClosedRow>(Command("sales.usp_SalesOrder_CloseRest",
+        [.. (await session.Connection.QueryAsync<ClosedRow>(session.Proc("sales.usp_SalesOrder_CloseRest",
             new { CompanyId = companyId, Lines = JsonSerializer.Serialize(lines), UserId = userId }, ct)).ConfigureAwait(false)).Select(r => r.LineId)];
 
     public async Task<IReadOnlyList<long>> MarkReworkAsync(int companyId, IReadOnlyCollection<long> pickIds, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<long>(new CommandDefinition("""
+        [.. await session.Connection.QueryAsync<long>(session.Sql("""
             UPDATE o SET NeedsRework = 1, ModifiedAt = SYSUTCDATETIME()
             OUTPUT inserted.Id
             FROM sales.DeliveryOrder AS o
             WHERE o.CompanyId = @CompanyId AND o.[Status] IN (3, 5, 6) AND o.NeedsRework = 0
               AND EXISTS (SELECT 1 FROM sales.DeliveryOrderPick AS k JOIN sales.DeliveryOrderLine AS l ON l.Id = k.LineId
                           WHERE l.DeliveryOrderId = o.Id AND k.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@PickIds)));
-            """, new { CompanyId = companyId, PickIds = JsonSerializer.Serialize(pickIds) }, session.Transaction, cancellationToken: ct)).ConfigureAwait(false)];
+            """, new { CompanyId = companyId, PickIds = JsonSerializer.Serialize(pickIds) }, ct)).ConfigureAwait(false)];
 
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static DateTime? Day(DateOnly? d) => d?.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

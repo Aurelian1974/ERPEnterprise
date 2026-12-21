@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.BillingPlans;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,8 +21,8 @@ public sealed class BillingPlansDueJob(IServiceScopeFactory scopes, TimeProvider
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition(
-                "SELECT DISTINCT CompanyId FROM sales.BillingPlan WHERE Status = 3", transaction: session.Transaction, cancellationToken: ct))
+            companies = (await session.Connection.QueryAsync<int>(session.Sql(
+                "SELECT DISTINCT CompanyId FROM sales.BillingPlan WHERE Status = 3", null, ct))
                 .ConfigureAwait(false)).ToList();
         }
 

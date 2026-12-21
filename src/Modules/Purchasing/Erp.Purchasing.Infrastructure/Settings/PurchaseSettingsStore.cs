@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
@@ -12,8 +12,7 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
 {
     public async Task<PurchaseSettingsDto> GetAsync(int companyId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<Row>(new CommandDefinition("purch.usp_PurchaseSettings_Get", new { CompanyId = companyId },
-            session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleAsync<Row>(session.Proc("purch.usp_PurchaseSettings_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         return new PurchaseSettingsDto(r.AllowInvoiceWithReceipt, r.ReceiptTolerancePct, r.UnderDeliveryAutoClosePct, (RequiresOrderPolicy)r.RequiresOrder,
             r.RequiresOrderAboveAmount, r.BlindReceipt, r.ReceiptDateRule, r.PriceVarianceTolerancePct, r.PriceVarianceToleranceAmount,
             r.QtyVarianceTolerancePct, r.EInvoiceAutoMatch, r.EInvoiceAutoLearn, r.EInvoiceAutoDraft, r.DefaultReceiptWarehouseId, r.OrderPdfTemplateId,
@@ -26,12 +25,11 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
     }
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(new CommandDefinition("purch.usp_PurchaseSettings_Ensure",
-            new { CompanyId = companyId, UserId = userId == 0 ? 1 : userId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseSettings_Ensure",
+            new { CompanyId = companyId, UserId = userId == 0 ? 1 : userId }, ct));
 
     public Task<PurchasingSaved> SaveAsync(int companyId, SavePurchaseSettings s, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<PurchasingSaved>(new CommandDefinition("purch.usp_PurchaseSettings_Save", new
+        session.Connection.QuerySingleAsync<PurchasingSaved>(session.Proc("purch.usp_PurchaseSettings_Save", new
         {
             CompanyId = companyId, s.AllowInvoiceWithReceipt, s.ReceiptTolerancePct, s.UnderDeliveryAutoClosePct, RequiresOrder = (byte)s.RequiresOrder,
             s.RequiresOrderAboveAmount, s.BlindReceipt, s.ReceiptDateRule, s.PriceVarianceTolerancePct, s.PriceVarianceToleranceAmount,
@@ -42,7 +40,7 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             s.WaitForCostsOnImportReceipt, s.ViesCheckOnInvoice, s.DefaultCustomsBrokerId, s.LandedCostAutoValidateBelowRon,
             s.NeedReviewDays, s.RfqRequiredAboveRon, s.MinQuotesAboveRon, s.MinQuotesCount, s.RfqResponseDays, s.QuoteComparisonBasis, s.QuoteWeightPrice,
             s.QuoteWeightLeadTime, s.QuoteWeightPaymentTerm, s.QuoteWeightRating, s.ApprovalReminderHours, s.FreightItemVariantId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));
+        }, ct));
 
     private sealed record Row(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct, byte RequiresOrder,
         decimal? RequiresOrderAboveAmount, bool BlindReceipt, byte ReceiptDateRule, decimal PriceVarianceTolerancePct, decimal PriceVarianceToleranceAmount,

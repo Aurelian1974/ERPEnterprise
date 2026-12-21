@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Needs;
 using Erp.Purchasing.Contracts;
 
@@ -13,7 +13,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
 {
     public async Task<NeedInputs> GetInputsAsync(int companyId, IReadOnlyCollection<int> warehouseIds, long? excludeNeedId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseNeed_Inputs",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseNeed_Inputs",
             new { CompanyId = companyId, WarehouseIds = JsonSerializer.Serialize(warehouseIds), ExcludeNeedId = excludeNeedId }, ct)).ConfigureAwait(false);
         var requests = (await grid.ReadAsync<RequestRow>().ConfigureAwait(false)).Select(r => new NeedRequestInput(r.RequestId, r.RequestLineId, r.ItemVariantId,
             r.Description, r.WarehouseId, DateOnly.FromDateTime(r.NeededBy), r.AvailableQtyBase, r.SuggestedPartnerId, r.Priority)).ToList();
@@ -26,14 +26,14 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
     }
 
     public Task LockCalculationAsync(int companyId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseNeed_Lock", new { CompanyId = companyId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseNeed_Lock", new { CompanyId = companyId }, ct));
 
     public Task<long?> FindUserDraftAsync(int companyId, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<long?>(Command("purch.usp_PurchaseNeed_UserDraft", new { CompanyId = companyId, UserId = userId }, ct));
+        session.Connection.QuerySingleOrDefaultAsync<long?>(session.Proc("purch.usp_PurchaseNeed_UserDraft", new { CompanyId = companyId, UserId = userId }, ct));
 
     public Task<long> SaveAsync(int companyId, int transactionTypeId, DateOnly docDate, DateOnly horizon, string paramsJson, IReadOnlyList<NeedLineSave> lines, int userId,
         CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(Command("purch.usp_PurchaseNeed_Save", new
+        session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_PurchaseNeed_Save", new
         {
             CompanyId = companyId, TransactionTypeId = transactionTypeId, DocDate = docDate.ToDateTime(TimeOnly.MinValue), HorizonDate = horizon.ToDateTime(TimeOnly.MinValue),
             ParamsJson = paramsJson, UserId = userId,
@@ -43,11 +43,11 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
                 l.QtyBase, l.PurchaseUomId, l.UomFactor, l.ProjectedMinQty, l.ProjectedAtHorizonQty, l.MinQty, l.MaxQty, l.ReorderQty, l.OnOrderQty, l.PartnerId, l.UnitPrice,
                 l.CurrencyCode, l.DiscountPct, l.PriceSource, l.BuyerUserId, Action = (byte)l.Action, l.MrpDemandId, l.Notes, l.Sources,
             })),
-        }, ct, 120));
+        }, ct, commandTimeout: 120));
 
     public async Task<PurchaseNeedDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseNeed_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseNeed_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
         {
@@ -65,34 +65,34 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
     }
 
     public async Task<IReadOnlyList<PurchaseNeedRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_PurchaseNeed_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseNeed_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
             .Select(r => new PurchaseNeedRow(r.Id, r.Number, DateOnly.FromDateTime(r.DocDate), DateOnly.FromDateTime(r.HorizonDate), r.CalculatedBy, r.Status, r.LineCount,
                 r.EstimatedValue))];
 
     public Task SaveLineAsync(int companyId, SavePurchaseNeedLine line, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseNeed_SaveLine", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseNeed_SaveLine", new
         {
             CompanyId = companyId, line.LineId, line.ItemVariantId, line.QtyBase, line.PartnerId, line.UnitPrice, line.CurrencyCode, line.PurchaseUomId,
             UomFactor = line.UomFactor ?? 1m, Action = (byte)line.Action, line.Notes,
         }, ct));
 
     public Task<long> CodeLineAsync(int companyId, CodePurchaseNeedLine line, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<long>(Command("purch.usp_PurchaseNeedLine_Code", new
+        session.Connection.QuerySingleAsync<long>(session.Proc("purch.usp_PurchaseNeedLine_Code", new
         {
             CompanyId = companyId, line.LineId, line.ItemVariantId, line.PurchaseUomId, line.UomFactor, UserId = userId,
         }, ct));
 
     public async Task<string> ValidateAsync(int companyId, long id, string number, int userId, CancellationToken ct) =>
-        (await session.Connection.QuerySingleAsync<(string Number, byte[] RowVersion)>(Command("purch.usp_PurchaseNeed_Validate",
+        (await session.Connection.QuerySingleAsync<(string Number, byte[] RowVersion)>(session.Proc("purch.usp_PurchaseNeed_Validate",
             new { CompanyId = companyId, Id = id, Number = number, UserId = userId }, ct)).ConfigureAwait(false)).Number;
 
     public Task SetStatusAsync(int companyId, long id, byte status, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseNeed_SetStatus", new { CompanyId = companyId, Id = id, Status = status, UserId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseNeed_SetStatus", new { CompanyId = companyId, Id = id, Status = status, UserId = userId }, ct));
 
-    public Task RefreshOpenAsync(long id, CancellationToken ct) => session.Connection.ExecuteAsync(Command("purch.usp_PurchaseNeed_RefreshOpen", new { Id = id }, ct));
+    public Task RefreshOpenAsync(long id, CancellationToken ct) => session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseNeed_RefreshOpen", new { Id = id }, ct));
 
     public Task<int> UpsertMrpAsync(int companyId, Guid runId, DateTime runAt, IReadOnlyList<MrpDemandInput> rows, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("purch.usp_MrpDemand_Upsert", new
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("purch.usp_MrpDemand_Upsert", new
         {
             CompanyId = companyId, MrpRunId = runId, RunAt = runAt,
             Rows = JsonSerializer.Serialize(rows.Select(r => new
@@ -102,13 +102,10 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         }, ct));
 
     public async Task<IReadOnlyList<OpenNeedRow>> GetOpenNeedAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<OpenRow>(Command("purch.usp_PurchaseNeed_OpenLines",
+        [.. (await session.Connection.QueryAsync<OpenRow>(session.Proc("purch.usp_PurchaseNeed_OpenLines",
                 new { CompanyId = companyId, Variants = JsonSerializer.Serialize(itemVariantIds) }, ct)).ConfigureAwait(false))
             .Where(r => r.OpenQtyBase > 0m)
             .Select(r => new OpenNeedRow(r.NeedLineId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase, DateOnly.FromDateTime(r.NeededBy), r.Origin, r.Action))];
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct, int? timeout = null) =>
-        new(procedure, parameters, session.Transaction, timeout, CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record RequestRow(long RequestId, long RequestLineId, int? ItemVariantId, string? Description, int? WarehouseId, DateTime NeededBy, decimal AvailableQtyBase,
         int? SuggestedPartnerId, byte Priority);
@@ -157,8 +154,7 @@ public sealed class PurchaseNeedLinkSource(IDbSession session) : ILinkableDocume
 internal static class NeedSources
 {
     public static async Task<IReadOnlyList<SourceLineRow>> LinesAsync(IDbSession session, int companyId, byte kind, IReadOnlyCollection<long> ids, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string? Label, string Unit)>(new CommandDefinition(
-                "purch.usp_PurchaseNeed_Source", new { CompanyId = companyId, Kind = kind, Ids = JsonSerializer.Serialize(ids) }, session.Transaction,
-                commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string? Label, string Unit)>(session.Proc(
+                "purch.usp_PurchaseNeed_Source", new { CompanyId = companyId, Kind = kind, Ids = JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false))
             .Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label ?? string.Empty, r.Unit))];
 }

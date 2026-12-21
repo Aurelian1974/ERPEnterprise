@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
 
@@ -11,7 +11,7 @@ namespace Erp.Purchasing.Infrastructure.Receipts;
 public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
 {
     public async Task<IReadOnlyList<GoodsReceiptRow>> ListAsync(int companyId, GoodsReceiptStatus? status, int? partnerId, int? warehouseId, DateOnly? from, DateOnly? to, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_GoodsReceipt_List", new
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_GoodsReceipt_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, WarehouseId = warehouseId, From = from?.ToDateTime(TimeOnly.MinValue),
             To = to?.ToDateTime(TimeOnly.MinValue),
@@ -20,7 +20,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
 
     public async Task<GoodsReceiptDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_GoodsReceipt_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var tracking = (await sets.ReadAsync<TrackingRow>().ConfigureAwait(false)).ToList();
@@ -47,7 +47,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     }
 
     public async Task<IReadOnlyList<ReceiptSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SourceLineRow>(Command("purch.usp_GoodsReceipt_SourceLines", new
+        [.. (await session.Connection.QueryAsync<SourceLineRow>(session.Proc("purch.usp_GoodsReceipt_SourceLines", new
         {
             CompanyId = companyId, Picks = JsonSerializer.Serialize(picks.Select(p => new { p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, Qty = p.Qty ?? 0m })),
         }, ct)).ConfigureAwait(false)).Select(r => new ReceiptSourceLine(r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.PickQtyBase, r.ItemVariantId, r.UomId, r.UomFactor,
@@ -56,7 +56,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
 
     public async Task<ReceiptWritten> SaveAsync(int companyId, ReceiptSave r, int userId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_GoodsReceipt_Save", new
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Save", new
         {
             r.Id, CompanyId = companyId, r.TransactionTypeId, r.PartnerId, r.DepotId, r.WarehouseId, ReceiptDate = r.ReceiptDate.ToDateTime(TimeOnly.MinValue), r.CurrencyCode, r.ExchangeRate,
             ExchangeRateDate = r.ExchangeRateDate?.ToDateTime(TimeOnly.MinValue), SupplierDocKind = r.SupplierDocKind, r.SupplierDocNo,
@@ -69,42 +69,42 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     }
 
     public Task SetSourcesAsync(int companyId, long receiptId, IReadOnlyList<ReceiptLineSource> sources, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_GoodsReceipt_SetSources", new { CompanyId = companyId, Id = receiptId, Rows = JsonSerializer.Serialize(sources) }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_SetSources", new { CompanyId = companyId, Id = receiptId, Rows = JsonSerializer.Serialize(sources) }, ct));
 
     public async Task<IReadOnlyList<ReceiptSourceRow>> GetSourcesAsync(int companyId, long receiptId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SourceDraftRow>(Command("purch.usp_GoodsReceipt_Sources", new { CompanyId = companyId, Id = receiptId }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<SourceDraftRow>(session.Proc("purch.usp_GoodsReceipt_Sources", new { CompanyId = companyId, Id = receiptId }, ct)).ConfigureAwait(false))
             .Select(r => new ReceiptSourceRow(r.DestLineId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.DraftQty))];
 
     public Task<byte[]> ValidateAsync(int companyId, long id, string number, DateOnly today, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_GoodsReceipt_Validate", new
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_Validate", new
         {
             CompanyId = companyId, Id = id, Number = number, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
         }, ct));
 
     public Task SetMovementsAsync(int companyId, IReadOnlyList<ReceiptMovementRow> rows, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_GoodsReceipt_SetMovements", new { CompanyId = companyId, Rows = JsonSerializer.Serialize(rows) }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_SetMovements", new { CompanyId = companyId, Rows = JsonSerializer.Serialize(rows) }, ct));
 
     public Task CancelAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_GoodsReceipt_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
     public async Task<IReadOnlyList<ReceivedNotInvoicedRow>> GetReceivedNotInvoicedAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<NotInvoicedRow>(Command("purch.usp_ReceivedNotInvoiced", new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct))
+        [.. (await session.Connection.QueryAsync<NotInvoicedRow>(session.Proc("purch.usp_ReceivedNotInvoiced", new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct))
             .ConfigureAwait(false)).Select(r => new ReceivedNotInvoicedRow(r.PartnerId, r.DocumentId, r.DocumentType, r.Number, DateOnly.FromDateTime(r.Date), r.NetAmountRon, r.VatAmountRon))];
 
     public async Task<ReceiptRuleData> GetRuleDataAsync(int companyId, int partnerId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<RuleRow>(Command("purch.usp_GoodsReceipt_RuleData", new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleAsync<RuleRow>(session.Proc("purch.usp_GoodsReceipt_RuleData", new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
         return new ReceiptRuleData(r.BlindReceipt, r.BlindRecountAllowed, r.ReceiptCommitteeMode, r.ReceiptCommitteeAboveRon, r.ReceiptMinShelfLifePct);
     }
 
     public Task<byte[]> FinishCountingAsync(int companyId, long id, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_GoodsReceipt_SetCounting", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_SetCounting", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
     public Task<byte[]> RecountAsync(int companyId, long id, IReadOnlyList<long> lineIds, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_GoodsReceipt_Recount", new { CompanyId = companyId, Id = id, LineIds = JsonSerializer.Serialize(lineIds), ActorId = userId }, ct));
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_Recount", new { CompanyId = companyId, Id = id, LineIds = JsonSerializer.Serialize(lineIds), ActorId = userId }, ct));
 
     public Task SaveDiscrepanciesAsync(int companyId, long id, IReadOnlyList<ReceiptDiscrepancyDto> rows, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_GoodsReceipt_SaveDiscrepancies", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_SaveDiscrepancies", new
         {
             CompanyId = companyId, Id = id, ActorId = userId,
             Rows = JsonSerializer.Serialize(rows.Select(d => new { d.LineId, Kind = (byte)d.Kind, d.Qty, Decision = (byte)d.Decision, d.ReasonId, d.Notes, d.IsAuto })),
@@ -113,7 +113,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     public async Task<ReceiptReversalWritten> ReverseAsync(int companyId, long id, IReadOnlyList<long>? lineIds, string number, DateOnly reversalDate, DateOnly today, string? reason,
         int userId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_GoodsReceipt_Reverse", new
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Reverse", new
         {
             CompanyId = companyId, Id = id, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds), Number = number,
             ReversalDate = reversalDate.ToDateTime(TimeOnly.MinValue), Today = today.ToDateTime(TimeOnly.MinValue), Reason = reason, ActorId = userId,
@@ -123,9 +123,6 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         var tracking = (await sets.ReadAsync<ReversalTrackingRow>().ConfigureAwait(false)).Select(x => new ReceiptTrackingMap(x.OldTrackingId, x.NewTrackingId, x.OldMovementId)).ToList();
         return new ReceiptReversalWritten(head.Id, head.RowVersion, head.FullyReversed, lines, tracking);
     }
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
 

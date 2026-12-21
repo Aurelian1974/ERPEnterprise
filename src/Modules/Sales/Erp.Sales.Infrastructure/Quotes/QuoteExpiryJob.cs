@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Quotes;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,8 +24,7 @@ public sealed class QuoteExpiryJob(IServiceScopeFactory scopes, TimeProvider tim
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM sales.SalesSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM sales.SalesSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = SalesDays.Today(time);

@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Contracts;
 
@@ -11,18 +11,18 @@ namespace Erp.Purchasing.Infrastructure.Orders;
 public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 {
     public async Task<IReadOnlyList<PurchaseOrderRow>> ListAsync(int companyId, OrderListView view, int? partnerId, int? buyerUserId, DateOnly today, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_PurchaseOrder_List", new
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseOrder_List", new
         {
             CompanyId = companyId, View = (byte)view, PartnerId = partnerId, BuyerUserId = buyerUserId, Today = today.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false)).Select(r => r.ToRow())];
 
     public async Task<IReadOnlyList<OrderAwardRow>> AwardSnapshotAsync(int companyId, long id, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<OrderAwardRow>(Command("purch.usp_PurchaseOrder_AwardSnapshot", new { CompanyId = companyId, OrderId = id }, ct))
+        [.. await session.Connection.QueryAsync<OrderAwardRow>(session.Proc("purch.usp_PurchaseOrder_AwardSnapshot", new { CompanyId = companyId, OrderId = id }, ct))
             .ConfigureAwait(false)];
 
     public async Task<PurchaseOrderDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseOrder_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseOrder_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var header = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var schedules = (await sets.ReadAsync<ScheduleRow>().ConfigureAwait(false)).ToLookup(s => s.LineId);
@@ -47,7 +47,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     public async Task<OrderLineData> LoadLineDataAsync(int companyId, int partnerId, IReadOnlyCollection<OrderItemKey> items, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseOrder_LineData", new
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseOrder_LineData", new
         {
             CompanyId = companyId, PartnerId = partnerId, Items = JsonSerializer.Serialize(items),
         }, ct)).ConfigureAwait(false);
@@ -65,7 +65,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, OrderSave o, int userId, CancellationToken ct)
     {
-        var saved = await session.Connection.QuerySingleAsync<SavedRow>(Command("purch.usp_PurchaseOrder_Save", new
+        var saved = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("purch.usp_PurchaseOrder_Save", new
         {
             o.Id, CompanyId = companyId, o.TransactionTypeId, DocDate = o.DocDate.ToDateTime(TimeOnly.MinValue), o.PartnerId, o.BuyerUserId, o.CurrencyCode, o.PaymentTermDays,
             o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.DeliveryWarehouseId, RequestedDate = o.RequestedDate.ToDateTime(TimeOnly.MinValue),
@@ -78,24 +78,24 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     public async Task<PurchaseOrderSubmitted> SubmitAsync(int companyId, long id, string? number, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SubmittedRow>(Command("purch.usp_PurchaseOrder_Submit",
+        var r = await session.Connection.QuerySingleAsync<SubmittedRow>(session.Proc("purch.usp_PurchaseOrder_Submit",
             new { CompanyId = companyId, Id = id, Number = number, ActorId = userId }, ct)).ConfigureAwait(false);
         return new PurchaseOrderSubmitted(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.RequiredLevel, r.CurrentLevel, r.NetAmountRon, r.PartnerId, r.RowVersion);
     }
 
     public async Task<PurchaseOrderWithdrawn> WithdrawAsync(int companyId, long id, string? reason, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<WithdrawnRow>(Command("purch.usp_PurchaseOrder_Withdraw",
+        var r = await session.Connection.QuerySingleAsync<WithdrawnRow>(session.Proc("purch.usp_PurchaseOrder_Withdraw",
             new { CompanyId = companyId, Id = id, Reason = reason, ActorId = userId }, ct)).ConfigureAwait(false);
         return new PurchaseOrderWithdrawn(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.RowVersion);
     }
 
     public Task DeleteAsync(int companyId, long id, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseOrder_Delete", new { CompanyId = companyId, Id = id }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseOrder_Delete", new { CompanyId = companyId, Id = id }, ct));
 
     public async Task<ApprovalDecided> DecideAsync(int companyId, string documentType, long documentId, int userId, ApprovalDecision decision, string? comment, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<DecidedRow>(Command("purch.usp_PurchaseApproval_Decide", new
+        var r = await session.Connection.QuerySingleAsync<DecidedRow>(session.Proc("purch.usp_PurchaseApproval_Decide", new
         {
             CompanyId = companyId, DocumentType = documentType, DocumentId = documentId, UserId = userId, Decision = (byte)decision, Comment = comment,
         }, ct)).ConfigureAwait(false);
@@ -104,21 +104,21 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     public async Task<PurchaseOrderSent> SendAsync(int companyId, long id, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SentRow>(Command("purch.usp_PurchaseOrder_Send", new { CompanyId = companyId, Id = id, ActorId = userId }, ct))
+        var r = await session.Connection.QuerySingleAsync<SentRow>(session.Proc("purch.usp_PurchaseOrder_Send", new { CompanyId = companyId, Id = id, ActorId = userId }, ct))
             .ConfigureAwait(false);
         return new PurchaseOrderSent(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.Revision, r.PartnerId, r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.DeliveryWarehouseId,
             r.RowVersion);
     }
 
     public async Task<IReadOnlyList<PurchaseSupplyRow>> GetOpenSupplyAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, int? warehouseId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SupplyRow>(Command("purch.usp_PurchaseOrderSupply_Open", new
+        [.. (await session.Connection.QueryAsync<SupplyRow>(session.Proc("purch.usp_PurchaseOrderSupply_Open", new
         {
             CompanyId = companyId, Variants = itemVariantIds.Count == 0 ? null : JsonSerializer.Serialize(itemVariantIds), WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false)).Select(r => new PurchaseSupplyRow(r.PurchaseOrderId, r.Number, r.PartnerId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase,
             DateOnly.FromDateTime(r.ExpectedDate), r.IsConfirmed))];
 
     public async Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenCommitmentsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<CommitmentRow>(Command("purch.usp_PurchaseCommitment_Open", new
+        [.. (await session.Connection.QueryAsync<CommitmentRow>(session.Proc("purch.usp_PurchaseCommitment_Open", new
         {
             CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false)).Select(r => new PurchaseCommitmentRow(r.OrderId, r.Number, r.PartnerId, r.CurrencyCode.Trim(), r.AmountWithVat, r.AmountWithVatRon,
@@ -126,7 +126,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     public async Task<ApprovalPlan> PlanAsync(int companyId, string documentType, long documentId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseApproval_Plan",
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseApproval_Plan",
             new { CompanyId = companyId, DocumentType = documentType, DocumentId = documentId }, ct)).ConfigureAwait(false);
         var head = await sets.ReadSingleOrDefaultAsync<PlanRow>().ConfigureAwait(false);
         var steps = (await sets.ReadAsync<StepRow>().ConfigureAwait(false)).ToList();
@@ -141,12 +141,12 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     }
 
     public async Task<IReadOnlyList<PendingApprovalDto>> ListPendingAsync(int companyId, int userId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<PendingRow>(Command("purch.usp_PurchaseApproval_Pending", new { CompanyId = companyId, UserId = userId }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<PendingRow>(session.Proc("purch.usp_PurchaseApproval_Pending", new { CompanyId = companyId, UserId = userId }, ct)).ConfigureAwait(false))
             .Select(r => new PendingApprovalDto(r.DocumentType, r.DocumentId, r.Number, r.AuthorUserId, r.ValueRon, r.Level, r.SubmittedAt, r.IsSubstitute))];
 
     public async Task<ConfirmResult> ConfirmAsync(int companyId, RecordOrderConfirmation c, int userId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseOrder_Confirm", new
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseOrder_Confirm", new
         {
             CompanyId = companyId, Id = c.OrderId, c.SupplierRef, c.Source, Lines = JsonSerializer.Serialize(c.Lines), ActorId = userId,
         }, ct)).ConfigureAwait(false);
@@ -164,7 +164,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
             RequestedDate = o.RequestedDate, o.PaymentTermDays, o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.SupplierEmail, o.Language, o.NoteToSupplier,
             o.InternalNote, o.NetAmount, o.VatAmount, o.TotalAmount, o.NetAmountRon,
         };
-        var r = await session.Connection.QuerySingleAsync<RevisedRow>(Command("purch.usp_PurchaseOrder_Revise", new
+        var r = await session.Connection.QuerySingleAsync<RevisedRow>(session.Proc("purch.usp_PurchaseOrder_Revise", new
         {
             CompanyId = companyId, Id = id, Reason = reason, Header = JsonSerializer.Serialize(header), Lines = JsonSerializer.Serialize(o.Lines), o.NetAmountRon, o.RowVersion,
             ActorId = userId,
@@ -173,28 +173,28 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     }
 
     public Task MarkRevisionSentAsync(int companyId, long id, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseOrder_MarkRevisionSent", new { CompanyId = companyId, Id = id }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseOrder_MarkRevisionSent", new { CompanyId = companyId, Id = id }, ct));
 
     public async Task<PurchaseOrderCancelled> CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<CancelledRow>(Command("purch.usp_PurchaseOrder_Cancel",
+        var r = await session.Connection.QuerySingleAsync<CancelledRow>(session.Proc("purch.usp_PurchaseOrder_Cancel",
             new { CompanyId = companyId, Id = id, Reason = reason, ActorId = userId }, ct)).ConfigureAwait(false);
         return new PurchaseOrderCancelled(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.PartnerId, r.WasSent, r.RowVersion);
     }
 
     public async Task<StateRefresh> RefreshStateAsync(int companyId, long id, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<RefreshRow>(Command("purch.usp_PurchaseOrder_RefreshState",
+        var r = await session.Connection.QuerySingleOrDefaultAsync<RefreshRow>(session.Proc("purch.usp_PurchaseOrder_RefreshState",
             new { CompanyId = companyId, Id = id, ActorId = userId }, ct)).ConfigureAwait(false);
         return r is null ? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Comanda nu există.") : new StateRefresh((PurchaseOrderStatus)r.OldStatus, (PurchaseOrderStatus)r.NewStatus);
     }
 
     public Task SetClosedRestFaultAsync(int companyId, long lineId, byte? fault, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_PurchaseOrderLine_SetClosedRestFault", new { CompanyId = companyId, LineId = lineId, Fault = fault }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseOrderLine_SetClosedRestFault", new { CompanyId = companyId, LineId = lineId, Fault = fault }, ct));
 
     public async Task<FollowUpResult> FollowUpAsync(int companyId, DateOnly today, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseOrder_FollowUp",
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseOrder_FollowUp",
             new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         var reminders = (await sets.ReadAsync<ReminderRow>().ConfigureAwait(false)).Select(r => new OrderReminder(r.OrderId, r.Number, r.Kind, r.PartnerId, r.PartnerName,
             r.SupplierEmail, r.AutoEmailSupplier, r.BuyerUserId, Date(r.ExpectedDate), r.SentAt)).ToList();
@@ -204,17 +204,17 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     }
 
     public async Task<IReadOnlyList<PurchaseOrderRevisionRow>> ListRevisionsAsync(int companyId, long id, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<RevisionRow>(Command("purch.usp_PurchaseOrder_Revisions", new { CompanyId = companyId, Id = id, Revision = (short?)null }, ct))
+        [.. (await session.Connection.QueryAsync<RevisionRow>(session.Proc("purch.usp_PurchaseOrder_Revisions", new { CompanyId = companyId, Id = id, Revision = (short?)null }, ct))
             .ConfigureAwait(false)).Select(r => new PurchaseOrderRevisionRow(r.Id, r.Revision, r.ChangedAt, r.ChangedBy, r.Reason, r.NetAmountRonBefore, r.NetAmountRonAfter,
                 r.RequiredReapproval, r.SentAt))];
 
     public async Task<string?> GetRevisionSnapshotAsync(int companyId, long id, short revision, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RevisionRow>(Command("purch.usp_PurchaseOrder_Revisions", new { CompanyId = companyId, Id = id, Revision = (short?)revision }, ct))
+        (await session.Connection.QueryAsync<RevisionRow>(session.Proc("purch.usp_PurchaseOrder_Revisions", new { CompanyId = companyId, Id = id, Revision = (short?)revision }, ct))
             .ConfigureAwait(false)).FirstOrDefault()?.SnapshotJson;
 
     public async Task<IReadOnlyList<PurchaseApprovalRuleDto>> ListRulesAsync(int companyId, string documentType, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseApprovalRule_List",
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseApprovalRule_List",
             new { CompanyId = companyId, DocumentType = documentType }, ct)).ConfigureAwait(false);
         var rules = (await sets.ReadAsync<RuleRow>().ConfigureAwait(false)).ToList();
         var users = (await sets.ReadAsync<RuleUserRow>().ConfigureAwait(false)).ToLookup(u => u.RuleId, u => new PurchaseApprovalRuleUserDto(u.UserId, u.UserName));
@@ -224,20 +224,17 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     public async Task<PurchaseApproverOptionsDto> ApproverOptionsAsync(int companyId, CancellationToken ct)
     {
-        using var sets = await session.Connection.QueryMultipleAsync(Command("purch.usp_PurchaseApprover_Options", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseApprover_Options", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var roles = (await sets.ReadAsync<PurchaseApproverRoleDto>().ConfigureAwait(false)).ToList();
         var users = (await sets.ReadAsync<PurchaseApprovalRuleUserDto>().ConfigureAwait(false)).ToList();
         return new PurchaseApproverOptionsDto(roles, users);
     }
 
     public Task<int> SaveRulesAsync(int companyId, string documentType, IReadOnlyList<PurchaseApprovalRuleInput> rules, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command("purch.usp_PurchaseApprovalRule_Save", new
+        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_PurchaseApprovalRule_Save", new
         {
             CompanyId = companyId, DocumentType = documentType, Rules = JsonSerializer.Serialize(rules), ActorId = userId,
         }, ct));
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
 

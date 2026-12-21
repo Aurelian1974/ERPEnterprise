@@ -1,8 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Inventory.Contracts;
 using Erp.Sales.Application;
@@ -26,7 +26,7 @@ public abstract class SalesLinkSource(IDbSession session, byte documentType) : I
     public async Task<IReadOnlyList<SourceDocumentRow>> FindAvailableAsync(SourceQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var rows = await session.Connection.QueryAsync<FindRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("sales.usp_SalesDocument_Source", new
         {
             CompanyId = query.CompanyId, DocumentType = documentType, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId,
             query.WarehouseId, query.CurrencyCode,
@@ -38,7 +38,7 @@ public abstract class SalesLinkSource(IDbSession session, byte documentType) : I
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(Command(new
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("sales.usp_SalesDocument_Source", new
         {
             CompanyId = companyId, DocumentType = documentType, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds),
         }, ct)).ConfigureAwait(false);
@@ -47,13 +47,10 @@ public abstract class SalesLinkSource(IDbSession session, byte documentType) : I
 
     /// <summary>Cate documente au fost create cu o tranzactie: o tranzactie folosita nu-si schimba comportamentul (Nucleu 3.6.1, 50047).</summary>
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(Command(new
+        session.Connection.QuerySingleAsync<int>(session.Proc("sales.usp_SalesDocument_Source", new
         {
             CompanyId = 0, DocumentType = documentType, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture),
         }, ct));
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("sales.usp_SalesDocument_Source", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
@@ -86,7 +83,7 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
             return [];
         }
 
-        var rows = await session.Connection.QueryAsync<DemandRow>(Command(new
+        var rows = await session.Connection.QueryAsync<DemandRow>(session.Proc("sales.usp_SalesOrder_Demand", new
         {
             CompanyId = companyId, Mode = (byte)1, ItemVariantIds = JsonSerializer.Serialize(itemVariantIds), WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false);
@@ -97,7 +94,7 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
     public async Task<IReadOnlyList<OpenOrderLineDto>> GetOpenLinesAsync(int companyId, int warehouseId, DateOnly promisedUpTo, int? partnerId, bool includeOnHold,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<OpenLineRow>(Command(new
+        var rows = await session.Connection.QueryAsync<OpenLineRow>(session.Proc("sales.usp_SalesOrder_Demand", new
         {
             CompanyId = companyId, Mode = (byte)2, WarehouseId = warehouseId, PromisedUpTo = promisedUpTo.ToDateTime(TimeOnly.MinValue), PartnerId = partnerId,
             IncludeOnHold = includeOnHold,
@@ -109,7 +106,7 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
 
     public async Task<SalesOrderSummaryDto?> GetAsync(int companyId, long salesOrderId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(Command(new { CompanyId = companyId, Mode = (byte)3, Id = salesOrderId }, ct))
+        var r = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(session.Proc("sales.usp_SalesOrder_Demand", new { CompanyId = companyId, Mode = (byte)3, Id = salesOrderId }, ct))
             .ConfigureAwait(false);
         return r is null
             ? null
@@ -121,16 +118,13 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
     public async Task<IReadOnlyList<ProjectedFlow>> GetFlowsAsync(int companyId, int warehouseId, int? depotId, int itemVariantId, DateOnly from, DateOnly to,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<FlowRow>(Command(new
+        var rows = await session.Connection.QueryAsync<FlowRow>(session.Proc("sales.usp_SalesOrder_Demand", new
         {
             CompanyId = companyId, Mode = (byte)4, WarehouseId = warehouseId, ItemVariantId = itemVariantId, From = from.ToDateTime(TimeOnly.MinValue),
             To = to.ToDateTime(TimeOnly.MinValue),
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new ProjectedFlow(DateOnly.FromDateTime(r.Date), r.Incoming, r.Outgoing, ProjectedFlowKind.SalesOrder, r.Reference, r.IsFlagged))];
     }
-
-    private CommandDefinition Command(object parameters, CancellationToken ct) =>
-        new("sales.usp_SalesOrder_Demand", parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record DemandRow(long SalesOrderId, string Number, long ScheduleId, int PartnerId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase,
         DateTime RequiredDate, bool IsReserved, bool IsOnCreditHold);
@@ -161,8 +155,7 @@ public sealed class ReserveHorizonJob(IServiceScopeFactory scopes, TimeProvider 
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition("SELECT CompanyId FROM sales.SalesSettings", transaction: session.Transaction,
-                cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql("SELECT CompanyId FROM sales.SalesSettings", null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = SalesDays.Today(time);

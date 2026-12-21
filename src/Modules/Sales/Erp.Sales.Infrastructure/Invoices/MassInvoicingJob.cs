@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Invoices;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,9 +27,8 @@ public sealed class MassInvoicingJob(IServiceScopeFactory scopes, TimeProvider t
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
-            companies = (await session.Connection.QueryAsync<int>(new CommandDefinition(
-                "SELECT CompanyId FROM sales.SalesSettings WHERE MassInvoicingMode = 1 AND DATEPART(HOUR, MassInvoicingTime) = @Hour", new { Hour = hour },
-                session.Transaction, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+            companies = (await session.Connection.QueryAsync<int>(session.Sql(
+                "SELECT CompanyId FROM sales.SalesSettings WHERE MassInvoicingMode = 1 AND DATEPART(HOUR, MassInvoicingTime) = @Hour", new { Hour = hour }, ct)).ConfigureAwait(false)).ToList();
         }
 
         var today = SalesDays.Today(time);

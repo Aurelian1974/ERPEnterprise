@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Orders;
 
 namespace Erp.Purchasing.Infrastructure.Orders;
@@ -10,9 +10,8 @@ public sealed class ApprovalRecipientStore(IDbSession session) : IApprovalRecipi
 {
     public async Task<ApprovalRecipients?> GetAsync(int companyId, string documentType, long documentId, CancellationToken ct)
     {
-        var rows = (await session.Connection.QueryAsync<Row>(new CommandDefinition("purch.usp_PurchaseApproval_Recipients",
-            new { CompanyId = companyId, DocumentType = documentType, DocumentId = documentId }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        var rows = (await session.Connection.QueryAsync<Row>(session.Proc("purch.usp_PurchaseApproval_Recipients",
+            new { CompanyId = companyId, DocumentType = documentType, DocumentId = documentId }, ct)).ConfigureAwait(false)).ToList();
         if (rows.Count == 0)
         {
             return null;
@@ -23,8 +22,7 @@ public sealed class ApprovalRecipientStore(IDbSession session) : IApprovalRecipi
     }
 
     public async Task<IReadOnlyList<WaitingApproval>> WaitingAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<WaitingApproval>(new CommandDefinition("purch.usp_PurchaseApproval_Waiting", new { CompanyId = companyId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+        (await session.Connection.QueryAsync<WaitingApproval>(session.Proc("purch.usp_PurchaseApproval_Waiting", new { CompanyId = companyId }, ct)).ConfigureAwait(false)).ToList();
 
     private sealed record Row(string? Number, byte Level, DateTime SubmittedAt, int UserId, bool IsSubstitute);
 }

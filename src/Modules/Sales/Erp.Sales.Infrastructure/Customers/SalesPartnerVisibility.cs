@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Settlement;
 
 namespace Erp.Sales.Infrastructure.Customers;
@@ -13,9 +13,8 @@ public sealed class SalesPartnerVisibility(IDbSession session) : IPartnerVisibil
 {
     public async Task<IReadOnlyCollection<int>?> VisibleCustomersAsync(int companyId, int userId, DateOnly onDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(new CommandDefinition("sales.usp_VisibleCustomers_List",
-            new { CompanyId = companyId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_VisibleCustomers_List",
+            new { CompanyId = companyId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
         var scope = await grid.ReadSingleAsync<byte>().ConfigureAwait(false);
         var partners = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToHashSet();
         return scope == 1 ? null : partners;

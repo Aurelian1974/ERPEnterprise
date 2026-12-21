@@ -1,7 +1,7 @@
-using System.Data;
 using System.Globalization;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Inventory.Contracts;
 using Erp.Sales.Application;
 
@@ -74,8 +74,8 @@ public sealed class NotifyOrderAgent(IDbSession session, INotificationService no
             return;
         }
 
-        var order = await session.Connection.QuerySingleOrDefaultAsync<OrderAgent>(new CommandDefinition("sales.usp_SalesOrder_GetAgentUser",
-            new { CompanyId = companyId, OrderId = orderId }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        var order = await session.Connection.QuerySingleOrDefaultAsync<OrderAgent>(session.Proc("sales.usp_SalesOrder_GetAgentUser",
+            new { CompanyId = companyId, OrderId = orderId }, ct)).ConfigureAwait(false);
         if (order?.UserId is not { } userId)
         {
             return;

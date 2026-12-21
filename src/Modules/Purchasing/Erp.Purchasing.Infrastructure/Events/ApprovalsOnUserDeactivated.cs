@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Purchasing.Infrastructure.Events;
 
@@ -19,8 +19,7 @@ public sealed class ApprovalsOnUserDeactivated(IDbSession session, INotification
     {
         session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
-        using var sets = await session.Connection.QueryMultipleAsync(new CommandDefinition("purch.usp_PurchaseApproval_UserDeactivated", new { evt.UserId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseApproval_UserDeactivated", new { evt.UserId }, ct)).ConfigureAwait(false);
         var documents = (await sets.ReadAsync<DocumentRow>().ConfigureAwait(false)).ToList();
         var rules = (await sets.ReadAsync<RuleRow>().ConfigureAwait(false)).ToList();
 

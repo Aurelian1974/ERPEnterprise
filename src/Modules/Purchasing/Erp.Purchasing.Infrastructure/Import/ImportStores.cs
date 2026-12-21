@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Contracts;
 
@@ -12,7 +12,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
 {
     public async Task<CustomsInvoiceData?> GetInvoiceDataAsync(int companyId, long invoiceId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_CustomsDeclaration_InvoiceData",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsDeclaration_InvoiceData",
             new { CompanyId = companyId, InvoiceId = invoiceId }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<InvoiceRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<CustomsInvoiceLine>().ConfigureAwait(false)).ToList();
@@ -22,7 +22,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     public async Task<IReadOnlyList<DutyRate>> GetDutyRatesAsync(IReadOnlyCollection<string> cnCodes, CancellationToken ct)
     {
         var codes = cnCodes.SelectMany(c => c.Length > 8 ? new[] { c, c[..8] } : [c]).Distinct().ToList();
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_CustomsDutyRate_ForCodes",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsDutyRate_ForCodes",
             new { Codes = JsonSerializer.Serialize(codes) }, ct)).ConfigureAwait(false);
         var rates = (await grid.ReadAsync<RateRow>().ConfigureAwait(false)).ToList();
         var members = (await grid.ReadAsync<(int GroupId, string CountryCode)>().ConfigureAwait(false)).ToLookup(m => m.GroupId, m => m.CountryCode);
@@ -39,7 +39,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
             l.ProposedVatRon, l.DutyRatePct, l.DutyRon, l.AdditionalDutyRatePct, l.AdditionalDutyRon, l.Input.ExciseRon, l.Input.OtherTaxesRon, l.VatBaseRon,
             l.Input.VatRatePct, l.VatRon, InvoiceLineIds = l.Input.InvoiceLineIds,
         });
-        var row = await session.Connection.QuerySingleAsync<(long Id, byte[] RowVersion)>(Command("purch.usp_CustomsDeclaration_Save", new
+        var row = await session.Connection.QuerySingleAsync<(long Id, byte[] RowVersion)>(session.Proc("purch.usp_CustomsDeclaration_Save", new
         {
             save.Id, CompanyId = companyId, save.TransactionTypeId, save.PartnerId, save.Mrn, DeclarationDate = save.DeclarationDate.ToDateTime(TimeOnly.MinValue),
             save.CustomsOfficeCode, save.BrokerPartnerId, save.DispatchCountryCode, save.OriginCountryCode, save.PreferenceCode, save.ProofOfOriginType,
@@ -51,7 +51,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
 
     public async Task<CustomsDeclarationDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_CustomsDeclaration_Get", new { CompanyId = companyId, Id = id }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsDeclaration_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         if (h is null)
@@ -69,7 +69,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     }
 
     public async Task<IReadOnlyList<CustomsDeclarationRow>> ListAsync(int companyId, DateOnly? from, DateOnly? to, CustomsDeclarationStatus? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(Command("purch.usp_CustomsDeclaration_List", new
+        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_CustomsDeclaration_List", new
             {
                 CompanyId = companyId, From = from?.ToDateTime(TimeOnly.MinValue), To = to?.ToDateTime(TimeOnly.MinValue), Status = (byte?)status,
             }, ct)).ConfigureAwait(false))
@@ -77,15 +77,15 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
                 (ImportVatPaymentMode)r.VatPaymentMode, r.CustomsValueRon, r.DutyRon, r.VatRon, (CustomsDeclarationStatus)r.Status))];
 
     public Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(Command("purch.usp_CustomsDeclaration_SetStatus",
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_CustomsDeclaration_SetStatus",
             new { Id = id, Status = (byte)status, Number = number, UserId = userId, RowVersion = rowVersion }, ct));
 
     public Task<bool> IsConsumedByValidatedReceiptAsync(long id, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<bool>(Command("purch.usp_CustomsDeclaration_IsConsumed", new { Id = id }, ct));
+        session.Connection.ExecuteScalarAsync<bool>(session.Proc("purch.usp_CustomsDeclaration_IsConsumed", new { Id = id }, ct));
 
     public Task<int> SaveDutyRateAsync(int? id, string cnCode, string? countryCode, int? countryGroupId, string preferenceCode, byte measureType, decimal ratePct,
         string? proofOfOriginType, DateOnly validFrom, DateOnly? validTo, byte source, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("purch.usp_CustomsDutyRate_Save", new
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("purch.usp_CustomsDutyRate_Save", new
         {
             Id = id, CnCode = cnCode, CountryCode = countryCode, CountryGroupId = countryGroupId, PreferenceCode = preferenceCode, MeasureType = measureType,
             RatePct = ratePct, ProofOfOriginType = proofOfOriginType, ValidFrom = validFrom.ToDateTime(TimeOnly.MinValue), ValidTo = validTo?.ToDateTime(TimeOnly.MinValue),
@@ -93,24 +93,21 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         }, ct));
 
     public async Task<IReadOnlyList<DutyRateDto>> ListDutyRatesAsync(string? cnCode, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<RateRow>(Command("purch.usp_CustomsDutyRate_List", new { CnCode = cnCode }, ct)).ConfigureAwait(false))
+        [.. (await session.Connection.QueryAsync<RateRow>(session.Proc("purch.usp_CustomsDutyRate_List", new { CnCode = cnCode }, ct)).ConfigureAwait(false))
             .Select(r => new DutyRateDto(r.Id, r.CnCode, r.CountryCode, r.CountryGroupId, r.PreferenceCode, r.MeasureType, r.RatePct, r.ProofOfOriginType,
                 DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.Source))];
 
     public Task<int> SaveCountryGroupAsync(int? id, string code, string name, bool isActive, IReadOnlyList<string> countries, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<int>(Command("purch.usp_CustomsCountryGroup_Save",
+        session.Connection.ExecuteScalarAsync<int>(session.Proc("purch.usp_CustomsCountryGroup_Save",
             new { Id = id, Code = code, Name = name, IsActive = isActive, Countries = JsonSerializer.Serialize(countries) }, ct));
 
     public async Task<IReadOnlyList<CountryGroupDto>> ListCountryGroupsAsync(CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_CustomsCountryGroup_List", null, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsCountryGroup_List", null, ct)).ConfigureAwait(false);
         var groups = (await grid.ReadAsync<(int Id, string Code, string Name, bool IsActive)>().ConfigureAwait(false)).ToList();
         var members = (await grid.ReadAsync<(int GroupId, string CountryCode)>().ConfigureAwait(false)).ToLookup(m => m.GroupId, m => m.CountryCode);
         return [.. groups.Select(g => new CountryGroupDto(g.Id, g.Code, g.Name, g.IsActive, [.. members[g.Id]]))];
     }
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record InvoiceRow(long InvoiceId, int PartnerId, string CurrencyCode, decimal ExchangeRate, byte Status, string VatOperationType, string? DispatchCountryCode);
 
@@ -131,7 +128,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
 {
     public async Task<ImportCostData?> GetImportCostDataAsync(int companyId, long receiptId, long? declarationId, IReadOnlyCollection<long> costLineIds, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_ImportReceipt_CostData", new
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_ImportReceipt_CostData", new
         {
             CompanyId = companyId, ReceiptId = receiptId, DeclarationId = declarationId, CostLineIds = JsonSerializer.Serialize(costLineIds),
         }, ct)).ConfigureAwait(false);
@@ -143,7 +140,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     }
 
     public Task SaveImportCostsAsync(long receiptId, IReadOnlyList<ReceiptCostSave> costs, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_ImportReceipt_SaveCosts", new
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_ImportReceipt_SaveCosts", new
         {
             ReceiptId = receiptId,
             Costs = JsonSerializer.Serialize(costs.Select(c => new
@@ -154,7 +151,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
 
     public async Task<(bool HasCosts, decimal FxDifferenceRon, IReadOnlyList<byte> DeclarationStatuses)> RefreshReceiptCostsAsync(long receiptId, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_ImportReceipt_RefreshCosts", new { ReceiptId = receiptId }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_ImportReceipt_RefreshCosts", new { ReceiptId = receiptId }, ct))
             .ConfigureAwait(false);
         var head = await grid.ReadSingleAsync<(bool HasCosts, decimal FxDifferenceRon)>().ConfigureAwait(false);
         var statuses = (await grid.ReadAsync<byte>().ConfigureAwait(false)).ToList();
@@ -163,7 +160,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
 
     public async Task<IReadOnlyList<LandedCostTargetData>> GetTargetsAsync(int companyId, IReadOnlyCollection<long> receiptIds, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_LandedCost_Targets",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_LandedCost_Targets",
             new { CompanyId = companyId, ReceiptIds = JsonSerializer.Serialize(receiptIds) }, ct)).ConfigureAwait(false);
         var lines = (await grid.ReadAsync<TargetRow>().ConfigureAwait(false)).ToList();
         var tracking = (await grid.ReadAsync<(long LineId, long TrackingId)>().ConfigureAwait(false)).ToLookup(t => t.LineId, t => t.TrackingId);
@@ -174,7 +171,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     public Task<long> SaveAllocationAsync(int companyId, int transactionTypeId, long invoiceId, DateOnly date, AllocationBasis basis, LandedCostComponent component,
         decimal amountRon, IReadOnlyList<(long InvoiceLineId, decimal AmountRon)> sources, IReadOnlyList<(long ReceiptLineId, decimal BasisValue, decimal AmountRon)> targets,
         int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(Command("purch.usp_LandedCost_Save", new
+        session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_LandedCost_Save", new
         {
             CompanyId = companyId, TransactionTypeId = transactionTypeId, InvoiceId = invoiceId, AllocationDate = date.ToDateTime(TimeOnly.MinValue), Basis = (byte)basis,
             Component = (byte)component, AmountRon = amountRon,
@@ -183,11 +180,11 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
         }, ct));
 
     public Task SetAllocationValidatedAsync(long id, int? stockAdjustmentId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(Command("purch.usp_LandedCost_SetValidated", new { Id = id, StockAdjustmentId = stockAdjustmentId, UserId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_LandedCost_SetValidated", new { Id = id, StockAdjustmentId = stockAdjustmentId, UserId = userId }, ct));
 
     public async Task<LandedCostAllocationDto?> GetAllocationAsync(int companyId, long id, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_LandedCost_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_LandedCost_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<AllocationRow>().ConfigureAwait(false);
         var targets = (await grid.ReadAsync<LandedCostTargetDto>().ConfigureAwait(false)).ToList();
         return h is null ? null : new LandedCostAllocationDto(h.Id, h.SourceDocumentId, DateOnly.FromDateTime(h.AllocationDate), (AllocationBasis)h.Basis,
@@ -195,29 +192,22 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     }
 
     public async Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(int companyId, long receiptId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<(long ReceiptLineId, byte Component, string SourceType, long SourceLineId, decimal AmountRon)>(Command(
+        [.. (await session.Connection.QueryAsync<(long ReceiptLineId, byte Component, string SourceType, long SourceLineId, decimal AmountRon)>(session.Proc(
                 "purch.usp_ImportReceipt_Costs", new { CompanyId = companyId, ReceiptId = receiptId }, ct)).ConfigureAwait(false))
             .Select(r => new ReceiptLineCostDto(r.ReceiptLineId, (LandedCostComponent)r.Component, r.SourceType, r.SourceLineId, r.AmountRon))];
 
     public async Task<IReadOnlyList<(long ReceiptId, int WarehouseId)>> GetReceiptWarehousesAsync(int companyId, IReadOnlyCollection<long> receiptIds, CancellationToken ct)
     {
-        using var ids = new DataTable();
-        ids.Columns.Add("Id", typeof(long));
-        foreach (var id in receiptIds)
-        {
-            ids.Rows.Add(id);
-        }
-
-        return [.. await session.Connection.QueryAsync<(long ReceiptId, int WarehouseId)>(Command("purch.usp_ImportReceipt_Warehouses",
-            new { CompanyId = companyId, ReceiptIds = ids.AsTableValuedParameter("core.BigIdList") }, ct)).ConfigureAwait(false)];
+        return [.. await session.Connection.QueryAsync<(long ReceiptId, int WarehouseId)>(session.Proc("purch.usp_ImportReceipt_Warehouses",
+            new { CompanyId = companyId, ReceiptIds = Tvp.Ids(receiptIds, "core.BigIdList") }, ct)).ConfigureAwait(false)];
     }
 
     public async Task<IReadOnlyList<IntrastatPurchaseValueDto>> GetIntrastatValuesAsync(int companyId, DateOnly month, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<IntrastatPurchaseValueDto>(Command("purch.usp_ImportCost_IntrastatValues",
+        [.. await session.Connection.QueryAsync<IntrastatPurchaseValueDto>(session.Proc("purch.usp_ImportCost_IntrastatValues",
             new { CompanyId = companyId, Month = new DateOnly(month.Year, month.Month, 1).ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
 
     public Task<long> SaveShipmentAsync(int companyId, SaveImportShipment save, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<long>(Command("purch.usp_ImportShipment_Save", new
+        session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_ImportShipment_Save", new
         {
             save.Id, CompanyId = companyId, save.Number, save.PartnerId, save.Incoterm, save.IncotermPlace, save.TransportModeCode, save.ContainerOrVehicleNo, save.Uit,
             Etd = save.Etd?.ToDateTime(TimeOnly.MinValue), Eta = save.Eta?.ToDateTime(TimeOnly.MinValue), ArrivedAt = save.ArrivedAt?.ToDateTime(TimeOnly.MinValue),
@@ -234,7 +224,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
 
     private async Task<IReadOnlyList<ImportShipmentDto>> Shipments(int companyId, long? id, bool openOnly, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("purch.usp_ImportShipment_List",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_ImportShipment_List",
             new { CompanyId = companyId, Id = id, OpenOnly = openOnly }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ShipmentRow>().ConfigureAwait(false)).ToList();
         var docs = (await grid.ReadAsync<(long ShipmentId, string DocumentType, long DocumentId, string? Number, byte? Status)>().ConfigureAwait(false))
@@ -247,9 +237,6 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
             [.. docs[r.Id].Select(d => new ShipmentDocumentDto(d.DocumentType, d.DocumentId, d.Number, d.Status))],
             [.. costs[r.Id].Select(c => new ShipmentExpectedCostDto(c.Id, (LandedCostComponent)c.Component, c.Description, c.EstimatedRon, c.InvoiceId))], r.RowVersion))];
     }
-
-    private CommandDefinition Command(string procedure, object? parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record TargetRow(long ReceiptId, long ReceiptLineId, byte ReceiptStatus, bool IsReversed, int ItemVariantId, decimal AcceptedQtyBase, decimal NetAmountRon,
         decimal? WeightKg, decimal? VolumeM3);

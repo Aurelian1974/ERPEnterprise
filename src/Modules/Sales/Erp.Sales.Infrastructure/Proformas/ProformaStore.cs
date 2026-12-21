@@ -1,7 +1,7 @@
-using System.Data;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 using Erp.Finance.Contracts.Treasury;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Orders;
@@ -20,7 +20,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     {
         ArgumentNullException.ThrowIfNull(proforma);
         var header = JsonSerializer.Serialize(proforma with { Lines = [], RowVersion = null });
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(Command("sales.usp_Proforma_Save", new
+        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_Proforma_Save", new
         {
             CompanyId = companyId, Header = header, Lines = JsonSerializer.Serialize(proforma.Lines), proforma.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -29,7 +29,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
 
     public async Task<ProformaDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(Command("sales.usp_Proforma_Get",
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Proforma_Get",
             new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
@@ -50,7 +50,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     public async Task<IReadOnlyList<ProformaRow>> ListAsync(int companyId, GetProformas query, int userId, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return (await session.Connection.QueryAsync<ListRow>(Command("sales.usp_Proforma_List", new
+        return (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Proforma_List", new
         {
             CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesOrderId, query.Search,
         }, ct)).ConfigureAwait(false)).Select(r => new ProformaRow(r.Id, r.Number, Of(r.DocDate), Of(r.DueDate), (ProformaKind)r.Kind, r.PartnerId, r.PartnerName,
@@ -60,7 +60,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     public async Task<ProformaState> SetStatusAsync(int companyId, long id, byte action, string? number, string? note, byte[]? rowVersion, int userId,
         CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<StateRow>(Command("sales.usp_Proforma_SetStatus", new
+        var r = await session.Connection.QuerySingleAsync<StateRow>(session.Proc("sales.usp_Proforma_SetStatus", new
         {
             CompanyId = companyId, Id = id, Action = action, Number = number, Note = note, RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -82,27 +82,27 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
 
     public async Task<(long Id, string CurrencyCode, decimal ExchangeRate)?> FindByReferenceAsync(int companyId, int partnerId, string reference, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<FoundRow>(Command("sales.usp_Proforma_Lookup",
+        var r = await session.Connection.QuerySingleOrDefaultAsync<FoundRow>(session.Proc("sales.usp_Proforma_Lookup",
             new { CompanyId = companyId, Mode = (byte)1, PartnerId = partnerId, Ref = reference }, ct)).ConfigureAwait(false);
         return r is null ? null : (r.Id, r.CurrencyCode.Trim(), r.ExchangeRate);
     }
 
     public async Task<IReadOnlyList<long>> OpenForOrderAsync(int companyId, long salesOrderId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<long>(Command("sales.usp_Proforma_Lookup",
+        (await session.Connection.QueryAsync<long>(session.Proc("sales.usp_Proforma_Lookup",
             new { CompanyId = companyId, Mode = (byte)2, SalesOrderId = salesOrderId }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<ProformaDto>> GetOpenAsync(int companyId, int partnerId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<OpenRow>(Command("sales.usp_Proforma_Lookup", new { CompanyId = companyId, Mode = (byte)3, PartnerId = partnerId }, ct))
+        (await session.Connection.QueryAsync<OpenRow>(session.Proc("sales.usp_Proforma_Lookup", new { CompanyId = companyId, Mode = (byte)3, PartnerId = partnerId }, ct))
             .ConfigureAwait(false)).Select(r => new ProformaDto(r.Id, r.Number, Of(r.DocDate), Of(r.DueDate), (ProformaKind)r.Kind, r.PartnerId, r.SalesOrderId,
             r.CurrencyCode.Trim(), r.TotalAmount, r.PaidAmount)).ToList();
 
     public async Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(int companyId, long proformaId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<PaymentRow>(Command("sales.usp_Proforma_Lookup", new { CompanyId = companyId, Mode = (byte)4, Id = proformaId }, ct))
+        (await session.Connection.QueryAsync<PaymentRow>(session.Proc("sales.usp_Proforma_Lookup", new { CompanyId = companyId, Mode = (byte)4, Id = proformaId }, ct))
             .ConfigureAwait(false)).Select(Payment).ToList();
 
     private async Task<ProformaPaymentResult> PaymentAsync(object parameters, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<PaymentResultRow>(Command("sales.usp_Proforma_Payment", parameters, ct)).ConfigureAwait(false);
+        var r = await session.Connection.QuerySingleAsync<PaymentResultRow>(session.Proc("sales.usp_Proforma_Payment", parameters, ct)).ConfigureAwait(false);
         return new ProformaPaymentResult(new ProformaState(r.Id, r.Number, (ProformaStatus)r.Status, r.RowVersion), r.SalesOrderId, r.AdvanceReleased);
     }
 
@@ -112,9 +112,6 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>
-        new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -150,18 +147,17 @@ public sealed class SalesDocumentSendStore(IDbSession session) : ISalesDocumentS
     public async Task<(long Id, string? Number, byte Status, short Revision, byte[] RowVersion)> MarkSentAsync(int companyId, SalesDocumentType documentType,
         long id, SendChannel channel, string? recipient, int? attachmentId, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<StateRow>(new CommandDefinition("sales.usp_SalesDocument_MarkSent", new
+        var r = await session.Connection.QuerySingleAsync<StateRow>(session.Proc("sales.usp_SalesDocument_MarkSent", new
         {
             CompanyId = companyId, DocumentType = (byte)documentType, Id = id, Channel = (byte)channel, Recipient = recipient, AttachmentId = attachmentId,
             UserId = userId,
-        }, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        }, ct)).ConfigureAwait(false);
         return (r.Id, r.Number, r.Status, r.Revision, r.RowVersion);
     }
 
     public async Task<IReadOnlyList<SalesDocumentSendDto>> ListAsync(int companyId, SalesDocumentType documentType, long id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SendRow>(new CommandDefinition("sales.usp_SalesDocument_Sends",
-            new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, session.Transaction, commandType: CommandType.StoredProcedure,
-            cancellationToken: ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<SendRow>(session.Proc("sales.usp_SalesDocument_Sends",
+            new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, ct)).ConfigureAwait(false))
         .Select(r => new SalesDocumentSendDto(r.Id, r.Revision, (SendChannel)r.Channel, r.Recipient, r.SentAt, r.SentBy, r.SentByName, r.AttachmentId)).ToList();
 
     private sealed record StateRow(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
@@ -176,9 +172,8 @@ public sealed class SalesDocumentSendStore(IDbSession session) : ISalesDocumentS
 public sealed class SalesBacklogForecast(IDbSession session) : ISalesBacklogForecast
 {
     public async Task<IReadOnlyList<SalesBacklogRow>> GetOpenAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(new CommandDefinition("sales.usp_SalesBacklog_Forecast",
-            new { CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue) }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false))
+        (await session.Connection.QueryAsync<Row>(session.Proc("sales.usp_SalesBacklog_Forecast",
+            new { CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
         .Select(r => new SalesBacklogRow(r.DocumentId, (SalesDocumentType)r.DocumentType, r.Number, r.PartnerId, r.CurrencyCode.Trim(), r.AmountWithVat,
             r.AmountWithVatRon, DateOnly.FromDateTime(r.ExpectedReceiptDate), r.IsAdvance, r.IsOnHold)).ToList();
 

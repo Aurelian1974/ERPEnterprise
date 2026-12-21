@@ -1,6 +1,6 @@
-using System.Data;
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Data;
 
 namespace Erp.Purchasing.Infrastructure.Events;
 
@@ -14,7 +14,6 @@ public sealed class PostponeNeedLinesOnItemChanged(IDbSession session) : IIntegr
     {
         session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
-        await session.Connection.ExecuteAsync(new CommandDefinition("purch.usp_PurchaseNeedLine_PostponeInactive", new { evt.ItemId }, session.Transaction,
-            commandType: CommandType.StoredProcedure, cancellationToken: ct)).ConfigureAwait(false);
+        await session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseNeedLine_PostponeInactive", new { evt.ItemId }, ct)).ConfigureAwait(false);
     }
 }
