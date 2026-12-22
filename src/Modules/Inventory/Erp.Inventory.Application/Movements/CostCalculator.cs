@@ -41,7 +41,7 @@ public static class CostCalculator
     public static decimal? CostFor(StockMovementRequest r) =>
         r.QtyBase > 0 || string.Equals(r.MovementTypeCode, ImposedCostMovementType, StringComparison.Ordinal) ? r.InboundUnitCost : null;
 
-    public static CostedPosting Calculate(IReadOnlyList<CostedPostingLine> lines, DateOnly movementDate, CostLoad load)
+    public static CostedPosting Calculate(IReadOnlyList<CostedPostingLine> lines, DateOnly movementDate, CostLoad load, PrecisionInfo amounts)
     {
         var results = new Dictionary<int, CostLineResult>();
         // Straturile noi au numere unice in tot apelul (o plaja pe cheie), pentru maparea LayerRef → Id din inv.usp_StockMovement_Post.
@@ -76,7 +76,7 @@ public static class CostCalculator
                     c.Layer.Id)).ToList());
             }
 
-            results[line.Row] = CostEngine.Apply(key, new CostLine(line.Row, r.QtyBase, movementDate, long.MaxValue / 2 + line.Row, CostFor(r), counter, reversal));
+            results[line.Row] = CostEngine.Apply(key, new CostLine(line.Row, r.QtyBase, movementDate, long.MaxValue / 2 + line.Row, CostFor(r), counter, reversal), amounts);
         }
 
         var keyOf = lines.ToDictionary(l => l.Row, l => new CostKey(l.Request.WarehouseId, l.Request.DepotId, l.Request.ItemVariantId, l.Request.LotId));

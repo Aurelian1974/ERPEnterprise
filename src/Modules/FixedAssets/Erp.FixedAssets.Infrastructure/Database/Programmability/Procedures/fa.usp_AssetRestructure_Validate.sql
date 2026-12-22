@@ -14,6 +14,9 @@ BEGIN
     -- Intoarce fisele implicate (cu rolul), apoi RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Status tinyint, @Current binary(8), @Kind varchar(5), @Date date, @Month date, @TargetAssetId bigint;
     SELECT @Status = Status, @Current = RowVersion, @Kind = RestructureKind, @Date = DocumentDate, @Month = EffectiveMonth, @TargetAssetId = TargetAssetId
@@ -219,7 +222,7 @@ BEGIN
         HAVING SUM(x.GrossDelta) > 0
     ), s AS (
         SELECT m.SourceAssetId, m.AssetId, g.Operation, g.Remaining,
-               CAST(ROUND(g.Remaining * m.Gross / v.GrossValue, 2) AS decimal(19,2)) AS Share,
+               CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(g.Remaining * m.Gross / v.GrossValue, @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS Share,
                ROW_NUMBER() OVER (PARTITION BY m.SourceAssetId ORDER BY m.AssetId DESC) AS FromLast,
                CASE WHEN SUM(m.Gross) OVER (PARTITION BY m.SourceAssetId) >= v.GrossValue THEN 1 ELSE 0 END AS MovesAll
         FROM m

@@ -10,6 +10,10 @@ BEGIN
     -- inventar (modul 1) se deblocheaza, iar inghetarea articolelor (modul 2) se termina odata cu starea „numarare inchisa”.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Cantitate x cost sau pret: operanzii adusi la decimal(19,6) si decimal(18,6), ca produsul (12 zecimale) sa nu fie scurtat inaintea functiei, care il primeste la 10.
 
     DECLARE @Status tinyint, @Version binary(8), @WarehouseId int, @Number nvarchar(40);
     SELECT @Status = Status, @Version = RowVersion, @WarehouseId = WarehouseId, @Number = Number
@@ -39,7 +43,7 @@ BEGIN
     INSERT INTO inv.InventoryDifference (InventoryCountId, ItemVariantId, LotId, SerialId, BinCode, NewLotCode, NewExpiryDate, BookQty, CountedQty, UnitCost,
         DiffValue, IsForeignSerial, CreatedBy)
     SELECT @Id, k.ItemVariantId, k.LotId, k.SerialId, k.BinCode, k.NewLotCode, k.NewExpiryDate, k.BookQty, k.FinalQty, k.UnitCost,
-        CASE WHEN k.IsForeignSerial = 1 THEN 0 ELSE ROUND((k.FinalQty - k.BookQty) * k.UnitCost, 2) END, k.IsForeignSerial, @UserId
+        CASE WHEN k.IsForeignSerial = 1 THEN 0 ELSE (SELECT CAST(CASE WHEN k.FinalQty < k.BookQty THEN -rnd.Amount ELSE rnd.Amount END AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(ABS(k.FinalQty - k.BookQty) AS decimal(19,6)) * CAST(k.UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) END, k.IsForeignSerial, @UserId
     FROM #Keys AS k;
 
     IF EXISTS (SELECT 1 FROM inv.Warehouse WHERE Id = @WarehouseId AND IsBlocked = 1 AND BlockReason = CONCAT(N'Inventar ', @Number))

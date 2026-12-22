@@ -25,7 +25,14 @@ public sealed class CompanyRoundingTests
         Assert.Equal(0.12m, StockAgingRules.Depreciation(2.50m, 5m, TestPrecision.ToEven));
         Assert.Equal(0.13m, StockAgingRules.Average(0.10m, 0.15m, TestPrecision.Default));
         Assert.Equal(0.12m, StockAgingRules.Average(0.10m, 0.15m, TestPrecision.ToEven));
+
+        // Motorul de cost (R112): intrarea de o bucata la costul unitar 0,125 valoreaza 0,13 sau 0,12.
+        Assert.Equal(0.13m, Inbound(TestPrecision.Default));
+        Assert.Equal(0.12m, Inbound(TestPrecision.ToEven));
     }
+
+    private static decimal Inbound(Erp.Core.Contracts.PrecisionInfo amounts) =>
+        CostEngine.Apply(new CostKeyState { Method = CostMethod.Average }, new CostLine(1, 1m, new DateOnly(2026, 11, 2), 1, 0.125m), amounts).Amount;
 
     private static (decimal Markup, decimal Cost) Markup(Erp.Core.Contracts.PrecisionInfo amounts)
     {

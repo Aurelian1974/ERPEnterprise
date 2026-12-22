@@ -12,6 +12,10 @@ BEGIN
     -- iesirii (S3) in valoarea minusurilor, ca procesul-verbal sa bata cu nota; inventarul devine finalizat. Intoarce propunerile de depreciere.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Cantitate x cost sau pret: operanzii adusi la decimal(19,6) si decimal(18,6), ca produsul (12 zecimale) sa nu fie scurtat inaintea functiei, care il primeste la 10.
 
     IF NOT EXISTS (SELECT 1 FROM inv.InventoryCount WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id AND CompanyId = @CompanyId AND Status = 4)
         THROW 54653, N'Se finalizează doar un inventar cu diferențele stabilite.', 1;
@@ -19,7 +23,7 @@ BEGIN
     UPDATE d
     SET MovementId = x.FirstMovementId,
         UnitCost = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN ROUND(x.Amount / x.Qty, 6) ELSE d.UnitCost END,
-        DiffValue = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN -ROUND(x.Amount + d.LotCorrectionQty * ROUND(x.Amount / x.Qty, 6), 2) ELSE d.DiffValue END,
+        DiffValue = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN -(SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(x.Amount + d.LotCorrectionQty * ROUND(x.Amount / x.Qty, 6), @AmountDecimals, @RoundingMode) AS rnd) ELSE d.DiffValue END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM inv.InventoryDifference AS d
     JOIN (
@@ -37,7 +41,7 @@ BEGIN
     SELECT c.Id, c.Number, c.RowVersion, c.HandoverId FROM inv.InventoryCount AS c WHERE c.Id = @Id;
 
     SELECT d.Id, d.ItemVariantId, v.Code AS VariantCode, d.LotId, lot.LotCode, lot.CkuCode, d.CountedQty, d.UnitCost,
-        CAST(ROUND(d.CountedQty * d.UnitCost, 2) AS decimal(19,2)) AS Value, d.DepreciationPct, d.DepreciationReason
+        CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(d.CountedQty AS decimal(19,6)) * CAST(d.UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS Value, d.DepreciationPct, d.DepreciationReason
     FROM inv.InventoryDifference AS d
     JOIN core.ItemVariant AS v ON v.Id = d.ItemVariantId
     LEFT JOIN inv.Lot AS lot ON lot.Id = d.LotId

@@ -82,6 +82,61 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_cost_from_the_engine_and_the_retail_value_from_the_procedure_follow_the_rounding_mode_of_the_company()
+    {
+        // 0,5 bucati la costul 0,25 si la pretul cu amanuntul 0,25: 0,125 in ambele parti. Costul il calculeaza motorul din aplicatie
+        // (CostEngine), valoarea cu amanuntul procedura inv.usp_StockMovement_Post (core.fn_RoundAmount); amandoua cu modul firmei (R112).
+        var store = await NewStore(2);
+        var variant = await Variant();
+        await SetPrice(store, variant, 0.25m, Today.AddDays(-3));
+        var away = (await Post(Today.AddDays(-2), Line("LOAD", store, variant, 0.5m, 0.25m))).Movements.Single();
+        Assert.Equal((0.13m, 0.13m), (away.CostAmount, (await Retail(away.MovementId)).Retail));
+        Assert.Equal(0.13m, PrecisionRounding.Amount(0.5m * 0.25m, Erp.Testing.Sql.TestPrecision.Default));
+
+        const string SetMode = """
+            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
+            """;
+        await Execute(SetMode, new { Mode = 0, Database.CompanyId });
+        try
+        {
+            var even = (await Post(Today.AddDays(-1), Line("LOAD", store, variant, 0.5m, 0.25m))).Movements.Single();
+            Assert.Equal((0.12m, 0.12m), (even.CostAmount, (await Retail(even.MovementId)).Retail));
+            Assert.Equal(0.12m, PrecisionRounding.Amount(0.5m * 0.25m, Erp.Testing.Sql.TestPrecision.ToEven));
+
+            // Modul 3 (in jos) depinde de semn: motorul si procedura rotunjesc marimea si pun semnul dupa, deci intrarea si iesirea aceleiasi
+            // cantitati se anuleaza (0,12 si -0,12; rotunjirea valorii cu semn ar da -0,13 la iesire si un rest de -0,01 la stoc zero).
+            await Execute(SetMode, new { Mode = 3, Database.CompanyId });
+            var other = await Variant();
+            await SetPrice(store, other, 0.25m, Today.AddDays(-3));
+            var entry = (await Post(Today.AddDays(-1), Line("LOAD", store, other, 0.5m, 0.25m))).Movements.Single();
+            var exit = (await Post(Today, Line("UNLOAD", store, other, -0.5m))).Movements.Single();
+            Assert.Equal((0.12m, (0.12m, 0.01m)), (entry.CostAmount, await Retail(entry.MovementId)));
+            Assert.Equal((-0.12m, (-0.12m, -0.01m)), (exit.CostAmount, await Retail(exit.MovementId)));
+            Assert.Equal((0m, 0m), await Query<(decimal, decimal)>(
+                "SELECT ISNULL(SUM(QtyOnHand), 0), ISNULL(SUM(RetailValueOnHand), 0) FROM inv.Stock WHERE WarehouseId = @W AND ItemVariantId = @V",
+                new { W = store, V = other }));
+
+            // Scaderea de pret (inv.usp_RetailPriceChange_Validate): o bucata de la 2,00 la 1,00 da diferenta -1,00, iar TVA-ul ei inclus
+            // (11%: 0,0991) se rotunjeste ca marime, 0,09, cu semnul dupa; rotunjirea valorii cu semn ar da -0,10.
+            var cheaper = await Variant();
+            await SetPrice(store, cheaper, 2m, Today.AddDays(-3));
+            await Post(Today.AddDays(-1), Line("LOAD", store, cheaper, 1m, 1m));
+            await SetPrice(store, cheaper, 1m, Today);
+            Assert.Equal((-1.00m, -0.09m), await Query<(decimal, decimal)>(
+                "SELECT TOP (1) DiffAmount, DiffVatAmount FROM inv.RetailPriceChangeLine WHERE ItemVariantId = @V ORDER BY Id DESC", new { V = cheaper }));
+            Assert.Equal(1.00m, await Query<decimal>(
+                "SELECT SUM(RetailValueOnHand) FROM inv.Stock WHERE WarehouseId = @W AND ItemVariantId = @V", new { W = store, V = cheaper }));
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+        }
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S3-3.7")]
     public async Task A_receipt_in_a_retail_store_needs_a_price_and_a_price_change_revalues_the_stock()
     {

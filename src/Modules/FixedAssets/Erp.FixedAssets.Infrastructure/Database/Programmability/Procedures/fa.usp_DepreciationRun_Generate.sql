@@ -23,6 +23,9 @@ BEGIN
     -- Ciorna existenta a lunii se regenereaza; luna validata e refuzata (65255). Cu @Simulate = 1 nu scrie nimic si intoarce aceleasi agregate ca _Get.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @MonthEnd date = EOMONTH(@PeriodMonth), @RunId bigint, @Status tinyint;
     SELECT @RunId = Id, @Status = Status
@@ -181,7 +184,7 @@ BEGIN
             ) AS rm
             CROSS APPLY (
                 SELECT CASE WHEN pr.Method = 1 AND rm.Months > 0
-                            THEN CASE WHEN hs.Gross - hs.Depreciation > 0 THEN ROUND((hs.Gross - hs.Depreciation) / rm.Months, 2) ELSE 0 END
+                            THEN CASE WHEN hs.Gross - hs.Depreciation > 0 THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount((hs.Gross - hs.Depreciation) / rm.Months, @AmountDecimals, @RoundingMode) AS rnd) ELSE 0 END
                             ELSE h.HistoricalDepreciation END AS HistoricalRate
             ) AS r
             WHERE l.LineKind IN ('REGULAR', 'CATCH_UP') AND v.RevaluationReserve > 0
@@ -192,18 +195,19 @@ BEGIN
 
     INSERT INTO #Lines (AssetId, AssetBookId, BookCode, AssetGroupId, CostCenterId, LineKind, PlanMonth, Amount, Units, IsLastMonth)
     SELECT t.AssetId, t.AssetBookId, 'BOOK', t.AssetGroupId, t.CostCenterId, 'GRANT_RELEASE', @PeriodMonth,
-           CASE WHEN t.IsLast = 1 OR t.Proposed >= t.Remaining THEN t.Remaining ELSE t.Proposed END, NULL, 0
+           CASE WHEN t.IsLast = 1 OR p.Proposed >= t.Remaining THEN t.Remaining ELSE p.Proposed END, NULL, 0
     FROM (
         SELECT l.AssetId, l.AssetBookId, l.AssetGroupId, MAX(l.CostCenterId) AS CostCenterId, MAX(CAST(l.IsLastMonth AS tinyint)) AS IsLast,
                MAX(g.Remaining) AS Remaining,
-               CAST(ROUND(SUM(l.Amount) * MAX(g.Remaining) / NULLIF(MAX(v.GrossValue - v.AccumulatedDepreciation - v.Impairment), 0), 2) AS decimal(19,2)) AS Proposed
+               SUM(l.Amount) AS Amount, NULLIF(MAX(v.GrossValue - v.AccumulatedDepreciation - v.Impairment), 0) AS NetValue
         FROM #Lines AS l
         JOIN fa.tvf_AssetGrant(@CompanyId) AS g ON g.AssetId = l.AssetId
         JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = l.AssetId AND v.BookCode = 'BOOK'
         WHERE l.BookCode = 'BOOK' AND l.LineKind IN ('REGULAR', 'CATCH_UP') AND g.Remaining > 0
         GROUP BY l.AssetId, l.AssetBookId, l.AssetGroupId
     ) AS t
-    WHERE t.Proposed > 0 OR t.IsLast = 1;
+    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS Proposed FROM core.fn_RoundAmount(t.Amount * t.Remaining / t.NetValue, @AmountDecimals, @RoundingMode) AS rnd) AS p
+    WHERE p.Proposed > 0 OR t.IsLast = 1;
 
     DECLARE @Book decimal(19,2), @Tax decimal(19,2), @Ifrs decimal(19,2), @Surplus decimal(19,2), @Assets int;
     SELECT @Book = ISNULL(SUM(CASE WHEN BookCode = 'BOOK' AND LineKind IN ('REGULAR', 'CATCH_UP') THEN Amount END), 0),

@@ -76,6 +76,39 @@ public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClas
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_value_of_a_shortage_is_the_rounded_magnitude_with_the_sign_put_after_on_a_directional_rounding_mode()
+    {
+        // Minus de 0,5 bucati la costul 0,25 pe modul 3 (in jos): inv.usp_InventoryCount_CloseCounting rotunjeste marimea (0,12) si pune semnul
+        // dupa, ca inv.usp_InventoryCount_Settlement si ca motorul de cost; rotunjirea valorii cu semn ar da -0,13 (R112).
+        const string SetMode = """
+            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
+            """;
+        var warehouse = await NewDepot();
+        var (item, ids) = await NewItem(Unique("IF"), true, "U");
+        await Send(new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.None, null, null, null, false, null));
+        var variant = ids[0];
+        await Post(false, Move("LOAD", warehouse, variant, 1, 0.25m));
+        var count = await Start(warehouse, CountFreezeMode.ScopeItems, scope: variant);
+        await Execute(SetMode, new { Mode = 3, Database.CompanyId });
+        try
+        {
+            await CountAndClose(count, (variant, null, "0.5"));
+            var minus = (await Send(new GetInventoryDifferences(count.Id))).Single();
+            Assert.Equal(("0.25", "-0.12"), (minus.UnitCost, minus.DiffValue));
+            // MinusValue e suma lui DiffValue (CloseCounting); UnsettledValue il rotunjeste inv.usp_InventoryCount_Settlement, tot pe marime.
+            var summary = (await Send(new GetInventorySettlement(count.Id))).Summary;
+            Assert.Equal(("0.12", "0.12"), (summary.MinusValue, summary.UnsettledValue));
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+        }
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S6-A1")]
     [Trait("Criteriu", "02.05-S6-A9")]
     public async Task Finalizing_posts_the_differences_at_the_reference_date_with_the_s3_cost_and_the_stock_equals_the_count_plus_later_moves()

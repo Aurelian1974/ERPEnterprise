@@ -81,7 +81,8 @@ public interface IStockMovementStore
 /// </summary>
 public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license, IPeriodLock periods, ICurrentContext context, IOutbox outbox,
     TimeProvider time, CostRecalculator recalculator, Costing.LandedCostService landedCosts, Lots.LotService lots, Lots.ILotStore lotStore,
-    Lots.ISerialStore serialStore, Reservations.ReservationService reservations, Reservations.ProjectedAvailabilityService projected, IItemVariantService variants) : IStockLedger
+    Lots.ISerialStore serialStore, Reservations.ReservationService reservations, Reservations.ProjectedAvailabilityService projected, IItemVariantService variants,
+    IPrecisionService precision) : IStockLedger
 {
     public bool IsEnabled => license.IsModuleActive(InventoryModule.Code);
 
@@ -233,10 +234,11 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         lines = await ResolveLotsAsync(request, lines, ct).ConfigureAwait(false);
         var keys = lines.Select(l => new CostKey(l.Request.WarehouseId, l.Request.DepotId, l.Request.ItemVariantId, l.Request.LotId)).Distinct().ToList();
         var load = await store.LoadCostAsync(request.CompanyId, keys, lines.Select(l => l.ReversalOfId).OfType<long>().ToList(), ct).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(request.CompanyId, null, null, ct).ConfigureAwait(false);
         CostedPosting costed;
         try
         {
-            costed = CostCalculator.Calculate(lines, request.MovementDate, load);
+            costed = CostCalculator.Calculate(lines, request.MovementDate, load, amounts);
         }
         catch (Domain.Costing.CostLayerConsumedException e)
         {

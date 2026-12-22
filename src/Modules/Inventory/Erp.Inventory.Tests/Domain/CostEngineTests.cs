@@ -9,7 +9,7 @@ public sealed class CostEngineTests
     private static long seq;
 
     private static CostLineResult Post(CostKeyState key, decimal qty, decimal? unit = null, int day = 0) =>
-        CostEngine.Apply(key, new CostLine((int)Interlocked.Increment(ref seq), qty, Day.AddDays(day), seq, unit));
+        CostEngine.Apply(key, new CostLine((int)Interlocked.Increment(ref seq), qty, Day.AddDays(day), seq, unit), TestPrecision.Default);
 
     [Theory]
     [Trait("Criteriu", "02.05-S3-A3")]
@@ -87,7 +87,7 @@ public sealed class CostEngineTests
         Post(source, 5, 11, 3);
         var issue = Post(source, -6, day: 5);
         var counter = new CostCounter(-issue.Amount, issue.Consumptions.Select(c => new CostCounterPart(c.Qty, c.Value, c.Layer.LayerDate, c.Layer.Seq, c.Layer.Id)).ToList());
-        var receipt = CostEngine.Apply(target, new CostLine(999, 6, Day.AddDays(5), 999, null, counter));
+        var receipt = CostEngine.Apply(target, new CostLine(999, 6, Day.AddDays(5), 999, null, counter), TestPrecision.Default);
 
         Assert.Equal(-issue.Amount, receipt.Amount);
         Assert.Equal([Day, Day.AddDays(3)], receipt.CreatedLayers.Select(l => l.LayerDate));
@@ -103,13 +103,13 @@ public sealed class CostEngineTests
         Post(key, 4, 3, 1);
         var issue = Post(key, -6, day: 2);
         CostEngine.Apply(key, new CostLine(500, 6, Day.AddDays(3), 500, null, null,
-            new CostReversal(issue.Amount, issue.Consumptions.Select(c => (c.Layer, c.Qty, c.Value)).ToList(), (CostLayerState?)null)));
+            new CostReversal(issue.Amount, issue.Consumptions.Select(c => (c.Layer, c.Qty, c.Value)).ToList(), (CostLayerState?)null)), TestPrecision.Default);
         Assert.Equal((8m, 22m), (key.Qty, key.Value));
         Assert.Equal([4m, 4m], key.Layers.Select(l => l.QtyRemaining));
 
         Post(key, -5, day: 4);
         Assert.Throws<CostLayerConsumedException>(() => CostEngine.Apply(key, new CostLine(501, -4, Day.AddDays(5), 501, null, null,
-            new CostReversal(receipt.Amount, [], receipt.CreatedLayers.Single()))));
+            new CostReversal(receipt.Amount, [], receipt.CreatedLayers.Single())), TestPrecision.Default));
     }
 
     [Theory]
@@ -184,7 +184,7 @@ public sealed class CostMethodChangeTests
             {
                 row++;
                 var qty = random.Next(3) == 0 && key.Qty > 0 ? -random.Next(1, (int)key.Qty + 1) : random.Next(1, 40);
-                CostEngine.Apply(key, new CostLine(row, qty, day.AddDays(i), row, qty > 0 ? random.Next(100, 999) / 37m : null));
+                CostEngine.Apply(key, new CostLine(row, qty, day.AddDays(i), row, qty > 0 ? random.Next(100, 999) / 37m : null), TestPrecision.Default);
             }
 
             var before = key.Value;
@@ -199,7 +199,7 @@ public sealed class CostMethodChangeTests
             // O iesire care goleste cheia ia toata valoarea, cu noua metoda.
             if (key.Qty > 0)
             {
-                var issue = CostEngine.Apply(key, new CostLine(row + 1, -key.Qty, day.AddDays(21), row + 1, null));
+                var issue = CostEngine.Apply(key, new CostLine(row + 1, -key.Qty, day.AddDays(21), row + 1, null), TestPrecision.Default);
                 Assert.Equal(-before, issue.Amount);
                 Assert.Equal(0m, key.Value);
             }

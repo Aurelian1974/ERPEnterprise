@@ -23,8 +23,8 @@ public static class ReceiptRetailRules
     public const string NegativeMarkup = "PURCH_RECEIPT_NEGATIVE_MARKUP";
 
     /// <summary>
-    /// Valorile la amănunt ale liniilor acceptate (aceleași formule ca Stocurile la înregistrare; Stocurile rotunjesc fix, cu jumătatea departe de zero, în inv.usp_StockMovement_Post, până la R112, deci la altă
-    /// politică vederea poate diferi cu un ban): valoarea = cantitatea de bază × prețul cu TVA, rotunjită cu precizia firmei; TVA-ul
+    /// Valorile la amănunt ale liniilor acceptate (aceleași formule ca Stocurile la înregistrare, în inv.usp_StockMovement_Post, care rotunjește și ea cu
+    /// precizia firmei, prin core.fn_RoundAmount): valoarea = cantitatea de bază × prețul cu TVA, rotunjită cu precizia firmei; TVA-ul
     /// inclus = valoarea × cota / (100 + cota); adaosul = valoarea − TVA − costul (valoarea netă în lei a liniei).
     /// </summary>
     public static ReceiptRetailView Compute(GoodsReceiptDetail receipt, IReadOnlyDictionary<int, decimal> prices, PrecisionInfo amounts)

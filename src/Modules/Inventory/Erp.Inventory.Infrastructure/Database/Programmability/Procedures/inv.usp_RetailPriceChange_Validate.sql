@@ -12,6 +12,10 @@ BEGIN
     -- Pretul nou intra in vigoare de la data documentului (inv.RetailPrice).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Cantitate x cost sau pret: operanzii adusi la decimal(19,6) si decimal(18,6), ca produsul (12 zecimale) sa nu fie scurtat inaintea functiei, care il primeste la 10.
 
     DECLARE @Status tinyint, @Version binary(8), @WarehouseId int, @Date date;
     SELECT @Status = Status, @Version = RowVersion, @WarehouseId = WarehouseId, @Date = DocumentDate
@@ -36,15 +40,16 @@ BEGIN
 
     DECLARE @Keys TABLE (ItemVariantId int PRIMARY KEY, Qty decimal(19,6), Diff decimal(19,2));
     INSERT INTO @Keys
-    SELECT s.ItemVariantId, SUM(s.QtyOnHand), SUM(ROUND(s.QtyOnHand * l.NewPrice, 2) - s.RetailValueOnHand)
+    SELECT s.ItemVariantId, SUM(s.QtyOnHand), SUM(v.NewValue - s.RetailValueOnHand)
     FROM inv.Stock AS s
     JOIN inv.RetailPriceChangeLine AS l ON l.ItemVariantId = s.ItemVariantId AND l.RetailPriceChangeId = @Id
+    CROSS APPLY (SELECT CAST(CASE WHEN s.QtyOnHand < 0 THEN -rnd.Amount ELSE rnd.Amount END AS decimal(19,2)) AS NewValue FROM core.fn_RoundAmount(CAST(ABS(s.QtyOnHand) AS decimal(19,6)) * CAST(l.NewPrice AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS v
     WHERE s.WarehouseId = @WarehouseId
     GROUP BY s.ItemVariantId;
 
     UPDATE l
     SET OldPrice = p.Price, VatPercent = vr.[Percent], Qty = ISNULL(k.Qty, 0), DiffAmount = ISNULL(k.Diff, 0),
-        DiffVatAmount = ROUND(ISNULL(k.Diff, 0) * vr.[Percent] / (100 + vr.[Percent]), 2)
+        DiffVatAmount = (SELECT CAST(CASE WHEN k.Diff < 0 THEN -rnd.Amount ELSE rnd.Amount END AS decimal(19,2)) FROM core.fn_RoundAmount(ABS(ISNULL(k.Diff, 0)) * vr.[Percent] / (100 + vr.[Percent]), @AmountDecimals, @RoundingMode) AS rnd)
     FROM inv.RetailPriceChangeLine AS l
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS i ON i.Id = v.ItemId
@@ -54,7 +59,7 @@ BEGIN
     LEFT JOIN @Keys AS k ON k.ItemVariantId = l.ItemVariantId
     WHERE l.RetailPriceChangeId = @Id;
 
-    UPDATE s SET RetailValueOnHand = ROUND(s.QtyOnHand * l.NewPrice, 2)
+    UPDATE s SET RetailValueOnHand = (SELECT CAST(CASE WHEN s.QtyOnHand < 0 THEN -rnd.Amount ELSE rnd.Amount END AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(ABS(s.QtyOnHand) AS decimal(19,6)) * CAST(l.NewPrice AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd)
     FROM inv.Stock AS s
     JOIN inv.RetailPriceChangeLine AS l ON l.ItemVariantId = s.ItemVariantId AND l.RetailPriceChangeId = @Id
     WHERE s.WarehouseId = @WarehouseId;

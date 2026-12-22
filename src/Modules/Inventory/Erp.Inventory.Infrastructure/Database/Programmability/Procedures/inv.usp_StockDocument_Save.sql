@@ -28,6 +28,9 @@ BEGIN
     -- documente si linii ele se ignora. Coduri: 54001, 54117 versiune, 54118 documentul nu e ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     IF @Id IS NOT NULL
     BEGIN
@@ -106,10 +109,11 @@ BEGIN
     BEGIN
         DECLARE @Threshold decimal(19,2) = (SELECT ApprovalThreshold FROM inv.MovementReason WHERE Id = @ReasonId);
         DECLARE @Estimate decimal(19,2) = (
-            SELECT ISNULL(SUM(ROUND(l.Qty * l.UomFactor * ISNULL(c.UnitCost, 0), 2)), 0)
+            SELECT ISNULL(SUM(v.Value), 0)
             FROM @Lines AS l
             OUTER APPLY (SELECT CASE WHEN SUM(s.QtyOnHand) > 0 THEN SUM(s.CostOnHand) / SUM(s.QtyOnHand) ELSE MAX(s.LastUnitCost) END AS UnitCost
-                         FROM inv.Stock AS s WHERE s.WarehouseId = ISNULL(l.FromWarehouseId, @FromWarehouseId) AND s.ItemVariantId = l.ItemVariantId) AS c);
+                         FROM inv.Stock AS s WHERE s.WarehouseId = ISNULL(l.FromWarehouseId, @FromWarehouseId) AND s.ItemVariantId = l.ItemVariantId) AS c
+            CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS Value FROM core.fn_RoundAmount(l.Qty * l.UomFactor * ISNULL(c.UnitCost, 0), @AmountDecimals, @RoundingMode) AS rnd) AS v);
         IF @Threshold IS NOT NULL AND @Estimate >= @Threshold
             SET @Approval = 1;
     END;

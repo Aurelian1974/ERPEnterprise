@@ -22,6 +22,9 @@ BEGIN
     -- Intoarce liniile pentru nota (fisa contata pe BOOK, grupa, centrul de cost, suma, sursa), apoi RowVersion.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Status tinyint, @Current binary(8), @Kind varchar(20), @Date date, @Month date;
     SELECT @Status = Status, @Current = RowVersion, @Kind = ChangeKind, @Date = DocumentDate, @Month = EffectiveMonth
@@ -256,10 +259,10 @@ BEGIN
             IF @CapCurrent IS NOT NULL INSERT INTO @Caps (LineId, Cap) VALUES (@CapCurrent, @Cap);
 
             DECLARE @OverCap nvarchar(30), @OverCapValue decimal(19,4);
-            SELECT TOP (1) @OverCap = v.InventoryNumber, @OverCapValue = ROUND(ISNULL(c.Cap, 0), 2)
+            SELECT TOP (1) @OverCap = v.InventoryNumber, @OverCapValue = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ISNULL(c.Cap, 0), @AmountDecimals, @RoundingMode) AS rnd)
             FROM @Values AS v
             LEFT JOIN @Caps AS c ON c.LineId = v.LineId
-            WHERE v.Amount > ROUND(ISNULL(c.Cap, 0), 2)
+            WHERE v.Amount > (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ISNULL(c.Cap, 0), @AmountDecimals, @RoundingMode) AS rnd)
             ORDER BY v.InventoryNumber;
             IF @OverCap IS NOT NULL
             BEGIN
@@ -473,7 +476,7 @@ BEGIN
         WHERE f.NewLife <> f.OldLife;
 
         UPDATE l
-        SET TaxPriorYearsDifference = CASE WHEN f.PriorMonths >= f.NewLife THEN f.Base ELSE ROUND(f.Base * f.PriorMonths / f.NewLife, 2) END
+        SET TaxPriorYearsDifference = CASE WHEN f.PriorMonths >= f.NewLife THEN f.Base ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(f.Base * f.PriorMonths / f.NewLife, @AmountDecimals, @RoundingMode) AS rnd) END
                                       - f.PriorDepreciation
         FROM fa.AssetValueChangeLine AS l
         JOIN @TaxFix AS f ON f.LineId = l.Id

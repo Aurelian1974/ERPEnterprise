@@ -13,6 +13,9 @@ BEGIN
     -- bucata mai veche de atat. Custodia nu intra. Seturi: 1 intervalele, 2 cheile, 3 cheile pe intervale.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Days smallint = ISNULL(@NoMovementDays, ISNULL((SELECT NoMovementDays FROM inv.StockSettings WHERE CompanyId = @CompanyId), 180));
     DECLARE @DefaultMethod tinyint = ISNULL((SELECT DefaultValuationMethod FROM inv.StockSettings WHERE CompanyId = @CompanyId), 2);
@@ -57,7 +60,7 @@ BEGIN
         FROM r
     )
     INSERT INTO #p
-    SELECT WarehouseId, ItemVariantId, LotKey, MovementDate, Qty, ROUND(OnHandValue * Qty / OnHand, 2)
+    SELECT WarehouseId, ItemVariantId, LotKey, MovementDate, Qty, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(OnHandValue * Qty / OnHand, @AmountDecimals, @RoundingMode) AS rnd)
     FROM pieces
     WHERE Qty > 0;
 

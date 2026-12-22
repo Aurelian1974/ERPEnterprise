@@ -58,7 +58,7 @@ public sealed record CostRecalcQueueItemDto(int CompanyId, int WarehouseId, stri
 /// totala (data, PostingSeq). Miscarile al caror cost se schimba primesc costul nou si o ajustare de recalculare; straturile, consumurile si
 /// regularizarile se refac; cheile intrarilor pereche (transferurile) se refac apoi la randul lor. Se publica CostStocAjustat pe document sursa.
 /// </summary>
-public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICurrentContext context)
+public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICurrentContext context, IPrecisionService precision)
 {
     public const byte Recalculation = 1;
 
@@ -85,12 +85,13 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
     /// </summary>
     public async Task<IReadOnlyList<CostChange>> RunAsync(int companyId, IReadOnlyCollection<CostKey> keys, CostAttribution? attribution, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         var pending = new Queue<CostKey>(keys.Distinct());
         var changes = new List<CostChange>();
         for (var step = 0; step < 50 && pending.Count > 0; step++)
         {
             var current = pending.Dequeue();
-            var rebuild = await RebuildOneAsync(companyId, current, attribution, ct).ConfigureAwait(false);
+            var rebuild = await RebuildOneAsync(companyId, current, attribution, amounts, ct).ConfigureAwait(false);
             changes.AddRange(rebuild.Changed.Select(c => new CostChange(current, c.Movement, c.NewAmount)));
             foreach (var follower in rebuild.Followers.Where(f => !pending.Contains(f.Key)))
             {
@@ -109,7 +110,7 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
     /// <summary>Documentul returului la furnizor (Achizitii), a carui iesire are cost impus.</summary>
     private const string SupplierReturnDocumentType = "Purchasing.SupplierReturn";
 
-    private async Task<CostRebuild> RebuildOneAsync(int companyId, CostKey key, CostAttribution? attribution, CancellationToken ct)
+    private async Task<CostRebuild> RebuildOneAsync(int companyId, CostKey key, CostAttribution? attribution, PrecisionInfo amounts, CancellationToken ct)
     {
         var history = await store.HistoryAsync(companyId, key, ct).ConfigureAwait(false);
         var changes = new Queue<(DateOnly Date, CostMethod OldMethod, CostMethod NewMethod)>(history.MethodChanges);
@@ -147,7 +148,7 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
             var imposedOut = counter is null && reversal is null && m.QtyBase < 0
                 && string.Equals(m.SourceDocumentType, SupplierReturnDocumentType, StringComparison.Ordinal);
             results[m.Id] = CostEngine.Apply(state, new CostLine(row, m.QtyBase, m.MovementDate, m.PostingSeq,
-                (plainInbound && added is null) || imposedOut ? m.UnitCost : null, counter, reversal, plainInbound ? m.CostAmount + (added ?? 0) : null));
+                (plainInbound && added is null) || imposedOut ? m.UnitCost : null, counter, reversal, plainInbound ? m.CostAmount + (added ?? 0) : null), amounts);
         }
 
         while (changes.Count > 0)

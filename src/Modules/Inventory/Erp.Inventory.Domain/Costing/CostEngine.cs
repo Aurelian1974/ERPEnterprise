@@ -120,8 +120,8 @@ public static class CostEngine
 
     public const byte NegativeRegularizationKind = 2;
 
-    public static CostLineResult Apply(CostKeyState key, CostLine line) =>
-        line.Qty > 0 ? In(key, line) : Out(key, line);
+    public static CostLineResult Apply(CostKeyState key, CostLine line, PrecisionInfo amounts) =>
+        line.Qty > 0 ? In(key, line, amounts) : Out(key, line, amounts);
 
     /// <summary>
     /// Schimbarea metodei de evaluare la o data (S1 4.5), fara schimbarea valorii cheii: spre CMP straturile deschise se inchid (valoarea ramane in
@@ -162,8 +162,9 @@ public static class CostEngine
         return created;
     }
 
-    // NET-14, exceptie: valoarea cantitate × cost unitar e calculata la fel si de procedurile Stocurilor (ROUND, departe de zero: inv.usp_InventoryCount_*, inv.usp_StockDocument_Save); trec impreuna pe precizia firmei la R112
-    private static decimal Money(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
+    // Valoarea cantitate × cost unitar, cu precizia firmei (NET-14). Se rotunjeste marimea, iar semnul miscarii se pune dupa, ca intrarea si iesirea
+    // aceleiasi cantitati sa dea aceeasi valoare si pe modurile cu directie (3, 4); procedurile Stocurilor fac la fel cu core.fn_RoundAmount (R112).
+    private static decimal Money(decimal value, PrecisionInfo amounts) => PrecisionRounding.Amount(value, amounts);
 
     private static decimal Unit(decimal amount, decimal qty) => qty == 0 ? 0 : PrecisionRounding.Stored(Math.Abs(amount) / Math.Abs(qty));
 
@@ -172,7 +173,7 @@ public static class CostEngine
     private static decimal CurrentUnit(CostKeyState key) =>
         key.LastUnitCost ?? (key.Qty > 0 ? Unit(key.Value, key.Qty) : (decimal?)null) ?? key.FallbackUnitCost ?? 0;
 
-    private static CostLineResult In(CostKeyState key, CostLine line)
+    private static CostLineResult In(CostKeyState key, CostLine line, PrecisionInfo amounts)
     {
         var qty = line.Qty;
         if (line.Reversal is { } reversal)
@@ -199,7 +200,7 @@ public static class CostEngine
             ? (Layered(key) && counter.Parts.Count > 0
                 ? counter.Parts.Select(p => (p.Qty, p.Value, p.LayerDate, p.Seq, p.LayerId)).ToList()
                 : [(qty, counter.Amount, line.Date, line.Seq, (long?)null)])
-            : [(qty, line.InboundAmount ?? Money(qty * (line.InboundUnitCost ?? CurrentUnit(key))), line.Date, line.Seq, null)];
+            : [(qty, line.InboundAmount ?? Money(qty * (line.InboundUnitCost ?? CurrentUnit(key)), amounts), line.Date, line.Seq, null)];
         var total = parts.Sum(p => p.Item2);
         var unit = line.Counter is null && line.InboundUnitCost is { } given ? given : Unit(total, qty);
         var adjustments = new List<CostAdjustmentResult>();
@@ -211,8 +212,8 @@ public static class CostEngine
             {
                 // CMP pe minus: partea acoperita se regularizeaza la costul intrarii (S3 3.4 punctul 4).
                 var covered = Math.Min(-key.Qty, qty);
-                var provisional = covered == -key.Qty ? -key.Value : Money(covered * Unit(key.Value, key.Qty));
-                var actual = covered == qty ? total : Money(covered * unit);
+                var provisional = covered == -key.Qty ? -key.Value : Money(covered * Unit(key.Value, key.Qty), amounts);
+                var actual = covered == qty ? total : Money(covered * unit, amounts);
                 if (provisional != actual)
                 {
                     adjustments.Add(new CostAdjustmentResult(key.LastNegativeMovementId, key.LastNegativeRow, provisional - actual));
@@ -238,8 +239,8 @@ public static class CostEngine
                 }
 
                 var covered = Math.Min(-negative.QtyRemaining, remainingQty);
-                var provisional = covered == -negative.QtyRemaining ? -negative.ValueRemaining : Money(covered * negative.UnitCost);
-                var actual = covered == remainingQty ? remainingValue : Money(covered * Unit(partValue, partQty));
+                var provisional = covered == -negative.QtyRemaining ? -negative.ValueRemaining : Money(covered * negative.UnitCost, amounts);
+                var actual = covered == remainingQty ? remainingValue : Money(covered * Unit(partValue, partQty), amounts);
                 negative.QtyRemaining += covered;
                 negative.ValueRemaining += provisional;
                 negative.Changed = true;
@@ -269,7 +270,7 @@ public static class CostEngine
         return new CostLineResult(line.Row, unit, total, [], created, adjustments, false);
     }
 
-    private static CostLineResult Out(CostKeyState key, CostLine line)
+    private static CostLineResult Out(CostKeyState key, CostLine line, PrecisionInfo amounts)
     {
         var qty = -line.Qty;
         if (line.Reversal is { InboundLayers.Count: > 0 } reversal)
@@ -308,7 +309,7 @@ public static class CostEngine
 
         if (line.InboundUnitCost is { } imposed && line.Counter is null)
         {
-            return ImposedOut(key, line, qty, imposed);
+            return ImposedOut(key, line, qty, imposed, amounts);
         }
 
         if (!Layered(key))
@@ -321,14 +322,14 @@ public static class CostEngine
             }
             else if (key.Qty > 0 && key.Qty > qty)
             {
-                amount = -Money(qty * Unit(key.Value, key.Qty));
+                amount = -Money(qty * Unit(key.Value, key.Qty), amounts);
             }
             else
             {
                 // Pe minus: stocul ramas la medie, restul la ultimul cost cunoscut (S3 3.4).
                 var covered = Math.Max(key.Qty, 0);
                 var coveredValue = covered > 0 ? key.Value : 0;
-                amount = -(coveredValue + Money((qty - covered) * (key.LastUnitCost ?? (covered > 0 ? Unit(key.Value, key.Qty) : key.FallbackUnitCost ?? 0))));
+                amount = -(coveredValue + Money((qty - covered) * (key.LastUnitCost ?? (covered > 0 ? Unit(key.Value, key.Qty) : key.FallbackUnitCost ?? 0)), amounts));
                 negative = true;
                 key.LastNegativeMovementId = null;
                 key.LastNegativeRow = line.Row;
@@ -361,7 +362,7 @@ public static class CostEngine
             }
 
             var take = Math.Min(remaining, layer.QtyRemaining);
-            var value = take == layer.QtyRemaining ? layer.ValueRemaining : Money(take * layer.UnitCost);
+            var value = take == layer.QtyRemaining ? layer.ValueRemaining : Money(take * layer.UnitCost, amounts);
             layer.QtyRemaining -= take;
             layer.ValueRemaining -= value;
             layer.Changed = true;
@@ -376,7 +377,7 @@ public static class CostEngine
             var unit = key.LastUnitCost ?? key.FallbackUnitCost ?? 0;
             var layer = new CostLayerState
             {
-                Ref = key.NextRef++, LayerDate = line.Date, Seq = line.Seq, QtyIn = 0, QtyRemaining = -remaining, ValueRemaining = -Money(remaining * unit),
+                Ref = key.NextRef++, LayerDate = line.Date, Seq = line.Seq, QtyIn = 0, QtyRemaining = -remaining, ValueRemaining = -Money(remaining * unit, amounts),
                 UnitCost = unit, IsNegative = true, MovementRow = line.Row, Changed = true,
             };
             key.Layers.Add(layer);
@@ -407,9 +408,9 @@ public static class CostEngine
     /// recalculare pe iesire. La straturi se consuma straturile in ordinea metodei (lotul NIR-ului e in cheie), iar diferenta dintre costul impus si valoarea
     /// straturilor consumate e ajustare de recalculare; partea fara stoc devine strat negativ la costul impus.
     /// </summary>
-    private static CostLineResult ImposedOut(CostKeyState key, CostLine line, decimal qty, decimal imposedUnit)
+    private static CostLineResult ImposedOut(CostKeyState key, CostLine line, decimal qty, decimal imposedUnit, PrecisionInfo amounts)
     {
-        var amount = -Money(qty * imposedUnit);
+        var amount = -Money(qty * imposedUnit, amounts);
         var adjustments = new List<CostAdjustmentResult>();
         if (!Layered(key))
         {
@@ -447,7 +448,7 @@ public static class CostEngine
             }
 
             var take = Math.Min(remaining, layer.QtyRemaining);
-            var value = take == layer.QtyRemaining ? layer.ValueRemaining : Money(take * layer.UnitCost);
+            var value = take == layer.QtyRemaining ? layer.ValueRemaining : Money(take * layer.UnitCost, amounts);
             layer.QtyRemaining -= take;
             layer.ValueRemaining -= value;
             layer.Changed = true;
@@ -459,7 +460,7 @@ public static class CostEngine
         decimal negativeValue = 0;
         if (remaining > 0)
         {
-            negativeValue = -Money(remaining * imposedUnit);
+            negativeValue = -Money(remaining * imposedUnit, amounts);
             var layer = new CostLayerState
             {
                 Ref = key.NextRef++, LayerDate = line.Date, Seq = line.Seq, QtyIn = 0, QtyRemaining = -remaining, ValueRemaining = negativeValue,

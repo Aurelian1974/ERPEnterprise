@@ -8,6 +8,10 @@ BEGIN
     -- (diferentele) sau la diferenta de valoare (compensarile), cu TVA din cota articolului.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Cantitate x cost sau pret: operanzii adusi la decimal(19,6) si decimal(18,6), ca produsul (12 zecimale) sa nu fie scurtat inaintea functiei, care il primeste la 10.
 
     IF NOT EXISTS (SELECT 1 FROM inv.InventoryCount WHERE Id = @Id AND CompanyId = @CompanyId)
         RETURN;
@@ -15,10 +19,10 @@ BEGIN
     DECLARE @Threshold decimal(19,2) = (SELECT CountApprovalThreshold FROM inv.StockSettings WHERE CompanyId = @CompanyId);
 
     WITH d AS (
-        SELECT DiffValue, ROUND(ShrinkageQty * UnitCost, 2) AS Shrinkage, ROUND(CASE WHEN DiffQty < 0 THEN CompensatedQty ELSE 0 END * UnitCost, 2) AS Compensated,
-            ROUND(CASE WHEN DiffQty < 0 THEN LotCorrectionQty ELSE 0 END * UnitCost, 2) AS LotCorrection, ROUND(ChargeableQty * UnitCost, 2) AS Chargeable,
-            ROUND(NonChargeableQty * UnitCost, 2) AS NonChargeable,
-            CASE WHEN DiffQty < 0 THEN ROUND((-DiffQty - SettledQty) * UnitCost, 2) ELSE 0 END AS Unsettled,
+        SELECT DiffValue, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(ShrinkageQty AS decimal(19,6)) * CAST(UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS Shrinkage, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(CASE WHEN DiffQty < 0 THEN CompensatedQty ELSE 0 END AS decimal(19,6)) * CAST(UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS Compensated,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(CASE WHEN DiffQty < 0 THEN LotCorrectionQty ELSE 0 END AS decimal(19,6)) * CAST(UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS LotCorrection, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(ChargeableQty AS decimal(19,6)) * CAST(UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS Chargeable,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(NonChargeableQty AS decimal(19,6)) * CAST(UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS NonChargeable,
+            CASE WHEN DiffQty < 0 THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST((-DiffQty - SettledQty) AS decimal(19,6)) * CAST(UnitCost AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) ELSE 0 END AS Unsettled,
             CASE WHEN DiffQty < 0 AND SettledQty <> -DiffQty THEN 1 ELSE 0 END AS IsUnsettled
         FROM inv.InventoryDifference WHERE InventoryCountId = @Id AND IsForeignSerial = 0
     )
@@ -58,8 +62,9 @@ BEGIN
 
     WITH i AS (
         SELECT i.Id, i.InventoryDifferenceId, i.InventoryCompensationId, i.EmployeeId, i.PartnerId, i.SharePct,
-            CAST(ROUND(CASE WHEN i.InventoryDifferenceId IS NOT NULL THEN d.ChargeableQty * ISNULL(d.ReplacementPrice, d.UnitCost)
-                            ELSE x.ValueDiff END * i.SharePct / 100, 2) AS decimal(19,2)) AS Amount,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(
+                CASE WHEN i.InventoryDifferenceId IS NOT NULL THEN d.ChargeableQty * ISNULL(d.ReplacementPrice, d.UnitCost)
+                     ELSE x.ValueDiff END * i.SharePct / 100, @AmountDecimals, @RoundingMode) AS rnd) AS Amount,
             ISNULL(vr.[Percent], 0) AS VatPercent
         FROM inv.InventoryImputation AS i
         LEFT JOIN inv.InventoryDifference AS d ON d.Id = i.InventoryDifferenceId
@@ -72,7 +77,7 @@ BEGIN
     )
     SELECT i.Id, i.InventoryDifferenceId, i.InventoryCompensationId, i.EmployeeId, i.PartnerId,
         CASE WHEN e.Id IS NOT NULL THEN CONCAT(e.FirstName, N' ', e.LastName) ELSE p.Name END AS PersonName, i.SharePct, i.Amount, i.VatPercent,
-        CAST(ROUND(i.Amount * i.VatPercent / 100, 2) AS decimal(19,2)) AS VatAmount
+        CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(i.Amount * i.VatPercent / 100, @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS VatAmount
     FROM i
     LEFT JOIN core.Employee AS e ON e.Id = i.EmployeeId
     LEFT JOIN core.Partner AS p ON p.Id = i.PartnerId

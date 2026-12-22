@@ -46,8 +46,8 @@ public sealed class LandedCostAllocatorTests
         foreach (var method in new[] { CostMethod.Fifo, CostMethod.Average })
         {
             var key = new CostKeyState { Method = method };
-            CostEngine.Apply(key, new CostLine(1, 100, new DateOnly(2026, 11, 2), 1, null, InboundAmount: 5000m + 1840m));
-            var issue = CostEngine.Apply(key, new CostLine(2, -40, new DateOnly(2026, 11, 3), 2, null));
+            CostEngine.Apply(key, new CostLine(1, 100, new DateOnly(2026, 11, 2), 1, null, InboundAmount: 5000m + 1840m), TestPrecision.Default);
+            var issue = CostEngine.Apply(key, new CostLine(2, -40, new DateOnly(2026, 11, 3), 2, null), TestPrecision.Default);
             Assert.Equal(-2736m, issue.Amount);
             Assert.Equal(4104m, key.Value);
         }
