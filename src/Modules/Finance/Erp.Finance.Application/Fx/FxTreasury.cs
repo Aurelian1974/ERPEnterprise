@@ -31,12 +31,14 @@ public interface IFxTreasuryStore
 [RequiresPermission(FinancePermissions.FxView)]
 public sealed record GetTreasuryFxValues(DateOnly? AsOf = null, int? TreasuryAccountId = null) : IQuery<IReadOnlyList<TreasuryRonValueDto>>;
 
-internal sealed class GetTreasuryFxValuesHandler(IFxTreasuryStore store, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time)
+internal sealed class GetTreasuryFxValuesHandler(IFxTreasuryStore store, IExchangeRateProvider rates, IPrecisionService precision,
+    ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetTreasuryFxValues, IReadOnlyList<TreasuryRonValueDto>>
 {
     public async Task<IReadOnlyList<TreasuryRonValueDto>> Handle(GetTreasuryFxValues request, CancellationToken cancellationToken)
     {
         var asOf = request.AsOf ?? BusinessDay.Today(time);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var result = new List<TreasuryRonValueDto>();
         foreach (var v in await store.ValuesAsync(context.CompanyId, asOf, request.TreasuryAccountId, cancellationToken).ConfigureAwait(false))
         {
@@ -49,7 +51,7 @@ internal sealed class GetTreasuryFxValuesHandler(IFxTreasuryStore store, IExchan
             {
             }
 
-            var current = perUnit is { } p ? Math.Round(v.Balance * p, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
+            var current = perUnit is { } p ? PrecisionRounding.Amount(v.Balance * p, amounts) : (decimal?)null;
             result.Add(new TreasuryRonValueDto(v.TreasuryAccountId, v.Code, v.CurrencyCode, asOf, Money.Format(v.Balance), Money.Format(v.CarryingAmountRon),
                 perUnit?.ToString(System.Globalization.CultureInfo.InvariantCulture), current is { } c ? Money.Format(c) : null,
                 current is { } d ? Money.Format(d - v.CarryingAmountRon) : null));

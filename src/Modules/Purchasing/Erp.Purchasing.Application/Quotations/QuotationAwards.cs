@@ -165,7 +165,7 @@ public static class QuoteComparisonRules
             var lead = Lead(c) <= 0m ? 100m : minLead / Lead(c) * 100m;
             var pay = maxPay <= 0m ? 100m : Pay(c) / maxPay * 100m;
             var rating = RatingScore(quotations[c.QuotationId].Rating, quotations[c.QuotationId].PerformanceScore);
-            return Math.Round((settings.WeightPrice * price + settings.WeightLeadTime * lead + settings.WeightPaymentTerm * pay + settings.WeightRating * rating) / 100m, 2);
+            return Indicator.Round((settings.WeightPrice * price + settings.WeightLeadTime * lead + settings.WeightPaymentTerm * pay + settings.WeightRating * rating) / 100m, 2);
         });
     }
 }

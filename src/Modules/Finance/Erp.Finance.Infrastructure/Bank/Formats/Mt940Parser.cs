@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Erp.Core.Contracts;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Domain.Bank;
 
@@ -206,7 +207,7 @@ public sealed partial class Mt940Parser : IStatementParser
         }
 
         return decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
-               && Math.Round(amount, 2) == amount
+               && DecimalScale.Fits(amount, 2)
             ? amount
             : throw new StatementFormatException($"Suma „{value}” nu este validă.", line);
     }

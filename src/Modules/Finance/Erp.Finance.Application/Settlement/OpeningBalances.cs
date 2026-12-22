@@ -187,7 +187,7 @@ internal sealed class GetOpeningBalanceTemplateHandler(ISpreadsheetFiles files) 
 [Audited("Fin.OpeningBalance.Validate")]
 public sealed record UploadOpeningBalances(string FileName, string FileBase64) : ICommand<OpeningImportDto>;
 
-internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpeningBalanceStore store, IImportJobs jobs, ICurrentContext context,
+internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpeningBalanceStore store, IImportJobs jobs, IPrecisionService precision, ICurrentContext context,
     IAuditScope audit) : ICommandHandler<UploadOpeningBalances, OpeningImportDto>
 {
     private const int MaxFileBytes = 10 * 1024 * 1024;
@@ -210,7 +210,8 @@ internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpe
         }
 
         var rows = files.Read(OpeningSheet.SheetName, OpeningSheet.Columns, content);
-        var parsed = rows.Select(r => OpeningRowParser.Parse(context.CompanyId, r)).ToList();
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var parsed = rows.Select(r => OpeningRowParser.Parse(context.CompanyId, r, amounts)).ToList();
         var keys = parsed.Where(p => p.Draft is not null).Select(p => (p.Row.RowNumber, p.Draft!.Partner, p.Draft.Role, p.Draft.LineKey)).ToList();
         var (lookup, currencies) = await store.LookupAsync(context.CompanyId, keys, cancellationToken).ConfigureAwait(false);
 
@@ -255,7 +256,7 @@ internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpe
                 continue;
             }
 
-            valid.Add(draft.ToRow(row.RowNumber, found.PartnerId!.Value));
+            valid.Add(draft.ToRow(row.RowNumber, found.PartnerId!.Value, amounts));
         }
 
         var totals = valid.GroupBy(v => (v.Role, v.CurrencyCode)).OrderBy(g => g.Key.Role).ThenBy(g => g.Key.CurrencyCode == "RON" ? 0 : 1)
@@ -286,16 +287,17 @@ internal static class OpeningRowParser
         string CurrencyCode, decimal ExchangeRate, decimal Open, decimal VatOpen, bool IsVatOnCollection)
     {
         /// <summary>Semnul pe rol: factura e debit la client si credit la furnizor; plata nealocata invers.</summary>
-        public OpeningItemRow ToRow(int rowNumber, int partnerId)
+        public OpeningItemRow ToRow(int rowNumber, int partnerId, PrecisionInfo amounts)
         {
             var debit = (Role == PartnerRole.Customer) == (Kind == OpenItemKind.OpeningBalance);
             var sign = debit ? 1m : -1m;
             return new OpeningItemRow(rowNumber, partnerId, Role, Kind, LineKey, DocumentNo, DocumentDate, DueDate, CurrencyCode, ExchangeRate, sign * Open,
-                sign * Math.Round(Open * ExchangeRate, 2, MidpointRounding.AwayFromZero), sign * VatOpen, IsVatOnCollection);
+                sign * PrecisionRounding.Amount(Open * ExchangeRate, amounts), sign * VatOpen, IsVatOnCollection);
         }
     }
 
-    public static (SpreadsheetRow Row, Draft? Draft, IReadOnlyList<OpeningIssueDto> Issues) Parse(int companyId, SpreadsheetRow row)
+    public static (SpreadsheetRow Row, Draft? Draft, IReadOnlyList<OpeningIssueDto> Issues) Parse(int companyId, SpreadsheetRow row,
+        PrecisionInfo amounts)
     {
         var issues = new List<OpeningIssueDto>();
         string? Value(string key) => row.Values[OpeningSheet.Index(key)];
@@ -352,19 +354,19 @@ internal static class OpeningRowParser
         {
             Error("Currency", "Moneda are 3 litere (RON, EUR...).");
         }
-        else if (rate is null or <= 0 || decimal.Round(rate.Value, 6) != rate)
+        else if (rate is null or <= 0 || !DecimalScale.Fits(rate.Value, 6))
         {
             Error("Rate", "Cursul este obligatoriu la valută (pozitiv, cel mult 6 zecimale).");
         }
 
         var amount = OpeningSheet.Number(Value("Amount"));
         var open = OpeningSheet.Number(Value("Open"));
-        if (amount is null or <= 0 || decimal.Round(amount.Value, 2) != amount)
+        if (amount is null or <= 0 || !DecimalScale.Fits(amount.Value, 2))
         {
             Error("Amount", "Valoarea este o sumă pozitivă, cu cel mult 2 zecimale.");
         }
 
-        if (open is null or <= 0 || decimal.Round(open.Value, 2) != open)
+        if (open is null or <= 0 || !DecimalScale.Fits(open.Value, 2))
         {
             Error("Open", "Restul este o sumă pozitivă, cu cel mult 2 zecimale (rândurile achitate nu se importă).");
         }
@@ -380,7 +382,7 @@ internal static class OpeningRowParser
         }
 
         var vatOpen = Value("VatOpen") is null ? 0m : OpeningSheet.Number(Value("VatOpen"));
-        if (vatOpen is null or < 0 || decimal.Round(vatOpen.Value, 2) != vatOpen)
+        if (vatOpen is null or < 0 || !DecimalScale.Fits(vatOpen.Value, 2))
         {
             Error("VatOpen", "TVA-ul neexigibil este o sumă în lei, pozitivă.");
         }
@@ -388,7 +390,7 @@ internal static class OpeningRowParser
         {
             Error("VatOpen", "TVA neexigibil se completează doar la facturile cu TVA la încasare.");
         }
-        else if (open is > 0 && rate is > 0 && vatOpen > Math.Round(open.Value * rate.Value, 2))
+        else if (open is > 0 && rate is > 0 && vatOpen > PrecisionRounding.Amount(open.Value * rate.Value, amounts))
         {
             Error("VatOpen", "TVA-ul neexigibil nu poate depăși restul în lei.");
         }

@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Finance.Domain.Declarations;
 
 /// <summary>
@@ -55,11 +57,11 @@ public static class ProfitTax
 
     /// <summary>Calculul cu regulile de dinaintea versiunii C4.6b (fara limitele noi).</summary>
     public static ProfitTaxResult Compute(IReadOnlyList<ProfitTaxTurnover> turnover, IReadOnlyList<ProfitTaxManualRow> manual, byte regime, decimal rate,
-        decimal priorTax) =>
-        Compute(turnover, manual, regime, rate, priorTax, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m));
+        decimal priorTax, PrecisionInfo amounts) =>
+        Compute(turnover, manual, regime, rate, priorTax, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m), amounts);
 
     public static ProfitTaxResult Compute(IReadOnlyList<ProfitTaxTurnover> turnover, IReadOnlyList<ProfitTaxManualRow> manual, byte regime, decimal rate,
-        decimal priorTax, ProfitTaxRules rules, ProfitTaxBases bases)
+        decimal priorTax, ProfitTaxRules rules, ProfitTaxBases bases, PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(turnover);
         ArgumentNullException.ThrowIfNull(manual);
@@ -75,7 +77,7 @@ public static class ProfitTax
         var lines = new List<ProfitTaxLine>();
         var order = 0;
         void Add(string code, string label, decimal amount, bool isManual = false) =>
-            lines.Add(new ProfitTaxLine(code, label, ++order, isManual, decimal.Round(amount, 2), isManual ? Reason(code) : null));
+            lines.Add(new ProfitTaxLine(code, label, ++order, isManual, PrecisionRounding.Amount(amount, amounts), isManual ? Reason(code) : null));
 
         if (regime == 2)
         {
@@ -84,6 +86,7 @@ public static class ProfitTax
             Add("NON_TAXABLE", "Venituri neimpozabile", nonTaxableMicro);
             var microBase = Math.Max(0, revenues - nonTaxableMicro);
             Add("TAXABLE", "Baza impozabilă", microBase);
+            // NET-14, exceptie: impozitul se calculeaza si se declara in lei intregi (D100, D101)
             var microTax = decimal.Round(microBase * rate / 100m, 0, MidpointRounding.AwayFromZero);
             Add("TAX", $"Impozit pe venit ({rate:0.##}%)", microTax);
             Add("PRIOR", "Impozit declarat în trimestrele anterioare", priorTax);
@@ -131,15 +134,16 @@ public static class ProfitTax
         Add("FISCAL_RESULT", "Rezultatul fiscal (profit sau pierdere fiscală)", fiscalResult);
         Add("LOSS_AVAILABLE", "Pierderea fiscală din anii anteriori, de recuperat", bases.AvailableLoss);
         var loss = HasManual("LOSS") ? Manual("LOSS")
-            : decimal.Round(Math.Min(Math.Max(0, bases.AvailableLoss), Math.Max(0, fiscalResult) * rules.LossProfitPercent / 100m), 2);
+            : PrecisionRounding.Amount(Math.Min(Math.Max(0, bases.AvailableLoss), Math.Max(0, fiscalResult) * rules.LossProfitPercent / 100m), amounts);
         Add("LOSS", $"Pierderea fiscală recuperată (cel mult {rules.LossProfitPercent:0.##}% din profit)", loss, HasManual("LOSS"));
         var taxable = Math.Max(0, fiscalResult - loss);
         Add("TAXABLE", "Profitul impozabil", taxable);
+        // NET-14, exceptie: impozitul se calculeaza si se declara in lei intregi (D100, D101)
         var tax = decimal.Round(taxable * rate / 100m, 0, MidpointRounding.AwayFromZero);
         Add("TAX", $"Impozit pe profit ({rate:0.##}%)", tax);
         var sponsorship = Math.Max(0, Net('6', 6));
-        var sponsorshipCredit = decimal.Round(Math.Min(sponsorship, Math.Min(Math.Max(0, bases.NetTurnover) * rules.SponsorshipTurnoverPercent / 100m,
-            tax * rules.SponsorshipTaxPercent / 100m)), 2);
+        var sponsorshipCredit = PrecisionRounding.Amount(Math.Min(sponsorship, Math.Min(Math.Max(0, bases.NetTurnover) * rules.SponsorshipTurnoverPercent / 100m,
+            tax * rules.SponsorshipTaxPercent / 100m)), amounts);
         Add("SPONSORSHIP", $"Sponsorizări scăzute din impozit (cel mult {rules.SponsorshipTurnoverPercent:0.##}% din cifra de afaceri și {rules.SponsorshipTaxPercent:0.##}% din impozit)",
             sponsorshipCredit);
         Add("CREDITS", "Alte credite fiscale (impozit plătit în străinătate, sponsorizări reportate)", Manual("CREDITS"), true);

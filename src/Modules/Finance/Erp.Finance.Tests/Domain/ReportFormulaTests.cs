@@ -44,7 +44,7 @@ public sealed class ReportFormulaTests
             _ => 0m,
         };
 
-        var values = ReportFormula.Evaluate(rows, Measure);
+        var values = ReportFormula.Evaluate(rows, Measure, TestPrecision.Default);
 
         Assert.Equal(600m, values["F20.10"]);
         Assert.Equal(96m, values["F20.11"]);
@@ -63,7 +63,7 @@ public sealed class ReportFormulaTests
         Assert.Equal("DC", ReportFormula.MeasureCode(node.Measure));
 
         var rows = ReportFormula.Validate(new Dictionary<string, string> { ["F40.09.4"] = "DC(701) + DC(704)" }, Chart);
-        var values = ReportFormula.Evaluate(rows, a => a.Measure == AccountMeasure.FixedAssetScrap ? 40m : 0m);
+        var values = ReportFormula.Evaluate(rows, a => a.Measure == AccountMeasure.FixedAssetScrap ? 40m : 0m, TestPrecision.Default);
         Assert.Equal(80m, values["F40.09.4"]);
     }
 }

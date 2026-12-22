@@ -335,7 +335,7 @@ public static class SupplierPriceSelector
             changed = true;
         }
 
-        converted = Math.Round(converted, Decimals, MidpointRounding.AwayFromZero);
+        converted = PrecisionRounding.Stored(converted);
         return true;
     }
 }

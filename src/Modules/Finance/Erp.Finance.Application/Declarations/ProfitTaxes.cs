@@ -122,7 +122,7 @@ internal sealed class ProfitTaxQuarterValidator : AbstractValidator<CalculatePro
     public ProfitTaxQuarterValidator() => RuleFor(x => x.Quarter).InclusiveBetween((byte)1, (byte)4);
 }
 
-internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext context, IAuditScope audit, TimeProvider time,
+internal sealed class ProfitTaxHandlers(IProfitTaxStore store, IPrecisionService precision, ICurrentContext context, IAuditScope audit, TimeProvider time,
     IEnumerable<IFiscalDepreciationQuery> fiscalDepreciation) :
     IQueryHandler<GetProfitTax, ProfitTaxDto?>, ICommandHandler<CalculateProfitTax, int>, ICommandHandler<SetProfitTaxManualRow, int>,
     ICommandHandler<PostProfitTax, long?>, IQueryHandler<GetProfitTaxSettings, ProfitTaxSettingsDto>, ICommandHandler<SaveProfitTaxRegime, int>,
@@ -192,7 +192,8 @@ internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext c
             manual.Add(change);
         }
 
-        var rules = ProfitTaxRulesOf(data);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        var rules = ProfitTaxRulesOf(data, amounts);
         var rate = data.Rate ?? (data.Regime == 2 ? rules.MicroRate : rules.ProfitRate);
         // Amortizarea mijloacelor fixe (02.15 M3.7): cumulat pana la sfarsitul trimestrului; fara sume (sau fara modul) randurile lipsesc.
         var depreciation = data.Regime == 2 ? null : fiscalDepreciation.FirstOrDefault() is { } fixedAssets
@@ -202,19 +203,19 @@ internal sealed class ProfitTaxHandlers(IProfitTaxStore store, ICurrentContext c
         var bases = new ProfitTaxBases(data.SalaryExpense, data.NetTurnover, ProfitTax.AvailableLoss(year, data.History ?? []),
             withDepreciation ? depreciation!.BookDepreciation : null, withDepreciation ? depreciation!.TaxDeductible : null,
             withDepreciation ? depreciation!.RevaluationReserveTaxable : null);
-        var result = ProfitTax.Compute(data.Turnover, manual, data.Regime, rate, data.PriorTax, rules, bases);
+        var result = ProfitTax.Compute(data.Turnover, manual, data.Regime, rate, data.PriorTax, rules, bases, amounts);
         var id = await store.SaveAsync(context.CompanyId, year, quarter, data.Regime, rate, result, context.UserId, ct).ConfigureAwait(false);
         audit.Describe("Fin.ProfitTax", id, new { year, quarter, result.TaxDue });
         return id;
     }
 
     /// <summary>Regulile in vigoare (C4.6b), cu valorile de dinainte pentru codurile lipsa; plafonul microintreprinderii in lei la cursul EUR.</summary>
-    internal static ProfitTaxRules ProfitTaxRulesOf(ProfitTaxData data)
+    internal static ProfitTaxRules ProfitTaxRulesOf(ProfitTaxData data, PrecisionInfo amounts)
     {
         var r = data.Rules ?? new Dictionary<string, decimal>();
         var l = ProfitTaxRules.Legacy;
         decimal V(string code, decimal fallback) => r.TryGetValue(code, out var v) ? v : fallback;
-        var threshold = data.EurRate is { } eur && r.TryGetValue("MICRO_THRESHOLD_EUR", out var t) ? decimal.Round(t * eur, 2) : 0m;
+        var threshold = data.EurRate is { } eur && r.TryGetValue("MICRO_THRESHOLD_EUR", out var t) ? PrecisionRounding.Amount(t * eur, amounts) : 0m;
         return new ProfitTaxRules(V("PROFIT_RATE", l.ProfitRate), V("MICRO_RATE", l.MicroRate), V("PROTOCOL_PCT", l.ProtocolPercent), V("SOCIAL_PCT", l.SocialPercent),
             V("SPONSORSHIP_TURNOVER_PCT", l.SponsorshipTurnoverPercent), V("SPONSORSHIP_TAX_PCT", l.SponsorshipTaxPercent), V("LOSS_PROFIT_PCT", l.LossProfitPercent),
             threshold);

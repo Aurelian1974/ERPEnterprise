@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Purchasing.Application.Invoices;
 
 /// <summary>Rezultatul potrivirii pe linie (A5 3.3): 1 OK, 2 în toleranță, 3 diferență de cantitate, 4 diferență de preț, 5 fără recepție, 6 fără comandă.</summary>
@@ -49,7 +51,8 @@ public static class InvoiceMatcher
     /// <summary>Toleranța de preț pe linie, în lei: minimul dintre procent din valoare și suma fixă.</summary>
     public static decimal PriceTolerance(decimal valueRon, decimal pct, decimal amount) => Math.Min(Math.Abs(valueRon) * pct / 100m, amount);
 
-    public static MatchOutcome Match(MatchInput line, decimal qtyTolerancePct, decimal priceTolerancePct, decimal priceToleranceAmount)
+    public static MatchOutcome Match(MatchInput line, decimal qtyTolerancePct, decimal priceTolerancePct, decimal priceToleranceAmount,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(line);
         if (line.Kind is not (InvoiceLineKind.Goods or InvoiceLineKind.LandedCost))
@@ -69,7 +72,7 @@ public static class InvoiceMatcher
         var qtyOk = qtyDiff == 0m || (open > 0m && Math.Abs(qtyDiff) * 100m / open <= qtyTolerancePct);
         var receiptPrice = line.ReceiptNetUnitPrice ?? line.InvoiceNetUnitPrice;
         var matched = Math.Min(line.QtyBase, Math.Max(open, 0m));
-        var priceDiffRon = decimal.Round((line.InvoiceNetUnitPrice - receiptPrice) * matched * line.ExchangeRate, 2, MidpointRounding.AwayFromZero);
+        var priceDiffRon = PrecisionRounding.Amount((line.InvoiceNetUnitPrice - receiptPrice) * matched * line.ExchangeRate, amounts);
         var priceOk = priceDiffRon == 0m || Math.Abs(priceDiffRon) <= PriceTolerance(receiptPrice * matched * line.ExchangeRate, priceTolerancePct, priceToleranceAmount);
 
         var outcome = !qtyOk ? InvoiceMatchResult.QuantityDifference

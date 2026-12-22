@@ -159,8 +159,10 @@ internal sealed class RegisterCommercialPaperHandler(ICommercialPaperStore store
                 cancellationToken).ConfigureAwait(false);
         }
 
+        // NET-14, exceptie: suma in lei contata e cea a partidei scrise de fin.usp_CommercialPaper_Register (ROUND, departe de zero), pana la R112
+        var amountRon = Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero);
         await outbox.EnqueueAsync(new EfectComercialModificat(id, (byte)request.Direction, (byte)request.Kind, (byte)PaperStatus.InPortfolio, amount, request.PartnerId,
-            request.IssueDate) { CompanyId = context.CompanyId, AmountRon = Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero) }, cancellationToken)
+            request.IssueDate) { CompanyId = context.CompanyId, AmountRon = amountRon }, cancellationToken)
             .ConfigureAwait(false);
         audit.Describe("Fin.CommercialPaper", id, new { request.Direction, request.Kind, request.Series, request.Number, Amount = amount, request.InvoiceIds });
         var saved = await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw CommercialPaperRules.NotFound();

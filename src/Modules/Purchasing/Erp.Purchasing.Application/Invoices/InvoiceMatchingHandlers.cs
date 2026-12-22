@@ -14,7 +14,7 @@ namespace Erp.Purchasing.Application.Invoices;
 /// Rulează potrivirea pe liniile unei facturi (la fiecare salvare a ciornei și la validare, A5 4.4): datele NIR-urilor și ale comenzilor din store, toleranțele din setări,
 /// rezultatele în SupplierInvoiceMatch și MatchStatus pe antet. Deciziile deja luate rămân (și contează în starea antetului).
 /// </summary>
-public sealed class InvoiceMatching(ISupplierInvoiceStore store, IPurchaseSettingsProvider settings, ICurrentContext context)
+public sealed class InvoiceMatching(ISupplierInvoiceStore store, IPurchaseSettingsProvider settings, IPrecisionService precision, ICurrentContext context)
 {
     /// <returns>Rezultatele, starea antetului, datele surselor și versiunea nouă a facturii (scrierea potrivirii o schimbă; null când nu s-a scris nimic).</returns>
     public async Task<(IReadOnlyList<MatchOutcome> Outcomes, InvoiceMatchStatus Status, MatchData Data, byte[]? RowVersion)> RunAsync(SupplierInvoiceDetail invoice,
@@ -27,6 +27,7 @@ public sealed class InvoiceMatching(ISupplierInvoiceStore store, IPurchaseSettin
             return ([], InvoiceMatchStatus.NoSources, new MatchData([], []), null);
         }
 
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var s = await settings.GetAsync(context.CompanyId, ct).ConfigureAwait(false);
         var data = await store.GetMatchDataAsync(context.CompanyId, invoice.Header.Id, ct).ConfigureAwait(false);
         var byLine = data.Lines.ToDictionary(l => l.LineId);
@@ -36,7 +37,7 @@ public sealed class InvoiceMatching(ISupplierInvoiceStore store, IPurchaseSettin
             var price = l.QtyBase == 0m ? l.UnitPrice : l.NetAmount / l.QtyBase;
             return InvoiceMatcher.Match(new MatchInput(l.Id, l.LineKind, l.SourceDocumentType, l.QtyBase, price, invoice.Header.ExchangeRate, d?.ReceiptNetUnitPrice,
                 d?.ReceiptOpenQtyBase, d?.OrderNetUnitPrice, d?.ReceiptLineId, d?.OrderLineId), s.QtyVarianceTolerancePct, s.PriceVarianceTolerancePct,
-                s.PriceVarianceToleranceAmount);
+                s.PriceVarianceToleranceAmount, amounts);
         }).ToList();
 
         var decided = (invoice.Matches ?? []).Where(m => m.Decision is not null).ToDictionary(m => m.LineId);
@@ -107,7 +108,8 @@ public static class InvoiceControlRules
     /// Repartizarea unei linii (A5 3.3, 4.6): doar pe servicii și cheltuieli, toate în procent sau toate în sumă, fiecare cu centru de cost sau proiect; Σ = 100% sau valoarea
     /// liniei (53408). Valoarea în lei se împarte pe părți, ultima primind restul.
     /// </summary>
-    public static IReadOnlyList<InvoiceSplitSave> Splits(InvoiceLineSave line, IReadOnlyList<InvoiceSplitInput>? splits, decimal exchangeRate)
+    public static IReadOnlyList<InvoiceSplitSave> Splits(InvoiceLineSave line, IReadOnlyList<InvoiceSplitInput>? splits, decimal exchangeRate,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(line);
         if (splits is not { Count: > 0 })
@@ -146,8 +148,8 @@ public static class InvoiceControlRules
         {
             var s = splits[i];
             var ron = i == splits.Count - 1 ? left
-                : byPct ? decimal.Round(line.NetAmountRon * s.Pct!.Value / 100m, 2, MidpointRounding.AwayFromZero)
-                : decimal.Round(s.Amount!.Value * exchangeRate, 2, MidpointRounding.AwayFromZero);
+                : byPct ? PrecisionRounding.Amount(line.NetAmountRon * s.Pct!.Value / 100m, amounts)
+                : PrecisionRounding.Amount(s.Amount!.Value * exchangeRate, amounts);
             result.Add(new InvoiceSplitSave(line.LineNumber, s.CostCenterId, s.ProjectId, s.Pct, s.Amount, ron));
             left -= ron;
         }
@@ -172,7 +174,8 @@ public static class InvoiceControlRules
     }
 
     /// <summary>Ținta corecției CA: suma în lei împărțită pe rândurile de urmărire ale liniei NIR după cantitate (A4 regula 3), ultimul cu restul.</summary>
-    public static IReadOnlyList<InboundCostTarget> Targets(IReadOnlyList<ReceiptTrackingRow> tracking, long receiptLineId, decimal amountRon)
+    public static IReadOnlyList<InboundCostTarget> Targets(IReadOnlyList<ReceiptTrackingRow> tracking, long receiptLineId, decimal amountRon,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(tracking);
         var rows = tracking.Where(t => t.ReceiptLineId == receiptLineId).ToList();
@@ -181,7 +184,7 @@ public static class InvoiceControlRules
         var left = amountRon;
         for (var i = 0; i < rows.Count; i++)
         {
-            var share = i == rows.Count - 1 || qty == 0m ? left : decimal.Round(amountRon * rows[i].QtyBase / qty, 2, MidpointRounding.AwayFromZero);
+            var share = i == rows.Count - 1 || qty == 0m ? left : PrecisionRounding.Amount(amountRon * rows[i].QtyBase / qty, amounts);
             result.Add(new InboundCostTarget(PurchaseDocumentTypes.Module, rows[i].TrackingId, share));
             left -= share;
         }
@@ -190,11 +193,12 @@ public static class InvoiceControlRules
     }
 
     /// <summary>Corecția CA a diferențelor de preț în toleranță, grupată pe factură (A5 4.4); fără ținte, nimic.</summary>
-    public static IReadOnlyList<InboundCostTarget> ToleranceTargets(IReadOnlyList<MatchOutcome> outcomes, IReadOnlyList<ReceiptTrackingRow> tracking)
+    public static IReadOnlyList<InboundCostTarget> ToleranceTargets(IReadOnlyList<MatchOutcome> outcomes, IReadOnlyList<ReceiptTrackingRow> tracking,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(outcomes);
         return [.. outcomes.Where(o => o.Result == InvoiceMatchResult.WithinTolerance && o.PriceDiffAmountRon != 0m && o.ReceiptLineId is not null)
-            .SelectMany(o => Targets(tracking, o.ReceiptLineId!.Value, o.PriceDiffAmountRon))];
+            .SelectMany(o => Targets(tracking, o.ReceiptLineId!.Value, o.PriceDiffAmountRon, amounts))];
     }
 }
 
@@ -208,11 +212,13 @@ internal sealed class DecideInvoiceDifferenceValidator : AbstractValidator<Decid
 }
 
 internal sealed class DecideInvoiceDifferenceHandler(ISupplierInvoiceStore store, IStockLedger ledger, IPurchaseSettingsProvider settings, IPeriodLock periods,
-    IOutbox outbox, IPurchaseExceptionWriter exceptions, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<DecideInvoiceDifference, InvoiceMatchStatus>
+    IOutbox outbox, IPurchaseExceptionWriter exceptions, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<DecideInvoiceDifference, InvoiceMatchStatus>
 {
     public async Task<InvoiceMatchStatus> Handle(DecideInvoiceDifference request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var invoice = await store.GetAsync(companyId, request.InvoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var match = invoice.Matches?.FirstOrDefault(m => m.Id == request.MatchId)
             ?? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Diferența nu există pe această factură.");
@@ -232,14 +238,14 @@ internal sealed class DecideInvoiceDifferenceHandler(ISupplierInvoiceStore store
                     throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_DATA", "Acceptarea diferenței de cantitate cere un motiv.");
                 }
 
-                var amountRon = line.QtyBase == 0m ? 0m : decimal.Round(line.NetAmountRon * match.QtyDiff / line.QtyBase, 2, MidpointRounding.AwayFromZero);
+                var amountRon = line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.NetAmountRon * match.QtyDiff / line.QtyBase, amounts);
                 await EnqueueAsync(invoice, line, match, "Expense", amountRon, today, cancellationToken).ConfigureAwait(false);
             }
             else if (match.Result == InvoiceMatchResult.PriceDifference && match.ReceiptLineId is { } receiptLineId && match.PriceDiffAmountRon != 0m)
             {
                 // Prețul nou acceptat: documentul CA pe rândurile de urmărire ale NIR-ului (partea în stoc corectează costul, partea vândută merge pe 607).
                 var data = await store.GetMatchDataAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
-                var targets = InvoiceControlRules.Targets(data.Tracking, receiptLineId, match.PriceDiffAmountRon);
+                var targets = InvoiceControlRules.Targets(data.Tracking, receiptLineId, match.PriceDiffAmountRon, amounts);
                 var id = await ledger.AdjustInboundCostAsync(new InboundCostAdjustmentRequest(companyId, InboundCostSourceKind.InvoicePriceDifference, h.Id, today,
                     match.PriceDiffAmountRon, AllocationBasis.Manual, targets, true), cancellationToken).ConfigureAwait(false);
                 if (id == 0)
@@ -259,7 +265,7 @@ internal sealed class DecideInvoiceDifferenceHandler(ISupplierInvoiceStore store
         {
             // Jurnalul de exceptii (A7 3.5), in tranzactia deciziei: diferenta acceptata, cu valoarea ei.
             var amount = match.Result == InvoiceMatchResult.PriceDifference ? match.PriceDiffAmountRon
-                : line.QtyBase == 0m ? 0m : decimal.Round(line.NetAmountRon * match.QtyDiff / line.QtyBase, 2, MidpointRounding.AwayFromZero);
+                : line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.NetAmountRon * match.QtyDiff / line.QtyBase, amounts);
             await exceptions.WriteAsync(new PurchaseExceptionDto(companyId, PurchaseExceptionCodes.InvoiceDifferenceAccepted, PurchaseDocumentTypes.SupplierInvoice, h.Id,
                 line.Id, h.PartnerId, amount, System.Text.Json.JsonSerializer.Serialize(new { match.Result, match.OrderPrice, match.InvoicePrice, match.QtyDiff }),
                 h.CreatedBy, context.UserId, string.IsNullOrWhiteSpace(request.Reason) ? "Diferență acceptată" : request.Reason.Trim()), cancellationToken).ConfigureAwait(false);

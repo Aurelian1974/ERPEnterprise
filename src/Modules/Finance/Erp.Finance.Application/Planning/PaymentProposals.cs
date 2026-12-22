@@ -201,7 +201,8 @@ internal sealed class BuildPaymentProposalValidator : AbstractValidator<BuildPay
     }
 }
 
-internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, PaymentBlocks blocks, ICurrentContext context,
+internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, PaymentBlocks blocks, IPrecisionService precision,
+    ICurrentContext context,
     TimeProvider time, IAuditScope audit) : ICommandHandler<BuildPaymentProposal, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(BuildPaymentProposal request, CancellationToken cancellationToken)
@@ -227,6 +228,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
             }
         }
 
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var minRon = Money.ParseOptional(request.MinAmountRon) ?? 0;
         var perUnit = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
         async Task<decimal> Rate(string currency)
@@ -244,7 +246,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
         var lines = new List<ProposalLineRecord>();
         foreach (var c in candidates)
         {
-            var ron = Math.Round(c.OpenAmount * await Rate(c.CurrencyCode).ConfigureAwait(false), 2, MidpointRounding.AwayFromZero);
+            var ron = PrecisionRounding.Amount(c.OpenAmount * await Rate(c.CurrencyCode).ConfigureAwait(false), amounts);
             if (ron < minRon)
             {
                 continue;
@@ -257,7 +259,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
             if (request.LimitToAvailableFunds)
             {
                 var inAccount = account.CurrencyCode == c.CurrencyCode ? c.OpenAmount
-                    : Math.Round(ron / await Rate(account.CurrencyCode).ConfigureAwait(false), 2, MidpointRounding.AwayFromZero);
+                    : PrecisionRounding.Amount(ron / await Rate(account.CurrencyCode).ConfigureAwait(false), amounts);
                 if (inAccount <= available[accountId])
                 {
                     available[accountId] -= inAccount;
@@ -299,7 +301,7 @@ internal sealed class SavePaymentProposalValidator : AbstractValidator<SavePayme
     }
 }
 
-internal sealed class SavePaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time,
+internal sealed class SavePaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, IPrecisionService precision, ICurrentContext context, TimeProvider time,
     IAuditScope audit) : ICommandHandler<SavePaymentProposal, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(SavePaymentProposal request, CancellationToken cancellationToken)
@@ -307,6 +309,7 @@ internal sealed class SavePaymentProposalHandler(IPaymentProposalStore store, IE
         var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ProposalRules.NotFound();
         var funds = (await store.FundsAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(f => f.TreasuryAccountId);
         var inputs = request.Lines.ToDictionary(l => l.OpenItemId);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var today = BusinessDay.Today(time);
         var lines = new List<ProposalLineRecord>();
         foreach (var l in current.Lines)
@@ -326,7 +329,7 @@ internal sealed class SavePaymentProposalHandler(IPaymentProposalStore store, IE
                 l.Warnings.Contains("Furnizor inactiv fiscal la ANAF"), l.Warnings.Contains("Factură neprimită în SPV") ? EInvoiceStatus.NotReceivedFromSpv
                     : EInvoiceStatus.NotApplicable, false, l.Warnings.Any(w => w.StartsWith("Furnizorul nu are cont", StringComparison.Ordinal)) ? null : 0);
             lines.Add(new ProposalLineRecord(lines.Count + 1, l.OpenItemId, l.PartnerId, l.DueDate, l.CurrencyCode, open, amount,
-                Math.Round(amount * perUnit, 2, MidpointRounding.AwayFromZero), accountId, l.Priority, ProposalRules.Warnings(candidate, account.CurrencyCode, amount),
+                PrecisionRounding.Amount(amount * perUnit, amounts), accountId, l.Priority, ProposalRules.Warnings(candidate, account.CurrencyCode, amount),
                 status, status == ProposalLineStatus.Rejected ? (l.RejectReason ?? "Scoasă din propunere") : null));
         }
 
@@ -463,7 +466,8 @@ public sealed record GeneratedOrdersDto(IReadOnlyList<int> PaymentOrderIds, IRea
 public sealed record GeneratePaymentOrders(int Id) : ICommand<GeneratedOrdersDto>;
 
 internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, IPaymentOrderStore orders, PaymentOrderWorkflow workflow, ISettlementStore settlement,
-    PaymentBlocks blocks, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<GeneratePaymentOrders, GeneratedOrdersDto>
+    PaymentBlocks blocks, IExchangeRateProvider rates, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<GeneratePaymentOrders, GeneratedOrdersDto>
 {
     public async Task<GeneratedOrdersDto> Handle(GeneratePaymentOrders request, CancellationToken cancellationToken)
     {
@@ -501,6 +505,7 @@ internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, 
         }
 
         var type = await orders.OperationTypeIdAsync("PLATA-FURNIZOR", cancellationToken).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var created = new List<int>();
         foreach (var group in ready.GroupBy(r => (r.Line.TreasuryAccountId, r.Line.PartnerId, r.Invoice.PartnerBankAccountId)))
         {
@@ -514,7 +519,7 @@ internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, 
                     var invoiceRate = l.CurrencyCode == "RON" ? 1m : (await rates.GetRateAsync(l.CurrencyCode, today, cancellationToken).ConfigureAwait(false)).PerUnit;
                     var accountRate = l.TreasuryCurrencyCode == "RON" ? 1m
                         : (await rates.GetRateAsync(l.TreasuryCurrencyCode, today, cancellationToken).ConfigureAwait(false)).PerUnit;
-                    amount = Math.Round(amount * invoiceRate / accountRate, 2, MidpointRounding.AwayFromZero);
+                    amount = PrecisionRounding.Amount(amount * invoiceRate / accountRate, amounts);
                 }
 
                 lines.Add(new PaymentOrderLineRecord((short)(lines.Count + 1), type, TreasurySettlement.Reference([l.OpenItemId]), amount, null, null));

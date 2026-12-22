@@ -232,8 +232,8 @@ internal sealed class SavePurchaseRequestValidator : AbstractValidator<SavePurch
                 .WithMessage("Linia necodificată are felul bunului (stocabil, nestocabil, serviciu, imobilizare).");
             line.RuleFor(l => l.EstimatedUnitPrice).GreaterThanOrEqualTo(0m).When(l => l.EstimatedUnitPrice is not null);
             // Baza tine sase zecimale: mai multe ar da la salvare alta valoare decat la trimitere, care citeste liniile din baza.
-            line.RuleFor(l => l.Qty).Must(q => decimal.Round(q, 6) == q).WithMessage("Cantitatea are cel mult șase zecimale.");
-            line.RuleFor(l => l.EstimatedUnitPrice).Must(p => p is not { } v || decimal.Round(v, 6) == v).WithMessage("Prețul estimat are cel mult șase zecimale.");
+            line.RuleFor(l => l.Qty).Must(q => DecimalScale.Fits(q, 6)).WithMessage("Cantitatea are cel mult șase zecimale.");
+            line.RuleFor(l => l.EstimatedUnitPrice).Must(p => p is not { } v || DecimalScale.Fits(v, 6)).WithMessage("Prețul estimat are cel mult șase zecimale.");
             line.RuleFor(l => l.Description).MaximumLength(300);
         });
     }
@@ -293,7 +293,7 @@ internal sealed class SavePurchaseRequestHandler(IPurchaseRequestStore store, IT
                     : (0m, EstimatedPriceSource.Requester);
                 var kind = item.ItemType == 6 ? (byte)3 : item.ItemType == 8 ? (byte)4 : item.IsStockable ? (byte)1 : (byte)2;
                 lines.Add(new PurchaseRequestLineSave(no, variant, l.Description?.Trim(), kind, l.UomId ?? item.UomId, l.UomId is null || l.UomId == item.UomId ? item.UomFactor : 1m, l.Qty,
-                    decimal.Round(price, 6), source, l.SuggestedPartnerId, l.NeededBy ?? request.NeededBy, l.WarehouseId ?? request.WarehouseId,
+                    PrecisionRounding.Stored(price), source, l.SuggestedPartnerId, l.NeededBy ?? request.NeededBy, l.WarehouseId ?? request.WarehouseId,
                     l.CostCenterId ?? request.CostCenterId, l.ProjectId ?? request.ProjectId, l.Notes?.Trim()));
             }
             else

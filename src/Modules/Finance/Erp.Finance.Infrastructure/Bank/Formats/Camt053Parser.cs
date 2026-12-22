@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using Erp.Core.Contracts;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Domain.Bank;
 
@@ -194,7 +195,7 @@ public sealed class Camt053Parser : IStatementParser
 
     private static decimal Amount(XElement amount) =>
         decimal.TryParse(amount.Value.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) && value >= 0
-            ? Math.Round(value, 2, MidpointRounding.AwayFromZero) == value ? value : throw new StatementFormatException("Suma are mai mult de 2 zecimale.", Line(amount))
+            ? DecimalScale.Fits(value, 2) ? value : throw new StatementFormatException("Suma are mai mult de 2 zecimale.", Line(amount))
             : throw new StatementFormatException($"Suma „{amount.Value}” nu este validă.", Line(amount));
 
     /// <summary>Data din Dt sau DtTm (cu sau fara fus orar): ziua calendaristica din fisier.</summary>

@@ -53,7 +53,7 @@ internal sealed class SaveFxSettingsValidator : AbstractValidator<SaveFxSettings
         RuleFor(x => x.CrossCurrencyRule).Must(r => r is CrossRateRule.BnrOnPaymentDate or CrossRateRule.BnrOnPaymentDatePlusMarkup or CrossRateRule.InvoiceRate)
             .WithMessage("Regula implicită este BNR din ziua plății, BNR + marjă sau cursul facturii.");
         RuleFor(x => x.CrossCurrencyMarkupPercent).Must(v => decimal.TryParse(v?.Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint,
-                System.Globalization.CultureInfo.InvariantCulture, out var p) && p is >= 0 and < 100 && decimal.Round(p, 4) == p)
+                System.Globalization.CultureInfo.InvariantCulture, out var p) && p is >= 0 and < 100 && DecimalScale.Fits(p, 4))
             .WithMessage("Marja este un procent între 0 și 100, cu cel mult 4 zecimale.");
     }
 }

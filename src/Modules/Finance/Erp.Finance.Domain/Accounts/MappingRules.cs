@@ -39,6 +39,7 @@ public static class MappingRules
         var left = amount;
         for (var i = 0; i < percents.Count; i++)
         {
+            // NET-14, exceptie: aceeasi regula ca fin.usp_AltMapping_Apply (ROUND, departe de zero), care face impartirea; pana la R112
             parts[i] = i == percents.Count - 1 ? left : Math.Round(amount * percents[i] / 100m, 2, MidpointRounding.AwayFromZero);
             left -= parts[i];
         }

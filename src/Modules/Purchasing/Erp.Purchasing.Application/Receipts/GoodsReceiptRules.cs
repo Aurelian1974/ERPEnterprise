@@ -49,7 +49,7 @@ public static class GoodsReceiptRules
             return null;
         }
 
-        return Math.Round((decimal)(e.DayNumber - receiptDate.DayNumber) / (e.DayNumber - p.DayNumber) * 100m, 4);
+        return Indicator.Round((decimal)(e.DayNumber - receiptDate.DayNumber) / (e.DayNumber - p.DayNumber) * 100m, 4);
     }
 
     /// <summary>

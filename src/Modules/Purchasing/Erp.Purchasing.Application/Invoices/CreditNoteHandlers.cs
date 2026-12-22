@@ -109,11 +109,12 @@ internal sealed class CreateAdvanceInvoiceValidator : AbstractValidator<CreateAd
 /// manuală implicită; linia de avans (LineKind 4) cu cota articolului. Comanda rămâne pe factură (AdvanceOrderId), pentru regularizare.
 /// </summary>
 internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders, ITransactionTypeService transactions,
-    ICurrentContext context, IAuditScope audit) : ICommandHandler<CreateAdvanceInvoice, SupplierInvoiceSaved>
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit) : ICommandHandler<CreateAdvanceInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(CreateAdvanceInvoice request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var order = await orders.GetAsync(companyId, request.OrderId, cancellationToken).ConfigureAwait(false)
             ?? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Comanda nu există.");
         if (order.Header.Status is not (PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent or PurchaseOrderStatus.Confirmed))
@@ -121,7 +122,7 @@ internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, S
             throw InvoiceErrors.Conflict("PURCH_INVOICE_NOT_EDITABLE", "Avansul se facturează pe o comandă aprobată, trimisă sau confirmată, încă neînchisă.");
         }
 
-        var amount = request.NetAmount ?? decimal.Round(order.Header.NetAmount * order.Header.AdvancePct / 100m, 2, MidpointRounding.AwayFromZero);
+        var amount = request.NetAmount ?? PrecisionRounding.Amount(order.Header.NetAmount * order.Header.AdvancePct / 100m, amounts);
         if (amount <= 0m)
         {
             throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_DATA", "Comanda nu are procent de avans; introduceți suma avansului.");

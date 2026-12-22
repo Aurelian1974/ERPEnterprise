@@ -76,6 +76,7 @@ public abstract class InformativeXmlGenerator(ICompanyDirectory companies, strin
     }
 
     private static string Lei(string amount) =>
+        // NET-14, exceptie: declaratia se depune in lei intregi (schema ANAF)
         ((long)Math.Round(Money.ParseOptional(amount) ?? 0, 0, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
 }
 

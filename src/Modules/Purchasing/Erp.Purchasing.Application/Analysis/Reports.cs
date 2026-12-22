@@ -60,7 +60,7 @@ public static class AbcRules
             var share = total <= 0m ? 0m : row.SpendRon / total * 100m;
             var cls = before < 80m ? "A" : before < 95m ? "B" : "C";
             before += share;
-            result.Add((row, Math.Round(share, 2), Math.Round(before, 2), cls));
+            result.Add((row, Indicator.Round(share, 2), Indicator.Round(before, 2), cls));
         }
 
         return result;

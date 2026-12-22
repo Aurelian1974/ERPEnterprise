@@ -139,7 +139,7 @@ public sealed record CashFlowVsActualDto(int SnapshotId, string Name, DateTime T
 [RequiresPermission(FinancePermissions.CashFlowView)]
 public sealed record GetCashFlowForecastVsActual(int SnapshotId) : IQuery<CashFlowVsActualDto>;
 
-internal sealed class GetCashFlowForecastVsActualHandler(ICashFlowSnapshotStore store, ICashFlowStore cashFlow, IExchangeRateProvider rates,
+internal sealed class GetCashFlowForecastVsActualHandler(ICashFlowSnapshotStore store, ICashFlowStore cashFlow, IExchangeRateProvider rates, IPrecisionService precision,
     ICurrentContext context, TimeProvider time) : IQueryHandler<GetCashFlowForecastVsActual, CashFlowVsActualDto>
 {
     public async Task<CashFlowVsActualDto> Handle(GetCashFlowForecastVsActual request, CancellationToken cancellationToken)
@@ -157,6 +157,7 @@ internal sealed class GetCashFlowForecastVsActualHandler(ICashFlowSnapshotStore 
         var actuals = actualTo < header.HorizonFrom ? []
             : await store.ActualsAsync(context.CompanyId, header.HorizonFrom, actualTo, header.TreasuryAccountId, header.CurrencyCode, cancellationToken)
                 .ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var perUnit = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
         var converted = new List<(DateOnly Date, int? CategoryId, decimal AmountRon)>();
         foreach (var a in actuals)
@@ -173,7 +174,7 @@ internal sealed class GetCashFlowForecastVsActualHandler(ICashFlowSnapshotStore 
                 perUnit[a.CurrencyCode] = rate;
             }
 
-            converted.Add((a.Date, a.CategoryId, Math.Round(a.Amount * rate, 2, MidpointRounding.AwayFromZero)));
+            converted.Add((a.Date, a.CategoryId, PrecisionRounding.Amount(a.Amount * rate, amounts)));
         }
 
         var categories = await cashFlow.CategoriesAsync(cancellationToken).ConfigureAwait(false);
@@ -236,7 +237,8 @@ public sealed record CashFlowActualDocumentsDto(int SnapshotId, DateOnly From, D
 [RequiresPermission(FinancePermissions.CashFlowView)]
 public sealed record GetCashFlowActualDocuments(int SnapshotId, DateOnly PeriodStart, int? CategoryId = null) : IQuery<CashFlowActualDocumentsDto>;
 
-internal sealed class GetCashFlowActualDocumentsHandler(ICashFlowSnapshotStore store, IExchangeRateProvider rates, ICurrentContext context, TimeProvider time)
+internal sealed class GetCashFlowActualDocumentsHandler(ICashFlowSnapshotStore store, IExchangeRateProvider rates, IPrecisionService precision,
+    ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetCashFlowActualDocuments, CashFlowActualDocumentsDto>
 {
     public async Task<CashFlowActualDocumentsDto> Handle(GetCashFlowActualDocuments request, CancellationToken cancellationToken)
@@ -257,6 +259,7 @@ internal sealed class GetCashFlowActualDocumentsHandler(ICashFlowSnapshotStore s
         var rows = to < from ? []
             : await store.ActualDocumentsAsync(context.CompanyId, from, to, request.CategoryId, header.TreasuryAccountId, header.CurrencyCode, cancellationToken)
                 .ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var perUnit = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
         var converted = new List<(ActualDocumentRow Row, decimal AmountRon)>();
         foreach (var row in rows)
@@ -273,7 +276,7 @@ internal sealed class GetCashFlowActualDocumentsHandler(ICashFlowSnapshotStore s
                 perUnit[row.CurrencyCode] = rate;
             }
 
-            converted.Add((row, Math.Round(row.Amount * rate, 2, MidpointRounding.AwayFromZero)));
+            converted.Add((row, PrecisionRounding.Amount(row.Amount * rate, amounts)));
         }
 
         var groups = converted.GroupBy(c => c.Row.PartnerId)

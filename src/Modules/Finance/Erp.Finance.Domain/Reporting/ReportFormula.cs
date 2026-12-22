@@ -1,4 +1,5 @@
 using System.Globalization;
+using Erp.Core.Contracts;
 using System.Text;
 
 namespace Erp.Finance.Domain.Reporting;
@@ -200,7 +201,8 @@ public static class ReportFormula
     };
 
     /// <summary>Calculeaza randurile (validate) cu valorile pe conturi date de <paramref name="measure"/>; randurile referite se calculeaza o data.</summary>
-    public static IReadOnlyDictionary<string, decimal> Evaluate(IReadOnlyDictionary<string, FormulaNode> rows, Func<AccountNode, decimal> measure)
+    public static IReadOnlyDictionary<string, decimal> Evaluate(IReadOnlyDictionary<string, FormulaNode> rows, Func<AccountNode, decimal> measure,
+        PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(measure);
@@ -209,7 +211,7 @@ public static class ReportFormula
         {
             if (!values.TryGetValue(code, out var v))
             {
-                v = decimal.Round(Eval(rows[code]), 2);
+                v = PrecisionRounding.Amount(Eval(rows[code]), amounts);
                 values[code] = v;
             }
 

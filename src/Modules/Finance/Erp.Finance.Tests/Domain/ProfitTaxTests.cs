@@ -15,7 +15,7 @@ public sealed class ProfitTaxTests
             new ProfitTaxTurnover('6', 3, 5_000m),
         };
 
-        var result = ProfitTax.Compute(turnover, [new ProfitTaxManualRow("CREDITS", 1_000m, "Sponsorizare, contract 12/2026")], 1, 16m, priorTax: 10_000m);
+        var result = ProfitTax.Compute(turnover, [new ProfitTaxManualRow("CREDITS", 1_000m, "Sponsorizare, contract 12/2026")], 1, 16m, priorTax: 10_000m, TestPrecision.Default);
         var rows = result.Lines.ToDictionary(l => l.RowCode, l => l.Amount);
 
         Assert.Equal(100_000m, rows["RESULT"]);
@@ -32,7 +32,7 @@ public sealed class ProfitTaxTests
     {
         var turnover = new[] { new ProfitTaxTurnover('7', 1, -300_000m), new ProfitTaxTurnover('7', 4, -20_000m), new ProfitTaxTurnover('6', 1, 250_000m) };
 
-        var result = ProfitTax.Compute(turnover, [], 2, 1m, priorTax: 0m);
+        var result = ProfitTax.Compute(turnover, [], 2, 1m, priorTax: 0m, TestPrecision.Default);
 
         Assert.Equal(300_000m, result.Lines.Single(l => l.RowCode == "TAXABLE").Amount);
         Assert.Equal(3_000m, result.TaxDue);
@@ -51,7 +51,7 @@ public sealed class ProfitTaxTests
         };
         var rules = new ProfitTaxRules(16m, 1m, 2m, 5m, 0.75m, 20m, 70m, 0m);
 
-        var result = ProfitTax.Compute(turnover, [], 1, 16m, 0m, rules, new ProfitTaxBases(200_000m, 1_000_000m, 50_000m));
+        var result = ProfitTax.Compute(turnover, [], 1, 16m, 0m, rules, new ProfitTaxBases(200_000m, 1_000_000m, 50_000m), TestPrecision.Default);
         var rows = result.Lines.ToDictionary(l => l.RowCode, l => l.Amount);
 
         // Rezultat 300.000 + sponsorizari 8.000 + sociale peste limita 5.000 = 313.000; pierderea de 50.000 (sub 70% din profit) → 263.000.
@@ -68,8 +68,8 @@ public sealed class ProfitTaxTests
         var rules = new ProfitTaxRules(16m, 1m, 2m, 5m, 0.75m, 20m, 70m, 0m);
         var bases = new ProfitTaxBases(0m, 100_000m, 80_000m);
 
-        Assert.Equal(35_000m, ProfitTax.Compute(turnover, [], 1, 16m, 0m, rules, bases).Lines.Single(l => l.RowCode == "LOSS").Amount);
-        var manual = ProfitTax.Compute(turnover, [new ProfitTaxManualRow("LOSS", 10_000m, "Decizia de impunere")], 1, 16m, 0m, rules, bases);
+        Assert.Equal(35_000m, ProfitTax.Compute(turnover, [], 1, 16m, 0m, rules, bases, TestPrecision.Default).Lines.Single(l => l.RowCode == "LOSS").Amount);
+        var manual = ProfitTax.Compute(turnover, [new ProfitTaxManualRow("LOSS", 10_000m, "Decizia de impunere")], 1, 16m, 0m, rules, bases, TestPrecision.Default);
         Assert.Equal(40_000m, manual.Lines.Single(l => l.RowCode == "TAXABLE").Amount);
     }
 
@@ -93,7 +93,7 @@ public sealed class ProfitTaxTests
         var turnover = new[] { new ProfitTaxTurnover('7', 1, -600_000m) };
         var rules = new ProfitTaxRules(16m, 1m, 2m, 5m, 0.75m, 20m, 70m, 500_000m);
 
-        var result = ProfitTax.Compute(turnover, [], 2, 1m, 0m, rules, new ProfitTaxBases(0m, 600_000m, 0m));
+        var result = ProfitTax.Compute(turnover, [], 2, 1m, 0m, rules, new ProfitTaxBases(0m, 600_000m, 0m), TestPrecision.Default);
 
         Assert.Equal(100_000m, result.Lines.Single(l => l.RowCode == "MICRO_EXCEEDED").Amount);
         Assert.Equal(6_000m, result.TaxDue);
@@ -105,9 +105,9 @@ public sealed class ProfitTaxTests
         // 02.15 M3.7: amortizarea contabila 2.500 (D101 rd. 28) si cea fiscala deductibila 1.500 (rd. 11, plafonul autoturismului) → +1.000 la rezultatul fiscal.
         var turnover = new[] { new ProfitTaxTurnover('7', 1, -100_000m), new ProfitTaxTurnover('6', 1, 60_000m) };
 
-        var with = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, 2_500m, 1_500m));
+        var with = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, 2_500m, 1_500m), TestPrecision.Default);
         var rows = with.Lines.ToDictionary(l => l.RowCode, l => l.Amount);
-        var without = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m));
+        var without = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m), TestPrecision.Default);
 
         Assert.Equal((2_500m, 1_500m, 41_000m), (rows["DEPRECIATION_BOOK"], rows["DEPRECIATION_TAX"], rows["FISCAL_RESULT"]));
         Assert.DoesNotContain(without.Lines, l => l.RowCode.StartsWith("DEPRECIATION_", StringComparison.Ordinal));
@@ -121,9 +121,9 @@ public sealed class ProfitTaxTests
         // 02.15 M4.4: rezerva din reevaluare devenita impozabila 800 (art. 26 alin. (6), D101 rd. 8) creste rezultatul fiscal, alaturi de amortizare.
         var turnover = new[] { new ProfitTaxTurnover('7', 1, -100_000m), new ProfitTaxTurnover('6', 1, 60_000m) };
 
-        var rows = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, 2_500m, 1_500m, 800m))
+        var rows = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, 2_500m, 1_500m, 800m), TestPrecision.Default)
             .Lines.ToDictionary(l => l.RowCode, l => l.Amount);
-        var onlyReserve = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, null, null, 800m))
+        var onlyReserve = ProfitTax.Compute(turnover, [], 1, 16m, 0m, ProfitTaxRules.Legacy, new ProfitTaxBases(0m, 0m, 0m, null, null, 800m), TestPrecision.Default)
             .Lines.ToDictionary(l => l.RowCode, l => l.Amount);
 
         Assert.Equal((800m, 41_800m), (rows["REVALUATION_RESERVE_TAXABLE"], rows["FISCAL_RESULT"]));

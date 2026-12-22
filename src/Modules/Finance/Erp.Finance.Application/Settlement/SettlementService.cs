@@ -571,7 +571,8 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
             requests.Add(new FxRequest(a.DebitOpenItemId, a.CreditOpenItemId, a.Amount, rate, rule) { AllocationDate = date });
         }
 
-        var plan = FxCalculator.Plan(locked.ToDictionary(i => i.Key, i => i.Value.Item), requests,
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        var plan = FxCalculator.Plan(locked.ToDictionary(i => i.Key, i => i.Value.Item), requests, amounts,
             locked.Where(i => i.Value.Runs.Count > 0).ToDictionary(i => i.Key, i => i.Value.Runs));
         return allocations.Select((a, i) => new PlannedAllocation(a, dates[i], plan[i])).ToList();
     }

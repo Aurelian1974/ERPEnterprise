@@ -39,7 +39,8 @@ public interface IFiscalYearCloseStore
 /// reportate ale conturilor de bilant (o nota de deschidere in prima zi a anului urmator, pe cont, partener, angajat si moneda) si preluarea
 /// rezultatului (121 = 129 rezerva, 121 = 117 restul profitului sau 117 = 121 pierderea). La reinchidere notele se rescriu (C3-A9).
 /// </summary>
-public sealed class FiscalYearClosing(IFiscalYearCloseStore store, IChartOfAccountsQueries accounts, IPeriodCloseStore periods, IOutbox outbox)
+public sealed class FiscalYearClosing(IFiscalYearCloseStore store, IChartOfAccountsQueries accounts, IPeriodCloseStore periods, IOutbox outbox,
+    IPrecisionService precision)
 {
     public const byte CarriedKind = 1;
     public const byte TransferKind = 2;
@@ -48,14 +49,16 @@ public sealed class FiscalYearClosing(IFiscalYearCloseStore store, IChartOfAccou
     public async Task<YearCloseDto> StateAsync(int companyId, int year, CancellationToken ct)
     {
         var d = await store.DataAsync(companyId, year, ct).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         return new YearCloseDto(year, d.Status, d.OpenMonths, d.NextYearId is not null, Money.Format(d.GrossProfit), Money.Format(d.ShareCapital),
-            Money.Format(d.ExistingReserve), Money.Format(LegalReserve.Propose(d.GrossProfit, d.ShareCapital, d.ExistingReserve)), d.Entries.Values.ToList());
+            Money.Format(d.ExistingReserve), Money.Format(LegalReserve.Propose(d.GrossProfit, d.ShareCapital, d.ExistingReserve, amounts)), d.Entries.Values.ToList());
     }
 
     public async Task PostReserveAsync(int companyId, int year, decimal amount, string? reason, int userId, CancellationToken ct)
     {
         var d = await store.DataAsync(companyId, year, ct).ConfigureAwait(false);
-        if (!LegalReserve.WithinCap(amount, d.ShareCapital, d.ExistingReserve) && string.IsNullOrWhiteSpace(reason))
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        if (!LegalReserve.WithinCap(amount, d.ShareCapital, d.ExistingReserve, amounts) && string.IsNullOrWhiteSpace(reason))
         {
             throw new ErpException(ErpErrorKind.Validation, "FIN_LEGAL_RESERVE_INVALID", "Rezerva legală depășește plafonul de 20% din capital; scrieți motivul.");
         }

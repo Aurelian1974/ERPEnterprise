@@ -55,7 +55,7 @@ internal sealed class SplitAccountValidator : AbstractValidator<SplitAccount>
 
     internal static decimal? Percent(string? value) =>
         decimal.TryParse(value, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var p)
-        && decimal.Round(p, 4) == p ? p : null;
+        && DecimalScale.Fits(p, 4) ? p : null;
 }
 
 internal sealed class SplitAccountHandler(IAccountSplitStore store, IJournalEntryStore entries, IPrecisionService precision, ICurrentContext context,

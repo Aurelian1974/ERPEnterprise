@@ -171,7 +171,7 @@ public sealed class RfqResponseWorkbook : IRfqResponseFile
             : throw Invalid($"Celula {cell.Address} nu conține un număr.");
     }
 
-    private static short? Short(IXLCell cell) => Number(cell) is { } n ? (short)Math.Round(n) : null;
+    private static short? Short(IXLCell cell) => Number(cell) is { } n ? (short)Indicator.Round(n, 0) : null;
 
     private static DateOnly? DateValue(IXLCell cell)
     {

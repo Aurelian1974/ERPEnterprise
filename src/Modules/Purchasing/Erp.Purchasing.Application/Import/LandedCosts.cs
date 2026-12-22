@@ -230,6 +230,7 @@ internal sealed class ApplyImportCostsHandler(ILandedCostStore store, IGoodsRece
     public async Task<IReadOnlyList<ReceiptLineCostDto>> Handle(ApplyImportCosts request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         await access.EnsureAsync(request.ReceiptId, cancellationToken).ConfigureAwait(false);
         var data = await store.GetImportCostDataAsync(companyId, request.ReceiptId, request.DeclarationId, [.. request.CostLines.Select(c => c.InvoiceLineId)],
             cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
@@ -279,7 +280,7 @@ internal sealed class ApplyImportCostsHandler(ILandedCostStore store, IGoodsRece
             var source = data.CostLines.Single(c => c.InvoiceLineId == pick.InvoiceLineId);
             var basis = pick.Basis ?? ImportCostRules.ProposedBasis((byte)pick.Component, lines.All(l => l.WeightKg is > 0m));
             var weights = LandedCostBasis.Values(basis, lines.Select(l => (l.AcceptedQtyBase, goods[l.ReceiptLineId], l.WeightKg, l.VolumeM3)).ToList());
-            var split = ImportCostRules.Split(source.NetAmountRon, weights);
+            var split = ImportCostRules.Split(source.NetAmountRon, weights, amounts);
             for (var i = 0; i < lines.Count; i++)
             {
                 costs.Add(new ReceiptCostSave(lines[i].ReceiptLineId, pick.Component, "SupplierInvoiceLine", pick.InvoiceLineId, split[i], basis, null));
@@ -308,12 +309,13 @@ public static class LandedCostBasis
 }
 
 internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplierInvoiceStore invoices, IStockLedger ledger, IPurchaseSettingsProvider settings,
-    ITransactionTypeService transactions, IPeriodLock periods, IOutbox outbox, LandedCostReceiptAccess access, ICurrentContext context, TimeProvider time,
+    ITransactionTypeService transactions, IPeriodLock periods, IOutbox outbox, LandedCostReceiptAccess access, IPrecisionService precision, ICurrentContext context, TimeProvider time,
     IAuditScope audit) : ICommandHandler<AllocateLandedCost, LandedCostAllocationDto>
 {
     public async Task<LandedCostAllocationDto> Handle(AllocateLandedCost request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var invoice = await invoices.GetAsync(companyId, request.InvoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         if (invoice.Header.Status != SupplierInvoiceStatus.Validated)
         {
@@ -352,7 +354,7 @@ internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplie
         else
         {
             basisValues = LandedCostBasis.Values(basis, [.. targets.Select(t => (t.AcceptedQtyBase, t.NetAmountRon, t.WeightKg, t.VolumeM3))]);
-            split = ImportCostRules.Split(amount, basisValues);
+            split = ImportCostRules.Split(amount, basisValues, amounts);
         }
 
         var date = request.AllocationDate ?? OrderDays.Today(time);
@@ -373,7 +375,7 @@ internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplie
         if (ledger.IsEnabled)
         {
             adjustment = await ledger.AdjustInboundCostAsync(new InboundCostAdjustmentRequest(companyId, InboundCostSourceKind.ServiceInvoice, request.InvoiceId, date, amount,
-                AllocationBasis.Manual, [.. targets.SelectMany((t, i) => TrackingAmounts(t, split[i]))], auto), cancellationToken).ConfigureAwait(false);
+                AllocationBasis.Manual, [.. targets.SelectMany((t, i) => TrackingAmounts(t, split[i], amounts))], auto), cancellationToken).ConfigureAwait(false);
         }
 
         await store.SetAllocationValidatedAsync(id, adjustment, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -387,9 +389,9 @@ internal sealed class AllocateLandedCostHandler(ILandedCostStore store, ISupplie
     }
 
     /// <summary>Suma liniei NIR-ului impartita pe randurile ei de urmarire dupa cantitate (tinta corectiei e randul de urmarire, A4 regula 3).</summary>
-    private static IEnumerable<InboundCostTarget> TrackingAmounts(LandedCostTargetData target, decimal amount)
+    private static IEnumerable<InboundCostTarget> TrackingAmounts(LandedCostTargetData target, decimal amount, PrecisionInfo amounts)
     {
-        var parts = ImportCostRules.Split(amount, [.. target.TrackingIds.Select(_ => 1m)]);
+        var parts = ImportCostRules.Split(amount, [.. target.TrackingIds.Select(_ => 1m)], amounts);
         return target.TrackingIds.Select((id, i) => new InboundCostTarget(PurchaseDocumentTypes.Module, id, parts[i]));
     }
 }

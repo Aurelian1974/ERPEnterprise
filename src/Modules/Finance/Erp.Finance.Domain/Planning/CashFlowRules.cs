@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Finance.Domain.Planning;
 
 /// <summary>
@@ -30,7 +32,7 @@ public static class CashFlowRules
     /// urmator, adauga zilele suplimentare si scoate restantele. Ultima transa ia restul sumei (P7).
     /// </summary>
     public static IReadOnlyList<CollectionTranche> Collections(decimal amount, DateOnly dueDate, DateOnly start, IReadOnlyList<DelayShare> distribution,
-        bool prudent = false, int extraDays = 0)
+        PrecisionInfo amounts, bool prudent = false, int extraDays = 0)
     {
         var overdue = start.DayNumber - dueDate.DayNumber;
         if (prudent && overdue > 0)
@@ -71,7 +73,7 @@ public static class CashFlowRules
         for (var i = 0; i < shares.Count; i++)
         {
             var b = shares[i];
-            var part = i == shares.Count - 1 ? left : Math.Round(amount * b.Share / total, 2, MidpointRounding.AwayFromZero);
+            var part = i == shares.Count - 1 ? left : PrecisionRounding.Amount(amount * b.Share / total, amounts);
             left -= part;
             tranches.Add(new CollectionTranche(Max(dueDate.AddDays(b.AvgDaysLate + extraDays), start), part, b.IsUncollectible));
         }

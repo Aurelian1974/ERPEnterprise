@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Finance.Domain.Periods;
 
 /// <summary>
@@ -9,18 +11,18 @@ public static class LegalReserve
     public const decimal Rate = 0.05m;
     public const decimal Cap = 0.20m;
 
-    public static decimal Propose(decimal grossProfit, decimal shareCapital, decimal existingReserve)
+    public static decimal Propose(decimal grossProfit, decimal shareCapital, decimal existingReserve, PrecisionInfo amounts)
     {
         if (grossProfit <= 0)
         {
             return 0m;
         }
 
-        var room = Math.Max(0m, Math.Round(shareCapital * Cap, 2, MidpointRounding.AwayFromZero) - existingReserve);
-        return Math.Min(Math.Round(grossProfit * Rate, 2, MidpointRounding.AwayFromZero), room);
+        var room = Math.Max(0m, PrecisionRounding.Amount(shareCapital * Cap, amounts) - existingReserve);
+        return Math.Min(PrecisionRounding.Amount(grossProfit * Rate, amounts), room);
     }
 
     /// <summary>Suma aleasa respecta plafonul: rezerva existenta + suma nu trece de 20% din capital.</summary>
-    public static bool WithinCap(decimal amount, decimal shareCapital, decimal existingReserve) =>
-        amount >= 0 && existingReserve + amount <= Math.Round(shareCapital * Cap, 2, MidpointRounding.AwayFromZero);
+    public static bool WithinCap(decimal amount, decimal shareCapital, decimal existingReserve, PrecisionInfo amounts) =>
+        amount >= 0 && existingReserve + amount <= PrecisionRounding.Amount(shareCapital * Cap, amounts);
 }

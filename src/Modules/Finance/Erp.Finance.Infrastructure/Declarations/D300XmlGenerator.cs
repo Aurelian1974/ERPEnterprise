@@ -81,6 +81,7 @@ public sealed class D300XmlGenerator(ICompanyDirectory companies, ITaxReturnStor
         return stream.ToArray();
     }
 
+    // NET-14, exceptie: declaratia se depune in lei intregi (schema ANAF)
     private static long Lei(decimal value) => (long)Math.Round(value, 0, MidpointRounding.AwayFromZero);
 
     private static void Attr(XmlWriter xml, string name, long value) => xml.WriteAttributeString(name, value.ToString(CultureInfo.InvariantCulture));

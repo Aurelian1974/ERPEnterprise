@@ -49,7 +49,7 @@ internal sealed class ExportFxExposureValidator : AbstractValidator<ExportFxExpo
 }
 
 internal sealed class FxExportHandlers(IFxRevaluationStore revaluations, IFxReportStore reports, IExchangeRateProvider rates, IFinanceSettings settings,
-    ICurrentContext context, TimeProvider time, IReportExporter exporter) :
+    IPrecisionService precision, ICurrentContext context, TimeProvider time, IReportExporter exporter) :
     IQueryHandler<ExportFxRevaluation, ExportedFile>, IQueryHandler<ExportFxDifferences, ExportedFile>, IQueryHandler<ExportFxExposure, ExportedFile>
 {
     public async Task<ExportedFile> Handle(ExportFxRevaluation request, CancellationToken cancellationToken)
@@ -69,7 +69,7 @@ internal sealed class FxExportHandlers(IFxRevaluationStore revaluations, IFxRepo
 
     public async Task<ExportedFile> Handle(ExportFxExposure request, CancellationToken cancellationToken)
     {
-        var dto = await new GetFxExposureHandler(reports, rates, settings, context, time).Handle(new GetFxExposure(request.AsOf, request.IncludeAdvances),
+        var dto = await new GetFxExposureHandler(reports, rates, settings, precision, context, time).Handle(new GetFxExposure(request.AsOf, request.IncludeAdvances),
             cancellationToken).ConfigureAwait(false);
         return await exporter.ExportAsync(FxReportTables.Exposure(dto), request.Format,
             string.Create(CultureInfo.InvariantCulture, $"PozitieValutara_{dto.AsOf:yyyy-MM-dd}"), dto.AsOf, cancellationToken).ConfigureAwait(false);

@@ -13,12 +13,10 @@ public sealed partial class RoundingTests
     // Ajutoarele comune: singurul loc cu rotunjiri directe.
     private const string Helpers = "src/Modules/Core/Erp.Core.Contracts/Precision.cs";
 
-    // Ce trece pe ajutoarele comune in pasii urmatori din R108 (G64: Finante, Achizitii; G65: Stocuri, Mijloace fixe, planurile de facturare impreuna
+    // Ce trece pe ajutoarele comune in pasii urmatori din R108 (G65: Stocuri, Mijloace fixe, planurile de facturare impreuna
     // cu sales.usp_BillingPlan_Index din R112); lista se goleste.
     private static readonly string[] Pending =
     [
-        "src/Modules/Finance/",
-        "src/Modules/Purchasing/",
         "src/Modules/Inventory/",
         "src/Modules/FixedAssets/",
         "src/Modules/Sales/Erp.Sales.Application/BillingPlans/BillingPlans.cs",

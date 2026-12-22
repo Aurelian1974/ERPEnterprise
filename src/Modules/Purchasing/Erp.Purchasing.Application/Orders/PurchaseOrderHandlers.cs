@@ -38,7 +38,7 @@ public static class PurchaseOrderRules
                 : (proposed.UnitPrice, enteredDiscount ?? proposed.DiscountPct, (OrderPriceSource)proposed.Source, proposed.UnitPrice);
         }
 
-        return proposed is not null && Math.Round(enteredPrice.Value, 6) == Math.Round(proposed.UnitPrice, 6)
+        return proposed is not null && PrecisionRounding.Stored(enteredPrice.Value) == PrecisionRounding.Stored(proposed.UnitPrice)
             ? (enteredPrice.Value, enteredDiscount ?? proposed.DiscountPct, (OrderPriceSource)proposed.Source, proposed.UnitPrice)
             : (enteredPrice.Value, enteredDiscount ?? 0m, OrderPriceSource.Manual, proposed?.UnitPrice);
     }

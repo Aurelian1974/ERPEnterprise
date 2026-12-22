@@ -12,7 +12,7 @@ public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBas
 /// Rulează în tranzacția comenzii care o cheamă (fără comenzi MediatR imbricate).
 /// </summary>
 public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, InvoiceMatching matching,
-    InvoiceTradeService trade, ICurrentContext context)
+    InvoiceTradeService trade, IPrecisionService precision, ICurrentContext context)
 {
     /// <param name="overrides">Pe poziția fiecărei alegeri, cantitatea și prețul furnizorului (null: ale sursei).</param>
     /// <param name="partner">Furnizorul, când nu se alege nicio sursă.</param>
@@ -23,6 +23,7 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
     {
         ArgumentNullException.ThrowIfNull(picks);
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         var rows = picks.Count == 0 ? [] : await store.GetSourceLinesAsync(companyId, picks, ct).ConfigureAwait(false);
         if (rows.Count != picks.Count)
         {
@@ -58,11 +59,11 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
             var qtyBase = given?.QtyBase ?? r.PickQtyBase;
             // Mijlocul fix recepționat înaintea facturii (02.15 M2.4b): linia facturii rămâne de imobilizare și ține minte netul NIR-ului facturat (închiderea lui 408).
             var asset = r.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && r.NonStockAssetKind == 1 ? (byte)1 : (byte)0;
-            var receiptNet = asset == 1 ? decimal.Round(r.ReceiptNetPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), 2, MidpointRounding.AwayFromZero) : 0m;
+            var receiptNet = asset == 1 ? PrecisionRounding.Amount(r.ReceiptNetPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), amounts) : 0m;
             return new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, qtyBase / r.UomFactor,
                 given is null ? r.UnitPrice : given.NetPricePerBase * r.UomFactor, given is null ? r.DiscountPct : 0m, r.VatRateId, percent, type,
                 type == "A-NOD" ? 0m : 100m,
-                fromReceipt ? decimal.Round(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), 2, MidpointRounding.AwayFromZero) : 0m, r.CostCenterId,
+                fromReceipt ? PrecisionRounding.Amount(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), amounts) : 0m, r.CostCenterId,
                 r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null, NonStockAssetKind: asset, ReceiptNetAmountRon: receiptNet);
         }).ToList();
         drafts.AddRange(manualLines ?? []);

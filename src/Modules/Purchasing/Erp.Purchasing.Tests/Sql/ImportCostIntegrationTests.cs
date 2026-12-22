@@ -181,8 +181,8 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         Assert.Equal(0m, ImportCostRules.Propose(rates, "3919108000", "TR", "300", true, DviDate).DutyRatePct);
         Assert.Equal(6.5m, ImportCostRules.Propose(rates, "39191080", "TR", "300", false, DviDate).DutyRatePct);   // fara dovada: erga omnes
         Assert.Null(ImportCostRules.Propose(rates, "84713000", "CN", "100", false, DviDate).DutyRatePct);
-        Assert.Equal([1600m, 800m], ImportCostRules.Split(2400m, [600m, 300m]));
-        Assert.Equal([1640.29m, 759.71m], ImportCostRules.Split(2400m, [14250m, 6600m]));
+        Assert.Equal([1600m, 800m], ImportCostRules.Split(2400m, [600m, 300m], TestPrecision.Default));
+        Assert.Equal([1640.29m, 759.71m], ImportCostRules.Split(2400m, [14250m, 6600m], TestPrecision.Default));
     }
 
     [Fact]

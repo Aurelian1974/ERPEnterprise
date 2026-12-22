@@ -180,7 +180,8 @@ internal sealed class SubmitFinancialStatementsValidator : AbstractValidator<Sub
 public sealed record DownloadFinancialStatements(int Year, byte Kind) : IQuery<Settlement.DownloadedFile>;
 
 internal sealed class FinancialStatementHandlers(IFinancialStatementStore store, IReportDefinitionStore definitions, ReportEngine engine,
-    IAccountingPeriodStore periods, IFinancialStatementFileGenerator files, IOutbox outbox, ICurrentContext context, IAuditScope audit) :
+    IAccountingPeriodStore periods, IFinancialStatementFileGenerator files, IOutbox outbox, IPrecisionService precision, ICurrentContext context,
+    IAuditScope audit) :
     IQueryHandler<GetFinancialStatements, FinancialStatementDto?>, ICommandHandler<CalculateFinancialStatements, int>,
     ICommandHandler<ConfirmEntityCategory, int>, ICommandHandler<SetStatementManualValue, bool>,
     ICommandHandler<GenerateFinancialStatements, byte[]>, ICommandHandler<SubmitFinancialStatements, byte[]>,
@@ -241,6 +242,7 @@ internal sealed class FinancialStatementHandlers(IFinancialStatementStore store,
 
     private async Task<int> CalculateAsync(int yearNumber, byte kind, CancellationToken ct)
     {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         var years = await periods.ListAsync(context.CompanyId, ct).ConfigureAwait(false);
         var year = years.SingleOrDefault(y => y.Year == yearNumber)
             ?? throw new ErpException(ErpErrorKind.NotFound, "FIN_PERIOD_NOT_FOUND", "Anul financiar nu există.");
@@ -266,7 +268,7 @@ internal sealed class FinancialStatementHandlers(IFinancialStatementStore store,
         async Task<IReadOnlyDictionary<string, decimal>> Run(ReportDefinitionData data, DateOnly from, DateOnly until)
         {
             var values = await engine.RunAsync(context.CompanyId, data, from, until, ct).ConfigureAwait(false);
-            return StatementMath.ToLei(ReportEngine.Formulas(data), values);
+            return StatementMath.ToLei(ReportEngine.Formulas(data), values, amounts);
         }
 
         // Propunerea categoriei din bilantul si contul de profit si pierdere complete (aceleasi conturi in toate variantele).
@@ -309,7 +311,7 @@ internal sealed class FinancialStatementHandlers(IFinancialStatementStore store,
         {
             foreach (var rule in await store.CorrelationsAsync(variant, to, ct).ConfigureAwait(false))
             {
-                if (StatementMath.Check(rule.Expression, values) is { } result)
+                if (StatementMath.Check(rule.Expression, values, amounts) is { } result)
                 {
                     checks.Add(new StatementCheck(rule.Code, rule.Description, result.Left, result.Right, result.Passed));
                 }

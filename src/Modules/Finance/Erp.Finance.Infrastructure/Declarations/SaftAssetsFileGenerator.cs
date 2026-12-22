@@ -228,7 +228,7 @@ public sealed class SaftAssetsFileGenerator(ISaftStore store, IEnumerable<ISaftA
 
     /// <summary>Rata lunara a amortizarii liniare (100 / luni), cu 4 zecimale; 0 fara durata (bunuri neamortizabile).</summary>
     internal static string MonthlyRate(int months) =>
-        months <= 0 ? "0" : Math.Round(100m / months, 4, MidpointRounding.AwayFromZero).ToString("0.####", CultureInfo.InvariantCulture);
+        months <= 0 ? "0" : Indicator.Round(100m / months, 4).ToString("0.####", CultureInfo.InvariantCulture);
 
     private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Erp.Core.Contracts;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Domain.Bank;
 
@@ -81,7 +82,7 @@ public sealed class CsvStatementParser : IStatementParser
                 }
 
                 return decimal.TryParse(text.Replace(" ", string.Empty, StringComparison.Ordinal), NumberStyles.Number | NumberStyles.AllowLeadingSign,
-                    number, out var value) && Math.Round(value, 2) == value
+                    number, out var value) && DecimalScale.Fits(value, 2)
                     ? value
                     : throw new StatementFormatException($"Suma „{text}” nu este validă.", row.Line);
             }

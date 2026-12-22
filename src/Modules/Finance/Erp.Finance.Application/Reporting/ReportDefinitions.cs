@@ -70,7 +70,7 @@ public sealed record ReportColumnFilter(string Kind, string Code);
 /// Functia DC (casarile, F40 coloana 4; 02.15 M7.5) citeste situatia activelor imobilizate din Mijloace fixe (IFixedAssetStatementQuery), numai daca
 /// o formula o foloseste; fara modulul Mijloace fixe (sau cu filtru de dimensiune, pe care registrul nu il are) valoarea ei este 0.
 /// </summary>
-public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAssetStatementQuery> fixedAssets)
+public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAssetStatementQuery> fixedAssets, IPrecisionService precision)
 {
     public static IReadOnlyDictionary<string, FormulaNode> Validate(IReadOnlyList<ReportRowDto> rows, IReadOnlyCollection<string> accountCodes,
         bool requireAccounts = true)
@@ -104,7 +104,8 @@ public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAsset
         ArgumentNullException.ThrowIfNull(data);
         var formulas = Formulas(data);
         var measure = await MeasureAsync(companyId, data, formulas.Values, from, to, filter, ct).ConfigureAwait(false);
-        return ReportFormula.Evaluate(formulas, a => measure(a).Sum(m => m.Amount));
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        return ReportFormula.Evaluate(formulas, a => measure(a).Sum(m => m.Amount), amounts);
     }
 
     /// <summary>

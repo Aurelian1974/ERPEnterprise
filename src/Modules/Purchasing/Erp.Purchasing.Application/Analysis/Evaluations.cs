@@ -30,14 +30,14 @@ public static class EvaluationRules
     public static decimal? ManualScore(IEnumerable<byte?> ratings)
     {
         var rated = ratings.Where(r => r is > 0).Select(r => (decimal)r!.Value).ToList();
-        return rated.Count == 0 ? null : Math.Round((rated.Average() - 1m) / 4m * 100m, 1, MidpointRounding.AwayFromZero);
+        return rated.Count == 0 ? null : Indicator.Round((rated.Average() - 1m) / 4m * 100m, 1);
     }
 
     /// <summary>Scorul final = calculat × AutoWeightPct + manual × (100 − AutoWeightPct); fara scor calculat (date insuficiente), doar cel manual.</summary>
     public static decimal? FinalScore(decimal? calculated, decimal? manual, byte autoWeightPct) =>
         (calculated, manual) switch
         {
-            ({ } c, { } m) => Math.Round((c * autoWeightPct + m * (100 - autoWeightPct)) / 100m, 1, MidpointRounding.AwayFromZero),
+            ({ } c, { } m) => Indicator.Round((c * autoWeightPct + m * (100 - autoWeightPct)) / 100m, 1),
             ({ } c, null) => c,
             (null, { } m) => m,
             _ => null,

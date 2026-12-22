@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Settlement;
 
 namespace Erp.Finance.Domain.Settlement;
@@ -72,8 +73,8 @@ public static class FxCalculator
     public static bool IsPayment(OpenItemKind kind) => kind is OpenItemKind.Payment or OpenItemKind.EmployeePayment;
 
     /// <summary>Valoarea contabila in lei a unei sume alocate dintr-un rest (valori absolute): proportional, iar la inchidere tot restul.</summary>
-    public static decimal Carrying(decimal openAbs, decimal openRonAbs, decimal amount) =>
-        amount >= openAbs ? openRonAbs : Math.Round(amount * openRonAbs / openAbs, 2, MidpointRounding.AwayFromZero);
+    public static decimal Carrying(decimal openAbs, decimal openRonAbs, decimal amount, PrecisionInfo amounts) =>
+        amount >= openAbs ? openRonAbs : PrecisionRounding.Amount(amount * openRonAbs / openAbs, amounts);
 
     /// <summary>O alocare intre o factura indexata si o partida neindexata, in aceeasi moneda (lei): se stinge suma de referinta (F4 4.2).</summary>
     public static bool IsIndexedPair(FxItem debit, FxItem credit) =>
@@ -82,11 +83,12 @@ public static class FxCalculator
     /// <summary>Partea „factura” a unei alocari intre monede diferite: cea care nu e plata (fara plata, debitul).</summary>
     public static bool InvoiceIsDebit(FxItem debit, FxItem credit) => !IsPayment(debit.Kind) || IsPayment(credit.Kind);
 
-    public static IReadOnlyList<FxPlanRow> Plan(IReadOnlyDictionary<long, FxItem> items, IReadOnlyList<FxRequest> requests,
+    public static IReadOnlyList<FxPlanRow> Plan(IReadOnlyDictionary<long, FxItem> items, IReadOnlyList<FxRequest> requests, PrecisionInfo amounts,
         IReadOnlyDictionary<long, IReadOnlyList<FxRunShare>>? runs = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(requests);
+        ArgumentNullException.ThrowIfNull(amounts);
         var open = items.ToDictionary(i => i.Key, i => (Amount: Math.Abs(i.Value.OpenAmount), Ron: Math.Abs(i.Value.OpenAmountRon)));
         var indexedOpen = items.Where(i => i.Value.IndexCurrencyCode is not null).ToDictionary(i => i.Key, i => Math.Abs(i.Value.IndexedOpenAmount));
         var result = new List<FxPlanRow>(requests.Count);
@@ -105,17 +107,17 @@ public static class FxCalculator
                 var invoice = debit.IndexCurrencyCode is not null ? debit : credit;
                 var reference = indexedOpen[invoice.Id];
                 var invoiceOpen = open[invoice.Id].Amount;
-                var stins = Math.Round(r.Amount / rate, 2, MidpointRounding.AwayFromZero);
+                var stins = PrecisionRounding.Amount(r.Amount / rate, amounts);
                 decimal invoiceAmount, paymentAmount = r.Amount;
                 if (stins >= reference)
                 {
                     stins = reference;
                     invoiceAmount = invoiceOpen;
-                    paymentAmount = Math.Min(r.Amount, Math.Round(reference * rate, 2, MidpointRounding.AwayFromZero));
+                    paymentAmount = Math.Min(r.Amount, PrecisionRounding.Amount(reference * rate, amounts));
                 }
                 else
                 {
-                    invoiceAmount = Math.Round(invoiceOpen * stins / reference, 2, MidpointRounding.AwayFromZero);
+                    invoiceAmount = PrecisionRounding.Amount(invoiceOpen * stins / reference, amounts);
                 }
 
                 indexedOpen[invoice.Id] = reference - stins;
@@ -132,12 +134,12 @@ public static class FxCalculator
                 var rate = r.CrossRate ?? throw new InvalidOperationException("Lipsește cursul încrucișat.");
                 var invoiceIsDebit = InvoiceIsDebit(debit, credit);
                 var invoiceOpen = open[invoiceIsDebit ? debit.Id : credit.Id].Amount;
-                var invoiceAmount = Math.Round(r.Amount / rate, 2, MidpointRounding.AwayFromZero);
+                var invoiceAmount = PrecisionRounding.Amount(r.Amount / rate, amounts);
                 var paymentAmount = r.Amount;
                 if (invoiceAmount > invoiceOpen)
                 {
                     invoiceAmount = invoiceOpen;
-                    paymentAmount = Math.Min(r.Amount, Math.Round(invoiceOpen * rate, 2, MidpointRounding.AwayFromZero));
+                    paymentAmount = Math.Min(r.Amount, PrecisionRounding.Amount(invoiceOpen * rate, amounts));
                 }
 
                 (debitAmount, creditAmount) = invoiceIsDebit ? (invoiceAmount, paymentAmount) : (paymentAmount, invoiceAmount);
@@ -146,15 +148,15 @@ public static class FxCalculator
 
             var d = open[debit.Id];
             var c = open[credit.Id];
-            var ronDebit = Carrying(d.Amount, d.Ron, debitAmount);
-            var ronCredit = Carrying(c.Amount, c.Ron, creditAmount);
+            var ronDebit = Carrying(d.Amount, d.Ron, debitAmount, amounts);
+            var ronCredit = Carrying(c.Amount, c.Ron, creditAmount, amounts);
             open[debit.Id] = (Math.Max(0, d.Amount - debitAmount), Math.Max(0, d.Ron - ronDebit));
             open[credit.Id] = (Math.Max(0, c.Amount - creditAmount), Math.Max(0, c.Ron - ronCredit));
             // F4 4.6: partea din reevaluarile de la data alocarii incolo nu intra in diferenta realizata (se masoara fata de valoarea de dinainte),
             // ci devine corectie in asteptare, anulata de rularea urmatoare. Pe debit reevaluarea marise valoarea, pe credit o scazuse (semnul ei).
             var corrections = new List<FxCorrection>();
-            var revaluedDebit = Retro(runs, debit.Id, r.AllocationDate, debit.IndexCurrencyCode is null ? debitAmount : indexed ?? 0, corrections);
-            var revaluedCredit = Retro(runs, credit.Id, r.AllocationDate, credit.IndexCurrencyCode is null ? creditAmount : indexed ?? 0, corrections);
+            var revaluedDebit = Retro(runs, debit.Id, r.AllocationDate, debit.IndexCurrencyCode is null ? debitAmount : indexed ?? 0, corrections, amounts);
+            var revaluedCredit = Retro(runs, credit.Id, r.AllocationDate, credit.IndexCurrencyCode is null ? creditAmount : indexed ?? 0, corrections, amounts);
             var difference = debit.CurrencyCode == "RON" && credit.CurrencyCode == "RON" && indexed is null
                 ? 0
                 : (ronCredit + revaluedCredit) - (ronDebit - revaluedDebit);
@@ -173,7 +175,7 @@ public static class FxCalculator
     /// restul pe care s-a aplicat fiecare (F4 4.6). Scrie corectiile (diferenta de anulat = −partea) si intoarce suma partilor, cu semnul lor.
     /// </summary>
     private static decimal Retro(IReadOnlyDictionary<long, IReadOnlyList<FxRunShare>>? runs, long itemId, DateOnly? date, decimal amount,
-        List<FxCorrection> corrections)
+        List<FxCorrection> corrections, PrecisionInfo amounts)
     {
         if (runs is null || date is null || !runs.TryGetValue(itemId, out var shares))
         {
@@ -183,7 +185,7 @@ public static class FxCalculator
         var total = 0m;
         foreach (var run in shares.Where(s => s.RevaluationDate >= date && s.AppliedOn > 0))
         {
-            var part = Math.Round(run.AppliedDifferenceRon * Math.Min(amount, run.AppliedOn) / run.AppliedOn, 2, MidpointRounding.AwayFromZero);
+            var part = PrecisionRounding.Amount(run.AppliedDifferenceRon * Math.Min(amount, run.AppliedOn) / run.AppliedOn, amounts);
             if (part != 0)
             {
                 corrections.Add(new FxCorrection(itemId, run.RunId, amount, -part));
@@ -201,10 +203,10 @@ public static class FxCalculator
     /// </summary>
     public static decimal CrossRate(CrossRateRule rule, decimal invoicePerUnit, decimal paymentPerUnit, decimal markupPercent, decimal invoiceDocumentRate,
         decimal paymentPerUnitOnInvoiceDate) =>
-        Math.Round(rule switch
+        PrecisionRounding.Stored(rule switch
         {
             CrossRateRule.BnrOnPaymentDatePlusMarkup => invoicePerUnit / paymentPerUnit * (1 + markupPercent / 100m),
             CrossRateRule.InvoiceRate => invoiceDocumentRate / paymentPerUnitOnInvoiceDate,
             _ => invoicePerUnit / paymentPerUnit,
-        }, 6, MidpointRounding.AwayFromZero);
+        });
 }

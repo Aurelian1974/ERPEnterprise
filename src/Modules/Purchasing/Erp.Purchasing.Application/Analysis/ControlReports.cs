@@ -53,7 +53,7 @@ public static class SpendComparisonRules
                 var cur = c?.SpendRon ?? 0m;
                 var prev = p?.SpendRon ?? 0m;
                 return new SpendComparisonRow(key, c?.Label ?? p?.Label ?? string.Empty, cur, prev, cur - prev,
-                    prev > 0m ? Math.Round((cur - prev) / prev * 100m, 2, MidpointRounding.AwayFromZero) : null);
+                    prev > 0m ? Indicator.Round((cur - prev) / prev * 100m, 2) : null);
             })
             .OrderByDescending(r => r.CurrentRon).ThenByDescending(r => r.PreviousRon).ThenBy(r => r.Key)];
     }

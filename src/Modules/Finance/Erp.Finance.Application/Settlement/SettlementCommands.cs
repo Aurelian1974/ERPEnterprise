@@ -483,5 +483,5 @@ internal static class CrossRateText
 {
     public static decimal? Parse(string? value) =>
         decimal.TryParse(value?.Trim().Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture,
-            out var rate) && rate > 0 && decimal.Round(rate, 6) == rate ? rate : null;
+            out var rate) && rate > 0 && DecimalScale.Fits(rate, 6) ? rate : null;
 }

@@ -62,18 +62,18 @@ public static class SupplierScoreRules
             return (null, SupplierClass.InsufficientData);
         }
 
-        var score = Math.Round(parts.Where(x => x.Note is not null).Sum(x => x.Note!.Value * x.Weight) / weight, 1, MidpointRounding.AwayFromZero);
+        var score = Indicator.Round(parts.Where(x => x.Note is not null).Sum(x => x.Note!.Value * x.Weight) / weight, 1);
         return (score, score >= settings.ClassAMin ? SupplierClass.A : score >= settings.ClassBMin ? SupplierClass.B : SupplierClass.C);
     }
 
     public static SupplierScoreDto Dto(int partnerId, DateOnly from, DateOnly to, PerformanceSums s, ScoreSettings settings)
     {
         var (score, cls) = Score(s, settings);
-        static decimal? Round(decimal? v) => v is { } x ? Math.Round(x, 1, MidpointRounding.AwayFromZero) : null;
+        static decimal? Round(decimal? v) => v is { } x ? Indicator.Round(x, 1) : null;
         return new SupplierScoreDto(partnerId, from, to, s.Deliveries, Round(Pct(s.OnTimeDeliveries, s.Deliveries)), Round(Pct(s.InFullDeliveries, s.Deliveries)),
-            Round(Pct(s.OtifDeliveries, s.Deliveries)), s.ReceivedQtyBase <= 0m ? null : Math.Round(s.IssueQtyBase / s.ReceivedQtyBase * 100m, 2, MidpointRounding.AwayFromZero),
-            s.InvoicedNetRon <= 0m ? null : Math.Round(s.PriceDeviationRon / s.InvoicedNetRon * 100m, 2, MidpointRounding.AwayFromZero), Round(Pct(s.InvoicesMatched, s.InvoicesWithOrder)),
-            Round(Pct(s.RfqAnswered, s.RfqSent)), s.LeadTimeValueRon <= 0m ? null : Math.Round(s.LeadTimeDaysWeighted / s.LeadTimeValueRon, 1, MidpointRounding.AwayFromZero),
+            Round(Pct(s.OtifDeliveries, s.Deliveries)), s.ReceivedQtyBase <= 0m ? null : Indicator.Round(s.IssueQtyBase / s.ReceivedQtyBase * 100m, 2),
+            s.InvoicedNetRon <= 0m ? null : Indicator.Round(s.PriceDeviationRon / s.InvoicedNetRon * 100m, 2), Round(Pct(s.InvoicesMatched, s.InvoicesWithOrder)),
+            Round(Pct(s.RfqAnswered, s.RfqSent)), s.LeadTimeValueRon <= 0m ? null : Indicator.Round(s.LeadTimeDaysWeighted / s.LeadTimeValueRon, 1),
             score, cls);
     }
 

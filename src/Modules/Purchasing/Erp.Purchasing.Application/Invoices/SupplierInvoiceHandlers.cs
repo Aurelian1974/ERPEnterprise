@@ -167,12 +167,13 @@ internal sealed class GenerateSupplierInvoiceHandler(SupplierInvoiceGenerator ge
 }
 
 internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders, IDocumentLinkService links,
-    ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds, ICurrentContext context, IAuditScope audit)
+    ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds, IPrecisionService precision, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(SaveSupplierInvoice request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var existing = request.Id is { } id ? await store.GetAsync(companyId, id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound() : null;
         // Tranzacția manuală: factura (FF-MAN) sau nota de credit fără sursă (FS-MAN, reducerea comercială primită).
         var requested = existing is null && request.TransactionTypeId is { } tid ? await transactions.GetForCompanyAsync(tid, companyId, cancellationToken).ConfigureAwait(false) : null;
@@ -208,10 +209,10 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
                 var qtyBase = input.Qty * line.UomFactor;
                 draft = new InvoiceLineDraft(line.LineKind, line.ItemVariantId, line.UomId, line.UomFactor, input.Qty, input.UnitPrice, input.DiscountPct ?? line.DiscountPct, vatRateId,
                     percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct,
-                    line.QtyBase == 0m ? 0m : decimal.Round(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, 2, MidpointRounding.AwayFromZero),
+                    line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts),
                     input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, line.SourceDocumentType, line.SourceDocumentId, line.SourceLineId,
                     input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind,
-                    line.QtyBase == 0m ? 0m : decimal.Round(line.ReceiptNetAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, 2, MidpointRounding.AwayFromZero));
+                    line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptNetAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts));
             }
             else
             {
@@ -280,7 +281,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
             var given = input.Splits ?? (input.Id is { } lid && existing?.Splits is { } old
                 ? [.. old.Where(x => x.LineId == lid).Select(x => new InvoiceSplitInput(x.CostCenterId, x.ProjectId, x.Pct, x.Amount))]
                 : null);
-            splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate));
+            splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate, amounts));
         }
 
         save = save with { Splits = splits };
@@ -313,12 +314,13 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
 
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, INumberSeriesService numbers,
     IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
-    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, Suppliers.SupplierBlockGuard blocks, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, Suppliers.SupplierBlockGuard blocks, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var invoice = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         var h = invoice.Header;
         if (h.Status is not (SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.InApproval))
@@ -408,7 +410,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), blockReason, context.UserId, cancellationToken).ConfigureAwait(false);
 
         // Diferențele de preț în toleranță se acceptă automat: o corecție CA mică, grupată pe factură, pe rândurile de urmărire ale NIR-urilor.
-        var tolerance = InvoiceControlRules.ToleranceTargets(outcomes, matchData.Tracking);
+        var tolerance = InvoiceControlRules.ToleranceTargets(outcomes, matchData.Tracking, amounts);
         if (tolerance.Count > 0)
         {
             await ledger.AdjustInboundCostAsync(new InboundCostAdjustmentRequest(companyId, InboundCostSourceKind.InvoicePriceDifference, h.Id, h.AccountingDate,
@@ -458,6 +460,13 @@ internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, 
 public static class SupplierInvoiceRules
 {
     /// <summary>
+    /// O suma derivata din factura validata (TVA-ul deductibil al liniei, partile repartizarii, echivalentul in moneda facturii): se recalculeaza la contare, la
+    /// stornare, la citirea liniilor de imobilizare si la „Nu e imobilizare”, deci modul e fix, ca rezultatul sa nu depinda de politica zilei (R182).
+    /// </summary>
+    // NET-14, exceptie: suma derivata dintr-un document validat, recalculata ulterior; mod fix pana se memoreaza la validare (R182)
+    public static decimal Derived(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
     /// Componentele facturii: „Total” = datoria la furnizor (401); „Net” = cheltuiala serviciilor (cu partea nedeductibilă a TVA-ului); „Vat” = TVA-ul deductibil datorat
     /// furnizorului (4426, sau 4428 la TVA la încasare); „GoodsReceived” = marfa trecută prin 408 (valoarea netă de pe factură plus TVA-ul pus de NIR pe 4428);
     /// „VatReceived” = TVA-ul NIR-ului mutat de pe 4428 pe 4426, iar la TVA la încasare pe 4428 al furnizorului; pentru taxarea inversă internă (A-AE) „VatReverse” = 4426 / 4427, iar
@@ -502,8 +511,8 @@ public static class SupplierInvoiceRules
             return (line.NetAmount, line.NetAmountRon);
         }
 
-        var deductible = decimal.Round(line.VatAmount * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
-        var deductibleRon = decimal.Round(line.VatAmountRon * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
+        var deductible = Derived(line.VatAmount * line.DeductiblePct / 100m);
+        var deductibleRon = Derived(line.VatAmountRon * line.DeductiblePct / 100m);
         return (line.NetAmount + line.VatAmount - deductible, line.NetAmountRon + line.VatAmountRon - deductibleRon);
     }
 
@@ -523,10 +532,10 @@ public static class SupplierInvoiceRules
                 SourceLineRef = line.Id.ToString(CultureInfo.InvariantCulture),
             };
 
-            decimal Doc(decimal ron) => h.ExchangeRate == 1m ? ron : decimal.Round(ron / h.ExchangeRate, 2, MidpointRounding.AwayFromZero);
+            decimal Doc(decimal ron) => h.ExchangeRate == 1m ? ron : Derived(ron / h.ExchangeRate);
             var reverse = IntraEuVatRules.ReverseChargeTypes.Contains(line.VatOperationType);
-            var deductible = decimal.Round(line.VatAmount * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
-            var deductibleRon = decimal.Round(line.VatAmountRon * line.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
+            var deductible = Derived(line.VatAmount * line.DeductiblePct / 100m);
+            var deductibleRon = Derived(line.VatAmountRon * line.DeductiblePct / 100m);
             var supplierVat = reverse ? 0m : line.VatAmount;
             var supplierVatRon = reverse ? 0m : line.VatAmountRon;
             total += line.NetAmount + supplierVat;
@@ -650,8 +659,8 @@ public static class SupplierInvoiceRules
                     {
                         var last = i == parts.Count - 1;
                         var ratio = parts[i].AmountRon / line.NetAmountRon;
-                        var ron = last ? leftRon : decimal.Round((line.NetAmountRon + nonDeductibleRon) * ratio, 2, MidpointRounding.AwayFromZero);
-                        var doc = last ? leftDoc : decimal.Round((line.NetAmount + nonDeductible) * ratio, 2, MidpointRounding.AwayFromZero);
+                        var ron = last ? leftRon : Derived((line.NetAmountRon + nonDeductibleRon) * ratio);
+                        var doc = last ? leftDoc : Derived((line.NetAmount + nonDeductible) * ratio);
                         components.Add(Component(net, doc, ron) with
                         {
                             CostCenterId = parts[i].CostCenterId ?? line.CostCenterId ?? h.CostCenterId, ProjectId = parts[i].ProjectId ?? line.ProjectId ?? h.ProjectId,

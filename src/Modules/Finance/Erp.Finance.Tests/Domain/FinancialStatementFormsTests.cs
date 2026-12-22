@@ -20,7 +20,7 @@ public sealed class FinancialStatementFormsTests
             ["A"] = "SD(5121)", ["B"] = "SD(5311)", ["T"] = "[A] + [B]",
         }, ["5121", "5311"]);
 
-        var lei = StatementMath.ToLei(formulas, new Dictionary<string, decimal> { ["A"] = 10.5m, ["B"] = 20.5m, ["T"] = 31m });
+        var lei = StatementMath.ToLei(formulas, new Dictionary<string, decimal> { ["A"] = 10.5m, ["B"] = 20.5m, ["T"] = 31m }, TestPrecision.Default);
 
         Assert.Equal((11m, 21m, 32m), (lei["A"], lei["B"], lei["T"]));
     }
@@ -44,12 +44,12 @@ public sealed class FinancialStatementFormsTests
     {
         var values = new Dictionary<string, decimal> { ["F10.97"] = 2520, ["F20.69"] = 2520, ["F10.85"] = 10000, ["F10.91"] = -500 };
 
-        Assert.Equal(passed, StatementMath.Check(expression, values)!.Passed);
+        Assert.Equal(passed, StatementMath.Check(expression, values, TestPrecision.Default)!.Passed);
     }
 
     [Fact]
     public void A_correlation_on_a_form_outside_the_category_set_is_skipped() =>
-        Assert.Null(StatementMath.Check("[F10.07] = [F40.06.5]", new Dictionary<string, decimal> { ["F10.07"] = 1 }));
+        Assert.Null(StatementMath.Check("[F10.07] = [F40.06.5]", new Dictionary<string, decimal> { ["F10.07"] = 1 }, TestPrecision.Default));
 
     [Theory]
     [InlineData("F10.35", 2, "F10_0352")]

@@ -16,7 +16,7 @@ public sealed class FxCalculatorTests
         var invoice = new FxItem(1, PartnerRole.Customer, OpenItemKind.Invoice, "EUR", 4.95m, 1000m, 4970m);
         var payment = new FxItem(2, PartnerRole.Customer, OpenItemKind.Payment, "EUR", 4.99m, -1000m, -4990m);
 
-        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(1, 2, 1000m)]));
+        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(1, 2, 1000m)], TestPrecision.Default));
 
         Assert.Equal((4970m, 4990m, 20m, 1L), (row.AmountRonDebit, row.AmountRonCredit, row.DifferenceRon, row.FxOpenItemId!.Value));
     }
@@ -29,7 +29,7 @@ public sealed class FxCalculatorTests
         var invoice = new FxItem(1, PartnerRole.Supplier, OpenItemKind.Invoice, "EUR", 4.95m, -1000m, -4970m);
         var payment = new FxItem(2, PartnerRole.Supplier, OpenItemKind.Payment, "EUR", 4.99m, 1000m, 4990m);
 
-        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(2, 1, 1000m)]));
+        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(2, 1, 1000m)], TestPrecision.Default));
 
         Assert.Equal((-20m, 1L), (row.DifferenceRon, row.FxOpenItemId!.Value));
     }
@@ -41,7 +41,7 @@ public sealed class FxCalculatorTests
         var first = new FxItem(2, PartnerRole.Customer, OpenItemKind.Payment, "EUR", 5m, -333.33m, -1666.65m);
         var second = new FxItem(3, PartnerRole.Customer, OpenItemKind.Payment, "EUR", 5m, -666.67m, -3333.35m);
 
-        var rows = FxCalculator.Plan(Items(invoice, first, second), [new FxRequest(1, 2, 333.33m), new FxRequest(1, 3, 666.67m)]);
+        var rows = FxCalculator.Plan(Items(invoice, first, second), [new FxRequest(1, 2, 333.33m), new FxRequest(1, 3, 666.67m)], TestPrecision.Default);
 
         Assert.Equal(1651.22m, rows[0].AmountRonDebit);
         Assert.Equal(4953.70m - 1651.22m, rows[1].AmountRonDebit);
@@ -57,7 +57,7 @@ public sealed class FxCalculatorTests
         var invoice = new FxItem(1, PartnerRole.Customer, OpenItemKind.Invoice, "EUR", 4.95m, 1000m, 4950m);
         var payment = new FxItem(2, PartnerRole.Customer, OpenItemKind.Payment, "RON", 1m, -6000m, -6000m);
 
-        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(1, 2, 6000m, rate, CrossRateRule.BnrOnPaymentDatePlusMarkup)]));
+        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(1, 2, 6000m, rate, CrossRateRule.BnrOnPaymentDatePlusMarkup)], TestPrecision.Default));
 
         Assert.Equal(5.05m, rate);
         // Plata e mai mare decat factura: se stinge restul facturii, iar surplusul in lei ramane plata nealocata.
@@ -69,7 +69,7 @@ public sealed class FxCalculatorTests
     {
         var a = new FxItem(1, PartnerRole.Customer, OpenItemKind.Invoice, "RON", 1m, 100m, 100m);
         var b = new FxItem(2, PartnerRole.Customer, OpenItemKind.Payment, "RON", 1m, -100m, -100m);
-        Assert.Equal(0m, Assert.Single(FxCalculator.Plan(Items(a, b), [new FxRequest(1, 2, 40m)])).DifferenceRon);
+        Assert.Equal(0m, Assert.Single(FxCalculator.Plan(Items(a, b), [new FxRequest(1, 2, 40m)], TestPrecision.Default)).DifferenceRon);
         Assert.Equal(4.95m, FxCalculator.CrossRate(CrossRateRule.InvoiceRate, 5m, 1m, 0m, 4.95m, 1m));
         // EUR platit in USD: cursul din cursurile in lei ale ambelor monede.
         Assert.Equal(1.086957m, FxCalculator.CrossRate(CrossRateRule.BnrOnPaymentDate, 5m, 4.6m, 0m, 4.95m, 4.6m));

@@ -77,7 +77,8 @@ internal sealed class GetFxDifferencesHandler(IFxReportStore store, ICurrentCont
 [RequiresPermission(FinancePermissions.FxView)]
 public sealed record GetFxExposure(DateOnly? AsOf = null, bool? IncludeAdvances = null) : IQuery<FxExposureDto>;
 
-internal sealed class GetFxExposureHandler(IFxReportStore store, IExchangeRateProvider rates, IFinanceSettings settings, ICurrentContext context, TimeProvider time)
+internal sealed class GetFxExposureHandler(IFxReportStore store, IExchangeRateProvider rates, IFinanceSettings settings, IPrecisionService precision,
+    ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetFxExposure, FxExposureDto>
 {
     public async Task<FxExposureDto> Handle(GetFxExposure request, CancellationToken cancellationToken)
@@ -85,6 +86,7 @@ internal sealed class GetFxExposureHandler(IFxReportStore store, IExchangeRatePr
         var asOf = request.AsOf ?? BusinessDay.Today(time);
         var includeAdvances = request.IncludeAdvances ?? await settings.RevalueAdvancesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         var rows = await store.ExposureAsync(context.CompanyId, asOf, includeAdvances, cancellationToken).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var currencies = new List<FxExposureCurrencyDto>();
         decimal? total = 0m;
         foreach (var group in rows.GroupBy(r => r.CurrencyCode).OrderBy(g => g.Key, StringComparer.Ordinal))
@@ -100,17 +102,16 @@ internal sealed class GetFxExposureHandler(IFxReportStore store, IExchangeRatePr
 
             decimal Sum(byte category) => group.Where(r => r.Category == category).Sum(r => r.Amount);
             var net = group.Sum(r => r.Amount);
-            decimal? netRon = perUnit is { } p ? Math.Round(net * p, 2, MidpointRounding.AwayFromZero) : null;
+            decimal? netRon = perUnit is { } p ? PrecisionRounding.Amount(net * p, amounts) : null;
             total = total is null || netRon is null ? null : total + netRon;
             currencies.Add(new FxExposureCurrencyDto(group.Key, Money.Format(Sum(1)), Money.Format(Sum(2)), Money.Format(Sum(3)), Money.Format(Sum(4)),
                 Money.Format(net), perUnit?.ToString(System.Globalization.CultureInfo.InvariantCulture), netRon is { } n ? Money.Format(n) : null,
-                netRon is { } i ? Money.Format(Math.Round(i / 100m, 2, MidpointRounding.AwayFromZero)) : null,
+                netRon is { } i ? Money.Format(PrecisionRounding.Amount(i / 100m, amounts)) : null,
                 group.Select(r => new FxExposureItemDto(r.Category, r.Name, r.Description, r.DueDate, Money.Format(r.Amount),
-                    perUnit is { } u ? Money.Format(Math.Round(r.Amount * u, 2, MidpointRounding.AwayFromZero)) : null)).ToList()));
+                    perUnit is { } u ? Money.Format(PrecisionRounding.Amount(r.Amount * u, amounts)) : null)).ToList()));
         }
 
         return new FxExposureDto(asOf, includeAdvances, total is { } t ? Money.Format(t) : null,
-            total is { } ti ? Money.Format(Math.Round(currencies.Sum(c => TextDecimal.Parse(c.ImpactOnePercentRon ?? "0")),
-                2)) : null, currencies);
+            total is { } ti ? Money.Format(currencies.Sum(c => TextDecimal.Parse(c.ImpactOnePercentRon ?? "0"))) : null, currencies);
     }
 }

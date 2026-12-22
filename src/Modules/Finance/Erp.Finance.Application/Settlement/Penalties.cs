@@ -81,7 +81,7 @@ internal static class PenaltyCalculator
     /// Liniile calculului (F3 3.10): intervalele fiecarei partide, in ordinea partenerilor si a scadentelor, apoi suma fixa de 40 EUR pe factura
     /// penalizata, o singura data, cand profilul o cere.
     /// </summary>
-    public static IReadOnlyList<PenaltyLineRecord> Build(PenaltySources sources, DateOnly from, DateOnly to)
+    public static IReadOnlyList<PenaltyLineRecord> Build(PenaltySources sources, DateOnly from, DateOnly to, PrecisionInfo amounts)
     {
         var lines = new List<PenaltyLineRecord>();
         foreach (var i in sources.Items)
@@ -90,7 +90,7 @@ internal static class PenaltyCalculator
             try
             {
                 intervals = PenaltyRules.Calculate(new PenaltyItem(i.OpenItemId, i.DueDate, i.Amount, sources.Payments[i.OpenItemId].ToList(), i.GraceDays, i.RatePerDay,
-                    i.CapAtPrincipal, i.AlreadyCharged, i.ChargedThrough), from, to, sources.Rates);
+                    i.CapAtPrincipal, i.AlreadyCharged, i.ChargedThrough), from, to, sources.Rates, amounts);
             }
             catch (ReferenceRateMissingException e)
             {
@@ -154,7 +154,7 @@ internal sealed class SaveReferenceRateValidator : AbstractValidator<SaveReferen
     public SaveReferenceRateValidator()
     {
         RuleFor(x => x.Rate).Must(r => TextDecimal.TryParseNumber(r, out var v)
-            && v >= 0 && v < 100 && decimal.Round(v, 4) == v).When(x => !x.Delete).WithMessage("Rata este un procent anual între 0 și 100, cu cel mult 4 zecimale.");
+            && v >= 0 && v < 100 && DecimalScale.Fits(v, 4)).When(x => !x.Delete).WithMessage("Rata este un procent anual între 0 și 100, cu cel mult 4 zecimale.");
     }
 }
 
@@ -189,7 +189,8 @@ internal sealed class CalculatePenaltiesValidator : AbstractValidator<CalculateP
     }
 }
 
-internal sealed class CalculatePenaltiesHandler(IPenaltyStore store, INumberSeriesService numbers, ICurrentContext context, TimeProvider time, IAuditScope audit)
+internal sealed class CalculatePenaltiesHandler(IPenaltyStore store, INumberSeriesService numbers, IPrecisionService precision, ICurrentContext context,
+    TimeProvider time, IAuditScope audit)
     : ICommandHandler<CalculatePenalties, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(CalculatePenalties request, CancellationToken cancellationToken)
@@ -201,7 +202,8 @@ internal sealed class CalculatePenaltiesHandler(IPenaltyStore store, INumberSeri
         }
 
         var sources = await store.SourcesAsync(context.CompanyId, request.PartnerId, request.PeriodFrom, request.PeriodTo, null, cancellationToken).ConfigureAwait(false);
-        var lines = PenaltyCalculator.Build(sources, request.PeriodFrom, request.PeriodTo);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var lines = PenaltyCalculator.Build(sources, request.PeriodFrom, request.PeriodTo, amounts);
         var number = (await numbers.NextAsync(context.CompanyId, PenaltyCalculator.DocumentType, today, cancellationToken).ConfigureAwait(false)).Formatted;
         var saved = await store.SaveAsync(context.CompanyId, null, number, today, request.PeriodFrom, request.PeriodTo, request.PartnerId, sources.DisputedCount, lines,
             null, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -216,7 +218,8 @@ internal sealed class CalculatePenaltiesHandler(IPenaltyStore store, INumberSeri
 [Audited("Fin.Penalty.Recalculate")]
 public sealed record RecalculatePenalties(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
-internal sealed class RecalculatePenaltiesHandler(IPenaltyStore store, ICurrentContext context, TimeProvider time, IAuditScope audit)
+internal sealed class RecalculatePenaltiesHandler(IPenaltyStore store, IPrecisionService precision, ICurrentContext context, TimeProvider time,
+    IAuditScope audit)
     : ICommandHandler<RecalculatePenalties, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(RecalculatePenalties request, CancellationToken cancellationToken)
@@ -224,7 +227,8 @@ internal sealed class RecalculatePenaltiesHandler(IPenaltyStore store, ICurrentC
         var current = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw PenaltyCalculator.NotFound();
         var sources = await store.SourcesAsync(context.CompanyId, current.PartnerId, current.PeriodFrom, current.PeriodTo, request.Id, cancellationToken)
             .ConfigureAwait(false);
-        var lines = PenaltyCalculator.Build(sources, current.PeriodFrom, current.PeriodTo);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var lines = PenaltyCalculator.Build(sources, current.PeriodFrom, current.PeriodTo, amounts);
         var saved = await store.SaveAsync(context.CompanyId, request.Id, null, BusinessDay.Today(time), current.PeriodFrom, current.PeriodTo, current.PartnerId,
             sources.DisputedCount, lines, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.PenaltyCalculation", request.Id, new { current.Number, Lines = lines.Count });

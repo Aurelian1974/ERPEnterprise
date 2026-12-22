@@ -39,10 +39,10 @@ public static class ImportCostRules
     }
 
     /// <summary>
-    /// Imparte suma pe linii proportional cu baza lor (valoare, cantitate, greutate, volum), rotunjind la 2 zecimale; ultima linie ia restul, ca suma sa se pastreze.
+    /// Imparte suma pe linii proportional cu baza lor (valoare, cantitate, greutate, volum), rotunjind cu precizia firmei; ultima linie ia restul, ca suma sa se pastreze.
     /// Baze toate zero: 53657 la greutate si volum, altfel impartire egala.
     /// </summary>
-    public static IReadOnlyList<decimal> Split(decimal amount, IReadOnlyList<decimal> basis)
+    public static IReadOnlyList<decimal> Split(decimal amount, IReadOnlyList<decimal> basis, PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(basis);
         if (basis.Count == 0)
@@ -57,7 +57,7 @@ public static class ImportCostRules
         {
             result[i] = i == basis.Count - 1
                 ? left
-                : decimal.Round(total == 0m ? amount / basis.Count : amount * basis[i] / total, 2, MidpointRounding.AwayFromZero);
+                : PrecisionRounding.Amount(total == 0m ? amount / basis.Count : amount * basis[i] / total, amounts);
             left -= result[i];
         }
 

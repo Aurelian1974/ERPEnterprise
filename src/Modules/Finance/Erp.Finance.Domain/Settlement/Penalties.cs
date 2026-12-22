@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Finance.Domain.Settlement;
 
 /// <summary>Rata de referinta BNR valabila de la o data (F3 3.10, OG 13/2011), in procente pe an.</summary>
@@ -33,9 +35,9 @@ public static class PenaltyRules
     /// Intervalele penalizate ale unei partide in [from, to] (F3 3.10 regulile 1–3): de la scadenta + zilele de gratie + 1 (sau de dupa ultima
     /// zi deja calculata) pana la fiecare alocare, inclusiv ziua ei; de a doua zi baza scade cu suma alocata. Cu dobanda legala, intervalele se
     /// rup si la schimbarea ratei de referinta (semestrul). Penalitatea: baza × rata pe zi × zile, sau baza × rata anuala × zile / 365,
-    /// rotunjita la 2 zecimale; cu plafon, totalul (cu cel deja calculat) nu depaseste debitul.
+    /// rotunjita cu precizia firmei; cu plafon, totalul (cu cel deja calculat) nu depaseste debitul.
     /// </summary>
-    public static IReadOnlyList<PenaltyInterval> Calculate(PenaltyItem item, DateOnly from, DateOnly to, IReadOnlyList<ReferenceRate> referenceRates)
+    public static IReadOnlyList<PenaltyInterval> Calculate(PenaltyItem item, DateOnly from, DateOnly to, IReadOnlyList<ReferenceRate> referenceRates, PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(referenceRates);
@@ -73,8 +75,7 @@ public static class PenaltyRules
             }
 
             var days = end.DayNumber - s.DayNumber + 1;
-            var penalty = Math.Round(legal ? baseAmount * annual!.Value / 100m * days / 365m : baseAmount * item.RatePerDay / 100m * days, 2,
-                MidpointRounding.AwayFromZero);
+            var penalty = PrecisionRounding.Amount(legal ? baseAmount * annual!.Value / 100m * days / 365m : baseAmount * item.RatePerDay / 100m * days, amounts);
             penalty = Math.Min(penalty, room);
             if (penalty > 0)
             {

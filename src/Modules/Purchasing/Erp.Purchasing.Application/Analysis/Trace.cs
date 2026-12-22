@@ -130,12 +130,13 @@ internal sealed class GetDocumentTraceHandler(IDocumentLinkService links, IPurch
     }
 }
 
-internal sealed class GetOrderLineTraceHandler(IPurchaseTraceStore store, IOpenItemAllocationQuery allocations, ICurrentContext context)
+internal sealed class GetOrderLineTraceHandler(IPurchaseTraceStore store, IOpenItemAllocationQuery allocations, IPrecisionService precision, ICurrentContext context)
     : IQueryHandler<GetOrderLineTrace, OrderLineTraceDto>
 {
     public async Task<OrderLineTraceDto> Handle(GetOrderLineTrace request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var (q, invoices) = await store.GetOrderLineAsync(companyId, request.OrderLineId, cancellationToken).ConfigureAwait(false);
 
         // Partea platita: alocarea facturii (cu TVA, in moneda partidei) repartizata pe linie dupa ponderea ei in total.
@@ -145,8 +146,8 @@ internal sealed class GetOrderLineTraceHandler(IPurchaseTraceStore store, IOpenI
             var allocated = await allocations.GetAllocatedAmountAsync(companyId, PurchaseDocumentTypes.SupplierInvoice, invoice.InvoiceId, cancellationToken).ConfigureAwait(false);
             if (allocated != 0m && invoice.InvoiceValueRon != 0m)
             {
-                paid += decimal.Round(Math.Min(1m, allocated / (invoice.InvoiceTotalRon == 0m ? invoice.InvoiceValueRon : invoice.InvoiceTotalRon))
-                    * invoice.LineValueRon, 2, MidpointRounding.AwayFromZero);
+                paid += PrecisionRounding.Amount(Math.Min(1m, allocated / (invoice.InvoiceTotalRon == 0m ? invoice.InvoiceValueRon : invoice.InvoiceTotalRon))
+                    * invoice.LineValueRon, amounts);
             }
         }
 

@@ -242,6 +242,7 @@ public static class PostingAdapters
             }
 
             // Deducerea limitata (C4.1b): partea nedeductibila a TVA-ului ramane in cheltuiala tipului, doar partea deductibila merge pe 4426.
+            // NET-14, exceptie: nota se deriva dintr-un decont deja validat; mod fix, ca fin.usp_VatRegister_Summary (ROUND), ca rezultatul sa nu depinda de politica zilei (R182)
             var deductible = Math.Round(l.VatAmount * l.VatDeductionPercent / 100m, 2, MidpointRounding.AwayFromZero);
             var expense = l.Amount - deductible;
             components.Add(new AccountingComponent("Net", expense, expense)

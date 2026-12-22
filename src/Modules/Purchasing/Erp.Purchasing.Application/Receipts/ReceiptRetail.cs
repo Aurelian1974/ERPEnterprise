@@ -23,10 +23,11 @@ public static class ReceiptRetailRules
     public const string NegativeMarkup = "PURCH_RECEIPT_NEGATIVE_MARKUP";
 
     /// <summary>
-    /// Valorile la amănunt ale liniilor acceptate (aceleași formule ca Stocurile la înregistrare): valoarea = cantitatea de bază × prețul cu TVA, rotunjită la bani; TVA-ul
+    /// Valorile la amănunt ale liniilor acceptate (aceleași formule ca Stocurile la înregistrare; Stocurile rotunjesc fix, cu jumătatea departe de zero, până la G65, deci la altă
+    /// politică vederea poate diferi cu un ban): valoarea = cantitatea de bază × prețul cu TVA, rotunjită cu precizia firmei; TVA-ul
     /// inclus = valoarea × cota / (100 + cota); adaosul = valoarea − TVA − costul (valoarea netă în lei a liniei).
     /// </summary>
-    public static ReceiptRetailView Compute(GoodsReceiptDetail receipt, IReadOnlyDictionary<int, decimal> prices)
+    public static ReceiptRetailView Compute(GoodsReceiptDetail receipt, IReadOnlyDictionary<int, decimal> prices, PrecisionInfo amounts)
     {
         var lines = receipt.Lines.Where(l => l.AcceptedQty > 0m && !l.IsReversed && l.IsStockable).Select(l =>
         {
@@ -35,8 +36,8 @@ public static class ReceiptRetailRules
                 return new ReceiptRetailLineDto(l.Id, null, 0m, 0m, 0m, null, true);
             }
 
-            var amount = Money(l.AcceptedQtyBase * price);
-            var vat = Money(amount * l.VatPercent / (100m + l.VatPercent));
+            var amount = PrecisionRounding.Amount(l.AcceptedQtyBase * price, amounts);
+            var vat = PrecisionRounding.Amount(amount * l.VatPercent / (100m + l.VatPercent), amounts);
             var markup = amount - vat - l.NetAmountRon;
             return new ReceiptRetailLineDto(l.Id, price, amount, vat, markup, Pct(markup, l.NetAmountRon), false);
         }).ToList();
@@ -45,13 +46,12 @@ public static class ReceiptRetailRules
         return new ReceiptRetailView(true, lines, lines.Sum(l => l.RetailAmount), lines.Sum(l => l.RetailVatAmount), total, Pct(total, cost));
     }
 
-    private static decimal Money(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
-
-    private static decimal? Pct(decimal markup, decimal cost) => cost == 0m ? null : decimal.Round(markup * 100m / cost, 2, MidpointRounding.AwayFromZero);
+    private static decimal? Pct(decimal markup, decimal cost) => cost == 0m ? null : Indicator.Round(markup * 100m / cost, 2);
 }
 
 /// <summary>Citește prețurile la data recepției; fără Stocuri (cititorul lipsește) sau într-o gestiune la cost, vederea e goală.</summary>
-public sealed class ReceiptRetailService(IWarehouseLookup warehouses, IEnumerable<IRetailPriceReader> readers)
+public sealed class ReceiptRetailService(IWarehouseLookup warehouses, IEnumerable<IRetailPriceReader> readers, IPrecisionService precision,
+    ICurrentContext context)
 {
     public async Task<ReceiptRetailView> ComputeAsync(GoodsReceiptDetail receipt, CancellationToken ct)
     {
@@ -63,7 +63,8 @@ public sealed class ReceiptRetailService(IWarehouseLookup warehouses, IEnumerabl
         }
 
         var prices = await reader.GetPricesAsync(warehouse.Id, [.. receipt.Lines.Select(l => l.ItemVariantId).Distinct()], receipt.Header.ReceiptDate, ct).ConfigureAwait(false);
-        return ReceiptRetailRules.Compute(receipt, prices);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
+        return ReceiptRetailRules.Compute(receipt, prices, amounts);
     }
 }
 

@@ -96,7 +96,8 @@ public sealed record CashFlowComputation(IReadOnlyList<(ForecastAccountRow Accou
 /// (CashFlowRules), platile asteptate la scadenta, propunerile la data planificata, OP-urile in ciorna, sumele planificate desfasurate pe
 /// recurenta si inmultite cu probabilitatea si decontarile de card. Valuta se converteste la cursul BNR al zilei de pornire.
 /// </summary>
-public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvider rates, IPurchaseCommitments? commitments = null)
+public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvider rates, IPrecisionService precision,
+    IPurchaseCommitments? commitments = null)
 {
     public const string CustomersCategory = "INC-CLIENTI";
     public const string OtherInflowsCategory = "INC-ALTE";
@@ -109,6 +110,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
         var inputs = await store.InputsAsync(companyId, start, to, treasuryAccountId, currencyCode, ct).ConfigureAwait(false);
         var categories = (await store.CategoriesAsync(ct).ConfigureAwait(false)).ToDictionary(c => c.Code, c => c.Id, StringComparer.OrdinalIgnoreCase);
         var settings = await store.SettingsAsync(companyId, ct).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         var perUnit = new Dictionary<string, decimal>(StringComparer.Ordinal) { ["RON"] = 1m };
         async Task<decimal> Ron(string currency, decimal amount)
         {
@@ -118,7 +120,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
                 perUnit[currency] = rate;
             }
 
-            return Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero);
+            return PrecisionRounding.Amount(amount * rate, amounts);
         }
 
         var accounts = new List<(ForecastAccountRow, decimal)>();
@@ -152,7 +154,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
         foreach (var plan in inputs.PlanItems)
         {
             var signed = plan.Direction switch { 1 => Math.Abs(plan.Amount), 2 => -Math.Abs(plan.Amount), _ => plan.Amount };
-            var amount = Math.Round(signed * plan.Probability / 100m, 2, MidpointRounding.AwayFromZero);
+            var amount = PrecisionRounding.Amount(signed * plan.Probability / 100m, amounts);
             foreach (var date in CashFlowRules.Occurrences(plan.FirstDate, plan.Recurrence, plan.RecurrenceDay, plan.EndDate, start, to))
             {
                 common.Add(new CashFlowEntry(date, plan.CategoryId, plan.TreasuryAccountId, plan.CurrencyCode, amount,
@@ -178,7 +180,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
 
         var distributions = inputs.Behavior.GroupBy(b => b.PartnerId).ToDictionary(g => g.Key ?? 0, g => (Sample: g.First().SampleInvoices,
             Shares: (IReadOnlyList<DelayShare>)g.Select(b => new DelayShare(b.DaysFrom ?? int.MinValue, b.DaysTo, b.AmountShare,
-                (int)Math.Round(b.AvgDaysLate, MidpointRounding.AwayFromZero), b.IsUncollectible)).ToList()));
+                (int)Indicator.Round(b.AvgDaysLate, 0), b.IsUncollectible)).ToList()));
         distributions.TryGetValue(0, out var company);
 
         async Task<List<CashFlowEntry>> Collections(bool isPrudent)
@@ -194,7 +196,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
                         settings.MinSampleInvoices);
                 }
 
-                foreach (var tranche in CashFlowRules.Collections(item.OpenAmount, item.DueDate, start, shares, isPrudent, isPrudent ? extraDays : 0))
+                foreach (var tranche in CashFlowRules.Collections(item.OpenAmount, item.DueDate, start, shares, amounts, isPrudent, isPrudent ? extraDays : 0))
                 {
                     result.Add(new CashFlowEntry(tranche.Date, categories[CustomersCategory], null, item.CurrencyCode, tranche.Amount,
                         await Ron(item.CurrencyCode, tranche.Amount).ConfigureAwait(false), CashFlowSource.OpenItem, tranche.IsUncertain));

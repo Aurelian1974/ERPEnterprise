@@ -63,7 +63,7 @@ public sealed class SupplierReturnBuilder(ISupplierReturnStore store, IPurchaseO
     /// Cantitatea aleasă în UM-ul liniei de NIR, în UM de bază, la scara coloanei (decimal(19,6)), ca în NIR (AcceptedQtyBase, QtyBase din urmărire);
     /// politica de precizie a firmei are mai puține zecimale și ar face returul integral mai mare sau mai mic decât ce a intrat.
     /// </summary>
-    public static decimal ToBase(ReturnReceiptLine row, decimal qty) => decimal.Round(qty * row.UomFactor, 6, MidpointRounding.AwayFromZero);
+    public static decimal ToBase(ReturnReceiptLine row, decimal qty) => PrecisionRounding.Stored(qty * row.UomFactor);
 
     /// <summary>
     /// Cantitatea de bază a unei cereri: chiar restul, când conversia diferă de el numai prin rotunjirile de la a șasea zecimală, altfel conversia. Restul poartă aceste
@@ -276,7 +276,7 @@ internal sealed class SaveSupplierReturnHandler(ISupplierReturnStore store, Supp
 }
 
 internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, IDocumentLinkService links, IStockLedger ledger, INumberSeriesService numbers,
-    IWarehouseLookup warehouses, IPeriodLock periods, Settings.IPurchaseSettingsStore settings, IOutbox outbox, ICurrentContext context, TimeProvider time,
+    IWarehouseLookup warehouses, IPeriodLock periods, Settings.IPurchaseSettingsStore settings, IOutbox outbox, IPrecisionService precision, ICurrentContext context, TimeProvider time,
     IAuditScope audit) : ICommandHandler<ValidateSupplierReturn, SupplierReturnValidated>
 {
     private const string MovementType = "RETURN_TO_SUPPLIER";
@@ -284,6 +284,7 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
     public async Task<SupplierReturnValidated> Handle(ValidateSupplierReturn request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
         var h = detail.Header;
         await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, h.WarehouseId, cancellationToken).ConfigureAwait(false);
@@ -308,7 +309,7 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
         await links.ActivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierReturn, h.Id), cancellationToken).ConfigureAwait(false);
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
-        var accounting = SupplierReturnRules.Accounting(validated, number, receiptRows, ledger.IsEnabled);
+        var accounting = SupplierReturnRules.Accounting(validated, number, receiptRows, ledger.IsEnabled, amounts);
         await outbox.EnqueueAsync(SupplierReturnRules.ToEvent(validated, number, accounting, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierReturn", h.Id, new { Number = number, validated.Header.NetAmountRon, validated.Header.CostAmountRon, Movements = movements.Count });
         return new SupplierReturnValidated(h.Id, number, validated.Header.NetAmountRon, validated.Header.CostAmountRon, [.. movements.Select(m => m.StockMovementId)],
@@ -356,7 +357,8 @@ public static class SupplierReturnRules
     /// Componentele returului (modelul ReturFurnizorValidat din C2): „Vat” = TVA-ul liniilor NIR încă nefacturate (408 = 4428), în proporția cantității returnate care nu
     /// fusese facturată; „StockDirect” = valoarea mărfii la cost, doar fără Stocuri licențiate (408 = 371). Ieșirea din stoc o contează mișcarea RETURN_TO_SUPPLIER.
     /// </summary>
-    public static AccountingPayload? Accounting(SupplierReturnDetail ret, string number, IReadOnlyList<ReturnReceiptLine> receiptRows, bool stockEnabled)
+    public static AccountingPayload? Accounting(SupplierReturnDetail ret, string number, IReadOnlyList<ReturnReceiptLine> receiptRows, bool stockEnabled,
+        PrecisionInfo amounts)
     {
         var h = ret.Header;
         var components = new List<AccountingComponent>();
@@ -374,7 +376,7 @@ public static class SupplierReturnRules
             {
                 var share = Math.Min(line.QtyBase, open);
                 uninvoiced[receiptLine] = open - share;
-                var vat = share == line.QtyBase ? line.VatAmountRon : decimal.Round(line.VatAmountRon * share / line.QtyBase, 2, MidpointRounding.AwayFromZero);
+                var vat = share == line.QtyBase ? line.VatAmountRon : PrecisionRounding.Amount(line.VatAmountRon * share / line.QtyBase, amounts);
                 if (vat != 0m)
                 {
                     components.Add(Component("Vat", vat));

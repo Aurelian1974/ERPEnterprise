@@ -1,4 +1,5 @@
 using System.Globalization;
+using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 
 namespace Erp.Finance.Domain.Declarations;
@@ -120,6 +121,6 @@ public static class VatRegister
 
         var percent = net == 0 ? 0m : Math.Abs(vat / net) * 100m;
         return valid.Where(r => r.Category == "S" && r.Percent > 0).OrderBy(r => Math.Abs(r.Percent - percent)).FirstOrDefault()
-            ?? new VatRateInfo("S", Math.Round(percent), "S", DateOnly.MinValue, null);
+            ?? new VatRateInfo("S", Indicator.Round(percent, 0), "S", DateOnly.MinValue, null);
     }
 }

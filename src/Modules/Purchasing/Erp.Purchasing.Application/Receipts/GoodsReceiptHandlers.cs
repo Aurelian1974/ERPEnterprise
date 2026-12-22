@@ -142,7 +142,7 @@ public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPri
                     $"Articolul {item.VariantCode} nu e stocabil; serviciile se confirmă pe factură.");
             }
 
-            if (input.UnitPrice is { } typed && (proposed is null || Math.Round(typed, 6) != Math.Round(proposed.UnitPrice, 6)) && !canEditPrice)
+            if (input.UnitPrice is { } typed && (proposed is null || PrecisionRounding.Stored(typed) != PrecisionRounding.Stored(proposed.UnitPrice)) && !canEditPrice)
             {
                 throw PriceNotAllowed();
             }

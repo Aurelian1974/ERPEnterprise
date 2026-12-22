@@ -278,10 +278,10 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
             r.ValueRon, r.CostCenterId, r.ProjectId, r.ReceiptStatus, PurchaseDocumentTypes.GoodsReceipt))];
     }
 
-    // Ca SupplierInvoiceRules.CapitalizedValue, in lei: netul plus TVA-ul nedeductibil, fara taxarea inversa.
+    // Ca SupplierInvoiceRules.CapitalizedValue, in lei: netul plus TVA-ul nedeductibil, fara taxarea inversa, cu aceeasi rotunjire (Derived).
     private static decimal Value(Row r) => IntraEuVatRules.ReverseChargeTypes.Contains(r.VatOperationType)
         ? r.NetAmountRon
-        : r.NetAmountRon + r.VatAmountRon - decimal.Round(r.VatAmountRon * r.DeductiblePct / 100m, 2, MidpointRounding.AwayFromZero);
+        : r.NetAmountRon + r.VatAmountRon - SupplierInvoiceRules.Derived(r.VatAmountRon * r.DeductiblePct / 100m);
 
     private sealed record Row(long InvoiceId, string Number, DateOnly DocumentDate, DateOnly AccountingDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
         byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon, decimal VatAmountRon,
