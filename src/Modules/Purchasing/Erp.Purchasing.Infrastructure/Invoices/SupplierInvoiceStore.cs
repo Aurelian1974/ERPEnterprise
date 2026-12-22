@@ -27,9 +27,9 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
-        var vat = (await sets.ReadAsync<VatRow>().ConfigureAwait(false)).ToList();
-        var schedule = (await sets.ReadAsync<ScheduleRow>().ConfigureAwait(false)).ToList();
-        var splits = (await sets.ReadAsync<SplitRow>().ConfigureAwait(false)).ToList();
+        var vat = (await sets.ReadAsync<InvoiceVatDto>().ConfigureAwait(false)).ToList();
+        var schedule = (await sets.ReadAsync<InvoiceScheduleDto>().ConfigureAwait(false)).ToList();
+        var splits = (await sets.ReadAsync<InvoiceSplitDto>().ConfigureAwait(false)).ToList();
         var matches = (await sets.ReadAsync<MatchRow>().ConfigureAwait(false)).ToList();
         if (h is null)
         {
@@ -47,9 +47,9 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
                 l.IsStockable, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, l.VatRateCode, l.VatPercent,
                 l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
                 l.SourceLineId, l.SourceNumber, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind, l.AssetReleaseReason, l.ReceiptNetAmountRon))],
-            [.. vat.Select(v => new InvoiceVatDto(v.VatRateId, v.VatRateCode, v.VatPercent, v.VatOperationType, v.BaseAmount, v.VatCalculated, v.VatDocument, v.VatAmount))],
-            [.. schedule.Select(s => new InvoiceScheduleDto(s.Seq, s.DueDate, s.Amount))],
-            [.. splits.Select(x => new InvoiceSplitDto(x.LineId, x.CostCenterId, x.ProjectId, x.Pct, x.Amount, x.AmountRon))],
+            [.. vat],
+            [.. schedule],
+            [.. splits],
             [.. matches.Select(m => new InvoiceMatchDto(m.Id, m.LineId, m.OrderLineId, m.ReceiptLineId, m.MatchedQty, m.OrderPrice, m.ReceiptPrice, m.InvoicePrice, m.QtyDiff,
                 m.PriceDiffAmountRon, (InvoiceMatchResult)m.Result, m.Decision is { } d ? (MatchDecision)d : null, m.Reason, m.DecidedBy, m.DecidedAt, m.LandedCostId))]);
     }
@@ -185,8 +185,6 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         decimal VatAmountRon, decimal TotalAmountRon, decimal? SupplierTotalAmount, int? CostCenterId, int? ProjectId, int? WarehouseId, long? ReceiptId, string? Notes,
         DateTime? ValidatedAt, int CreatedBy, byte[] RowVersion, byte? RequiredApprovalLevel, byte? CurrentApprovalLevel, int? SubmittedBy);
 
-    private sealed record SplitRow(long LineId, int? CostCenterId, int? ProjectId, decimal? Pct, decimal? Amount, decimal AmountRon);
-
     private sealed record MatchRow(long Id, long LineId, long? OrderLineId, long? ReceiptLineId, decimal MatchedQty, decimal? OrderPrice, decimal? ReceiptPrice,
         decimal InvoicePrice, decimal QtyDiff, decimal PriceDiffAmountRon, byte Result, byte? Decision, string? Reason, int? DecidedBy, DateTime? DecidedAt, int? LandedCostId);
 
@@ -195,11 +193,6 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon, decimal ReceiptVatAmountRon,
         int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
         long? AdvanceInvoiceId, byte NonStockAssetKind, string? AssetReleaseReason, decimal ReceiptNetAmountRon);
-
-    private sealed record VatRow(int VatRateId, string VatRateCode, decimal VatPercent, string VatOperationType, decimal BaseAmount, decimal VatCalculated, decimal? VatDocument,
-        decimal VatAmount);
-
-    private sealed record ScheduleRow(short Seq, DateOnly DueDate, decimal Amount);
 
     private sealed record SourceRow(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
         decimal UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, decimal ExchangeRate, bool IsStockable,

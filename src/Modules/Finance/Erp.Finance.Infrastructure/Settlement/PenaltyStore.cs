@@ -19,10 +19,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
         {
             CompanyId = companyId, PartnerId = partnerId, PeriodFrom = from, PeriodTo = to, ExcludeCalculationId = excludeCalculationId,
         }, ct)).ConfigureAwait(false);
-        var items = (await grid.ReadAsync<SourceRow>().ConfigureAwait(false))
-            .Select(r => new PenaltySourceItem(r.OpenItemId, r.PartnerId, r.PartnerName, r.DocumentNo, r.DueDate, r.Amount, r.CurrencyCode,
-                r.RatePerDay, r.GraceDays, r.CapAtPrincipal, r.ApplyFixedRecoveryCost, r.AlreadyCharged, r.ChargedThrough,
-                r.HasFixedCost)).ToList();
+        var items = (await grid.ReadAsync<PenaltySourceItem>().ConfigureAwait(false)).ToList();
         var payments = (await grid.ReadAsync<(long OpenItemId, DateOnly AllocationDate, decimal Amount)>().ConfigureAwait(false))
             .ToLookup(p => p.OpenItemId, p => (p.AllocationDate, p.Amount));
         var disputed = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
@@ -108,9 +105,6 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
 
     /// <summary>Ratele fara zerourile de la sfarsit: 0,100000 → „0.1”, 6,5000 → „6.5”.</summary>
     private static string? Rate(decimal? value) => value is { } v ? (v / 1.000000000000000000000000000000000m).ToString(CultureInfo.InvariantCulture) : null;
-
-    private sealed record SourceRow(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateOnly DueDate, decimal Amount, string CurrencyCode,
-        decimal RatePerDay, int GraceDays, bool CapAtPrincipal, bool ApplyFixedRecoveryCost, decimal AlreadyCharged, DateOnly? ChargedThrough, bool HasFixedCost);
 
     private sealed record HeaderRow(int Id, string Number, DateOnly CalculationDate, DateOnly PeriodFrom, DateOnly PeriodTo, int? PartnerId, string? PartnerName,
         byte Status, int DisputedCount, DateTime? ApprovedAt, string? ApprovedByName, DateTime CreatedAt, string? CreatedByName, byte[] RowVersion);

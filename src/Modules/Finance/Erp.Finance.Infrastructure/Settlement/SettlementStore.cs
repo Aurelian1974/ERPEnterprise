@@ -38,12 +38,10 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     public async Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon,
         int userId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<VatRow>(session.Proc("fin.usp_VatCashEntry_CreditNoteWrite", new
+        (await session.Connection.QueryAsync<VatCashEntryMade>(session.Proc("fin.usp_VatCashEntry_CreditNoteWrite", new
         {
             CompanyId = companyId, CreditNoteId = creditNoteId, BaseAmountRon = baseAmountRon, VatAmountRon = vatAmountRon, UserId = userId,
-        }, ct)).ConfigureAwait(false))
-        .Select(v => new VatCashEntryMade(v.Id, v.OpenItemId, v.SourceDocumentType, v.SourceDocumentId, v.Side, v.ExigibilityDate,
-            v.BaseAmountRon, v.VatAmountRon, v.IsReversal, v.PartnerId)).ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<OpenItemCandidate>> CandidatesAsync(int companyId, int partnerId, PartnerRole role, string currencyCode, byte side,
         IReadOnlyCollection<long>? ids, CancellationToken ct) =>
@@ -129,10 +127,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         {
             CompanyId = companyId, SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId, SourceLineKey = sourceLineKey,
         }, ct)).ConfigureAwait(false);
-        var items = (await grid.ReadAsync<PaymentRow>().ConfigureAwait(false))
-            .Select(r => new PaymentOpenItem(r.Id, r.PartnerId, (PartnerRole)r.Role, (OpenItemKind)r.Kind, r.SourceModule, r.SourceLineKey, r.DocumentNo,
-                r.DocumentDate, r.AccountingDate, r.CurrencyCode, r.ExchangeRate, r.Amount, r.AmountRon,
-                r.IsReversed)).ToList();
+        var items = (await grid.ReadAsync<PaymentOpenItem>().ConfigureAwait(false)).ToList();
         var allocations = (await grid.ReadAsync<(long Id, long DebitOpenItemId, long CreditOpenItemId, DateOnly AllocationDate, byte Source)>().ConfigureAwait(false))
             .Select(a => new ActiveAllocation(a.Id, a.DebitOpenItemId, a.CreditOpenItemId, a.AllocationDate, (AllocationSource)a.Source))
             .ToList();
@@ -176,10 +171,8 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
             (OpenItemKind)a.CreditKind, a.UndoneAt, a.UndoReason, a.CreatedAt, a.CreatedByName)).ToList();
 
     public async Task<IReadOnlyList<InvoiceToPay>> InvoicesToPayAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<InvoiceToPayRow>(session.Proc("fin.usp_OpenItem_ForPaymentOrders",
-            new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false))
-        .Select(r => new InvoiceToPay(r.OpenItemId, r.PartnerId, r.PartnerName, (PartnerRole)r.Role, (OpenItemKind)r.Kind, r.DocumentNo, r.CurrencyCode, r.OpenAmount,
-            r.IsDisputed, r.IsBlockedForPayment, r.PartnerBlocked, r.PartnerBankAccountId)).ToList();
+        (await session.Connection.QueryAsync<InvoiceToPay>(session.Proc("fin.usp_OpenItem_ForPaymentOrders",
+            new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<DueScheduleDayDto>> DueScheduleAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(DateOnly? DueDay, int ReceivableCount, decimal ReceivableRon, int PayableCount, decimal PayableRon)>(session.Proc(
@@ -262,9 +255,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
             .ConfigureAwait(false))
             .Select(c => new ChangedOpenItem(c.Id, c.PartnerId, (PartnerRole)c.Role, (OpenItemKind)c.Kind, c.SourceDocumentType, c.SourceDocumentId,
                 c.ClosedAt)).ToList();
-        var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false))
-            .Select(v => new VatCashEntryMade(v.Id, v.OpenItemId, v.SourceDocumentType, v.SourceDocumentId, v.Side, v.ExigibilityDate,
-                v.BaseAmountRon, v.VatAmountRon, v.IsReversal, v.PartnerId)).ToList();
+        var vat = (await grid.ReadAsync<VatCashEntryMade>().ConfigureAwait(false)).ToList();
         var fx = (await grid.ReadAsync<FxRow>().ConfigureAwait(false))
             .Select(x => new FxDifferenceMade(x.Id, x.DifferenceDate, x.Source, x.AllocationId, x.PartnerId, (PartnerRole?)x.Role, x.OpenItemId,
                 x.CurrencyCode, x.ForeignAmount, x.DifferenceRon, x.IsIndexed, x.GlAccountCode, x.IsReversal)).ToList();
@@ -286,12 +277,6 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         DateOnly DocumentDate, byte? CrossCurrencyRule, decimal? CrossCurrencyMarkupPercent, string? IndexCurrencyCode, decimal? IndexedOpenAmount,
         decimal? IndexRate);
 
-    private sealed record VatRow(long Id, long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
-        decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId);
-
-    private sealed record PaymentRow(long Id, int PartnerId, byte Role, byte Kind, string SourceModule, string SourceLineKey, string DocumentNo, DateOnly DocumentDate,
-        DateOnly AccountingDate, string CurrencyCode, decimal ExchangeRate, decimal Amount, decimal AmountRon, bool IsReversed);
-
     private sealed record OpenRow(long OpenItemId, byte Role, byte Kind, string SourceDocumentType, long SourceDocumentId, string DocumentNo, DateOnly DocumentDate,
         DateOnly DueDate, string CurrencyCode, decimal Amount, decimal OpenAmount, bool IsDisputed, string? DisputeNote, bool IsBlockedForPayment, byte EInvoiceStatus,
         bool IsVatOnCollection, decimal VatAmount, decimal VatNonExigibleRon, DateOnly? ClosedAt, byte[] RowVersion);
@@ -301,9 +286,6 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     private sealed record TotalsRow(decimal ReceivablesRon, int CustomersWithBalance, decimal OverdueReceivablesRon, int CustomersOverdue, decimal PayablesRon,
         int SuppliersWithBalance, decimal UnallocatedRon, int UnallocatedCount, decimal VatNonExigibleCollectedRon, decimal VatNonExigibleDeductibleRon);
-
-    private sealed record InvoiceToPayRow(long OpenItemId, int PartnerId, string PartnerName, byte Role, byte Kind, string DocumentNo, string CurrencyCode,
-        decimal OpenAmount, bool IsDisputed, bool IsBlockedForPayment, bool PartnerBlocked, int? PartnerBankAccountId);
 
     private sealed record DueItemRow(long OpenItemId, int PartnerId, string PartnerName, bool AnafInactive, string DocumentNo, DateOnly DocumentDate,
         DateOnly DueDate, string CurrencyCode, decimal OpenAmount, decimal OpenRon, bool IsDisputed, bool IsBlockedForPayment, bool PartnerBlocked,

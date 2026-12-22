@@ -33,16 +33,9 @@ public sealed class AssetRegisterQueries(IDbSession session) : IAssetRegisterQue
 
     private async Task<AssetSummaryDto?> GetAsync(object parameters, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<SummaryRow>(session.Proc("fa.usp_AssetRegister_Get", parameters, ct)).ConfigureAwait(false);
-        return row is null
-            ? null
-            : new AssetSummaryDto(row.Id, row.CompanyId, row.InventoryNumber, row.Name, row.AssetGroupId, row.ClassificationId, row.Status,
-                row.IntakeDate, row.CommissioningDate, row.LocationId,
-                row.ResponsibleEmployeeId, row.CostCenterId, row.ParentAssetId);
+        var row = await session.Connection.QuerySingleOrDefaultAsync<AssetSummaryDto>(session.Proc("fa.usp_AssetRegister_Get", parameters, ct)).ConfigureAwait(false);
+        return row;
     }
-
-    private sealed record SummaryRow(long Id, int CompanyId, string? InventoryNumber, string Name, int AssetGroupId, int? ClassificationId, byte Status,
-        DateOnly IntakeDate, DateOnly? CommissioningDate, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, long? ParentAssetId);
 }
 
 /// <summary>Alocarea si rezervarea numerelor de inventar, in tranzactia documentului (02.15 M1 3.8).</summary>

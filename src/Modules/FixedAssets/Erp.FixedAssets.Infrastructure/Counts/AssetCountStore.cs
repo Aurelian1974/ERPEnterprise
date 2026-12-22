@@ -10,10 +10,9 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 {
     public async Task<IReadOnlyList<AssetCountListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetCount_List", new { CompanyId = companyId, Status = status }, ct))
+        var rows = await session.Connection.QueryAsync<AssetCountListItemDto>(session.Proc("fa.usp_AssetCount_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetCountListItemDto(r.Id, r.Number, r.TransactionCode, r.CountDate, r.DueDate,
-            r.Status, r.Lines, r.Checked))];
+        return [.. rows];
     }
 
     public async Task<AssetCountData?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -21,8 +20,8 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCount_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        var locations = (await grid.ReadAsync<RefRow>().ConfigureAwait(false)).Select(r => new AssetCountRefDto(r.Id, r.Code, r.Name)).ToList();
-        var groups = (await grid.ReadAsync<RefRow>().ConfigureAwait(false)).Select(r => new AssetCountRefDto(r.Id, r.Code, r.Name)).ToList();
+        var locations = (await grid.ReadAsync<AssetCountRefDto>().ConfigureAwait(false)).ToList();
+        var groups = (await grid.ReadAsync<AssetCountRefDto>().ConfigureAwait(false)).ToList();
         var committees = (await grid.ReadAsync<CommitteeRow>().ConfigureAwait(false)).ToList();
         var members = (await grid.ReadAsync<MemberRow>().ConfigureAwait(false)).ToList();
         var committeeLocations = (await grid.ReadAsync<CommitteeLocationRow>().ConfigureAwait(false)).ToList();
@@ -106,9 +105,9 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     public async Task<IReadOnlyList<RunningAssetCountDto>> RunningAsync(int companyId, IReadOnlyList<int> locationIds, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<RunningRow>(session.Proc("fa.usp_AssetCount_Running",
+        var rows = await session.Connection.QueryAsync<RunningAssetCountDto>(session.Proc("fa.usp_AssetCount_Running",
             new { CompanyId = companyId, Locations = Ids(locationIds) }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new RunningAssetCountDto(r.Id, r.Number, r.CountDate, r.IncludeAssets, r.IncludeInUse))];
+        return [.. rows];
     }
 
     public async Task<(Application.Register.LabelFormatRow? Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id,
@@ -117,7 +116,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCount_LocationLabels",
             new { CompanyId = companyId, Id = id, LabelFormatId = labelFormatId }, ct)).ConfigureAwait(false);
         var format = await grid.ReadSingleOrDefaultAsync<Application.Register.LabelFormatRow>().ConfigureAwait(false);
-        var locations = (await grid.ReadAsync<RefRow>().ConfigureAwait(false)).Select(r => new AssetCountRefDto(r.Id, r.Code, r.Name)).ToList();
+        var locations = (await grid.ReadAsync<AssetCountRefDto>().ConfigureAwait(false)).ToList();
         return (format, locations);
     }
 
@@ -126,8 +125,6 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         return Tvp.Ids(ids, "fa.IntIdList");
     }
 
-    private sealed record ListRow(long Id, string Number, string TransactionCode, DateOnly CountDate, DateOnly? DueDate, byte Status, int Lines, int Checked);
-
     private sealed record HeaderRow(long Id, string Number, int TransactionTypeId, string TransactionCode, DateOnly CountDate, DateOnly? DueDate,
         bool IncludeAssets, bool IncludeInUse, bool IncludeThirdParty, string? DecisionReference, byte Status, string? Notes, DateTime? StartedAt,
         int Lines, int Checked, decimal BookValue, int ChangedLines, byte[] RowVersion, int? DecisionAttachmentId, string? DecisionFileName);
@@ -135,8 +132,6 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
     public Task<byte[]> SetDecisionAsync(int companyId, int userId, long id, int attachmentId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_AssetCount_SetDecision",
             new { CompanyId = companyId, UserId = userId, Id = id, AttachmentId = attachmentId }, ct));
-
-    private sealed record RefRow(int Id, string Code, string Name);
 
     private sealed record CommitteeRow(int CommitteeId, short CommitteeNo, string Name, bool IsCentral);
 
@@ -160,6 +155,4 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
     private sealed record StartedRow(byte[] RowVersion, int Assets, int InUseRecords, int ThirdParty);
 
     private sealed record RefreshedRow(byte[] RowVersion, int Added, int Updated, int Removed);
-
-    private sealed record RunningRow(long Id, string Number, DateOnly CountDate, bool IncludeAssets, bool IncludeInUse);
 }

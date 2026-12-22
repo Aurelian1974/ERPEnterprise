@@ -24,10 +24,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
             .Select(r => new ShareholdingDto(r.Id, r.HeldCompanyId, r.HeldCompanyName, r.HolderCompanyId, r.HolderName, r.ExternalHolderCountryCode,
                 r.ExternalHolderFiscalCode, r.CapitalPercent.ToString("0.00", CultureInfo.InvariantCulture), r.RowVersion))
             .ToList();
-        var statuses = (await grid.ReadAsync<FiscalStatusRow>().ConfigureAwait(false))
-            .Select(r => new BranchFiscalStatusDto(r.BranchId, r.Status, r.CifBranchId, r.UatSirutaCode, r.CompanyVariantStatus, r.BranchVariantStatus,
-                r.NewSince))
-            .ToList();
+        var statuses = (await grid.ReadAsync<BranchFiscalStatusDto>().ConfigureAwait(false)).ToList();
         return new OrgTreeDto(groups, companies, branches, locations, contacts, shareholdings, statuses);
     }
 
@@ -154,9 +151,6 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 
     private sealed record ShareholdingRow(int Id, int HeldCompanyId, string HeldCompanyName, int? HolderCompanyId, string HolderName,
         string? ExternalHolderCountryCode, string? ExternalHolderFiscalCode, decimal CapitalPercent, byte[] RowVersion);
-
-    private sealed record FiscalStatusRow(int BranchId, byte Status, int? CifBranchId, int? UatSirutaCode, byte? CompanyVariantStatus,
-        byte? BranchVariantStatus, DateOnly? NewSince);
 
     private sealed record CompanyRow(int Id, int? GroupId, string Code, string Name, string FiscalCode, bool VatPayer, bool VatOnCollection,
         string TradeRegisterNo, decimal? ShareCapital, string Address, string City, int? CitySirutaCode, string? CountyCode, string CountryCode, string? PostalCode,

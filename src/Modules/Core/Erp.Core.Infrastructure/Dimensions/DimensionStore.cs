@@ -46,10 +46,9 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
 {
     public async Task<DimensionValueDto?> GetAsync(int dimensionValueId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("core.usp_DimensionValue_Get",
+        var row = await session.Connection.QuerySingleOrDefaultAsync<DimensionValueDto>(session.Proc("core.usp_DimensionValue_Get",
             new { Id = dimensionValueId }, ct)).ConfigureAwait(false);
-        return row is null ? null : new DimensionValueDto(row.Id, row.CompanyId, row.DimensionType, row.Code, row.Name, row.ParentId,
-            row.ValidFrom, row.ValidTo, row.IsActive);
+        return row;
     }
 
     public async Task<int> EnsureAsync(int companyId, string dimensionType, string code, string name, CancellationToken ct)
@@ -81,7 +80,4 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
             throw translated;
         }
     }
-
-    private sealed record Row(int Id, int CompanyId, string DimensionType, string Code, string Name, int? ParentId, DateOnly? ValidFrom,
-        DateOnly? ValidTo, bool IsActive);
 }

@@ -44,8 +44,7 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
             return null;
         }
 
-        var cashiers = (await grid.ReadAsync<CashierRow>().ConfigureAwait(false))
-            .Select(c => new TreasuryCashierDto(c.UserId, c.DisplayName, c.CanValidate, c.ValidFrom, c.ValidTo)).ToList();
+        var cashiers = (await grid.ReadAsync<TreasuryCashierDto>().ConfigureAwait(false)).ToList();
         return new TreasuryAccountDetailDto(row.Id, row.CompanyId, (TreasuryAccountKind)row.Kind, row.Code, row.Name, row.BranchId,
             row.CurrencyCode.Trim(), row.CompanyBankAccountId, row.GlAccountCode, row.ResponsibleUserId, row.ReceiptSeriesId, row.CashInSeriesId,
             row.CashOutSeriesId, Money.Format(row.MaxClosingBalance), (CashCloseMode)row.CloseMode, row.OpeningDate, row.IsActive, row.HasDocuments,
@@ -85,8 +84,6 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
         int? CompanyBankAccountId, string? GlAccountCode, int? ResponsibleUserId, int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId,
         decimal? MaxClosingBalance, byte CloseMode, DateOnly? OpeningDate, bool IsActive, bool HasDocuments, DateTime CreatedAt, DateTime? ModifiedAt,
         string? ModifiedByName, byte[] RowVersion);
-
-    private sealed record CashierRow(int UserId, string DisplayName, bool CanValidate, DateOnly? ValidFrom, DateOnly? ValidTo);
 }
 
 /// <summary>ITreasuryAccountQueries (F1 6): conturile active ale unei firme si soldul unui cont, pentru celelalte module.</summary>

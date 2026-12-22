@@ -14,14 +14,10 @@ public sealed class WarehouseStore(IDbSession session) : IWarehouseStore
 {
     public async Task<IReadOnlyList<WarehouseItemDto>> ListAsync(int companyId, string? search, WarehouseKind? kind, int? locationId,
         bool includeInactive, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_Warehouse_List", new
+        (await session.Connection.QueryAsync<WarehouseItemDto>(session.Proc("inv.usp_Warehouse_List", new
         {
             CompanyId = companyId, Search = search, Kind = (byte?)kind, LocationId = locationId, IncludeInactive = includeInactive,
-        }, ct)).ConfigureAwait(false))
-        .Select(r => new WarehouseItemDto(r.Id, r.Code, r.Name, (WarehouseKind)r.Kind, (ValuationBasis)r.ValuationBasis, r.LocationId, r.LocationName,
-            r.ThirdPartyId, r.ThirdPartyName, (NegativeStockPolicy)r.NegativeStockPolicy, (WarehousePurpose)r.Purpose, r.DimensionValueId, r.IsBlocked,
-            r.IsActive))
-        .ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<WarehouseLookupsDto> GetLookupsAsync(int companyId, CancellationToken ct)
     {
@@ -67,9 +63,6 @@ public sealed class WarehouseStore(IDbSession session) : IWarehouseStore
     public async Task<IReadOnlyList<InventoryHistoryEntryDto>> HistoryAsync(int companyId, int id, CancellationToken ct) =>
         (await session.Connection.QueryAsync<InventoryHistoryEntryDto>(session.Proc("inv.usp_Warehouse_History", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)).ToList();
-
-    private sealed record ItemRow(int Id, string Code, string Name, byte Kind, byte ValuationBasis, int? LocationId, string? LocationName,
-        int? ThirdPartyId, string? ThirdPartyName, byte NegativeStockPolicy, byte Purpose, int DimensionValueId, bool IsBlocked, bool IsActive);
 
     private sealed record DetailRow(int Id, int CompanyId, string Code, string Name, int? LocationId, string? LocationName, byte Kind,
         byte ValuationBasis, int? RetailPriceListId, bool IsOwnGoods, int? ThirdPartyId, string? ThirdPartyName, byte NegativeStockPolicy,

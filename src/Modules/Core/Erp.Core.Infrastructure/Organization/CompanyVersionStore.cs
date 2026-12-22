@@ -17,16 +17,11 @@ public sealed class CompanyVersionStore(IDbSession session) : ICompanyVersionSto
 
     public async Task<CompanySnapshotDto?> GetAtAsync(int companyId, DateOnly date, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<SnapshotRow>(session.Proc("core.usp_Company_At",
+        var row = await session.Connection.QuerySingleOrDefaultAsync<CompanySnapshotDto>(session.Proc("core.usp_Company_At",
             new { CompanyId = companyId, Date = date }, ct)).ConfigureAwait(false);
-        return row is null ? null : new CompanySnapshotDto(row.CompanyId, row.Code, row.FiscalCode, row.Name, row.VatPayer, row.VatOnCollection,
-            row.TradeRegisterNo, row.ShareCapital, row.Address, row.City, row.CitySirutaCode, row.CountyCode, row.CountryCode, row.PostalCode,
-            row.ValidFrom);
+        return row;
     }
 
     private sealed record VersionRow(int Id, DateOnly ValidFrom, DateOnly? ValidTo, string Name, bool VatPayer, bool VatOnCollection, string TradeRegisterNo,
         decimal? ShareCapital, string Address, string City, string? CountyCode, string CountryCode, string? PostalCode, string ModifiedByName, DateTime ModifiedAt);
-
-    private sealed record SnapshotRow(int CompanyId, string Code, string FiscalCode, string Name, bool VatPayer, bool VatOnCollection, string TradeRegisterNo,
-        decimal? ShareCapital, string Address, string City, int? CitySirutaCode, string? CountyCode, string CountryCode, string? PostalCode, DateOnly ValidFrom);
 }

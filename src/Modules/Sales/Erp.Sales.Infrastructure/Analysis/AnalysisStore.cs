@@ -89,8 +89,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_Dashboard",
             new { CompanyId = companyId, Today = today, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var data = await grid.ReadSingleAsync<DashboardData>().ConfigureAwait(false);
-        var months = (await grid.ReadAsync<MonthRow>().ConfigureAwait(false)).Select(m => new DashboardMonthData(m.PeriodMonth, m.NetAmountRon, m.CostAmountRon))
-            .ToList();
+        var months = (await grid.ReadAsync<DashboardMonthData>().ConfigureAwait(false)).ToList();
         var top = (await grid.ReadAsync<DashboardCustomerData>().ConfigureAwait(false)).ToList();
         var agents = (await grid.ReadAsync<DashboardAgentData>().ConfigureAwait(false)).ToList();
         var year = (await grid.ReadAsync<CustomerSalesData>().ConfigureAwait(false)).ToList();
@@ -148,8 +147,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         {
             CompanyId = companyId, Docs = JsonSerializer.Serialize(docs.Select(d => new { d.DocType, d.DocId })), Today = today,
         }, ct)).ConfigureAwait(false);
-        var nodes = (await grid.ReadAsync<NodeRow>().ConfigureAwait(false))
-            .Select(n => new SalesTraceNodeData(n.DocType, n.DocId, n.Number, n.DocDate, n.Status, n.PartnerName, n.ValueRon, n.ValidatedByName, n.Pending)).ToList();
+        var nodes = (await grid.ReadAsync<SalesTraceNodeData>().ConfigureAwait(false)).ToList();
         var attached = (await grid.ReadAsync<SalesTraceAttached>().ConfigureAwait(false)).ToList();
         return (nodes, attached);
     }
@@ -190,11 +188,6 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     }
 
     private sealed record TargetRow(int Id, byte Dimension, int DimensionId, byte Measure, decimal TargetValue, DateOnly? ReachedOn, string? Name, decimal Realized);
-
-    private sealed record MonthRow(DateOnly PeriodMonth, decimal NetAmountRon, decimal CostAmountRon);
-
-    private sealed record NodeRow(string DocType, long DocId, string? Number, DateOnly? DocDate, byte? Status, string? PartnerName, decimal? ValueRon,
-        string? ValidatedByName, string? Pending);
 
     private sealed record SummaryRow(decimal NetAmountRon, decimal QtyBase, int Invoices, DateOnly? LastInvoiceDate);
 
@@ -240,9 +233,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Commission_Source",
             new { CompanyId = companyId, Year = (short)year, Month = (byte)month, AgentId = agentId }, ct)).ConfigureAwait(false);
         var agents = (await grid.ReadAsync<CommissionAgent>().ConfigureAwait(false)).ToList();
-        var invoices = (await grid.ReadAsync<InvoiceRow>().ConfigureAwait(false))
-            .Select(i => new CommissionInvoice(i.AgentId, i.InvoiceId, i.InvoiceNumber, i.DocDate, i.PartnerName, i.NetAmountRon, i.MarginAmountRon,
-                i.CollectedRon)).ToList();
+        var invoices = (await grid.ReadAsync<CommissionInvoice>().ConfigureAwait(false)).ToList();
         var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).GroupBy(t => t.SchemeId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<CommissionTierDto>)[.. g.Select(t => new CommissionTierDto(t.FromAchievementPct, t.RatePct))]);
         return new CommissionSource(agents, invoices, tiers);
@@ -274,9 +265,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
             return null;
         }
 
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
-            .Select(l => new CommissionStatementLineDto(l.Id, l.InvoiceId, l.InvoiceNumber, l.DocDate, l.PartnerName, l.NetAmountRon, l.MarginAmountRon,
-                l.CollectedRon, l.BaseAmountRon, l.CommissionRon)).ToList();
+        var lines = (await grid.ReadAsync<CommissionStatementLineDto>().ConfigureAwait(false)).ToList();
         return new CommissionStatementDetail(Map(statement), lines);
     }
 
@@ -303,16 +292,10 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
 
     private sealed record ExcludedRow(int SchemeId, int ItemGroupId, string? ItemGroupName);
 
-    private sealed record InvoiceRow(int AgentId, long InvoiceId, string? InvoiceNumber, DateOnly DocDate, string PartnerName, decimal NetAmountRon,
-        decimal MarginAmountRon, decimal CollectedRon);
-
     private sealed record StatementRow(long Id, string Number, int AgentId, string AgentName, int? EmployeeId, int? AgentPartnerId, byte AgentKind, short Year,
         byte Month, int SchemeId, string SchemeCode, string SchemeName, byte Basis, decimal RatePct, decimal? AchievementPct, decimal BaseAmountRon,
         decimal CommissionRon, decimal BonusRon, decimal AdjustmentRon, decimal TotalRon, byte Status, DateTime CalculatedAt, DateTime? ApprovedAt,
         string? ApprovedByName, DateTime? ExportedAt, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, long InvoiceId, string? InvoiceNumber, DateOnly DocDate, string PartnerName, decimal NetAmountRon, decimal MarginAmountRon,
-        decimal CollectedRon, decimal BaseAmountRon, decimal CommissionRon);
 
     private sealed record StatementSavedRow(long Id, byte[] RowVersion);
 

@@ -33,14 +33,12 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
             return null;
         }
 
-        var targets = (await grid.ReadAsync<TargetRow>().ConfigureAwait(false)).Select(t => new DiscountTargetDto(t.TargetKind, t.TargetId, t.IsExcluded, t.TargetName))
-            .ToList();
-        var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).Select(t => new DiscountTier(t.Threshold, t.Value)).ToList();
-        var accrual = await grid.ReadSingleOrDefaultAsync<AccrualRow>().ConfigureAwait(false);
+        var targets = (await grid.ReadAsync<DiscountTargetDto>().ConfigureAwait(false)).ToList();
+        var tiers = (await grid.ReadAsync<DiscountTier>().ConfigureAwait(false)).ToList();
+        var accrual = await grid.ReadSingleOrDefaultAsync<RebateAccrualDto>().ConfigureAwait(false);
         return new RebateAgreementDto(r.Id, r.Code, r.Name, r.PartnerId, r.PartnerName, (RebatePeriodKind)r.PeriodKind, (RebateBasis)r.Basis, r.IsRetroactive,
             r.ValidFrom, r.ValidTo, (RebateAgreementStatus)r.Status, r.Notes, r.RowVersion, targets, tiers,
-            accrual is null ? null : new RebateAccrualDto(accrual.PeriodStart, accrual.PeriodEnd, accrual.AccrualDate, accrual.Turnover,
-                accrual.TierPct, accrual.RebateAmount, accrual.NextThreshold));
+            accrual);
     }
 
     public async Task<SalesSaved> SaveAsync(int companyId, SaveRebateAgreement agreement, int userId, CancellationToken ct)
@@ -165,13 +163,6 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
 
     private sealed record AgreementRow(int Id, string Code, string Name, int PartnerId, string PartnerName, byte PeriodKind, byte Basis, bool IsRetroactive,
         DateOnly ValidFrom, DateOnly ValidTo, byte Status, string? Notes, byte[] RowVersion);
-
-    private sealed record TargetRow(byte TargetKind, int TargetId, bool IsExcluded, string? TargetName);
-
-    private sealed record TierRow(decimal Threshold, decimal Value);
-
-    private sealed record AccrualRow(DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly AccrualDate, decimal Turnover, decimal TierPct, decimal RebateAmount,
-        decimal? NextThreshold);
 
     private sealed record SettingsRow(byte RebateSettlementDay, bool RebateAccrualEnabled);
 

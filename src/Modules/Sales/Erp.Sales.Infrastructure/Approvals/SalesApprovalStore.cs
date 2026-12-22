@@ -36,10 +36,8 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
     }
 
     public async Task<IReadOnlyList<ApprovalEntryDto>> HistoryAsync(int companyId, SalesDocumentType documentType, long id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<HistoryRow>(session.Proc("sales.usp_SalesApproval_History",
-            new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, ct)).ConfigureAwait(false))
-        .Select(r => new ApprovalEntryDto(r.Id, r.Revision, r.RequiredLevel, (ApprovalAction)r.Action, r.NetAmountRon, r.ExtraDays, r.Comment, r.ActorId, r.ActorName,
-            r.At)).ToList();
+        (await session.Connection.QueryAsync<ApprovalEntryDto>(session.Proc("sales.usp_SalesApproval_History",
+            new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<ApprovalAuthorLimit> AuthorLimitAsync(int companyId, int userId, SalesDocumentType documentType, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<ApprovalAuthorLimit>(session.Proc("sales.usp_SalesApproval_AuthorLimit",
@@ -64,7 +62,4 @@ public sealed class SalesApprovalStore(IDbSession session) : ISalesApprovalStore
     private sealed record StateRow(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
 
     private sealed record SavedRow(int Id, byte[] RowVersion);
-
-    private sealed record HistoryRow(long Id, short Revision, byte RequiredLevel, byte Action, decimal NetAmountRon, short ExtraDays, string? Comment, int ActorId,
-        string ActorName, DateTime At);
 }

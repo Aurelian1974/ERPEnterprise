@@ -53,9 +53,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
             return null;
         }
 
-        var history = (await grid.ReadAsync<HistoryRow>().ConfigureAwait(false))
-            .Select(h => new LotHistoryDto((LotStatus?)h.FromStatus, (LotStatus)h.ToStatus, h.Reason, h.SourceDocumentType, h.SourceDocumentId, h.ChangedAt,
-                h.ChangedByName)).ToList();
+        var history = (await grid.ReadAsync<LotHistoryDto>().ConfigureAwait(false)).ToList();
         var stock = (await grid.ReadAsync<(int WarehouseId, string WarehouseCode, decimal QtyOnHand)>().ConfigureAwait(false))
             .Select(s => new LotStockDto(s.WarehouseId, s.WarehouseCode, Quantity.Format(s.QtyOnHand))).ToList();
         return new LotDto(head.LotId, head.ItemVariantId, head.VariantCode, head.VariantName, head.LotCode, head.CkuCode, head.CkuUid, head.SupplierLotCode,
@@ -125,9 +123,6 @@ public sealed class LotStore(IDbSession session) : ILotStore
     private sealed record HeadRow(int LotId, int ItemVariantId, string VariantCode, string VariantName, string LotCode, string CkuCode, Guid CkuUid,
         string? SupplierLotCode, int? SupplierPartnerId, string? SupplierName, DateOnly? ProductionDate, DateOnly? ExpiryDate, byte? ExpiryKind,
         string? CountryOfOriginCode, byte Status, string? StatusReason, bool IsTechnical, DateOnly? FirstReceiptDate, byte[] RowVersion);
-
-    private sealed record HistoryRow(byte? FromStatus, byte ToStatus, string? Reason, string? SourceDocumentType, long? SourceDocumentId, DateTime ChangedAt,
-        string? ChangedByName);
 
     private sealed record ChangeRow(int LotId, int ItemVariantId, string LotCode, byte FromStatus, byte ToStatus, int? SupplierPartnerId, byte[] RowVersion);
 

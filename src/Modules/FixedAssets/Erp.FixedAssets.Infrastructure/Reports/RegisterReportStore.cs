@@ -16,10 +16,9 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
     public async Task<IReadOnlyList<DepreciationStatementRow>> DepreciationStatementAsync(int companyId, string bookCode, DateOnly month, int? assetGroupId,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<StatementRow>(session.Proc("fa.usp_AssetReport_DepreciationStatement",
+        var rows = await session.Connection.QueryAsync<DepreciationStatementRow>(session.Proc("fa.usp_AssetReport_DepreciationStatement",
             new { CompanyId = companyId, BookCode = bookCode, PeriodMonth = month, AssetGroupId = assetGroupId }, ct, commandTimeout: 120)).ConfigureAwait(false);
-        return [.. rows.Select(r => new DepreciationStatementRow(r.AssetId, r.InventoryNumber, r.Name, r.AssetGroupId, r.AssetGroupCode, r.AssetGroupName,
-            r.CommissioningDate, r.GrossValue, r.MonthAmount, r.YearAmount, r.Accumulated, r.NetValue))];
+        return [.. rows];
     }
 
     public async Task<(IReadOnlyList<NumberRegisterRow> Rows, NumberRegisterSummary Summary)> NumberRegisterAsync(int companyId, string? search,
@@ -54,17 +53,12 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
         }
 
         var components = (await grid.ReadAsync<AssetSheetComponent>().ConfigureAwait(false)).ToList();
-        var movements = (await grid.ReadAsync<MovementRow>().ConfigureAwait(false)).Select(m => new AssetSheetMovement(m.PeriodDate,
-            m.MovementType, m.DocumentType, m.DocumentId, m.DocumentNumber, m.DocumentDate, m.GrossDelta, m.DepreciationDelta,
-            m.ImpairmentDelta, m.FirstId)).ToList();
+        var movements = (await grid.ReadAsync<AssetSheetMovement>().ConfigureAwait(false)).ToList();
         return new AssetSheetData(new AssetSheetHeader(h.AssetId, h.InventoryNumber, h.Name, h.Status, h.AssetGroupCode, h.AssetAccountCode, h.ClassificationCode,
             h.ClassificationName, h.IntakeDate, h.CommissioningDate, h.DisposalDate, h.SerialNumber, h.ManufactureYear,
             h.IntakeNumber, h.IntakeAccountingDate, h.IntakeSourceRef, h.SupplierName, h.CommissioningNumber, h.UsefulLifeMonths, h.DepreciationProfileName,
             h.DepreciationMethod, h.IntakeValue, h.LocationName, h.ResponsibleName), components, movements);
     }
-
-    private sealed record StatementRow(long AssetId, string InventoryNumber, string Name, int AssetGroupId, string AssetGroupCode, string AssetGroupName,
-        DateOnly? CommissioningDate, decimal GrossValue, decimal MonthAmount, decimal YearAmount, decimal Accumulated, decimal NetValue);
 
     private sealed record NumberRow(long AssetId, string InventoryNumber, string Name, DateOnly IntakeDate, byte Status, DateOnly? DisposalDate,
         long? ParentAssetId, string? ParentInventoryNumber, string AssetGroupCode, long? IntakeId, string? IntakeNumber, string? IntakeTransactionCode,
@@ -76,7 +70,4 @@ public sealed class RegisterReportStore(IDbSession session) : IRegisterReportSto
         string? ClassificationCode, string? ClassificationName, DateOnly IntakeDate, DateOnly? CommissioningDate, DateOnly? DisposalDate, string? SerialNumber,
         short? ManufactureYear, string? IntakeNumber, DateOnly? IntakeAccountingDate, string? IntakeSourceRef, string? SupplierName, string? CommissioningNumber,
         short? UsefulLifeMonths, string? DepreciationProfileName, byte? DepreciationMethod, decimal IntakeValue, string? LocationName, string? ResponsibleName);
-
-    private sealed record MovementRow(DateOnly PeriodDate, string MovementType, string DocumentType, long DocumentId, string? DocumentNumber,
-        DateOnly DocumentDate, decimal GrossDelta, decimal DepreciationDelta, decimal ImpairmentDelta, long FirstId);
 }

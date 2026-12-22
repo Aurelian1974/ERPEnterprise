@@ -18,11 +18,7 @@ public sealed class DepreciationForecastStore(IDbSession session) : IDepreciatio
         var plans = (await grid.ReadAsync<PlanRow>().ConfigureAwait(false))
             .Select(p => new ForecastPlanRow(p.PeriodMonth, p.AssetGroupId, p.AssetGroupCode, p.AssetGroupName, p.CostCenterId,
                 p.CostCenterCode, p.Amount)).ToList();
-        var constructions = (await grid.ReadAsync<ConstructionRow>().ConfigureAwait(false))
-            .Select(c => new ForecastConstruction(c.ConstructionId, c.Number, c.Name,
-                c.EstimatedCommissioningDate, c.OpenAmount,
-                c.AssetGroupId, c.AssetGroupCode, c.AssetGroupName, c.DefaultLifeMonths, c.MinLifeYears, c.MaxLifeYears, c.Method, c.DegressiveCoefficients,
-                c.AcceleratedFirstYearPct, c.SwitchToLinear, c.RoundingMode, c.StartConvention)).ToList();
+        var constructions = (await grid.ReadAsync<ForecastConstruction>().ConfigureAwait(false)).ToList();
         return (plans, constructions);
     }
 
@@ -34,8 +30,4 @@ public sealed class DepreciationForecastStore(IDbSession session) : IDepreciatio
 
     private sealed record PlanRow(DateOnly PeriodMonth, int AssetGroupId, string AssetGroupCode, string AssetGroupName, int? CostCenterId, string? CostCenterCode,
         decimal Amount);
-
-    private sealed record ConstructionRow(long ConstructionId, string Number, string Name, DateOnly? EstimatedCommissioningDate, decimal OpenAmount,
-        int AssetGroupId, string AssetGroupCode, string AssetGroupName, short? DefaultLifeMonths, decimal? MinLifeYears, decimal? MaxLifeYears, byte Method,
-        string? DegressiveCoefficients, decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention);
 }

@@ -13,11 +13,8 @@ namespace Erp.Inventory.Infrastructure.Warehouses;
 public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperStore
 {
     public async Task<IReadOnlyList<LeavingKeeperDto>> ListLeavingAsync(int companyId, DateOnly today, int days, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<LeavingRow>(session.Proc("inv.usp_WarehouseKeeper_Leaving",
-            new { CompanyId = companyId, Today = today, Days = days }, ct)).ConfigureAwait(false))
-            .Select(r => new LeavingKeeperDto(r.WarehouseId, r.WarehouseCode, r.Role, r.EmployeeId, r.EmployeeName, r.LeaveDate))];
-
-    private sealed record LeavingRow(int WarehouseId, string WarehouseCode, byte Role, int EmployeeId, string EmployeeName, DateOnly LeaveDate);
+        [.. (await session.Connection.QueryAsync<LeavingKeeperDto>(session.Proc("inv.usp_WarehouseKeeper_Leaving",
+            new { CompanyId = companyId, Today = today, Days = days }, ct)).ConfigureAwait(false))];
 
     public async Task<WarehouseKeepersDto> ListAsync(int companyId, int warehouseId, CancellationToken ct)
     {
@@ -28,8 +25,7 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
         var handovers = (await grid.ReadAsync<HandoverRow>().ConfigureAwait(false)).Select(h => new WarehouseHandoverDto(h.Id,
             h.HandoverDate, h.FromEmployeeId, h.FromEmployeeId is null ? null : h.FromEmployeeName, h.ToEmployeeId, h.ToEmployeeName,
             h.RequiresCount, h.InventoryCountId, h.Status, h.Notes, h.CompletedAt, h.RowVersion)).ToList();
-        var employees = (await grid.ReadAsync<EmployeeRow>().ConfigureAwait(false)).Select(e => new KeeperEmployeeDto(e.Id, e.Name, e.LeaveDate))
-            .ToList();
+        var employees = (await grid.ReadAsync<KeeperEmployeeDto>().ConfigureAwait(false)).ToList();
         return new WarehouseKeepersDto(keepers, handovers, employees);
     }
 
@@ -65,8 +61,6 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
 
     private sealed record HandoverRow(int Id, DateOnly HandoverDate, int? FromEmployeeId, string FromEmployeeName, int ToEmployeeId, string ToEmployeeName,
         bool RequiresCount, int? InventoryCountId, byte Status, string? Notes, DateTime? CompletedAt, byte[] RowVersion);
-
-    private sealed record EmployeeRow(int Id, string Name, DateOnly? LeaveDate);
 
     private sealed record CompletedRow(int Id, byte[] RowVersion, int WarehouseId, DateOnly HandoverDate, int? FromEmployeeId, int ToEmployeeId,
         int? InventoryCountId);

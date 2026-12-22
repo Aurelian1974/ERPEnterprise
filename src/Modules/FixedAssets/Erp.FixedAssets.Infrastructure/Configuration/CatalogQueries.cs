@@ -64,13 +64,7 @@ public sealed class AssetCatalogQueries(IDbSession session) : IAssetCatalogQueri
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetCatalog_Get",
             new { ClassificationId = classificationId }, ct)).ConfigureAwait(false);
         await grid.ReadAsync<AssetGroupDto>().ConfigureAwait(false);
-        var row = await grid.ReadSingleOrDefaultAsync<ClassificationRow>().ConfigureAwait(false);
-        return row is null
-            ? null
-            : new ClassificationDto(row.Id, row.Code, row.Name, row.MinLifeYears, row.MaxLifeYears, row.FiscalCategory, row.IsSelectable,
-                row.ValidTo);
+        var row = await grid.ReadSingleOrDefaultAsync<ClassificationDto>().ConfigureAwait(false);
+        return row;
     }
-
-    private sealed record ClassificationRow(int Id, string Code, string Name, decimal? MinLifeYears, decimal? MaxLifeYears, byte FiscalCategory,
-        bool IsSelectable, DateOnly? ValidTo);
 }

@@ -24,7 +24,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         var codes = cnCodes.SelectMany(c => c.Length > 8 ? new[] { c, c[..8] } : [c]).Distinct().ToList();
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsDutyRate_ForCodes",
             new { Codes = JsonSerializer.Serialize(codes) }, ct)).ConfigureAwait(false);
-        var rates = (await grid.ReadAsync<RateRow>().ConfigureAwait(false)).ToList();
+        var rates = (await grid.ReadAsync<DutyRateDto>().ConfigureAwait(false)).ToList();
         var members = (await grid.ReadAsync<(int GroupId, string CountryCode)>().ConfigureAwait(false)).ToLookup(m => m.GroupId, m => m.CountryCode);
         return [.. rates.Select(r => new DutyRate(r.Id, r.CnCode, r.CountryCode, r.CountryGroupId, r.CountryGroupId is { } g ? [.. members[g]] : [], r.PreferenceCode,
             r.MeasureType, r.RatePct, r.ProofOfOriginType, r.ValidFrom, r.ValidTo))];
@@ -69,12 +69,10 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     }
 
     public async Task<IReadOnlyList<CustomsDeclarationRow>> ListAsync(int companyId, DateOnly? from, DateOnly? to, CustomsDeclarationStatus? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_CustomsDeclaration_List", new
+        [.. (await session.Connection.QueryAsync<CustomsDeclarationRow>(session.Proc("purch.usp_CustomsDeclaration_List", new
             {
                 CompanyId = companyId, From = from, To = to, Status = (byte?)status,
-            }, ct)).ConfigureAwait(false))
-            .Select(r => new CustomsDeclarationRow(r.Id, r.Number, r.Mrn, r.DeclarationDate, r.PartnerId, r.PartnerName,
-                (ImportVatPaymentMode)r.VatPaymentMode, r.CustomsValueRon, r.DutyRon, r.VatRon, (CustomsDeclarationStatus)r.Status))];
+            }, ct)).ConfigureAwait(false))];
 
     public Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_CustomsDeclaration_SetStatus",
@@ -93,9 +91,8 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         }, ct));
 
     public async Task<IReadOnlyList<DutyRateDto>> ListDutyRatesAsync(string? cnCode, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<RateRow>(session.Proc("purch.usp_CustomsDutyRate_List", new { CnCode = cnCode }, ct)).ConfigureAwait(false))
-            .Select(r => new DutyRateDto(r.Id, r.CnCode, r.CountryCode, r.CountryGroupId, r.PreferenceCode, r.MeasureType, r.RatePct, r.ProofOfOriginType,
-                r.ValidFrom, r.ValidTo, r.Source))];
+        (await session.Connection.QueryAsync<DutyRateDto>(session.Proc("purch.usp_CustomsDutyRate_List", new { CnCode = cnCode }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public Task<int> SaveCountryGroupAsync(int? id, string code, string name, bool isActive, IReadOnlyList<string> countries, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<int>(session.Proc("purch.usp_CustomsCountryGroup_Save",
@@ -111,16 +108,10 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
 
     private sealed record InvoiceRow(long InvoiceId, int PartnerId, string CurrencyCode, decimal ExchangeRate, byte Status, string VatOperationType, string? DispatchCountryCode);
 
-    private sealed record RateRow(int Id, string CnCode, string? CountryCode, int? CountryGroupId, string PreferenceCode, byte MeasureType, decimal RatePct,
-        string? ProofOfOriginType, DateOnly ValidFrom, DateOnly? ValidTo, byte Source);
-
     private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, int PartnerId, string PartnerName, string Mrn, DateOnly DeclarationDate,
         string? CustomsOfficeCode, int? BrokerPartnerId, string? DispatchCountryCode, string? OriginCountryCode, string PreferenceCode, string? ProofOfOriginType,
         string? ProofOfOriginNo, string CustomsCurrencyCode, decimal CustomsExchangeRate, string CustomsRegime, byte VatPaymentMode, decimal CustomsValueRon, decimal DutyRon,
         decimal ExciseRon, decimal OtherTaxesRon, decimal VatBaseRon, decimal VatRon, byte Status, long? ReversalOfId, string? Notes, byte[] RowVersion);
-
-    private sealed record ListRow(long Id, string? Number, string Mrn, DateOnly DeclarationDate, int PartnerId, string PartnerName, byte VatPaymentMode, decimal CustomsValueRon,
-        decimal DutyRon, decimal VatRon, byte Status);
 }
 
 /// <summary>Componentele costului, consumul liniilor de cost, CA-NIR si dosarele de import prin purch.usp_ImportReceipt_*, purch.usp_LandedCost_*, purch.usp_ImportShipment_*.</summary>

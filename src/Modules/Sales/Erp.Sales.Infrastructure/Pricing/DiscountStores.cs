@@ -30,7 +30,7 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
         parameters.Add("Lines", lines.AsTableValuedParameter("sales.DiscountLineList"));
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DiscountRule_Candidates", parameters, ct)).ConfigureAwait(false);
         var policy = await grid.ReadSingleOrDefaultAsync<PolicyRow>().ConfigureAwait(false);
-        var levels = (await grid.ReadAsync<LevelRow>().ConfigureAwait(false)).ToList();
+        var levels = (await grid.ReadAsync<ApprovalLevelLimit>().ConfigureAwait(false)).ToList();
         var rules = (await grid.ReadAsync<CandidateRow>().ConfigureAwait(false)).ToList();
         var tiers = (await grid.ReadAsync<RuleTierRow>().ConfigureAwait(false)).ToLookup(t => t.DiscountRuleId);
         var keys = (await grid.ReadAsync<RuleLineRow>().ConfigureAwait(false)).ToLookup(k => k.DiscountRuleId, k => k.LineKey);
@@ -47,15 +47,12 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
                 keys[r.Id].ToHashSet()))],
             new PricingPolicy(policy.LineDiscountCombination, policy.PromotionsExclusive, (DiscountPresentation)policy.DefaultDiscountPresentation,
                 policy.MaxTotalDiscountPct, policy.MinMarginPct, policy.BelowMarginAction, policy.BelowCostAction, policy.AuthorIsAdmin, policy.AuthorManualCapPct,
-                [.. levels.Select(l => new ApprovalLevelLimit(l.Level, l.MaxManualDiscountPct, l.MaxTotalDiscountPct, l.MinMarginPct, l.AllowBelowCost))]));
+                [.. levels]));
     }
 
     public async Task<IReadOnlyList<DiscountRuleListItem>> ListAsync(int companyId, string? search, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_DiscountRule_List",
-            new { CompanyId = companyId, Search = search, Today = today }, ct)).ConfigureAwait(false))
-        .Select(r => new DiscountRuleListItem(r.Id, r.Code, r.Name, (DiscountKind)r.Kind, (DiscountLevel)r.Level, (DiscountCalc)r.Calc, r.Value, r.MaxValue,
-            r.IsPromotion, r.Priority, r.ValidFrom, r.ValidTo, (DiscountRuleStatus)r.Status,
-            r.TierCount, r.TargetCount)).ToList();
+        (await session.Connection.QueryAsync<DiscountRuleListItem>(session.Proc("sales.usp_DiscountRule_List",
+            new { CompanyId = companyId, Search = search, Today = today }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<DiscountRuleDto?> GetAsync(int companyId, int id, DateOnly today, CancellationToken ct)
     {
@@ -67,8 +64,7 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
             return null;
         }
 
-        var targets = (await grid.ReadAsync<TargetRow>().ConfigureAwait(false)).Select(t => new DiscountTargetDto(t.TargetKind, t.TargetId, t.IsExcluded, t.TargetName))
-            .ToList();
+        var targets = (await grid.ReadAsync<DiscountTargetDto>().ConfigureAwait(false)).ToList();
         var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).Select(t => new DiscountTier(t.Threshold, t.Value)).ToList();
         var roles = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         return new DiscountRuleDto(r.Id, r.Code, r.Name, (DiscountKind)r.Kind, (DiscountLevel)r.Level, (DiscountCalc)r.Calc, r.Value, r.IsEditable, r.MaxValue,
@@ -139,8 +135,6 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
     private sealed record PolicyRow(byte LineDiscountCombination, bool PromotionsExclusive, byte DefaultDiscountPresentation, decimal MaxTotalDiscountPct,
         decimal MinMarginPct, byte BelowMarginAction, byte BelowCostAction, bool AuthorIsAdmin, decimal? AuthorManualCapPct);
 
-    private sealed record LevelRow(byte Level, decimal? MaxManualDiscountPct, decimal? MaxTotalDiscountPct, decimal? MinMarginPct, bool AllowBelowCost);
-
     private sealed record CandidateRow(int Id, string Code, string Name, byte Kind, byte Level, byte Calc, decimal? Value, bool IsEditable, decimal? MaxValue,
         byte? TierBasis, bool IsPromotion, string? ExclusiveGroup, short Priority, byte? Presentation, decimal? MinDocumentAmount, decimal? BuyQty,
         int? FreeItemVariantId, decimal? FreeQty, decimal? MaxFreeQty, bool UserCanAdd);
@@ -149,15 +143,10 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
 
     private sealed record RuleLineRow(int DiscountRuleId, int LineKey);
 
-    private sealed record ListRow(int Id, string Code, string Name, byte Kind, byte Level, byte Calc, decimal? Value, decimal? MaxValue, bool IsPromotion,
-        short Priority, DateOnly ValidFrom, DateOnly? ValidTo, byte Status, int TierCount, int TargetCount);
-
     private sealed record RuleRow(int Id, string Code, string Name, byte Kind, byte Level, byte Calc, decimal? Value, bool IsEditable, decimal? MaxValue,
         byte? TierBasis, string? CurrencyCode, bool IsPromotion, string? ExclusiveGroup, short Priority, byte? Presentation, byte DocumentTypes,
         int? PaymentMethodId, decimal? MinDocumentAmount, decimal? BuyQty, int? FreeItemVariantId, string? FreeItemVariantCode, decimal? FreeQty,
         decimal? MaxFreeQty, byte? FreeGoodsVatTreatment, DateOnly ValidFrom, DateOnly? ValidTo, byte Status, string? Notes, byte[] RowVersion);
-
-    private sealed record TargetRow(byte TargetKind, int TargetId, bool IsExcluded, string? TargetName);
 
     private sealed record TierRow(decimal Threshold, decimal Value);
 
@@ -220,11 +209,8 @@ public sealed class DocumentPricingStore(IDbSession session) : IDocumentPricingS
         }
 
         var lines = (await grid.ReadAsync<DocumentPricedLineDto>().ConfigureAwait(false)).ToList();
-        var discounts = (await grid.ReadAsync<DiscountRow>().ConfigureAwait(false)).Select(d => new DocumentDiscountDto(d.LineNo, d.DiscountRuleId, d.Code, d.RuleName,
-            d.IsManual, (DiscountLevel)d.Level, (DiscountCalc)d.Calc, d.Sequence, d.Pct, d.AmountPerUnit, d.Amount, d.IsPromotion, d.BonusQtyBase, d.BonusVariantId,
-            d.BonusVariantCode)).ToList();
-        var exceptions = (await grid.ReadAsync<ExceptionRow>().ConfigureAwait(false))
-            .Select(e => new DocumentPriceExceptionDto(e.LineNo, (PriceExceptionKind)e.Kind, e.Value, e.Limit, e.RequiredLevel)).ToList();
+        var discounts = (await grid.ReadAsync<DocumentDiscountDto>().ConfigureAwait(false)).ToList();
+        var exceptions = (await grid.ReadAsync<DocumentPriceExceptionDto>().ConfigureAwait(false)).ToList();
         return new OrderPricingDto(state, lines, discounts, exceptions, false);
     }
 
@@ -249,11 +235,6 @@ public sealed class DocumentPricingStore(IDbSession session) : IDocumentPricingS
         }, ct)).ConfigureAwait(false);
         return new SalesDocumentSaved(r.Id, r.RowVersion, []);
     }
-
-    private sealed record DiscountRow(short? LineNo, int? DiscountRuleId, string Code, string? RuleName, bool IsManual, byte Level, byte Calc, short Sequence,
-        decimal Pct, decimal AmountPerUnit, decimal Amount, bool IsPromotion, decimal? BonusQtyBase, int? BonusVariantId, string? BonusVariantCode);
-
-    private sealed record ExceptionRow(short? LineNo, byte Kind, decimal Value, decimal Limit, byte RequiredLevel);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 }

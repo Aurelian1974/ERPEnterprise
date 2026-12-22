@@ -14,13 +14,8 @@ public sealed class DepreciationReportStore(IDbSession session) : IDepreciationR
 
     public async Task<IReadOnlyList<FullyDepreciatedRow>> FullyDepreciatedAsync(int companyId, string bookCode, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(session.Proc("fa.usp_AssetReport_FullyDepreciated", new { CompanyId = companyId, BookCode = bookCode }, ct))
+        var rows = await session.Connection.QueryAsync<FullyDepreciatedRow>(session.Proc("fa.usp_AssetReport_FullyDepreciated", new { CompanyId = companyId, BookCode = bookCode }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new FullyDepreciatedRow(r.Id, r.InventoryNumber, r.Name, r.AssetGroupCode,
-            r.CommissioningDate, r.LastDepreciatedMonth, r.Gross,
-            r.Depreciation, r.LocationName, r.ResponsibleName))];
+        return [.. rows];
     }
-
-    private sealed record Row(long Id, string InventoryNumber, string Name, string AssetGroupCode, DateOnly? CommissioningDate, DateOnly? LastDepreciatedMonth,
-        decimal Gross, decimal Depreciation, string? LocationName, string? ResponsibleName);
 }

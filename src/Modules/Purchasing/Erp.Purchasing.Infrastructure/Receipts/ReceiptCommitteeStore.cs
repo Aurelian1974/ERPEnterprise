@@ -11,8 +11,8 @@ namespace Erp.Purchasing.Infrastructure.Receipts;
 public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitteeStore
 {
     public async Task<IReadOnlyList<ReceiptCommitteeMemberDto>> GetCommitteeAsync(int companyId, int warehouseId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<CommitteeRow>(session.Proc("purch.usp_ReceiptCommittee_Get", new { CompanyId = companyId, WarehouseId = warehouseId }, ct)).ConfigureAwait(false))
-            .Select(r => new ReceiptCommitteeMemberDto(r.UserId, (CommitteeRole)r.Role))];
+        (await session.Connection.QueryAsync<ReceiptCommitteeMemberDto>(session.Proc("purch.usp_ReceiptCommittee_Get", new { CompanyId = companyId, WarehouseId = warehouseId }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public Task SaveCommitteeAsync(int companyId, int warehouseId, IReadOnlyList<ReceiptCommitteeMemberDto> members, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_ReceiptCommittee_Save", new
@@ -24,11 +24,11 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_ReceiptReport_Get", new { CompanyId = companyId, ReceiptId = receiptId }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<ReportRow>().ConfigureAwait(false);
-        var members = (await sets.ReadAsync<MemberRow>().ConfigureAwait(false)).ToList();
+        var members = (await sets.ReadAsync<ReceiptReportMemberDto>().ConfigureAwait(false)).ToList();
         return h is null
             ? null
             : new ReceiptReportDto(h.Id, h.ReceiptId, h.Number, h.ReportDate, h.Conclusion, h.SentToSupplierAt,
-                [.. members.Select(m => new ReceiptReportMemberDto(m.UserId, m.ExternalName, m.ExternalDocument, m.ExternalCapacity, (CommitteeRole)m.Role, m.Signed))], h.RowVersion);
+                [.. members], h.RowVersion);
     }
 
     public Task<byte[]> SaveReportAsync(int companyId, long receiptId, DateOnly reportDate, string? conclusion, IReadOnlyList<ReceiptReportMemberDto> members, int userId, CancellationToken ct) =>
@@ -56,11 +56,7 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
             CompanyId = companyId, s.BlindReceipt, s.BlindRecountAllowed, s.ReceiptCommitteeMode, s.ReceiptCommitteeAboveRon, s.ReceiptMinShelfLifePct, s.RowVersion, UserId = userId,
         }, ct));
 
-    private sealed record CommitteeRow(int UserId, byte Role);
-
     private sealed record ReportRow(long Id, long ReceiptId, string? Number, DateOnly ReportDate, string? Conclusion, DateTime? SentToSupplierAt, byte[] RowVersion);
-
-    private sealed record MemberRow(int? UserId, string? ExternalName, string? ExternalDocument, string? ExternalCapacity, byte Role, bool Signed);
 
     private sealed record SettingsRow(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct,
         byte[] RowVersion);

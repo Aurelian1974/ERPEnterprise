@@ -83,12 +83,11 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
             return [];
         }
 
-        var rows = await session.Connection.QueryAsync<DemandRow>(session.Proc("sales.usp_SalesOrder_Demand", new
+        var rows = await session.Connection.QueryAsync<SalesDemandRow>(session.Proc("sales.usp_SalesOrder_Demand", new
         {
             CompanyId = companyId, Mode = (byte)1, ItemVariantIds = JsonSerializer.Serialize(itemVariantIds), WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new SalesDemandRow(r.SalesOrderId, r.Number, r.ScheduleId, r.PartnerId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase,
-            r.RequiredDate, r.IsReserved, r.IsOnCreditHold))];
+        return [.. rows];
     }
 
     public async Task<IReadOnlyList<OpenOrderLineDto>> GetOpenLinesAsync(int companyId, int warehouseId, DateOnly promisedUpTo, int? partnerId, bool includeOnHold,
@@ -125,9 +124,6 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new ProjectedFlow(r.Date, r.Incoming, r.Outgoing, ProjectedFlowKind.SalesOrder, r.Reference, r.IsFlagged))];
     }
-
-    private sealed record DemandRow(long SalesOrderId, string Number, long ScheduleId, int PartnerId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase,
-        DateOnly RequiredDate, bool IsReserved, bool IsOnCreditHold);
 
     private sealed record OpenLineRow(long SalesOrderId, string Number, long LineId, long ScheduleId, int PartnerId, int? DeliveryPointId, int ItemVariantId,
         int UomId, decimal OpenQty, decimal OpenQtyBase, DateOnly RequestedDate, DateOnly? PromisedDate, short? MinShelfLifeDays, bool CreditHold, bool AdvanceHold,

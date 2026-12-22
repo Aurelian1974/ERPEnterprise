@@ -38,8 +38,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
             return null;
         }
 
-        var lines = (await grid.ReadAsync<RfqLineRow>().ConfigureAwait(false)).Select(l => new RfqLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode, l.VariantName,
-            l.Description, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.NeededBy, l.Specification, l.NeedLineId, l.NeedId, l.NeedWarehouseId, l.EstimatedUnitPriceRon)).ToList();
+        var lines = (await grid.ReadAsync<RfqLineDto>().ConfigureAwait(false)).ToList();
         var suppliers = (await grid.ReadAsync<RfqSupplierRow>().ConfigureAwait(false)).Select(s => new RfqSupplierDto(s.Id, s.PartnerId, s.PartnerName, s.FiscalCode,
             s.ContactEmail, s.Language.Trim(), s.Status, s.SentAt, s.RespondedAt, s.DeclineReason, s.QuotationId, s.IsBlocked)).ToList();
         return new RfqDetail(new RfqHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.TransactionCode, h.BuyerUserId, h.BuyerName,
@@ -48,9 +47,8 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
     }
 
     public async Task<IReadOnlyList<RfqRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<RfqListRow>(session.Proc("purch.usp_Rfq_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
-            .Select(r => new RfqRow(r.Id, r.Number, r.DocDate, r.BuyerName, r.ResponseDueAt, r.Status, r.LineCount,
-                r.SupplierCount, r.QuotationCount, r.EstimatedValueRon))];
+        (await session.Connection.QueryAsync<RfqRow>(session.Proc("purch.usp_Rfq_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public async Task<IReadOnlyList<RfqNeedLine>> GetNeedLinesAsync(int companyId, long needId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<NeedLineRow>(session.Proc("purch.usp_Rfq_NeedLines", new { CompanyId = companyId, NeedId = needId }, ct)).ConfigureAwait(false))
@@ -80,22 +78,21 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
         [.. await session.Connection.QueryAsync<ExpiredRfq>(session.Proc("purch.usp_Rfq_ExpireResponses", new { CompanyId = companyId, Today = today }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<RfqResponseLine>> GetResponseLinesAsync(int companyId, long id, int partnerId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ResponseRow>(session.Proc("purch.usp_Rfq_ResponseLines", new { CompanyId = companyId, Id = id, PartnerId = partnerId }, ct))
-                .ConfigureAwait(false))
-            .Select(r => new RfqResponseLine(r.RfqLineId, r.LineNumber, r.VariantCode, r.SupplierCode, r.Name, r.UomCode, r.Qty, r.NeededBy, r.Specification))];
+        [.. (await session.Connection.QueryAsync<RfqResponseLine>(session.Proc("purch.usp_Rfq_ResponseLines", new { CompanyId = companyId, Id = id, PartnerId = partnerId }, ct))
+                .ConfigureAwait(false))];
 
     // ---------- Oferte ----------
 
     public async Task<QuotationSaved> SaveAsync(int companyId, QuotationSave quotation, int userId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("purch.usp_SupplierQuotation_Save", new
+        var r = await session.Connection.QuerySingleAsync<QuotationSaved>(session.Proc("purch.usp_SupplierQuotation_Save", new
         {
             quotation.Id, CompanyId = companyId, quotation.TransactionTypeId, quotation.PartnerId, quotation.RfqId, quotation.Number, quotation.SupplierReference,
             QuoteDate = quotation.QuoteDate, ValidUntil = quotation.ValidUntil, quotation.CurrencyCode,
             quotation.PaymentTermDays, quotation.LeadTimeDays, quotation.Incoterm, quotation.IncotermPlace, quotation.FreightAmount, quotation.MinOrderAmount, quotation.Notes,
             quotation.Source, quotation.Register, quotation.ReplaceActive, Lines = JsonSerializer.Serialize(quotation.Lines), quotation.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
-        return new QuotationSaved(r.Id, r.Number, r.Version, r.ReplacedId);
+        return r;
     }
 
     async Task<QuotationDetail?> IQuotationStore.GetAsync(int companyId, long id, CancellationToken ct)
@@ -107,9 +104,7 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
             return null;
         }
 
-        var lines = (await grid.ReadAsync<QuoteLineRow>().ConfigureAwait(false)).Select(l => new QuotationLineDto(l.Id, l.LineNumber, l.RfqLineId, l.ItemVariantId, l.VariantCode,
-            l.VariantName, l.Description, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.MinQty, l.UnitPrice, l.DiscountPct, l.LeadTimeDays, l.IsAlternative, l.Notes, l.Decision))
-            .ToList();
+        var lines = (await grid.ReadAsync<QuotationLineDto>().ConfigureAwait(false)).ToList();
         return new QuotationDetail(new QuotationHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.SupplierReference, h.PartnerId, h.PartnerName, h.RfqId, h.RfqNumber, h.Version,
             h.QuoteDate, h.ValidUntil, h.CurrencyCode.Trim(), h.PaymentTermDays, h.LeadTimeDays, h.Incoterm?.Trim(),
             h.IncotermPlace, h.FreightAmount, h.MinOrderAmount, h.Notes, h.Source, h.ReplacedById, h.Status, h.RowVersion), lines);
@@ -166,32 +161,17 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
         DateOnly ResponseDueAt, int? DeliveryWarehouseId, DateOnly? DeliveryDate, string? CurrencyCode, string? Incoterm, string? MessageToSuppliers, string Language,
         decimal EstimatedValueRon, byte Status, DateTime? SentAt, DateTime? AwardedAt, string? CancelReason, byte[] RowVersion);
 
-    private sealed record RfqLineRow(long Id, short LineNumber, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, int UomId, string UomCode,
-        decimal UomFactor, decimal Qty, DateOnly? NeededBy, string? Specification, long? NeedLineId, long? NeedId, int? NeedWarehouseId, decimal? EstimatedUnitPriceRon);
-
     private sealed record RfqSupplierRow(long Id, int PartnerId, string PartnerName, string? FiscalCode, string? ContactEmail, string Language, byte Status, DateTime? SentAt,
         DateTime? RespondedAt, string? DeclineReason, long? QuotationId, bool IsBlocked);
-
-    private sealed record RfqListRow(long Id, string? Number, DateOnly DocDate, string? BuyerName, DateOnly ResponseDueAt, byte Status, int LineCount, int SupplierCount,
-        int QuotationCount, decimal EstimatedValueRon);
 
     private sealed record NeedLineRow(long NeedLineId, int? ItemVariantId, string? Description, int? WarehouseId, int UomId, decimal UomFactor, decimal QtyBase, DateOnly NeededBy,
         int? BuyerUserId, decimal? UnitPrice, string? CurrencyCode, decimal DiscountPct);
 
     private sealed record SentRow(long RfqSupplierId, int PartnerId, string PartnerName, string? ContactEmail, string Language);
 
-    private sealed record ResponseRow(long RfqLineId, short LineNumber, string? VariantCode, string? SupplierCode, string Name, string UomCode, decimal Qty, DateOnly? NeededBy,
-        string? Specification);
-
-    private sealed record SavedRow(long Id, string? Number, short Version, long? ReplacedId);
-
     private sealed record QuoteHeaderRow(long Id, string? Number, int TransactionTypeId, string? SupplierReference, int PartnerId, string PartnerName, long? RfqId,
         string? RfqNumber, short Version, DateOnly QuoteDate, DateOnly ValidUntil, string CurrencyCode, short? PaymentTermDays, short? LeadTimeDays, string? Incoterm,
         string? IncotermPlace, decimal FreightAmount, decimal? MinOrderAmount, string? Notes, byte Source, long? ReplacedById, byte Status, byte[] RowVersion);
-
-    private sealed record QuoteLineRow(long Id, short LineNumber, long? RfqLineId, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, int UomId,
-        string UomCode, decimal UomFactor, decimal Qty, decimal MinQty, decimal UnitPrice, decimal DiscountPct, short? LeadTimeDays, bool IsAlternative, string? Notes,
-        byte Decision);
 
     private sealed record QuoteListRow(long Id, string? Number, string? SupplierReference, int PartnerId, string PartnerName, long? RfqId, string? RfqNumber, short Version,
         DateOnly QuoteDate, DateOnly ValidUntil, string CurrencyCode, byte Status, decimal NetAmount);

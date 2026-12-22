@@ -11,13 +11,10 @@ public sealed class StockReportStore(IDbSession session) : IStockReportStore
 {
     public async Task<IReadOnlyList<StockAtDateRow>> AtDateAsync(int companyId, DateOnly atDate, int? warehouseId, int? itemVariantId, bool byLot,
         bool includeCustody, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AtDateRow>(session.Proc("inv.usp_StockAtDate_Get", new
+        (await session.Connection.QueryAsync<StockAtDateRow>(session.Proc("inv.usp_StockAtDate_Get", new
         {
             CompanyId = companyId, AtDate = atDate, WarehouseId = warehouseId, ItemVariantId = itemVariantId, ByLot = byLot, IncludeCustody = includeCustody,
-        }, ct, commandTimeout: 300)).ConfigureAwait(false))
-        .Select(r => new StockAtDateRow(r.WarehouseId, r.WarehouseCode, r.WarehouseName, r.WarehouseDimensionId, r.ItemVariantId, r.VariantCode, r.VariantName,
-            r.BaseUomCode, r.LotId, r.LotCode, r.ExpiryDate, (ValuationMethod?)r.ValuationMethod, r.Qty, r.Value))
-        .ToList();
+        }, ct, commandTimeout: 300)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<StockIntervalRow>> IntervalAsync(int companyId, DateOnly from, DateOnly to, int? warehouseId, int? itemVariantId, byte level,
         bool includeCustody, CancellationToken ct) =>
@@ -52,9 +49,6 @@ public sealed class StockReportStore(IDbSession session) : IStockReportStore
 
     public Task<int> InvalidateAsync(int companyId, DateOnly fromDate, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_StockMonthlyBalance_Invalidate", new { CompanyId = companyId, FromDate = fromDate }, ct, commandTimeout: 300));
-
-    private sealed record AtDateRow(int WarehouseId, string WarehouseCode, string WarehouseName, int WarehouseDimensionId, int ItemVariantId, string VariantCode,
-        string VariantName, string? BaseUomCode, int? LotId, string? LotCode, DateOnly? ExpiryDate, byte? ValuationMethod, decimal Qty, decimal Value);
 
     private sealed record CardRow(long? MovementId, long? AdjustmentId, DateOnly RowDate, string MovementTypeCode, string? SourceModule, string? SourceDocumentType,
         long? SourceDocumentId, string? SourceDocumentNumber, string? PartnerName, string? CounterWarehouseCode, string? LotCode, string? SerialNo, decimal QtyIn,

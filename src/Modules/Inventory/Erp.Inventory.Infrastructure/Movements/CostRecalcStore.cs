@@ -36,9 +36,7 @@ public sealed class CostRecalcStore(IDbSession session) : ICostRecalcStore
             CompanyId = companyId, key.WarehouseId, key.DepotId, key.ItemVariantId, key.LotId,
         }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleAsync<(byte Method, decimal? FallbackUnitCost, bool IsForced)>().ConfigureAwait(false);
-        var movements = (await grid.ReadAsync<MovementRow>().ConfigureAwait(false)).Select(m => new CostHistoryMovement(m.Id, m.MovementDate,
-            m.AccountingDate, m.PostingSeq, m.QtyBase, m.UnitCost, m.CostAmount, m.CounterMovementId, m.ReversalOfId, m.SourceModule,
-            m.SourceDocumentType, m.SourceDocumentId)).ToList();
+        var movements = (await grid.ReadAsync<CostHistoryMovement>().ConfigureAwait(false)).ToList();
         var amounts = (await grid.ReadAsync<(long MovementId, decimal CostAmount)>().ConfigureAwait(false)).ToDictionary(a => a.MovementId, a => a.CostAmount);
         var parts = (await grid.ReadAsync<PartRow>().ConfigureAwait(false))
             .ToLookup(p => p.OutboundMovementId, p => new CostCounterPart(p.Qty, p.CostAmount, p.LayerDate, p.PostingSeq, p.LayerId));
@@ -80,22 +78,14 @@ public sealed class CostRecalcStore(IDbSession session) : ICostRecalcStore
     }
 
     public async Task<IReadOnlyList<CostRecalcQueueItemDto>> QueueAsync(int? companyId, int top, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_CostRecalcQueue_List", new { CompanyId = companyId, Top = top }, ct)).ConfigureAwait(false))
-        .Select(r => new CostRecalcQueueItemDto(r.CompanyId, r.WarehouseId, r.WarehouseCode, r.DepotId, r.ItemVariantId, r.VariantCode, r.LotId,
-            r.FromDate, r.EnqueuedAt))
+        (await session.Connection.QueryAsync<CostRecalcQueueItemDto>(session.Proc("inv.usp_CostRecalcQueue_List", new { CompanyId = companyId, Top = top }, ct)).ConfigureAwait(false))
         .ToList();
 
     private sealed record QueueRow(int WarehouseId, int? DepotId, int ItemVariantId, int? LotId, DateOnly FromDate, int MovementCount, byte CostRecalcScope);
 
-    private sealed record MovementRow(long Id, DateOnly MovementDate, DateOnly AccountingDate, long PostingSeq, decimal QtyBase, decimal UnitCost, decimal CostAmount,
-        long? CounterMovementId, long? ReversalOfId, string SourceModule, string SourceDocumentType, long SourceDocumentId);
-
     private sealed record PartRow(long OutboundMovementId, decimal Qty, decimal CostAmount, DateOnly LayerDate, long PostingSeq, long LayerId);
 
     private sealed record FollowerRow(int WarehouseId, int? DepotId, int ItemVariantId, int? LotId, DateOnly FromDate);
-
-    private sealed record ItemRow(int CompanyId, int WarehouseId, string WarehouseCode, int? DepotId, int ItemVariantId, string VariantCode, int? LotId,
-        DateOnly FromDate, DateTime EnqueuedAt);
 }
 
 /// <summary>

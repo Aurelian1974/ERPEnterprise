@@ -41,13 +41,8 @@ public sealed class ConstructionStockIssueReader(IDbSession session) : IConstruc
 {
     public async Task<IReadOnlyList<ConstructionStockIssueLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, int? projectId, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_Consumption_ConstructionLines",
+        var rows = await session.Connection.QueryAsync<ConstructionStockIssueLineDto>(session.Proc("inv.usp_Consumption_ConstructionLines",
             new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds), ProjectId = projectId }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new ConstructionStockIssueLineDto(r.DocumentId, r.Number, r.DocumentDate,
-            r.AccountingDate, r.LineId, r.LineNumber, r.ItemVariantId, r.VariantCode, r.ItemName, r.QtyBase, r.CostAmount, r.ProjectId,
-            r.CostCenterId, r.WarehouseId, r.WarehouseCode))];
+        return [.. rows];
     }
-
-    private sealed record Row(int DocumentId, string Number, DateOnly DocumentDate, DateOnly AccountingDate, long LineId, int LineNumber, int ItemVariantId,
-        string VariantCode, string ItemName, decimal QtyBase, decimal CostAmount, int? ProjectId, int? CostCenterId, int? WarehouseId, string? WarehouseCode);
 }

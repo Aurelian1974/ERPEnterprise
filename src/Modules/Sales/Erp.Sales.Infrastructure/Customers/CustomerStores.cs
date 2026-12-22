@@ -64,11 +64,11 @@ public sealed class SalesAgentStore(IDbSession session) : ISalesAgentStore
 
     public async Task<AgentProposal> ProposeAsync(int companyId, int partnerId, int? deliveryPointId, int? userId, DateOnly onDate, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<ProposalRow>(session.Proc("sales.usp_Agent_Propose", new
+        var r = await session.Connection.QuerySingleAsync<AgentProposal>(session.Proc("sales.usp_Agent_Propose", new
         {
             CompanyId = companyId, PartnerId = partnerId, DeliveryPointId = deliveryPointId, UserId = userId, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
-        return new AgentProposal(r.AgentId, r.HandledByAgentId, (AgentProposalSource)r.Source);
+        return r;
     }
 
     private sealed record AgentRow(int Id, string Code, string Name, int? UserId, string? UserName, int? EmployeeId, int? PartnerId, string? PartnerName,
@@ -78,8 +78,6 @@ public sealed class SalesAgentStore(IDbSession session) : ISalesAgentStore
     private sealed record PortfolioRow(int Id, int AgentId, string AgentCode, string AgentName, int? PartnerId, string? PartnerName, int? SalesZoneId,
         string? SalesZoneName, int? CustomerGroupId, string? CustomerGroupName, bool IsPrimary, int? SubstituteAgentId, string? SubstituteAgentName,
         DateOnly? SubstituteFrom, DateOnly? SubstituteTo, DateOnly ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
-
-    private sealed record ProposalRow(int? AgentId, int? HandledByAgentId, byte Source);
 }
 
 /// <summary>Conditiile clientului prin sales.usp_CustomerTerms_* (V1 3.4).</summary>
@@ -87,17 +85,9 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
 {
     public async Task<CustomerTermsDetail> GetAsync(int companyId, int partnerId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<TermsRow>(session.Proc("sales.usp_CustomerTerms_Get",
+        var r = await session.Connection.QuerySingleAsync<CustomerTermsDetail>(session.Proc("sales.usp_CustomerTerms_Get",
             new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
-        return new CustomerTermsDetail(r.PartnerId, r.PartnerName, r.FiscalCode, r.IsCustomer, r.PartnerType, r.CustomerGroupId, r.SalesChannelId, r.PriceListId,
-            r.CurrencyCode, r.PaymentTermDays, r.PaymentMethodId, r.CreditLimitAmount, (CreditCheckMode?)r.CreditCheckMode, r.OverdueBlockDays, r.CashOnly,
-            r.PayerPartnerId, r.SalesAgentId, r.SalesZoneId, r.ShippingMethodId, r.DefaultWarehouseId, (InvoiceGrouping)r.InvoiceGrouping,
-            r.RequiresCustomerOrderRef, r.RequiresCustomerItemCodes, r.PrintCustomerNames, r.PrintValuesOnDeliveryNote, r.AllowPartialDelivery,
-            r.ReservationPriority, r.RequiredAdvancePct, r.ConsignmentReportFrequency, r.Incoterm, r.IncotermPlace, r.TransportModeCode, r.TransactionNatureCode,
-            r.DefaultQuoteTransactionTypeId, r.DefaultOrderTransactionTypeId, r.DefaultDeliveryTransactionTypeId, r.DefaultInvoiceTransactionTypeId,
-            r.ReturnPolicyId, r.EmailOnValidation, r.InvoiceEmail, r.IsBlocked, r.BlockReason, r.Notes, r.RowVersion, r.GroupPriceListId,
-            r.EffectivePaymentTermDays, r.EffectivePaymentMethodId, (CreditCheckMode)r.EffectiveCreditCheckMode, r.EffectiveOverdueBlockDays, r.MaxPaymentTermDays, r.InvoiceSplitDays,
-            r.PaymentScheduleTemplateId);
+        return r;
     }
 
     public async Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, int userId, DateOnly onDate, CancellationToken ct)
@@ -126,17 +116,6 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
             t.DefaultDeliveryTransactionTypeId, t.DefaultInvoiceTransactionTypeId, t.EmailOnValidation, t.InvoiceEmail, t.IsBlocked, t.BlockReason, t.Notes,
             t.RowVersion, t.InvoiceSplitDays, t.PaymentScheduleTemplateId, Today = today, ActorId = userId,
         }, ct));
-
-    private sealed record TermsRow(int PartnerId, string PartnerName, string? FiscalCode, bool IsCustomer, byte PartnerType, int? CustomerGroupId,
-        int? SalesChannelId, int? PriceListId, string CurrencyCode, short? PaymentTermDays, int? PaymentMethodId, decimal? CreditLimitAmount, byte? CreditCheckMode,
-        short? OverdueBlockDays, bool CashOnly, int? PayerPartnerId, int? SalesAgentId, int? SalesZoneId, int? ShippingMethodId, int? DefaultWarehouseId,
-        byte InvoiceGrouping, bool RequiresCustomerOrderRef, bool RequiresCustomerItemCodes, bool PrintCustomerNames, bool PrintValuesOnDeliveryNote,
-        bool AllowPartialDelivery, byte ReservationPriority, decimal? RequiredAdvancePct, byte? ConsignmentReportFrequency, string? Incoterm, string? IncotermPlace,
-        string? TransportModeCode, string? TransactionNatureCode, int? DefaultQuoteTransactionTypeId, int? DefaultOrderTransactionTypeId,
-        int? DefaultDeliveryTransactionTypeId, int? DefaultInvoiceTransactionTypeId, int? ReturnPolicyId, bool? EmailOnValidation, string? InvoiceEmail,
-        bool IsBlocked, string? BlockReason, string? Notes, byte[]? RowVersion, int? GroupPriceListId, short EffectivePaymentTermDays,
-        int? EffectivePaymentMethodId, byte EffectiveCreditCheckMode, short EffectiveOverdueBlockDays, short MaxPaymentTermDays, string? InvoiceSplitDays,
-        int? PaymentScheduleTemplateId);
 
     private sealed record ListRow(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, int CustomerGroupId, string CustomerGroupName,
         int? SalesChannelId, int? SalesAgentId, string? SalesAgentName, int? SalesZoneId, string CurrencyCode, short? PaymentTermDays, decimal? CreditLimitAmount,

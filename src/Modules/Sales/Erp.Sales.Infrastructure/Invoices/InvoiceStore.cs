@@ -50,8 +50,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         var schedule = (await grid.ReadAsync<ScheduleRow>().ConfigureAwait(false)).Select(s => (s.Pct, s.DaysAfter)).ToList();
         var cash = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         var unit = (await grid.ReadAsync<int>().ConfigureAwait(false)).Select(u => (int?)u).FirstOrDefault();
-        var rules = (await grid.ReadAsync<ScopeRuleRow>().ConfigureAwait(false))
-            .Select(r => new EInvoiceScopeRuleInfo(r.PartnerScope, r.Mode, r.ValidFrom, r.ValidTo, r.IsCompanyRule)).ToList();
+        var rules = (await grid.ReadAsync<EInvoiceScopeRuleInfo>().ConfigureAwait(false)).ToList();
         return new InvoiceContext(p.PartnerId, p.PartnerName, p.PartnerType, p.FiscalCode, p.CountryCode.Trim(), p.PartnerIsEu, p.PartnerVatPayer,
             p.HasPersonalId, p.IsPublicAuthority, p.AuthorityLongerTermAllowed, p.PaymentScheduleTemplateId, p.MaxPaymentTermDays, p.PublicAuthorityMaxTermDays,
             p.CashPaymentLimitCheck, p.CashPaymentLimitAmount, p.EInvoiceSendDeadlineDays, p.EInvoiceForeignPartners, p.PodRequiredForInvoice,
@@ -66,9 +65,8 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         session.Connection.QuerySingleOrDefaultAsync<AssetSaleItem?>(session.Proc("sales.usp_Invoice_AssetSaleItem", new { }, ct));
 
     public async Task<IReadOnlyList<AssetSaleLineRow>> GetAssetSaleLinesAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<AssetSaleLineDbRow>(session.Proc("sales.usp_Invoice_AssetSaleLines",
-            new { CompanyId = companyId, From = from, To = to }, ct)).ConfigureAwait(false))
-            .Select(r => new AssetSaleLineRow(r.InvoiceId, r.Number, r.DocDate, r.LineId, r.AssetId, r.InventoryNumber, r.NetAmountRon))];
+        [.. (await session.Connection.QueryAsync<AssetSaleLineRow>(session.Proc("sales.usp_Invoice_AssetSaleLines",
+            new { CompanyId = companyId, From = from, To = to }, ct)).ConfigureAwait(false))];
 
     public async Task<InvoiceWritten> SaveAsync(int companyId, InvoiceSave save, int userId, CancellationToken ct)
     {
@@ -114,7 +112,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
             l.OriginalInvoiceLineId, l.OriginalInvoiceId, l.OriginalInvoiceNumber, l.ReturnLineId, l.AssetId, l.AssetInventoryNumber)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new SalesInvoiceVatDto(v.VatCategoryCode.Trim(), v.VatRate,
             v.TaxableAmount, v.VatAmount, v.TaxableAmountRon, v.VatAmountRon, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
-        var dues = (await grid.ReadAsync<DueRow>().ConfigureAwait(false)).Select(d => new SalesInvoiceDueDto(d.Seq, d.DueDate, d.Amount)).ToList();
+        var dues = (await grid.ReadAsync<SalesInvoiceDueDto>().ConfigureAwait(false)).ToList();
         return new SalesInvoiceDetail(header, lines, vat, dues);
     }
 
@@ -182,8 +180,6 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
                 r.Deadline, Application.EInvoices.EInvoiceMessages.FromJson(r.LastMessage).LastOrDefault()))];
     }
 
-    private sealed record ScopeRuleRow(byte PartnerScope, byte Mode, DateOnly ValidFrom, DateOnly? ValidTo, bool IsCompanyRule);
-
     private sealed record IssueRow(long InvoiceId, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, byte Status, DateOnly? Deadline,
         string? LastMessage);
 
@@ -192,10 +188,8 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
             new { CompanyId = companyId, SalesOrderId = salesOrderId, ExcludeInvoiceId = excludeInvoiceId }, ct));
 
     public async Task<IReadOnlyList<InvoiceConsignmentSource>> GetConsignmentSourceAsync(int companyId, long reportId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ConsignmentRow>(session.Proc("sales.usp_Invoice_ConsignmentSource",
-            new { CompanyId = companyId, ReportId = reportId }, ct)).ConfigureAwait(false))
-            .Select(r => new InvoiceConsignmentSource(r.ReportId, r.Number, (ConsignmentReportStatusCode)r.Status, r.PartnerId, r.WarehouseId, r.PeriodTo,
-                r.InvoiceId, r.LineId, r.LineNo, r.ItemVariantId, r.UomId, r.QtyBase))];
+        [.. (await session.Connection.QueryAsync<InvoiceConsignmentSource>(session.Proc("sales.usp_Invoice_ConsignmentSource",
+            new { CompanyId = companyId, ReportId = reportId }, ct)).ConfigureAwait(false))];
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -220,9 +214,6 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
     private sealed record AdvanceRow(long AdvanceInvoiceId, string Number, DateOnly DocDate, int PartnerId, long? SalesOrderId, string? SalesOrderNumber,
         string CurrencyCode, int VatRateId, string VatCategoryCode, decimal VatPercent, int UomId, decimal Base, decimal Vat, decimal SettledBase, decimal OpenBase);
 
-    private sealed record ConsignmentRow(long ReportId, string? Number, byte Status, int PartnerId, int WarehouseId, DateOnly PeriodTo, long? InvoiceId,
-        long LineId, short LineNo, int ItemVariantId, int UomId, decimal QtyBase);
-
     private sealed record RateRow(int Id, string Code, string Category, decimal Percent, DateOnly ValidFrom, DateOnly? ValidTo);
 
     private sealed record ExemptionRow(int Id, string Code, string Category, string MentionText, bool IsDefault);
@@ -242,9 +233,6 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         DateOnly? CreditPeriodFrom, DateOnly? CreditPeriodTo, long? ReplacesInvoiceId, string? ReplacesInvoiceNumber, byte? ApprovalStatus,
         byte? RequiredApprovalLevel, decimal CreditedAmount);
 
-    private sealed record AssetSaleLineDbRow(long InvoiceId, string Number, DateOnly DocDate, long LineId, long AssetId, string InventoryNumber,
-        decimal NetAmountRon);
-
     private sealed record LineRow(long Id, short LineNo, byte SourceKind, long? DeliveryNoteLineId, long? DeliveryNoteId, string? DeliveryNoteNumber,
         long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, int? ItemVariantId, string? VariantCode, string? Description, bool IsStockable,
         int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
@@ -255,8 +243,6 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
 
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, decimal TaxableAmountRon,
         decimal VatAmountRon, string? ExemptionReasonCode, string? ExemptionReasonText);
-
-    private sealed record DueRow(byte Seq, DateOnly DueDate, decimal Amount);
 
     private sealed record ListRow(long Id, string? Number, DateOnly DocDate, string TransactionCode, byte InvoiceKind, int PartnerId, string PartnerName,
         string CurrencyCode, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal AmountDue, decimal TotalAmountRon, DateOnly DueDate, byte Status,

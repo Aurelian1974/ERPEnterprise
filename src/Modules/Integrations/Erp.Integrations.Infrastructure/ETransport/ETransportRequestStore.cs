@@ -18,11 +18,7 @@ public sealed class ETransportRequestStore(IDbSession session) : IETransportRequ
 
     private async Task<ETransportRequestInfo?> ReadAsync(object parameters, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("intg.usp_AnafRequest_ETransport", parameters, ct)).ConfigureAwait(false);
-        return r is null ? null : new ETransportRequestInfo(r.Id, r.RequestId, r.CompanyId, (AnafRequestKind)r.Kind, r.SourceModule, r.SourceDocumentType,
-            r.SourceDocumentId, r.Uit, r.UitValidUntil, r.PayloadAttachmentId);
+        var r = await session.Connection.QuerySingleOrDefaultAsync<ETransportRequestInfo>(session.Proc("intg.usp_AnafRequest_ETransport", parameters, ct)).ConfigureAwait(false);
+        return r;
     }
-
-    private sealed record Row(long Id, Guid RequestId, int CompanyId, byte Kind, string SourceModule, string SourceDocumentType, long SourceDocumentId, string? Uit,
-        DateOnly? UitValidUntil, int? PayloadAttachmentId);
 }

@@ -221,8 +221,8 @@ public sealed class PriceListQueries(IDbSession session, PriceEngine engine) : I
 {
     public async Task<PriceListInfo?> GetAsync(int companyId, int priceListId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<InfoRow>(session.Proc("sales.usp_PriceList_Info", new { CompanyId = companyId, Id = priceListId }, ct)).ConfigureAwait(false);
-        return r is null ? null : new PriceListInfo(r.Id, r.CompanyId, r.Code, r.Name, (PriceListKind)r.Kind, r.CurrencyCode, r.PricesIncludeVat, r.IsActive);
+        var r = await session.Connection.QuerySingleOrDefaultAsync<PriceListInfo>(session.Proc("sales.usp_PriceList_Info", new { CompanyId = companyId, Id = priceListId }, ct)).ConfigureAwait(false);
+        return r;
     }
 
     public async Task<decimal?> GetListPriceAsync(int companyId, int priceListId, int itemVariantId, DateOnly date, CancellationToken ct)
@@ -244,16 +244,10 @@ public sealed class PriceListQueries(IDbSession session, PriceEngine engine) : I
             return [];
         }
 
-        var rows = await session.Connection.QueryAsync<ExportRow>(session.Proc("sales.usp_PriceList_Export",
+        var rows = await session.Connection.QueryAsync<PriceListExportRow>(session.Proc("sales.usp_PriceList_Export",
             new { PriceListId = priceListId, OnDate = date }, ct)).ConfigureAwait(false);
-        return rows.Select(r => new PriceListExportRow(r.ItemVariantId, r.Sku, r.MinQty, r.Price, r.CurrencyCode, r.PricesIncludeVat,
-            r.ValidFrom, r.ValidTo)).ToList();
+        return rows.ToList();
     }
-
-    private sealed record InfoRow(int Id, int CompanyId, string Code, string Name, byte Kind, string CurrencyCode, bool PricesIncludeVat, bool IsActive);
-
-    private sealed record ExportRow(int ItemVariantId, string Sku, decimal MinQty, decimal Price, string CurrencyCode, bool PricesIncludeVat, DateOnly ValidFrom,
-        DateOnly? ValidTo);
 }
 
 /// <summary>

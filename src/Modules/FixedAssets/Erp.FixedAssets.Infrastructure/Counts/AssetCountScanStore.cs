@@ -44,11 +44,10 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
                 s.Description, s.ScannedAt.Kind == DateTimeKind.Local ? s.ScannedAt.ToUniversalTime() : s.ScannedAt, s.LabelRenewal);
         }
 
-        var rows = await session.Connection.QueryAsync<ResultRow>(session.Proc("fa.usp_AssetCount_Scan",
+        var rows = await session.Connection.QueryAsync<AssetCountScanResultDto>(session.Proc("fa.usp_AssetCount_Scan",
             new { CompanyId = companyId, AssetCountId = id, UserId = userId, Scans = table.AsTableValuedParameter("fa.AssetCountScanList") }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetCountScanResultDto(r.ScanId, r.ResultKind, r.LineId, r.Code, r.LabelCode, r.Name, r.LineKind,
-            r.ExpectedLocationId, r.ExpectedLocationName, r.ExpectedQuantity, r.FoundQuantity, r.Condition, r.Duplicate, r.AlreadyFoundCommitteeNo))];
+        return [.. rows];
     }
 
     public Task SetPhotoAsync(int companyId, long id, int userId, Guid scanId, int attachmentId, CancellationToken ct) =>
@@ -94,8 +93,4 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
 
     private sealed record ExtraRow(Guid ScanId, byte ResultKind, string? Code, string? Description, decimal? Quantity, byte? Condition, DateTime ScannedAt,
         int? PhotoAttachmentId);
-
-    private sealed record ResultRow(Guid ScanId, byte ResultKind, long? LineId, string? Code, string? LabelCode, string? Name, byte? LineKind,
-        int? ExpectedLocationId, string? ExpectedLocationName, decimal? ExpectedQuantity, decimal? FoundQuantity, byte? Condition, bool Duplicate,
-        short? AlreadyFoundCommitteeNo);
 }

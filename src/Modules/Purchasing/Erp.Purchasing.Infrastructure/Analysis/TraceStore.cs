@@ -17,10 +17,8 @@ public sealed class PurchaseTraceStore(IDbSession session) : IPurchaseTraceStore
         {
             CompanyId = companyId, Docs = JsonSerializer.Serialize(docs.Select(d => new { d.DocType, d.DocId })),
         }, ct)).ConfigureAwait(false);
-        var nodes = (await grid.ReadAsync<NodeRow>().ConfigureAwait(false)).Select(n => new TraceNodeData(n.DocType, n.DocId, n.Number, n.DocDate, n.Status,
-            n.PartnerName, n.ValueRon, n.ValidatedByName, n.Pending)).ToList();
-        var attached = (await grid.ReadAsync<AttachedRow>().ConfigureAwait(false)).Select(a => new TraceAttachedData(a.ParentType, a.ParentId, a.DocType, a.DocId, a.Number,
-            a.DocDate)).ToList();
+        var nodes = (await grid.ReadAsync<TraceNodeData>().ConfigureAwait(false)).ToList();
+        var attached = (await grid.ReadAsync<TraceAttachedData>().ConfigureAwait(false)).ToList();
         return (nodes, attached);
     }
 
@@ -59,9 +57,4 @@ public sealed class PurchaseTraceStore(IDbSession session) : IPurchaseTraceStore
             Details = exception.DetailsJson, exception.RequestedBy, exception.ApprovedBy, Reason = exception.Reason.Length <= 500 ? exception.Reason : exception.Reason[..500],
         }, ct));
     }
-
-    private sealed record NodeRow(string DocType, long DocId, string? Number, DateOnly? DocDate, byte? Status, string? PartnerName, decimal? ValueRon, string? ValidatedByName,
-        string? Pending);
-
-    private sealed record AttachedRow(string ParentType, long ParentId, string DocType, long DocId, string? Number, DateOnly? DocDate);
 }

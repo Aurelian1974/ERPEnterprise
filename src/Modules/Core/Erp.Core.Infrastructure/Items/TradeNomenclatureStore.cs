@@ -9,15 +9,11 @@ namespace Erp.Core.Infrastructure.Items;
 public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclatureStore, ITradeNomenclatureQuery
 {
     public async Task<IReadOnlyList<CnCodeDto>> SearchCnAsync(string? query, string? parentKey, bool onlyNc8, int top, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<CnRow>(session.Proc("core.usp_CnCode_Search",
-                new { Query = query, ParentKey = parentKey, OnlyNc8 = onlyNc8, Top = top }, ct)).ConfigureAwait(false))
-            .Select(r => new CnCodeDto(r.Key, r.Code, r.Kind, r.ParentKey, r.DashLevel, r.NameRo, r.NameEn, r.SupplementaryUom,
-                r.ValidFrom, r.ValidTo, r.HasChildren))];
+        [.. (await session.Connection.QueryAsync<CnCodeDto>(session.Proc("core.usp_CnCode_Search",
+                new { Query = query, ParentKey = parentKey, OnlyNc8 = onlyNc8, Top = top }, ct)).ConfigureAwait(false))];
 
     public async Task<IReadOnlyList<CnCodeVersionDto>> GetCnHistoryAsync(string key, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<VersionRow>(session.Proc("core.usp_CnCode_History", new { Key = key }, ct)).ConfigureAwait(false))
-            .Select(r => new CnCodeVersionDto(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, r.ValidFrom,
-                r.ValidTo, r.SourceVersion))];
+        [.. (await session.Connection.QueryAsync<CnCodeVersionDto>(session.Proc("core.usp_CnCode_History", new { Key = key }, ct)).ConfigureAwait(false))];
 
     public async Task<TradeNomenclaturesDto> GetTradeNomenclaturesAsync(CancellationToken ct)
     {
@@ -98,23 +94,12 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
         session.Connection.ExecuteScalarAsync<bool>(session.Proc("core.usp_CnCode_IsValid", new { Code = code, Date = date }, ct));
 
     public async Task<CnCodeAtDate?> GetCnCodeAtDateAsync(string code, DateOnly date, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AtDateRow>(session.Proc("core.usp_CnCode_AtDate", new { Code = code, Date = date }, ct))
-            .ConfigureAwait(false))
-            .Select(r => new CnCodeAtDate(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, r.ValidFrom,
-                r.ValidTo))
-            .FirstOrDefault();
+        (await session.Connection.QueryAsync<CnCodeAtDate>(session.Proc("core.usp_CnCode_AtDate", new { Code = code, Date = date }, ct))
+            .ConfigureAwait(false)).FirstOrDefault();
 
     public async Task<DeliveryTermInfo?> GetDeliveryTermAsync(string code, CancellationToken ct) =>
         (await GetTradeNomenclaturesAsync(ct).ConfigureAwait(false)).DeliveryTerms.Where(t => t.Code == code)
             .Select(t => new DeliveryTermInfo(t.Code, t.MainCarriagePaidBySeller, t.InsurancePaidBySeller, t.IsActive)).FirstOrDefault();
-
-    private sealed record CnRow(string Key, string? Code, byte Kind, string? ParentKey, byte? DashLevel, string NameRo, string NameEn, string? SupplementaryUom,
-        DateOnly ValidFrom, DateOnly? ValidTo, bool HasChildren);
-
-    private sealed record VersionRow(string? Code, string NameRo, string NameEn, string? SupplementaryUom, DateOnly ValidFrom, DateOnly? ValidTo,
-        short SourceVersion);
-
-    private sealed record AtDateRow(string Code, string NameRo, string NameEn, string? SupplementaryUom, DateOnly ValidFrom, DateOnly? ValidTo);
 
     private sealed record BatchRow(int Id, short Year, byte SourceKind, string FileName, string Nomenclatures, byte Status, DateTime CreatedAt);
 

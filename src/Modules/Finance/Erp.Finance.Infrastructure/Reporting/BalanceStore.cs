@@ -33,9 +33,7 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
             filter.IncludeClosing, filter.Skip, filter.Take,
         }, ct)).ConfigureAwait(false);
         var header = await grid.ReadSingleAsync<LedgerHeader>().ConfigureAwait(false);
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new LedgerLineRecord(l.LineId, l.EntryId, l.JournalCode, l.Number,
-            l.AccountingDate, l.AccountCode, l.SourceKind, l.SourceDocumentType, l.SourceDocumentNumber, l.Description, l.PartnerName,
-            l.CostCenterCode, l.ProjectCode, l.Debit, l.Credit, l.Balance, l.SourceDocumentId)).ToList();
+        var lines = (await grid.ReadAsync<LedgerLineRecord>().ConfigureAwait(false)).ToList();
         return (header, lines);
     }
 
@@ -52,8 +50,4 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
         {
             CompanyId = companyId, From = from, To = to, AccountFilter = accountFilter,
         }, ct)).ConfigureAwait(false)).ToList();
-
-    private sealed record LineRow(long LineId, long EntryId, string JournalCode, int? Number, DateOnly AccountingDate, string AccountCode, byte SourceKind,
-        string? SourceDocumentType, string? SourceDocumentNumber, string? Description, string? PartnerName, string? CostCenterCode, string? ProjectCode,
-        decimal Debit, decimal Credit, decimal Balance, long? SourceDocumentId);
 }

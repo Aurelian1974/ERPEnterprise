@@ -39,9 +39,7 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
             return null;
         }
 
-        var events = (await grid.ReadAsync<EventRow>().ConfigureAwait(false))
-            .Select(e => new CommercialPaperEventDto((PaperStatus)e.Status, e.EventDate, e.TreasuryAccountCode, e.BankStatementLineId, e.Note,
-                e.CreatedAt, e.CreatedByName)).ToList();
+        var events = (await grid.ReadAsync<CommercialPaperEventDto>().ConfigureAwait(false)).ToList();
         var invoices = (await grid.ReadAsync<(long OpenItemId, string DocumentNo, DateOnly DocumentDate, decimal Amount, byte AllocationStatus)>().ConfigureAwait(false))
             .Select(i => new CommercialPaperInvoiceDto(i.OpenItemId, i.DocumentNo, i.DocumentDate, Money.Format(i.Amount), i.AllocationStatus == 1))
             .ToList();
@@ -71,9 +69,6 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
     private sealed record HeaderRow(int Id, int PartnerId, string PartnerName, byte Direction, byte Kind, string Series, string Number, string? IssuerBank,
         string? IssuerAccount, decimal Amount, string CurrencyCode, DateOnly IssueDate, DateOnly MaturityDate, int? TreasuryAccountId, string? TreasuryAccountCode,
         byte Status, string? GlAccountCode, long? OpenItemId, int? EndorsedToPartnerId, string? EndorsedToPartnerName, string? Note, byte[] RowVersion);
-
-    private sealed record EventRow(byte Status, DateOnly EventDate, string? TreasuryAccountCode, long? BankStatementLineId, string? Note, DateTime CreatedAt,
-        string? CreatedByName);
 
     private sealed record ListRow(int Id, int PartnerId, string PartnerName, byte Direction, byte Kind, string Series, string Number, decimal Amount, string CurrencyCode,
         DateOnly IssueDate, DateOnly MaturityDate, byte Status, string? TreasuryAccountCode);

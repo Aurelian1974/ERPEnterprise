@@ -32,13 +32,11 @@ public sealed class SalesCreditStore(IDbSession session) : ISalesCreditStore
     public async Task<IReadOnlyList<CreditReleaseDto>> ListAsync(int companyId, int? partnerId, bool onlyOpen, DateTime now, int userId, DateOnly onDate,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(session.Proc("sales.usp_CreditRelease_List", new
+        var rows = await session.Connection.QueryAsync<CreditReleaseDto>(session.Proc("sales.usp_CreditRelease_List", new
         {
             CompanyId = companyId, PartnerId = partnerId, OnlyOpen = onlyOpen, Now = now, UserId = userId, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
-        return rows.Select(r => new CreditReleaseDto(r.Id, r.PartnerId, r.PartnerName, r.DocumentType, r.DocumentId, r.DocumentRef, r.Amount, r.ValidUntil,
-            r.ReasonCodeId, r.ReasonCode, r.Note, r.GrantedBy, r.GrantedByName, r.GrantedAt, r.ConsumedAt, r.ConsumedDocumentType, r.ConsumedDocumentId,
-            r.RevokedAt, (CreditReleaseState)r.State)).ToList();
+        return rows.ToList();
     }
 
     public Task<long?> FindReleaseAsync(int companyId, int partnerId, string documentType, long documentId, decimal amount, DateTime now, bool consume,
@@ -47,8 +45,4 @@ public sealed class SalesCreditStore(IDbSession session) : ISalesCreditStore
         {
             CompanyId = companyId, PartnerId = partnerId, DocumentType = documentType, DocumentId = documentId, Amount = amount, Now = now, Consume = consume,
         }, ct));
-
-    private sealed record Row(long Id, int PartnerId, string PartnerName, string? DocumentType, long? DocumentId, string? DocumentRef, decimal Amount,
-        DateTime ValidUntil, int ReasonCodeId, string ReasonCode, string? Note, int GrantedBy, string GrantedByName, DateTime GrantedAt, DateTime? ConsumedAt,
-        string? ConsumedDocumentType, long? ConsumedDocumentId, DateTime? RevokedAt, byte State);
 }

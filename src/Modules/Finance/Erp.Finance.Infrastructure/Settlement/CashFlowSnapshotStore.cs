@@ -73,9 +73,8 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
             d.CurrencyCode.Trim(), d.Amount, d.AmountRon)).ToList();
 
     public async Task<IReadOnlyList<AlertRuleRow>> AlertRulesAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RuleRow>(session.Proc("fin.usp_CashFlowAlertRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new AlertRuleRow(r.Id, r.TreasuryAccountId, r.TreasuryAccountCode, r.MinBalanceRon, r.HorizonDays, r.NotifyRoleId, r.NotifyRoleName,
-            r.IsActive, r.LastAlertedOn)).ToList();
+        (await session.Connection.QueryAsync<AlertRuleRow>(session.Proc("fin.usp_CashFlowAlertRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public Task SaveAlertRulesAsync(int companyId, IReadOnlyList<(int? Id, int? TreasuryAccountId, decimal MinBalanceRon, short HorizonDays, int? NotifyRoleId,
         bool IsActive)> rules, int userId, CancellationToken ct) =>
@@ -98,9 +97,6 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
 
     private sealed record HeaderRow(int Id, string Name, DateTime TakenAt, DateOnly StartDate, DateOnly HorizonFrom, DateOnly HorizonTo, byte Granularity,
         int? TreasuryAccountId, string? CurrencyCode, bool IsAutomatic, decimal OpeningBalanceRon);
-
-    private sealed record RuleRow(int Id, int? TreasuryAccountId, string? TreasuryAccountCode, decimal MinBalanceRon, short HorizonDays, int? NotifyRoleId,
-        string? NotifyRoleName, bool IsActive, DateOnly? LastAlertedOn);
 }
 
 /// <summary>

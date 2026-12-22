@@ -71,10 +71,8 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
     public Task<IReadOnlyList<ViesCheckDto>> ListViesChecksAsync(int companyId, int? partnerId, CancellationToken ct) => List(companyId, partnerId, null, ct);
 
     private async Task<IReadOnlyList<ViesCheckDto>> List(int companyId, int? partnerId, long? id, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ViesRow>(session.Proc("purch.usp_ViesCheck_List", new { CompanyId = companyId, PartnerId = partnerId, Id = id }, ct))
-                .ConfigureAwait(false))
-            .Select(r => new ViesCheckDto(r.Id, r.PartnerId, r.CountryCode, r.VatNumber, r.RequestDate, r.IsValid, r.TraderName, r.TraderAddress,
-                r.ConsultationNumber, r.ErrorMessage, r.CheckedAt))];
+        [.. (await session.Connection.QueryAsync<ViesCheckDto>(session.Proc("purch.usp_ViesCheck_List", new { CompanyId = companyId, PartnerId = partnerId, Id = id }, ct))
+                .ConfigureAwait(false))];
 
     private async Task<InvoiceTradeDto?> Read(string procedure, object parameters, CancellationToken ct)
     {
@@ -100,7 +98,4 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
         DateOnly? VatExigibilityDate, string? ReverseChargeReason, long? ViesId, int? ViesPartnerId, string? ViesCountryCode, string? ViesVatNumber,
         DateOnly? ViesRequestDate, bool? ViesIsValid, string? ViesTraderName, string? ViesTraderAddress, string? ViesConsultationNumber, string? ViesErrorMessage,
         DateTime? ViesCheckedAt);
-
-    private sealed record ViesRow(long Id, int PartnerId, string CountryCode, string VatNumber, DateOnly RequestDate, bool? IsValid, string? TraderName,
-        string? TraderAddress, string? ConsultationNumber, string? ErrorMessage, DateTime CheckedAt);
 }

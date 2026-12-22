@@ -13,15 +13,8 @@ public sealed class TaxSpvStore(IDbSession session) : ITaxSpvStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_VatRegister_EInvoiceKeys",
             new { CompanyId = companyId, From = from, To = to }, ct)).ConfigureAwait(false);
-        var purchases = (await grid.ReadAsync<PurchaseRow>().ConfigureAwait(false)).Select(r => new RegisteredPurchaseKey(r.PartnerFiscalCode, r.DocumentNumber)).ToList();
-        var sales = (await grid.ReadAsync<SalesRow>().ConfigureAwait(false))
-            .Select(r => new RegisteredSalesInvoice(r.SourceDocumentId, r.DocumentNumber, r.DocumentDate, r.PartnerFiscalCode, r.PartnerName,
-                r.BaseRon, r.VatRon)).ToList();
+        var purchases = (await grid.ReadAsync<RegisteredPurchaseKey>().ConfigureAwait(false)).ToList();
+        var sales = (await grid.ReadAsync<RegisteredSalesInvoice>().ConfigureAwait(false)).ToList();
         return (purchases, sales);
     }
-
-    private sealed record PurchaseRow(string? PartnerFiscalCode, string DocumentNumber);
-
-    private sealed record SalesRow(long SourceDocumentId, string DocumentNumber, DateOnly DocumentDate, string? PartnerFiscalCode, string? PartnerName,
-        decimal BaseRon, decimal VatRon);
 }

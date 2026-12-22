@@ -29,8 +29,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
             l.UneceCode.Trim(), l.Qty, l.UnitPrice, l.NetAmount, l.VatCategoryCode.Trim(), l.VatPercent, l.CnCode?.Trim(), l.CpvCode, l.UneceKnown, l.ListPrice)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new EInvoiceVatRow(v.VatCategoryCode.Trim(), v.VatRate, v.TaxableAmount,
             v.VatAmount, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
-        var prepaid = (await grid.ReadAsync<PrepaidRow>().ConfigureAwait(false)).Select(p => new EInvoicePrepaidRow(p.Number, p.DocDate))
-            .ToList();
+        var prepaid = (await grid.ReadAsync<EInvoicePrepaidRow>().ConfigureAwait(false)).ToList();
         return new EInvoiceSource(
             new EInvoiceHeaderRow(h.Id, (SalesInvoiceKind)h.InvoiceKind, h.Number, h.DocDate, h.TaxPointDate, h.DueDate, h.CurrencyCode.Trim(),
                 h.ExchangeRate, h.VatAmountRon, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom, h.BillingPeriodTo, h.Notes,
@@ -93,8 +92,6 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
 
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
         string? ExemptionReasonText);
-
-    private sealed record PrepaidRow(string Number, DateOnly DocDate);
 
     private sealed record ResponseRow(string Number, short Attempt, byte EInvoiceStatus, long? EInvoiceUploadIndex);
 

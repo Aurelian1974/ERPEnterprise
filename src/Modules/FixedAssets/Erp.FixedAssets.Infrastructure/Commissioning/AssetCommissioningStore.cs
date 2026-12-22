@@ -12,10 +12,9 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
 {
     public async Task<IReadOnlyList<AssetCommissioningListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetCommissioning_List",
+        var rows = await session.Connection.QueryAsync<AssetCommissioningListItemDto>(session.Proc("fa.usp_AssetCommissioning_List",
             new { CompanyId = companyId, Status = status, DateFrom = from, DateTo = to }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetCommissioningListItemDto(r.Id, r.Number, r.CommissioningDate, r.TransactionCode, r.Status,
-            r.IsAutomatic, r.AssetCount, r.ChairmanName))];
+        return [.. rows];
     }
 
     public async Task<AssetCommissioningDto?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -29,14 +28,14 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
         }
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
-        var members = (await grid.ReadAsync<MemberRow>().ConfigureAwait(false)).ToList();
+        var members = (await grid.ReadAsync<AssetCommissioningMemberDto>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<StartRow>().ConfigureAwait(false)).ToLookup(b => b.AssetId);
         return new AssetCommissioningDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.CommissioningDate, h.IsAutomatic,
             h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines.Select(l => new AssetCommissioningLineDto(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.AssetName, l.AssetStatus, l.SourceDocumentType,
                 l.SourceDocumentId, l.SourceLineId, l.IntakeNumber, l.Finding, l.Observations,
                 [.. books[l.AssetId].Select(b => new AssetBookStart(b.BookCode, b.DepreciationStart))], l.CustodyId))],
-            [.. members.Select(m => new AssetCommissioningMemberDto(m.EmployeeId, m.EmployeeName, m.IsChairman, m.Role))],
+            [.. members],
             h.RowVersion);
     }
 
@@ -102,17 +101,12 @@ public sealed class AssetCommissioningStore(IDbSession session) : IAssetCommissi
             rowVersion);
     }
 
-    private sealed record ListRow(long Id, string? Number, DateOnly CommissioningDate, string TransactionCode, byte Status, bool IsAutomatic, int AssetCount,
-        string? ChairmanName);
-
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Number, DateOnly CommissioningDate, bool IsAutomatic,
         byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, long AssetId, string? InventoryNumber, string AssetName, byte AssetStatus,
         string SourceDocumentType, long SourceDocumentId, long SourceLineId, string? IntakeNumber, byte Finding, string? Observations,
         int? CustodyId);
-
-    private sealed record MemberRow(int EmployeeId, string EmployeeName, bool IsChairman, string? Role);
 
     private sealed record StartRow(long AssetId, string BookCode, DateOnly? DepreciationStart);
 

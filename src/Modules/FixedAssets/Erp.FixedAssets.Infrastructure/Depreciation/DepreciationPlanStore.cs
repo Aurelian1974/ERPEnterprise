@@ -56,9 +56,7 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationSchedule_Get", new { CompanyId = companyId, AssetId = assetId }, ct))
             .ConfigureAwait(false);
-        var rows = (await grid.ReadAsync<ScheduleRowData>().ConfigureAwait(false)).Select(r => new DepreciationScheduleRecord(r.BookCode,
-            r.PeriodMonth, r.MonthNo, r.PlanVersion, r.OpeningNet, r.Amount, r.ClosingNet, r.MethodPhase, r.IsSuspended, r.Units,
-            r.Realized)).ToList();
+        var rows = (await grid.ReadAsync<DepreciationScheduleRecord>().ConfigureAwait(false)).ToList();
         var versions = (await grid.ReadAsync<VersionRow>().ConfigureAwait(false)).Select(v => new DepreciationPlanVersionRecord(v.BookCode, v.PlanVersion,
             v.FromMonth, v.ToMonth, v.Months, v.Amount, DateTime.SpecifyKind(v.CreatedAt, DateTimeKind.Utc),
             v.SourceDocumentType, v.SourceDocumentId, v.HasCurrentRows)).ToList();
@@ -72,9 +70,6 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         int PlannedMonthsBeforeEffect);
 
     private sealed record ReadingRow(long AssetId, DateOnly PeriodMonth, decimal Units);
-
-    private sealed record ScheduleRowData(string BookCode, DateOnly PeriodMonth, short MonthNo, int PlanVersion, decimal OpeningNet, decimal Amount,
-        decimal ClosingNet, byte MethodPhase, bool IsSuspended, decimal? Units, decimal? Realized);
 
     private sealed record VersionRow(string BookCode, int PlanVersion, DateOnly FromMonth, DateOnly ToMonth, int Months, decimal Amount, DateTime CreatedAt,
         string? SourceDocumentType, long? SourceDocumentId, bool HasCurrentRows);

@@ -81,19 +81,11 @@ public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogS
         }, ct));
 
     public async Task<IReadOnlyList<SupplierItemDto>> ListForVariantAsync(int companyId, int itemVariantId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ForVariantRow>(session.Proc("purch.usp_SupplierItem_ListForVariant",
-            new { CompanyId = companyId, ItemVariantId = itemVariantId }, ct)).ConfigureAwait(false))
-        .Select(r => new SupplierItemDto(r.Id, r.CompanyId, r.PartnerId, r.ItemVariantId, r.SupplierCode, r.SupplierName, r.Gtin, r.PurchaseUomId,
-            r.MinOrderQty, r.OrderMultiple, r.LeadTimeDays, r.IsPreferred, r.LastPrice, r.LastPriceCurrency,
-            r.LastPurchaseDate))
-        .ToList();
+        (await session.Connection.QueryAsync<SupplierItemDto>(session.Proc("purch.usp_SupplierItem_ListForVariant",
+            new { CompanyId = companyId, ItemVariantId = itemVariantId }, ct)).ConfigureAwait(false)).ToList();
 
     private sealed record ItemRow(int Id, int? CompanyId, int PartnerId, string PartnerName, int ItemVariantId, string VariantCode, string VariantName,
         string? SupplierCode, string? SupplierName, string? Gtin, int PurchaseUomId, string PurchaseUomCode, decimal? MinOrderQty, decimal? OrderMultiple,
         short? LeadTimeDays, bool IsPreferred, string? CountryOfOriginCode, decimal? LastPrice, string? LastPriceCurrency, DateOnly? LastPurchaseDate,
         byte Source, bool IsActive, bool VariantIsActive, byte[] RowVersion);
-
-    private sealed record ForVariantRow(int Id, int? CompanyId, int PartnerId, int ItemVariantId, string? SupplierCode, string? SupplierName, string? Gtin,
-        int PurchaseUomId, decimal? MinOrderQty, decimal? OrderMultiple, short? LeadTimeDays, bool IsPreferred, decimal? LastPrice, string? LastPriceCurrency,
-        DateOnly? LastPurchaseDate);
 }

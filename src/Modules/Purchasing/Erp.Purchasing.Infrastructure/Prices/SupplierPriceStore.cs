@@ -23,8 +23,7 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
             return null;
         }
 
-        var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new PriceListLineDto(l.Id, l.ItemVariantId, l.VariantCode, l.VariantName,
-            l.UomId, l.UomCode, l.MinQty, l.UnitPrice, l.DiscountPct, l.ValidFrom, l.ValidTo)).ToList();
+        var lines = (await sets.ReadAsync<PriceListLineDto>().ConfigureAwait(false)).ToList();
         return new PriceListDetail(header.ToRow(), lines);
     }
 
@@ -83,9 +82,6 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
         public PriceListRow ToRow() => new(Id, PartnerId, PartnerName, Code, Name, CurrencyCode.Trim(), PricesIncludeVat, ValidFrom, ValidTo,
             SourceQuotationId, Status, Notes, LineCount, RowVersion);
     }
-
-    private sealed record LineRow(int Id, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal MinQty, decimal UnitPrice,
-        decimal DiscountPct, DateOnly? ValidFrom, DateOnly? ValidTo);
 
     private sealed record ChangeRow(int PriceListId, int PartnerId, string CurrencyCode, DateOnly ValidFrom, DateOnly? ValidTo, int LineCount, int ReplacedLists, byte[] RowVersion)
     {

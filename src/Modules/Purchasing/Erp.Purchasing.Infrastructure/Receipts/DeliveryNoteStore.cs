@@ -21,9 +21,9 @@ public sealed class SupplierDeliveryNoteStore(IDbSession session) : ISupplierDel
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_DeliveryNote_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
-        var orders = (await sets.ReadAsync<OrderRow>().ConfigureAwait(false)).Select(o => new DeliveryNoteOrderRef(o.OrderId, o.Number)).ToList();
-        var receipts = (await sets.ReadAsync<ReceiptRow>().ConfigureAwait(false)).Select(r => new DeliveryNoteReceiptRef(r.ReceiptId, r.Number, (GoodsReceiptStatus)r.Status)).ToList();
+        var lines = (await sets.ReadAsync<DeliveryNoteLineDto>().ConfigureAwait(false)).ToList();
+        var orders = (await sets.ReadAsync<DeliveryNoteOrderRef>().ConfigureAwait(false)).ToList();
+        var receipts = (await sets.ReadAsync<DeliveryNoteReceiptRef>().ConfigureAwait(false)).ToList();
         if (h is null)
         {
             return null;
@@ -32,8 +32,7 @@ public sealed class SupplierDeliveryNoteStore(IDbSession session) : ISupplierDel
         var header = new DeliveryNoteHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, h.PartnerId, h.PartnerName, h.DepotId, h.WarehouseId, h.SupplierDocNo,
             h.SupplierDocDate, h.ArrivedAt, h.VehicleNo, h.DriverName, h.CarrierPartnerId, h.TransportUit, (DeliveryNoteStatus)h.Status, h.Notes, h.CreatedBy,
             h.RowVersion);
-        return new DeliveryNoteDetail(header, [.. lines.Select(l => new DeliveryNoteLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode, l.VariantName, l.UomId, l.UomCode, l.Qty,
-            l.QtyBase, l.SupplierItemCode, l.DeclaredLotCode, l.DeclaredExpiryDate, l.UnitPrice, l.ReceivedBase, l.DraftBase, l.OrderLineId))],
+        return new DeliveryNoteDetail(header, [.. lines],
             orders, receipts);
     }
 
@@ -65,11 +64,4 @@ public sealed class SupplierDeliveryNoteStore(IDbSession session) : ISupplierDel
     private sealed record HeaderRow(long Id, string Number, int TransactionTypeId, string TransactionCode, int PartnerId, string PartnerName, int? DepotId, int WarehouseId,
         string SupplierDocNo, DateOnly SupplierDocDate, DateTime ArrivedAt, string? VehicleNo, string? DriverName, int? CarrierPartnerId, string? TransportUit, byte Status, string? Notes,
         int CreatedBy, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal Qty, decimal QtyBase,
-        string? SupplierItemCode, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, decimal? UnitPrice, decimal ReceivedBase, decimal DraftBase, long? OrderLineId);
-
-    private sealed record OrderRow(long OrderId, string Number);
-
-    private sealed record ReceiptRow(long ReceiptId, string? Number, byte Status);
 }

@@ -11,10 +11,9 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
 {
     public async Task<IReadOnlyList<AssetRestructureListItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetRestructure_List", new { CompanyId = companyId, Status = status }, ct))
+        var rows = await session.Connection.QueryAsync<AssetRestructureListItemDto>(session.Proc("fa.usp_AssetRestructure_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetRestructureListItemDto(r.Id, r.Number, r.DocumentDate,
-            r.EffectiveMonth, r.TransactionCode, r.RestructureKind, r.Status, r.SourceCount, r.TargetCount))];
+        return [.. rows];
     }
 
     public async Task<AssetRestructureData?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -28,13 +27,12 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         }
 
         var sources = await grid.ReadAsync<AssetRestructureSourceData>().ConfigureAwait(false);
-        var targets = await grid.ReadAsync<TargetRow>().ConfigureAwait(false);
+        var targets = await grid.ReadAsync<AssetRestructureTargetData>().ConfigureAwait(false);
         var effects = await grid.ReadAsync<EffectRow>().ConfigureAwait(false);
         return new AssetRestructureData(h.Id, h.TransactionTypeId, h.TransactionCode, h.RestructureKind, h.Number, h.DocumentDate,
             h.EffectiveMonth, h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. sources],
-            [.. targets.Select(t => new AssetRestructureTargetData(t.Id, t.LineNumber, t.KeepsSource, t.AssetId, t.InventoryNumber, t.Name, t.SharePercent,
-                t.GrossAmount, t.LocationId, t.LocationName, t.ResponsibleEmployeeId, t.CostCenterId, t.RemainingLifeMonths))],
+            [.. targets],
             [.. effects.Select(Effect)], h.RowVersion, h.TargetAssetId, h.TargetInventoryNumber, h.TargetName);
     }
 
@@ -125,15 +123,9 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         return table.AsTableValuedParameter("fa.AssetRestructureMoveList");
     }
 
-    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode, string RestructureKind,
-        byte Status, int SourceCount, int TargetCount);
-
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number, DateOnly DocumentDate,
         DateOnly EffectiveMonth, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt,
         int CreatedBy, byte[] RowVersion, long? TargetAssetId = null, string? TargetInventoryNumber = null, string? TargetName = null);
-
-    private sealed record TargetRow(long Id, short LineNumber, bool KeepsSource, long? AssetId, string? InventoryNumber, string? Name, decimal? SharePercent,
-        decimal? GrossAmount, int? LocationId, string? LocationName, int? ResponsibleEmployeeId, int? CostCenterId, short? RemainingLifeMonths);
 
     private sealed record EffectRow(long AssetId, string InventoryNumber, string BookCode, string MovementType, decimal GrossDelta, decimal DepreciationDelta,
         decimal ImpairmentDelta, decimal ReserveDelta);

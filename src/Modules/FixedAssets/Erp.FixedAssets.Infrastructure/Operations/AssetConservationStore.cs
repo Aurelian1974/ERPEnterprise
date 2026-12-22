@@ -10,11 +10,9 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
 {
     public async Task<IReadOnlyList<AssetConservationListItemDto>> ListAsync(int companyId, byte? status, bool open, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetConservation_List",
+        var rows = await session.Connection.QueryAsync<AssetConservationListItemDto>(session.Proc("fa.usp_AssetConservation_List",
             new { CompanyId = companyId, Status = status, Open = open }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetConservationListItemDto(r.Id, r.Number, r.DocumentDate,
-            r.EffectiveMonth, r.TransactionCode, r.ConservationKind, r.Status, r.ReasonName, r.ExpectedEndDate, r.AssetCount,
-            r.OpenCount))];
+        return [.. rows];
     }
 
     public async Task<AssetConservationData?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -27,12 +25,11 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
             return null;
         }
 
-        var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
+        var lines = await grid.ReadAsync<AssetConservationLineData>().ConfigureAwait(false);
         return new AssetConservationData(h.Id, h.TransactionTypeId, h.TransactionCode, h.ConservationKind, h.Number, h.DocumentDate,
             h.EffectiveMonth, h.ReasonId, h.ReasonName, h.ExpectedEndDate, h.SourceConservationId, h.SourceNumber, h.Status,
             h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy, h.SettingsSuspendBook, h.SettingsSuspendTax,
-            [.. lines.Select(l => new AssetConservationLineData(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.AssetName, l.AssetStatus, l.GrossValue,
-                l.SuspendedBooks, l.SuspendedFrom, l.SuspendedMonths, l.IsOpen))],
+            [.. lines],
             h.RowVersion);
     }
 
@@ -80,16 +77,10 @@ public sealed class AssetConservationStore(IDbSession session) : IAssetConservat
         return Tvp.Ids(ids, "fa.AssetIdList");
     }
 
-    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode, string ConservationKind,
-        byte Status, string? ReasonName, DateOnly? ExpectedEndDate, int AssetCount, int OpenCount);
-
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string ConservationKind, string? Number, DateOnly DocumentDate,
         DateOnly EffectiveMonth, int? ReasonId, string? ReasonName, DateOnly? ExpectedEndDate, long? SourceConservationId, string? SourceNumber, byte Status,
         string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, bool SettingsSuspendBook,
         bool SettingsSuspendTax, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, short LineNumber, long AssetId, string InventoryNumber, string AssetName, byte AssetStatus, decimal GrossValue,
-        byte? SuspendedBooks, DateOnly? SuspendedFrom, short? SuspendedMonths, bool IsOpen);
 
     private sealed record EffectRow(long AssetId, string InventoryNumber, byte? SuspendedBooks, DateOnly? SuspendedFrom, short SuspendedMonths);
 

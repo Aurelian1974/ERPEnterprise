@@ -49,11 +49,11 @@ public sealed class AnafRequestStore(IDbSession session) : IAnafRequestStore
     public async Task<AnafRequestFailure> SetFailedAsync(long id, string error, bool outcomeUnknown, DateTime nextAttemptAt, int maxAttempts,
         CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleAsync<FailureRow>(session.Proc("intg.usp_AnafRequest_SetFailed", new
+        var row = await session.Connection.QuerySingleAsync<AnafRequestFailure>(session.Proc("intg.usp_AnafRequest_SetFailed", new
         {
             Id = id, Error = error, OutcomeUnknown = outcomeUnknown, NextAttemptAt = nextAttemptAt, MaxAttempts = maxAttempts,
         }, ct)).ConfigureAwait(false);
-        return new AnafRequestFailure((AnafRequestStatus)row.Status, row.Attempts, row.Publish);
+        return row;
     }
 
     public Task PostponeAsync(long id, DateTime nextAttemptAt, string? error, CancellationToken ct) =>
@@ -85,8 +85,6 @@ public sealed class AnafRequestStore(IDbSession session) : IAnafRequestStore
 
     private sealed record Row(long Id, Guid RequestId, int CompanyId, byte Kind, string SourceModule, string SourceDocumentType, long SourceDocumentId,
         short SourceAttempt, byte Status, long? UploadIndex, long? DownloadId, int Attempts, string? LastError, int CreatedBy);
-
-    private sealed record FailureRow(byte Status, int Attempts, bool Publish);
 }
 
 /// <summary>Mesajele SPV prin intg.usp_AnafMessage_* (02.14, 3.4).</summary>

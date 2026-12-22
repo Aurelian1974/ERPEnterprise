@@ -29,13 +29,11 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
             return null;
         }
 
-        var costs = await grid.ReadAsync<CostRow>().ConfigureAwait(false);
+        var costs = await grid.ReadAsync<ConstructionCostData>().ConfigureAwait(false);
         return new ConstructionData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.Name, h.StartDate, h.AssetGroupId,
             h.AssetGroupCode, h.ProjectId, h.ProjectCode, h.ProjectName, h.TargetAssetGroupId, h.TargetAssetGroupCode, h.TargetClassificationId,
             h.TargetClassificationCode, h.Budget, h.AccumulatedAmount, h.SettledAmount, h.Status, h.Notes, h.CreatedAt, h.CreatedBy,
-            [.. costs.Select(c => new ConstructionCostData(c.Id, c.TransactionTypeId, c.TransactionCode, c.CostKind, c.CostDate, c.Amount, c.Qty,
-                c.Description, c.PartnerId, c.PartnerName, c.CostCenterId, c.SourceDocumentType, c.SourceDocumentId, c.SourceLineId, c.SourceDocumentRef, c.Status,
-                c.ReversalDate, c.ReversalReason, c.IfrsOnly))],
+            [.. costs],
             h.RowVersion, h.IfrsOnlyAmount, h.IfrsOnlySettled);
     }
 
@@ -102,10 +100,6 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
         string AssetGroupCode, int ProjectId, string ProjectCode, string ProjectName, int? TargetAssetGroupId, string? TargetAssetGroupCode,
         int? TargetClassificationId, string? TargetClassificationCode, decimal? Budget, decimal AccumulatedAmount, decimal SettledAmount, decimal IfrsOnlyAmount,
         decimal IfrsOnlySettled, byte Status, string? Notes, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
-
-    private sealed record CostRow(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateOnly CostDate, decimal Amount, decimal? Qty,
-        string? Description, int? PartnerId, string? PartnerName, int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-        string? SourceDocumentRef, byte Status, DateOnly? ReversalDate, string? ReversalReason, bool IfrsOnly);
 }
 
 /// <summary>

@@ -11,8 +11,8 @@ public sealed class ItemPurchaseSettingsStore(IDbSession session) : IItemPurchas
 {
     public async Task<ItemPurchaseSettingsDto?> GetAsync(int itemId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("purch.usp_ItemPurchaseSettings_Get", new { ItemId = itemId }, ct)).ConfigureAwait(false);
-        return row is null ? null : new ItemPurchaseSettingsDto(row.ItemId, row.IsStockable, (InvoiceLineKind?)row.InvoiceLineKind, row.RowVersion);
+        var row = await session.Connection.QuerySingleOrDefaultAsync<ItemPurchaseSettingsDto>(session.Proc("purch.usp_ItemPurchaseSettings_Get", new { ItemId = itemId }, ct)).ConfigureAwait(false);
+        return row;
     }
 
     public Task SaveAsync(SaveItemPurchaseSettings settings, int userId, CancellationToken ct) =>
@@ -20,6 +20,4 @@ public sealed class ItemPurchaseSettingsStore(IDbSession session) : IItemPurchas
         {
             settings.ItemId, InvoiceLineKind = (byte?)settings.InvoiceLineKind, settings.RowVersion, UserId = userId,
         }, ct));
-
-    private sealed record Row(int ItemId, bool IsStockable, byte? InvoiceLineKind, byte[]? RowVersion);
 }

@@ -12,10 +12,9 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     public async Task<IReadOnlyList<AssetTransferListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, bool unconfirmed,
         CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetTransfer_List",
+        var rows = await session.Connection.QueryAsync<AssetTransferListItemDto>(session.Proc("fa.usp_AssetTransfer_List",
             new { CompanyId = companyId, Status = status, DateFrom = from, DateTo = to, Unconfirmed = unconfirmed }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetTransferListItemDto(r.Id, r.Number, r.DocumentDate, r.TransactionCode, r.Status,
-            r.ReasonName, r.ToEmployeeName, r.RequiresReceipt, r.AssetCount, r.PendingReceiptCount))];
+        return [.. rows];
     }
 
     public async Task<AssetTransferDto?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -117,9 +116,6 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     {
         return Tvp.Ids(ids, "fa.AssetIdList");
     }
-
-    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Status, string? ReasonName,
-        string? ToEmployeeName, bool RequiresReceipt, int AssetCount, int PendingReceiptCount);
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Number, DateOnly DocumentDate, int? ReasonId,
         string? ReasonCode, string? ReasonName, int? FromEmployeeId, string? FromEmployeeName, int? ToEmployeeId, string? ToEmployeeName,

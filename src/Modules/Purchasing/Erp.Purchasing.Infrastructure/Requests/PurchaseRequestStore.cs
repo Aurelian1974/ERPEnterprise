@@ -12,10 +12,8 @@ namespace Erp.Purchasing.Infrastructure.Requests;
 public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestStore
 {
     public async Task<IReadOnlyList<PurchaseRequestRow>> ListAsync(int companyId, int? requesterUserId, PurchaseRequestStatus? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseRequest_List",
-                new { CompanyId = companyId, RequesterUserId = requesterUserId, Status = (byte?)status }, ct)).ConfigureAwait(false))
-            .Select(r => new PurchaseRequestRow(r.Id, r.Number, r.DocDate, r.RequesterUserId, r.RequesterName, r.CostCenterId,
-                r.NeededBy, r.Priority, (PurchaseRequestStatus)r.Status, r.EstimatedValueRon, r.RequiredLevel, r.CurrentLevel))];
+        [.. (await session.Connection.QueryAsync<PurchaseRequestRow>(session.Proc("purch.usp_PurchaseRequest_List",
+                new { CompanyId = companyId, RequesterUserId = requesterUserId, Status = (byte?)status }, ct)).ConfigureAwait(false))];
 
     public async Task<PurchaseRequestDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
@@ -26,11 +24,8 @@ public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestS
             return null;
         }
 
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new PurchaseRequestLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode,
-            l.VariantName, l.Description, l.ItemKind, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.ApprovedQty, l.EstimatedUnitPrice, (EstimatedPriceSource)l.EstimatedPriceSource,
-            l.SuggestedPartnerId, l.NeededBy, l.WarehouseId, l.CostCenterId, l.ProjectId, l.LineStatus, l.RejectReason, l.Notes)).ToList();
-        var approvals = (await grid.ReadAsync<ApprovalRow>().ConfigureAwait(false))
-            .Select(a => new PurchaseOrderApprovalDto(a.Id, a.Level, a.UserId, a.UserName, (ApprovalDecision)a.Decision, a.DecidedAt, a.Comment)).ToList();
+        var lines = (await grid.ReadAsync<PurchaseRequestLineDto>().ConfigureAwait(false)).ToList();
+        var approvals = (await grid.ReadAsync<PurchaseOrderApprovalDto>().ConfigureAwait(false)).ToList();
         return new PurchaseRequestDetail(new PurchaseRequestHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.RequesterUserId,
             h.RequesterName, h.CostCenterId, h.ProjectId, h.WarehouseId, h.NeededBy, h.Priority, h.Justification, (PurchaseRequestStatus)h.Status,
             h.EstimatedValueRon, h.RequiredLevel, h.CurrentLevel, h.SubmittedAt, h.ApprovedAt, h.CreatedBy, h.RowVersion), lines, approvals);
@@ -94,18 +89,9 @@ public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestS
         return new PurchaseRequestDecided(r.Id, r.Number ?? string.Empty, (PurchaseRequestStatus)r.Status, r.CurrentLevel, r.RequiredLevel, r.EstimatedValueRon, r.RowVersion);
     }
 
-    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, int RequesterUserId, string RequesterName, int? CostCenterId, DateOnly NeededBy, byte Priority,
-        byte Status, decimal EstimatedValueRon, byte RequiredLevel, byte CurrentLevel);
-
     private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, int RequesterUserId, string RequesterName, int? CostCenterId,
         int? ProjectId, int? WarehouseId, DateOnly NeededBy, byte Priority, string? Justification, byte Status, decimal EstimatedValueRon, byte RequiredLevel,
         byte CurrentLevel, DateTime? SubmittedAt, DateTime? ApprovedAt, int CreatedBy, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, short LineNumber, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, byte ItemKind, int UomId,
-        string UomCode, decimal UomFactor, decimal Qty, decimal? ApprovedQty, decimal EstimatedUnitPrice, byte EstimatedPriceSource, int? SuggestedPartnerId,
-        DateOnly NeededBy, int? WarehouseId, int? CostCenterId, int? ProjectId, byte LineStatus, string? RejectReason, string? Notes);
-
-    private sealed record ApprovalRow(long Id, byte Level, int UserId, string UserName, byte Decision, DateTime DecidedAt, string? Comment);
 
     private sealed record DecidedRow(long Id, string? Number, byte Status, byte CurrentLevel, byte RequiredLevel, decimal EstimatedValueRon, byte[] RowVersion);
 }

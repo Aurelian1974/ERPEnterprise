@@ -33,8 +33,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var books = await grid.ReadAsync<AssetDisposalBookData>().ConfigureAwait(false);
         var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
         var recoveries = await grid.ReadAsync<AssetDisposalRecoveryData>().ConfigureAwait(false);
-        var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeData(c.AssetId, c.Treatment, c.EmployeeId,
-            c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, c.DueDate, c.DecisionRef, c.IsCalamity)).ToList();
+        var charges = (await grid.ReadAsync<AssetDisposalChargeData>().ConfigureAwait(false)).ToList();
         IReadOnlyList<AssetDisposalInUseItemDto> items = [];
         InUseLinkRow? link = null;
         if (h.DisposalKind == DisposalKinds.ToInventoryObject)
@@ -169,9 +168,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_GroupTransfer_Source",
             new { CompanyId = companyId, AssetDisposalId = disposalId, TargetCompanyId = targetCompanyId }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleAsync<GroupTransferHeadRow>().ConfigureAwait(false);
-        var lines = (await grid.ReadAsync<GroupTransferLineRow>().ConfigureAwait(false)).Select(r => new GroupTransferLine(r.DisposalLineId, r.AssetId,
-            r.InventoryNumber, r.Name, r.ItemId, r.ItemVariantId, r.ClassificationId, r.GroupCode, r.TargetGroupId, r.IncomeAmount, r.SerialNumber, r.ManufactureYear,
-            r.WarrantyUntil)).ToList();
+        var lines = (await grid.ReadAsync<GroupTransferLine>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<GroupTransferBook>().ConfigureAwait(false)).ToList();
         return new GroupTransferSource(head.TransactionTypeId, head.SellerPartnerId, head.Number, head.DocumentDate, lines, books);
     }
@@ -179,9 +176,6 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     public async Task<IReadOnlyList<GroupTransferRemaining>> GroupTransferRemainingAsync(int companyId, long intakeId, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<GroupTransferRemaining>(session.Proc("fa.usp_GroupTransfer_Lives",
             new { CompanyId = companyId, AssetIntakeId = intakeId }, ct)).ConfigureAwait(false)];
-
-    private sealed record GroupTransferLineRow(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
-        int? ClassificationId, string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateOnly? WarrantyUntil);
 
     private sealed record GroupTransferHeadRow(int TransactionTypeId, int? SellerPartnerId, string? Number, DateOnly DocumentDate);
 
@@ -267,9 +261,6 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string DisposalKind, byte Status, string? ReasonName,
         string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
-
-    private sealed record ChargeRow(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName, decimal? Amount,
-        DateOnly? DueDate, string? DecisionRef, bool IsCalamity);
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
         DateOnly DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,

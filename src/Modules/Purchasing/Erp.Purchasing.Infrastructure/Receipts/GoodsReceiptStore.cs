@@ -23,9 +23,9 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
-        var tracking = (await sets.ReadAsync<TrackingRow>().ConfigureAwait(false)).ToList();
-        var sources = (await sets.ReadAsync<SourceRow>().ConfigureAwait(false)).ToList();
-        var discrepancies = (await sets.ReadAsync<DiscrepancyRow>().ConfigureAwait(false)).ToList();
+        var tracking = (await sets.ReadAsync<ReceiptTrackingDto>().ConfigureAwait(false)).ToList();
+        var sources = (await sets.ReadAsync<ReceiptSourceDto>().ConfigureAwait(false)).ToList();
+        var discrepancies = (await sets.ReadAsync<ReceiptDiscrepancyDto>().ConfigureAwait(false)).ToList();
         if (h is null)
         {
             return null;
@@ -40,10 +40,9 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
                 l.CountedQty, l.AcceptedQty, l.RefusedQty, l.AcceptedQtyBase, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.NetAmount, l.NetAmountRon, l.VatAmountRon,
                 l.UnitCostRon, l.CostCenterId, l.ProjectId, l.CloseSourceRemainder, l.OverToleranceReason, l.Notes, l.InvoicedBase, l.PreviousCountedQty, l.IsReversed,
                 l.IsStockable, l.NonStockAssetKind))],
-            [.. tracking.Select(t => new ReceiptTrackingDto(t.Id, t.LineId, t.Seq, t.Qty, t.QtyBase, t.LotCode, t.ProductionDate, t.ExpiryDate, t.SerialNo, t.Gs1Raw, t.LotId,
-                t.SerialId, t.StockMovementId))],
-            [.. sources.Select(s => new ReceiptSourceDto(s.LineId, s.SourceDocumentType, s.SourceDocumentId, s.SourceLineId, s.SourceNumber))],
-            [.. discrepancies.Select(d => new ReceiptDiscrepancyDto(d.Id, d.LineId, (DiscrepancyKind)d.Kind, d.Qty, (DiscrepancyDecision)d.Decision, d.ReasonId, d.Notes, d.IsAuto))]);
+            [.. tracking],
+            [.. sources],
+            [.. discrepancies]);
     }
 
     public async Task<IReadOnlyList<ReceiptSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct) =>
@@ -72,8 +71,8 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_SetSources", new { CompanyId = companyId, Id = receiptId, Rows = JsonSerializer.Serialize(sources) }, ct));
 
     public async Task<IReadOnlyList<ReceiptSourceRow>> GetSourcesAsync(int companyId, long receiptId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<SourceDraftRow>(session.Proc("purch.usp_GoodsReceipt_Sources", new { CompanyId = companyId, Id = receiptId }, ct)).ConfigureAwait(false))
-            .Select(r => new ReceiptSourceRow(r.DestLineId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.DraftQty))];
+        (await session.Connection.QueryAsync<ReceiptSourceRow>(session.Proc("purch.usp_GoodsReceipt_Sources", new { CompanyId = companyId, Id = receiptId }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public Task<byte[]> ValidateAsync(int companyId, long id, string number, DateOnly today, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_Validate", new
@@ -88,13 +87,13 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
     public async Task<IReadOnlyList<ReceivedNotInvoicedRow>> GetReceivedNotInvoicedAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<NotInvoicedRow>(session.Proc("purch.usp_ReceivedNotInvoiced", new { CompanyId = companyId, AsOf = asOf }, ct))
-            .ConfigureAwait(false)).Select(r => new ReceivedNotInvoicedRow(r.PartnerId, r.DocumentId, r.DocumentType, r.Number, r.Date, r.NetAmountRon, r.VatAmountRon))];
+        [.. (await session.Connection.QueryAsync<ReceivedNotInvoicedRow>(session.Proc("purch.usp_ReceivedNotInvoiced", new { CompanyId = companyId, AsOf = asOf }, ct))
+            .ConfigureAwait(false))];
 
     public async Task<ReceiptRuleData> GetRuleDataAsync(int companyId, int partnerId, CancellationToken ct)
     {
-        var r = await session.Connection.QuerySingleAsync<RuleRow>(session.Proc("purch.usp_GoodsReceipt_RuleData", new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
-        return new ReceiptRuleData(r.BlindReceipt, r.BlindRecountAllowed, r.ReceiptCommitteeMode, r.ReceiptCommitteeAboveRon, r.ReceiptMinShelfLifePct);
+        var r = await session.Connection.QuerySingleAsync<ReceiptRuleData>(session.Proc("purch.usp_GoodsReceipt_RuleData", new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
+        return r;
     }
 
     public Task<byte[]> FinishCountingAsync(int companyId, long id, int userId, CancellationToken ct) =>
@@ -120,7 +119,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         }, ct)).ConfigureAwait(false);
         var head = await sets.ReadSingleAsync<ReversalRow>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<ReversalLineRow>().ConfigureAwait(false)).ToDictionary(x => x.OldLineId, x => x.NewLineId);
-        var tracking = (await sets.ReadAsync<ReversalTrackingRow>().ConfigureAwait(false)).Select(x => new ReceiptTrackingMap(x.OldTrackingId, x.NewTrackingId, x.OldMovementId)).ToList();
+        var tracking = (await sets.ReadAsync<ReceiptTrackingMap>().ConfigureAwait(false)).ToList();
         return new ReceiptReversalWritten(head.Id, head.RowVersion, head.FullyReversed, lines, tracking);
     }
 
@@ -131,8 +130,6 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     private sealed record ReversalRow(long Id, byte[] RowVersion, bool FullyReversed);
 
     private sealed record ReversalLineRow(long OldLineId, long NewLineId);
-
-    private sealed record ReversalTrackingRow(long OldTrackingId, long NewTrackingId, long? OldMovementId);
 
     private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReceiptDate, byte Status, string CurrencyCode, decimal NetAmount,
         decimal NetAmountRon, decimal VatAmountRon, string? SupplierDocNo, decimal InvoicedPct, byte[] RowVersion);
@@ -147,20 +144,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         decimal VatPercent, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal UnitCostRon, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder,
         string? OverToleranceReason, string? Notes, decimal? PreviousCountedQty, bool IsReversed, decimal InvoicedBase, bool IsStockable, byte NonStockAssetKind);
 
-    private sealed record TrackingRow(long Id, long LineId, short Seq, decimal Qty, decimal QtyBase, string? LotCode, DateOnly? ProductionDate, DateOnly? ExpiryDate, string? SerialNo,
-        string? Gs1Raw, int? LotId, int? SerialId, long? StockMovementId);
-
-    private sealed record DiscrepancyRow(long Id, long LineId, byte Kind, decimal Qty, byte Decision, int? ReasonId, string? Notes, bool IsAuto);
-
-    private sealed record RuleRow(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct);
-
-    private sealed record SourceRow(long LineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId, string? SourceNumber);
-
-    private sealed record SourceDraftRow(long DestLineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal DraftQty);
-
     private sealed record SourceLineRow(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
         decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int? WarehouseId, int? DepotId, long? OrderId,
         long? OrderLineId, DateOnly SourceDate, long? NoteId, string? SupplierDocNo, DateOnly? SupplierDocDate, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, bool IsStockable);
-
-    private sealed record NotInvoicedRow(int PartnerId, long DocumentId, string DocumentType, string Number, DateOnly Date, decimal NetAmountRon, decimal VatAmountRon);
 }

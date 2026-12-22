@@ -29,17 +29,13 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
             return null;
         }
 
-        var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
+        var lines = await grid.ReadAsync<InUseOperationLineData>().ConfigureAwait(false);
         var members = await grid.ReadAsync<InUseOperationMemberDto>().ConfigureAwait(false);
         var recoveries = await grid.ReadAsync<InUseOperationRecoveryData>().ConfigureAwait(false);
         return new InUseOperationData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Kind, h.Number,
             h.DocumentDate, h.Status, h.Reason, h.Notes, h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber,
             h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
-            [.. lines.Select(l => new InUseOperationLineData(l.Id, l.LineNumber, l.InUseRecordId, l.ItemId, l.ItemCode, l.ItemName, l.UomCode,
-                l.IndividualNumber, l.FromEmployeeId, l.FromEmployeeName, l.FromLocationId, l.FromLocationName, l.FromCostCenterId, l.RecordQuantity,
-                l.RecordValue, l.Quantity, l.Value, l.ToEmployeeId, l.ToEmployeeName, l.ToLocationId, l.ToLocationName, l.ToCostCenterId, l.ToCostCenterName,
-                l.Condition, l.NewRecordId, l.Treatment, l.ChargeEmployeeId, l.ChargeEmployeeName, l.ChargePartnerId, l.ChargePartnerName, l.ChargeAmount,
-                l.DueDate, l.DecisionRef, l.Notes))],
+            [.. lines],
             [.. members], [.. recoveries], h.RowVersion);
     }
 
@@ -120,11 +116,9 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 
     private static async Task<PostedInUseOperation> PostedAsync(SqlMapper.GridReader grid)
     {
-        var positions = (await grid.ReadAsync<PositionRow>().ConfigureAwait(false)).ToList();
+        var positions = (await grid.ReadAsync<InUseOperationPosition>().ConfigureAwait(false)).ToList();
         var version = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
-        return new PostedInUseOperation([.. positions.Select(p => new InUseOperationPosition(p.LineId, p.InUseRecordId, p.NewRecordId, p.ItemId, p.ItemName,
-            p.IndividualNumber, p.FromEmployeeId, p.FromLocationId, p.FromCostCenterId, p.ToEmployeeId, p.ToLocationId, p.ToCostCenterId, p.Quantity, p.Value,
-            p.Condition, p.Treatment, p.ChargeEmployeeId, p.ChargePartnerId, p.ChargeAmount, p.DueDate, p.DecisionRef))], version);
+        return new PostedInUseOperation([.. positions], version);
     }
 
     private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Kind, byte Status, string? Reason,
@@ -133,18 +127,6 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Behavior, byte Kind, string? Number, DateOnly DocumentDate,
         byte Status, string? Reason, string? Notes, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber,
         DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, short LineNumber, long InUseRecordId, int ItemId, string ItemCode, string ItemName, string UomCode,
-        string? IndividualNumber, int? FromEmployeeId, string? FromEmployeeName, int? FromLocationId, string? FromLocationName, int? FromCostCenterId,
-        decimal RecordQuantity, decimal RecordValue, decimal Quantity, decimal? Value, int? ToEmployeeId, string? ToEmployeeName, int? ToLocationId,
-        string? ToLocationName, int? ToCostCenterId, string? ToCostCenterName, byte? Condition, long? NewRecordId, byte? Treatment, int? ChargeEmployeeId,
-        string? ChargeEmployeeName, int? ChargePartnerId, string? ChargePartnerName, decimal? ChargeAmount, DateOnly? DueDate, string? DecisionRef,
-        string? Notes);
-
-    private sealed record PositionRow(long LineId, long InUseRecordId, long? NewRecordId, int ItemId, string ItemName, string? IndividualNumber,
-        int? FromEmployeeId, int? FromLocationId, int? FromCostCenterId, int? ToEmployeeId, int? ToLocationId, int? ToCostCenterId, decimal Quantity,
-        decimal Value, byte? Condition, byte? Treatment, int? ChargeEmployeeId, int? ChargePartnerId, decimal? ChargeAmount, DateOnly? DueDate,
-        string? DecisionRef);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 }

@@ -11,10 +11,9 @@ public sealed class CatalogReportStore(IDbSession session) : ISalesCatalogReport
     public async Task<IReadOnlyList<OrderBookData>> GetOrderBookAsync(int companyId, AnalysisScope scope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        var rows = await session.Connection.QueryAsync<OrderBookRowData>(session.Proc("sales.usp_Report_OrderBook",
+        var rows = await session.Connection.QueryAsync<OrderBookData>(session.Proc("sales.usp_Report_OrderBook",
             new { CompanyId = companyId, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new OrderBookData(r.OrderId, r.Number, r.DocDate, r.PartnerId, r.PartnerName, r.AgentName, r.OpenLines,
-            r.OpenAmountRon, r.NextDate, r.CreditHold, r.AdvanceHold))];
+        return [.. rows];
     }
 
     public async Task<IReadOnlyList<CustomerSalesData>> GetCustomerSalesAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope, CancellationToken ct)
@@ -28,23 +27,21 @@ public sealed class CatalogReportStore(IDbSession session) : ISalesCatalogReport
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        var rows = await session.Connection.QueryAsync<ActivityRowData>(session.Proc("sales.usp_Report_CustomerActivity",
+        var rows = await session.Connection.QueryAsync<CustomerActivityData>(session.Proc("sales.usp_Report_CustomerActivity",
             new { CompanyId = companyId, From = from, To = to, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new CustomerActivityData(r.PartnerId, r.PartnerName, r.LastOrderDate, r.LastInvoiceDate,
-            r.NetAmountRon, r.PrevNetAmountRon))];
+        return [.. rows];
     }
 
     public async Task<IReadOnlyList<PriceHistoryData>> GetPriceHistoryAsync(int companyId, int partnerId, DateOnly from, DateOnly to, int? itemVariantId,
         int? priceListId, DateOnly today, AnalysisScope scope, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        var rows = await session.Connection.QueryAsync<PriceRowData>(session.Proc("sales.usp_Report_PriceHistory", new
+        var rows = await session.Connection.QueryAsync<PriceHistoryData>(session.Proc("sales.usp_Report_PriceHistory", new
         {
             CompanyId = companyId, PartnerId = partnerId, From = from, To = to, ItemVariantId = itemVariantId,
             PriceListId = priceListId, Today = today, scope.AgentId, scope.Team,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new PriceHistoryData(r.DocDate, r.InvoiceId, r.Number, r.ItemVariantId, r.VariantCode, r.VariantName,
-            r.QtyBase, r.CurrencyCode, r.UnitPrice, r.NetPriceRon, r.ListPriceNow))];
+        return [.. rows];
     }
 
     public async Task<IReadOnlyList<PromotionData>> GetPromotionsAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope, CancellationToken ct)
@@ -63,24 +60,10 @@ public sealed class CatalogReportStore(IDbSession session) : ISalesCatalogReport
 
     public async Task<IReadOnlyList<LotTraceData>> GetLotTraceAsync(int companyId, string lotCode, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<LotRow>(session.Proc("sales.usp_Lot_Trace", new { CompanyId = companyId, LotCode = lotCode }, ct))
+        var rows = await session.Connection.QueryAsync<LotTraceData>(session.Proc("sales.usp_Lot_Trace", new { CompanyId = companyId, LotCode = lotCode }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new LotTraceData(r.DeliveryNoteId, r.DeliveryNoteNumber, r.DocDate, r.PartnerId, r.PartnerName, r.ItemVariantId,
-            r.VariantCode, r.VariantName, r.LotCode, r.ExpiryDate, r.QtyBase, r.OrderId, r.OrderNumber, r.Invoices, r.Returns))];
+        return [.. rows];
     }
 
     private sealed record FoundRow(long DocId, string? Number, DateOnly DocDate, string? PartnerName);
-
-    private sealed record LotRow(long DeliveryNoteId, string? DeliveryNoteNumber, DateOnly DocDate, int PartnerId, string PartnerName, int ItemVariantId,
-        string VariantCode, string VariantName, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase, long? OrderId, string? OrderNumber, string? Invoices,
-        string? Returns);
-
-    private sealed record OrderBookRowData(long OrderId, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, string? AgentName, int OpenLines,
-        decimal OpenAmountRon, DateOnly? NextDate, bool CreditHold, bool AdvanceHold);
-
-    private sealed record ActivityRowData(int PartnerId, string PartnerName, DateOnly? LastOrderDate, DateOnly? LastInvoiceDate, decimal NetAmountRon,
-        decimal PrevNetAmountRon);
-
-    private sealed record PriceRowData(DateOnly DocDate, long InvoiceId, string? Number, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase,
-        string CurrencyCode, decimal UnitPrice, decimal NetPriceRon, decimal? ListPriceNow);
 }

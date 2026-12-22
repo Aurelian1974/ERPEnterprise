@@ -78,7 +78,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
             ct)).ConfigureAwait(false);
         var head = (await grid.ReadAsync<ImportRow>().ConfigureAwait(false)).SingleOrDefault();
         var messages = (await grid.ReadAsync<MessageRow>().ConfigureAwait(false)).ToList();
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToLookup(l => l.MessageId);
+        var lines = (await grid.ReadAsync<OrderImportLineDto>().ConfigureAwait(false)).ToLookup(l => l.MessageId);
         if (head is null)
         {
             return null;
@@ -89,17 +89,13 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
             .. messages.Select(m => new OrderImportMessageDto(m.Id, m.MessageNo, m.CustomerOrderRef, m.CustomerOrderDate, m.BuyerFiscalCode, m.BuyerGln,
                 m.DeliveryGln, m.PartnerId, m.PartnerName, m.DeliveryPointId, m.RequestedDate, m.SalesOrderId, m.SalesOrderNumber,
                 (SalesOrderStatus?)m.SalesOrderStatus, (ImportMessageStatus)m.Status, m.ErrorText,
-                [.. lines[m.Id].Select(l => new OrderImportLineDto(l.Id, l.MessageId, l.LineNo, l.OurCode, l.Gtin, l.CustomerCode, l.Name, l.UomCode, l.Qty,
-                    l.UnitPrice, l.RequestedDate, l.ItemVariantId, l.VariantCode, l.UomId, (ImportLineStatus)l.MatchStatus, (CustomerMatchStep?)l.MatchStep,
-                    l.PriceDiffPct, l.OrderLineId, l.ResolvedAt))])),
+                [.. lines[m.Id]])),
         ]);
     }
 
     public async Task<IReadOnlyList<OrderImportRow>> ListAsync(int companyId, DateOnly? from, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_OrderImport_List",
-            new { CompanyId = companyId, From = from }, ct)).ConfigureAwait(false))
-        .Select(r => new OrderImportRow(r.Id, (OrderImportFormat)r.Format, r.FileName, r.ImportedAt, r.ImportedByName, r.Messages, r.Orders, r.Confirmed,
-            r.Duplicates, r.Errors, r.Unresolved)).ToList();
+        (await session.Connection.QueryAsync<OrderImportRow>(session.Proc("sales.usp_OrderImport_List",
+            new { CompanyId = companyId, From = from }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<OrderImportProfileDto>> ListProfilesAsync(int companyId, int? id, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ProfileRow>(session.Proc("sales.usp_OrderImportProfile_List", new { CompanyId = companyId, Id = id }, ct))
@@ -134,13 +130,6 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
     private sealed record MessageRow(long Id, short MessageNo, string? CustomerOrderRef, DateOnly? CustomerOrderDate, string? BuyerFiscalCode, string? BuyerGln,
         string? DeliveryGln, int? PartnerId, string? PartnerName, int? DeliveryPointId, DateOnly? RequestedDate, long? SalesOrderId, string? SalesOrderNumber,
         byte? SalesOrderStatus, byte Status, string? ErrorText);
-
-    private sealed record LineRow(long Id, long MessageId, short LineNo, string? OurCode, string? Gtin, string? CustomerCode, string? Name, string? UomCode, decimal Qty,
-        decimal? UnitPrice, DateOnly? RequestedDate, int? ItemVariantId, string? VariantCode, int? UomId, byte MatchStatus, byte? MatchStep, decimal? PriceDiffPct,
-        long? OrderLineId, DateTime? ResolvedAt);
-
-    private sealed record ListRow(long Id, byte Format, string FileName, DateTime ImportedAt, string ImportedByName, int Messages, int Orders, int Confirmed,
-        int Duplicates, int Errors, int Unresolved);
 
     private sealed record ProfileRow(int Id, string Code, string Name, int? PartnerId, string? PartnerName, string Delimiter, bool HasHeader, string DecimalSeparator,
         string DateFormat, string ColumnsJson, bool IsActive, byte[] RowVersion);

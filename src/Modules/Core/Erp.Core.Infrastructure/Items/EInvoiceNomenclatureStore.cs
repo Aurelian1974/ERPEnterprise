@@ -9,9 +9,8 @@ namespace Erp.Core.Infrastructure.Items;
 public sealed class EInvoiceNomenclatureStore(IDbSession session) : IEInvoiceNomenclatureStore, IWorkingCalendar
 {
     public async Task<IReadOnlyList<PublicHolidayDto>> ListHolidaysAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<HolidayRow>(session.Proc("core.usp_PublicHoliday_List",
-                new { From = from, To = to }, ct)).ConfigureAwait(false))
-            .Select(r => new PublicHolidayDto(r.HolidayDate, r.Name))];
+        [.. (await session.Connection.QueryAsync<PublicHolidayDto>(session.Proc("core.usp_PublicHoliday_List",
+                new { From = from, To = to }, ct)).ConfigureAwait(false))];
 
     public async Task<IReadOnlySet<DateOnly>> GetHolidaysAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
         (await ListHolidaysAsync(from, to, ct).ConfigureAwait(false)).Select(h => h.HolidayDate).ToHashSet();
@@ -31,6 +30,4 @@ public sealed class EInvoiceNomenclatureStore(IDbSession session) : IEInvoiceNom
 
     public Task SetItemCpvAsync(int itemId, string? cpvCode, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("core.usp_Item_SetCpvCode", new { ItemId = itemId, CpvCode = cpvCode, UserId = userId }, ct));
-
-    private sealed record HolidayRow(DateOnly HolidayDate, string Name);
 }

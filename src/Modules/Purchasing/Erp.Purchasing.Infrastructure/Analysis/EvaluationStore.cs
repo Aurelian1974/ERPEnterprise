@@ -36,10 +36,8 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
             return null;
         }
 
-        var criteria = (await grid.ReadAsync<CriterionRow>().ConfigureAwait(false)).Select(c => new EvaluationCriterionDto(c.Id, c.CriterionId, c.Code, c.Name, c.IsRequired,
-            c.HasExpiry, c.Rating, c.Notes, c.ExpiresOn)).ToList();
-        var actions = (await grid.ReadAsync<ActionRow>().ConfigureAwait(false)).Select(a => new EvaluationActionDto(a.Id, a.Description, a.ResponsibleSide, a.Responsible,
-            a.DueDate, a.Status)).ToList();
+        var criteria = (await grid.ReadAsync<EvaluationCriterionDto>().ConfigureAwait(false)).ToList();
+        var actions = (await grid.ReadAsync<EvaluationActionDto>().ConfigureAwait(false)).ToList();
         return new SupplierEvaluationDetail(new EvaluationHeaderDto(h.Id, h.Number, h.CampaignId, h.PartnerId, h.PartnerName, h.BuyerUserId, h.PeriodFrom,
             h.PeriodTo, h.Deliveries, h.OtdPct, h.InFullPct, h.OtifPct, h.QualityIssuePct, h.PriceDeviationPct, h.InvoiceMatchPct, h.RfqResponsePct,
             h.ActualLeadTimeDays, h.SpendRon, h.CalculatedScore, h.CalculatedClass, h.ManualScore, h.FinalScore, h.FinalClass, h.ProposedDecision, h.Decision, h.DecisionReason,
@@ -48,9 +46,8 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     }
 
     public async Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
-            .Select(r => new SupplierEvaluationRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.PeriodFrom, r.PeriodTo,
-                r.CalculatedScore, r.FinalScore, r.FinalClass, r.Decision, r.NextEvaluationDate, r.Status, r.OpenActions))];
+        (await session.Connection.QueryAsync<SupplierEvaluationRow>(session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
         SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct) =>
@@ -89,11 +86,4 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         decimal? RfqResponsePct, decimal? ActualLeadTimeDays, decimal SpendRon, decimal? CalculatedScore, byte CalculatedClass, decimal? ManualScore, decimal? FinalScore,
         byte FinalClass, byte? ProposedDecision, byte? Decision, string? DecisionReason, DateOnly? NextEvaluationDate, byte Status, DateTime? SubmittedAt, int? ApprovedBy,
         DateTime? ApprovedAt, string? ReturnComment, byte[] RowVersion, bool SupplierBlocked, string? SupplierBlockReason);
-
-    private sealed record CriterionRow(long Id, int CriterionId, string Code, string Name, bool IsRequired, bool HasExpiry, byte? Rating, string? Notes, DateOnly? ExpiresOn);
-
-    private sealed record ActionRow(long Id, string Description, byte ResponsibleSide, string? Responsible, DateOnly DueDate, byte Status);
-
-    private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, DateOnly PeriodFrom, DateOnly PeriodTo, decimal? CalculatedScore, decimal? FinalScore,
-        byte FinalClass, byte? Decision, DateOnly? NextEvaluationDate, byte Status, int OpenActions);
 }

@@ -43,13 +43,8 @@ public sealed class InventoryFinalizeStore(IDbSession session) : IInventoryFinal
             using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_InventoryCount_FinalizeBegin",
                 new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
             var h = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);
-            var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
-                .Select(l => new FinalizeLine(l.Id, l.ItemVariantId, l.LotId, l.NewLotCode, l.NewExpiryDate, l.SerialId, l.DiffQty, l.UnitCost, l.CompensatedQty,
-                    l.LotCorrectionQty, l.ShrinkageQty, l.ChargeableQty, l.NonChargeableQty))
-                .ToList();
-            var corrections = (await grid.ReadAsync<CorrectionRow>().ConfigureAwait(false))
-                .Select(c => new FinalizeLotCorrection(c.Id, c.ItemVariantId, c.FromLotId, c.ToLotId, c.NewLotCode, c.NewExpiryDate, c.Qty))
-                .ToList();
+            var lines = (await grid.ReadAsync<FinalizeLine>().ConfigureAwait(false)).ToList();
+            var corrections = (await grid.ReadAsync<FinalizeLotCorrection>().ConfigureAwait(false)).ToList();
             var reasons = (await grid.ReadAsync<(string Code, int Id)>().ConfigureAwait(false)).ToDictionary(r => r.Code, r => r.Id, StringComparer.Ordinal);
             return new FinalizePlan(new FinalizeHeader(h.Id, h.Number, h.WarehouseId, h.WarehouseKind, h.DepotId, h.ReferenceDate,
                 (InventoryCountType)h.CountType, h.HandoverId), lines, corrections, reasons);
@@ -89,11 +84,6 @@ public sealed class InventoryFinalizeStore(IDbSession session) : IInventoryFinal
 
     private sealed record HeaderRow(long Id, string Number, int WarehouseId, byte WarehouseKind, int? DepotId, DateOnly ReferenceDate, byte CountType,
         int? HandoverId);
-
-    private sealed record LineRow(long Id, int ItemVariantId, int? LotId, string? NewLotCode, DateOnly? NewExpiryDate, int? SerialId, decimal DiffQty,
-        decimal UnitCost, decimal CompensatedQty, decimal LotCorrectionQty, decimal ShrinkageQty, decimal ChargeableQty, decimal NonChargeableQty);
-
-    private sealed record CorrectionRow(int Id, int ItemVariantId, int FromLotId, int? ToLotId, string? NewLotCode, DateOnly? NewExpiryDate, decimal Qty);
 
     private sealed record EndRow(long Id, string Number, byte[] RowVersion, int? HandoverId);
 

@@ -28,15 +28,13 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
             return null;
         }
 
-        var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
-        var records = await grid.ReadAsync<RecordRow>().ConfigureAwait(false);
+        var lines = await grid.ReadAsync<InUseIssueLineData>().ConfigureAwait(false);
+        var records = await grid.ReadAsync<InUseIssueRecordData>().ConfigureAwait(false);
         return new InUseIssueData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Number, h.DocumentDate,
             h.SourceStockIssueId, h.SourceNumber, h.PostsOffBalance, h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt,
             h.CreatedBy,
-            [.. lines.Select(l => new InUseIssueLineData(l.Id, l.LineNumber, l.SourceLineId, l.ItemId, l.ItemCode, l.ItemName, l.ItemVariantId, l.UomCode,
-                l.Quantity, l.UnitValue, l.Amount, l.EmployeeId, l.EmployeeName, l.LocationId, l.LocationName, l.CostCenterId, l.CostCenterName, l.Notes,
-                l.PlacedOn))],
-            [.. records.Select(r => new InUseIssueRecordData(r.Id, r.IssueLineId, r.IndividualNumber, r.Quantity, r.Value))],
+            [.. lines],
+            [.. records],
             h.RowVersion);
     }
 
@@ -159,12 +157,6 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Behavior, string? Number, DateOnly DocumentDate,
         long? SourceStockIssueId, string? SourceNumber, bool PostsOffBalance, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate,
         string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
-        string UomCode, decimal Quantity, decimal UnitValue, decimal Amount, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-        int? CostCenterId, string? CostCenterName, string? Notes, DateOnly? PlacedOn);
-
-    private sealed record RecordRow(long Id, long IssueLineId, string? IndividualNumber, decimal Quantity, decimal Value);
 
     private sealed record PositionRow(long RecordId, long IssueLineId, int ItemId, string ItemCode, string ItemName, int? EmployeeId, int? LocationId,
         int? CostCenterId, string? IndividualNumber, decimal Quantity, decimal Value);

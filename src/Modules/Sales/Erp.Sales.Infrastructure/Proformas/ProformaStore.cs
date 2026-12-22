@@ -37,8 +37,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
             return null;
         }
 
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new ProformaLineDto(l.Id, l.LineNo, l.SourceLineId, l.ItemVariantId,
-            l.VariantCode, l.UomId, l.UomCode, l.Qty, l.UnitPrice, l.Description, l.VatRateId, l.VatPercent, l.NetAmount, l.VatAmount)).ToList();
+        var lines = (await grid.ReadAsync<ProformaLineDto>().ConfigureAwait(false)).ToList();
         var payments = (await grid.ReadAsync<PaymentRow>().ConfigureAwait(false)).Select(Payment).ToList();
         var header = new ProformaHeaderDto(h.Id, h.Number, h.DocDate, h.DueDate, h.TransactionTypeId, h.TransactionCode, (ProformaKind)h.Kind, h.PartnerId,
             h.PartnerName, h.SalesOrderId, h.SalesOrderNumber, h.SalesQuoteId, h.SalesQuoteNumber, h.AdvancePct, h.AdvanceAmount, h.CurrencyCode.Trim(),
@@ -127,9 +126,6 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
         decimal PaidAmount, byte Status, string? Email, string? Note, DateTime? IssuedAt, DateTime? CancelledAt, string? CancelNote, int CreatedBy,
         string CreatedByName, byte[] RowVersion);
 
-    private sealed record LineRow(long Id, short LineNo, long? SourceLineId, int? ItemVariantId, string? VariantCode, int? UomId, string? UomCode, decimal? Qty,
-        decimal? UnitPrice, string Description, int? VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount);
-
     private sealed record PaymentRow(long Id, long ProformaId, string SourceModule, long SourceDocumentId, long SourceLineId, string? Number, DateOnly PaymentDate,
         decimal Amount, decimal AmountRon, byte MatchedBy, DateTime LinkedAt);
 
@@ -152,13 +148,10 @@ public sealed class SalesDocumentSendStore(IDbSession session) : ISalesDocumentS
     }
 
     public async Task<IReadOnlyList<SalesDocumentSendDto>> ListAsync(int companyId, SalesDocumentType documentType, long id, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SendRow>(session.Proc("sales.usp_SalesDocument_Sends",
-            new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, ct)).ConfigureAwait(false))
-        .Select(r => new SalesDocumentSendDto(r.Id, r.Revision, (SendChannel)r.Channel, r.Recipient, r.SentAt, r.SentBy, r.SentByName, r.AttachmentId)).ToList();
+        (await session.Connection.QueryAsync<SalesDocumentSendDto>(session.Proc("sales.usp_SalesDocument_Sends",
+            new { CompanyId = companyId, DocumentType = (byte)documentType, Id = id }, ct)).ConfigureAwait(false)).ToList();
 
     private sealed record StateRow(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
-
-    private sealed record SendRow(long Id, short Revision, byte Channel, string? Recipient, DateTime SentAt, int SentBy, string SentByName, int? AttachmentId);
 }
 
 /// <summary>

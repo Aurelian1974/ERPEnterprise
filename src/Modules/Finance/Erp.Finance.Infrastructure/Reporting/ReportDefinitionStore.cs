@@ -10,8 +10,8 @@ namespace Erp.Finance.Infrastructure.Reporting;
 public sealed class ReportDefinitionStore(IDbSession session) : IReportDefinitionStore
 {
     public async Task<IReadOnlyList<ReportDefinitionItemDto>> ListAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_ReportDefinition_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new ReportDefinitionItemDto(r.Id, r.Code, r.Name, r.Kind, r.Version, r.ValidFrom, r.ValidTo, r.Rows)).ToList();
+        (await session.Connection.QueryAsync<ReportDefinitionItemDto>(session.Proc("fin.usp_ReportDefinition_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
+        .ToList();
 
     public async Task<ReportDefinitionData?> GetAsync(int companyId, int? id, string? code, DateOnly? onDate, CancellationToken ct)
     {
@@ -54,8 +54,6 @@ public sealed class ReportDefinitionStore(IDbSession session) : IReportDefinitio
         return companies.Select(c => new ReportCompany(c.Id, c.Code, c.Name, dims[c.Id].Select(d => new ReportDimension(d.Id, d.DimensionType, d.Code)).ToList()))
             .ToList();
     }
-
-    private sealed record ItemRow(int Id, string Code, string Name, byte Kind, short Version, DateOnly? ValidFrom, DateOnly? ValidTo, int Rows);
 
     private sealed record HeaderRow(int Id, string Code, string Name, byte Kind, int? ChartId, short Version, DateOnly? ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
 }

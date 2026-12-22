@@ -52,8 +52,7 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     }
 
     public async Task<IReadOnlyList<LotChangeItemDto>> ListLotChangesAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<LotChangeItemRow>(session.Proc("inv.usp_LotChange_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new LotChangeItemDto(r.Id, r.Number, r.WarehouseId, r.WarehouseCode, r.DocumentDate, r.Status, r.LineCount))
+        (await session.Connection.QueryAsync<LotChangeItemDto>(session.Proc("inv.usp_LotChange_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .ToList();
 
     public Task<InventorySaved> SetLotChangeStatusAsync(int companyId, int id, byte status, string? number, byte[] rowVersion, bool check, int userId,
@@ -98,9 +97,7 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     }
 
     public async Task<IReadOnlyList<RecallItemDto>> ListRecallsAsync(int companyId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RecallItemRow>(session.Proc("inv.usp_Recall_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new RecallItemDto(r.Id, r.Number, r.DocumentDate, r.SourceKind, r.SupplierLotCode, r.Status, r.LotCount,
-            r.CustomerCount))
+        (await session.Connection.QueryAsync<RecallItemDto>(session.Proc("inv.usp_Recall_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .ToList();
 
     public async Task<(InventorySaved Saved, IReadOnlyList<(int LotId, LotStatus Status, int? SupplierPartnerId)> Lots, int Customers)> ValidateRecallAsync(
@@ -159,16 +156,11 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
     private sealed record LotChangeLineRow(long LineId, int LineNumber, int ItemVariantId, string VariantCode, int FromLotId, string FromCku, int? ToLotId,
         string? ToCku, string? NewLotCode, DateOnly? NewExpiryDate, decimal QtyBase);
 
-    private sealed record LotChangeItemRow(int Id, string? Number, int WarehouseId, string WarehouseCode, DateOnly DocumentDate, byte Status, int LineCount);
-
     private sealed record RecallRow(int Id, string? Number, DateOnly DocumentDate, byte SourceKind, string Reason, int? SupplierPartnerId, string? SupplierName,
         string? SupplierLotCode, byte Status, DateTime? ValidatedAt, DateTime? ClosedAt, byte[] RowVersion);
 
     private sealed record RecallCustomerRow(long Id, int LotId, string CkuCode, int? PartnerId, string? PartnerName, string SourceDocumentType,
         long SourceDocumentId, string? SourceDocumentNumber, DateOnly MovementDate, decimal QtyBase, byte? Outcome, string? OutcomeNote);
-
-    private sealed record RecallItemRow(int Id, string? Number, DateOnly DocumentDate, byte SourceKind, string? SupplierLotCode, byte Status, int LotCount,
-        int CustomerCount);
 
     private sealed record TraceHeadRow(int LotId, string CkuCode, string LotCode, string? SupplierLotCode, DateTime? ExpiryDate, byte Status,
         int? SupplierPartnerId, string? SupplierName, DateOnly? FirstReceiptDate, string? ReceiptDocumentType, string? ReceiptDocumentNumber,

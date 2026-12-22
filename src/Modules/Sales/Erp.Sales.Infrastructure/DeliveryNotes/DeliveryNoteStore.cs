@@ -52,14 +52,8 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
             h.CostAmountRon, h.PrintValues, (SalesDeliveryNoteStatus)h.Status, h.NoteToCustomer, h.CreatedAt, h.CreatedBy, h.CreatedByName, h.ValidatedAt,
             h.RowVersion, h.DeliveryOrderId, h.DeliveryOrderNumber, h.ConsignmentWarehouseId, h.DeliveryPlanId, h.DeliveryPlanNumber, h.DeliveredAt,
             h.ReceivedByName, h.PodAttachmentId, h.ConfirmedAt, h.DestinationCountryCode?.Trim());
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new SalesDeliveryNoteLineDto(l.Id, l.LineNo, l.SalesOrderLineId,
-            l.SalesOrderId, l.SalesOrderNumber, l.ReversalOfLineId, l.ItemVariantId, l.VariantCode, l.VariantName, l.IsStockable, l.UomId, l.UomCode, l.Qty,
-            l.QtyBase, l.ListPrice, l.UnitPrice, l.DiscountPct, l.VatRateId, l.VatPercent, l.NetAmount, l.VatAmount, l.NetAmountRon, l.VatAmountRon,
-            l.UnitCostRon, l.CostAmountRon, l.CustomerItemCode, l.MinShelfLifeDays, l.ReversedQtyBase, l.InvoicedQtyBase, l.DeliveryOrderLineId,
-            l.ReceivedQtyBase, l.ReceiveDifferenceReasonId, l.PendingReversalQtyBase, l.UnitGrossWeightKg, l.UnitNetWeightKg, l.CnCode)).ToList();
-        var lots = (await grid.ReadAsync<LotRow>().ConfigureAwait(false)).Select(t => new SalesDeliveryNoteLotDto(t.Id, t.LineId, t.LotId, t.SerialId, t.LotCode,
-            t.ExpiryDate, t.QtyBase, t.ReversalOfLotId, t.StockMovementId, t.UnitCostRon, t.CostAmountRon, t.ReversedQtyBase,
-            t.DeliveryOrderPickId)).ToList();
+        var lines = (await grid.ReadAsync<SalesDeliveryNoteLineDto>().ConfigureAwait(false)).ToList();
+        var lots = (await grid.ReadAsync<SalesDeliveryNoteLotDto>().ConfigureAwait(false)).ToList();
         return new SalesDeliveryNoteDetail(header, lines, lots);
     }
 
@@ -147,11 +141,10 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
 
     public async Task<IReadOnlyList<UninvoicedDeliveryDto>> GetUninvoicedAsync(int companyId, int? partnerId, DateOnly upToDate, DateOnly today, int userId,
         CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<UninvoicedRow>(session.Proc("sales.usp_DeliveryNote_Uninvoiced", new
+        [.. (await session.Connection.QueryAsync<UninvoicedDeliveryDto>(session.Proc("sales.usp_DeliveryNote_Uninvoiced", new
         {
             CompanyId = companyId, PartnerId = partnerId, UpToDate = upToDate, Today = today, UserId = userId,
-        }, ct)).ConfigureAwait(false)).Select(r => new UninvoicedDeliveryDto(r.DeliveryNoteId, r.Number, r.DocDate, r.PartnerId, r.PartnerName, r.Status,
-            r.DeliveredAt, r.AgeDays, r.NetAmountRon, r.VatAmountRon, r.TotalAmountRon, r.LegalDeadline, r.AlertKind))];
+        }, ct)).ConfigureAwait(false))];
 
     public Task<IReadOnlyList<UninvoicedDeliveryDto>> GetUninvoicedAsync(int companyId, int? partnerId, DateOnly upToDate, CancellationToken ct) =>
         GetUninvoicedAsync(companyId, partnerId, upToDate, upToDate, 0, ct);
@@ -166,9 +159,6 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
     private sealed record LineIdRow(short LineNo, long Id);
 
     private sealed record StatusRow(long Id, byte Status);
-
-    private sealed record UninvoicedRow(long DeliveryNoteId, string Number, DateOnly DocDate, int PartnerId, string PartnerName, byte Status,
-        DateTime? DeliveredAt, int AgeDays, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, DateOnly LegalDeadline, byte AlertKind);
 
     private sealed record SourceRow(long SalesOrderId, string? SalesOrderNumber, byte OrderStatus, int PartnerId, int? DeliveryPointId, int? PayerPartnerId,
         int WarehouseId, string CurrencyCode, decimal ExchangeRate, string? CustomerOrderRef, int? ShippingMethodId, bool CreditHold, bool AdvanceHold,
@@ -186,16 +176,6 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
         DateTime? ValidatedAt, byte[] RowVersion, long? DeliveryOrderId, string? DeliveryOrderNumber, int? ConsignmentWarehouseId, long? DeliveryPlanId,
         string? DeliveryPlanNumber, DateTime? DeliveredAt, string? ReceivedByName, int? PodAttachmentId, DateTime? ConfirmedAt,
         string? DestinationCountryCode);
-
-    private sealed record LineRow(long Id, short LineNo, long? SalesOrderLineId, long? SalesOrderId, string? SalesOrderNumber, long? ReversalOfLineId,
-        int ItemVariantId, string VariantCode, string VariantName, bool IsStockable, int UomId, string UomCode, decimal Qty, decimal QtyBase, decimal? ListPrice,
-        decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount, decimal NetAmountRon,
-        decimal VatAmountRon, decimal? UnitCostRon, decimal? CostAmountRon, string? CustomerItemCode, short? MinShelfLifeDays, decimal ReversedQtyBase,
-        decimal InvoicedQtyBase, long? DeliveryOrderLineId, decimal? ReceivedQtyBase, int? ReceiveDifferenceReasonId, decimal PendingReversalQtyBase,
-        decimal UnitGrossWeightKg, decimal UnitNetWeightKg, string? CnCode);
-
-    private sealed record LotRow(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase, long? ReversalOfLotId,
-        long? StockMovementId, decimal? UnitCostRon, decimal? CostAmountRon, decimal ReversedQtyBase, long? DeliveryOrderPickId);
 
     private sealed record ListRow(long Id, string? Number, DateOnly DocDate, string TransactionCode, bool IsReversal, long? ReversalOfId, int PartnerId,
         string PartnerName, int WarehouseId, string CurrencyCode, decimal NetAmount, decimal TotalAmount, decimal TotalAmountRon, byte Status,

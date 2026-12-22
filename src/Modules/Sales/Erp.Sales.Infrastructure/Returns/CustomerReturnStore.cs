@@ -41,26 +41,20 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
             h.PolicyOverride, h.CurrencyCode.Trim(), h.QualityCheck, (CustomerReturnStatus)h.Status, h.ApprovedAt, h.ApprovalValidUntil, h.ReceivedAt,
             h.VerifiedAt, h.ClosedAt, h.CreditNoteId, h.CreditNoteNumber, (SalesInvoiceStatus?)h.CreditNoteStatus, h.CostAmountRon, h.Notes, h.CreatedAt,
             h.CreatedBy, h.CreatedByName, h.RowVersion, h.IsDeposit);
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new CustomerReturnLineDto(l.Id, l.LineNo, l.DeliveryNoteLineId,
-            l.ItemVariantId, l.VariantCode, l.VariantName, l.IsStockable, l.UomId, l.UomCode, l.QtyAnnounced, l.QtyReceived, l.ReasonId,
-            (ReturnDisposition)l.Disposition, l.DispositionQty, l.DispositionByName, l.DispositionAt, l.DispositionNote, l.CreditQty, l.UninvoicedQty, l.UnitPrice,
-            l.DiscountPct, l.VatRateId, l.VatPercent, l.UnitCostRon, l.CostAmountRon)).ToList();
-        var lots = (await grid.ReadAsync<LotRow>().ConfigureAwait(false)).Select(t => new CustomerReturnLotDto(t.Id, t.LineId, t.DeliveryNoteLotId, t.LotId,
-            t.SerialId, t.LotCode, t.ExpiryDate, t.QtyBase, t.UnitCostRon, t.StockMovementId)).ToList();
+        var lines = (await grid.ReadAsync<CustomerReturnLineDto>().ConfigureAwait(false)).ToList();
+        var lots = (await grid.ReadAsync<CustomerReturnLotDto>().ConfigureAwait(false)).ToList();
         return new CustomerReturnDetail(header, lines, lots);
     }
 
     public async Task<IReadOnlyList<CustomerReturnRow>> ListAsync(int companyId, GetReturns query, int userId, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Return_List", new
+        return [.. (await session.Connection.QueryAsync<CustomerReturnRow>(session.Proc("sales.usp_Return_List", new
         {
             CompanyId = companyId, UserId = userId, Today = today, Status = (byte?)query.Status, query.PartnerId,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(), From = query.From,
             To = query.To, query.Pending,
-        }, ct)).ConfigureAwait(false)).Select(r => new CustomerReturnRow(r.Id, r.Number, r.DocDate, r.TransactionCode, r.PartnerId, r.PartnerName,
-            r.DeliveryNoteId, r.DeliveryNoteNumber, r.ReasonName, (CustomerReturnStatus)r.Status, r.QtyAnnounced, r.QtyReceived, r.PendingLines, r.CostAmountRon,
-            r.ReceivedAt, r.CreditNoteId, r.CreditNoteNumber, r.ApprovalValidUntil))];
+        }, ct)).ConfigureAwait(false))];
     }
 
     public Task<byte[]> SetStatusAsync(int companyId, long id, byte action, DateOnly? validUntil, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -170,18 +164,6 @@ public sealed class CustomerReturnStore(IDbSession session) : ICustomerReturnSto
         DateTime? ApprovedAt, DateOnly? ApprovalValidUntil, DateTime? ReceivedAt, DateTime? VerifiedAt, DateTime? ClosedAt, long? CreditNoteId,
         string? CreditNoteNumber, byte? CreditNoteStatus, decimal CostAmountRon, string? Notes, DateTime CreatedAt, int CreatedBy, string CreatedByName,
         byte[] RowVersion, bool IsDeposit);
-
-    private sealed record LineRow(long Id, short LineNo, long? DeliveryNoteLineId, int ItemVariantId, string VariantCode, string VariantName, bool IsStockable,
-        int UomId, string UomCode, decimal QtyAnnounced, decimal QtyReceived, int? ReasonId, byte Disposition, decimal? DispositionQty,
-        string? DispositionByName, DateTime? DispositionAt, string? DispositionNote, decimal CreditQty, decimal UninvoicedQty, decimal UnitPrice,
-        decimal DiscountPct, int VatRateId, decimal VatPercent, decimal? UnitCostRon, decimal? CostAmountRon);
-
-    private sealed record LotRow(long Id, long LineId, long? DeliveryNoteLotId, int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyBase,
-        decimal? UnitCostRon, long? StockMovementId);
-
-    private sealed record ListRow(long Id, string Number, DateOnly DocDate, string TransactionCode, int PartnerId, string PartnerName, long? DeliveryNoteId,
-        string? DeliveryNoteNumber, string ReasonName, byte Status, decimal QtyAnnounced, decimal QtyReceived, int PendingLines, decimal CostAmountRon,
-        DateTime? ReceivedAt, long? CreditNoteId, string? CreditNoteNumber, DateOnly? ApprovalValidUntil);
 }
 
 /// <summary>Notele de credit prin sales.usp_Credit_* (V6 3.3–3.5, 3.8).</summary>

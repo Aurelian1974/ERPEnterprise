@@ -46,11 +46,8 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
     }
 
     public async Task<IReadOnlyList<ValuationChangeListItemDto>> ListChangesAsync(int companyId, byte? status, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(session.Proc("inv.usp_ValuationMethodChange_List", new { CompanyId = companyId, Status = status }, ct))
-            .ConfigureAwait(false))
-        .Select(r => new ValuationChangeListItemDto(r.Id, r.Number, (ValuationMethod)r.NewMethod, r.EffectiveDate, r.Status, r.ItemCount,
-            r.FirstItemName))
-        .ToList();
+        (await session.Connection.QueryAsync<ValuationChangeListItemDto>(session.Proc("inv.usp_ValuationMethodChange_List", new { CompanyId = companyId, Status = status }, ct))
+            .ConfigureAwait(false)).ToList();
 
     public async Task<(InventorySaved Saved, IReadOnlyList<(int ItemId, ValuationMethod OldMethod)> Items, IReadOnlyList<CostKey> Keys)> ValidateChangeAsync(
         int companyId, int id, byte[] rowVersion, string number, DateOnly today, int userId, CancellationToken ct)
@@ -96,8 +93,6 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
 
     private sealed record PreviewRow(string VariantCode, string VariantName, string WarehouseCode, string? DepotCode, decimal Qty, int OpenLayers, decimal Value,
         decimal? AverageCost);
-
-    private sealed record ListRow(int Id, string? Number, byte NewMethod, DateOnly EffectiveDate, byte Status, int ItemCount, string? FirstItemName);
 
     private sealed record LayerRow(long Id, int WarehouseId, string WarehouseCode, string? DepotCode, int? LotId, string SourceDocument, string? OriginDocument,
         DateOnly LayerDate, decimal QtyIn, decimal QtyRemaining, decimal UnitCost, decimal ValueRemaining, bool IsNegative);

@@ -17,12 +17,11 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
             CompanyId = companyId, filter.Search, filter.Scope, filter.AssetGroupId, filter.LocationId, filter.ResponsibleEmployeeId, filter.WithoutCommissioning,
             filter.BelowThreshold, WarrantyFrom = today, WarrantyTo = filter.WarrantyExpiring ? today.AddDays(60) : (DateOnly?)null, filter.Page, filter.PageSize,
         }, ct)).ConfigureAwait(false);
-        var rows = (await grid.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
+        var rows = (await grid.ReadAsync<AssetListRow>().ConfigureAwait(false)).ToList();
         var totals = await grid.ReadSingleAsync<TotalsRow>().ConfigureAwait(false);
         var counts = await grid.ReadSingleAsync<CountsRow>().ConfigureAwait(false);
         return new AssetListPage(
-            [.. rows.Select(r => new AssetListRow(r.Id, r.InventoryNumber, r.Name, r.SerialNumber, r.AssetGroupCode, r.Status, r.BelowThreshold, r.CommissioningDate,
-                r.WarrantyUntil, r.LocationName, r.ResponsibleName, r.BookGross, r.BookDepreciation, r.BookNet, r.TaxNet))],
+            [.. rows],
             totals.Total, totals.BookGross, totals.BookDepreciation, totals.BookNet, counts.WithoutCommissioning ?? 0, counts.BelowThreshold ?? 0,
             counts.WarrantyExpiring ?? 0);
     }
@@ -46,8 +45,7 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
         var history = (await grid.ReadAsync<HistoryRow>().ConfigureAwait(false)).Select(x => new AssetHistoryRow(x.DocumentType, x.DocumentId, x.Number,
             x.TransactionCode, x.DocumentDate, x.MovementType, x.PeriodDate, x.BookGrossDelta, x.BookDepreciationDelta,
             x.TaxGrossDelta, x.TaxDepreciationDelta)).ToList();
-        var commissionings = (await grid.ReadAsync<CommissioningRow>().ConfigureAwait(false)).Select(c => new AssetCommissioningRefDto(c.Id, c.Number,
-            c.TransactionCode, c.CommissioningDate, c.Status, c.IsAutomatic, c.ReversalDate)).ToList();
+        var commissionings = (await grid.ReadAsync<AssetCommissioningRefDto>().ConfigureAwait(false)).ToList();
 
         var source = h.IntakeId is { } intakeId
             ? new AssetSourceDto(intakeId, h.IntakeNumber, h.IntakeTransactionCode!, h.IntakeDocumentDate!.Value, h.IntakeLineNumber ?? 0,
@@ -81,10 +79,6 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
             CompanyId = companyId, UserId = userId, Id = id, PropertyVatClass = propertyVatClass, PropertyVatOption = propertyVatOption, RowVersion = rowVersion,
         }, ct)).ConfigureAwait(false);
 
-    private sealed record ListRow(long Id, string InventoryNumber, string Name, string? SerialNumber, string AssetGroupCode, byte Status, bool BelowThreshold,
-        DateOnly? CommissioningDate, DateOnly? WarrantyUntil, string? LocationName, string? ResponsibleName, decimal? BookGross, decimal? BookDepreciation,
-        decimal? BookNet, decimal? TaxNet);
-
     private sealed record TotalsRow(int Total, decimal BookGross, decimal BookDepreciation, decimal BookNet);
 
     private sealed record CountsRow(int? WithoutCommissioning, int? BelowThreshold, int? WarrantyExpiring);
@@ -108,7 +102,4 @@ public sealed class AssetRegisterStore(IDbSession session) : IAssetRegisterStore
 
     private sealed record HistoryRow(string DocumentType, long DocumentId, string? Number, string? TransactionCode, DateOnly? DocumentDate, string MovementType,
         DateOnly PeriodDate, decimal BookGrossDelta, decimal BookDepreciationDelta, decimal TaxGrossDelta, decimal TaxDepreciationDelta, long FirstId);
-
-    private sealed record CommissioningRow(long Id, string? Number, string TransactionCode, DateOnly CommissioningDate, byte Status, bool IsAutomatic,
-        DateOnly? ReversalDate);
 }

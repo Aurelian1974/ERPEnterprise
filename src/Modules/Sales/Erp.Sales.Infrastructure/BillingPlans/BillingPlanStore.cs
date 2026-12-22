@@ -41,10 +41,8 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new BillingPlanLineDto(l.Id, l.LineNo, l.ItemVariantId, l.VariantCode,
             l.VariantName, l.LineText, l.UomId, l.UomCode.Trim(), l.Qty, l.UnitPrice, l.VatRateId, l.ValidFrom, l.ValidTo, l.CostCenterId, l.ProjectId))
             .ToList();
-        var indexations = (await grid.ReadAsync<IndexRow>().ConfigureAwait(false))
-            .Select(i => new BillingPlanIndexationDto(i.EffectiveFrom, i.Pct, i.Source, i.AmountBefore, i.AmountAfter, i.CreatedAt, i.Reference)).ToList();
-        var invoices = (await grid.ReadAsync<InvoiceRow>().ConfigureAwait(false)).Select(i => new BillingPlanInvoiceDto(i.InvoiceId, i.Number, i.DocDate,
-            i.PeriodFrom, i.PeriodTo, i.TotalAmount, (SalesInvoiceStatus)i.Status)).ToList();
+        var indexations = (await grid.ReadAsync<BillingPlanIndexationDto>().ConfigureAwait(false)).ToList();
+        var invoices = (await grid.ReadAsync<BillingPlanInvoiceDto>().ConfigureAwait(false)).ToList();
         return new BillingPlanDetail(header, lines, indexations, invoices);
     }
 
@@ -114,15 +112,11 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
     private sealed record LineRow(long Id, short LineNo, int? ItemVariantId, string? VariantCode, string? VariantName, string? LineText, int UomId, string UomCode,
         decimal Qty, decimal UnitPrice, int VatRateId, DateOnly? ValidFrom, DateOnly? ValidTo, int? CostCenterId, int? ProjectId);
 
-    private sealed record IndexRow(DateOnly EffectiveFrom, decimal Pct, byte Source, decimal AmountBefore, decimal AmountAfter, DateTime CreatedAt, string? Reference);
-
     private sealed record ForecastRow(long Id, string? Number, int PartnerId, string CurrencyCode, byte Frequency, byte IntervalCount, byte BillingDay,
         byte BillingMode, DateOnly? EndDate, DateOnly NextPeriodStart, byte Indexation, decimal? IndexationPct, DateOnly? NextIndexationDate,
         short PaymentTermDays);
 
     private sealed record ForecastLineRow(long PlanId, decimal Qty, decimal UnitPrice, decimal VatPercent, DateOnly? ValidFrom, DateOnly? ValidTo);
-
-    private sealed record InvoiceRow(long InvoiceId, string? Number, DateOnly DocDate, DateOnly PeriodFrom, DateOnly PeriodTo, decimal TotalAmount, byte Status);
 }
 
 /// <summary>Indicii preturilor de consum prin sales.usp_ConsumerPriceIndex_* (V5 3.6).</summary>

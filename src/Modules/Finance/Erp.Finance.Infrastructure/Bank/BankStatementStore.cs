@@ -52,14 +52,14 @@ public sealed class BankStatementStore(IDbSession session) : IBankStatementStore
                 RemittanceRules.ExtractFiscalCode(l.RemittanceInfo), RemittanceRules.ExtractDocumentNo(l.RemittanceInfo));
         }
 
-        var row = await session.Connection.QuerySingleAsync<ImportedRow>(session.Proc("fin.usp_BankStatement_Import", new
+        var row = await session.Connection.QuerySingleAsync<BankStatementImported>(session.Proc("fin.usp_BankStatement_Import", new
         {
             CompanyId = companyId, statement.TreasuryAccountId, statement.BankStatementFileId, statement.StatementNo,
             StatementDate = statement.StatementDate, PeriodFrom = statement.PeriodFrom,
             PeriodTo = statement.PeriodTo, statement.CurrencyCode, statement.OpeningBalance, statement.ClosingBalance,
             Source = (byte)statement.Source, Lines = lines.AsTableValuedParameter("fin.BankStatementLineList"), UserId = userId,
         }, ct)).ConfigureAwait(false);
-        return new BankStatementImported(row.BankStatementId, row.LineCount, row.SkippedCount, (ContinuityStatus)row.ContinuityStatus);
+        return row;
     }
 
     public Task<byte[]> AcceptGapAsync(int companyId, int bankStatementId, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -145,8 +145,6 @@ public sealed class BankStatementStore(IDbSession session) : IBankStatementStore
         r.RowVersion);
 
     private sealed record AccountRow(int Id, string Code, string CurrencyCode, string? Iban, byte? StatementFormat, string? CsvMapping);
-
-    private sealed record ImportedRow(int BankStatementId, int LineCount, int SkippedCount, byte ContinuityStatus);
 
     private sealed record StatementRow(int Id, int TreasuryAccountId, string AccountCode, string AccountName, string? StatementNo, DateOnly StatementDate,
         DateOnly PeriodFrom, DateOnly PeriodTo, string CurrencyCode, decimal OpeningBalance, decimal ClosingBalance, byte Source, byte Status,

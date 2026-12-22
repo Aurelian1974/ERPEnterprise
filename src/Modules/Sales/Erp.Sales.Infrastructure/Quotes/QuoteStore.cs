@@ -18,8 +18,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
         var json = JsonSerializer.Serialize(items.Select(i => new { i.ItemVariantId, i.UomId }));
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Quote_LineData",
             new { CompanyId = companyId, PartnerId = partnerId, DocDate = docDate, Items = json }, ct)).ConfigureAwait(false);
-        var rows = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(r => new QuoteItemData(r.ItemVariantId, r.RequestedUomId, r.ItemId, r.VariantCode,
-            r.IsActive, r.IsStockable, r.UomId, r.FactorToBase, r.VatRateId, r.VatPercent, r.CustomerItemCode)).ToList();
+        var rows = (await grid.ReadAsync<QuoteItemData>().ConfigureAwait(false)).ToList();
         var settings = (await grid.ReadAsync<QuoteSettings>().ConfigureAwait(false)).SingleOrDefault()
             ?? throw SalesNotInitialized.Error();
         var partner = (await grid.ReadAsync<QuotePartner>().ConfigureAwait(false)).SingleOrDefault();
@@ -53,8 +52,7 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var schedules = (await grid.ReadAsync<ScheduleRow>().ConfigureAwait(false)).ToLookup(s => s.LineId);
-        var sends = (await grid.ReadAsync<SendRow>().ConfigureAwait(false))
-            .Select(s => new SalesSendDto(s.Id, s.Revision, (SendChannel)s.Channel, s.Recipient, s.SentAt, s.SentByName, s.AttachmentId)).ToList();
+        var sends = (await grid.ReadAsync<SalesSendDto>().ConfigureAwait(false)).ToList();
 
         var header = new QuoteHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.TransactionCode, (QuoteKind)h.Kind, h.PartnerId, h.PartnerName,
             h.IsProspect, h.ContactId, h.ContactName, h.QuoteEmail, h.DeliveryPointId, h.SalesAgentId, h.SalesAgentName, h.SalesChannelId, h.CustomerRfqRef,
@@ -72,13 +70,11 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
     }
 
     public async Task<IReadOnlyList<QuoteRow>> ListAsync(int companyId, GetQuotes query, int userId, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Quote_List", new
+        (await session.Connection.QueryAsync<QuoteRow>(session.Proc("sales.usp_Quote_List", new
         {
             CompanyId = companyId, UserId = userId, Today = today, Status = (byte?)query.Status, query.PartnerId, query.SalesAgentId, query.Search,
             query.ExpiringSoon, query.Unanswered,
-        }, ct)).ConfigureAwait(false)).Select(r => new QuoteRow(r.Id, r.Number, r.DocDate, (QuoteKind)r.Kind, r.PartnerId, r.PartnerName, r.IsProspect,
-            r.SalesAgentId, r.SalesAgentName, r.CurrencyCode, r.NetAmount, r.MaxNetAmount, r.ValidUntil, (QuoteStatus)r.Status, r.Revision, r.CustomerRfqRef,
-            r.SentAt, r.NextFollowUpDate, r.DaysToExpiry, r.DaysWithoutAnswer, r.ExpiringSoon)).ToList();
+        }, ct)).ConfigureAwait(false)).ToList();
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("sales.usp_Quote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
@@ -124,9 +120,8 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
         State("sales.usp_Quote_Cancel", new { CompanyId = companyId, cancel.Id, cancel.ReasonId, cancel.Note, cancel.RowVersion, UserId = userId }, ct);
 
     public async Task<IReadOnlyList<QuoteExpired>> ExpireAsync(int companyId, DateOnly today, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ExpiredRow>(session.Proc("sales.usp_Quote_ExpireScan", new { CompanyId = companyId, Today = today }, ct))
-            .ConfigureAwait(false)).Select(r => new QuoteExpired(r.Id, r.Number, (QuoteStatus)r.NewStatus, r.NetAmountRon, r.MaxNetAmountRon, r.OpportunityId))
-        .ToList();
+        (await session.Connection.QueryAsync<QuoteExpired>(session.Proc("sales.usp_Quote_ExpireScan", new { CompanyId = companyId, Today = today }, ct))
+            .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<SalesRevisionRow>> ListRevisionsAsync(int companyId, long id, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SalesRevisionRow>(session.Proc("sales.usp_Quote_Revisions", new { CompanyId = companyId, Id = id }, ct))
@@ -147,14 +142,9 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
 
     private static string Lines(QuoteSave q) => JsonSerializer.Serialize(q.Lines);
 
-    private sealed record ItemRow(int ItemVariantId, int? RequestedUomId, int ItemId, string VariantCode, bool IsActive, bool IsStockable, int UomId,
-        decimal? FactorToBase, int VatRateId, decimal VatPercent, string? CustomerItemCode);
-
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record StateRow(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
-
-    private sealed record ExpiredRow(long Id, string? Number, byte NewStatus, decimal NetAmountRon, decimal MaxNetAmountRon, long? OpportunityId);
 
     private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, byte Kind, int PartnerId,
         string PartnerName, bool IsProspect, int? ContactId, string? ContactName, string? QuoteEmail, int? DeliveryPointId, int? SalesAgentId, string? SalesAgentName,
@@ -172,10 +162,4 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
         string? CustomerItemCode, string? LeadTimeText, bool? IsAccepted, decimal? AcceptedQty);
 
     private sealed record ScheduleRow(long Id, long LineId, short Seq, DateOnly RequestedDate, decimal Qty);
-
-    private sealed record SendRow(long Id, short Revision, byte Channel, string? Recipient, DateTime SentAt, string SentByName, int? AttachmentId);
-
-    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, byte Kind, int PartnerId, string PartnerName, bool IsProspect, int? SalesAgentId,
-        string? SalesAgentName, string CurrencyCode, decimal NetAmount, decimal MaxNetAmount, DateOnly ValidUntil, byte Status, short Revision,
-        string? CustomerRfqRef, DateTime? SentAt, DateOnly? NextFollowUpDate, int? DaysToExpiry, int? DaysWithoutAnswer, bool ExpiringSoon);
 }
