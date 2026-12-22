@@ -73,7 +73,7 @@ public static class CashFlowRules
         for (var i = 0; i < shares.Count; i++)
         {
             var b = shares[i];
-            var part = i == shares.Count - 1 ? left : PrecisionRounding.Amount(amount * b.Share / total, amounts);
+            var part = i == shares.Count - 1 ? left : PrecisionRounding.Magnitude(amount * b.Share / total, amounts);
             left -= part;
             tranches.Add(new CollectionTranche(Max(dueDate.AddDays(b.AvgDaysLate + extraDays), start), part, b.IsUncollectible));
         }

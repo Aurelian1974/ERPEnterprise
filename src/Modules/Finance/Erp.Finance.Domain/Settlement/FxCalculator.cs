@@ -185,7 +185,7 @@ public static class FxCalculator
         var total = 0m;
         foreach (var run in shares.Where(s => s.RevaluationDate >= date && s.AppliedOn > 0))
         {
-            var part = PrecisionRounding.Amount(run.AppliedDifferenceRon * Math.Min(amount, run.AppliedOn) / run.AppliedOn, amounts);
+            var part = PrecisionRounding.Magnitude(run.AppliedDifferenceRon * Math.Min(amount, run.AppliedOn) / run.AppliedOn, amounts);
             if (part != 0)
             {
                 corrections.Add(new FxCorrection(itemId, run.RunId, amount, -part));

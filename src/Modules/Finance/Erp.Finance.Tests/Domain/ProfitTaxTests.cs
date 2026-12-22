@@ -129,4 +129,19 @@ public sealed class ProfitTaxTests
         Assert.Equal((800m, 41_800m), (rows["REVALUATION_RESERVE_TAXABLE"], rows["FISCAL_RESULT"]));
         Assert.Equal((0m, 0m, 40_800m), (onlyReserve["DEPRECIATION_BOOK"], onlyReserve["DEPRECIATION_TAX"], onlyReserve["FISCAL_RESULT"]));
     }
+
+    [Theory]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    [InlineData(0.125, 0.12)]
+    [InlineData(-0.125, -0.12)]
+    public void A_negative_line_is_the_mirror_of_the_positive_one_on_a_directional_rounding_mode(double deductions, double expected)
+    {
+        // Randul se rotunjeste ca marime, cu semnul pus dupa (R112): pe modul 3 (in jos), -0,125 da -0,12, nu -0,13.
+        var precision = TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
+
+        var result = ProfitTax.Compute([new ProfitTaxTurnover('7', 1, -1_000m)], [new ProfitTaxManualRow("DEDUCTIONS", (decimal)deductions, "Test")], 1, 16m, 0m, precision);
+
+        Assert.Equal((decimal)expected, result.Lines.Single(l => l.RowCode == "DEDUCTIONS").Amount);
+    }
 }

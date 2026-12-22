@@ -66,4 +66,18 @@ public sealed class ReportFormulaTests
         var values = ReportFormula.Evaluate(rows, a => a.Measure == AccountMeasure.FixedAssetScrap ? 40m : 0m, TestPrecision.Default);
         Assert.Equal(80m, values["F40.09.4"]);
     }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    public void A_negative_row_is_the_mirror_of_the_positive_one_on_a_directional_rounding_mode()
+    {
+        // 0,25 / 2 = 0,125: pe modul 3 (in jos) randul da 0,12, iar randul cu semnul schimbat -0,12, nu -0,13 (marimea rotunjita, semnul dupa, R112).
+        var precision = TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
+        var rows = ReportFormula.Validate(new Dictionary<string, string> { ["A"] = "SD(5121) / 2", ["B"] = "0 - SD(5121) / 2" }, Chart);
+
+        var values = ReportFormula.Evaluate(rows, _ => 0.25m, precision);
+
+        Assert.Equal((0.12m, -0.12m), (values["A"], values["B"]));
+    }
 }

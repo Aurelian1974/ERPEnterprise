@@ -78,4 +78,22 @@ public sealed class CashFlowRulesTests
             new DateOnly(2026, 3, 1)).Count);
         Assert.Single(CashFlowRules.Occurrences(new DateOnly(2026, 3, 1), Recurrence.Once, null, null, new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)));
     }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    public void The_tranches_of_a_negative_amount_mirror_the_ones_of_the_positive_amount_on_a_directional_rounding_mode()
+    {
+        // 0,25 pe istoricul 60% / 30% / 10%: 0,15, apoi 0,075 (pe modul 3, in jos: 0,07) si restul 0,03. Functia e simetrica: o suma negativa se imparte la
+        // fel, cu minus (rotunjirea cu semn ar da -0,08 si restul -0,02, R112). Prognoza ii trimite azi numai sume pozitive.
+        var precision = TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
+        var due = new DateOnly(2026, 12, 1);
+        var start = new DateOnly(2026, 11, 24);
+
+        var plus = CashFlowRules.Collections(0.25m, due, start, History, precision);
+        var minus = CashFlowRules.Collections(-0.25m, due, start, History, precision);
+
+        Assert.Equal([0.15m, 0.07m, 0.03m], plus.Select(t => t.Amount));
+        Assert.Equal([-0.15m, -0.07m, -0.03m], minus.Select(t => t.Amount));
+    }
 }

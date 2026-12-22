@@ -174,7 +174,7 @@ internal sealed class GetCashFlowForecastVsActualHandler(ICashFlowSnapshotStore 
                 perUnit[a.CurrencyCode] = rate;
             }
 
-            converted.Add((a.Date, a.CategoryId, PrecisionRounding.Amount(a.Amount * rate, amounts)));
+            converted.Add((a.Date, a.CategoryId, PrecisionRounding.Magnitude(a.Amount * rate, amounts)));
         }
 
         var categories = await cashFlow.CategoriesAsync(cancellationToken).ConfigureAwait(false);
@@ -276,7 +276,7 @@ internal sealed class GetCashFlowActualDocumentsHandler(ICashFlowSnapshotStore s
                 perUnit[row.CurrencyCode] = rate;
             }
 
-            converted.Add((row, PrecisionRounding.Amount(row.Amount * rate, amounts)));
+            converted.Add((row, PrecisionRounding.Magnitude(row.Amount * rate, amounts)));
         }
 
         var groups = converted.GroupBy(c => c.Row.PartnerId)

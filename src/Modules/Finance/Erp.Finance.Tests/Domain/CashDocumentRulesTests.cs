@@ -60,4 +60,20 @@ public sealed class CashDocumentRulesTests
         Assert.Equal("Finance.CashIn", CashDocumentRules.DocumentTypeOf(CashDocumentKind.CashIn));
         Assert.Null(CashDocumentRules.DocumentTypeOf(CashDocumentKind.OpeningBalance));
     }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    public void A_negative_part_is_the_rounded_magnitude_with_the_sign_put_after_on_a_directional_rounding_mode()
+    {
+        // Incasare de 100 EUR explicata ca 101,25 si -1,25 (comisionul retinut), la 4,90, pe modul 3 (in jos): 496,125 da 496,12, iar -6,125 da
+        // -6,12 (marimea, semnul dupa), deci suma partilor e totalul de 490,00. Rotunjirea cu semn ar da -6,13 si un ban mutat pe partea mare (R112).
+        static decimal Down(decimal value) => decimal.Round(value, 2, MidpointRounding.ToNegativeInfinity);
+
+        var (lines, total) = CashDocumentRules.ToRon([101.25m, -1.25m], 4.90m, Down);
+
+        Assert.Equal(490.00m, total);
+        Assert.Equal([496.12m, -6.12m], lines);
+        Assert.Equal((-6.12m, -6.12m), (CashDocumentRules.ToRon([-1.25m], 4.90m, Down).Total, -CashDocumentRules.ToRon([1.25m], 4.90m, Down).Total));
+    }
 }

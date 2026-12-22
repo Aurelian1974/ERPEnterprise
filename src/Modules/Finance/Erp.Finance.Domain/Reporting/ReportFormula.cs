@@ -211,7 +211,7 @@ public static class ReportFormula
         {
             if (!values.TryGetValue(code, out var v))
             {
-                v = PrecisionRounding.Amount(Eval(rows[code]), amounts);
+                v = PrecisionRounding.Magnitude(Eval(rows[code]), amounts);
                 values[code] = v;
             }
 

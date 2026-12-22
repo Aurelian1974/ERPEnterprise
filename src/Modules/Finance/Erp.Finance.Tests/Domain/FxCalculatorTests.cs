@@ -74,4 +74,26 @@ public sealed class FxCalculatorTests
         // EUR platit in USD: cursul din cursurile in lei ale ambelor monede.
         Assert.Equal(1.086957m, FxCalculator.CrossRate(CrossRateRule.BnrOnPaymentDate, 5m, 4.6m, 0m, 4.95m, 4.6m));
     }
+
+    [Theory]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    [InlineData(0.25, 0.12)]
+    [InlineData(-0.25, -0.12)]
+    public void The_share_of_a_revaluation_difference_is_the_rounded_magnitude_with_the_sign_put_after(double applied, double share)
+    {
+        // Reevaluarea a aplicat ±0,25 lei pe restul de 2 EUR; alocarea de 1 EUR, cu data dinaintea ei, ia jumatate: ±0,125. Pe modul 3 (in jos)
+        // marimea da 0,12 si semnul se pune dupa, ca fin.usp_FxRevaluation_Validate; rotunjirea cu semn ar da -0,13 pentru pierdere (R112).
+        var precision = TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
+        var invoice = new FxItem(1, PartnerRole.Customer, OpenItemKind.Invoice, "EUR", 5m, 2m, 10m);
+        var payment = new FxItem(2, PartnerRole.Customer, OpenItemKind.Payment, "EUR", 5m, -1m, -5m);
+        var date = new DateOnly(2026, 11, 20);
+        var runs = new Dictionary<long, IReadOnlyList<FxRunShare>> { [1] = [new FxRunShare(7, new DateOnly(2026, 11, 30), (decimal)applied, 2m)] };
+
+        var row = Assert.Single(FxCalculator.Plan(Items(invoice, payment), [new FxRequest(1, 2, 1m) { AllocationDate = date }], precision, runs));
+
+        var correction = Assert.Single(row.Corrections);
+        Assert.Equal((1L, 7, 1m, -(decimal)share), (correction.OpenItemId, correction.RunId, correction.ForeignAmount, correction.DifferenceRon));
+        Assert.Equal((decimal)share, row.DifferenceRon);
+    }
 }

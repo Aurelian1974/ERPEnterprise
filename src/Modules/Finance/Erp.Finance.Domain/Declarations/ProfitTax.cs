@@ -77,7 +77,7 @@ public static class ProfitTax
         var lines = new List<ProfitTaxLine>();
         var order = 0;
         void Add(string code, string label, decimal amount, bool isManual = false) =>
-            lines.Add(new ProfitTaxLine(code, label, ++order, isManual, PrecisionRounding.Amount(amount, amounts), isManual ? Reason(code) : null));
+            lines.Add(new ProfitTaxLine(code, label, ++order, isManual, PrecisionRounding.Magnitude(amount, amounts), isManual ? Reason(code) : null));
 
         if (regime == 2)
         {

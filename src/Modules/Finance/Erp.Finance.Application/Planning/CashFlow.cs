@@ -120,7 +120,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
                 perUnit[currency] = rate;
             }
 
-            return PrecisionRounding.Amount(amount * rate, amounts);
+            return PrecisionRounding.Magnitude(amount * rate, amounts);
         }
 
         var accounts = new List<(ForecastAccountRow, decimal)>();
@@ -154,7 +154,7 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
         foreach (var plan in inputs.PlanItems)
         {
             var signed = plan.Direction switch { 1 => Math.Abs(plan.Amount), 2 => -Math.Abs(plan.Amount), _ => plan.Amount };
-            var amount = PrecisionRounding.Amount(signed * plan.Probability / 100m, amounts);
+            var amount = PrecisionRounding.Magnitude(signed * plan.Probability / 100m, amounts);
             foreach (var date in CashFlowRules.Occurrences(plan.FirstDate, plan.Recurrence, plan.RecurrenceDay, plan.EndDate, start, to))
             {
                 common.Add(new CashFlowEntry(date, plan.CategoryId, plan.TreasuryAccountId, plan.CurrencyCode, amount,

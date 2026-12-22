@@ -64,11 +64,14 @@ public static class CashDocumentRules
     /// <summary>
     /// Echivalentul in lei (regulile 2 si 3, P7): totalul = rotunjire(total × curs), fiecare linie = rotunjire(suma × curs), iar diferenta
     /// de rotunjire fata de suma liniilor se pune pe linia cu valoarea absoluta cea mai mare. <paramref name="perUnit"/> = lei pe o unitate.
+    /// O suma negativa (partea de sens opus a explicatiei unei linii de extras, de exemplu comisionul retinut) se rotunjeste ca marime, cu
+    /// semnul pus dupa, ca pe modurile cu directie sa fie oglinda aceleiasi sume pozitive (R112).
     /// </summary>
     public static (IReadOnlyList<decimal> Lines, decimal Total) ToRon(IReadOnlyList<decimal> amounts, decimal perUnit, Func<decimal, decimal> round)
     {
-        var total = round(amounts.Sum() * perUnit);
-        var lines = amounts.Select(a => round(a * perUnit)).ToArray();
+        decimal Magnitude(decimal value) => value < 0 ? -round(-value) : round(value);
+        var total = Magnitude(amounts.Sum() * perUnit);
+        var lines = amounts.Select(a => Magnitude(a * perUnit)).ToArray();
         var difference = total - lines.Sum();
         if (difference != 0 && lines.Length > 0)
         {
