@@ -82,16 +82,13 @@ public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClas
     {
         // Minus de 0,5 bucati la costul 0,25 pe modul 3 (in jos): inv.usp_InventoryCount_CloseCounting rotunjeste marimea (0,12) si pune semnul
         // dupa, ca inv.usp_InventoryCount_Settlement si ca motorul de cost; rotunjirea valorii cu semn ar da -0,13 (R112).
-        const string SetMode = """
-            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
-            """;
         var warehouse = await NewDepot();
         var (item, ids) = await NewItem(Unique("IF"), true, "U");
         await Send(new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.None, null, null, null, false, null));
         var variant = ids[0];
         await Post(false, Move("LOAD", warehouse, variant, 1, 0.25m));
         var count = await Start(warehouse, CountFreezeMode.ScopeItems, scope: variant);
-        await Execute(SetMode, new { Mode = 3, Database.CompanyId });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToNegativeInfinity);
         try
         {
             await CountAndClose(count, (variant, null, "0.5"));
@@ -104,7 +101,7 @@ public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClas
         finally
         {
             // Celelalte teste ale clasei lucreaza pe politica implicita.
-            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
 

@@ -99,12 +99,7 @@ public sealed class AltMappingResultsIntegrationTests : FinanceTestBase, IClassF
         var away = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
         Assert.Equal([("6100", 2, 500.13m), ("6400", 2, 500.12m)], away);
         Assert.Equal([500.13m, 500.12m], Erp.Finance.Domain.Accounts.MappingRules.Split(1000.25m, [50m, 50m], Erp.Testing.Sql.TestPrecision.Default));
-        await using (var connection = new SqlConnection(Database.ConnectionString))
-        {
-            await connection.ExecuteAsync("""
-                UPDATE p SET RoundingMode = 0 FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @Company
-                """, new { Company = Database.CompanyId });
-        }
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
 
         var even = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
         Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], even);
@@ -112,12 +107,7 @@ public sealed class AltMappingResultsIntegrationTests : FinanceTestBase, IClassF
 
         // Mod cu directie (3, in jos): procedura rotunjeste marimea si pune semnul dupa (core.fn_RoundMagnitude), deci nota in rosu a aceleiasi
         // sume se imparte in oglinda: 500,12 + 500,13 si -500,12 + -500,13; rotunjirea valorii cu semn ar da -500,13 + -500,12.
-        await using (var connection = new SqlConnection(Database.ConnectionString))
-        {
-            await connection.ExecuteAsync("""
-                UPDATE p SET RoundingMode = 3 FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @Company
-                """, new { Company = Database.CompanyId });
-        }
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToNegativeInfinity);
 
         var floor = Erp.Testing.Sql.TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
         Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList());

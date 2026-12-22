@@ -163,15 +163,11 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         // 0,5 bucati la pretul de lista 0,25 = 0,125. Pe modul 3 (in jos) sales.usp_Fact_Write rotunjeste marimea si pune semnul dupa: factura
         // scrie 0,12, iar nota de credit a returului intreg -0,12; rotunjirea valorii cu semn ar da -0,13 si un rest de -0,01 (R112).
         await Ensure();
-        const string SetMode = """
-            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @C;
-            SELECT 1;
-            """;
         const string ListValue = """
             SELECT f.ListAmountRon FROM sales.SalesFactLine AS f JOIN sales.SalesInvoiceLine AS l ON l.Id = f.InvoiceLineId
             WHERE f.InvoiceId = @Id AND l.ListPrice IS NOT NULL
             """;
-        await Query<int>(SetMode, new { Mode = 3, C = Database.CompanyId });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToNegativeInfinity);
         try
         {
             var d = await Delivered(0.5m, 0.25m, 0.10m);
@@ -189,7 +185,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         finally
         {
             // Celelalte teste ale clasei lucreaza pe politica implicita.
-            await Query<int>(SetMode, new { Mode = 1, C = Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
 

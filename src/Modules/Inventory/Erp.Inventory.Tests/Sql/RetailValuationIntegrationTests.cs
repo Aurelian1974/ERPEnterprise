@@ -95,10 +95,7 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
         Assert.Equal((0.13m, 0.13m), (away.CostAmount, (await Retail(away.MovementId)).Retail));
         Assert.Equal(0.13m, PrecisionRounding.Amount(0.5m * 0.25m, Erp.Testing.Sql.TestPrecision.Default));
 
-        const string SetMode = """
-            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
-            """;
-        await Execute(SetMode, new { Mode = 0, Database.CompanyId });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
         try
         {
             var even = (await Post(Today.AddDays(-1), Line("LOAD", store, variant, 0.5m, 0.25m))).Movements.Single();
@@ -107,7 +104,7 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
 
             // Modul 3 (in jos) depinde de semn: motorul si procedura rotunjesc marimea si pun semnul dupa, deci intrarea si iesirea aceleiasi
             // cantitati se anuleaza (0,12 si -0,12; rotunjirea valorii cu semn ar da -0,13 la iesire si un rest de -0,01 la stoc zero).
-            await Execute(SetMode, new { Mode = 3, Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToNegativeInfinity);
             var other = await Variant();
             await SetPrice(store, other, 0.25m, Today.AddDays(-3));
             var entry = (await Post(Today.AddDays(-1), Line("LOAD", store, other, 0.5m, 0.25m))).Movements.Single();
@@ -132,7 +129,7 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
         finally
         {
             // Celelalte teste ale clasei lucreaza pe politica implicita.
-            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
 

@@ -129,13 +129,10 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal(100.01m, (await Send(new GetAssetDepreciationPlan(half))).Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December)
             .Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture)));
         await Send(new AddAssetSubsidy(half, "4751", months * 50.005m, new DateOnly(2026, 11, 25), "Contract finantare 13/2026"));
-        const string SetMode = """
-            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
-            """;
         const decimal halfRelease = 50.00m;
 
         // AML: linia GRANT_RELEASE = cota lunii (soldul acopera tot brutul); totalul amortizarii BOOK nu o cuprinde.
-        await Execute(SetMode, new { Mode = 0, Database.CompanyId });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
         long runId;
         try
         {
@@ -143,7 +140,7 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         }
         finally
         {
-            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
 
         Assert.Equal(halfRelease, await Query<decimal>(

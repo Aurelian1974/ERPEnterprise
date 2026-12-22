@@ -198,9 +198,6 @@ public sealed class InventorySettlementIntegrationTests : InventoryTestBase, ICl
     {
         // 5 bucati x (1,20 - 1,175) = 0,125 lei: 0,13 pe modul implicit (jumatatea departe de zero), 0,12 pe modul 0 (jumatatea la par). Valoarea o
         // scriu inv.usp_InventoryCount_ProposeSettlement si inv.usp_InventoryCompensation_Save, cu core.fn_RoundAmount (R112).
-        const string SetMode = """
-            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
-            """;
         var warehouse = await NewDepot();
         var (_, still) = await Stocked(warehouse, "APA05", 100, 1.20m);
         var (_, sparkling) = await Stocked(warehouse, "APA05G", 100, 1.175m);
@@ -228,7 +225,7 @@ public sealed class InventorySettlementIntegrationTests : InventoryTestBase, ICl
         var byCommission = await Settled();
         Assert.Equal(("0.13", "0.13"), (byCommission.ValueDiff, byCommission.Amount));
 
-        await Execute(SetMode, new { Mode = 0, Database.CompanyId });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
         try
         {
             // Perechea scrisa ramane cu valoarea ei; propunerea refacuta o calculeaza cu modul de acum.
@@ -244,7 +241,7 @@ public sealed class InventorySettlementIntegrationTests : InventoryTestBase, ICl
         }
         finally
         {
-            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
 }

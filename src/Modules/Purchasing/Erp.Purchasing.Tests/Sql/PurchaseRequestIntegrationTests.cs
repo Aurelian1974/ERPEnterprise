@@ -161,7 +161,7 @@ public sealed class PurchaseRequestIntegrationTests(PurchasingDatabase database)
     {
         // R102: suma liniilor rotunjite, după modul de rotunjire al firmei. Linia a treia (0,004999999999) e 0,00: produsul nu se scurtează înainte de rotunjire.
         await Rules();
-        await Execute("UPDATE core.PrecisionPolicy SET RoundingMode = @rounding WHERE Code = N'STANDARD'", new { rounding = (byte)rounding });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, rounding);
         try
         {
             var (item, _) = await NewStockItem();
@@ -175,7 +175,7 @@ public sealed class PurchaseRequestIntegrationTests(PurchasingDatabase database)
         }
         finally
         {
-            await Execute("UPDATE core.PrecisionPolicy SET RoundingMode = 1 WHERE Code = N'STANDARD'", new { });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
 

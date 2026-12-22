@@ -80,9 +80,7 @@ public sealed class RoundingModeIntegrationTests(FinanceDatabase database) : Fin
         Assert.Equal((-expected, expected, -expected, -expected), (item, fromEvent, balance, asOf));
     }
 
-    private Task Mode(MidpointRounding mode) => Execute("""
-        UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
-        """, new { Mode = (byte)mode, Database.CompanyId });
+    private Task Mode(MidpointRounding mode) => CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, mode);
 
     private Task Rate(string currency, decimal rate) => Execute("""
         MERGE core.ExchangeRate AS t USING (SELECT @Currency AS CurrencyCode, d.RateDate FROM (VALUES (@Day), (@Before)) AS d (RateDate)) AS s

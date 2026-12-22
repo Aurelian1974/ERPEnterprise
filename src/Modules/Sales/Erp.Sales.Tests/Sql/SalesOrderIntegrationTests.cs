@@ -405,11 +405,7 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
         var partner = await Database.CreatePartner("Cafe Avans Par SRL");
         var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
         var c = await Catalog(1m);
-        const string SetMode = """
-            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @C;
-            SELECT 1;
-            """;
-        await Query<int>(SetMode, new { Mode = 0, C = Database.CompanyId });
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
         try
         {
             var (id, _) = await Confirmed(Order(partner, c.ListId, warehouse, [Line(c.Variants[0], 1m)], advancePct: 50m));
@@ -429,7 +425,7 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
         finally
         {
             // Celelalte teste ale clasei lucreaza pe politica implicita.
-            await Query<int>(SetMode, new { Mode = 1, C = Database.CompanyId });
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
 
