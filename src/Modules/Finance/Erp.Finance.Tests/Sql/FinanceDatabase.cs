@@ -257,6 +257,14 @@ public abstract class FinanceTestBase(FinanceDatabase database)
             FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
     }
 
+    /// <summary>Cursul BNR al euro pentru o zi (pus sau inlocuit), cu multiplicatorul 1.</summary>
+    protected Task<int> Rate(DateOnly date, decimal rate) => Query<int>("""
+        MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
+        WHEN MATCHED THEN UPDATE SET Rate = @Rate, Multiplier = 1
+        WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
+        SELECT @@ROWCOUNT
+        """, new { Day = date.ToDateTime(TimeOnly.MinValue), Rate = rate });
+
     protected static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
     /// <summary>Contul ales pe linie pentru alte incasari / plati (tipuri fara cont corespondent, cerut la validare).</summary>

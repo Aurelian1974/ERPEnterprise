@@ -9,6 +9,7 @@ using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Domain.Bank;
 using Erp.Finance.Domain.Planning;
 using Erp.Finance.Tests.Bank;
+using Erp.Testing.Sql;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -143,6 +144,44 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
         var foreign = await Assert.ThrowsAsync<ErpException>(() => Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start.AddDays(-1))));
         Assert.Equal("FIN_CASHFLOW_PERIOD_NOT_FOUND", foreign.Code);
         await Run(new SaveCashFlowAlertRules([]));
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    public async Task The_actuals_of_a_currency_account_are_converted_as_a_rounded_magnitude_on_a_directional_rounding_mode()
+    {
+        Permissions.UnionWith([FinancePermissions.BankStatementReconcile, FinancePermissions.BankStatementValidate]);
+        var today = BusinessDay.Today(TimeProvider.System);
+        for (var back = 0; back <= 7; back++)
+        {
+            await Rate(today.AddDays(-back), 4.90m);
+        }
+
+        // Un comision de 10,25 EUR platit azi dintr-un cont in euro: la 4,90 valoreaza -50,225 lei, jumatate de ban.
+        var (account, iban) = await NewBank("EUR", Company);
+        var imported = Assert.Single((await Import(account, StatementFiles.Camt053(iban, "EUR", 100m,
+            [new TestEntry(today, -10.25m, Unique("COM"), null, null, "Comision")], "1"), companyId: Company)).Statements);
+        var line = Assert.Single((await Run(new GetBankStatement(imported.BankStatementId))).Lines);
+        var fee = await OperationType("BANK-COMISION");
+        var explained = await Run(new ExplainBankStatementLine(line.Id, [new BankLinePartInput(fee, "-10.25", null, null, null, null, null, null, null, null, null)],
+            line.RowVersion));
+        await Run(new ValidateBankStatementLines([new BankLineVersion(line.Id, explained.RowVersion)]));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Company, MidpointRounding.ToNegativeInfinity);
+        try
+        {
+            // Modul 3 (in jos): marimea coboara la 50,22 si semnul platii se pune dupa; rotunjirea cu semn ar da -50,23.
+            var id = await Run(new TakeCashFlowSnapshot("Valuta", today, today.AddDays(27), Granularity.Week, account));
+            var comparison = await Run(new GetCashFlowForecastVsActual(id));
+            var row = comparison.Rows.Single(r => r.Code == "CREDITE");
+            Assert.Equal(Money(-50.22m), row.ActualRon[0]);
+            var documents = await Run(new GetCashFlowActualDocuments(id, comparison.Periods[0].Start, row.CategoryId));
+            Assert.Equal(Money(-50.22m), documents.TotalRon);
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Company, MidpointRounding.AwayFromZero);
+        }
     }
 
     private static decimal Amount(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);

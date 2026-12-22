@@ -243,13 +243,6 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         return 0;
     }, company);
 
-    private Task<int> Rate(DateOnly date, decimal rate) => Query<int>("""
-        MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-        WHEN MATCHED THEN UPDATE SET Rate = @Rate, Multiplier = 1
-        WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-        SELECT @@ROWCOUNT
-        """, new { Day = date.ToDateTime(TimeOnly.MinValue), Rate = rate });
-
     private static BankLinePartInput Part(int operationType, string amount, int counterAccount) =>
         new(operationType, amount, null, null, null, null, counterAccount, null, null, null, null);
 
