@@ -13,6 +13,10 @@ BEGIN
     -- diferentele scrise intra in valoarea contabila a contului (fin.usp_TreasuryFx_Values). Intoarce diferentele scrise.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
 
     DECLARE @Parts TABLE (Seq int IDENTITY(1,1) PRIMARY KEY, PartId bigint, AccountId int, CurrencyCode char(3), BookingDate date, PartAmount decimal(19,2),
                           LineAmount decimal(19,2), PerUnit decimal(19,6));
@@ -48,12 +52,12 @@ BEGIN
         BEGIN
             DELETE FROM @Values;
             INSERT INTO @Values EXEC fin.usp_TreasuryFx_Values @CompanyId = @CompanyId, @AsOf = @Date, @AccountId = @AccountId;
-            SELECT @BalanceBefore = Balance - @LineAmount, @CarryingBefore = CarryingAmountRon - ROUND(@LineAmount * @PerUnit, 2) FROM @Values;
+            SELECT @BalanceBefore = Balance - @LineAmount, @CarryingBefore = CarryingAmountRon - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(@LineAmount AS decimal(19,2)) * CAST(@PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) FROM @Values;
 
             IF @BalanceBefore >= -@PartAmount AND @BalanceBefore > 0 AND @CarryingBefore > 0
             BEGIN
-                SET @CarryingOut = ROUND(-@PartAmount * @CarryingBefore / @BalanceBefore, 2);
-                SET @DayValue = ROUND(-@PartAmount * @PerUnit, 2);
+                SET @CarryingOut = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(-@PartAmount * @CarryingBefore / @BalanceBefore, @AmountDecimals, @RoundingMode) AS rnd);
+                SET @DayValue = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(-@PartAmount AS decimal(19,2)) * CAST(@PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd);
                 IF @DayValue <> @CarryingOut
                     INSERT INTO fin.FxDifference (CompanyId, DifferenceDate, Source, BankStatementLinePartId, CurrencyCode, ForeignAmount, CarryingAmountRon,
                         SettlementAmountRon, DifferenceRon, GlAccountCode, CreatedBy)

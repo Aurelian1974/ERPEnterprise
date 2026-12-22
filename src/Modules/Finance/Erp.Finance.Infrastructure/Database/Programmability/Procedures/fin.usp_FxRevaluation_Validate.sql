@@ -13,6 +13,9 @@ BEGIN
     -- acelasi. Cursul contabil devine cursul rularii. Intoarce: 1) rularea; 2) totalurile pe cont, contrapartida si moneda; 3) corectiile.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Status tinyint, @Year smallint, @Month tinyint, @Version binary(8), @RevaluationDate date;
     SELECT @Status = Status, @Year = PeriodYear, @Month = PeriodMonth, @Version = RowVersion, @RevaluationDate = RevaluationDate
@@ -55,7 +58,7 @@ BEGIN
     INSERT INTO @After (LineId, OpenItemId, AllocationId, AllocationDate, Amount)
     SELECT l.Id, l.OpenItemId, a.Id, a.AllocationDate,
         -- La o factura indexata suma se masoara in valuta de referinta (proportional cu suma in lei).
-        CASE WHEN l.IsIndexed = 1 THEN ROUND(CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END * ABS(o.IndexedAmount) / ABS(o.Amount), 2)
+        CASE WHEN l.IsIndexed = 1 THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END * ABS(o.IndexedAmount) / ABS(o.Amount), @AmountDecimals, @RoundingMode) AS rnd)
              ELSE CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END END
     FROM fin.FxRevaluationLine AS l
     JOIN fin.OpenItem AS o ON o.Id = l.OpenItemId
@@ -78,8 +81,8 @@ BEGIN
         FROM @After AS x JOIN fin.FxRevaluationLine AS l ON l.Id = x.LineId)
     INSERT INTO @Corrections (LineId, OpenItemId, AllocationId, AllocationDate, Amount, Share)
     SELECT LineId, OpenItemId, AllocationId, AllocationDate, Amount,
-        CASE WHEN Running = ForeignAbs THEN DifferenceRon - ROUND(DifferenceRon * (Running - Amount) / ForeignAbs, 2)
-             ELSE ROUND(DifferenceRon * Running / ForeignAbs, 2) - ROUND(DifferenceRon * (Running - Amount) / ForeignAbs, 2) END
+        CASE WHEN Running = ForeignAbs THEN DifferenceRon - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(DifferenceRon * (Running - Amount) / ForeignAbs, @AmountDecimals, @RoundingMode) AS rnd)
+             ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(DifferenceRon * Running / ForeignAbs, @AmountDecimals, @RoundingMode) AS rnd) - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(DifferenceRon * (Running - Amount) / ForeignAbs, @AmountDecimals, @RoundingMode) AS rnd) END
     FROM Ordered;
 
     UPDATE l

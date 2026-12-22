@@ -20,6 +20,9 @@ BEGIN
     -- Partidele unui partener unit se aloca si cu ale partenerului pastrat (N5.6): partenerul se compara pe cel efectiv (core.v_PartnerEffective).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Items TABLE (Id bigint PRIMARY KEY, CompanyId int, PartnerId int, EffectivePartnerId int, Role tinyint, Kind tinyint, CurrencyCode char(3), ExchangeRate decimal(19,6),
                           Amount decimal(19,2), AmountRon decimal(19,2), OpenAmount decimal(19,2), DocumentDate date, VatAmountRon decimal(19,2), VatOnCollectionRon decimal(19,2),
@@ -83,7 +86,7 @@ BEGIN
     UPDATE o
     SET OpenAmount    = o.OpenAmount - x.Delta,
         OpenAmountRon = CASE WHEN o.OpenAmount - x.Delta = 0 THEN 0 ELSE o.OpenAmountRon - x.DeltaRon END,
-        IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE ROUND(o.IndexedAmount * (o.OpenAmount - x.Delta) / o.Amount, 2) END,
+        IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(o.IndexedAmount * (o.OpenAmount - x.Delta) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END,
         ClosedAt      = CASE WHEN o.OpenAmount - x.Delta = 0 THEN x.LastDate END,
         ModifiedAt    = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fin.OpenItem AS o
@@ -134,8 +137,8 @@ BEGIN
     WITH Calc AS (
         SELECT v.RowNo, v.ItemId, i.CompanyId, i.Role, r.AllocationDate, ins.AllocationId,
             ABS(i.OpenAmount) - SUM(v.Amount) OVER (PARTITION BY v.ItemId ORDER BY v.RowNo ROWS UNBOUNDED PRECEDING) AS OpenAfter,
-            ROUND(v.Amount * i.VatOnCollectionRon / ABS(i.Amount), 2) AS PropVat,
-            ROUND(v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount), 2) AS PropBase,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(v.Amount * i.VatOnCollectionRon / ABS(i.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS PropVat,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS PropBase,
             i.VatOnCollectionRon - cr.VatRon AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) - cr.BaseRon AS TotalBase
         FROM @Vat AS v
         JOIN @Items AS i ON i.Id = v.ItemId

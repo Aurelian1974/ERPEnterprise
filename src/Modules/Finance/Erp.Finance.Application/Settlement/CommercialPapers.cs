@@ -128,7 +128,8 @@ internal sealed class RegisterCommercialPaperValidator : AbstractValidator<Regis
 }
 
 internal sealed class RegisterCommercialPaperHandler(ICommercialPaperStore store, ISettlementStore settlementStore, SettlementService settlement,
-    IExchangeRateProvider rates, IPeriodLock periods, IOutbox outbox, ICurrentContext context, IAuditScope audit) : ICommandHandler<RegisterCommercialPaper, FinanceSaved>
+    IExchangeRateProvider rates, IPeriodLock periods, IOutbox outbox, ICurrentContext context, IAuditScope audit, IPrecisionService precision)
+    : ICommandHandler<RegisterCommercialPaper, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(RegisterCommercialPaper request, CancellationToken cancellationToken)
     {
@@ -159,8 +160,11 @@ internal sealed class RegisterCommercialPaperHandler(ICommercialPaperStore store
                 cancellationToken).ConfigureAwait(false);
         }
 
-        // NET-14, exceptie: suma in lei contata e cea a partidei scrise de fin.usp_CommercialPaper_Register (ROUND, departe de zero), pana la R112
-        var amountRon = Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero);
+        // Suma in lei contata e cea a partidei scrise de fin.usp_CommercialPaper_Register: amandoua cu precizia firmei (NET-14, R112). Procedura
+        // rotunjeste valoarea cu semnul partidei (efectul primit e credit, negativ), deci la fel si aici: modurile cu directie depind de semn.
+        var signed = request.Direction == PaperDirection.Received ? -amount : amount;
+        var amountRon = Math.Abs(PrecisionRounding.Amount(signed * rate,
+            await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false)));
         await outbox.EnqueueAsync(new EfectComercialModificat(id, (byte)request.Direction, (byte)request.Kind, (byte)PaperStatus.InPortfolio, amount, request.PartnerId,
             request.IssueDate) { CompanyId = context.CompanyId, AmountRon = amountRon }, cancellationToken)
             .ConfigureAwait(false);

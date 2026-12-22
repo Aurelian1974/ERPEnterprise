@@ -11,6 +11,9 @@ BEGIN
     -- face prin ordin de plata (51223). Extrasul cu toate liniile validate se inchide.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Locked TABLE (Id bigint PRIMARY KEY, BankStatementId int, MatchStatus tinyint, Amount decimal(19,2), RowVersion binary(8),
                            ContinuityStatus tinyint);
@@ -47,7 +50,7 @@ BEGIN
     -- Decontarile de card explicate: Decontata, sau Decontata cu diferenta cand comisionul depaseste toleranta (F2 4.6 pasul 3).
     UPDATE c
     SET SettledAmount = l.Amount, FeeAmount = c.GrossAmount - l.Amount, BankStatementLineId = l.Id,
-        Status = CASE WHEN c.GrossAmount - l.Amount BETWEEN 0 AND ROUND(c.GrossAmount * @CardFeeTolerancePercent / 100, 2) THEN 2 ELSE 3 END,
+        Status = CASE WHEN c.GrossAmount - l.Amount BETWEEN 0 AND (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(c.GrossAmount * @CardFeeTolerancePercent / 100, @AmountDecimals, @RoundingMode) AS rnd) THEN 2 ELSE 3 END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fin.CardSettlementExpected AS c
     JOIN fin.BankStatementLinePart AS p ON p.CardSettlementExpectedId = c.Id

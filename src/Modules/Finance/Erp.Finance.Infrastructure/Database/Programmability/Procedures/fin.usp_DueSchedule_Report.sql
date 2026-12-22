@@ -9,9 +9,13 @@ BEGIN
     -- furnizorilor); ratele (OpenItemSchedule) au scadenta lor. Intoarce cate un rand pe zi cu scadente, DueDay NULL = restante.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
 
     WITH Due AS (
-        SELECT o.Role, ISNULL(s.DueDate, o.DueDate) AS DueDate, ROUND(ISNULL(s.OpenAmount, o.OpenAmount) * o.ExchangeRate, 2) AS OpenRon
+        SELECT o.Role, ISNULL(s.DueDate, o.DueDate) AS DueDate, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(ISNULL(s.OpenAmount, o.OpenAmount) AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpenRon
         FROM fin.OpenItem AS o
         LEFT JOIN fin.OpenItemSchedule AS s ON s.OpenItemId = o.Id AND s.OpenAmount <> 0
         WHERE o.CompanyId = @CompanyId AND o.OpenAmount <> 0 AND o.Kind IN (1, 3, 4, 6)

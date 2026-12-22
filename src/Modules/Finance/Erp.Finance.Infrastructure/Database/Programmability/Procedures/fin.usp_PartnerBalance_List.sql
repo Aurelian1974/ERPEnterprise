@@ -17,6 +17,10 @@ BEGIN
     -- Pe partenerul efectiv (N5.6): partidele celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
 
     DECLARE @Visible TABLE (PartnerId int PRIMARY KEY);
     IF @PartnerIds IS NOT NULL
@@ -32,7 +36,7 @@ BEGIN
                  WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
     OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
-    CROSS APPLY (SELECT ROUND((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) * o.ExchangeRate, 2) AS OpenRon) AS x
+    CROSS APPLY (SELECT (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpenRon) AS x
     WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND x.OpenRon <> 0
       AND (@PartnerIds IS NULL OR (o.Role = 1 AND COALESCE(e.EffectivePartnerId, o.PartnerId) IN (SELECT PartnerId FROM @Visible)));
 

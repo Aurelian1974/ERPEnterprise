@@ -89,6 +89,26 @@ public sealed class AltMappingResultsIntegrationTests : FinanceTestBase, IClassF
         var period = (await Send(new GetAccountingPeriods())).Single(y => y.Year == 2026).Periods[0];
         var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ClosePeriod(period.Id, period.RowVersion)));
         Assert.Equal("FIN_MAPPING_INCOMPLETE", refused.Code);
+
+        // NET-14, R112: impartirea procentuala urmeaza modul de rotunjire al firmei si la validarea notei (firma se ia din nota). 1.000,25 la
+        // 50/50 = 500,125 pe prima tinta: 500,13 cu jumatatea departe de zero, 500,12 cu jumatatea la par; ultima tinta ia restul.
+        await Send(new SaveMappingRule(null, chart.Id, 30, 1, ro["7588"], null, null, null, null, 0, null, null, null, null, 0, null, null, null, 0,
+            new DateOnly(2026, 1, 1), null, true, null, [new(services, "50"), new(admin, "50")], null));
+        var half = new SaveManualEntry(null, journal, new DateOnly(2026, 10, 16), "Jumătate", null,
+            [new(ro["462"], 1, "1000.25"), new(ro["7588"], 2, "1000.25", CostCenterId: center)]);
+        var away = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
+        Assert.Equal([("6100", 2, 500.13m), ("6400", 2, 500.12m)], away);
+        Assert.Equal([500.13m, 500.12m], Erp.Finance.Domain.Accounts.MappingRules.Split(1000.25m, [50m, 50m], Erp.Testing.Sql.TestPrecision.Default));
+        await using (var connection = new SqlConnection(Database.ConnectionString))
+        {
+            await connection.ExecuteAsync("""
+                UPDATE p SET RoundingMode = 0 FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @Company
+                """, new { Company = Database.CompanyId });
+        }
+
+        var even = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
+        Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], even);
+        Assert.Equal([500.12m, 500.13m], Erp.Finance.Domain.Accounts.MappingRules.Split(1000.25m, [50m, 50m], Erp.Testing.Sql.TestPrecision.ToEven));
     }
 
     private async Task<long> Entry(int journal, DateOnly day, Dictionary<string, int> ro, int center, string amount) =>

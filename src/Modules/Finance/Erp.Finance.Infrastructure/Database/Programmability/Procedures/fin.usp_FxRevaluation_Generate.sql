@@ -17,6 +17,10 @@ BEGIN
     -- luna ulterioara (51606). Corectiile in asteptare ale lunilor anterioare (F4 4.6) devin linii cu IsCorrection = 1. Intoarce Id-ul rularii.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount. Impartirea la multiplicator vine dupa inmultire.
 
     IF EXISTS (SELECT 1 FROM fin.FxRevaluationRun WHERE CompanyId = @CompanyId AND PeriodYear = @Year AND PeriodMonth = @Month AND Status = 2)
         THROW 51604, N'Luna are deja o reevaluare validată.', 1;
@@ -56,7 +60,7 @@ BEGIN
                  CAST(CASE WHEN o.IndexCurrencyCode IS NULL THEN 0 ELSE 1 END AS bit) AS IsIndexed,
                  ISNULL(o.GlAccountCode, CASE WHEN o.Role = 1 THEN N'4111' ELSE N'401' END) AS CounterGl,
                  CASE WHEN o.IndexCurrencyCode IS NULL THEN o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)
-                      ELSE ROUND(o.IndexedAmount * (o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)) / o.Amount, 2) END AS ForeignAsOf,
+                      ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(o.IndexedAmount * (o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END AS ForeignAsOf,
                  o.OpenAmountRon + ISNULL(d.Ron, 0) - ISNULL(c.Ron, 0) AS Carrying
           FROM fin.OpenItem AS o
           OUTER APPLY (SELECT SUM(a.DebitAmount) AS Amount, SUM(a.AmountRonDebit) AS Ron FROM fin.Allocation AS a
@@ -66,7 +70,7 @@ BEGIN
           WHERE o.CompanyId = @CompanyId AND (o.CurrencyCode <> 'RON' OR o.IndexCurrencyCode IS NOT NULL) AND o.DocumentDate <= @RevaluationDate
             AND (o.IsMonetary = 1 OR @IncludeAdvances = 1)) AS x
     JOIN @Rates AS r ON r.CurrencyCode = x.CurrencyCode
-    CROSS APPLY (SELECT ROUND(x.ForeignAsOf * r.Rate / r.Multiplier, 2) AS Revalued) AS v
+    CROSS APPLY (SELECT (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(x.ForeignAsOf AS decimal(19,2)) * CAST(r.Rate AS decimal(18,8)) / r.Multiplier, @AmountDecimals, @RoundingMode) AS rnd) AS Revalued) AS v
     WHERE x.ForeignAsOf <> 0;
 
     -- Conturile de trezorerie in valuta (F4 3.4, 3.6): soldul la sfarsitul lunii, valoarea lui contabila in lei si diferenta pana la cursul rularii.
@@ -81,7 +85,7 @@ BEGIN
         CASE WHEN v.Revalued - t.CarryingAmountRon >= 0 THEN N'765' ELSE N'665' END, t.GlAccountCode, @UserId
     FROM @Treasury AS t
     JOIN @Rates AS r ON r.CurrencyCode = t.CurrencyCode
-    CROSS APPLY (SELECT ROUND(t.Balance * r.Rate / r.Multiplier, 2) AS Revalued) AS v
+    CROSS APPLY (SELECT (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(t.Balance AS decimal(19,2)) * CAST(r.Rate AS decimal(18,8)) / r.Multiplier, @AmountDecimals, @RoundingMode) AS rnd) AS Revalued) AS v
     WHERE t.Balance <> 0 OR t.CarryingAmountRon <> 0;
 
     -- Corectiile in asteptare ale lunilor anterioare (F4 4.6 pasul 4): anuleaza reevaluarea de prisos a partilor stinse retroactiv.

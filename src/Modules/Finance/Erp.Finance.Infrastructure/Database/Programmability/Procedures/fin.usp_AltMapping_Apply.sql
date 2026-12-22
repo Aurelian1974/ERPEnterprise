@@ -17,7 +17,6 @@ BEGIN
     -- Partenerul, tipul si grupa lui sunt ale celui efectiv (N5.6, SP-24); regula poate fi inca pe un partener unit in el.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-
     CREATE TABLE #AltLines (LineId bigint NOT NULL, ChartId int NOT NULL, CompanyId int NOT NULL, PeriodYear smallint NOT NULL, PeriodMonth tinyint NOT NULL,
         Side tinyint NOT NULL, AmountRon decimal(19,2) NOT NULL, KeyId int NULL, PRIMARY KEY (LineId, ChartId));
     CREATE TABLE #AltKeys (KeyId int IDENTITY(1,1) NOT NULL PRIMARY KEY, ChartId int NOT NULL, CompanyId int NOT NULL,
@@ -59,6 +58,12 @@ BEGIN
         WHERE l.CompanyId = @CompanyId AND l.PeriodYear = @PeriodYear AND l.PeriodMonth = @PeriodMonth AND e.Status >= 2 AND (@ChartId IS NULL OR c.Id = @ChartId)
         OPTION (RECOMPILE);
 
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112). La maparea unei note firma nu vine ca parametru: e cea a
+    -- liniilor notei (o nota are o singura firma). Fara linii nu se rotunjeste nimic; raman valorile politicii implicite.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    DECLARE @RoundingCompanyId int = ISNULL(@CompanyId, (SELECT TOP (1) s.CompanyId FROM #AltSource AS s));
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@RoundingCompanyId);
+
     INSERT INTO #AltKeys (ChartId, CompanyId, AccountCode, Side, PartnerKind, PartnerGroupId, PartnerId, CostCenterId, ProjectId, WarehouseId, SiteId,
         ItemGroupId, CurrencyCode, AccountingDate)
     SELECT DISTINCT ChartId, CompanyId, AccountCode, Side, PartnerKind, PartnerGroupId, PartnerId, CostCenterId, ProjectId, WarehouseId, SiteId,
@@ -88,7 +93,7 @@ BEGIN
              ELSE s.Rounded END
     FROM (
         SELECT x.LineId, x.ChartId, x.CompanyId, x.PeriodYear, x.PeriodMonth, x.Side, x.AmountRon, k.RuleId, t.TargetAccountId, t.PercentShare,
-            ROUND(x.AmountRon * ISNULL(t.PercentShare, 100) / 100, 2) AS Rounded,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(x.AmountRon * ISNULL(t.PercentShare, 100) / 100, @AmountDecimals, @RoundingMode) AS rnd) AS Rounded,
             ROW_NUMBER() OVER (PARTITION BY x.LineId, x.ChartId ORDER BY t.SortOrder DESC) AS LastTarget
         FROM #AltLines AS x
         JOIN #AltKeys AS k ON k.KeyId = x.KeyId

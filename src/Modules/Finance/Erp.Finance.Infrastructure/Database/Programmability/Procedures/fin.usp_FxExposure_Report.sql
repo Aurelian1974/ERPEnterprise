@@ -9,6 +9,9 @@ BEGIN
     -- valuta de referinta. Avansurile doar cu @IncludeAdvances. Numele e al partenerului efectiv (N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Treasury TABLE (TreasuryAccountId int PRIMARY KEY, Code nvarchar(30), Kind tinyint, CurrencyCode char(3), GlAccountCode nvarchar(20),
                              Balance decimal(19,2), CarryingAmountRon decimal(19,2), MissingRates int);
@@ -23,7 +26,7 @@ BEGIN
         x.ForeignAsOf, x.Carrying
     FROM (SELECT o.Kind, COALESCE(o.IndexCurrencyCode, o.CurrencyCode) AS CurrencyCode, p.Name AS PartnerName, o.DocumentNo, o.DueDate,
                  CASE WHEN o.IndexCurrencyCode IS NULL THEN o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)
-                      ELSE ROUND(o.IndexedAmount * (o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)) / o.Amount, 2) END AS ForeignAsOf,
+                      ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(o.IndexedAmount * (o.OpenAmount + ISNULL(d.Amount, 0) - ISNULL(c.Amount, 0)) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END AS ForeignAsOf,
                  o.OpenAmountRon + ISNULL(d.Ron, 0) - ISNULL(c.Ron, 0) AS Carrying
           FROM fin.OpenItem AS o
           LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId

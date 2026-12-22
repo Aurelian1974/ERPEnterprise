@@ -17,6 +17,9 @@ BEGIN
     -- Efectele, facturile si OP-urile partenerului identificat cuprind si pe cele ale partenerilor uniti in el (core.fn_PartnerMembers; N5.6, SP-24).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Lines TABLE (Id bigint PRIMARY KEY, AccountId int, Amount decimal(19,2), BookingDate date, Iban varchar(34), EndToEndId varchar(35),
                           FiscalCode varchar(20), PartnerId int, Code varchar(35));
@@ -116,7 +119,7 @@ BEGIN
           JOIN fin.CardAcquirer AS a ON a.CompanyId = @CompanyId AND a.IsActive = 1 AND a.CounterpartyIban = k.Iban
           JOIN fin.CardSettlementExpected AS e ON e.CompanyId = @CompanyId AND e.AcquirerKey = a.CodeKey AND e.Status = 1
           WHERE k.Amount > 0 AND k.Id NOT IN (SELECT LineId FROM @Matched) AND k.BookingDate >= e.SalesDate AND k.Amount <= e.GrossAmount
-            AND e.GrossAmount - k.Amount <= ROUND(e.GrossAmount * @FeeTolerancePercent / 100, 2)
+            AND e.GrossAmount - k.Amount <= (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(e.GrossAmount * @FeeTolerancePercent / 100, @AmountDecimals, @RoundingMode) AS rnd)
             AND NOT EXISTS (SELECT 1 FROM fin.BankStatementLinePart AS x WHERE x.CardSettlementExpectedId = e.Id)) AS c
     WHERE c.ForLine = 1 AND c.ForSettlement = 1;
     INSERT INTO @Parts (LineId, PartNumber, TypeId, Amount, CardId)

@@ -12,6 +12,10 @@ BEGIN
     -- perioada incasarii sau platii, cu baza si TVA-ul impartite proportional cu TVA-ul randurilor (diferenta de rotunjire pe primul rand).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Produsul cu ponderea are 11 zecimale: se taie la 10 (ROUND cu trunchiere), ca functia sa nu rotunjeasca de doua ori.
 
     DECLARE @Parents TABLE (Id bigint, Share decimal(19,10), Rn int);
     INSERT INTO @Parents
@@ -23,7 +27,7 @@ BEGIN
         RETURN;
 
     DECLARE @Rows TABLE (ParentId bigint, Rn int, BaseRon decimal(19,2), VatRon decimal(19,2));
-    INSERT INTO @Rows SELECT Id, Rn, ROUND(@BaseRon * Share, 2), ROUND(@VatRon * Share, 2) FROM @Parents;
+    INSERT INTO @Rows SELECT Id, Rn, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ROUND(@BaseRon * Share, 10, 1), @AmountDecimals, @RoundingMode) AS rnd), (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ROUND(@VatRon * Share, 10, 1), @AmountDecimals, @RoundingMode) AS rnd) FROM @Parents;
     UPDATE @Rows SET BaseRon = BaseRon + (@BaseRon - (SELECT SUM(BaseRon) FROM @Rows)), VatRon = VatRon + (@VatRon - (SELECT SUM(VatRon) FROM @Rows)) WHERE Rn = 1;
 
     INSERT INTO fin.VatEntry (CompanyId, EntryId, SourceDocumentType, SourceDocumentId, DocumentNumber, DocumentDate, Direction, PartnerId, PartnerFiscalCode,

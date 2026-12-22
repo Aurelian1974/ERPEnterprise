@@ -13,6 +13,10 @@ BEGIN
     -- aduna pe partenerul efectiv (N5.6, SP-24): nota facturii e pe cel unit, iar a platii pe cel pastrat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
 
     DECLARE @YearStart date = ISNULL((SELECT StartDate FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND StartDate <= @AsOf AND EndDate >= @AsOf),
         DATEFROMPARTS(YEAR(@AsOf), 1, 1));
@@ -39,7 +43,7 @@ BEGIN
 
     DECLARE @Sub TABLE (Area tinyint, PartnerId int, Amount decimal(19,2));
     INSERT INTO @Sub
-    SELECT o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(ROUND(x.OpenAsOf * o.ExchangeRate, 2))
+    SELECT o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(v.OpenRon)
     FROM fin.OpenItem AS o
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
     OUTER APPLY (SELECT SUM(a.DebitAmount) AS Allocated FROM fin.Allocation AS a
@@ -47,6 +51,7 @@ BEGIN
     OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
     CROSS APPLY (SELECT o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0) AS OpenAsOf) AS x
+    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS OpenRon FROM core.fn_RoundAmount(CAST(x.OpenAsOf AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
     WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND o.Role IN (1, 2)
     GROUP BY o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId);
 
@@ -160,7 +165,7 @@ BEGIN
     IF @Explain = 0
         RETURN;
 
-    SELECT o.Role AS Area, COALESCE(pe.EffectivePartnerId, o.PartnerId) AS KeyId, q.Id AS QueueId, ISNULL(q.SourceDocumentNumber, o.DocumentNo) AS DocumentNo, q.Reason, ROUND(o.Amount * o.ExchangeRate, 2) AS Amount
+    SELECT o.Role AS Area, COALESCE(pe.EffectivePartnerId, o.PartnerId) AS KeyId, q.Id AS QueueId, ISNULL(q.SourceDocumentNumber, o.DocumentNo) AS DocumentNo, q.Reason, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(o.Amount AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS Amount
     FROM fin.PostingQueue AS q
     JOIN fin.OpenItem AS o ON o.CompanyId = q.CompanyId AND o.SourceDocumentType = q.SourceDocumentType AND o.SourceDocumentId = q.SourceDocumentId
     LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
