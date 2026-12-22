@@ -245,6 +245,18 @@ public abstract class FinanceTestBase(FinanceDatabase database)
     private Task Consume(IServiceProvider sp, int kept, int merged, int? companyId) => ActivatorUtilities.CreateInstance<MergePartnerFinance>(sp)
         .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = companyId ?? Database.CompanyId, MergedBy = 1 }, Ct);
 
+    /// <summary>Un partener nou, client si furnizor, cu cod si cod fiscal proprii; persoana juridica din Romania, daca nu se cere altfel.</summary>
+    protected async Task<int> NewPartner(string country = "RO", byte type = 1)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return await connection.ExecuteScalarAsync<int>("""
+            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
+            VALUES (@Code, N'Partener Test SRL', @Type, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', CASE WHEN @Country = 'RO' THEN N'CJ' END, @Country, 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Code = Unique("PT-"), Type = type, Country = country,
+            FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
+    }
+
     protected static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
     /// <summary>Contul ales pe linie pentru alte incasari / plati (tipuri fara cont corespondent, cerut la validare).</summary>

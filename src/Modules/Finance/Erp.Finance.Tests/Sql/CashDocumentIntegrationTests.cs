@@ -157,7 +157,7 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
         var company = Database.LimitCompanyId;
         var account = await NewCash(company, Database.LimitBranchId);
         // Dupa unire, incasarea celui unit intra in plafonul zilnic al celui pastrat (o persoana fizica nu se uneste cu una juridica, R156).
-        var (kept, merged) = (await NewPartner("Client păstrat", 1), await NewPartner("Client unit", 1));
+        var (kept, merged) = (await NewNamedPartner("Client păstrat", 1), await NewNamedPartner("Client unit", 1));
         var first = await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company), companyId: company);
         await MergePartners(kept, merged, company);
 
@@ -180,7 +180,7 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
     {
         var company = Database.LimitCompanyId;
         var account = await NewCash(company, Database.LimitBranchId);
-        var (kept, merged) = (await NewPartner("Client păstrat, juridic", 1), await NewPartner("Client unit, juridic", 1));
+        var (kept, merged) = (await NewNamedPartner("Client păstrat, juridic", 1), await NewNamedPartner("Client unit, juridic", 1));
         await Validate(await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", kept, companyId: company), companyId: company);
         var draft = await Draft(account, CashDocumentKind.Receipt, Day2, "INC-CLIENT", "3000", merged, companyId: company);
 
@@ -192,7 +192,7 @@ public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixtur
         Assert.Contains("6.000", blocked.Message, StringComparison.Ordinal);
     }
 
-    private Task<int> NewPartner(string name, byte type) => Query<int>("""
+    private Task<int> NewNamedPartner(string name, byte type) => Query<int>("""
         INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
         VALUES (@Code, @name, @type, @Fiscal, 1, 1, 0, N'Str. Mare 1', N'Iași', N'IS', 'RO', 1, 1);
         SELECT CAST(SCOPE_IDENTITY() AS int);

@@ -34,17 +34,6 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
 
     private static readonly DateOnly Day = new(2026, 10, 1);
 
-    private async Task<int> NewPartner(string country = "RO", byte type = 1)
-    {
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        return await connection.ExecuteScalarAsync<int>("""
-            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-            VALUES (@Code, N'Partener Decontări SRL', @Type, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', CASE WHEN @Country = 'RO' THEN N'CJ' END, @Country, 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = Unique("PD-"), Type = type, Country = country,
-            FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
-    }
-
     private static FacturaEmisa Sale(int partner, decimal total, DateOnly date, DateOnly due, decimal vat = 0, bool vatOnCollection = false,
         long? reversedId = null) =>
         new(Interlocked.Increment(ref invoiceSequence), partner, $"FV-{invoiceSequence}", date, date, "RON", 1m, total, total, vat, vat, vatOnCollection,

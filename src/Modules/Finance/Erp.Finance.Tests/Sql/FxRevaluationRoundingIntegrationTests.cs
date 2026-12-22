@@ -72,14 +72,4 @@ public sealed class FxRevaluationRoundingIntegrationTests(FinanceDatabase databa
             await CompanyRoundingMode.SetAsync(Database.ConnectionString, company, MidpointRounding.AwayFromZero);
         }
     }
-
-    private async Task<int> NewPartner()
-    {
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        return await connection.ExecuteScalarAsync<int>("""
-            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-            VALUES (@Code, N'Partener Reevaluare SRL', 1, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = Unique("PR-"), FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
-    }
 }

@@ -139,16 +139,6 @@ public sealed class PostingQueueIntegrationTests : FinanceTestBase, IClassFixtur
             [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
     }
 
-    private async Task<int> NewPartner()
-    {
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        return await connection.ExecuteScalarAsync<int>("""
-            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-            VALUES (@Code, N'Partener Coadă SRL', 1, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = Unique("PQ-"), FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
-    }
-
     private async Task<int> CostCenter()
     {
         await using var connection = new SqlConnection(Database.ConnectionString);
