@@ -14,7 +14,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Necesarul de aprovizionare pe SQL Server real, cu Stocurile (02.04 A2.2): stocul sub minim cu rotunjirea și prețul pe prag (A2-A6), ce e pe drum (A2-A7), MRP-ul
 /// (A2-A8), validarea și comenzile generate (A2-A10), linia necodificată din referat (A2-A5).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PurchaseNeedIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

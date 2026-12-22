@@ -13,7 +13,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Machetele c2-01, c2-02, c2-04 (02.02, C2 4.3–4.5): partenerul pe linia notei manuale, tab-urile fisei notei (document sursa, planuri
 /// alternative, note legate), registrul-jurnal si contul rolului lipsa setat direct din coada „De contat”, cu reincercarea.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class JournalContextIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

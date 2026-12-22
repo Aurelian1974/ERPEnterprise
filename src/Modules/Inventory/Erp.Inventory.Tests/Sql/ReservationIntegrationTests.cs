@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// concurenta pe ultimele bucati, iesirea care ar lua marfa rezervata, faptul POS care face rezervarea Neacoperita, livrarea care consuma
 /// rezervarea cu loturile FEFO, rezervarile provizorii.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReservationIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

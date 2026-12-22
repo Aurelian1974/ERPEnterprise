@@ -13,7 +13,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Schimbarea metodei de evaluare pe SQL Server real (02.05, S1 4.5; S1-A11): valoarea fiecarei chei ramane aceeasi la ban, straturile se
 /// convertesc la data, recalcularea ulterioara nu schimba nimic, iar miscarile cu data inaintea schimbarii sunt refuzate (54011).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ValuationChangeIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

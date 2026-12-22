@@ -10,7 +10,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Confirmarea prestării pe NIR (02.04, A4 4.9): implicit serviciile le consumă factura; cu ReceiveServicesOnReceipt, liniile de servicii ale comenzii se confirmă pe un NIR
 /// doar de servicii, fără mișcare de stoc, cu cheltuiala pe 408 (componenta Expense) și TVA-ul de cumpărare nefacturat.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ServiceConfirmationIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

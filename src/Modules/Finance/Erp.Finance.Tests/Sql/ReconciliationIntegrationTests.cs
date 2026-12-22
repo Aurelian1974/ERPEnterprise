@@ -14,7 +14,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Concordantele (02.02, C3 3.4): soldul contabil al furnizorilor fata de partidele F3 arata diferenta facturii ramase in coada „De contat”,
 /// explicata de ea; clientul contat si inregistrat nu are diferenta; pasul RECONCILIATION blocheaza, cu trecere permisa.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReconciliationIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

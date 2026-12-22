@@ -13,7 +13,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Configurarea Achizitiilor pe SQL Server real (02.04, A1.1): tranzactiile livrate si sursele lor, setarile firmei cu seriile ei, achizitorii
 /// responsabili, permisiunile si rolurile. Baza e creata cu collation-ul fix case sensitive al produsului (A1-A14).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>
 {

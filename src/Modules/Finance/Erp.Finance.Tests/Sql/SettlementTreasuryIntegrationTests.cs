@@ -18,7 +18,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Legarea platilor din casa si banca de decontari (02.02, F1 4.1 pasul 5, F2 4.2 / 4.4, F3 4.2): chitanta, OP-ul si linia de extras sting
 /// facturile indicate (SettlementRef „OI:id”) in tranzactia lor, stornarea le redeschide, iar avansurile raman nealocate.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SettlementTreasuryIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

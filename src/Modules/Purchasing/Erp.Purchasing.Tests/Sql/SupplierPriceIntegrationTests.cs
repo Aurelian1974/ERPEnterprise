@@ -11,7 +11,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Listele de preturi ale furnizorilor, inlocuirea lor (A1-A11), propunerea de pret din baza (A1-A10) si importurile din Excel ale catalogului si ale
 /// listelor (02.04, A1.3), pe SQL Server real.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SupplierPriceIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>
 {

@@ -9,7 +9,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// tertilor” arata bunurile primite si nerestituite la data fisei (pe persoana sau pe locatie); predarea le preia la deschidere, refuza lipsa si
 /// casarea, cere restituirea facuta din ecranul bunurilor tertilor, iar la inchidere bunul predat trece la succesor.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ThirdPartyHandoverIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -14,7 +14,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Documentele proprii ale Stocurilor pe SQL Server real (02.05, S2 3.3, 3.5–3.9, 4.4–4.6): incarcarea, descarcarea cu aprobare si
 /// proces-verbal, bonul de consum, custodia, stornarea la ban, anularea si drepturile pe gestiuni.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

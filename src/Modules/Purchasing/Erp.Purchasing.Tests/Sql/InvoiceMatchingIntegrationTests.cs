@@ -16,7 +16,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Potrivirea comandă–NIR–factură, blocarea la plată, aprobarea și repartizarea pe SQL Server real, cu Stocurile și Finanțele (02.04, A5.2): FA 9921 (A5-A3) și
 /// VE 2611-0457 (A5-A6).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InvoiceMatchingIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
 {

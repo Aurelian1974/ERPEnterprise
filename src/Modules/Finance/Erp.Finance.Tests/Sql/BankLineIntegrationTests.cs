@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Explicarea, validarea si desfacerea validarii liniilor de extras pe SQL Server real (02.02, F2 3.4 si 4.4; criteriile F2-A4, A5, A11,
 /// A12, A14, A19): partile acopera exact suma, evenimentele in aceeasi tranzactie, datele bancii neschimbate, perioada inchisa refuzata.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BankLineIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

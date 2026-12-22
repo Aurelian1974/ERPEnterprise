@@ -12,7 +12,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// grupa lui; amortizarea are 7 luni (ultima = luna datei, estimata fara AML validat); fisa receptionata fara PIF de peste 30 de zile intra in
 /// „De facut”; imobilizarile de preluat se numara numai cu dreptul de preluare.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DashboardIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

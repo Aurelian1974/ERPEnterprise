@@ -11,7 +11,6 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Situatiile financiare (02.02, C5 3.6, 4.2, C5.2b): formularele categoriei, echilibrul, corelatiile, categoria confirmata, F30 manual, XML-ul, depunerea.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class FinancialStatementIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

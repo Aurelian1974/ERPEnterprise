@@ -14,7 +14,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Purchasing.Tests.Sql;
 
 /// <summary>Inbox-ul e-Factura pe SQL Server real (02.04, A5.4): importul idempotent, furnizorul după CUI, potrivirea din catalog, sursa NIR, înregistrarea FF-EF (A5-A1).</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
 {

@@ -18,7 +18,6 @@ namespace Erp.Finance.Tests.Sql;
 /// un angajat cu avans depasit doar cu confirmare auditata, plata avansului care il acorda, decontul cu diurna, separarea sarcinilor si
 /// dispozitia de incasare a diferentei care inchide avansul.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AdvanceIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

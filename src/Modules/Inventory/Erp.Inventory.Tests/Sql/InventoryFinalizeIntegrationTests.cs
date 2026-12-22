@@ -14,7 +14,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Finalizarea inventarului pe SQL Server real (02.05, S6 3.9): procesul-verbal semnat, miscarile COUNT_* pe moduri la data de referinta cu
 /// costul S3, stocul final egal cu fapticul plus miscarile de dupa referinta, corectiile de lot ca document SL, inventarul de predare si S1.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

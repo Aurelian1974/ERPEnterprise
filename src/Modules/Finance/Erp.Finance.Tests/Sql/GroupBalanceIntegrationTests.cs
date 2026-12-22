@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Balanta de grup (02.02, C5 3.7, 4.3; decizia 3): soldurile firmelor pe planul alternativ, eliminarea liniilor cu partener din grup pe conturile
 /// marcate, diferentele intra-grup pe perechi (factura in tranzit) si rularea finala doar cu luna inchisa la toate firmele.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class GroupBalanceIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

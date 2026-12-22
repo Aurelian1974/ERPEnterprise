@@ -8,7 +8,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Volumul rapoartelor M7.4 (02.15 M7-A8): pe 10.000 de fise cu intrarea si 11 luni de amortizare in jurnal (132.000 de randuri, clonate in SQL), balanta
 /// pe grupe, situatia amortizarii si o pagina din registrul numerelor ruleaza fiecare sub 5 secunde. Baza proprie a clasei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RegisterReportVolumeIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Balanta de verificare, fisa contului si cartea mare (02.02, C5 3.2, 3.3): soldurile initiale din nota de deschidere, rulajele precedente si
 /// curente, egalitatile balantei, fisa 628 cu si fara nota de inchidere, contul corespondent in cartea mare.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BalanceIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

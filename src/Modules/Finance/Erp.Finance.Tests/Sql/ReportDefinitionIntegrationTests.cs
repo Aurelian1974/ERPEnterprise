@@ -10,7 +10,6 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Rapoartele definite (02.02, C5 3.5, decizia 4): validarea formulelor la salvare si calculul peste balanta, cu filtru de dimensiune.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReportDefinitionIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

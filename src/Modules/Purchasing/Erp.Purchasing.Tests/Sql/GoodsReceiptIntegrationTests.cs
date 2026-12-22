@@ -16,7 +16,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// NIR-ul din comandă pe SQL Server real, cu Stocurile și Finanțele (02.04, A4.1): toleranța plusului (A4-A1), validarea într-o singură tranzacție (A4-A2), contarea prin
 /// 408 și concordanța (A4-A6, A4-A10).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class GoodsReceiptIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

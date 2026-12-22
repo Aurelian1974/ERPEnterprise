@@ -20,7 +20,6 @@ public sealed class FixedTime(DateTimeOffset now) : TimeProvider
 /// Registrul de casa pe SQL Server real (02.02, F1 3.4 si 4.2; criteriile F1-A6, A7, A10): inchiderea in ordine si fara ciorne, paginile
 /// numerotate continuu, evenimentul RegistruCasaInchis, avertizarea de sold, redeschiderea cu motiv si jobul de inchidere automata.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CashRegisterIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

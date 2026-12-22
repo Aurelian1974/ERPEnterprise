@@ -18,7 +18,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// cota lunii iesirii scrisa de iesire si exclusa din AML, valorile la iesire, fisa in starea 8, nota „6811 = 28xx”, „28xx = 21x”, „6583 = 21x”, stornarea
 /// cu jurnalul inversat si blocarea ei dupa amortizarea validata a lunii (65690).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

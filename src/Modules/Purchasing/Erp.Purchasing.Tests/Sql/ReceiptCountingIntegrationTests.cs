@@ -11,7 +11,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// <summary>
 /// Recepția oarbă, diferențele, comisia, procesul-verbal și urmărirea pe SQL Server real, cu Stocurile și Finanțele (02.04, A4.2): criteriile A4-A3, A4-A4 și A4-A5.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReceiptCountingIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

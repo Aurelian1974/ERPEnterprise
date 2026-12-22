@@ -11,7 +11,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Registrul de miscari, soldul si portul IStockLedger pe SQL Server real (02.05, S2 2, 4.1, 4.6, 4.7): soldurile egale cu registrul,
 /// concurenta pe ultimele bucati, stocul negativ pe datele ulterioare, idempotenta pe sursa, imuabilitatea, stornarea la ban, costul mediu.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class StockLedgerIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

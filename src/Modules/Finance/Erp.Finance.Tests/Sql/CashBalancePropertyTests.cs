@@ -13,7 +13,6 @@ namespace Erp.Finance.Tests.Sql;
 /// oricare ar fi ordinea validarilor, iar registrul unei zile cu 500 de documente se genereaza sub 3 secunde. Documentele se valideaza
 /// direct prin fin.usp_CashDocument_Validate (aceeasi procedura ca pipeline-ul), ca testul sa ramana rapid.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CashBalancePropertyTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

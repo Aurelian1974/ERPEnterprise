@@ -13,7 +13,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Bunurile tertilor (02.15 M6 3.6, 10; pasul M6.7): inregistrarea da nota „8031” (chirie) sau „8033” (custodie) debit in partida simpla, restituirea
 /// credit, anularea suma cu semn opus; o inregistrare inchisa nu se mai modifica (65764); raportul expirarilor are numai contractele active care expira.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

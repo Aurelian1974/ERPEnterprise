@@ -15,7 +15,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Consumatorii Finantelor livrati de procesatorul outbox-ului (02.01, 4.5; 02.02, F1 5.2): UtilizatorDezactivat inchide atribuirile la case
 /// ale utilizatorului (azi inclusiv), sterge pe cele care nu incepusera, o singura data.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class FinanceEventConsumerTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

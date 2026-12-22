@@ -12,7 +12,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// atunci (si cele restituite ulterior), cu miscarile perioadei; confirmarea primirii o data pe an, numai pentru pozitiile proprii (65757); raportul
 /// „Bunuri pe responsabil” si IInUseQuery au obiectele de inventar; PDF-ul fisei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InUseSheetIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

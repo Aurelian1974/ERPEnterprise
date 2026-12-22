@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// in starea 4, stornarea blocata de luna urmatoare sau de luna inchisa (65253), ciorna noua dupa stornare, PIF-ul blocat de amortizare.
 /// Baza proprie a clasei: lunile validate nu se amesteca cu ale altor teste.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationValidationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

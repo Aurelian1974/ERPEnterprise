@@ -17,7 +17,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// D406 active (02.15 M7 6; pasul M7.6; M7-A7): sectiunea de active din registru (fa.usp_Saft_Assets) cu valorile perioadei si tranzactiile cu codurile
 /// nomenclatorului ANAF (achizitie 10, amortizare 30, casare 50), iar fisierul anual generat de Finante valideaza cu schema ANAF v2.4.9.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SaftAssetsIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

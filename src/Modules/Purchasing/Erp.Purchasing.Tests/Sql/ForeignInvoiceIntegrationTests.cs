@@ -12,7 +12,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Facturile furnizorilor din afara României pe SQL Server real (02.04 A6 4.1, 4.1.1; pasul A6.2): achiziția intracomunitară cu VIES (A6-A6) și exigibilitatea,
 /// factura de import fără TVA, cu datele de comerț exterior propuse pentru DVI (A6-A13, partea facturii).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ForeignInvoiceIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

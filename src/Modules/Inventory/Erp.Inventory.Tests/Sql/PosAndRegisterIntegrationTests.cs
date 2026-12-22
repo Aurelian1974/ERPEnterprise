@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Inventory.Tests.Sql;
 
 /// <summary>Bonurile POS sincronizate (02.05, S2 4.7) si registrul de miscari cu soldul dupa fiecare miscare (S2 10; macheta s2-05).</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PosAndRegisterIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

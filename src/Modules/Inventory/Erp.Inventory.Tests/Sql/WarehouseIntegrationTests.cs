@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Gestiunile si setarile de stoc ale firmei pe SQL Server real (02.05, S1 3.1, 3.3, 3.7, 4.1–4.4), pe baza case sensitive creata pe un server
 /// case insensitive (S1-A13).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class WarehouseIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

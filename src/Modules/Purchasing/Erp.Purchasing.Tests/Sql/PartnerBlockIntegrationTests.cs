@@ -15,7 +15,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Blocarea la achiziție de pe fișa partenerului (Nucleu, comună firmelor; R98, hotărât 17.12.2026) pe SQL Server real: documentele noi ale furnizorului se refuză în
 /// aceleași locuri ca la blocarea din condițiile firmei; recepția mărfii sosite și nota de credit rămân permise.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "02.01-3.6")]
 public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>

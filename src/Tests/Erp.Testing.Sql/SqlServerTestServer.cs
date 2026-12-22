@@ -29,7 +29,7 @@ public static class TestPaths
 /// <summary>
 /// SQL Server 2022 real in container, cu collation-ul serverului SQL_Latin1_General_CP1_CS_AS (TST-09): ERP-ul cere un server case
 /// sensitive (installer-ul refuza serverele case insensitive, 08 C-21, D33), deci testele nu ruleaza pe un server CI.
-/// Fiecare proiect de teste il foloseste printr-un fixture de colectie propriu (xUnit cere fixture-ul in assembly-ul testelor).
+/// Fiecare proiect de teste il foloseste printr-un fixture propriu, de colectie sau de asamblare (xUnit cere fixture-ul in assembly-ul testelor).
 /// Optional, pentru masinile fara Docker: ERP_TEST_SQL_SERVER = un SQL Server existent (Windows sau Linux, orice colatie a serverului),
 /// operatorul cu autentificare Windows si sysadmin; bazele de test (doar ERP_IT_*) se recreeaza la fiecare rulare. Erp.Setup.Tests
 /// creeaza si login-uri SQL (erp_it_*) si joburi SQL Agent, deci serverul cere autentificarea mixta si SQL Agent pornit.
@@ -80,7 +80,23 @@ public class SqlServerTestServer
     /// <summary>Serverul vine din ERP_TEST_SQL_SERVER, nu din container.</summary>
     public bool IsExternal => externalServer is not null;
 
-    public async Task StartAsync()
+    private readonly Lock startGate = new();
+    private Task? start;
+
+    /// <summary>
+    /// Porneste serverul o singura data, oricate apeluri ar veni si pe orice drum: fixture-ul de colectie il porneste la inceput, iar cel de
+    /// asamblare la prima baza ceruta (un fixture de asamblare se creeaza si la rularea testelor unitare, care nu au nevoie de Docker).
+    /// Rezultatul primei porniri se pastreaza, inclusiv esecul: clasele urmatoare il primesc pe acelasi, fara alt container.
+    /// </summary>
+    public Task StartAsync()
+    {
+        lock (startGate)
+        {
+            return start ??= StartCoreAsync();
+        }
+    }
+
+    private async Task StartCoreAsync()
     {
         if (externalServer is not null)
         {
@@ -176,7 +192,8 @@ public class SqlServerTestServer
 
         // Containerul nu a pornit (Docker oprit si fara ERP_TEST_SQL_SERVER): nu e nimic de curatat; eroarea reala e cea de la pornire,
         // nu una de conexiune fara parola aici.
-        if (externalServer is null)
+        // La fel cand serverul nu a fost cerut de niciun test (fixture de asamblare la o rulare numai cu teste unitare).
+        if (externalServer is null || Server.Length == 0)
         {
             return;
         }
@@ -319,6 +336,8 @@ public class SqlServerTestServer
         {
             throw new InvalidOperationException($"Bazele de test se numesc ERP_IT_*, nu {database}.");
         }
+
+        await StartAsync();
 
         if (externalServer is not null)
         {

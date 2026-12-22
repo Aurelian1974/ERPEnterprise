@@ -6,7 +6,6 @@ using Erp.FixedAssets.Application.Intakes;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Citirile pentru unitati produse (02.15 M3.3): salvarea manuala si din import, planul pe unitati, estimarea depasita, luna amortizata.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class UsageReadingIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

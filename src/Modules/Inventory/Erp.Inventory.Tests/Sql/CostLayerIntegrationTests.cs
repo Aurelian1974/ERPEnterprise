@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Straturile de cost pe SQL Server real (02.05, S3 3.1–3.4): FIFO si LIFO prin portul de stoc, transferul care muta straturile cu data lor,
 /// stornarea care le reface, valoarea egala cu suma straturilor si a registrului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CostLayerIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

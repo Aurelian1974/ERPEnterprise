@@ -15,7 +15,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// API-ul de numarare pentru terminale si WMS pe SQL Server real (02.05, S6 6, 10): loturile de linii pe Uid, codurile scanate (cod de bare,
 /// GS1 cu lot si termen), idempotenta pe ClientLineId, volumul de 20.000 de linii, rapoartele si tipariturile.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InventoryTerminalIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

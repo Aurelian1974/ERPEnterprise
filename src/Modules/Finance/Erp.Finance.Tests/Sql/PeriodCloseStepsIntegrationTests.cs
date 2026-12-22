@@ -17,7 +17,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Restul listei de verificari la inchiderea lunii (02.02, C3 3.2–3.4; Fin 1.25): pasii proprii ai clientului si confirmarea lor, inchiderea
 /// operativa automata, pasii BANK_STATEMENTS si FX_REVALUATION si concordantele bancilor, avansurilor 542 si TVA neexigibile 4428.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PeriodCloseStepsIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

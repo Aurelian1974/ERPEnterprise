@@ -18,7 +18,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// donatie (21x = 4753) isi trece soldul pe 7584 pe masura amortizarii BOOK (linia AML GRANT_RELEASE, nota „4753 = 7584”), iar la casare restul
 /// („4753 = 7584” in nota iesirii); soldul de reluat ajunge la zero.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -19,7 +19,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// NIR → factură (M2-A8: +120,00 lei pe fișa neamortizată, prospectiv pe cea amortizată, în ciorna încă nevalidată), profilul articolului și generarea automată.
 /// NIR-ul și factura se scriu direct (validate), fiindcă fluxurile lor sunt testate în Achiziții.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

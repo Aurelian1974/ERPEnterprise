@@ -17,7 +17,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// consumatorul Stocurilor, concordanta pe gestiune iese egala dupa contare, iar pasii Stocurilor din lista de inchidere gasesc coada de
 /// recalculare, stocul negativ si descarcarea lipsa.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class StockAccountingIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

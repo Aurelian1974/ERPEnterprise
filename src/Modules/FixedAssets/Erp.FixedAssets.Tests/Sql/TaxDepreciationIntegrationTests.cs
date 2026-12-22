@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Contabil vs fiscal (02.15 M3.7, ecranul m3-03): luna validata pe o fisa din grupa cu plafon lunar (scris direct, ca plafonul autoturismelor M1) da
 /// partea deductibila plafonata pe luna de referinta, aceleasi sume prin IFiscalDepreciationQuery (D100/D101) si exportul. Baza proprie a clasei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TaxDepreciationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

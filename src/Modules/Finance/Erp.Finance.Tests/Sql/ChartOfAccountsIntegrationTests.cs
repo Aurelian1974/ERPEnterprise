@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Planul de conturi romanesc (02.02, C1 3.1–3.3, 4.1): planul livrat, analiticele, frunzele, rolurile si validarea codurilor din F1.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ChartOfAccountsIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

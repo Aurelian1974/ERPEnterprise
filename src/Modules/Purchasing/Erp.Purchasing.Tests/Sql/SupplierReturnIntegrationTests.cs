@@ -13,7 +13,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Returul la furnizor pe SQL Server real, cu Stocurile (02.04, A4 4.11, pasul A4.3): ieșirea la costul NIR-ului (cost impus, S3 3.2), lotul din NIR (53318), cantitatea cel mult
 /// cea recepționată (grupul RETURN), motivul obligatoriu (53320), returul manual cu dreptul lui, anularea ciornei și blocul contabil cu TVA-ul nefacturat.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

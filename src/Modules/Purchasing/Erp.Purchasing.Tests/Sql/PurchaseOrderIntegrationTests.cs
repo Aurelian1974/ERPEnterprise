@@ -12,7 +12,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Comanda la furnizor (02.04, A3.1) pe SQL Server real: salvarea cu valori calculate de server si livrari esalonate (A3-A8), pretul propus si cel manual,
 /// aprobarea pe praguri (A3-A2), trimiterea cu emailul in outbox in aceeasi tranzactie (A3-A3), „de primit” pentru stocul proiectat (A3-A4, A1-A12).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>, IAsyncLifetime
 {

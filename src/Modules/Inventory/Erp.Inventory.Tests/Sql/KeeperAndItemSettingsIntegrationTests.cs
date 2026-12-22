@@ -9,7 +9,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// <summary>
 /// Gestionarii, predarea-primirea, setarile de stoc ale articolului si politica efectiva pe SQL Server real (02.05, S1 3.2, 3.4, 3.6, 4.2).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class KeeperAndItemSettingsIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

@@ -16,7 +16,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Documentele de lot pe SQL Server real (02.05, S4 3.6, 3.7): retragerea care blocheaza lotul in toata firma si pastreaza clientii, schimbarea
 /// lotului (SL) care corecteaza NEIDENTIFICAT fara nota contabila, pasul de inchidere pe NEIDENTIFICAT, trasabilitatea prin genealogie.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class LotDocumentIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

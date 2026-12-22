@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// dupa anulare scanarile sunt refuzate (65852). Pasul M7.7a: „Incheie locatia” (redeschisa de o scanare noua) si eticheta deteriorata (coada
 /// etichetelor de reinnoit, golita de tiparirea etichetei).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

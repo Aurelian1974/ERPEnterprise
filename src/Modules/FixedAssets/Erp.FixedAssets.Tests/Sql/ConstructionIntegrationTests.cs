@@ -22,7 +22,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// (INC-BC, 8.240,00 în exemplu, M2.5b) are testul lui; în exemplul complet materialele sunt o a treia factură de investiție, ca totalul să rămână 186.500,00. Facturile
 /// și bonurile de consum se scriu direct (validate).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

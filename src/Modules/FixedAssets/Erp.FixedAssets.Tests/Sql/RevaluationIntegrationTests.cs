@@ -17,7 +17,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// (212 = 105), pe BOOK si pe TAX (grupa CLAD); planul se reface pe valoarea justa; AML transfera lunar diferenta de amortizare 105 = 1175, iar
 /// transferul de pe TAX e rezerva devenita impozabila. O scadere consuma intai rezerva, restul pe 6813; stornarea reface soldurile.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RevaluationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

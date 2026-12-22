@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// rezolvarea fiecarei pozitii cu documentul potrivit (65762 altfel), inchiderea refuzata cat timp documentele nu sunt validate (65760) si, dupa
 /// validare, suma de retinut din imputari (fara TVA, ca la M5.6 si M6.3), evenimentul PredareLaPlecareInchisa si fisa tiparita.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

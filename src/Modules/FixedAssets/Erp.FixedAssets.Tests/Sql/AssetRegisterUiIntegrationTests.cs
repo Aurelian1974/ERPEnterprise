@@ -9,7 +9,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Registrul in interfata (02.15 M2 3.1, 11; ecranele m2-01 si m2-02, pasul M2.7a): lista paginata pe server cu totalurile si filtrele rapide, fisa cu
 /// regimurile, locul si istoricul din jurnal, valorile ascunse fara dreptul de valori si campurile descriptive salvate cu versiunea randului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "02.15-M2-A10")]
 public sealed class AssetRegisterUiIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>

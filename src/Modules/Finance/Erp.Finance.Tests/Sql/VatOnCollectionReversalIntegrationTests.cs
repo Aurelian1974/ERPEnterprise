@@ -16,7 +16,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Stornarea si ajustarea facturilor cu TVA la incasare (C2 4.2; Codul fiscal art. 282 alin. (10); R130): stornarea inverseaza nota facturii, nu pe a
 /// TVA-ului devenit exigibil; nota de credit scade intai TVA-ul neexigibil, iar ce il depaseste devine exigibil negativ la data ei. Baza proprie.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

@@ -14,7 +14,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Importul pe SQL Server real, cu Stocurile (02.04 A6.3): DVI-ul Ningbo cu taxele propuse și contarea (A6-A1, A6-A12, A6-A10, A6-A13 partea DVI), NIR-ul de import cu
 /// costul complet din patru componente și diferența de curs (A6-A2), repartizarea după greutate și consumul liniilor de cost (A6-A3, A6-A4).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

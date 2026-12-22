@@ -14,7 +14,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Contarea automata (02.02, C2 4.1): factura emisa devine nota validata pe modelul livrat, o singura data pe eveniment; evenimentele care nu
 /// pot fi contate (cont negasit, dimensiune lipsa, luna inchisa) intra in coada „De contat” cu motivul, fara sa piarda tranzactia consumatorului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

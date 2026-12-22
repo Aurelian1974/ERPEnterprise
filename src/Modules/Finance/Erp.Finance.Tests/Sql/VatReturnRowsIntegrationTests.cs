@@ -18,7 +18,6 @@ namespace Erp.Finance.Tests.Sql;
 /// soldul de rambursat reportat din decontul depus anterior, optiunea de rambursare si pasul blocant VAT_CLOSING (C3 3.5: nota de regularizare
 /// a TVA egala cu D300). Baza proprie, ca soldul reportat sa nu atinga celelalte teste ale declaratiilor.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class VatReturnRowsIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

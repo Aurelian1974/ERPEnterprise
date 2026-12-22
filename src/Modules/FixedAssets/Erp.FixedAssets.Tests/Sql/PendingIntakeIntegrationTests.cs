@@ -17,7 +17,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Coada „Imobilizări de preluat” (02.15 M2.4): linia de mijloc fix a facturii de furnizor (A5, NonStockAssetKind 1) contată pe 231.PRL, generarea MFI-FF cu o fișă pe
 /// bucată, rămasul ASSET_IN, concurența, nota intrării pe 231.PRL și „Nu e imobilizare”. Factura se scrie direct (validată), fiindcă fluxul ei e testat în Achiziții.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

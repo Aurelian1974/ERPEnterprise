@@ -9,7 +9,6 @@ using Erp.FixedAssets.Contracts;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Volumul fisei AML (02.15 M3-A9): 10.000 de fise × 2 regimuri = 20.000 de linii, generate si validate sub 10 secunde. Baza proprie a clasei.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationVolumeIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

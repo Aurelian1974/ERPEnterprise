@@ -13,7 +13,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// sursele trec in starea 7 si stornarea le readuce in functiune (fisa noua in starea 9); o singura sursa e refuzata (65470), iar doua surse cu
 /// metode fiscale diferite si amortizarea inceputa nu se compun (65471). Descompunerea 60/40 pastreaza sursa cu 60 % si creeaza fisa noua cu 40 %.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -6,7 +6,6 @@ using Erp.FixedAssets.Application.Intakes;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>PIF-ul prin pipeline (02.15 M2.3): generarea din liniile intrarii, comisia, validarea pe regimuri, stornarea pana la prima amortizare, PIF-ul automat.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CommissioningIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

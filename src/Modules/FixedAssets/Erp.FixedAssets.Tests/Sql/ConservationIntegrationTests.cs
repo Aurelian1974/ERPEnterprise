@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// a doua punere pe aceeasi fisa e refuzata (65460); CNS-REP din punere reia TAX din luna efectului, iar durata fiscala se prelungeste cu lunile
 /// suspendate; stornarea punerii e blocata de repunere (65490), iar stornarile in ordine inversa refac starea si planul.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ConservationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

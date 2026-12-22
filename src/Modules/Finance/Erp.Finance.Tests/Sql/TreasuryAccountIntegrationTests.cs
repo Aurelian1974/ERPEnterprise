@@ -9,7 +9,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Conturile de trezorerie pe SQL Server real (02.02, F1 3.1, 3.2, 8; macheta f1-01), pe baza case sensitive creata pe un server case
 /// insensitive (F1-A16): cod unic pe firma, referinte ale firmei, casieri, concurenta, catalogul livrat.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TreasuryAccountIntegrationTests(FinanceDatabase database) : FinanceTestBase(database), IClassFixture<FinanceDatabase>
 {

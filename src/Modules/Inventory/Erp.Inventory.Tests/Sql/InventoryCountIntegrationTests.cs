@@ -13,7 +13,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Numararea de inventar pe SQL Server real (02.05, S6 3.1–3.4): comisia, suprapunerea perimetrelor, blocarea gestiunii sau inghetarea articolelor,
 /// numararea oarba, renumararea peste toleranta, seriile duplicate sau din alta gestiune si retrimiterea idempotenta a liniilor.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InventoryCountIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

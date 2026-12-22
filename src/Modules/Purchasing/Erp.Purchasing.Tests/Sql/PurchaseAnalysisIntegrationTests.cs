@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Purchasing.Tests.Sql;
 
 /// <summary>Analiza achizitiilor, tabloul de bord si catalogul rapoartelor pe SQL Server real (02.04 A7.4).</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PurchaseAnalysisIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

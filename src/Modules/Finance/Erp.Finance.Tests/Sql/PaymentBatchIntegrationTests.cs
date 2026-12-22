@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Loturile de plati si restituirile pe SQL Server real (02.02, F2 3.6, 4.2 si 4.7; criteriul F2-A8): un lot cu OP-uri neaprobate nu se
 /// exporta, reexportul cere drept si motiv si pastreaza EndToEndId-urile, anularea elibereaza OP-urile, restituirea bancii respinge OP-ul.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PaymentBatchIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

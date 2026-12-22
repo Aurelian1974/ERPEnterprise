@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Loturile (CKU) pe SQL Server real (02.05, S4 2, 3.2, 3.3, 3.5): crearea si adunarea pe CKU, codurile comparate exact, FEFO cu impartirea
 /// liniilor, starea lotului la iesire, transferul care pastreaza lotul, lotul NEIDENTIFICAT pentru POS, costul pe lot la identificare directa.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class LotIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

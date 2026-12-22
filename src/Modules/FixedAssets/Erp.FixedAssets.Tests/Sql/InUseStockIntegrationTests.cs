@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// OBF-BC ramane ciorna in „De dat in folosinta”. Stornarea bonului storneaza darea (miscari REVERSAL) sau anuleaza ciorna si e refuzata dupa o miscare
 /// ulterioara a obiectelor (65780).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

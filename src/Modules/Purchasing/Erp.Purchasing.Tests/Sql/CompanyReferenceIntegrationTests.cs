@@ -16,7 +16,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Izolarea pe firmă a referințelor primite de salvările Achizițiilor, cu Stocurile reale (SP-25, R115): centrul de cost, proiectul, gestiunea și depozitul
 /// altei firme sunt refuzate; ale firmei curente trec.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CompanyReferenceIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

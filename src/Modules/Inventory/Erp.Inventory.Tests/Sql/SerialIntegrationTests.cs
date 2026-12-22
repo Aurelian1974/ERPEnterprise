@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Seriile pe SQL Server real (02.05, S4 3.4): o serie e o bucata, intr-o singura gestiune si vanduta o data; citirea doar la iesire;
 /// identificatorii obligatorii, valizi si unici (IMEI) si cautarea dupa ei; articolele fara urmarire nu cer nimic.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SerialIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

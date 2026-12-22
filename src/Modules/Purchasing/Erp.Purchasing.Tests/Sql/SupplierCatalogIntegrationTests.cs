@@ -12,7 +12,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Conditiile furnizorului, catalogul lui si potrivirea liniilor pe SQL Server real (02.04, A1.2): unicitatea codului (A1-A9), invatarea (A1-A8),
 /// UM-ul din setul articolului, regulile pe denumire si maparea UM.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>
 {

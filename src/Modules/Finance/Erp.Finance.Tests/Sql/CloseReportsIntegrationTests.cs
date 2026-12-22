@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Machetele c3-02 si c3-05 (02.02, C3; Fin 1.28): raportul de inchidere a lunii din ultima rulare a listei, balanta de deschidere citita din
 /// sablonul Excel (partenerul dupa cod sau cod fiscal, virgula zecimala, randurile gresite refuzate) si datele pasilor anului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CloseReportsIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

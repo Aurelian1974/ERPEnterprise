@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Maparea notelor in planurile alternative (02.02, C1 3.6, 4.3, 4.4): la validare, cu tinta procentuala si randul nemapat; totalurile egale cu
 /// planul romanesc; recalcularea care sare lunile inghetate; inchiderea lunii refuzata cand planul cere mapare completa.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AltMappingResultsIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

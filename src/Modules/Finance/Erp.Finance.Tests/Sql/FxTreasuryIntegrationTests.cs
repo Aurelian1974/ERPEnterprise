@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Conturile de trezorerie in valuta (02.02, F4 3.4, 3.5, 4.3): schimbul valutar intre conturi proprii si reevaluarea soldului.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

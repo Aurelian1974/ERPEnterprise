@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Perioadele contabile (02.02, C3 3.1, 3.2, 4.1, 4.2): anul cu lunile lui, ordinea la inchidere si redeschidere, starea pentru module.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AccountingPeriodIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

@@ -21,7 +21,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Avansurile, notele de credit și stornarea internă pe SQL Server real, cu Stocurile și Finanțele (02.04, A5.3): avansul și regularizarea (A5-A8), FS-RT din retur (A5-A9),
 /// stornarea internă (A5-A12), FS-FF care închide nota de credit cerută și FS-MAN pe 609.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
 {

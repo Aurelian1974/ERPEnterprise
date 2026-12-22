@@ -9,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Intrarea fara sursa prin pipeline (02.15 M2.2): ciorna, validarea cu regulile, jurnalul, PIF-ul la intrare, nota si stornarea.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "02.15-M2-A10")]
 public sealed class IntakeIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>

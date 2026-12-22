@@ -93,7 +93,6 @@ public abstract class AltMappingPerformanceTestBase : FinanceTestBase
     }
 }
 
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AltMappingPerformanceIntegrationTests(FinanceDatabase database) : AltMappingPerformanceTestBase(database), IClassFixture<FinanceDatabase>
 {
@@ -129,7 +128,6 @@ public sealed class AltMappingPerformanceIntegrationTests(FinanceDatabase databa
     }
 }
 
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AltMappingVolumeIntegrationTests(FinanceDatabase database) : AltMappingPerformanceTestBase(database), IClassFixture<FinanceDatabase>
 {

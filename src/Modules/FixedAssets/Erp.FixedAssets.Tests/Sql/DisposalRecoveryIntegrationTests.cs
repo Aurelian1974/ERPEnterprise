@@ -19,7 +19,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// miscarea RECOVERY_IN la pretul de valorificare) cu nota „3xx = 7588”; stornarea casarii o storneaza, dar e refuzata cat timp materialele au iesit din
 /// gestiune (INV_RECOVERY_ALREADY_ISSUED). Intrarea nu se storneaza direct din Stocuri. Procesul-verbal 14-2-3/aA se tipareste.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DisposalRecoveryIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

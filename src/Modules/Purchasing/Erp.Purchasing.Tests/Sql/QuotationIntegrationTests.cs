@@ -14,7 +14,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Cererile de oferta, ofertele, compararea si atribuirea pe SQL Server real (02.04 A2.3): furnizorul neinvitat si versiunile (A2-A11), pretul comparabil si
 /// motivul atribuirii (A2-A12), Excelul de raspuns semnat (A2-A13), CF-OF cu consumul indirect pe necesar (A2-A14).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class QuotationIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

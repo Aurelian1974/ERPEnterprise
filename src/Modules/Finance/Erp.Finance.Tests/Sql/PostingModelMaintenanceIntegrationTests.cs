@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Machetele c2-03 si c2-05 (02.02, C2 3.2, 3.3; Fin 1.23): versiunile unei variante folosite, conditiile modificate pe loc, oprirea si stergerea
 /// variantelor, exportul modelelor si conturile pe grupe de articole (urcand pe arbore) si pe gestiuni (prioritar inaintea grupei).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PostingModelMaintenanceIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

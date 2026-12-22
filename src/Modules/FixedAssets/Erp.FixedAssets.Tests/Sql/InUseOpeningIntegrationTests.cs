@@ -17,7 +17,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// gresite resping fisierul), validarea nepotrivita cu soldul 8035 cere motivul (65790), iar IMF-OB cere decizia pentru fisele neamortizate complet
 /// (65640) si articolul obiect de inventar, apoi deschide darea OBF-MF validata cu nota 8035, stornata odata cu iesirea.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InUseOpeningIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

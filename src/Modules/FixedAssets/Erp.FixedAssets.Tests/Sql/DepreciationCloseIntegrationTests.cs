@@ -13,7 +13,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Amortizarea si inchiderea lunii (02.15 M3.6): pasul C3 DEPRECIATION neindeplinit cat AML-ul e ciorna, indeplinit dupa validare, din nou neindeplinit
 /// cand o fisa eligibila ramane in afara documentului; jobul lunar genereaza ciorna o singura data. Baza proprie a clasei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationCloseIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {
@@ -71,6 +70,8 @@ public sealed class DepreciationCloseIntegrationTests(FixedAssetsDatabase databa
     public async Task The_close_step_is_met_only_after_validation_and_with_every_eligible_asset_included()
     {
         Allow();
+        // Clasa are o singura baza: fisele celuilalt test (in orice ordine ar rula) sunt si ele eligibile.
+        var others = (await Status(December)).EligibleAssets;
         await Asset("Cântar");
 
         // Fara document si cu ciorna: neindeplinit, blocant, fara trecere.
@@ -84,7 +85,7 @@ public sealed class DepreciationCloseIntegrationTests(FixedAssetsDatabase databa
         await Send(new ValidateDepreciationRun(id, (await Send(new GetDepreciationRun(id))).RowVersion!));
         var done = await Status(December);
         Assert.True(done.IsValidated);
-        Assert.Equal(1, done.EligibleAssets);
+        Assert.Equal(others + 1, done.EligibleAssets);
         Assert.Equal(0, done.MissingAssets);
         Assert.Equal(CloseCheckOutcome.Ok, (await Check(December)).Outcome);
 

@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Situatia activelor imobilizate pentru F40 (02.15 M7 6; pasul M7.5; M7-A6): pe fiecare cont, sold initial + cresteri - reduceri = sold final (brut,
 /// amortizare, ajustari), soldul final egal cu jurnalul contabil, casarea validata in „din care casari”, iar F40 (coloana 4, functia DC) o arata.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class StatementIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

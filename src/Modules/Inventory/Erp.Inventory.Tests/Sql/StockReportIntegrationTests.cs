@@ -13,7 +13,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// lunar + miscari e cel din tot registrul, o miscare retroactiva reface lunile ei, fisa de magazie si stocul pe interval se inchid pe stocul final,
 /// iar valorile lipsesc fara Inv.Report.ViewValue.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class StockReportIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

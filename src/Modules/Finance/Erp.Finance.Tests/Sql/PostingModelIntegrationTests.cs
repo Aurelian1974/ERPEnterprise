@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Modelele de contare (02.02, C2 3.2, 4.2; macheta c2-03): lista, variantele, simularea pe o nota reala si schimbarea liniilor unei variante.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PostingModelIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

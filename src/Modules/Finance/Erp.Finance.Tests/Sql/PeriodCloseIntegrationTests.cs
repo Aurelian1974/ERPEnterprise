@@ -15,7 +15,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Lista de verificari la inchiderea lunii (02.02, C3 3.3, 4.1): coada „De contat” si evenimentele in tranzit blocheaza fara trecere; o ciorna
 /// de nota blocheaza, dar se poate trece peste ea cu motiv; avertismentele nu blocheaza.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PeriodCloseIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

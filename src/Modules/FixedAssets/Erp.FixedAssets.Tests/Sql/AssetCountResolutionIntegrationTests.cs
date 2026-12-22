@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// exact ciornele rezolvarilor (lipsa MF si OB, mutarea MF si OB, deprecierea, casarea, conservarea, plusul de mijloc fix), legate de inventar;
 /// inchiderea e refuzata cat un document e ciorna (65861, M7-A3); inventarul fara diferente se inchide si trece verificarea anuala C3.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

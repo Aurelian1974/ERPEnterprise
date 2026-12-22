@@ -9,7 +9,6 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Notele contabile manuale (02.02, C2 3.5, 3.8, 4.3, 4.5): ciorna, validarea cu verificarile, numarul, stornarea si perioada inchisa.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class JournalEntryIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

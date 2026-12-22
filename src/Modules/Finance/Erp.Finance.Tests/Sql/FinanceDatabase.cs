@@ -10,20 +10,17 @@ using MediatR;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
+[assembly: AssemblyFixture(typeof(Erp.Finance.Tests.Sql.SqlServerFixture))]
+
 namespace Erp.Finance.Tests.Sql;
 
-/// <summary>Containerul SQL comun (Erp.Testing.Sql), ca fixture de colectie al acestui assembly.</summary>
-public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
+/// <summary>
+/// Containerul SQL comun (Erp.Testing.Sql), ca fixture de asamblare: clasele de teste nu mai impart o colectie, deci ruleaza in paralel
+/// (fiecare are baza ei), cate permite --max-threads. Containerul porneste la prima baza ceruta, nu la testele unitare.
+/// </summary>
+public sealed class SqlServerFixture : SqlServerTestServer, IAsyncDisposable
 {
-    public ValueTask InitializeAsync() => new(StartAsync());
-
     public ValueTask DisposeAsync() => StopAsync();
-}
-
-[CollectionDefinition(Name)]
-public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
-{
-    public const string Name = "FinanceSqlServer";
 }
 
 /// <summary>
@@ -83,6 +80,8 @@ public sealed class FinanceDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        // Licenta QuestPDF e stare de proces: fiecare clasa o are, in orice ordine ar rula.
+        Erp.Pdf.PdfSetup.Configure(null);
         // O baza per clasa de teste (fixture de clasa), ca testele claselor sa nu se vada intre ele.
         databaseName = "ERP_IT_FIN_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);

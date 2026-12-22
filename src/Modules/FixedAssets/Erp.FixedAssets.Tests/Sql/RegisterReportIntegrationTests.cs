@@ -16,7 +16,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Registrele si fisa tipizata (02.15 M7 3.5; pasul M7.4): balanta pe grupe cu concordanta fata de notele contate (M7-A5), situatia amortizarii, registrul
 /// numerelor de inventar, raportul grupat al obiectelor in folosinta, fisa tipizata si exporturile. Baza proprie a clasei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RegisterReportIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

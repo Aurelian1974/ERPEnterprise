@@ -14,7 +14,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Inchiderea anului (02.02, C3 3.6, 4.3): rezerva legala, soldurile reportate egale cu soldurile finale ale lui decembrie pe cont si partener,
 /// preluarea rezultatului in 117, recalcularea la reinchidere si blocarea / deblocarea anului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class FiscalYearCloseIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Starea si termenul loturilor pe SQL Server real (02.05, S4 3.2, 3.3, 3.5): jobul de expirare, carantina si blocarea cu istoric, durata minima
 /// a clientului, motivul alegerii altui lot, propunerea si cautarea prin portul de stoc.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class LotStatusIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

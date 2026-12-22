@@ -10,7 +10,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Configurarea trezoreriei pe SQL Server real (02.02, F1 3.2, 3.6, 3.7; machetele cf-01…cf-03): tipurile livrate isi pastreaza sensul,
 /// tipurile de cheltuieli se schimba prin versiuni cu data de vigoare, plafoanele legale nu se modifica din ecran.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TreasurySettingsIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

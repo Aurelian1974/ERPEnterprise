@@ -16,7 +16,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Soldurile initiale la punerea in functiune (02.02, C3 3.7, decizia 7): balanta dezechilibrata refuzata, furnizorii diferiti de partide refuzati,
 /// pornirea in aprilie cu soldurile initiale si rulajele cumulate in balanta, lunile de dinainte inchise ca importate, anularea.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {
@@ -121,13 +120,14 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
             """, new { Code = Unique("CC-"), Fiscal = Unique("RO9") });
         var date = new DateOnly(2025, 12, 31);
         OpeningItemRow[] rows = [new(1, partner, PartnerRole.Customer, OpenItemKind.OpeningBalance, "SI-COMUN", "SI-COMUN", date, date, "RON", 1m, 700m, 700m, 0m, false)];
+        // Nu in firma implicita: partida ar ramane in evidenta ei si ar schimba concordanta verificata de celelalte teste ale clasei, dupa ordinea rularii.
         Task<int> Import(int company) => InTransaction(sp => sp.GetRequiredService<Application.Settlement.IOpeningBalanceStore>().ImportAsync(company, rows, 1, Ct));
 
-        Assert.Equal((1, 1, 0, 0), (await Import(Database.CompanyId), await Import(Database.LimitCompanyId), await Import(Database.CompanyId), await Import(Database.LimitCompanyId)));
+        Assert.Equal((1, 1, 0, 0), (await Import(Database.OtherCompanyId), await Import(Database.LimitCompanyId), await Import(Database.OtherCompanyId), await Import(Database.LimitCompanyId)));
         Assert.Equal(2, await Scalar("""
             SELECT COUNT(*) FROM fin.OpenItem WHERE SourceDocumentType = 'Finance.OpeningBalance' AND SourceDocumentId = @partner
               AND CompanyId IN (@A, @B) AND OpenAmount = 700
-            """, new { partner, A = Database.CompanyId, B = Database.LimitCompanyId }));
+            """, new { partner, A = Database.OtherCompanyId, B = Database.LimitCompanyId }));
     }
 
     private static OpeningBalanceRowInput Row(int n, string code, string od = "0", string oc = "0", string td = "0", string tc = "0", string cd = "0", string cc = "0",

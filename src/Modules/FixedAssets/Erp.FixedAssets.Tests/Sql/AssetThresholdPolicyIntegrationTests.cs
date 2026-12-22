@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Pragul de incadrare pe datele livrate (02.15 M1 3.10, 6): IAssetThresholdPolicy si IAssetCatalogQueries.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AssetThresholdPolicyIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

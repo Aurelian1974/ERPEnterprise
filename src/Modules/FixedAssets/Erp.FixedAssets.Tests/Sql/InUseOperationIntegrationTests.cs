@@ -17,7 +17,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// imputarea; transferul nu schimba evidenta totala; stornarea e refuzata dupa o miscare ulterioara (65780), iar darea nu se mai storneaza dupa transfer.
 /// Evidenta pentru concordanta IN_USE urmeaza pozitiile.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InUseOperationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

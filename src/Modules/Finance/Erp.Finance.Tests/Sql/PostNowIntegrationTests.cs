@@ -15,7 +15,6 @@ namespace Erp.Finance.Tests.Sql;
 /// „Contează acum” (02.02, C2 4.1): documentele validate pe care Worker-ul nu le-a preluat se conteaza pe loc, o singura data; Worker-ul le
 /// sare apoi (core.InboxProcessed pe consumatorul contabil), iar inchiderea lunii nu le mai considera in tranzit.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PostNowIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

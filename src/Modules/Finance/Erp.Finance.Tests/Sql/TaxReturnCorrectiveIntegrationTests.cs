@@ -17,7 +17,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Evenimentele declaratiilor, randurile manuale cu motiv, obligatia de plata (propunerea de OP, stingerea la plata) si rectificativa
 /// (02.02, C4 3.3, 3.7, 4.5, 5.1; C4.2b). Baza proprie, ca soldul reportat al D300 sa nu depinda de celelalte teste.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TaxReturnCorrectiveIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

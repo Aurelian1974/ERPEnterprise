@@ -10,7 +10,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Stornarea NIR-ului pe SQL Server real, cu Stocurile (02.04, A4.3, 4.10): NIR de stornare cu număr nou, stocul stornat la cost, restul comenzii refăcut și comanda închisă automat
 /// redeschisă, refuzul pentru NIR facturat (53310) sau cu retur (53311) și stornarea parțială pe linii (A4-A8).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class GoodsReceiptReversalIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

@@ -18,7 +18,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// RECLASS_OUT/RECLASS_IN si nota intre conturile grupelor, refuza aceeasi grupa (65450); stornarea reface estimarile si grupa, iar o operatie fara
 /// sume validata dupa alt document il blocheaza la stornare (65490).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -13,7 +13,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Validarea declaratiei generate cu DUKIntegrator prin Integrari (C4 3.3, 02.14 4.5; I4): fara validator configurat 51953, cu validatorul de test
 /// erorile pe randuri si raportul pastrat, fara erori si PDF-ul cu XML-ul atasat. Baza proprie (decontul unei luni intregi).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TaxReturnValidationIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

@@ -17,7 +17,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Concordanta TVA-ului neexigibil (C3 3.4, zona 8; R125) pe documente contate automat: 4428 al facturilor cu TVA la incasare e pe partener si egal cu
 /// partidele, iar TVA-ul avizelor si al receptiilor nefacturate, tinut pe acelasi cont, nu da diferente. Baza proprie, ca zona sa aiba numai documentele testului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class VatOnCollectionReconciliationIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

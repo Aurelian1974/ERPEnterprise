@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Registrul (02.15 M2.1): numerele de inventar (M1 3.8) si jurnalul valorilor cu vederea indexata (M2 2 regula 2), pe baza case sensitive.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "02.15-M2-A10")]
 public sealed class RegisterIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>

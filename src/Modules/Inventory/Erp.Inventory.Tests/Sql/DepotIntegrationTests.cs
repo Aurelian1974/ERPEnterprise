@@ -9,7 +9,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Depozitele, nivelul de evidenta si regula de propunere a gestiunii pe SQL Server real (02.05, S1 3.8), cu datele demo: locatia Depozit
 /// central Ploiesti tine stocul pe depozit, cu halele HALA-A si HALA-B; DC-PL e in ambele, AMB-PL doar in HALA-A.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepotIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

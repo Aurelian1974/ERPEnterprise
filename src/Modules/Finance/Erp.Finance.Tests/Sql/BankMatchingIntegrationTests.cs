@@ -16,7 +16,6 @@ namespace Erp.Finance.Tests.Sql;
 /// IBAN + suma, depunerile de numerar din casa, viramentele interne, decontarile de card cu comision, regulile clientului, partenerul
 /// identificat si propunerile, validarea automata dupa nivelul setat.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

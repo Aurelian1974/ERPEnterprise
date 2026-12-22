@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Registrul de TVA (02.02, C4 3.1): scris odata cu nota, egal cu rulajele 4427 si 4426 ale lunii; TVA la incasare doar in luna incasarii, pentru
 /// partea incasata; stornarea in rosu, in luna ei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class VatRegisterIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

@@ -13,7 +13,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Disponibilul proiectat si disponibilul publicat pe SQL Server real (02.05, S5 3.4, 5.1): cererile in asteptare si rezervarile provizorii pe
 /// zile, fluxurile externe (comenzi la furnizor, comenzi de vanzare), zilele critice, performanta, DisponibilModificat doar la schimbare.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ProjectedAvailabilityIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

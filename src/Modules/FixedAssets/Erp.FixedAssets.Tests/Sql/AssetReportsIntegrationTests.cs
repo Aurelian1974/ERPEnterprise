@@ -10,7 +10,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Rapoartele partii M2 (02.15 M2 10, pasul M2.7f): fisele fara PIF cu vechimea, garantiile care expira in fereastra ceruta, intrarile in perioada pe mod de
 /// obtinere si grupa (stornarea scade la data ei) si exportul prin motorul comun.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "02.15-M2-A10")]
 public sealed class AssetReportsIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>

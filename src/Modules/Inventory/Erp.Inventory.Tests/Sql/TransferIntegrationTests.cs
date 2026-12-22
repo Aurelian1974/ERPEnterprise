@@ -11,7 +11,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Notele de predare si de primire pe SQL Server real (02.05, S2 3.4, 4.2, 4.3, 4.6): o etapa in aceeasi locatie, doua etape prin TRANZIT intre
 /// locatii, primirea cu diferentele si rezolvarea lor, starea expeditiei, valoarea firmei neschimbata, stornarea.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TransferIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

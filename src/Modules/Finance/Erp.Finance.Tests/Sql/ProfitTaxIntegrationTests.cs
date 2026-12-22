@@ -14,7 +14,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Impozitul pe profit (02.02, C4 3.6, 4.4): fisa cumulata din rulajele claselor 6 si 7 pe tratamentul fiscal, randurile manuale cu motiv,
 /// nota 691 = 4411 dupa inchiderea operativa a ultimei luni, impozitul trimestrelor anterioare scazut si D100 din fisa.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ProfitTaxIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

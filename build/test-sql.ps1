@@ -12,9 +12,12 @@
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
     Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in parti (ultima ia tot ce nu e in celelalte), Erp.Finance.Tests in
-    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi) si Erp.Purchasing.Tests si Erp.FixedAssets.Tests in cate doua jumatati.
+    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi) iar Erp.Purchasing.Tests, Erp.FixedAssets.Tests,
+    Erp.Sales.Tests si Erp.Core.Tests in cate doua jumatati egale ca durata.
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
+    In proiectele cu serverul ca fixture de asamblare (Finance, Inventory, Purchasing, FixedAssets) clasele de teste ruleaza in paralel in
+    containerul partii, cate -ClassThreads deodata (fiecare clasa are baza ei); in celelalte, pe rand.
     Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log. Durata fiecarui test, cele mai lente intai: durate-teste.csv, in acelasi folder.
     Partile pornesc de la cea mai lunga la ultima rulare (artifacts/test-sql/<server>/durate.json; o parte noua, prima), ca o parte lunga sa nu
     ramana la coada; imaginea Docker se descarca o data, inainte de pornirea in paralel.
@@ -46,6 +49,10 @@ param(
 
     [ValidateRange(1, 16)]
     [int] $Parallel = 8,
+
+    # Cate clase de teste ruleaza deodata in containerul unei parti (proiectele cu serverul ca fixture de asamblare; fiecare clasa are baza ei).
+    [ValidateRange(1, 16)]
+    [int] $ClassThreads = 4,
 
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',
@@ -100,6 +107,14 @@ $fixedAssetsFirst = @('AnalyticAllocationIntegrationTests', 'AssetCountResolutio
     'RevaluationIntegrationTests', 'StatementIntegrationTests', 'ThirdPartyHandoverIntegrationTests', 'UsageReadingIntegrationTests') |
     ForEach-Object { "Erp.FixedAssets.Tests.Sql.$_" }
 
+# Vanzarile si Nucleul raman cu clasele pe rand (stare statica in dublurile Vanzarilor, baze cu nume fix in Nucleu): cate doua jumatati egale
+# ca durata (durate-teste.csv, 22.12.2026); clasele noi merg in a doua.
+$salesFirst = @('SalesAnalysisIntegrationTests', 'ReturnCreditIntegrationTests', 'SalesDiscountIntegrationTests', 'DeliveryLogisticsIntegrationTests',
+    'DeliveryNoteIntegrationTests') | ForEach-Object { "Erp.Sales.Tests.Sql.$_" }
+$coreFirst = @('TradeNomenclatureIntegrationTests', 'OrganizationIntegrationTests', 'OutboxDispatcherIntegrationTests', 'TransactionTypeAdminIntegrationTests') |
+    ForEach-Object { "Erp.Core.Tests.Sql.$_" }
+$halves = @{ Purchasing = $purchasingFirst; FixedAssets = $fixedAssetsFirst; Sales = $salesFirst; Core = $coreFirst }
+
 $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
     if ($name -eq 'Setup') {
         for ($i = 0; $i -lt $setupGroups.Count; $i++) {
@@ -111,13 +126,9 @@ $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
         [pscustomobject]@{ Name = 'Finante'; Project = $projects.Finance; Filter = @($financeTreasury | ForEach-Object { '--filter-class', $_ }) }
         [pscustomobject]@{ Name = 'Contabilitate'; Project = $projects.Finance; Filter = @($financeTreasury | ForEach-Object { '--filter-not-class', $_ }) }
     }
-    elseif ($name -eq 'Purchasing') {
-        [pscustomobject]@{ Name = 'Purchasing-1'; Project = $projects.Purchasing; Filter = @($purchasingFirst | ForEach-Object { '--filter-class', $_ }) }
-        [pscustomobject]@{ Name = 'Purchasing-2'; Project = $projects.Purchasing; Filter = @($purchasingFirst | ForEach-Object { '--filter-not-class', $_ }) }
-    }
-    elseif ($name -eq 'FixedAssets') {
-        [pscustomobject]@{ Name = 'FixedAssets-1'; Project = $projects.FixedAssets; Filter = @($fixedAssetsFirst | ForEach-Object { '--filter-class', $_ }) }
-        [pscustomobject]@{ Name = 'FixedAssets-2'; Project = $projects.FixedAssets; Filter = @($fixedAssetsFirst | ForEach-Object { '--filter-not-class', $_ }) }
+    elseif ($halves.ContainsKey($name)) {
+        [pscustomobject]@{ Name = "$name-1"; Project = $projects[$name]; Filter = @($halves[$name] | ForEach-Object { '--filter-class', $_ }) }
+        [pscustomobject]@{ Name = "$name-2"; Project = $projects[$name]; Filter = @($halves[$name] | ForEach-Object { '--filter-not-class', $_ }) }
     }
     else {
         [pscustomobject]@{ Name = $name; Project = $projects[$name]; Filter = @() }
@@ -243,6 +254,10 @@ $batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel {
         '--timeout', '45m', '--output', 'Detailed') + $part.Filter
     # Doua --filter-trait s-ar combina cu SAU: partea de performanta filtreaza numai pe Performance (toate sunt si Integration).
     $arguments += $part.Performance ? @('--filter-trait', 'Category=Performance') : @('--filter-trait', 'Category=Integration', '--filter-not-trait', 'Category=Performance')
+    # Partile de performanta masoara timpi: o singura clasa odata. La fel pe serverul real, unde totul ruleaza pe rand.
+    # Celelalte proiecte (Setup, Nucleu, Vanzari, Auth, Integrari) raman cu setarea runner-ului: clasele lor impart colectia.
+    if ($part.Performance -or $using:Server -eq 'valeria') { $arguments += @('--max-threads', 1) }
+    elseif ($part.Project -match 'Erp\.(Finance|Inventory|Purchasing|FixedAssets)\.Tests') { $arguments += @('--max-threads', $using:ClassThreads) }
     if ($using:NoVolume) { $arguments += @('--filter-not-trait', 'Category=Volume') }
     & dotnet @arguments *> $log
     $code = $LASTEXITCODE

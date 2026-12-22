@@ -16,7 +16,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// soldul BOOK trece de pe contul sintetic al grupei pe analiticul locului si al gestiunii fiecarei fise (reclasificare, SourceKind 3); o a doua
 /// repartizare nestornata e refuzata (65407), stornarea pune soldul inapoi.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AnalyticAllocationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

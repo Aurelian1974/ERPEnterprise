@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// „Bunuri pe responsabil” si in istoricul fisei cu numarul punerii; exportul raportului are continut. Dezactivarea regimului IFRS e refuzata cat timp
 /// un document are efect numai pe IFRS (65009).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class OperationReportsIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

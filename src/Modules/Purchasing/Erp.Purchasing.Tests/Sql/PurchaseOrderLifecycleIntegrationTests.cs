@@ -12,7 +12,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Comanda dupa trimitere (02.04, A3.2) pe SQL Server real: confirmarea cu diferente (A3-A5), reviziile si reaprobarea (A3-A6), cantitatea sub cea preluata si
 /// anularea (A3-A7), inchiderea restului, reamintirile zilnice idempotente (A3-A9).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase database) : PurchasingTestBase(database), IClassFixture<PurchasingDatabase>, IAsyncLifetime
 {

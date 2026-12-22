@@ -16,7 +16,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// nota bonului „21x.TM.G02 = 21x.CJ.G01” pe analiticele locatiei si gestiunii, stornarea cu nota inversa, bonul fara schimbare de analitic fara nota.
 /// Gestiunea aleasa la intrare sau la punerea in functiune (pasul M4.1c) ajunge pe locul fisei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PlacementAnalyticsIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

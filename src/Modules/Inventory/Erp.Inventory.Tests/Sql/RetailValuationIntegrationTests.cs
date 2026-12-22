@@ -14,7 +14,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Gestiunile la pret cu amanuntul pe SQL Server real (02.05, S3 3.7): pretul stabilit prin MP, valoarea cu amanuntul si TVA-ul pe miscari,
 /// metoda 2 (costul pe fiecare vanzare), descarcarea lunara prin K (DA, metoda 1), refuzurile.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RetailValuationIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

@@ -6,7 +6,6 @@ using Erp.Purchasing.Contracts;
 namespace Erp.Purchasing.Tests.Sql;
 
 /// <summary>Evaluarea furnizorilor pe SQL Server real (02.04 A7.3, A7-A5): EVF 0012 (79,3, aprobat condiționat) și efectul „Neaprobat”.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

@@ -16,7 +16,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// fisa din afara documentului, nimic salvat), previzualizarea cu nota pe grupa, validarea numai cu documentul intreg (65406), apoi o scadere mai mare
 /// decat rezerva impartita intre 105 si 6813 (M4-A5).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class MassRevaluationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

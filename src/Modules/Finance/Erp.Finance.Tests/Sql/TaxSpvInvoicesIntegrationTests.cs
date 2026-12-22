@@ -13,7 +13,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Facturile din SPV langa comparatia P300 (C4 3.4, decizia 5; 02.14 4.6, I5): factura primita in SPV si neinregistrata apare, cea inregistrata
 /// (alt format al numarului si CIF-ul cu RO) nu; factura emisa a perioadei fara mesaj T apare, cea trimisa nu.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TaxSpvInvoicesIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

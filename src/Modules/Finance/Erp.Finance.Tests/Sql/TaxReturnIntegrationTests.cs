@@ -18,7 +18,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Cadrul declaratiilor (02.02, C4 3.3, 3.7, 4.1): calendarul fiscal cu termenele mutate pe ziua lucratoare, generarea doar pe lunile inchise si
 /// cu datele neschimbate, depunerea cu obligatia de plata in prognoza, marcajul „De verificat” la redeschidere.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

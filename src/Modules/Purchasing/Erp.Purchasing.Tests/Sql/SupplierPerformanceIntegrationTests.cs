@@ -16,7 +16,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Performanta furnizorilor pe SQL Server real (02.04 A7.2): inghetarea lunii si livrarea tarzie (A7-A4), vizibilitatea pe achizitor (A7-A8), propunerea de termen
 /// de livrare (A7-A9).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SupplierPerformanceIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
 {

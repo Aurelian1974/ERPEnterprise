@@ -17,7 +17,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Factura de furnizor pe SQL Server real, cu Stocurile și Finanțele (02.04, A5.1): factura din NIR închide 408 și mută TVA-ul NIR-ului pe deductibil (A5-A2), dublurile
 /// după numărul normalizat (A5-A5), tipurile de TVA: taxarea inversă, TVA la încasare, furnizorul inactiv (A5-A7).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SupplierInvoiceIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

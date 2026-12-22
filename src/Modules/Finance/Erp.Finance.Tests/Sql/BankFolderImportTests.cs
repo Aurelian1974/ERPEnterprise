@@ -17,7 +17,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Importul automat al extraselor din folder (02.02, F2 4.1 pasul 1), compus ca in Erp.Worker: pipeline-ul comenzilor cu contextul de sistem.
 /// Fisierul bun se importa (si se potriveste) si se muta in „importate”; cel refuzat in „erori”, cu motivul; cel abia scris asteapta.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BankFolderImportTests : BankTestBase, IClassFixture<FinanceDatabase>, IDisposable
 {

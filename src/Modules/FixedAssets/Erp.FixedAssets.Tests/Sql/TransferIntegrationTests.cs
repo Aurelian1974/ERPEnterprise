@@ -13,7 +13,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Bonul de miscare prin pipeline (02.15 M4 3.1; pasul M4.1): locul inchis si deschis la data bonului, amortizarea pe centrul de cost de la sfarsitul
 /// lunii, primirea pe linie, IAssetPlacementQuery, luna amortizata (65402), stornarea numai a ultimei operatii (65490).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TransferIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -13,7 +13,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// inventar, bunuri ale tertilor) si o operatie cu data ulterioara nu schimba lista (M7-A1); o operatie cu data anterioara validata dupa pornire apare ca
 /// avertisment si intra in liniile nescanate la reimprospatare; doua inventare suprapuse nu pot fi pornite (65851, M7-A4); listele tiparite.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AssetCountIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

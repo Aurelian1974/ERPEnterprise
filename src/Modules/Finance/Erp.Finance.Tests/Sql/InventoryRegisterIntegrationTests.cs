@@ -9,7 +9,6 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Registrul inventar (02.02, C5 3.4): elementele conturilor de bilant la sfarsitul anului, pe partener, si PDF-ul (provizoriu pe anul deschis).</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InventoryRegisterIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

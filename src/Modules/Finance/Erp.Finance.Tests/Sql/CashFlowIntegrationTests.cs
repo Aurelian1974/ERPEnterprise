@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Prognoza de cash-flow (02.02, F5 3.4, 3.5, 4.4): soldul scriptic, incasarile pe istoricul clientului, platile, sumele planificate.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

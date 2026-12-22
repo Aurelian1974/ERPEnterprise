@@ -15,7 +15,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// consumata o singura data (65411), nota „21x = 231.PRL”, planul din luna efectului; modernizarea manuala, fisa amortizata complet (65412), stornarea numai a
 /// ultimei operatii (65490).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ValueChangeIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

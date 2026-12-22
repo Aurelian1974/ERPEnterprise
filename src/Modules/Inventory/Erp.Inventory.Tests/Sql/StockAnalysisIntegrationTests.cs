@@ -14,7 +14,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// intervale, aproximarea CMP din intrarile cele mai noi, „fara miscare”, aprobarea o singura data cu evenimentul catre C2, cantitatea propusa pana
 /// la maxim cu evenimentul catre Achizitii, rotatiile si zilele de stoc.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class StockAnalysisIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

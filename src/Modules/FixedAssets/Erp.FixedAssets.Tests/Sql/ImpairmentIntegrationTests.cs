@@ -17,7 +17,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// „6813 = 29xx” si planul pe valoarea neta noua; deprecierea peste valoarea neta e refuzata (65420); validarea cere raportul atasat (65430);
 /// reluarea pleaca din deprecierea validata, cel mult ce a ramas din ea (65421), cu nota „29xx = 7813”.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ImpairmentIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

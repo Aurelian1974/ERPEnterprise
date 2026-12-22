@@ -13,7 +13,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Notele de inchidere (02.02, C3 3.5, 4.1, 4.2): regularizarea TVA pe 4423, clasele 6 si 7 aduse la zero cu rezultatul in 121, iar la
 /// reinchiderea dupa o redeschidere aceleasi note (acelasi numar) rescrise, cu versiunea veche in istoric.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ClosingEntryIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

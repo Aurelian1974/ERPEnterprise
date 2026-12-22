@@ -7,7 +7,6 @@ using Erp.FixedAssets.Application.Intakes;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Ciorna fisei de amortizare lunare AML (02.15 M3.4): simularea, generarea din plan, regenerarea, anularea, luna validata (65255), recuperarile.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationRunIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

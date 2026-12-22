@@ -7,7 +7,6 @@ using Erp.FixedAssets.Application.Intakes;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Planul de amortizare (02.15 M3.2): scris la PIF, golit la stornare, versiunile, completarea planurilor lipsa, lunile trecute pastrate.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationPlanIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

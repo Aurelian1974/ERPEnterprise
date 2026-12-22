@@ -13,7 +13,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Stornarea la sursa, coada „De contat” si recontarea (02.02, C2 4.2, 4.4, 4.6): stornarea foloseste conturile notei initiale; randul din coada
 /// se reincearca si se ignora; recontarea unei luni deschise rescrie nota cu istoric, iar luna inchisa nu se recontează.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PostingQueueIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

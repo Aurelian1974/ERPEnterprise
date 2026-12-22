@@ -26,7 +26,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// fisa in starea 8) si nota „4111 = 7583 + 4427” cu centrul de cost al fisei; daca fisa nu mai poate iesi, factura ramane ciorna si numarul fiscal nu
 /// se consuma; nota de credit integrala storneaza iesirea; concordanta ASSET_SALES ramane goala.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

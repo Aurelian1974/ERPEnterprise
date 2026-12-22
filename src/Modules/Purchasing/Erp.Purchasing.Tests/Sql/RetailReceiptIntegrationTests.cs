@@ -10,7 +10,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Recepția într-o gestiune la preț cu amănuntul (02.04, A4 4.8, decizia 11; criteriul A4-A7): valoarea la amănunt, TVA-ul inclus și adaosul din lista gestiunii, varianta fără
 /// preț refuzată de Stocuri (54008) și adaosul negativ validat doar cu confirmare.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RetailReceiptIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

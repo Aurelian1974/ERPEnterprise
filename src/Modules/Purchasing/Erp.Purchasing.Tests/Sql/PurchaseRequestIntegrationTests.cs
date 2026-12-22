@@ -10,7 +10,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Referatul de necesitate pe SQL Server real (02.04 A2.1): nivelurile cerute după valoare și aprobarea automată (A2-A1), aprobatorii permiși și ordinea nivelurilor
 /// (A2-A2), micșorarea liniilor la aprobare (A2-A3), returnarea și retrimiterea (A2-A4), linia necodificată (A2-A5, partea referatului).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PurchaseRequestIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

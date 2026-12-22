@@ -13,7 +13,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Rapoartele M3 (02.15 M3.9): amortizarea lunii fata de luna anterioara, fisele amortizate complet inca in folosinta si fisa de amortizare tiparibila (export).
 /// Baza proprie a clasei; starea 4 se scrie direct (amortizarea completa are testul ei in M3.5).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationReportIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Planurile alternative si regulile de mapare (02.02, C1 3.5, 4.2, 4.5): regulile din macheta c1-03, simulatorul si verificarea.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AltMappingIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

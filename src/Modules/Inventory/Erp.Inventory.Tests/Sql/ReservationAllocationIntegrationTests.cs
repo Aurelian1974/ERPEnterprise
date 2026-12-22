@@ -13,7 +13,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Cererile in asteptare, alocarea lor automata si expirarea rezervarilor pe SQL Server real (02.05, S5 3.2, 3.3, 3.6): intrarea si eliberarea
 /// lotului care acopera cererile dupa prioritate, durata minima a clientului, jobul orar de expirare, lotul blocat si gestiunea blocata.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReservationAllocationIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {

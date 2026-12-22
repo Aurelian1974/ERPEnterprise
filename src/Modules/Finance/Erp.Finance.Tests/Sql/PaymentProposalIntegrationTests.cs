@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Propunerile de plata (02.02, F5 3.1–3.3, 4.1–4.3): construirea cu excluderi si bani disponibili, aprobarea pe trei niveluri, generarea OP-urilor.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PaymentProposalIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

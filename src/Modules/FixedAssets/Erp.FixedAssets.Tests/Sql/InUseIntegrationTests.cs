@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// imparte intre primitori, validarea creeaza pozitiile si miscarile, iar nota 8035 e in partida simpla (in afara bilantului); OBF-INI nu are nota,
 /// cu numere individuale OB pe bucata; articolul ne-obiect de inventar (65753) si angajatul plecat (65752) sunt refuzate.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

@@ -16,7 +16,6 @@ namespace Erp.Finance.Tests.Sql;
 /// nenegativ in toate zilele ulterioare, serializarea validarilor pe casa, plafoanele pe firma si persoana, ziua inchisa, stornarea in ziua
 /// curenta si evenimentele din outbox. Fiecare test lucreaza pe casa lui; casiera Elena Dumitru e atribuita cu drept de validare.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CashDocumentIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

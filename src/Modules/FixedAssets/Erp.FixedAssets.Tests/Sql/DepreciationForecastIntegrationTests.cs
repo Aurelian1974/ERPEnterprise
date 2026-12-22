@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// Proiectia amortizarii (02.15 M3.8, ecranul m3-05): planul curent al fiselor pe luni si ani, investitia in curs cu data PIF estimata adaugata cu valoarea
 /// nedecontata, totalurile calculate pe server si aceleasi sume prin IDepreciationForecast. Baza proprie a clasei; valoarea acumulata a investitiei se scrie direct.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DepreciationForecastIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

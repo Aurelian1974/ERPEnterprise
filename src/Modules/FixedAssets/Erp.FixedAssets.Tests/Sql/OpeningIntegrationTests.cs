@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// (C3.4: lunile de dinainte închise ca importate) și data de deschidere 30.11.2026. Fișele vin din Excel în ciorne MFI-INI cu numerele păstrate; numărul existent e
 /// refuzat pe rândul lui (65104); verificarea OPENING_ASSETS arată diferența pe contul de amortizare; validarea pune fișele în funcțiune, fără notă (M2-A7).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class OpeningIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

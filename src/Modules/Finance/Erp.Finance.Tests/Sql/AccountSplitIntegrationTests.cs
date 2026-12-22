@@ -11,7 +11,6 @@ namespace Erp.Finance.Tests.Sql;
 /// „Imparte contul” (C1 3.4, C1-A4): soldul unui cont cu rulaj trece pe analitice noi printr-o nota de reclasificare datata la inceputul lor;
 /// pana atunci contul ramane postabil, iar notele dinainte de data impartirii nu se modifica.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "C1-A4")]
 public sealed class AccountSplitIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>

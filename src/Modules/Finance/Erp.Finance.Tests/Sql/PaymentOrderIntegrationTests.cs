@@ -12,7 +12,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Ordinele de plata pe SQL Server real (02.02, F2 3.6, 4.2, 4.2a; criteriile F2-A6, A8 partial, A17, A18, A20): validarea la legarea de
 /// obiectul platii, patru ochi, confirmarea pe extras (si in transe) fara a doua plata, OP nou din extras, storno-ul.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PaymentOrderIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

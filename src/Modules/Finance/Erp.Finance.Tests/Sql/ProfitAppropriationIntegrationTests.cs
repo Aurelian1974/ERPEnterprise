@@ -15,7 +15,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Inchiderea anului, pasii 1 si 6 (02.02, C3 3.6; Fin 1.27): decembrie nu se inchide pana nu e contat impozitul pe profit al anului (pasul
 /// PROFIT_TAX), iar dupa inchiderea anului sablonul „Repartizarea profitului” scrie nota ciorna 1171 = 457, 1068, cu hotararea AGA atasata.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ProfitAppropriationIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

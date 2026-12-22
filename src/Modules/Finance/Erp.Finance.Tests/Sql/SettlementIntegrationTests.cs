@@ -21,7 +21,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Decontarile cu partenerii (02.02, F3): facturile din evenimente devin partide, plata se aloca pe facturile indicate si FIFO, TVA-ul la
 /// incasare da exact TVA-ul facturii, desfacerea, regula SPV, concurenta si soldul la o data.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

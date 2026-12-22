@@ -12,7 +12,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Stabilirea cauzelor diferentelor de inventar pe SQL Server real (02.05, S6 3.5–3.7): perisabilitatea in limita normei si doar pe minusuri,
 /// compensarea in grupa de confuzie cu diferenta de valoare imputata gestionarului, imputarile si aprobarea peste prag.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InventorySettlementIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>Notele recurente (02.02, C2 3.8): sablonul genereaza o ciorna pe fiecare perioada scadenta, o singura data, iar ultima zi a lunii ramane ultima zi.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RecurringEntryIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

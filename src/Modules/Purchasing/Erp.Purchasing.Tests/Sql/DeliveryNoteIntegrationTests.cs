@@ -10,7 +10,6 @@ namespace Erp.Purchasing.Tests.Sql;
 /// Avizul furnizorului și NIR-ul din aviz pe SQL Server real, cu Stocurile (02.04, A4.1): numărul avizului pe cheie fără spații și cu majuscule (A4-A11), două ciorne de NIR
 /// din același aviz, comanda din spatele avizului consumată prin NIR, starea avizului și a comenzii.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DeliveryNoteIntegrationTests(PurchasingDatabase database) : ReceiptTestBase(database), IClassFixture<PurchasingDatabase>
 {

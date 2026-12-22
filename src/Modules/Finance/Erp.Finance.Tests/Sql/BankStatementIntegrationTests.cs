@@ -14,7 +14,6 @@ namespace Erp.Finance.Tests.Sql;
 /// salvate, fisierul refuzat a doua oara, liniile suprapuse sarite, soldurile si moneda verificate, continuitatea si acceptarea golului.
 /// Fiecare test lucreaza pe contul lui bancar, cu IBAN propriu.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BankStatementIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {

@@ -14,7 +14,6 @@ namespace Erp.Finance.Tests.Sql;
 /// inchise (cu aceleasi cifre ca din linii), ocolite cand o nota a lunii e scrisa dupa construire, sterse la redeschidere; la reinchiderea fara
 /// nimic de inchis, notele de inchidere ramase se storneaza.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class AccountPeriodBalanceIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

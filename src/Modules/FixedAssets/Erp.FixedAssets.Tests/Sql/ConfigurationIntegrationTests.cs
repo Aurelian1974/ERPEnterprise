@@ -5,7 +5,6 @@ using Erp.FixedAssets.Application.Configuration;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Configurarea M1 prin pipeline (02.15 M1 3.5–3.11, 4.2–4.5): grupele, profilurile, pragul, setarile, nomenclatoarele.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ConfigurationIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

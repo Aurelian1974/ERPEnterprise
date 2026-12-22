@@ -15,7 +15,6 @@ namespace Erp.Finance.Tests.Sql;
 /// Rapoartele si deciziile care citesc note, registre sau fisiere, dupa unirea a doi parteneri (02.01, N5.6; SP-24; R124): notele si registrele raman pe
 /// partenerul unit, iar citirea se face pe cel pastrat.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class PartnerMergeReportsIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {

@@ -14,7 +14,6 @@ namespace Erp.FixedAssets.Tests.Sql;
 /// modifica, cel livrat nu (65008), codul e unic (65017); eticheta DataMatrix se tipareste in PDF si ZPL; seria implicita e una pe fel, iar numarul
 /// urmator nu scade (65018).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class LabelSettingsIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {

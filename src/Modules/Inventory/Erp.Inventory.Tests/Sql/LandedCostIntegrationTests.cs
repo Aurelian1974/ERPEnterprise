@@ -13,7 +13,6 @@ namespace Erp.Inventory.Tests.Sql;
 /// Costurile adaugate pe SQL Server real (02.05, S3 3.3, 4.2): documentul CA, impartirea intre stoc si iesirile deja facute (decizia 3), lantul
 /// transferurilor, portul folosit de Achizitii, valoarea stocului egala cu registrul si ajustarile.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class LandedCostIntegrationTests : InventoryTestBase, IClassFixture<InventoryDatabase>
 {

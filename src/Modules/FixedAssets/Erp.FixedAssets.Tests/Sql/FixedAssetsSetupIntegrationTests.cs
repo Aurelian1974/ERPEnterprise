@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Erp.FixedAssets.Tests.Sql;
 
 /// <summary>Datele livrate si activarea modulului pe o firma (02.15 M1 3, 4.1): tranzactiile, catalogul, grupele, seriile, pragul, setarile.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {
