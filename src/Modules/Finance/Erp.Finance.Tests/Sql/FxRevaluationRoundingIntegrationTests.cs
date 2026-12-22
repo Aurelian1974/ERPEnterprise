@@ -82,15 +82,14 @@ public sealed class FxRevaluationRoundingIntegrationTests(FinanceDatabase databa
         Permissions.UnionWith([FinancePermissions.FxView, FinancePermissions.FxRevalue]);
         var company = Database.FxRetroCompanyId;
         await Rate(new DateOnly(2024, 2, 29), 4.81m);
-        // Cursul zilei incasarii facturii indexate e chiar cursul ei de referinta (4,00), ca incasarea sa stinga exact suma ei in lei.
-        await Rate(new DateOnly(2024, 3, 4), 4.00m);
+        await Rate(new DateOnly(2024, 3, 4), 4.90m);
         var partner = await NewPartner();
         var (date, payDay) = (new DateOnly(2024, 2, 10), new DateOnly(2024, 3, 5));
 
         await CompanyRoundingMode.SetAsync(Database.ConnectionString, company, MidpointRounding.ToNegativeInfinity);
         try
         {
-            // O datorie de 100 EUR la 4,80, reevaluata la 4,81: diferenta -1,00 leu. O factura de 20.000 lei indexata la 5.000 EUR.
+            // O datorie de 100 EUR la 4,80, reevaluata la 4,81: diferenta -1,00 leu. O factura de 20.000 lei indexata la 4.100 EUR.
             var sequence = Interlocked.Increment(ref invoiceSequence);
             var supplier = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaFurnizorValidata(sequence, partner,
                 $"FF-{sequence}", date, date, "EUR", 4.80m, 100m, 480m, 0, 0, false, false, null, false, [new InvoiceDueDate(date.AddDays(60), 100m)], null, null,
@@ -98,14 +97,14 @@ public sealed class FxRevaluationRoundingIntegrationTests(FinanceDatabase databa
             sequence = Interlocked.Increment(ref invoiceSequence);
             var indexed = await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaEmisa(sequence, partner, $"FV-{sequence}", date,
                 date, "RON", 1m, 20_000m, 20_000m, 0, 0, false, false, null, false, [new InvoiceDueDate(date.AddDays(60), 20_000m)], null, null, EInvoiceStatus.Accepted,
-                null) { CompanyId = company, IndexCurrencyCode = "EUR", IndexedAmount = 5_000m }, Ct));
+                null) { CompanyId = company, IndexCurrencyCode = "EUR", IndexedAmount = 4_100m }, Ct));
 
-            // Platile din martie, inregistrate inaintea reevaluarii lui februarie: 50,50 EUR din datorie si 1.001,02 lei din factura indexata.
+            // Platile din martie, inregistrate inaintea reevaluarii lui februarie: 50,50 EUR din datorie si 1.005,53 lei din factura indexata.
             await InTransaction(sp => sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(new PaymentSettlementRequest(company, partner, PartnerRole.Supplier,
                 "Finance.CashDocument", Interlocked.Increment(ref invoiceSequence), "", "FX-OUT", payDay, "EUR", 4.85m, 50.50m, 244.92m, false,
                 [new SettlementTarget(supplier, null)], false), Ct), company);
             await InTransaction(sp => sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(new PaymentSettlementRequest(company, partner, PartnerRole.Customer,
-                "Finance.CashDocument", Interlocked.Increment(ref invoiceSequence), "", "FX-IN", payDay, "RON", 1m, 1_001.02m, 1_001.02m, false,
+                "Finance.CashDocument", Interlocked.Increment(ref invoiceSequence), "", "FX-IN", payDay, "RON", 1m, 1_005.53m, 1_005.53m, false,
                 [new SettlementTarget(indexed, null)], false), Ct), company);
 
             var run = await Send(new GetFxRevaluation(await Send(new GenerateFxRevaluation(2024, 2), companyId: company)), companyId: company);
@@ -120,8 +119,11 @@ public sealed class FxRevaluationRoundingIntegrationTests(FinanceDatabase databa
             Assert.Equal((50.50m, 0.50m), await Query<(decimal, decimal)>(
                 "SELECT ForeignAmount, DifferenceRon FROM fin.FxDifference WHERE RevaluationRunId = @Run AND OpenItemId = @Id", new { Run = run.Id, Id = supplier }));
 
-            // Incasarea facturii indexate, masurata in valuta de referinta: 1.001,02 x 5.000 / 20.000 = 250,255 EUR, pe modul 3 250,25 (modul fix ar da 250,26).
-            Assert.Equal(250.25m, await Query<decimal>("SELECT ForeignAmount FROM fin.FxDifference WHERE RevaluationRunId = @Run AND OpenItemId = @Id",
+            // Incasarea facturii indexate, masurata in valuta de referinta. Aplicatia stinge o suma deja rotunjita (1.005,53 lei la 4,90 = 205,21 EUR,
+            // adica 1.001,02 lei din factura), deci procedura nu primeste o jumatate de ban: 1.001,02 x 4.100 / 20.000 = 205,2091 EUR, pe modul 3
+            // 205,20 (modul fix ar da 205,21).
+            Assert.Equal(1_001.02m, await Query<decimal>("SELECT DebitAmount FROM fin.Allocation WHERE DebitOpenItemId = @Id AND Status = 1", new { Id = indexed }));
+            Assert.Equal(205.20m, await Query<decimal>("SELECT ForeignAmount FROM fin.FxDifference WHERE RevaluationRunId = @Run AND OpenItemId = @Id",
                 new { Run = run.Id, Id = indexed }));
         }
         finally
