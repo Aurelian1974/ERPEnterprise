@@ -95,16 +95,25 @@ public sealed class ReportEngine(IBalanceQuery balances, IEnumerable<IFixedAsset
     }
 
     public Task<IReadOnlyDictionary<string, decimal>> RunAsync(int companyId, ReportDefinitionData data, DateOnly from, DateOnly to, CancellationToken ct) =>
-        RunAsync(companyId, data, from, to, null, ct);
+        RunAsync(companyId, data, from, to, null, null, ct);
+
+    /// <summary>Cu precizia firmei deja rezolvata de apelant (mai multe formulare in acelasi calcul): fara inca o citire din baza.</summary>
+    public Task<IReadOnlyDictionary<string, decimal>> RunAsync(int companyId, ReportDefinitionData data, DateOnly from, DateOnly to, PrecisionInfo amounts,
+        CancellationToken ct) =>
+        RunAsync(companyId, data, from, to, null, amounts, ct);
 
     /// <summary>Calculul pe o coloana (C5.1b): firma, perioada si filtrul de dimensiune al coloanei, adaugat fiecarei functii pe conturi.</summary>
-    public async Task<IReadOnlyDictionary<string, decimal>> RunAsync(int companyId, ReportDefinitionData data, DateOnly from, DateOnly to, ReportColumnFilter? filter,
-        CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, decimal>> RunAsync(int companyId, ReportDefinitionData data, DateOnly from, DateOnly to, ReportColumnFilter? filter,
+        CancellationToken ct) =>
+        RunAsync(companyId, data, from, to, filter, null, ct);
+
+    private async Task<IReadOnlyDictionary<string, decimal>> RunAsync(int companyId, ReportDefinitionData data, DateOnly from, DateOnly to,
+        ReportColumnFilter? filter, PrecisionInfo? known, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(data);
         var formulas = Formulas(data);
         var measure = await MeasureAsync(companyId, data, formulas.Values, from, to, filter, ct).ConfigureAwait(false);
-        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        var amounts = known ?? await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         return ReportFormula.Evaluate(formulas, a => measure(a).Sum(m => m.Amount), amounts);
     }
 

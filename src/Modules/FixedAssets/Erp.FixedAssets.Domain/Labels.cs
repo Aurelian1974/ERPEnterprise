@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Erp.Core.Contracts;
 
 namespace Erp.FixedAssets.Domain;
 
@@ -192,8 +193,8 @@ public static class ZplLabels
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(labels);
-        var width = (int)Math.Round(layout.WidthMm * DotsPerMm, MidpointRounding.AwayFromZero);
-        var height = (int)Math.Round(layout.HeightMm * DotsPerMm, MidpointRounding.AwayFromZero);
+        var width = (int)Indicator.Round(layout.WidthMm * DotsPerMm, 0);
+        var height = (int)Indicator.Round(layout.HeightMm * DotsPerMm, 0);
         var zpl = new StringBuilder();
         foreach (var label in labels)
         {

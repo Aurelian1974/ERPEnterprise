@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Erp.Core.Contracts;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Contracts;
@@ -49,9 +50,13 @@ public sealed record BillingPlanInvoiceDto(long InvoiceId, string? Number, DateO
 public sealed record BillingPlanDetail(BillingPlanHeaderDto Header, IReadOnlyList<BillingPlanLineDto> Lines, IReadOnlyList<BillingPlanIndexationDto> Indexations,
     IReadOnlyList<BillingPlanInvoiceDto> Invoices)
 {
+    /// <summary>Precizia firmei, pusa de store la citire: cu ea se rotunjesc sumele planului (NET-14). Nu face parte din raspuns.</summary>
+    [JsonIgnore]
+    public required PrecisionInfo Amounts { get; init; }
+
     /// <summary>Valoarea fara TVA a unei perioade intregi, cu liniile valabile la inceputul perioadei urmatoare, fiecare rotunjita ca pe factura.</summary>
     public decimal PeriodAmount => BillingIndexation.PeriodAmount(Header.NextPeriodStart ?? Header.StartDate,
-        Lines.Select(l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, l.ValidFrom, l.ValidTo)));
+        Lines.Select(l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, l.ValidFrom, l.ValidTo)), Amounts);
 }
 
 /// <summary>Cat ii trebuie unei linii ca sa intre in valoarea perioadei.</summary>
@@ -83,7 +88,8 @@ public interface IBillingPlanStore
     /// Indexarea: preturile liniilor × (1 + procent), rotunjite la 4 zecimale, cu randul de istoric (sursa si referinta procentului). baseRate: cursul de
     /// referinta nou al planului indexat dupa curs.
     /// </summary>
-    Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, string? reference, decimal? baseRate, int userId,
+    Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, string? reference, decimal? baseRate,
+        BillingIndexedAmounts amounts, byte[] rowVersion, int userId,
         CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
@@ -186,19 +192,13 @@ public static class BillingProrata
         return (from, to, days >= full ? 1m : (decimal)days / full);
     }
 
-    // NET-14, exceptie: V5 3.6 cere pretul prorata rotunjit la 4 zecimale, oricare ar fi zecimalele politicii
     public static decimal Price(decimal unitPrice, decimal fraction) =>
+        // NET-14, exceptie: V5 3.6 cere pretul prorata rotunjit la 4 zecimale, oricare ar fi zecimalele politicii
         fraction == 1m ? unitPrice : Math.Round(unitPrice * fraction, 4, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>
-/// Sumele planului cu doua zecimale, ca sales.usp_BillingPlan_Index (valoarea perioadei, prognoza, liniile generate). Trec pe precizia firmei impreuna cu
-/// procedura, la pasul G65 (R108, R112); pana atunci fisierul e in lista de asteptare a testului RoundingTests.
-/// </summary>
-internal static class BillingMoney
-{
-    public static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
-}
+/// <summary>Valoarea unei perioade inainte si dupa o indexare, calculata in aplicatie cu precizia firmei si memorata de sales.usp_BillingPlan_Index.</summary>
+public sealed record BillingIndexedAmounts(decimal Before, decimal After);
 
 /// <summary>Procentele indexarii (V5 3.6): dupa curs, cat s-a schimbat cursul fata de cel de referinta; dupa IPC, indicele anului dinaintea aniversarii.</summary>
 public static class BillingIndexation
@@ -222,13 +222,28 @@ public static class BillingIndexation
     {
         ArgumentNullException.ThrowIfNull(plan);
         var h = plan.Header;
-        return BillingMoney.Round(plan.PeriodAmount / BillingCalendar.Months(h.Frequency, h.IntervalCount));
+        return PrecisionRounding.Amount(plan.PeriodAmount / BillingCalendar.Months(h.Frequency, h.IntervalCount), plan.Amounts);
     }
 
     /// <summary>Valoarea fara TVA a unei perioade intregi: liniile valabile la ziua data, fiecare rotunjita ca pe factura.</summary>
-    public static decimal PeriodAmount(DateOnly at, IEnumerable<BillingPlanAmountLine> lines) =>
+    public static decimal PeriodAmount(DateOnly at, IEnumerable<BillingPlanAmountLine> lines, PrecisionInfo amounts) =>
         lines.Where(l => (l.ValidFrom is null || l.ValidFrom <= at) && (l.ValidTo is null || l.ValidTo >= at))
-            .Sum(l => BillingMoney.Round(l.Qty * l.UnitPrice));
+            .Sum(l => PrecisionRounding.Amount(l.Qty * l.UnitPrice, amounts));
+
+    // NET-14, exceptie: V5 3.6 cere pretul indexat rotunjit la 4 zecimale, ca in sales.usp_BillingPlan_Index, oricare ar fi zecimalele politicii
+    public static decimal IndexedPrice(decimal unitPrice, decimal pct) => Math.Round(unitPrice * (1m + (pct / 100m)), 4, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// Valoarea unei perioade inainte si dupa indexare, pentru istoricul planului: liniile valabile la data indexarii, cu pretul de acum si cu cel indexat.
+    /// Procedura indexeaza si liniile care devin valabile mai tarziu; ele intra in valoare cand devin valabile.
+    /// </summary>
+    public static BillingIndexedAmounts IndexedAmounts(BillingPlanDetail plan, DateOnly effectiveFrom, decimal pct)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var lines = plan.Lines.Select(l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, l.ValidFrom, l.ValidTo)).ToList();
+        return new BillingIndexedAmounts(PeriodAmount(effectiveFrom, lines, plan.Amounts),
+            PeriodAmount(effectiveFrom, lines.Select(l => l with { UnitPrice = IndexedPrice(l.UnitPrice, pct) }), plan.Amounts));
+    }
 }
 
 /// <summary>
@@ -239,7 +254,7 @@ public static class BillingForecast
 {
     private const int MaxPeriods = 600;
 
-    public static IReadOnlyList<BillingPlanForecastRow> Project(BillingForecastPlan plan, DateOnly from, DateOnly to)
+    public static IReadOnlyList<BillingPlanForecastRow> Project(BillingForecastPlan plan, DateOnly from, DateOnly to, PrecisionInfo amounts)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var rows = new List<BillingPlanForecastRow>();
@@ -259,8 +274,7 @@ public static class BillingForecast
             {
                 for (var n = 0; n < prices.Length; n++)
                 {
-                    // NET-14, exceptie: pretul indexat are 4 zecimale, ca in sales.usp_BillingPlan_Index (procedura trece pe precizia firmei la R112)
-                    prices[n] = Math.Round(prices[n] * (1m + (pct / 100m)), 4, MidpointRounding.AwayFromZero);
+                    prices[n] = BillingIndexation.IndexedPrice(prices[n], pct);
                 }
 
                 anniversary = a.AddMonths(12);
@@ -277,9 +291,9 @@ public static class BillingForecast
                         continue;
                     }
 
-                    var lineNet = BillingMoney.Round(l.Qty * BillingProrata.Price(prices[n], part.Fraction));
+                    var lineNet = PrecisionRounding.Amount(l.Qty * BillingProrata.Price(prices[n], part.Fraction), amounts);
                     net += lineNet;
-                    vat += BillingMoney.Round(lineNet * l.VatPercent / 100m);
+                    vat += PrecisionRounding.Amount(lineNet * l.VatPercent / 100m, amounts);
                     any = true;
                 }
 
@@ -487,10 +501,13 @@ internal sealed class GetBillingPlanForecastHandler(IBillingPlanForecast forecas
         forecast.GetAsync(context.CompanyId, request.From, request.To, cancellationToken);
 }
 
-internal sealed class PreviewBillingPlanAmountHandler : IQueryHandler<PreviewBillingPlanAmount, BillingPlanAmount>
+internal sealed class PreviewBillingPlanAmountHandler(IPrecisionService precision, ICurrentContext context) : IQueryHandler<PreviewBillingPlanAmount, BillingPlanAmount>
 {
-    public Task<BillingPlanAmount> Handle(PreviewBillingPlanAmount request, CancellationToken cancellationToken) =>
-        Task.FromResult(new BillingPlanAmount(BillingIndexation.PeriodAmount(request.OnDate, request.Lines)));
+    public async Task<BillingPlanAmount> Handle(PreviewBillingPlanAmount request, CancellationToken cancellationToken)
+    {
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        return new BillingPlanAmount(BillingIndexation.PeriodAmount(request.OnDate, request.Lines, amounts));
+    }
 }
 
 internal sealed class GetConsumerPriceIndexesHandler(IConsumerPriceIndexStore store) : IQueryHandler<GetConsumerPriceIndexes, IReadOnlyList<ConsumerPriceIndexDto>>
@@ -513,11 +530,13 @@ internal sealed class SaveConsumerPriceIndexHandler(IConsumerPriceIndexStore sto
 /// <summary>
 /// Prognoza planurilor active (IBillingPlanForecast, V5 6): proiectia fiecarui plan (BillingForecast) si valoarea in lei la ultimul curs cunoscut al monedei.
 /// </summary>
-public sealed class BillingPlanForecastService(IBillingPlanStore store, IExchangeRateProvider rates, TimeProvider time) : IBillingPlanForecast
+public sealed class BillingPlanForecastService(IBillingPlanStore store, IExchangeRateProvider rates, IPrecisionService precision, TimeProvider time)
+    : IBillingPlanForecast
 {
     public async Task<IReadOnlyList<BillingPlanForecastRow>> GetAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var plans = await store.ForecastAsync(companyId, ct).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         var today = SalesDays.Today(time);
         var perUnit = new Dictionary<string, decimal?>(StringComparer.Ordinal);
         var rows = new List<BillingPlanForecastRow>();
@@ -529,8 +548,8 @@ public sealed class BillingPlanForecastService(IBillingPlanStore store, IExchang
                 perUnit[plan.CurrencyCode] = rate;
             }
 
-            rows.AddRange(BillingForecast.Project(plan, from, to)
-                .Select(r => r with { AmountWithVatRon = rate is { } v ? BillingMoney.Round(r.AmountWithVat * v) : null }));
+            rows.AddRange(BillingForecast.Project(plan, from, to, amounts)
+                .Select(r => r with { AmountWithVatRon = rate is { } v ? PrecisionRounding.Amount(r.AmountWithVat * v, amounts) : null }));
         }
 
         return [.. rows.OrderBy(r => r.BillingDate).ThenBy(r => r.BillingPlanId)];
@@ -705,7 +724,7 @@ internal sealed class IndexBillingPlanHandler(IBillingPlanStore store, IOutbox o
 
         // Procentul introdus de operator e o indexare manuala, orice fel de indexare ar avea planul; cursul de referinta ramane neschimbat.
         var rowVersion = await store.IndexAsync(context.CompanyId, request.Id, request.EffectiveFrom, request.Pct, BillingIndexation.SourceManual, null, null,
-            context.UserId, cancellationToken).ConfigureAwait(false);
+            BillingIndexation.IndexedAmounts(plan, request.EffectiveFrom, request.Pct), plan.Header.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         if (plan.Header.Status != BillingPlanStatus.Draft)
         {
             var indexed = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw BillingPlanErrors.NotFound();
@@ -767,8 +786,8 @@ internal sealed class RunBillingPlanHandler(IBillingPlanStore store, IInvoiceSto
             {
                 if (step.Pct != 0m)
                 {
-                    rowVersion = await store.IndexAsync(companyId, h.Id, anniversary, step.Pct, step.Source, step.Reference, step.BaseRate, context.UserId,
-                        cancellationToken).ConfigureAwait(false);
+                    rowVersion = await store.IndexAsync(companyId, h.Id, anniversary, step.Pct, step.Source, step.Reference, step.BaseRate,
+                        BillingIndexation.IndexedAmounts(plan, anniversary, step.Pct), rowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
                 }
 
                 rowVersion = await store.SetScheduleAsync(companyId, h.Id, new BillingPlanSchedule(h.Status, h.NextPeriodStart, h.NextBillingDate,
@@ -855,10 +874,10 @@ internal sealed class RunBillingPlanHandler(IBillingPlanStore store, IInvoiceSto
             var l = part.Line;
             var rate = ctx.VatRates.FirstOrDefault(r => r.Id == l.VatRateId) ?? throw SalesErrors.InvalidReference($"Linia {l.LineNo} a planului are o cotă necunoscută.");
             var price = BillingProrata.Price(l.UnitPrice, part.Fraction);
-            var net = BillingMoney.Round(l.Qty * price);
+            var net = PrecisionRounding.Amount(l.Qty * price, plan.Amounts);
             invoiceLines.Add(new InvoiceLineSave(0, SalesInvoiceLineSource.BillingPlan, null, null, l.ItemVariantId,
                 BillingCalendar.LineText(l.LineText, part.From, part.To), l.UomId, l.Qty, l.Qty, null, price, 0m, rate.Id, rate.Percent, "S", null, net,
-                BillingMoney.Round(net * rate.Percent / 100m), 0m, 0m, null, null, null, null, null, null, BillingPlanLineId: l.Id));
+                PrecisionRounding.Amount(net * rate.Percent / 100m, plan.Amounts), 0m, 0m, null, null, null, null, null, null, BillingPlanLineId: l.Id));
         }
 
         var draft = new InvoiceDraft(null, transaction, SalesInvoiceKind.Recurring, docDate, h.PartnerId, h.CurrencyCode, h.PaymentTermDays, h.PaymentMethodId, null,

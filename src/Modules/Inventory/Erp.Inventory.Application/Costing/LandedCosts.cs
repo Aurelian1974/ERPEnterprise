@@ -53,7 +53,7 @@ public sealed record LandedCostDraft(int? Id, DateOnly DocumentDate, DateOnly Ac
 /// Se publica un singur CostStocAjustat (Kind 3, la diferenta de pret 4), cu liniile Stock pe cheie si Expense pe iesire.
 /// </summary>
 public sealed class LandedCostService(ILandedCostStore store, CostRecalculator recalculator, INumberSeriesService numbers, IOutbox outbox, IPeriodLock periods,
-    ICurrentContext context)
+    IPrecisionService precision, ICurrentContext context)
 {
     public const string DocumentType = "CA";
 
@@ -68,11 +68,12 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
         var targets = await store.TargetsAsync(companyId, draft.Targets.Select(t => t.TargetId).Distinct().ToList(), draft.SourceModule, ct).ConfigureAwait(false);
         var byRequest = targets.ToDictionary(t => t.RequestedId);
         var ordered = draft.Targets.Select(t => (Target: byRequest[t.TargetId], t.ManualAmount)).ToList();
+        var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         IReadOnlyList<decimal> allocated;
         try
         {
             allocated = LandedCostAllocator.Allocate(draft.Amount, (AllocationBasisKind)draft.AllocationBasis, ordered.Select(o => new AllocationTarget(
-                o.Target.CostAmount, o.Target.QtyBase, o.Target.WeightKg, o.Target.VolumeM3, o.ManualAmount)).ToList());
+                o.Target.CostAmount, o.Target.QtyBase, o.Target.WeightKg, o.Target.VolumeM3, o.ManualAmount)).ToList(), amounts);
         }
         catch (AllocationException e)
         {

@@ -644,5 +644,5 @@ public sealed class OperationFormPrinter : IOperationFormPrinter
 
     private static string Day(DateOnly d) => d.ToString("dd.MM.yyyy", Romanian);
 
-    private static string Money(decimal v) => decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("N2", Romanian);
+    private static string Money(decimal v) => v.ToString("N2", Romanian);
 }

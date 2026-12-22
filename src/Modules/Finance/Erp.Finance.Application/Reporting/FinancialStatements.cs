@@ -267,7 +267,7 @@ internal sealed class FinancialStatementHandlers(IFinancialStatementStore store,
 
         async Task<IReadOnlyDictionary<string, decimal>> Run(ReportDefinitionData data, DateOnly from, DateOnly until)
         {
-            var values = await engine.RunAsync(context.CompanyId, data, from, until, ct).ConfigureAwait(false);
+            var values = await engine.RunAsync(context.CompanyId, data, from, until, amounts, ct).ConfigureAwait(false);
             return StatementMath.ToLei(ReportEngine.Formulas(data), values, amounts);
         }
 

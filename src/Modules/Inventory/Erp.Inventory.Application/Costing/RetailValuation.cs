@@ -130,7 +130,7 @@ internal sealed class SetRetailDischargeMethodValidator : AbstractValidator<SetR
 /// lunara prin K (documentul DA, doar metoda 1) si metoda de descarcare. Valorile cu amanuntul ale miscarilor le scrie inv.usp_StockMovement_Post.
 /// </summary>
 internal sealed class RetailValuationHandler(IRetailValuationStore store, INumberSeriesService numbers, IOutbox outbox, IPeriodLock periods,
-    ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : IQueryHandler<GetRetailPriceChanges, IReadOnlyList<RetailPriceChangeItemDto>>, IQueryHandler<GetRetailPriceChange, RetailPriceChangeDto>,
     ICommandHandler<SaveRetailPriceChange, InventorySaved>, ICommandHandler<ValidateRetailPriceChange, InventorySaved>,
     ICommandHandler<CancelRetailPriceChange, InventorySaved>, IQueryHandler<SimulateRetailDischarge, RetailDischargeDto>,
@@ -187,7 +187,8 @@ internal sealed class RetailValuationHandler(IRetailValuationStore store, INumbe
     {
         var start = MonthStart(request.PeriodStart);
         var data = await store.ComputeDischargeAsync(context.CompanyId, request.WarehouseId, start, cancellationToken).ConfigureAwait(false);
-        return Dto(null, null, request.WarehouseId, start, data.Input, RetailDischargeCalculator.Calculate(data.Input));
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        return Dto(null, null, request.WarehouseId, start, data.Input, RetailDischargeCalculator.Calculate(data.Input, amounts));
     }
 
     public async Task<RetailDischargeDto> Handle(ValidateRetailDischarge request, CancellationToken cancellationToken)
@@ -201,7 +202,8 @@ internal sealed class RetailValuationHandler(IRetailValuationStore store, INumbe
             throw ErpException.Conflict("INV_RETAIL_DISCHARGE_EXISTS", "Descărcarea la preț cu amănuntul pentru această gestiune și lună există deja.");
         }
 
-        var result = RetailDischargeCalculator.Calculate(data.Input);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
+        var result = RetailDischargeCalculator.Calculate(data.Input, amounts);
         var number = await numbers.NextAsync(context.CompanyId, DischargeSeries, end, cancellationToken).ConfigureAwait(false);
         var id = await store.SaveDischargeAsync(context.CompanyId, request.WarehouseId, start, number.Formatted, data.Input, result, context.UserId,
             cancellationToken).ConfigureAwait(false);

@@ -57,7 +57,7 @@ public sealed class BillingPlanV57Tests
         var plan = new BillingForecastPlan(7, "PR 0007", 42, "RON", BillingFrequency.Monthly, 1, 1, 1, null, new DateOnly(2027, 1, 1), 1, 5m,
             new DateOnly(2027, 3, 1), 14, [new BillingForecastLine(6m, 25m, 21m, null, null)]);
 
-        var rows = BillingForecast.Project(plan, new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31));
+        var rows = BillingForecast.Project(plan, new DateOnly(2027, 1, 1), new DateOnly(2027, 3, 31), TestPrecision.Default);
 
         Assert.Equal(3, rows.Count);
         Assert.Equal((new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31), 150m, 181.50m, new DateOnly(2027, 1, 15)),
@@ -66,8 +66,9 @@ public sealed class BillingPlanV57Tests
         Assert.Equal((new DateOnly(2027, 3, 1), 157.50m, 190.58m), (rows[2].BillingDate, rows[2].NetAmount, rows[2].AmountWithVat));
 
         // Intervalul taie facturile dinainte; sfarsitul planului opreste prognoza si proratizeaza ultima perioada (15 zile din 28 in februarie).
-        Assert.Equal(new DateOnly(2027, 2, 1), Assert.Single(BillingForecast.Project(plan, new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28))).BillingDate);
-        var ending = BillingForecast.Project(plan with { EndDate = new DateOnly(2027, 2, 15), Indexation = 0 }, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31));
+        Assert.Equal(new DateOnly(2027, 2, 1), Assert.Single(BillingForecast.Project(plan, new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28), TestPrecision.Default)).BillingDate);
+        var ending = BillingForecast.Project(plan with { EndDate = new DateOnly(2027, 2, 15), Indexation = 0 }, new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31),
+            TestPrecision.Default);
         Assert.Equal(2, ending.Count);
         Assert.Equal((new DateOnly(2027, 2, 15), 80.36m), (ending[1].PeriodTo, ending[1].NetAmount));
     }
@@ -81,8 +82,40 @@ public sealed class BillingPlanV57Tests
         [
             new BillingPlanLineDto(1, 1, null, null, null, "Mentenanță", 1, "BUC", 3m, 100m, 1, null, null, null, null),
             new BillingPlanLineDto(2, 2, null, null, null, "Linie încheiată", 1, "BUC", 1m, 999m, 1, null, new DateOnly(2026, 11, 30), null, null),
-        ], [], []);
+        ], [], []) { Amounts = TestPrecision.Default };
 
         Assert.Equal(100m, BillingIndexation.MonthlyAmount(plan));
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    [Trait("Criteriu", "02.01-A10")]
+    public void The_plan_amounts_follow_the_rounding_mode_of_the_company()
+    {
+        // 0,5 × 0,25 = 0,125: jumatatea merge dupa modul firmei.
+        BillingPlanAmountLine[] half = [new(0.5m, 0.25m)];
+        Assert.Equal(0.13m, BillingIndexation.PeriodAmount(Dec1, half, TestPrecision.Default));
+        Assert.Equal(0.12m, BillingIndexation.PeriodAmount(Dec1, half, TestPrecision.ToEven));
+
+        var plan = new BillingForecastPlan(7, "PR 0007", 42, "RON", BillingFrequency.Monthly, 1, 1, 1, null, new DateOnly(2027, 1, 1), 0, null, null, 14,
+            [new BillingForecastLine(0.5m, 0.25m, 0m, null, null)]);
+        Assert.Equal(0.13m, Assert.Single(BillingForecast.Project(plan, new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31), TestPrecision.Default)).NetAmount);
+        Assert.Equal(0.12m, Assert.Single(BillingForecast.Project(plan, new DateOnly(2027, 1, 1), new DateOnly(2027, 1, 31), TestPrecision.ToEven)).NetAmount);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.6")]
+    public void The_indexation_history_keeps_the_period_amount_before_and_after_for_the_lines_in_force()
+    {
+        var header = new BillingPlanHeaderDto(1, "PR 0001", 42, "Client", null, "RON", BillingFrequency.Monthly, 1, 1, 1, Dec1, null, Dec1, Dec1, null, 0, null, null,
+            false, null, null, null, null, null, null, BillingPlanStatus.Active, DateTime.UnixEpoch, []);
+        var plan = new BillingPlanDetail(header,
+        [
+            new BillingPlanLineDto(1, 1, null, null, null, "Mentenanță", 1, "BUC", 3m, 33.3333m, 1, null, null, null, null),
+            new BillingPlanLineDto(2, 2, null, null, null, "Linie viitoare", 1, "BUC", 1m, 500m, 1, new DateOnly(2027, 6, 1), null, null, null),
+        ], [], []) { Amounts = TestPrecision.Default };
+
+        // 3 × 33,3333 = 100,00; cu 10 %: pretul 36,6666 (4 zecimale), 3 × 36,6666 = 110,00. Linia valabila din iunie nu intra in valoarea de la aniversare.
+        Assert.Equal(new BillingIndexedAmounts(100.00m, 110.00m), BillingIndexation.IndexedAmounts(plan, new DateOnly(2027, 1, 1), 10m));
     }
 }

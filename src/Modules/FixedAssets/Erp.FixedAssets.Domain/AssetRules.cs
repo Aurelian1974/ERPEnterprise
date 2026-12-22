@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.FixedAssets.Domain;
 
 /// <summary>Rezultatul unei verificari a duratei pe un regim (02.15 M1 3.6, exemplul 2.12).</summary>
@@ -114,7 +116,7 @@ public static class FiscalRules
         }
 
         var years = isTaxBook ? maxLifeYears.Value : (minLifeYears.Value + maxLifeYears.Value) / 2m;
-        return (int)Math.Round(years * 12m, MidpointRounding.AwayFromZero);
+        return (int)Indicator.Round(years * 12m, 0);
     }
 }
 

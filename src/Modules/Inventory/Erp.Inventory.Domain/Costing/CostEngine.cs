@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Inventory.Domain.Costing;
 
 /// <summary>Metoda de evaluare a cheii (S1 3.4): identificarea directa se comporta ca FIFO, pentru ca lotul face parte din cheie.</summary>
@@ -160,9 +162,10 @@ public static class CostEngine
         return created;
     }
 
+    // NET-14, exceptie: valoarea cantitate × cost unitar e calculata la fel si de procedurile Stocurilor (ROUND, departe de zero: inv.usp_InventoryCount_*, inv.usp_StockDocument_Save); trec impreuna pe precizia firmei la R112
     private static decimal Money(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 
-    private static decimal Unit(decimal amount, decimal qty) => qty == 0 ? 0 : decimal.Round(Math.Abs(amount) / Math.Abs(qty), 6, MidpointRounding.AwayFromZero);
+    private static decimal Unit(decimal amount, decimal qty) => qty == 0 ? 0 : PrecisionRounding.Stored(Math.Abs(amount) / Math.Abs(qty));
 
     private static bool Layered(CostKeyState key) => key.Method != CostMethod.Average;
 

@@ -12,9 +12,9 @@ public sealed class LandedCostAllocatorTests
     [Trait("Criteriu", "02.05-S3-3.3")]
     public void Value_allocation_sums_to_the_amount_and_puts_the_rounding_on_the_largest_line()
     {
-        var result = LandedCostAllocator.Allocate(100m, AllocationBasisKind.Value, [Target(10, 1), Target(10, 1), Target(20, 1)]);
+        var result = LandedCostAllocator.Allocate(100m, AllocationBasisKind.Value, [Target(10, 1), Target(10, 1), Target(20, 1)], TestPrecision.Default);
         Assert.Equal([25m, 25m, 50m], result);
-        var thirds = LandedCostAllocator.Allocate(100m, AllocationBasisKind.Quantity, [Target(1, 1), Target(1, 1), Target(1, 1)]);
+        var thirds = LandedCostAllocator.Allocate(100m, AllocationBasisKind.Quantity, [Target(1, 1), Target(1, 1), Target(1, 1)], TestPrecision.Default);
         Assert.Equal(100m, thirds.Sum());
         Assert.Equal([33.34m, 33.33m, 33.33m], thirds);
     }
@@ -23,8 +23,8 @@ public sealed class LandedCostAllocatorTests
     [Trait("Criteriu", "02.05-S3-3.3")]
     public void Weight_allocation_needs_the_weight_of_every_item()
     {
-        Assert.Equal([30m, 70m], LandedCostAllocator.Allocate(100m, AllocationBasisKind.Weight, [Target(1, 1, 3), Target(1, 1, 7)]));
-        var refused = Assert.Throws<AllocationException>(() => LandedCostAllocator.Allocate(100m, AllocationBasisKind.Weight, [Target(1, 1, 3), Target(1, 1)]));
+        Assert.Equal([30m, 70m], LandedCostAllocator.Allocate(100m, AllocationBasisKind.Weight, [Target(1, 1, 3), Target(1, 1, 7)], TestPrecision.Default));
+        var refused = Assert.Throws<AllocationException>(() => LandedCostAllocator.Allocate(100m, AllocationBasisKind.Weight, [Target(1, 1, 3), Target(1, 1)], TestPrecision.Default));
         Assert.Equal(LandedCostAllocator.BasisMissing, refused.Code);
     }
 
@@ -32,9 +32,9 @@ public sealed class LandedCostAllocatorTests
     [Trait("Criteriu", "02.05-S3-3.3")]
     public void Manual_amounts_must_add_up_to_the_document()
     {
-        Assert.Equal([-40m, -60m], LandedCostAllocator.Allocate(-100m, AllocationBasisKind.Manual, [Target(1, 1, manual: -40), Target(1, 1, manual: -60)]));
+        Assert.Equal([-40m, -60m], LandedCostAllocator.Allocate(-100m, AllocationBasisKind.Manual, [Target(1, 1, manual: -40), Target(1, 1, manual: -60)], TestPrecision.Default));
         var refused = Assert.Throws<AllocationException>(() =>
-            LandedCostAllocator.Allocate(100m, AllocationBasisKind.Manual, [Target(1, 1, manual: 40), Target(1, 1, manual: 50)]));
+            LandedCostAllocator.Allocate(100m, AllocationBasisKind.Manual, [Target(1, 1, manual: 40), Target(1, 1, manual: 50)], TestPrecision.Default));
         Assert.Equal(LandedCostAllocator.ManualMismatch, refused.Code);
     }
 

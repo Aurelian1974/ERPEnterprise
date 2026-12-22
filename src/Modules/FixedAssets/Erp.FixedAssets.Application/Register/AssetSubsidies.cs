@@ -50,7 +50,7 @@ internal sealed class AddAssetSubsidyValidator : AbstractValidator<AddAssetSubsi
     {
         RuleFor(x => x.SubsidyAccount).Must(a => SubsidyAccounts.All.Contains(a, StringComparer.Ordinal)).WithName("subsidyAccount")
             .WithMessage("Contul subvenției este 4751, 4752 sau 4758.");
-        RuleFor(x => x.Amount).Must(a => a > 0m && decimal.Round(a, 2) == a).WithName("amount")
+        RuleFor(x => x.Amount).Must(a => a > 0m && DecimalScale.Fits(a, 2)).WithName("amount")
             .WithMessage("Suma subvenției este pozitivă, cu cel mult două zecimale.");
         RuleFor(x => x.DocumentRef).NotEmpty().MaximumLength(100).WithName("documentRef")
             .WithMessage("Documentul de acordare (contractul de finanțare) este obligatoriu, cel mult 100 de caractere.");

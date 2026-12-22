@@ -88,7 +88,7 @@ public static class InUseOpeningImport
                 continue;
             }
 
-            if (!RevaluationImport.Amount(Cell(cells, 5), out var unit) || unit < 0m || decimal.Round(unit, 6) != unit)
+            if (!RevaluationImport.Amount(Cell(cells, 5), out var unit) || unit < 0m || !DecimalScale.Fits(unit, 6))
             {
                 errors.Add($"Rândul {row} ({item}): valoarea unitară lipsește sau nu este o sumă pozitivă cu cel mult 6 zecimale.");
                 continue;

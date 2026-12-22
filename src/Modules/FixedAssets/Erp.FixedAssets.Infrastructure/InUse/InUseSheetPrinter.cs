@@ -265,5 +265,5 @@ public sealed class InUseSheetPrinter : IInUseSheetPrinter
 
     private static string Money(string? invariant) => invariant is null
         ? string.Empty
-        : decimal.Round(TextDecimal.Parse(invariant), 2, MidpointRounding.AwayFromZero).ToString("N2", Romanian);
+        : TextDecimal.Parse(invariant).ToString("N2", Romanian);
 }

@@ -96,7 +96,7 @@ internal static class ReportText
     public static string Day(DateOnly d) => d.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>Suma in formatul romanesc al exportului (1.234,56).</summary>
-    public static string Money(decimal v) => decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("#,##0.00", CultureInfo.GetCultureInfo("ro-RO"));
+    public static string Money(decimal v) => v.ToString("#,##0.00", CultureInfo.GetCultureInfo("ro-RO"));
 
     /// <summary>Suma ca text invariant (din DTO) in formatul exportului.</summary>
     public static string? Money(string? invariant) => invariant is null ? null : Money(TextDecimal.Parse(invariant));

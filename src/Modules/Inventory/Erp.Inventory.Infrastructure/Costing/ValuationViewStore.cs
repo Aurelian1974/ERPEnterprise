@@ -40,6 +40,7 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
             .Select(i => new ValuationChangeItemDto(i.ItemId, i.ItemCode, i.ItemName, (ValuationMethod)i.OldMethod)).ToList();
         var preview = (await grid.ReadAsync<PreviewRow>().ConfigureAwait(false))
             .Select(p => new ValuationChangePreviewDto(p.VariantCode, p.VariantName, p.WarehouseCode, p.DepotCode, Quantity.Format(p.Qty), p.OpenLayers,
+                // NET-14, exceptie: costul mediu din previzualizare e informativ, afisat la 4 zecimale; nu se memoreaza si nu intra in calcule
                 Money(p.Value), Quantity.Format(p.AverageCost is { } a ? decimal.Round(a, 4) : null))).ToList();
         return new ValuationChangeDto(head.Id, head.Number, (ValuationMethod)head.NewMethod, head.EffectiveDate, head.Reason, head.Status,
             head.CreatedAt, head.CreatedByName, items, preview, head.RowVersion);

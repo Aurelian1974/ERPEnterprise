@@ -183,7 +183,7 @@ public sealed class PriceEngine(IPriceStore store, ISalesSettingsStore settings,
             ? c with { UnitCostRon = PrecisionRounding.Stored(cost * sources[c.LineKey].Factor) } : c).ToList();
         // Cursul serveste numai comparatiei cu costul (in lei): fara cost, un document in valuta nu cere curs.
         var toRon = withCosts.Exists(c => c.UnitCostRon is not null) ? await RateAsync(documentCurrency, request.DocumentDate, rateCache, ct).ConfigureAwait(false) : 1m;
-        var money = amounts ?? new PrecisionInfo(2, 3, 2, MidpointRounding.AwayFromZero);
+        var money = amounts ?? await precision.ResolveAsync(request.CompanyId, null, null, ct).ConfigureAwait(false);
         var calculated = DiscountCalculator.Calculate(new CalcRequest(withCosts, request.HeaderManualDiscountPct, request.HeaderOptionalRuleIds, toRon,
             money.AmountDecimals, money.Rounding),
             request.LineDiscountsOnly ? [.. candidates.Rules.Where(r => r.Level == DiscountLevel.Line)] : candidates.Rules, candidates.Policy);

@@ -589,8 +589,8 @@ internal static class DisposalRules
         validator.RuleFor(recoveries).Must(r => r is null || r.Count <= 100).WithName("recoveries").WithMessage("O casare are cel mult 100 de materiale recuperate.");
         validator.RuleFor(recoveries).Must(r => r is null || r.Select(x => x.ItemVariantId).Distinct().Count() == r.Count).WithName("recoveries")
             .WithMessage("Un material recuperat apare de două ori.");
-        validator.RuleFor(recoveries).Must(r => r is null || r.All(x => x.Qty > 0m && x.UnitPrice >= 0m && decimal.Round(x.Qty, 6) == x.Qty
-            && decimal.Round(x.UnitPrice, 6) == x.UnitPrice)).WithName("recoveries")
+        validator.RuleFor(recoveries).Must(r => r is null || r.All(x => x.Qty > 0m && x.UnitPrice >= 0m && DecimalScale.Fits(x.Qty, 6)
+            && DecimalScale.Fits(x.UnitPrice, 6))).WithName("recoveries")
             .WithMessage("Materialul recuperat are cantitate pozitivă și preț cel puțin zero, cu cel mult șase zecimale.");
         validator.RuleFor(notes).MaximumLength(1000).WithName("notes").WithMessage("Observațiile au cel mult 1000 de caractere.");
         validator.RuleFor(lines).NotEmpty().WithName("lines").WithMessage("Alegeți cel puțin o fișă.");
@@ -677,7 +677,7 @@ internal static class DisposalRules
             .WithName("charges").WithMessage("Tratamentul lipsei este imputată, neimputabilă sau acoperită de asigurare.");
         validator.RuleFor(charges).Must(c => c is null || c.All(x => !x.IsCalamity || x.Treatment == ShortageTreatments.NonImputable)).WithName("charges")
             .WithMessage("Calamitatea sau forța majoră se marchează numai la lipsa neimputabilă.");
-        validator.RuleFor(charges).Must(c => c is null || c.All(x => x.Amount is null || (x.Amount > 0m && decimal.Round(x.Amount.Value, 2) == x.Amount)))
+        validator.RuleFor(charges).Must(c => c is null || c.All(x => x.Amount is null || (x.Amount > 0m && DecimalScale.Fits(x.Amount.Value, 2))))
             .WithName("charges").WithMessage("Suma imputată este pozitivă, cu cel mult două zecimale.");
         validator.RuleFor(charges).Must(c => c is null || c.All(x => x.DecisionRef is null || x.DecisionRef.Length <= 100)).WithName("charges")
             .WithMessage("Actul de imputare are cel mult 100 de caractere.");

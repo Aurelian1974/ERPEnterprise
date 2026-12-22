@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Inventory.Domain.Costing;
 
 /// <summary>Baza de repartizare a unui cost adaugat (S3 3.3).</summary>
@@ -20,7 +22,7 @@ public sealed class AllocationException(string code, string message) : Exception
 }
 
 /// <summary>
-/// Repartizarea unui cost adaugat pe intrarile tinta (02.05, S3 3.3): proportional cu baza aleasa, la 2 zecimale, cu restul de rotunjire pe linia
+/// Repartizarea unui cost adaugat pe intrarile tinta (02.05, S3 3.3): proportional cu baza aleasa, cu precizia firmei, cu restul de rotunjire pe linia
 /// cu baza cea mai mare (suma liniilor = suma documentului); manual, sumele date trebuie sa insumeze totalul.
 /// </summary>
 public static class LandedCostAllocator
@@ -29,7 +31,8 @@ public static class LandedCostAllocator
 
     public const string ManualMismatch = "INV_LANDED_COST_ALLOCATION_MISMATCH";
 
-    public static IReadOnlyList<decimal> Allocate(decimal amount, AllocationBasisKind basis, IReadOnlyList<AllocationTarget> targets)
+    public static IReadOnlyList<decimal> Allocate(decimal amount, AllocationBasisKind basis, IReadOnlyList<AllocationTarget> targets,
+        PrecisionInfo amounts)
     {
         if (targets.Count == 0)
         {
@@ -63,7 +66,7 @@ public static class LandedCostAllocator
             throw new AllocationException(BasisMissing, "Baza de repartizare a intrărilor este zero; alegeți altă bază sau repartizarea manuală.");
         }
 
-        var result = weights.Select(w => decimal.Round(amount * w / total, 2, MidpointRounding.AwayFromZero)).ToList();
+        var result = weights.Select(w => PrecisionRounding.Amount(amount * w / total, amounts)).ToList();
         var largest = weights.IndexOf(weights.Max());
         result[largest] += amount - result.Sum();
         return result;

@@ -177,7 +177,7 @@ internal sealed class SaveAssetDescriptiveValidator : AbstractValidator<SaveAsse
 internal static class RegisterMoney
 {
     public static string? Text(decimal? value, bool visible) =>
-        visible && value is { } v ? decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture) : null;
+        visible && value is { } v ? v.ToString("0.00", CultureInfo.InvariantCulture) : null;
 }
 
 internal sealed class AssetRegisterHandlers(IAssetRegisterStore store, IEntityPropertyService properties, ICurrentContext context, TimeProvider time,

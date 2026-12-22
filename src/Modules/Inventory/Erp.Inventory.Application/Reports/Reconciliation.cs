@@ -64,7 +64,7 @@ public sealed class StockReconciliationService(IStockReconciliationStore store, 
 
     private const int MaxCauses = 20;
 
-    internal static string Money(decimal value) => Math.Round(value, 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string Money(decimal value) => value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
     public async Task<int> RunAsync(int companyId, DateOnly atDate, byte runKind, int userId, CancellationToken ct)
     {

@@ -110,7 +110,7 @@ internal sealed class GetPendingAssetIntakesHandler(IAssetPurchaseLineReader pur
             return new PendingAssetIntakeDto(l.InvoiceId, l.Number, l.DocumentDate, l.PartnerId, l.PartnerName, l.LineId, l.LineNumber, l.NonStockAssetKind, l.ItemId,
                 l.ItemVariantId, l.VariantCode, l.VariantName, FaAmounts.Qty(l.QtyBase), FaAmounts.Qty(remaining[PendingLines.Id(l)]), FaAmounts.Money(l.NetAmountRon),
                 FaAmounts.Money(receipt ? 0m : l.ValueRon - l.NetAmountRon), FaAmounts.Money(l.ValueRon),
-                FaAmounts.Money(l.QtyBase == 0m ? l.ValueRon : decimal.Round(l.ValueRon / l.QtyBase, 2, MidpointRounding.AwayFromZero)), l.CostCenterId, l.ProjectId,
+                FaAmounts.Money(l.QtyBase == 0m ? l.ValueRon : l.ValueRon / l.QtyBase), l.CostCenterId, l.ProjectId,
                 today.DayNumber - l.DocumentDate.DayNumber, l.DocumentType, profile?.AssetGroupId, profile?.ClassificationId);
         })];
     }

@@ -8,11 +8,26 @@ using Erp.Sales.Contracts;
 namespace Erp.Sales.Infrastructure.BillingPlans;
 
 /// <summary>Planurile de facturare recurenta prin sales.usp_BillingPlan_* (V5 3.6).</summary>
-public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
+public sealed class BillingPlanStore(IDbSession session, IPrecisionService precision) : IBillingPlanStore
 {
+    // Precizia firmei, citita o data pe cerere: cu ea se rotunjesc sumele planului (NET-14).
+    private (int CompanyId, PrecisionInfo Amounts)? resolved;
+
+    private async Task<PrecisionInfo> AmountsAsync(int companyId, CancellationToken ct)
+    {
+        if (resolved is not { } known || known.CompanyId != companyId)
+        {
+            known = (companyId, await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false));
+            resolved = known;
+        }
+
+        return known.Amounts;
+    }
+
     public async Task<IReadOnlyList<BillingPlanRow>> ListAsync(int companyId, BillingPlanStatus? status, int? partnerId, string? search, DateOnly onDate,
         CancellationToken ct)
     {
+        var amounts = await AmountsAsync(companyId, ct).ConfigureAwait(false);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_BillingPlan_List",
             new { CompanyId = companyId, Status = (byte?)status, PartnerId = partnerId, Search = search, OnDate = onDate }, ct)).ConfigureAwait(false);
         var plans = (await grid.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
@@ -20,11 +35,12 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
             .ToLookup(l => l.PlanId, l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, l.ValidFrom, l.ValidTo));
         return [.. plans.Select(r => new BillingPlanRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.ContractRef, r.CurrencyCode.Trim(), (BillingFrequency)r.Frequency,
                 r.IntervalCount, r.StartDate, r.EndDate, r.NextBillingDate, (BillingPlanStatus)r.Status,
-                BillingIndexation.PeriodAmount(r.NextPeriodStart ?? r.StartDate, lines[r.Id]), r.AutoValidate, r.Indexation, r.NextIndexationDate, r.IndexationDue))];
+                BillingIndexation.PeriodAmount(r.NextPeriodStart ?? r.StartDate, lines[r.Id], amounts), r.AutoValidate, r.Indexation, r.NextIndexationDate, r.IndexationDue))];
     }
 
     public async Task<BillingPlanDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
+        var amounts = await AmountsAsync(companyId, ct).ConfigureAwait(false);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_BillingPlan_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
@@ -43,7 +59,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
             .ToList();
         var indexations = (await grid.ReadAsync<BillingPlanIndexationDto>().ConfigureAwait(false)).ToList();
         var invoices = (await grid.ReadAsync<BillingPlanInvoiceDto>().ConfigureAwait(false)).ToList();
-        return new BillingPlanDetail(header, lines, indexations, invoices);
+        return new BillingPlanDetail(header, lines, indexations, invoices) { Amounts = amounts };
     }
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, SaveBillingPlan plan, int userId, CancellationToken ct)
@@ -69,13 +85,16 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         }, ct));
     }
 
-    public Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, string? reference, decimal? baseRate, int userId,
-        CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_BillingPlan_Index", new
+    public Task<byte[]> IndexAsync(int companyId, long id, DateOnly effectiveFrom, decimal pct, byte source, string? reference, decimal? baseRate,
+        BillingIndexedAmounts amounts, byte[] rowVersion, int userId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(amounts);
+        return session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_BillingPlan_Index", new
         {
-            CompanyId = companyId, Id = id, EffectiveFrom = effectiveFrom, Pct = pct, Source = source, UserId = userId, Reference = reference,
-            BaseRate = baseRate,
+            CompanyId = companyId, Id = id, EffectiveFrom = effectiveFrom, Pct = pct, Source = source, UserId = userId, AmountBefore = amounts.Before,
+            AmountAfter = amounts.After, RowVersion = rowVersion, Reference = reference, BaseRate = baseRate,
         }, ct));
+    }
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("sales.usp_BillingPlan_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));

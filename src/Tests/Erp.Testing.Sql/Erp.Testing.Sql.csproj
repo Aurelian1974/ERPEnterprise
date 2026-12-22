@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Suport comun pentru testele de integrare SQL (TST-03, TST-09): SQL Server real in container, baza ERP creata cu
-       aceiasi pasi ca installer-ul, din scripturile depozitului asezate ca in kit. Nu contine teste. -->
+       aceiasi pasi ca installer-ul, din scripturile depozitului asezate ca in kit; si precizia implicita a firmei pentru testele fara baza (TestPrecision). Nu contine teste. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>false</IsTestProject>
@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Core\Erp.Core.Contracts\Erp.Core.Contracts.csproj" />
     <ProjectReference Include="..\..\Setup\Erp.Setup.Sql\Erp.Setup.Sql.csproj" />
     <ProjectReference Include="..\..\Tools\Erp.DevDatabase.Sync\Erp.DevDatabase.Sync.csproj" />
   </ItemGroup>

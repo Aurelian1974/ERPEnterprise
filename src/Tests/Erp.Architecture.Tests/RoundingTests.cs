@@ -13,15 +13,6 @@ public sealed partial class RoundingTests
     // Ajutoarele comune: singurul loc cu rotunjiri directe.
     private const string Helpers = "src/Modules/Core/Erp.Core.Contracts/Precision.cs";
 
-    // Ce trece pe ajutoarele comune in pasii urmatori din R108 (G65: Stocuri, Mijloace fixe, planurile de facturare impreuna
-    // cu sales.usp_BillingPlan_Index din R112); lista se goleste.
-    private static readonly string[] Pending =
-    [
-        "src/Modules/Inventory/",
-        "src/Modules/FixedAssets/",
-        "src/Modules/Sales/Erp.Sales.Application/BillingPlans/BillingPlans.cs",
-    ];
-
     private const string Marker = "NET-14, exceptie:";
 
     [GeneratedRegex(@"\b(?:Math|decimal|Decimal)\.Round\(", RegexOptions.CultureInvariant)]
@@ -74,8 +65,7 @@ public sealed partial class RoundingTests
             .Select(path => (Path: path, Relative: Path.GetRelativePath(root, path).Replace('\\', '/')))
             .Where(f => !f.Relative.Contains("/bin/", StringComparison.Ordinal) && !f.Relative.Contains("/obj/", StringComparison.Ordinal)
                 && !f.Relative.Contains(".Tests/", StringComparison.Ordinal) && !f.Relative.StartsWith("src/Tests/", StringComparison.Ordinal)
-                && !string.Equals(f.Relative, Helpers, StringComparison.Ordinal)
-                && !Pending.Any(p => f.Relative.StartsWith(p, StringComparison.Ordinal)))
+                && !string.Equals(f.Relative, Helpers, StringComparison.Ordinal))
             .SelectMany(f => UnmarkedRoundings(File.ReadAllText(f.Path)).Select(line => $"{f.Relative}:{line}"))
             .Order(StringComparer.Ordinal)
             .ToList();

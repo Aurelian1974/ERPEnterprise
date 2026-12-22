@@ -122,7 +122,7 @@ internal sealed class StockReportHandler(IStockReportStore store, ICurrentContex
             var show = Can(InventoryPermissions.ReportViewValue, r.WarehouseDimensionId);
             return new StockAtDateRowDto(r.WarehouseId, r.WarehouseCode, r.WarehouseName, r.ItemVariantId, r.VariantCode, r.VariantName, r.BaseUomCode, r.LotId,
                 r.LotCode, r.ExpiryDate, r.ValuationMethod, Quantity.Format(r.Qty), Money(r.Value, show),
-                show && r.Qty != 0 ? Quantity.Format(Math.Round(r.Value / r.Qty, 6)) : null)
+                show && r.Qty != 0 ? Quantity.Format(PrecisionRounding.Stored(r.Value / r.Qty)) : null)
             {
                 WarehouseDimensionId = r.WarehouseDimensionId,
             };

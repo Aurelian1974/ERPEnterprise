@@ -216,7 +216,7 @@ internal sealed class InUseSheetHandlers(IInUseSheetStore store, IOperationRepor
             goods, goodsMoves);
     }
 
-    private static string Text(decimal v) => decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture);
+    private static string Text(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
     private static string Price(decimal v) => v.ToString("0.00####", CultureInfo.InvariantCulture);
 

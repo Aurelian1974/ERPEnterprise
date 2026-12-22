@@ -28,7 +28,7 @@ public sealed class PreviewTests
     [Fact]
     public async Task Billing_plan_preview_rounds_each_line_and_keeps_only_the_lines_in_force()
     {
-        var result = await new PreviewBillingPlanAmountHandler().Handle(new PreviewBillingPlanAmount(Start,
+        var result = await new PreviewBillingPlanAmountHandler(new FixedPrecisionService(TestPrecision.Default), new FakeContext()).Handle(new PreviewBillingPlanAmount(Start,
         [
             new BillingPlanAmountLine(1.5m, 0.33m),
             new BillingPlanAmountLine(1m, 1000m, Start),

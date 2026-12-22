@@ -188,8 +188,17 @@ internal sealed class GetStockRotationValidator : AbstractValidator<GetStockRota
     }
 }
 
+/// <summary>Deprecierea propusa pe vechime (S5): valoarea transei × procentul ei, rotunjita cu precizia firmei (NET-14).</summary>
+internal static class StockAgingRules
+{
+    public static decimal Depreciation(decimal value, decimal pct, PrecisionInfo amounts) => PrecisionRounding.Amount(value * pct / 100m, amounts);
+
+    /// <summary>Stocul mediu valoric al perioadei, din valoarea de la inceput si de la sfarsit.</summary>
+    public static decimal Average(decimal opening, decimal closing, PrecisionInfo amounts) => PrecisionRounding.Amount((opening + closing) / 2m, amounts);
+}
+
 internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservations.ProjectedAvailabilityService projected, IOutbox outbox,
-    ICurrentContext context, TimeProvider time)
+    IPrecisionService precision, ICurrentContext context, TimeProvider time)
     : IQueryHandler<GetStockAging, StockAgingDto>, IQueryHandler<GetAgingBuckets, IReadOnlyList<AgingBucketDto>>,
     ICommandHandler<SaveAgingBuckets, IReadOnlyList<AgingBucketDto>>, ICommandHandler<CreateDepreciationProposal, DepreciationProposalDto>,
     IQueryHandler<GetDepreciationProposals, IReadOnlyList<DepreciationProposalDto>>, IQueryHandler<GetDepreciationProposal, DepreciationProposalDto>,
@@ -210,6 +219,7 @@ internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservatio
         var today = BusinessDay.Today(time);
         var days = request.NoMovementDays ?? await store.NoMovementDaysAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         var data = await store.AgingAsync(context.CompanyId, today, request.WarehouseId, request.ItemVariantId, days, cancellationToken).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var pct = data.Buckets.ToDictionary(b => b.FromDays, b => b.DepreciationPct);
         var pieces = data.Pieces.ToLookup(p => (p.WarehouseId, p.ItemVariantId, p.LotId));
         var rows = data.Keys
@@ -218,7 +228,7 @@ internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservatio
             {
                 var show = Can(InventoryPermissions.ReportViewValue, k.WarehouseDimensionId);
                 var own = pieces[(k.WarehouseId, k.ItemVariantId, k.LotId)].OrderBy(p => p.FromDays).ToList();
-                var depreciation = own.Sum(p => Math.Round(p.Value * pct.GetValueOrDefault(p.FromDays) / 100m, 2));
+                var depreciation = own.Sum(p => StockAgingRules.Depreciation(p.Value, pct.GetValueOrDefault(p.FromDays), amounts));
                 return new StockAgingRowDto(k.WarehouseId, k.WarehouseCode, k.WarehouseName, k.ItemVariantId, k.VariantCode, k.VariantName, k.BaseUomCode,
                     k.LotId, k.LotCode, (ValuationMethod?)k.ValuationMethod, F(k.Qty), show ? F(k.Value) : null,
                     own.Select(p => new StockAgingBucketDto(p.FromDays, F(p.Qty), show ? F(p.Value) : null)).ToList(),
@@ -245,6 +255,7 @@ internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservatio
             throw ErpException.NotFound(InventoryErrorCodes.WarehouseNotFound, "Gestiunea nu există în firma curentă sau în gestiunile dumneavoastră.");
         }
 
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var buckets = data.Buckets.Where(b => b.DepreciationPct > 0).ToDictionary(b => b.FromDays);
         var lines = data.Pieces
             .Where(p => buckets.ContainsKey(p.FromDays) && p.Qty > 0 && p.Value > 0)
@@ -252,7 +263,7 @@ internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservatio
             {
                 var b = buckets[p.FromDays];
                 return new DepreciationProposalLineInput(p.ItemVariantId, p.LotId, p.FromDays, p.Qty, p.Value, b.DepreciationPct,
-                    Math.Round(p.Value * b.DepreciationPct / 100m, 2), Reason(b));
+                    StockAgingRules.Depreciation(p.Value, b.DepreciationPct, amounts), Reason(b));
             })
             .ToList();
         var id = await store.CreateProposalAsync(context.CompanyId, request.WarehouseId, today, lines, context.UserId, cancellationToken).ConfigureAwait(false);
@@ -340,6 +351,7 @@ internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservatio
     public async Task<IReadOnlyList<StockRotationRowDto>> Handle(GetStockRotation request, CancellationToken cancellationToken)
     {
         var periodDays = request.To.DayNumber - request.From.DayNumber + 1;
+        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var rows = (await store.RotationAsync(context.CompanyId, request.From, request.To, request.WarehouseId, cancellationToken).ConfigureAwait(false))
             .Where(r => Can(InventoryPermissions.ReportViewValue, r.WarehouseDimensionId))
             .ToList();
@@ -354,12 +366,12 @@ internal sealed class StockAnalysisHandler(IStockAnalysisStore store, Reservatio
             var bySku = request.GroupBy == 1;
             var opening = g.Sum(r => r.OpeningValue);
             var closing = g.Sum(r => r.ClosingValue);
-            var average = Math.Round((opening + closing) / 2m, 2);
+            var average = StockAgingRules.Average(opening, closing, amounts);
             var consumed = g.Sum(r => r.ConsumedValue);
-            var rotations = average > 0 && consumed > 0 ? Math.Round(consumed / average, 2) : (decimal?)null;
-            var daysOfStock = consumed > 0 ? Math.Round(average * periodDays / consumed, 1) : (decimal?)null;
+            var rotations = average > 0 && consumed > 0 ? Indicator.Round(consumed / average, 2) : (decimal?)null;
+            var daysOfStock = consumed > 0 ? Indicator.Round(average * periodDays / consumed, 1) : (decimal?)null;
             return new StockRotationRowDto(g.Key.Id, g.Key.Code, g.Key.Name, g.Key.Uom,
-                bySku ? F(Math.Round((g.Sum(r => r.OpeningQty) + g.Sum(r => r.ClosingQty)) / 2m, 6)) : null, bySku ? F(g.Sum(r => r.ConsumedQty)) : null,
+                bySku ? F(PrecisionRounding.Stored((g.Sum(r => r.OpeningQty) + g.Sum(r => r.ClosingQty)) / 2m)) : null, bySku ? F(g.Sum(r => r.ConsumedQty)) : null,
                 F(opening), F(closing), F(average), F(consumed), rotations is { } x ? F(x) : null, daysOfStock is { } d ? F(d) : null);
         })
         .OrderBy(r => r.Code, StringComparer.Ordinal)
