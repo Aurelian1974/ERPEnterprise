@@ -13,6 +13,9 @@ BEGIN
     -- Seriile gasite in alta gestiune nu intra in stabilire. Inventarul nu e cu numararea inchisa: 54653.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Status tinyint, @CountType tinyint, @RefDate date;
     SELECT @Status = Status, @CountType = CountType, @RefDate = CAST(CAST(ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'GTB Standard Time' AS date)
@@ -72,9 +75,13 @@ BEGIN
         ORDER BY m.Id, ABS(m.UnitCost - p.UnitCost), p.Id;
         IF @@ROWCOUNT = 0
             BREAK;
+        -- Diferenta de valoare (minusul mai scump), rotunjita cu modul firmei; operanzii adusi la decimal(19,6) si decimal(18,6).
         INSERT INTO inv.InventoryCompensation (InventoryCountId, Kind, MinusDifferenceId, PlusDifferenceId, ConfusableGroupId, Qty, MinusUnitCost, PlusUnitCost,
-            IsProposed, CreatedBy)
-        VALUES (@Id, 1, @M, @P, @G, @Q, @MC, @PC, 1, @UserId);
+            ValueDiff, IsProposed, CreatedBy)
+        VALUES (@Id, 1, @M, @P, @G, @Q, @MC, @PC,
+            CASE WHEN @Q * (@MC - @PC) > 0
+                THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(@Q AS decimal(19,6)) * CAST(@MC - @PC AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd)
+                ELSE 0 END, 1, @UserId);
         SET @PairId = SCOPE_IDENTITY();
         IF @Keeper IS NOT NULL
             INSERT INTO inv.InventoryImputation (InventoryCountId, InventoryCompensationId, EmployeeId, SharePct, CreatedBy)

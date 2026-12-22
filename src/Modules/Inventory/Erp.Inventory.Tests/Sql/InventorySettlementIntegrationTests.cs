@@ -160,5 +160,91 @@ public sealed class InventorySettlementIntegrationTests : InventoryTestBase, ICl
         Assert.Empty((await Send(new GetInventorySettlement(count.Id))).Imputations);
         await Send(new SaveSettlementPair(count.Id, 1, minus.Id, sparklingPlus.Id, "10"));
         Assert.Equal(("10", "14"), ((await Difference(count.Id, still)).CompensatedQty, (await Difference(count.Id, still)).UnsettledQty));
+        // Perechea salvata de comisie: 10 x 0,025, imputata gestionarului.
+        var saved = await Send(new GetInventorySettlement(count.Id));
+        Assert.Equal(("0.25", "0.25"), (Assert.Single(saved.Pairs).ValueDiff, Assert.Single(saved.Imputations).Amount));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S6-A7")]
+    public async Task A_value_difference_that_rounds_to_zero_is_not_imputed_and_one_above_zero_needs_a_person()
+    {
+        // Gestiune fara gestionar titular. 5 x (1,204 - 1,20) = 0,02 lei: de imputat, deci cere angajatul (54664). 1 x 0,004 se rotunjeste la zero:
+        // perechea se salveaza fara imputare (inv.usp_InventoryCompensation_Save hotaraste dupa valoarea rotunjita, ca propunerea automata).
+        var warehouse = await NewDepot();
+        var (_, still) = await Stocked(warehouse, "APA05", 100, 1.204m);
+        var (_, sparkling) = await Stocked(warehouse, "APA05G", 100, 1.20m);
+        await Send(new SaveConfusableGroup(null, Unique("APA"), "Apă 0,5 L PET", "D 12/2026", Today.AddDays(-60), Today.AddDays(-60), null, [still, sparkling],
+            null));
+        var count = await Counted(warehouse, (still, "94"), (sparkling, "106"));
+        var minus = await Difference(count.Id, still);
+        var plus = await Difference(count.Id, sparkling);
+
+        Assert.Equal("INV_COUNT_IMPUTATION_PERSON_REQUIRED", (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new SaveSettlementPair(count.Id, 1, minus.Id, plus.Id, "5")))).Code);
+        Assert.Empty((await Send(new GetInventorySettlement(count.Id))).Pairs);
+
+        await Send(new SaveSettlementPair(count.Id, 1, minus.Id, plus.Id, "1"));
+        var settlement = await Send(new GetInventorySettlement(count.Id));
+        var pair = Assert.Single(settlement.Pairs);
+        Assert.Equal(("1", "1.204", "1.2", "0"), (pair.Qty, pair.MinusUnitCost, pair.PlusUnitCost, pair.ValueDiff));
+        Assert.Empty(settlement.Imputations);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_value_difference_of_a_compensation_follows_the_rounding_mode_of_the_company()
+    {
+        // 5 bucati x (1,20 - 1,175) = 0,125 lei: 0,13 pe modul implicit (jumatatea departe de zero), 0,12 pe modul 0 (jumatatea la par). Valoarea o
+        // scriu inv.usp_InventoryCount_ProposeSettlement si inv.usp_InventoryCompensation_Save, cu core.fn_RoundAmount (R112).
+        const string SetMode = """
+            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @CompanyId
+            """;
+        var warehouse = await NewDepot();
+        var (_, still) = await Stocked(warehouse, "APA05", 100, 1.20m);
+        var (_, sparkling) = await Stocked(warehouse, "APA05G", 100, 1.175m);
+        var keeper = await NewEmployee("Andreea", "Pop");
+        await Execute("INSERT INTO inv.WarehouseKeeper (WarehouseId, EmployeeId, Role, ValidFrom, CreatedBy) VALUES (@W, @E, 1, @D, 1)",
+            new { W = warehouse, E = keeper, D = Today.AddDays(-10).ToDateTime(TimeOnly.MinValue) });
+        await Send(new SaveConfusableGroup(null, Unique("APA"), "Apă 0,5 L PET", "D 12/2026", Today.AddDays(-60), Today.AddDays(-60), null, [still, sparkling],
+            null));
+        var count = await Counted(warehouse, (still, "95"), (sparkling, "105"));
+
+        async Task<(string ValueDiff, string Amount, int PairId)> Settled()
+        {
+            var settlement = await Send(new GetInventorySettlement(count.Id));
+            var pair = Assert.Single(settlement.Pairs);
+            Assert.Equal(((byte)1, "5"), (pair.Kind, pair.Qty));
+            return (pair.ValueDiff, Assert.Single(settlement.Imputations).Amount, pair.Id);
+        }
+
+        await Send(new ProposeSettlement(count.Id));
+        var standard = await Settled();
+        Assert.Equal(("0.13", "0.13"), (standard.ValueDiff, standard.Amount));
+        // Aceeasi pereche, salvata de comisie pe modul implicit.
+        await Send(new DeleteSettlementPair(count.Id, standard.PairId));
+        await Send(new SaveSettlementPair(count.Id, 1, (await Difference(count.Id, still)).Id, (await Difference(count.Id, sparkling)).Id, "5"));
+        var byCommission = await Settled();
+        Assert.Equal(("0.13", "0.13"), (byCommission.ValueDiff, byCommission.Amount));
+
+        await Execute(SetMode, new { Mode = 0, Database.CompanyId });
+        try
+        {
+            // Perechea scrisa ramane cu valoarea ei; propunerea refacuta o calculeaza cu modul de acum.
+            Assert.Equal("0.13", (await Settled()).ValueDiff);
+            await Send(new ProposeSettlement(count.Id));
+            var proposed = await Settled();
+            Assert.Equal(("0.12", "0.12"), (proposed.ValueDiff, proposed.Amount));
+
+            await Send(new DeleteSettlementPair(count.Id, proposed.PairId));
+            await Send(new SaveSettlementPair(count.Id, 1, (await Difference(count.Id, still)).Id, (await Difference(count.Id, sparkling)).Id, "5"));
+            var saved = await Settled();
+            Assert.Equal(("0.12", "0.12"), (saved.ValueDiff, saved.Amount));
+        }
+        finally
+        {
+            await Execute(SetMode, new { Mode = 1, Database.CompanyId });
+        }
     }
 }

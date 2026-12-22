@@ -12,9 +12,13 @@ BEGIN
     -- O pereche minus ↔ plus stabilita de comisie (02.05, S6 3.6): 1 compensare intre articole diferite din aceeasi grupa de confuzie valabila
     -- la data de referinta, 2 corectie de lot pe acelasi articol (fara serii). Ambele diferente sunt ale inventarului, minusul si plusul au
     -- rest nestabilit cel putin cat cantitatea (54658). Diferenta de valoare a compensarii (minusul mai scump) se impută gestionarului sau
-    -- angajatului dat (54664 daca nu exista). Inventarul nu e cu numararea inchisa: 54653.
+    -- angajatului dat (54664 daca nu exista). Inventarul nu e cu numararea inchisa: 54653. Diferenta de valoare se rotunjeste cu modul firmei
+    -- (cantitate x diferenta de cost, cu operanzii adusi la decimal(19,6) si decimal(18,6)) si se imputa numai daca ramane peste zero.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Status tinyint, @RefDate date;
     SELECT @Status = Status, @RefDate = CAST(CAST(ReferenceAt AS datetime2(3)) AT TIME ZONE 'UTC' AT TIME ZONE N'GTB Standard Time' AS date)
@@ -51,12 +55,15 @@ BEGIN
     IF @Kind NOT IN (1, 2)
         THROW 54658, N'Perechea e o compensare sau o corecție de lot.', 1;
 
+    DECLARE @ValueDiff decimal(19,2) = CASE WHEN @Kind = 1 AND @Qty * (@MC - @PC) > 0
+        THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(@Qty AS decimal(19,6)) * CAST(@MC - @PC AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd)
+        ELSE 0 END;
     INSERT INTO inv.InventoryCompensation (InventoryCountId, Kind, MinusDifferenceId, PlusDifferenceId, ConfusableGroupId, Qty, MinusUnitCost, PlusUnitCost,
-        CreatedBy)
-    VALUES (@InventoryCountId, @Kind, @MinusDifferenceId, @PlusDifferenceId, @GroupId, @Qty, @MC, @PC, @UserId);
+        ValueDiff, CreatedBy)
+    VALUES (@InventoryCountId, @Kind, @MinusDifferenceId, @PlusDifferenceId, @GroupId, @Qty, @MC, @PC, @ValueDiff, @UserId);
     DECLARE @PairId int = SCOPE_IDENTITY();
 
-    IF @Kind = 1 AND @Qty * (@MC - @PC) > 0
+    IF @ValueDiff > 0
     BEGIN
         SET @EmployeeId = ISNULL(@EmployeeId, (SELECT EmployeeId FROM inv.ufn_InventoryKeeper(@InventoryCountId)));
         IF @EmployeeId IS NULL OR NOT EXISTS (SELECT 1 FROM core.Employee WHERE Id = @EmployeeId AND CompanyId = @CompanyId)
