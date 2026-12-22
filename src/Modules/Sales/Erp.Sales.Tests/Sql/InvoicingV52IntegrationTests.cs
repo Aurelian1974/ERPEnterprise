@@ -280,6 +280,41 @@ public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : Sales
     }
 
     [Fact]
+    [Trait("Criteriu", "02.03-V5-A3")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_mass_invoicing_proposal_rounds_the_open_rest_of_a_note_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_MassInvoicing_Candidates: avizul de 1 buc × 1,00 leu (1,00 + TVA 21 % 0,21 = 1,21), cu 0,5 buc deja pe o factura in ciorna: restul cu
+        // TVA e 1,21 × 0,5 / 1 = 0,605. Modul implicit: 0,61; modul 0 (la par): 0,60 (R112). Documentele se fac pe modul implicit.
+        await Ensure();
+        var partner = await Database.CreatePartner("Masa Rotunjire SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var list = await PriceList();
+        var item = await Item(list, 1m);
+        FakeStockLedger.Costs[item] = 0.5m;
+        var note = await DeliveredAll(await ConfirmedOrder(partner, list, warehouse, (item, 1m)));
+        await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, 0.5m, null, null)]));
+        Assert.Equal((1m, 0.21m, 1m), await Query<(decimal NetAmount, decimal VatAmount, decimal QtyBase)>(
+            "SELECT NetAmount, VatAmount, QtyBase FROM sales.SalesDeliveryNoteLine WHERE Id = @Id", new { note.Lines[0].Id }));
+
+        var filter = new MassInvoicingFilter(Today, warehouse, null, null, partner);
+        async Task<decimal> Amount() => Assert.Single((await Send(new PreviewMassInvoicing(filter))).Proposals, p => p.PartnerId == partner).Amount;
+
+        Assert.Equal(0.61m, await Amount());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal(0.60m, await Amount());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
     public async Task A_consignment_invoice_bills_the_validated_report_and_issues_the_goods_from_the_customer_warehouse()
     {
         await Ensure();

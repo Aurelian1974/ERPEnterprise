@@ -190,6 +190,176 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
     }
 
     [Fact]
+    [Trait("Criteriu", "02.03-V7-10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_open_orders_and_the_uninvoiced_notes_round_the_open_part_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_Report_OrderBook: comanda de 1 buc × 0,25 lei (valoarea liniei 0,25), livrata 0,5: restul e 0,25 × 0,5 / 1 × curs 1 = 0,125.
+        // sales.usp_DeliveryNote_Uninvoiced: avizul de 1 buc × 0,25 (valoare 0,25, TVA 21 % = 0,0525 -> 0,05), facturat 0,5: raman 0,25 × 0,5 / 1 = 0,125
+        // si TVA 0,05 × 0,5 / 1 = 0,025. Modul implicit: 0,13, respectiv 0,13 + 0,03; modul 0 (la par): 0,12, respectiv 0,12 + 0,02 (R112).
+        // Documentele se fac pe modul implicit: sumele lor scrise de aplicatie nu depind de modul incercat.
+        await Ensure();
+        var open = await Delivered(1m, 0.25m, 0.10m, 0.5m);
+        var note = await Delivered(1m, 0.25m, 0.10m);
+        await Invoiced(note, 0.5m);
+        Assert.Equal((0.25m, 1m, 1m), await Query<(decimal NetAmount, decimal QtyBase, decimal ExchangeRate)>("""
+            SELECT l.NetAmount, l.QtyBase, o.ExchangeRate FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId WHERE l.Id = @Id
+            """, new { Id = open.OrderLineId }));
+        Assert.Equal((0.25m, 0.05m, 1m), await Query<(decimal NetAmountRon, decimal VatAmountRon, decimal QtyBase)>(
+            "SELECT NetAmountRon, VatAmountRon, QtyBase FROM sales.SalesDeliveryNoteLine WHERE Id = @Id", new { note.Note.Lines[0].Id }));
+
+        async Task<(decimal OpenAmountRon, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon)> Read()
+        {
+            var row = Assert.Single((await Send(new GetOrderBook())).Rows, r => r.OrderId == open.OrderId);
+            var left = Assert.Single((await Send(new GetDeliveredNotInvoiced())).Rows, r => r.DeliveryNoteId == note.Note.Header.Id);
+            return (row.OpenAmountRon, left.NetAmountRon, left.VatAmountRon, left.TotalAmountRon);
+        }
+
+        Assert.Equal((0.13m, 0.13m, 0.03m, 0.16m), await Read());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal((0.12m, 0.12m, 0.02m, 0.14m), await Read());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V3-A14")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_backlog_forecast_rounds_the_open_rest_of_an_order_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_SalesBacklog_Forecast: comanda de 1 buc × 1,00 leu (valoare 1,00 + TVA 21 % 0,21 = 1,21), livrata 0,5, fara proforme: restul cu TVA
+        // e 1,21 × 0,5 / 1 = 0,605, in moneda comenzii si in lei (curs 1). Modul implicit: 0,61; modul 0 (la par): 0,60 (R112). Testul e in clasa
+        // analizelor (nu langa testul prognozei) pentru ajutorul Delivered: fara o livrare partiala restul e un numar intreg de bani.
+        await Ensure();
+        var d = await Delivered(1m, 1m, 0.60m, 0.5m);
+        Assert.Equal((1m, 0.21m, 1m, 1m), await Query<(decimal NetAmount, decimal VatAmount, decimal QtyBase, decimal ExchangeRate)>("""
+            SELECT l.NetAmount, l.VatAmount, l.QtyBase, o.ExchangeRate FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId WHERE l.Id = @Id
+            """, new { Id = d.OrderLineId }));
+
+        async Task<(decimal AmountWithVat, decimal AmountWithVatRon)> Read()
+        {
+            (decimal, decimal) amounts = default;
+            await InTransaction(async services =>
+            {
+                var rows = await services.GetRequiredService<ISalesBacklogForecast>().GetOpenAsync(Database.CompanyId, Today, Today.AddDays(400), Ct);
+                var row = Assert.Single(rows, r => r.DocumentType == SalesDocumentType.SalesOrder && r.DocumentId == d.OrderId);
+                amounts = (row.AmountWithVat, row.AmountWithVatRon);
+            });
+            return amounts;
+        }
+
+        Assert.Equal((0.61m, 0.61m), await Read());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal((0.60m, 0.60m), await Read());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A8")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_lost_sale_of_a_closed_rest_is_rounded_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_Service_Update: comanda de 1 buc × 0,25 lei (valoarea liniei 0,25), livrata 0,5 si inchisa cu restul de 0,5: vanzarea pierduta e
+        // 0,5 × 0,25 / 1 × curs 1 = 0,125 (cifra dinaintea lui 5 e para). Modul implicit: 0,13; modul 0 (la par): 0,12 (R112).
+        // Doua comenzi identice, facute si inchise pe modul implicit. Procedura sterge si rescrie randurile intervalului la fiecare rulare (raportul o
+        // ruleaza la fiecare citire), deci dupa schimbarea modului amandoua randurile sunt recalculate: valoarea nu ramane de la rularea dinainte.
+        await Ensure();
+        async Task<long> ClosedRest()
+        {
+            var partial = await Delivered(1m, 0.25m, 0.10m, 0.5m);
+            var order = await Send(new GetSalesOrder(partial.OrderId));
+            await Send(new CloseSalesOrderLines(partial.OrderId, [partial.OrderLineId], await Reason("STOCLIPSA"), order.Header.RowVersion));
+            // Presupunerea calculului, citita din baza.
+            Assert.Equal((0.5m, 0.25m, 1m, 1m), await Query<(decimal ClosedQtyBase, decimal NetAmount, decimal QtyBase, decimal ExchangeRate)>("""
+                SELECT l.ClosedQtyBase, l.NetAmount, l.QtyBase, o.ExchangeRate FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId
+                WHERE l.Id = @Id
+                """, new { Id = partial.OrderLineId }));
+            return partial.OrderLineId;
+        }
+
+        var (first, second) = (await ClosedRest(), await ClosedRest());
+
+        async Task<IReadOnlyList<(decimal LostQty, decimal LostAmountRon)>> Read()
+        {
+            await Send(new GetServiceLevel(Today.AddDays(-1), Today.AddDays(30)));
+            return await QueryList<(decimal LostQty, decimal LostAmountRon)>(
+                "SELECT LostQty, LostAmountRon FROM sales.OrderLineService WHERE OrderLineId IN (@first, @second) ORDER BY OrderLineId", new { first, second });
+        }
+
+        Assert.Equal([(0.5m, 0.13m), (0.5m, 0.13m)], await Read());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal([(0.5m, 0.12m), (0.5m, 0.12m)], await Read());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-3.3")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_generated_targets_round_last_years_sales_with_growth_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_SalesTarget_Generate: vanzarea de 1 buc × 1,00 leu (1,00 fara TVA) din aceeasi luna a anului trecut, cu o crestere de 0,5 %:
+        // 1,00 × (1 + 0,5 / 100) = 1,005 (cifra dinaintea lui 5 e para). Modul implicit: 1,01; modul 0 (la par): 1,00 (R112).
+        // Procedura scrie tinte si nu le mai schimba, deci sunt doua vanzari identice, pe doi agenti, facute pe modul implicit: a doua ajunge in luna
+        // de anul trecut abia dupa prima generare, asa ca tinta ei se scrie pe modul 0.
+        await Ensure();
+        var (standardAgent, _) = await Agent("Agent Ținte Implicit");
+        var (evenAgent, _) = await Agent("Agent Ținte Par");
+        var standardSale = await Sold(1m, 1m, 0.60m, standardAgent);
+        var evenSale = await Sold(1m, 1m, 0.60m, evenAgent);
+        var target = Month.AddMonths(1);
+        var source = target.AddYears(-1);
+
+        // Vanzarea facturii ajunge in luna-sursa; presupunerea calculului (1,00 pe agentul ei) e citita din baza.
+        async Task LastYear(SalesInvoiceDetail invoice, int agentId)
+        {
+            await Query<int>("UPDATE sales.SalesFactLine SET PeriodMonth = @M, DocDate = @M WHERE InvoiceId = @Id; SELECT 1;",
+                new { M = source.ToDateTime(TimeOnly.MinValue), invoice.Header.Id });
+            var fact = Assert.Single(await Facts(invoice.Header.Id));
+            Assert.Equal((1.00m, (int?)agentId, source.ToDateTime(TimeOnly.MinValue)), (fact.NetAmountRon, fact.AgentId, fact.PeriodMonth));
+        }
+
+        async Task<decimal?> Target(int agentId) =>
+            (await Send(new GetSalesTargets(target.Year, target.Month))).SingleOrDefault(t => t.Dimension == 1 && t.DimensionId == agentId)?.TargetValue;
+
+        await LastYear(standardSale, standardAgent);
+        Assert.True(await Send(new GenerateSalesTargets(target.Year, target.Month, 1, 0.5m)) >= 1);
+        Assert.Equal(((decimal?)1.01m, (decimal?)null), (await Target(standardAgent), await Target(evenAgent)));
+
+        await LastYear(evenSale, evenAgent);
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.True(await Send(new GenerateSalesTargets(target.Year, target.Month, 1, 0.5m)) >= 1);
+            Assert.Equal(((decimal?)1.01m, (decimal?)1.00m), (await Target(standardAgent), await Target(evenAgent)));
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V7-A1")]
     [Trait("Criteriu", "02.03-V7-A2")]
     [Trait("Criteriu", "02.03-V7-A13")]

@@ -211,6 +211,49 @@ public sealed class PurchaseNeedIntegrationTests(PurchasingDatabase database) : 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_list_of_needs_rounds_the_value_of_each_line_with_the_rounding_mode_of_the_company()
+    {
+        // purch.usp_PurchaseNeed_List rotunjeste valoarea fiecarei linii (QtyBase / UomFactor × UnitPrice) cu core.fn_RoundAmount si modul firmei (R112).
+        // Doua linii de 1 buc × 0,125 lei (factor 1): fiecare e 0,125, jumatatea unui ban. Modul implicit: 0,13 + 0,13 = 0,26; modul 0 (la par):
+        // 0,12 + 0,12 = 0,24 (suma nerotunjita ar fi 0,25).
+        var warehouse = await NewWarehouse();
+        var supplier = await NewSupplier();
+        var (first, _) = await NewStockItem();
+        var (second, _) = await NewStockItem();
+        await Send(new SavePurchaseApprovalRules(RequestDocumentTypes.Approval, []));
+        var request = await Send(new SavePurchaseRequest(null, null, null, null, warehouse, Today.AddDays(5), 1, null, [
+            new PurchaseRequestLineInput(first, null, null, null, 1m, 1m, null, null, null, null, null, null),
+            new PurchaseRequestLineInput(second, null, null, null, 1m, 1m, null, null, null, null, null, null)], null));
+        await Send(new SubmitPurchaseRequest(request.Id));
+        var needId = await Send(new CalculatePurchaseNeed([warehouse], IncludeMinimum: false, IncludeMrp: false));
+        foreach (var line in (await Send(new GetPurchaseNeed(needId))).Lines)
+        {
+            // Liniile altor teste ale clasei, pastrate in ciorna utilizatorului, raman fara pret (valoare 0).
+            await Send(line.ItemVariantId == first || line.ItemVariantId == second
+                ? new SavePurchaseNeedLine(line.Id, null, 1m, supplier, 0.125m, "RON", null, null, NeedAction.Order, null)
+                : new SavePurchaseNeedLine(line.Id, null, line.QtyBase, null, null, null, null, null, NeedAction.Postpone, null));
+        }
+
+        // Presupunerea calculului, citita din baza: exact doua linii cu pret, fiecare de 1 × 0,125 la factorul 1.
+        Assert.Equal([(1m, 1m, 0.125m), (1m, 1m, 0.125m)], await QueryList<(decimal QtyBase, decimal UomFactor, decimal UnitPrice)>(
+            "SELECT QtyBase, UomFactor, UnitPrice FROM purch.PurchaseNeedLine WHERE NeedId = @needId AND UnitPrice IS NOT NULL", new { needId }));
+        Assert.Equal(0.26m, (await Send(new ListPurchaseNeeds())).Single(n => n.Id == needId).EstimatedValue);
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal(0.24m, (await Send(new ListPurchaseNeeds())).Single(n => n.Id == needId).EstimatedValue);
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
     public async Task A_deactivated_variant_postpones_its_lines_in_draft_needs_and_is_flagged_on_the_need()
     {
         var warehouse = await NewWarehouse();

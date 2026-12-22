@@ -105,6 +105,15 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         new(null, code, "Regula " + code, DiscountKind.Automatic, DiscountLevel.Line, calc, value, false, null, null, calc == DiscountCalc.Percent ? null : "RON", false,
             null, 100, null, 31, null, null, null, null, null, null, null, Today, null, null, targets, null, null, null);
 
+    /// <summary>Cursul euro de azi si de ieri: documentul de azi ia cursul zilei dinainte (documentele in valuta ale testelor de rotunjire).</summary>
+    private Task<int> EuroRate(decimal rate) => Query<int>("""
+        MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, d.RateDate FROM (VALUES (@Day), (@Before)) AS d (RateDate)) AS s
+            ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
+        WHEN MATCHED THEN UPDATE SET Rate = @Rate, Multiplier = 1
+        WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', s.RateDate, @Rate, 1, 'BNR', 1);
+        SELECT @@ROWCOUNT;
+        """, new { Day = Today.ToDateTime(TimeOnly.MinValue), Before = Today.AddDays(-1).ToDateTime(TimeOnly.MinValue), Rate = rate });
+
     [Fact]
     [Trait("Criteriu", "02.03-V2-A13")]
     public async Task A_document_level_rule_is_spread_over_the_lines_and_kept_on_the_header()
@@ -153,6 +162,114 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         var report = await Send(new GetPromotionsReport(Today, Today));
         var row = Assert.Single(report.Rows, r => r.DiscountRuleId == promo.Id);
         Assert.Equal((1, 33m, true, 0m), (row.Documents, row.DiscountAmountRon, row.IsPromotion, row.NetAmountRon));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_promotions_report_converts_the_discount_of_a_foreign_order_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_Report_Promotions: discountul regulii, in moneda comenzii, × cursul comenzii. Comanda in euro la cursul 4,5: 1 buc cu pretul de
+        // lista 4,50 lei = 1,00 EUR, regula de 5 % = 0,05 EUR discount; in lei 0,05 × 4,5 = 0,225 (cifra dinaintea lui 5 e para).
+        // Modul implicit: 0,23; modul 0 (la par): 0,22 (R112). Comanda se face pe modul implicit; modul se schimba inaintea raportului.
+        await Ensure();
+        await EuroRate(4.5m);
+        var partner = await Database.CreatePartner("Hotel Promotie Euro SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(4.50m);
+        var promo = await Send(Rule(Unique("PRE-"), DiscountCalc.Percent, 5m, new DiscountTargetDto(9, c.Variants[0], false), new DiscountTargetDto(1, partner, false))
+            with { IsPromotion = true });
+        await Send(new SetDiscountRuleStatus(promo.Id, DiscountRuleStatus.Active, promo.RowVersion));
+        var saved = await Send(Order(partner, c.ListId, warehouse, Line(c.Variants[0], 1m)) with { CurrencyCode = "EUR" });
+        await Send(new ConfirmSalesOrder(saved.Id, saved.RowVersion));
+        // Presupunerea calculului, citita din baza: discountul de 0,05 EUR al regulii si cursul 4,5 al comenzii.
+        Assert.Equal((0.05m, 4.5m), await Query<(decimal Amount, decimal ExchangeRate)>("""
+            SELECT d.Amount, o.ExchangeRate FROM sales.DocumentLineDiscount AS d JOIN sales.SalesOrder AS o ON o.Id = d.DocumentId
+            WHERE d.DocumentType = 2 AND d.DocumentId = @Id AND d.DiscountRuleId = @Rule
+            """, new { saved.Id, Rule = promo.Id }));
+
+        async Task<decimal> Discount() => Assert.Single((await Send(new GetPromotionsReport(Today, Today))).Rows, r => r.DiscountRuleId == promo.Id).DiscountAmountRon;
+
+        Assert.Equal(0.23m, await Discount());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal(0.22m, await Discount());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V2-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_approval_log_of_a_foreign_proforma_holds_the_net_value_in_lei_rounded_with_the_rounding_mode_of_the_company()
+    {
+        // sales.usp_SalesApproval_Request si _Decide scriu in jurnal valoarea neta in lei a proformei: NetAmount × TotalAmountRon / TotalAmount.
+        // Proforma in euro la cursul 4,5, 1 buc × 0,25 EUR: neta 0,25, TVA 21 % = 0,0525 -> 0,05, total 0,30, total in lei 0,30 × 4,5 = 1,35;
+        // 0,25 × 1,35 / 0,30 = 1,125 (cifra dinaintea lui 5 e para). Modul implicit: 1,13; modul 0 (la par): 1,12 (R112).
+        // Procedurile schimba starea, deci sunt doua proforme identice, amandoua pregatite (cu motiv cu tot) pe modul implicit: prima e ceruta si
+        // aprobata pe modul implicit, a doua dupa schimbarea modului. Aplicatia nu trimite nicio suma: valoarea o calculeaza numai procedurile.
+        await Ensure();
+        await EuroRate(4.5m);
+        var partner = await Database.CreatePartner("Hotel Proforma Euro SRL");
+        var keyAccount = await Database.CreateUser("Key account", "KEY_ACCOUNT", "OPERATOR_COMENZI");
+        var director = await Database.CreateUser("Director", "DIRECTOR_COMERCIAL");
+        // Lista proprie a clientului, in euro (lista documentului se alege dupa moneda), cu pretul scris pe proforma; costul de 10 lei al gestiunii
+        // implicite a clientului pune pretul de 0,25 EUR = 1,125 lei sub cost, deci proforma cere aprobarea exceptiei de pret.
+        var stock = await Catalog(4.50m);
+        var euro = await Send(new SavePriceList(null, Unique("DE"), "Lista euro", PriceListKind.Sales, "EUR", false, null, 0m, null, null, false, Today,
+            null, null, false, true, null));
+        await Send(new SavePriceListLine(null, euro.Id, stock.Variants[0], null, 0m, 0.25m, null, Today, null, false, null, null));
+        await Query<int>("""
+            UPDATE sales.PriceList SET PartnerId = @P WHERE Id = @L;
+            INSERT INTO sales.CustomerTerms (CompanyId, PartnerId, CustomerGroupId, CurrencyCode, DefaultWarehouseId, CreatedBy)
+            SELECT @C, @P, (SELECT TOP (1) Id FROM sales.CustomerGroup ORDER BY Id), 'EUR', @W, 1; SELECT 1;
+            """, new { P = partner, L = euro.Id, C = Database.CompanyId, W = FakeWarehouseLookup.Add(Database.CompanyId) });
+        var reason = await Query<int>("""
+            IF NOT EXISTS (SELECT 1 FROM sales.ReasonCode WHERE Kind = 6)
+                INSERT INTO sales.ReasonCode (Kind, Code, Name, CreatedBy) VALUES (6, N'LICHIDARE', N'Lichidare de stoc', 1);
+            SELECT TOP (1) Id FROM sales.ReasonCode WHERE Kind = 6 AND IsActive = 1 ORDER BY Id;
+            """);
+        FakeStockValuation.Costs[stock.Variants[0]] = 10m;
+
+        async Task<long> Proforma()
+        {
+            var saved = await Send(new SaveProforma(null, null, Today, ProformaKind.Full, partner, null, null, null, null, "EUR", null, null, null,
+                [new ProformaLineInput(stock.Variants[0], null, 1m, 0.25m, null)], null), keyAccount);
+            // Presupunerea calculului, citita din baza.
+            Assert.Equal((0.25m, 0.30m, 1.35m, 4.5m), await Query<(decimal NetAmount, decimal TotalAmount, decimal TotalAmountRon, decimal ExchangeRate)>(
+                "SELECT NetAmount, TotalAmount, TotalAmountRon, ExchangeRate FROM sales.SalesProforma WHERE Id = @Id", new { saved.Id }));
+            var px = await Send(new GetProformaPricing(saved.Id));
+            await Send(new JustifyProformaPrice(saved.Id, reason, "Lot aproape de expirare", px.State.RowVersion), keyAccount);
+            return saved.Id;
+        }
+
+        // Cererea (1) si aprobarea (2) din jurnal, cu valoarea neta in lei scrisa de fiecare procedura.
+        async Task<IReadOnlyList<(byte Action, decimal NetAmountRon)>> Approved(long id)
+        {
+            var waiting = await Send(new RequestProformaPriceApproval(id), keyAccount);
+            await Send(new DecideSalesApproval(SalesDocumentType.SalesProforma, id, true, null, waiting.RowVersion), director);
+            return await QueryList<(byte Action, decimal NetAmountRon)>(
+                "SELECT [Action], NetAmountRon FROM sales.SalesApproval WHERE DocumentType = 3 AND DocumentId = @id ORDER BY Id", new { id });
+        }
+
+        try
+        {
+            var (standard, even) = (await Proforma(), await Proforma());
+            Assert.Equal([((byte)1, 1.13m), ((byte)2, 1.13m)], await Approved(standard));
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+            Assert.Equal([((byte)1, 1.12m), ((byte)2, 1.12m)], await Approved(even));
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita si fara costuri ramase.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+            FakeStockValuation.Costs.Clear();
+        }
     }
 
     [Fact]
