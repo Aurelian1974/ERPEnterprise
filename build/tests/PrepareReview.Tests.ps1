@@ -39,4 +39,48 @@ Describe 'prepare-review.ps1' {
         $LASTEXITCODE | Should -Be 0
         (Get-Content $script:Requirement -Raw).Trim() | Should -Be 'cerinta completata'
     }
+
+    It 'refuza -Init impreuna cu -Verifica' {
+        & pwsh -NoProfile -File $script:Script -Pas $script:Step -Init -Verifica | Out-Null
+        $LASTEXITCODE | Should -Be 2
+    }
+
+    It 'iese cu 2 la -Runda 2 cand raportul rundei 1 lipseste, fara sa scrie pachetul' {
+        # Starea proprie: o cerinta completata, ca iesirea sa vina din ramura rundei 2, nu din lipsa cerintei.
+        New-Item -ItemType Directory -Force $script:Folder | Out-Null
+        Set-Content $script:Requirement 'cerinta completata' -Encoding utf8
+        Remove-Item (Join-Path $script:Folder 'review.md'), (Join-Path $script:Folder 'review-runda1.md') -ErrorAction SilentlyContinue
+        $output = (& pwsh -NoProfile -File $script:Script -Pas $script:Step -Runda 2) -join "`n"
+        $LASTEXITCODE | Should -Be 2
+        $output | Should -Match 'runda 2 cere'
+        Test-Path (Join-Path $script:Folder 'diff.patch') | Should -BeFalse
+        Test-Path (Join-Path $script:Folder 'review-runda1.md') | Should -BeFalse
+    }
+
+    It 'iese cu 1 la -Verifica fara jurnal si fara raport' {
+        & pwsh -NoProfile -File $script:Script -Pas $script:Step -Verifica | Out-Null
+        $LASTEXITCODE | Should -Be 1
+    }
+
+    It 'iese cu 1 la -Verifica daca raportul nu e APROBAT sau fisierele nu sunt cele revizuite, fara sa scrie nimic' {
+        $log = Join-Path $script:Folder 'verificari.log'
+        $review = Join-Path $script:Folder 'review.md'
+        Set-Content $log @("Pas: $($script:Step)", 'Runda: 1', 'Amprenta: 00', '', 'REZULTAT: TRECUT') -Encoding utf8
+        Set-Content $review @('Verdict: RESPINS', 'Runda: 1', "Pas: $($script:Step)") -Encoding utf8
+        $before = (Get-Content $log -Raw), (Get-Content $review -Raw)
+
+        $output = (& pwsh -NoProfile -File $script:Script -Pas $script:Step -Verifica) -join "`n"
+        $LASTEXITCODE | Should -Be 1
+        $output | Should -Match 'review\.md nu are Verdict: APROBAT'
+        $output | Should -Match 'fisierele nu mai sunt cele revizuite'
+
+        # Un raport aprobat nu ajunge: amprenta din jurnal nu e a fisierelor de acum.
+        Set-Content $review @('Verdict: APROBAT', 'Runda: 1', "Pas: $($script:Step)") -Encoding utf8
+        $output = (& pwsh -NoProfile -File $script:Script -Pas $script:Step -Verifica) -join "`n"
+        $LASTEXITCODE | Should -Be 1
+        $output | Should -Not -Match 'Verdict: APROBAT'
+        $output | Should -Match 'fisierele nu mai sunt cele revizuite'
+        (Get-Content $log -Raw) | Should -Be $before[0]
+        Test-Path (Join-Path $script:Folder 'diff.patch') | Should -BeFalse
+    }
 }

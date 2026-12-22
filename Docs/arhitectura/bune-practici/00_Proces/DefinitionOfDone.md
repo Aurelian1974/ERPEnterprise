@@ -60,7 +60,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 - [ ] Mesajul de commit e în română și începe cu modulul și partea atinsă (`GIT-02`).
 - [ ] Documentația direct afectată e actualizată, iar lista „Rămase de făcut” a părții e la zi (`AGENTS.md`).
-- [ ] La un pas cu cod, raportul de revizuire are verdictul `APROBAT` ([revizuirea](CodeReview.md); de la pasul T9 din [plan](../PLAN-STANDARDE.md)).
+- [ ] La un pas cu cod, raportul de revizuire are verdictul `APROBAT` ([revizuirea](CodeReview.md); de la pasul T9 din [plan](../PLAN-STANDARDE.md)), fiecare notă „neverificat” din el are un rezultat scris, iar `build/prepare-review.ps1 -Pas <identificator> -Verifica` iese cu 0 imediat înainte de commit.
 
 ## 3. Pentru fiecare document de arhitectură
 

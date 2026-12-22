@@ -8,7 +8,7 @@ Procedura e [CodeReview.md](../../../Docs/arhitectura/bune-practici/00_Proces/Co
 
 ## 1. Pachetul
 
-`./build/prepare-review.ps1 -Pas <id>` scrie `cerinta.md`, `diff.patch` si `verificari.log` in `artifacts/review/<pas>/`. Daca jurnalul nu se termina cu `REZULTAT: TRECUT`, repara inainte de revizuire.
+`./build/prepare-review.ps1 -Pas <id>` scrie `diff.patch` si `verificari.log` langa `cerinta.md` (scrisa inaintea codului, `-Init`), in `artifacts/review/<pas>/`; `-TesteSql <proiecte>` adauga integrarea SQL. Daca jurnalul nu se termina cu `REZULTAT: TRECUT`, repara inainte de revizuire.
 
 ## 2. Alegerea specialistilor, dupa caile din `diff.patch`
 
@@ -27,16 +27,19 @@ Un strat fara fisiere in diff nu primeste specialist. Scripturile, configurarile
 
 ## 4. Salvarea
 
-Fiecare raspuns se salveaza **neschimbat** ca `artifacts/review/<id>/review-<domeniu>.md` (`sql`, `csharp`, `ui`). Agentul principal nu filtreaza, nu reformuleaza si nu decide ce constatari conteaza.
+Fiecare raspuns se salveaza **neschimbat** ca `artifacts/review/<id>/review-<domeniu>.md` (`sql`, `csharp`, `ui`). Agentul principal nu filtreaza, nu reformuleaza si nu decide ce constatari conteaza. `code-reviewer` porneste dupa salvarea tuturor rapoartelor, si in runda 1: fara `review.md` nu exista runda 2.
 
 ## 5. Verdictul
 
-Ruleaza ultimul `code-reviewer` (Copilot: `erp-reviewer`), cu `Pas: <id>. Runda: <n>. Pachetul este in artifacts/review/<id> (cerinta.md, diff.patch, verificari.log, review-*.md[, review.md cu runda 1]).` El verifica fiecare constatare a specialistilor, o preia sau o respinge cu demonstratie, aplica regulile numai fisierelor fara specialist si intoarce raportul unic ([ReviewReport.md](../../../Docs/arhitectura/bune-practici/00_Proces/ReviewReport.md)), salvat ca `review.md`.
+Ruleaza ultimul `code-reviewer` (Copilot: `erp-reviewer`), cu `Pas: <id>. Runda: <n>. Pachetul este in artifacts/review/<id> (cerinta.md, diff.patch, verificari.log, review-*.md[, review.md cu runda 1]).` El urmeaza [verdict.md](verdict.md) si intoarce raportul unic ([ReviewReport.md](../../../Docs/arhitectura/bune-practici/00_Proces/ReviewReport.md)), salvat ca `review.md`.
 
 ## 6. Runda 2
 
-Dupa corectii: `prepare-review.ps1` din nou, apoi repornesc numai specialistii cu constatari inca deschise sau ale caror fisiere s-au schimbat dupa runda 1; ceilalti isi pastreaza fisierul. Apoi `code-reviewer`. Doua runde `RESPINS` opresc pasul si ajung la Aurelian.
+Dupa corectii: `./build/prepare-review.ps1 -Pas <id> -Runda 2`, care pastreaza runda 1 cu sufixul `-runda1` si rescrie `diff.patch` si `verificari.log`. Rapoartele rundei 1 raman la locul lor pana le citesc agentii rundei 2. Repornesc specialistii tuturor straturilor atinse de noul diff, apoi `code-reviewer`. Doua runde `RESPINS` opresc pasul si ajung la Aurelian, cu `review-runda1.md` si `review.md`.
 
 ## 7. Dupa verdict
 
-Verdictul si runda intra in mesajul de commit (`Revizuire: APROBAT, runda 1`), pentru ca folderul pasului nu intra in Git (DS11).
+- Fiecare nota „neverificat” din `review.md` primeste un rezultat scris: inainte de commit sau, la test de integrare, dupa push.
+- `APROBAT` e valabil numai pentru fisierele din `diff.patch`. Inainte de commit, `./build/prepare-review.ps1 -Pas <id> -Verifica` iese cu 0.
+- Verdictul si runda intra in mesajul de commit (`Revizuire: APROBAT, runda 1`), pentru ca folderul pasului nu intra in Git (DS11).
+- Schimbarea agentilor de revizuire sau a acestui skill cere repetarea probei cu defecte plantate (`CodeReview.md`, sectiunea 1).
