@@ -1,4 +1,3 @@
-using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Commissioning;
@@ -58,9 +57,9 @@ public sealed class ConservationIntegrationTests(FixedAssetsDatabase database) :
     private async Task<(int Months, DateOnly? First, DateOnly? Last, decimal Total)> Plan(long assetId, string book)
     {
         var rows = (await Send(new GetAssetDepreciationPlan(assetId))).Rows
-            .Where(r => r.BookCode == book && r.PeriodMonth >= December && decimal.Parse(r.Amount!, CultureInfo.InvariantCulture) > 0m).ToList();
+            .Where(r => r.BookCode == book && r.PeriodMonth >= December && TextDecimal.Parse(r.Amount!) > 0m).ToList();
         return (rows.Count, rows.Count == 0 ? null : rows.Min(r => r.PeriodMonth), rows.Count == 0 ? null : rows.Max(r => r.PeriodMonth),
-            rows.Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture)));
+            rows.Sum(r => TextDecimal.Parse(r.Amount!)));
     }
 
     private Task<(byte Status, bool TaxSuspended, bool BookSuspended)> State(long assetId) => Query<(byte, bool, bool)>("""

@@ -27,8 +27,8 @@ public sealed class ReconciliationIntegrationTests : FinanceTestBase, IClassFixt
     [Trait("Criteriu", "02.02-C3-A8")]
     public async Task The_supplier_difference_is_explained_by_the_invoice_waiting_in_the_queue()
     {
-        var supplier = await NewPartner("Office Line SRL");
-        var customer = await NewPartner("Mega Retail SA");
+        var supplier = await NewPartner(name: "Office Line SRL", codePrefix: "RP-");
+        var customer = await NewPartner(name: "Mega Retail SA", codePrefix: "RP-");
 
         // Factura de furnizor intra in partide (F3), dar contarea ei asteapta (628 fara centru de cost).
         var purchase = new FacturaFurnizorValidata(960_001, supplier, "FF OL 7802", Day, Day, "RON", 1m, 2108m, 2108m, 0m, 0m, false, false, null, false,
@@ -55,7 +55,7 @@ public sealed class ReconciliationIntegrationTests : FinanceTestBase, IClassFixt
 
         // R123 (N5.6, SP-24): partida pe clientul unit si nota pe cel pastrat dau diferente numai pana la unire; diferenta furnizorului unit trece, cu
         // explicatia ei, pe cel pastrat.
-        var (keptCustomer, keptSupplier) = (await NewPartner("Mega Retail Grup SA"), await NewPartner("Office Line Grup SRL"));
+        var (keptCustomer, keptSupplier) = (await NewPartner(name: "Mega Retail Grup SA", codePrefix: "RP-"), await NewPartner(name: "Office Line Grup SRL", codePrefix: "RP-"));
         var split = sale with { EventId = Guid.NewGuid(), InvoiceId = 960_003, Number = "FV EXD 10242" };
         await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(split, Ct));
         Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SalesInvoice(split with { PartnerId = keptCustomer }), Ct)))
@@ -74,12 +74,6 @@ public sealed class ReconciliationIntegrationTests : FinanceTestBase, IClassFixt
         var step = (await Send(new RunPeriodClose(november.Id))).Steps.Single(s => s.StepCode == "RECONCILIATION");
         Assert.Equal((CloseCheckOutcome.Failed, true, 1), (step.Outcome, step.AllowOverride, step.Issues.Count));
     }
-
-    private async Task<int> NewPartner(string name) => await Scalar("""
-        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-        VALUES (@Code, @Name, 1, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
-        SELECT CAST(SCOPE_IDENTITY() AS int);
-        """, new { Code = Unique("RP-"), Name = name, FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
 
     private async Task<int> Scalar(string sql, object parameters)
     {

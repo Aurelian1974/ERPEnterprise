@@ -66,7 +66,7 @@ public sealed class DepreciationPlanIntegrationTests(FixedAssetsDatabase databas
                 new { AssetId = assetId, Book = book.Key });
             Assert.Equal(life, book.Count());
             Assert.Equal(new DateOnly(2026, 12, 1), book.First().PeriodMonth);
-            Assert.Equal(60_000m, book.Sum(r => decimal.Parse(r.Amount!, System.Globalization.CultureInfo.InvariantCulture)));
+            Assert.Equal(60_000m, book.Sum(r => TextDecimal.Parse(r.Amount!)));
             Assert.Equal("0.00", book.Last().ClosingNet);
         }
 

@@ -229,7 +229,7 @@ public sealed class AssetCountScanIntegrationTests(FixedAssetsDatabase database)
         var shown = Assert.Single(principal.Components!);
         Assert.Equal((component, componentLabel, "2500.00"), (shown.AssetId, shown.InventoryNumber, shown.BookValue));
         var count = await Send(new GetAssetCount(draft.Id));
-        var principalBook = decimal.Parse(principal.BookValue, System.Globalization.CultureInfo.InvariantCulture);
+        var principalBook = TextDecimal.Parse(principal.BookValue);
         Assert.Equal(FaAmounts.Money(principalBook + 2_500m), count.BookValue);
         Assert.Equal(FaAmounts.Money(principalBook + 2_500m), count.Progress.Single(p => p.LocationId == room).BookValue);
 

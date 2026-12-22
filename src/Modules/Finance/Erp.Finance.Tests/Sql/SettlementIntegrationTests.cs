@@ -982,12 +982,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Permissions.Add(FinancePermissions.FxView);
         var partner = await NewPartner();
         var (invoiceDate, payDay) = (new DateOnly(2025, 2, 3), new DateOnly(2025, 2, 10));
-        await Query<int>("""
-            MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-            WHEN MATCHED THEN UPDATE SET Rate = 5.0
-            WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, 5.0, 1, 'BNR', 1);
-            SELECT @@ROWCOUNT
-            """, new { Day = payDay.AddDays(-1).ToDateTime(TimeOnly.MinValue) });
+        await Rate(payDay.AddDays(-1), 5.0m);
         var eur = Sale(partner, 1000m, invoiceDate, invoiceDate.AddDays(30)) with { CurrencyCode = "EUR", ExchangeRate = 4.95m, TotalAmountRon = 4950m };
         var invoice = await Register(eur);
         await Query<int>("""
@@ -1040,12 +1035,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         var company = Database.FxCompanyId;
         foreach (var (day, rate) in new[] { (new DateOnly(2024, 1, 31), 4.97m), (new DateOnly(2024, 2, 29), 4.98m) })
         {
-            await Query<int>("""
-                MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-                WHEN MATCHED THEN UPDATE SET Rate = @Rate
-                WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-                SELECT @@ROWCOUNT
-                """, new { Day = day.ToDateTime(TimeOnly.MinValue), Rate = rate });
+            await Rate(day, rate);
         }
 
         var partner = await NewPartner();
@@ -1136,12 +1126,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         var company = Database.FxRetroCompanyId;
         foreach (var (day, rate) in new[] { (new DateOnly(2024, 1, 31), 4.97m), (new DateOnly(2024, 2, 29), 4.98m), (new DateOnly(2024, 3, 29), 4.99m) })
         {
-            await Query<int>("""
-                MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-                WHEN MATCHED THEN UPDATE SET Rate = @Rate
-                WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-                SELECT @@ROWCOUNT
-                """, new { Day = day.ToDateTime(TimeOnly.MinValue), Rate = rate });
+            await Rate(day, rate);
         }
 
         var partner = await NewPartner();
@@ -1189,12 +1174,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
     {
         var partner = await NewPartner();
         var (invoiceDate, payDay) = (new DateOnly(2025, 3, 3), new DateOnly(2025, 3, 10));
-        await Query<int>("""
-            MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-            WHEN MATCHED THEN UPDATE SET Rate = 4.99
-            WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, 4.99, 1, 'BNR', 1);
-            SELECT @@ROWCOUNT
-            """, new { Day = payDay.AddDays(-1).ToDateTime(TimeOnly.MinValue) });
+        await Rate(payDay.AddDays(-1), 4.99m);
 
         // 4.950 RON = 1.000 EUR la 4,95, cu TVA la incasare 790,34; incasarea la 4,99: 4.990 RON stinge 1.000 EUR, diferenta 40 pe 768.
         var invoice = await Register(Sale(partner, 4950m, invoiceDate, invoiceDate.AddDays(15), vat: 790.34m, vatOnCollection: true) with
@@ -1220,12 +1200,7 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         var company = Database.FxSettingsCompanyId;
         foreach (var (day, rate) in new[] { (new DateOnly(2024, 1, 20), 4.96m), (new DateOnly(2024, 1, 31), 4.97m) })
         {
-            await Query<int>("""
-                MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-                WHEN MATCHED THEN UPDATE SET Rate = @Rate
-                WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-                SELECT @@ROWCOUNT
-                """, new { Day = day.ToDateTime(TimeOnly.MinValue), Rate = rate });
+            await Rate(day, rate);
         }
 
         var defaults = await SendTo(company, new GetFxSettings());

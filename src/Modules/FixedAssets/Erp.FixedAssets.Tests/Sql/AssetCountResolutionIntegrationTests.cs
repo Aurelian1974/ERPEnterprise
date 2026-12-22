@@ -19,7 +19,7 @@ namespace Erp.FixedAssets.Tests.Sql;
 public sealed class AssetCountResolutionIntegrationTests(FixedAssetsDatabase database) : FixedAssetsTestBase(database), IClassFixture<FixedAssetsDatabase>
 {
     // Sumele raspunsurilor vin ca text invariant (plan 5.1, E19b).
-    private static decimal D(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+    private static decimal D(string value) => TextDecimal.Parse(value);
 
     private static readonly DateOnly CountDate = new(2026, 12, 10);
 

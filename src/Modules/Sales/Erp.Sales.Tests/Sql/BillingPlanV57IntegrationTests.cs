@@ -60,14 +60,6 @@ public sealed class BillingPlanV57IntegrationTests(SalesDatabase database) : Sal
         Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%PlanFacturareModificat%' AND Payload LIKE N'%\"billingPlanId\":' + CAST(@Id AS nvarchar(20)) "
             + "+ N',%' AND Payload LIKE N'%\"change\":\"' + @Change + N'\"%'", new { Id = planId, Change = change });
 
-    private Task Rate(DateOnly day, decimal rate) =>
-        Query<int>("""
-            MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-            WHEN MATCHED THEN UPDATE SET Rate = @Rate
-            WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-            SELECT @@ROWCOUNT;
-            """, new { Day = day.ToDateTime(TimeOnly.MinValue), Rate = rate });
-
     [Fact]
     public async Task The_cpi_indexation_waits_for_the_yearly_index_and_applies_it_at_the_anniversary()
     {

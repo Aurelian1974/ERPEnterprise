@@ -81,8 +81,8 @@ public sealed class AssetReportsIntegrationTests(FixedAssetsDatabase database) :
 
         var summary = await Send(new GetAssetIntakeSummary(day, day));
         Assert.Equal(before.Assets + 2, summary.Assets);
-        Assert.Equal(decimal.Parse(before.Value, System.Globalization.CultureInfo.InvariantCulture) + 12_500.50m,
-            decimal.Parse(summary.Value, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(TextDecimal.Parse(before.Value) + 12_500.50m,
+            TextDecimal.Parse(summary.Value));
         Assert.Contains(summary.Rows, r => r.AssetGroupCode == "MASUR");
 
         // Stornarea pe 20.11 nu schimba ziua intrarii, dar scade in perioada care o cuprinde; intrarea pastrata ramane.

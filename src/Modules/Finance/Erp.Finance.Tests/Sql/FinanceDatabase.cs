@@ -246,24 +246,20 @@ public abstract class FinanceTestBase(FinanceDatabase database)
         .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = companyId ?? Database.CompanyId, MergedBy = 1 }, Ct);
 
     /// <summary>Un partener nou, client si furnizor, cu cod si cod fiscal proprii; persoana juridica din Romania, daca nu se cere altfel.</summary>
-    protected async Task<int> NewPartner(string country = "RO", byte type = 1)
+    protected async Task<int> NewPartner(string country = "RO", byte type = 1, string name = "Partener Test SRL", string codePrefix = "PT-",
+        string address = "Str. Mare 1", string city = "Cluj-Napoca", string county = "CJ")
     {
         await using var connection = new SqlConnection(Database.ConnectionString);
         return await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-            VALUES (@Code, N'Partener Test SRL', @Type, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', CASE WHEN @Country = 'RO' THEN N'CJ' END, @Country, 1, 1);
+            VALUES (@Code, @Name, @Type, @FiscalCode, 1, 1, 1, @Address, @City, CASE WHEN @Country = 'RO' THEN @County END, @Country, 1, 1);
             SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = Unique("PT-"), Type = type, Country = country,
+            """, new { Code = Unique(codePrefix), Name = name, Type = type, Country = country, Address = address, City = city, County = county,
             FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
     }
 
     /// <summary>Cursul BNR al euro pentru o zi (pus sau inlocuit), cu multiplicatorul 1.</summary>
-    protected Task<int> Rate(DateOnly date, decimal rate) => Query<int>("""
-        MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-        WHEN MATCHED THEN UPDATE SET Rate = @Rate, Multiplier = 1
-        WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-        SELECT @@ROWCOUNT
-        """, new { Day = date.ToDateTime(TimeOnly.MinValue), Rate = rate });
+    protected Task Rate(DateOnly date, decimal rate) => TestExchangeRate.SetAsync(Database.ConnectionString, "EUR", date, rate);
 
     protected static string Unique(string prefix) => prefix + Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 

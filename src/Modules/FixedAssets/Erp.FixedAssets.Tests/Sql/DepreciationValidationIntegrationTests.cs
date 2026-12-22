@@ -142,7 +142,7 @@ public sealed class DepreciationValidationIntegrationTests(FixedAssetsDatabase d
         var accounting = JsonSerializer.Deserialize<AmortizareCalculata>(await Query<string>(
             "SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.AmortizareCalculata' AND Payload LIKE @Id",
             new { Id = $"%\"depreciationRunId\":{decemberId},%" }), Json)!;
-        Assert.Equal(decimal.Parse(december.BookAmount, System.Globalization.CultureInfo.InvariantCulture),
+        Assert.Equal(TextDecimal.Parse(december.BookAmount),
             accounting.Accounting!.Components.Sum(c => c.Amount));
         Assert.All(accounting.Accounting.Components, c => Assert.Equal("Depreciation", c.Component));
         await PostEvents(decemberId);

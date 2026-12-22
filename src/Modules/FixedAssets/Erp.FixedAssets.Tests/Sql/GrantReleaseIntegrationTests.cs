@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
@@ -105,13 +104,13 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         var asset = await Donated("Strung donat", 12_000m);
         Assert.Equal(("DONATION", 12_000m, 12_000m), await Grant(asset));
         var plan = await Send(new GetAssetDepreciationPlan(asset));
-        var rate = plan.Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December).Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture));
+        var rate = plan.Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December).Sum(r => TextDecimal.Parse(r.Amount!));
         Assert.True(rate > 0m);
 
         // Raspunsul 14: subventia 4751 pe un bun cumparat (aport, fara alta sursa de reluat): cel mult valoarea neta, stearsa cat AML nu e validata.
         var funded = await Donated("Linie finanțată PNRR", 10_000m, "MFI-APT");
         var fundedRate = (await Send(new GetAssetDepreciationPlan(funded))).Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December)
-            .Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture));
+            .Sum(r => TextDecimal.Parse(r.Amount!));
         Assert.Equal("FA_SUBSIDY_INVALID", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new AddAssetSubsidy(funded, "4751", 10_000.01m,
             new DateOnly(2026, 11, 25), "Contract finanțare 12/2026")))).Code);
         var wrong = await Send(new AddAssetSubsidy(funded, "4758", 1_000m, new DateOnly(2026, 11, 25), "Greșit"));
@@ -123,11 +122,11 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
 
         // Reluarea proportionala se rotunjeste cu modul firmei (NET-14, R112): un bun cu rata lunara 100,01 si subventie pe jumatate din valoare
         // reia 50,005, adica 50,00 pe modul 0 (la par); pe modul implicit ar fi 50,01. Celelalte doua reluari nu sunt la jumatatea unui ban.
-        var months = plan.Rows.Count(r => r.BookCode == "BOOK" && decimal.Parse(r.Amount ?? "0", CultureInfo.InvariantCulture) > 0m);
+        var months = plan.Rows.Count(r => r.BookCode == "BOOK" && TextDecimal.Parse(r.Amount ?? "0") > 0m);
         Assert.True(months > 0 && months % 2 == 0);
         var half = await Donated("Presa cu subventie pe jumatate", months * 100.01m, "MFI-APT");
         Assert.Equal(100.01m, (await Send(new GetAssetDepreciationPlan(half))).Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December)
-            .Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture)));
+            .Sum(r => TextDecimal.Parse(r.Amount!)));
         await Send(new AddAssetSubsidy(half, "4751", months * 50.005m, new DateOnly(2026, 11, 25), "Contract finantare 13/2026"));
         const decimal halfRelease = 50.00m;
 
@@ -149,10 +148,10 @@ public sealed class GrantReleaseIntegrationTests(FixedAssetsDatabase database) :
         var run = await Send(new GetDepreciationRun(runId));
         var fundedRelease = Math.Round(fundedRate * 6_000m / 10_000m, 2, MidpointRounding.AwayFromZero);
         Assert.Equal(rate + fundedRelease + halfRelease, run.Aggregates.Where(a => a.LineKind == "GRANT_RELEASE")
-            .Sum(a => decimal.Parse(a.Amount, CultureInfo.InvariantCulture)));
+            .Sum(a => TextDecimal.Parse(a.Amount)));
         Assert.Equal(await Query<decimal>("""
             SELECT SUM(Amount) FROM fa.DepreciationRunLine WHERE DepreciationRunId = @Id AND BookCode = 'BOOK' AND LineKind IN ('REGULAR', 'CATCH_UP')
-            """, new { Id = runId }), decimal.Parse(run.BookAmount, CultureInfo.InvariantCulture));
+            """, new { Id = runId }), TextDecimal.Parse(run.BookAmount));
         await Send(new ValidateDepreciationRun(runId, run.RowVersion!));
         Assert.Equal(12_000m - rate, (await Grant(asset)).Remaining);
         Assert.Equal(6_000m - fundedRelease, (await Grant(funded)).Remaining);

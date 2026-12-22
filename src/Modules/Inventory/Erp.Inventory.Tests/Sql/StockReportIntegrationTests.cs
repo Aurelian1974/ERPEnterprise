@@ -48,8 +48,8 @@ public sealed class StockReportIntegrationTests : InventoryTestBase, IClassFixtu
     private async Task<(decimal Qty, decimal Value)> AtDate(int warehouse, int variant, DateOnly date)
     {
         var row = (await Send(new GetStockAtDate(date, warehouse, variant))).SingleOrDefault();
-        return row is null ? (0m, 0m) : (decimal.Parse(row.Qty, System.Globalization.CultureInfo.InvariantCulture),
-            decimal.Parse(row.Value!, System.Globalization.CultureInfo.InvariantCulture));
+        return row is null ? (0m, 0m) : (TextDecimal.Parse(row.Qty),
+            TextDecimal.Parse(row.Value!));
     }
 
     [Fact]

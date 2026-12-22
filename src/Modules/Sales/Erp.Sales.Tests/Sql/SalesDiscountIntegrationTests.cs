@@ -106,13 +106,11 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
             null, 100, null, 31, null, null, null, null, null, null, null, Today, null, null, targets, null, null, null);
 
     /// <summary>Cursul euro de azi si de ieri: documentul de azi ia cursul zilei dinainte (documentele in valuta ale testelor de rotunjire).</summary>
-    private Task<int> EuroRate(decimal rate) => Query<int>("""
-        MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, d.RateDate FROM (VALUES (@Day), (@Before)) AS d (RateDate)) AS s
-            ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-        WHEN MATCHED THEN UPDATE SET Rate = @Rate, Multiplier = 1
-        WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', s.RateDate, @Rate, 1, 'BNR', 1);
-        SELECT @@ROWCOUNT;
-        """, new { Day = Today.ToDateTime(TimeOnly.MinValue), Before = Today.AddDays(-1).ToDateTime(TimeOnly.MinValue), Rate = rate });
+    private async Task EuroRate(decimal rate)
+    {
+        await Rate(Today, rate);
+        await Rate(Today.AddDays(-1), rate);
+    }
 
     [Fact]
     [Trait("Criteriu", "02.03-V2-A13")]

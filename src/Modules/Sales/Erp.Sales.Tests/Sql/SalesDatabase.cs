@@ -173,6 +173,9 @@ public abstract class SalesTestBase
         await unit.CommitAsync(Ct);
     }
 
+    /// <summary>Cursul BNR al euro pentru o zi (pus sau inlocuit), cu multiplicatorul 1.</summary>
+    protected Task Rate(DateOnly day, decimal rate) => TestExchangeRate.SetAsync(Database.ConnectionString, "EUR", day, rate);
+
     protected async Task<T> Query<T>(string sql, object? parameters = null)
     {
         await using var connection = new SqlConnection(Database.ConnectionString);

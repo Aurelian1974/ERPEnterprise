@@ -100,17 +100,23 @@ public sealed class AltMappingResultsIntegrationTests : FinanceTestBase, IClassF
         var away = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
         Assert.Equal([("6100", 2, 500.13m), ("6400", 2, 500.12m)], away);
         await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            var even = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
+            Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], even);
 
-        var even = (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList();
-        Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], even);
+            // Mod cu directie (3, in jos): procedura rotunjeste marimea si pune semnul dupa (core.fn_RoundMagnitude), deci nota in rosu a aceleiasi
+            // sume se imparte in oglinda: 500,12 + 500,13 si -500,12 + -500,13; rotunjirea valorii cu semn ar da -500,13 + -500,12.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToNegativeInfinity);
 
-        // Mod cu directie (3, in jos): procedura rotunjeste marimea si pune semnul dupa (core.fn_RoundMagnitude), deci nota in rosu a aceleiasi
-        // sume se imparte in oglinda: 500,12 + 500,13 si -500,12 + -500,13; rotunjirea valorii cu semn ar da -500,13 + -500,12.
-        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToNegativeInfinity);
-
-        Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList());
-        var red = half with { Lines = [new(ro["462"], 1, "-1000.25"), new(ro["7588"], 2, "-1000.25", CostCenterId: center)] };
-        Assert.Equal([("6100", 2, -500.12m), ("6400", 2, -500.13m)], (await Mapped(await Validate(red))).Where(r => r.Item2 == 2).ToList());
+            Assert.Equal([("6100", 2, 500.12m), ("6400", 2, 500.13m)], (await Mapped(await Validate(half))).Where(r => r.Item2 == 2).ToList());
+            var red = half with { Lines = [new(ro["462"], 1, "-1000.25"), new(ro["7588"], 2, "-1000.25", CostCenterId: center)] };
+            Assert.Equal([("6100", 2, -500.12m), ("6400", 2, -500.13m)], (await Mapped(await Validate(red))).Where(r => r.Item2 == 2).ToList());
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
     }
 
     private async Task<long> Entry(int journal, DateOnly day, Dictionary<string, int> ro, int center, string amount) =>

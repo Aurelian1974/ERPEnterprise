@@ -1,10 +1,8 @@
-using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Testing.Sql;
-using Microsoft.Data.SqlClient;
 
 namespace Erp.Finance.Tests.Sql;
 
@@ -32,14 +30,21 @@ public sealed class RoundingModeIntegrationTests(FinanceDatabase database) : Fin
 
         // Aceeasi firma, cu jumatatea la par: partida scrisa de procedura, evenimentul din aplicatie si soldul raportat dau 50,22.
         await Mode(MidpointRounding.ToEven);
-        await Check("10.25", "EUR", 4.9m, TestPrecision.ToEven, 50.22m);
-        // 10,01 USD la 5,499001 = 55,04500001: peste jumatate abia la a opta zecimala; un produs scurtat in SQL ar da 55,04.
-        await Check("10.01", "USD", 5.499001m, TestPrecision.ToEven, 55.05m);
+        try
+        {
+            await Check("10.25", "EUR", 4.9m, TestPrecision.ToEven, 50.22m);
+            // 10,01 USD la 5,499001 = 55,04500001: peste jumatate abia la a opta zecimala; un produs scurtat in SQL ar da 55,04.
+            await Check("10.01", "USD", 5.499001m, TestPrecision.ToEven, 55.05m);
 
-        // Mod cu directie (in jos): se rotunjeste marimea (50,225 coboara la 50,22) si semnul partidei se pune dupa, in procedura
-        // (core.fn_RoundMagnitude) si in aplicatie; rotunjirea valorii cu semn ar da -50,23 si un ban diferenta fata de eveniment.
-        await Mode(MidpointRounding.ToNegativeInfinity);
-        await Check("10.25", "EUR", 4.9m, TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity }, 50.22m);
+            // Mod cu directie (in jos): se rotunjeste marimea (50,225 coboara la 50,22) si semnul partidei se pune dupa, in procedura
+            // (core.fn_RoundMagnitude) si in aplicatie; rotunjirea valorii cu semn ar da -50,23 si un ban diferenta fata de eveniment.
+            await Mode(MidpointRounding.ToNegativeInfinity);
+            await Check("10.25", "EUR", 4.9m, TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity }, 50.22m);
+        }
+        finally
+        {
+            await Mode(MidpointRounding.AwayFromZero);
+        }
     }
 
     /// <summary>Partida efectului primit (negativa), valoarea din evenimentul contat (pozitiva) si soldul in lei al partenerului, fata de aplicatie.</summary>
@@ -82,16 +87,9 @@ public sealed class RoundingModeIntegrationTests(FinanceDatabase database) : Fin
 
     private Task Mode(MidpointRounding mode) => CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, mode);
 
-    private Task Rate(string currency, decimal rate) => Execute("""
-        MERGE core.ExchangeRate AS t USING (SELECT @Currency AS CurrencyCode, d.RateDate FROM (VALUES (@Day), (@Before)) AS d (RateDate)) AS s
-            ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-        WHEN MATCHED THEN UPDATE SET Rate = @Rate, Multiplier = 1
-        WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES (@Currency, s.RateDate, @Rate, 1, 'BNR', 1);
-        """, new { Currency = currency, Rate = rate, Day = Day.ToDateTime(TimeOnly.MinValue), Before = Day.AddDays(-1).ToDateTime(TimeOnly.MinValue) });
-
-    private async Task Execute(string sql, object parameters)
+    private async Task Rate(string currency, decimal rate)
     {
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        await connection.ExecuteAsync(sql, parameters);
+        await TestExchangeRate.SetAsync(Database.ConnectionString, currency, Day, rate);
+        await TestExchangeRate.SetAsync(Database.ConnectionString, currency, Day.AddDays(-1), rate);
     }
 }

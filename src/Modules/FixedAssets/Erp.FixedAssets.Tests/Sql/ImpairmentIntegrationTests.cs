@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
@@ -140,7 +139,7 @@ public sealed class ImpairmentIntegrationTests(FixedAssetsDatabase database) : F
         // Planul de pe BOOK din decembrie imparte valoarea neta noua de 48.000.
         var plan = await Send(new GetAssetDepreciationPlan(van));
         Assert.Equal(48_000m, plan.Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth >= new DateOnly(2026, 12, 1))
-            .Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture)));
+            .Sum(r => TextDecimal.Parse(r.Amount!)));
 
         // Atasamentele raman ale ciornei: dupa validare nu se mai adauga.
         Assert.Equal(OperationErrorCodes.Status,

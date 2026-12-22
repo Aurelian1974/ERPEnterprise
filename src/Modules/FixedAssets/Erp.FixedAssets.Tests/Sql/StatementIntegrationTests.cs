@@ -1,4 +1,3 @@
-using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Reporting;
@@ -69,7 +68,7 @@ public sealed class StatementIntegrationTests(FixedAssetsDatabase database) : Fi
         var id = await Query<int>("SELECT TOP (1) Id FROM fin.ReportDefinition WHERE Code = 'F40' AND CompanyId IS NULL ORDER BY Id DESC", null);
         var result = await Send(new RunReport(id, From, To));
         var current = result.Rows.Single(r => r.RowCode == rowCode).Current;
-        return current is null ? 0m : decimal.Parse(current, CultureInfo.InvariantCulture);
+        return current is null ? 0m : TextDecimal.Parse(current);
     }
 
     [Fact]

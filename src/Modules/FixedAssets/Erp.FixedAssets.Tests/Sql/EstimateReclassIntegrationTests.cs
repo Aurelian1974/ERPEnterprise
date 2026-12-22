@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
@@ -87,7 +86,7 @@ public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database
     private async Task<(int Months, decimal Total)> Plan(long assetId, string book)
     {
         var rows = (await Send(new GetAssetDepreciationPlan(assetId))).Rows.Where(r => r.BookCode == book && r.PeriodMonth >= December).ToList();
-        return (rows.Count(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture) > 0m), rows.Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture)));
+        return (rows.Count(r => TextDecimal.Parse(r.Amount!) > 0m), rows.Sum(r => TextDecimal.Parse(r.Amount!)));
     }
 
     [Fact]

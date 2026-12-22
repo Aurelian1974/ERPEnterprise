@@ -1,4 +1,3 @@
-using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
 using Erp.FixedAssets.Application.Commissioning;
@@ -28,7 +27,7 @@ public sealed class TaxDepreciationIntegrationTests(FixedAssetsDatabase database
     private Task<int> Group(string code) => Query<int>("SELECT Id FROM fa.AssetGroup WHERE CompanyId = @CompanyId AND Code = @Code",
         new { Database.CompanyId, Code = code });
 
-    private static decimal Amount(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
+    private static decimal Amount(string text) => TextDecimal.Parse(text);
 
     private async Task<long> Asset(string name)
     {

@@ -154,7 +154,7 @@ public sealed class RevaluationIntegrationTests(FixedAssetsDatabase database) : 
         // Planul din decembrie imparte valoarea justa; AML transfera diferenta fata de cota istorica (105 = 1175), pe BOOK si pe TAX.
         var plan = await Send(new GetAssetDepreciationPlan(building));
         Assert.Equal(1_080_000m, plan.Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth >= December)
-            .Sum(r => decimal.Parse(r.Amount!, System.Globalization.CultureInfo.InvariantCulture)));
+            .Sum(r => TextDecimal.Parse(r.Amount!)));
         var bookTransfer = await ExpectedTransfer(building, "BOOK");
         var taxTransfer = await ExpectedTransfer(building, "TAX");
         Assert.True(bookTransfer > 0m);

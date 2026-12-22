@@ -34,12 +34,8 @@ public sealed class SettlementTreasuryIntegrationTests : BankTestBase, IClassFix
     private async Task<(int Partner, int BankAccount, string Iban)> NewPartner()
     {
         var iban = StatementFiles.RomanianIban("BTRL", $"{Random.Shared.NextInt64(1_000_000_000_000_000, 9_999_999_999_999_999)}");
+        var partner = await base.NewPartner(name: "Partener Plăți SRL", codePrefix: "PP-", address: "Str. Mică 2", city: "Sibiu", county: "SB");
         await using var connection = new SqlConnection(Database.ConnectionString);
-        var partner = await connection.ExecuteScalarAsync<int>("""
-            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-            VALUES (@Code, N'Partener Plăți SRL', 1, @FiscalCode, 1, 1, 1, N'Str. Mică 2', N'Sibiu', N'SB', 'RO', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = Unique("PP-"), FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
         var account = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.PartnerBankAccount (PartnerId, Iban, BankName, Currency, IsDefault, IsActive, CreatedBy)
             VALUES (@Partner, @Iban, N'Banca Transilvania', 'RON', 1, 1, 1);

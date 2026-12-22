@@ -18,7 +18,7 @@ public sealed class DashboardIntegrationTests(FixedAssetsDatabase database) : Fi
     private static readonly DateOnly AsOf = new(2026, 12, 15);
 
     // Sumele vin ca text invariant (plan 5.1, E19a).
-    private static decimal D(string value) => decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+    private static decimal D(string value) => TextDecimal.Parse(value);
 
     private Task<int> Transaction(string code) => Query<int>("SELECT Id FROM core.TransactionType WHERE Code = @Code AND CompanyId IS NULL", new { Code = code });
 

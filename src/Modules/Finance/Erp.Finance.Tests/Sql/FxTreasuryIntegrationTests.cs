@@ -28,12 +28,7 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         // Luni 02.10.2023 se foloseste cursul publicat vineri (4,97), nu cel de luni; reevaluarea foloseste cursul din 31.10, inclusiv.
         foreach (var (date, rate) in new[] { (day.AddDays(-4), 4.96m), (day.AddDays(-3), 4.97m), (day, 4.99m), (monthEnd, 5.00m) })
         {
-            await Query<int>("""
-                MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-                WHEN MATCHED THEN UPDATE SET Rate = @Rate
-                WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-                SELECT @@ROWCOUNT
-                """, new { Day = date.ToDateTime(TimeOnly.MinValue), Rate = rate });
+            await Rate(date, rate);
         }
 
         var (ron, ronIban) = await NewBank("RON", company);
@@ -95,12 +90,7 @@ public sealed class FxTreasuryIntegrationTests : BankTestBase, IClassFixture<Fin
         var (buy, spend) = (new DateOnly(2023, 11, 6), new DateOnly(2023, 11, 13));
         foreach (var (date, rate) in new[] { (buy.AddDays(-3), 4.90m), (spend.AddDays(-3), 4.97m) })
         {
-            await Query<int>("""
-                MERGE core.ExchangeRate AS t USING (SELECT 'EUR' AS CurrencyCode, @Day AS RateDate) AS s ON t.CurrencyCode = s.CurrencyCode AND t.RateDate = s.RateDate
-                WHEN MATCHED THEN UPDATE SET Rate = @Rate
-                WHEN NOT MATCHED THEN INSERT (CurrencyCode, RateDate, Rate, Multiplier, Source, CreatedBy) VALUES ('EUR', @Day, @Rate, 1, 'BNR', 1);
-                SELECT @@ROWCOUNT
-                """, new { Day = date.ToDateTime(TimeOnly.MinValue), Rate = rate });
+            await Rate(date, rate);
         }
 
         var (eur, eurIban) = await NewBank("EUR", company);

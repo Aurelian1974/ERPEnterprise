@@ -220,7 +220,7 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
             var change = await Send(new GetRetailPriceChange(draft.Id));
             Assert.Equal((from, (byte)1), (change.DocumentDate, change.Status));
             Assert.Equal([(single, 2.29m), (own, 5.49m), (other, 4.99m)],
-                change.Lines.OrderBy(l => l.ItemVariantId).Select(l => (l.ItemVariantId, decimal.Parse(l.NewPrice, System.Globalization.CultureInfo.InvariantCulture))));
+                change.Lines.OrderBy(l => l.ItemVariantId).Select(l => (l.ItemVariantId, TextDecimal.Parse(l.NewPrice))));
         }
     }
 }

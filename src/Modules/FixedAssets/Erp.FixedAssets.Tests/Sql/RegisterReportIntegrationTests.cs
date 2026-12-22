@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.FixedAssets.Application;
@@ -79,7 +78,7 @@ public sealed class RegisterReportIntegrationTests(FixedAssetsDatabase database)
             "SELECT CONCAT(Reason, N': ', Details) FROM fin.PostingQueue WHERE SourceDocumentType = N'FixedAssets.AssetIntake'"));
     }
 
-    private static decimal Amount(string invariant) => decimal.Parse(invariant, CultureInfo.InvariantCulture);
+    private static decimal Amount(string invariant) => TextDecimal.Parse(invariant);
 
     [Fact]
     [Trait("Criteriu", "02.15-M7-A5")]

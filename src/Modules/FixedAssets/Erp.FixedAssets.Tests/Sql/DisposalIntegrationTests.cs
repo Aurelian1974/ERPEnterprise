@@ -75,7 +75,7 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
     {
         var plan = await Send(new GetAssetDepreciationPlan(assetId));
         return plan.Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == new DateOnly(2026, 12, 1))
-            .Sum(r => decimal.Parse(r.Amount!, CultureInfo.InvariantCulture));
+            .Sum(r => TextDecimal.Parse(r.Amount!));
     }
 
     private async Task<AssetDisposalDto> Scrap(params long[] assets)
@@ -317,17 +317,17 @@ public sealed class DisposalIntegrationTests(FixedAssetsDatabase database) : Fix
         // Rapoartele M5.7: registrul (fisele cu rezultatul = −valoarea neta, fara venit), imputarile, valorile fiscale pentru D101.
         var register = await Send(new Erp.FixedAssets.Application.Reports.GetDisposalRegister(ExitDay, ExitDay, shortage));
         var projectorRow = register.Rows.Single(r => r.AssetId == projector);
-        Assert.Equal((net, -net), (decimal.Parse(projectorRow.NetValue, CultureInfo.InvariantCulture), decimal.Parse(projectorRow.Result, CultureInfo.InvariantCulture)));
+        Assert.Equal((net, -net), (TextDecimal.Parse(projectorRow.NetValue), TextDecimal.Parse(projectorRow.Result)));
         Assert.Contains(register.Totals, x => x.TransactionCode == "IMF-LIP" && x.Assets >= 2);
         var charges = await Send(new Erp.FixedAssets.Application.Reports.GetDisposalCharges(ExitDay, ExitDay));
         Assert.Contains(charges, c => c.AssetId == projector && c.Amount == "2100.00" && c.IsEmployee && c.DecisionRef == "Decizia 21/2026");
-        var screenTax = decimal.Parse(register.Rows.Single(r => r.AssetId == screen).TaxNetValue, CultureInfo.InvariantCulture);
+        var screenTax = TextDecimal.Parse(register.Rows.Single(r => r.AssetId == screen).TaxNetValue);
         Erp.FixedAssets.Contracts.FiscalDepreciationSummaryDto? summary = null;
         await InTransaction(async sp => summary = await sp.GetRequiredService<Erp.FixedAssets.Contracts.IFiscalDepreciationQuery>()
             .GetSummaryAsync(Database.CompanyId, 2026, 12, Ct));
         Assert.Equal(screenTax, summary!.ShortageNonDeductible);
         // Lipsa imputata are valoarea fiscala ramasa deductibila (raspunsul 7): intra in DisposedTaxNetValue, ecranul neimputabil nu.
-        var projectorTax = decimal.Parse(projectorRow.TaxNetValue, CultureInfo.InvariantCulture);
+        var projectorTax = TextDecimal.Parse(projectorRow.TaxNetValue);
         Assert.True(projectorTax > 0m && summary.DisposedTaxNetValue >= projectorTax);
 
         // Stornarea publica imputarea cu semn opus.
