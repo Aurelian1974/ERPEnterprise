@@ -29,13 +29,13 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
             l.UneceCode.Trim(), l.Qty, l.UnitPrice, l.NetAmount, l.VatCategoryCode.Trim(), l.VatPercent, l.CnCode?.Trim(), l.CpvCode, l.UneceKnown, l.ListPrice)).ToList();
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new EInvoiceVatRow(v.VatCategoryCode.Trim(), v.VatRate, v.TaxableAmount,
             v.VatAmount, v.ExemptionReasonCode, v.ExemptionReasonText)).ToList();
-        var prepaid = (await grid.ReadAsync<PrepaidRow>().ConfigureAwait(false)).Select(p => new EInvoicePrepaidRow(p.Number, DateOnly.FromDateTime(p.DocDate)))
+        var prepaid = (await grid.ReadAsync<PrepaidRow>().ConfigureAwait(false)).Select(p => new EInvoicePrepaidRow(p.Number, p.DocDate))
             .ToList();
         return new EInvoiceSource(
-            new EInvoiceHeaderRow(h.Id, (SalesInvoiceKind)h.InvoiceKind, h.Number, Of(h.DocDate), OfN(h.TaxPointDate), Of(h.DueDate), h.CurrencyCode.Trim(),
-                h.ExchangeRate, h.VatAmountRon, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, OfN(h.BillingPeriodFrom), OfN(h.BillingPeriodTo), h.Notes,
+            new EInvoiceHeaderRow(h.Id, (SalesInvoiceKind)h.InvoiceKind, h.Number, h.DocDate, h.TaxPointDate, h.DueDate, h.CurrencyCode.Trim(),
+                h.ExchangeRate, h.VatAmountRon, h.BuyerReference, h.CustomerOrderRef, h.ContractRef, h.BillingPeriodFrom, h.BillingPeriodTo, h.Notes,
                 h.LegalMentions, h.PaymentMeansCode, h.PayeeIban, (SalesInvoiceStatus)h.Status, (SalesEInvoiceStatus)h.EInvoiceStatus, h.PartnerId, h.RowVersion,
-                h.IsReversal, h.CreditNoteFormat, OfN(h.CreditPeriodFrom), OfN(h.CreditPeriodTo), (DiscountPresentation)h.DiscountPresentation),
+                h.IsReversal, h.CreditNoteFormat, h.CreditPeriodFrom, h.CreditPeriodTo, (DiscountPresentation)h.DiscountPresentation),
             new EInvoiceSellerRow(s.Name, s.FiscalCode, s.VatPayer, s.TradeRegisterNo, s.Address, s.City, s.PostalCode, s.CountyCode, s.CountryCode.Trim()),
             new EInvoiceBuyerRow(b.Name, b.FiscalCode, b.VatPayer, b.PartnerType, b.Address, b.City, b.PostalCode, b.CountyCode, b.CountryCode.Trim(), b.Email, b.Phone),
             lines, vat, prepaid);
@@ -72,19 +72,15 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
 
     public async Task<IReadOnlyList<EInvoiceLate>> MarkLateAsync(int companyId, DateOnly today, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<EInvoiceLate>(session.Proc("sales.usp_EInvoice_MarkLate",
-            new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, Today = today }, ct)).ConfigureAwait(false)];
 
     /// <summary>Starea incercarii: 1 Generat se arata ca „De trimis”.</summary>
     private static SalesEInvoiceStatus Status(byte s) => s == 1 ? SalesEInvoiceStatus.ToSend : (SalesEInvoiceStatus)s;
 
-    private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private static DateOnly? OfN(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private sealed record HeaderRow(long Id, byte InvoiceKind, string? Number, DateTime DocDate, DateTime? TaxPointDate, DateTime DueDate, string CurrencyCode,
-        decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef, DateTime? BillingPeriodFrom,
-        DateTime? BillingPeriodTo, string? Notes, string? LegalMentions, string PaymentMeansCode, string? PayeeIban, byte Status, byte EInvoiceStatus,
-        int PartnerId, byte[] RowVersion, bool IsReversal, short CreditNoteFormat, DateTime? CreditPeriodFrom, DateTime? CreditPeriodTo, byte DiscountPresentation);
+    private sealed record HeaderRow(long Id, byte InvoiceKind, string? Number, DateOnly DocDate, DateOnly? TaxPointDate, DateOnly DueDate, string CurrencyCode,
+        decimal ExchangeRate, decimal VatAmountRon, string? BuyerReference, string? CustomerOrderRef, string? ContractRef, DateOnly? BillingPeriodFrom,
+        DateOnly? BillingPeriodTo, string? Notes, string? LegalMentions, string PaymentMeansCode, string? PayeeIban, byte Status, byte EInvoiceStatus,
+        int PartnerId, byte[] RowVersion, bool IsReversal, short CreditNoteFormat, DateOnly? CreditPeriodFrom, DateOnly? CreditPeriodTo, byte DiscountPresentation);
 
     private sealed record SellerRow(string Name, string FiscalCode, bool VatPayer, string? TradeRegisterNo, string Address, string City, string? PostalCode,
         string? CountyCode, string CountryCode);
@@ -98,7 +94,7 @@ public sealed class EInvoiceStore(IDbSession session) : IEInvoiceStore
     private sealed record VatRow(string VatCategoryCode, decimal VatRate, decimal TaxableAmount, decimal VatAmount, string? ExemptionReasonCode,
         string? ExemptionReasonText);
 
-    private sealed record PrepaidRow(string Number, DateTime DocDate);
+    private sealed record PrepaidRow(string Number, DateOnly DocDate);
 
     private sealed record ResponseRow(string Number, short Attempt, byte EInvoiceStatus, long? EInvoiceUploadIndex);
 

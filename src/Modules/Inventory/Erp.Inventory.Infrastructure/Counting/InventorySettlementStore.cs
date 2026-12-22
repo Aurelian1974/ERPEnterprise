@@ -28,10 +28,6 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
         }
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
     public async Task<InventorySettlementDto?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_InventoryCount_Settlement", new { CompanyId = companyId, Id = id }, ct))
@@ -49,7 +45,7 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
 
         var shrinkage = (await grid.ReadAsync<ShrinkageRow>().ConfigureAwait(false))
             .Select(r => new ShrinkageRowDto(r.ItemVariantId, r.VariantCode, r.VariantName, r.ShrinkageNormId, Quantity.Format(r.Percent), r.Base, r.LegalReference,
-                Date(r.FromDate), Quantity.Format(r.BaseQty), Quantity.Format(r.AdmittedQty), Quantity.Format(r.MinusQty), Quantity.Format(r.ShrinkageQty)))
+                r.FromDate, Quantity.Format(r.BaseQty), Quantity.Format(r.AdmittedQty), Quantity.Format(r.MinusQty), Quantity.Format(r.ShrinkageQty)))
             .ToList();
         var pairs = (await grid.ReadAsync<PairRow>().ConfigureAwait(false))
             .Select(p => new SettlementPairDto(p.Id, p.Kind, p.MinusDifferenceId, p.MinusVariantCode, p.MinusLotCode, p.PlusDifferenceId, p.PlusVariantCode,
@@ -110,15 +106,15 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
     public async Task<IReadOnlyList<ShrinkageNormDto>> NormsAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<NormRow>(session.Proc("inv.usp_ShrinkageNorm_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(n => new ShrinkageNormDto(n.Id, n.ItemGroupId, n.ItemGroupName, n.ItemId, n.ItemCode, n.ItemName, n.WarehouseKind, Quantity.Format(n.Percent), n.Base,
-            n.LegalReference, DateOnly.FromDateTime(n.ValidFrom), Date(n.ValidTo), n.RowVersion))
+            n.LegalReference, n.ValidFrom, n.ValidTo, n.RowVersion))
         .ToList();
 
     public Task<InventorySaved> SaveNormAsync(int companyId, SaveShrinkageNorm norm, int userId, CancellationToken ct) =>
         Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ShrinkageNorm_Save", new
         {
             CompanyId = companyId, norm.Id, norm.ItemGroupId, norm.ItemId, norm.WarehouseKind, Percent = Quantity.ParseOptional(norm.Percent) ?? 0, norm.Base,
-            LegalReference = string.IsNullOrWhiteSpace(norm.LegalReference) ? null : norm.LegalReference.Trim(), ValidFrom = Date(norm.ValidFrom),
-            ValidTo = Date(norm.ValidTo), norm.RowVersion, UserId = userId,
+            LegalReference = string.IsNullOrWhiteSpace(norm.LegalReference) ? null : norm.LegalReference.Trim(), ValidFrom = norm.ValidFrom,
+            ValidTo = norm.ValidTo, norm.RowVersion, UserId = userId,
         }, ct)));
 
     public async Task<IReadOnlyList<ConfusableGroupDto>> GroupsAsync(int companyId, CancellationToken ct)
@@ -127,7 +123,7 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
             .ConfigureAwait(false);
         var groups = (await grid.ReadAsync<GroupRow>().ConfigureAwait(false)).ToList();
         var items = (await grid.ReadAsync<GroupItemRow>().ConfigureAwait(false)).ToLookup(i => i.ConfusableGroupId);
-        return groups.Select(g => new ConfusableGroupDto(g.Id, g.Code, g.Name, g.DecisionNo, Date(g.DecisionDate), DateOnly.FromDateTime(g.ValidFrom), Date(g.ValidTo),
+        return groups.Select(g => new ConfusableGroupDto(g.Id, g.Code, g.Name, g.DecisionNo, g.DecisionDate, g.ValidFrom, g.ValidTo,
             g.RowVersion, items[g.Id].Select(i => new ConfusableGroupItemDto(i.ItemVariantId, i.VariantCode, i.VariantName)).ToList())).ToList();
     }
 
@@ -136,8 +132,8 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
         return Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ConfusableGroup_Save", new
         {
             CompanyId = companyId, group.Id, Code = group.Code.Trim(), Name = group.Name.Trim(),
-            DecisionNo = string.IsNullOrWhiteSpace(group.DecisionNo) ? null : group.DecisionNo.Trim(), DecisionDate = Date(group.DecisionDate),
-            ValidFrom = Date(group.ValidFrom), ValidTo = Date(group.ValidTo), Variants = Tvp.Ids(group.ItemVariantIds, "inv.IdList"), group.RowVersion, UserId = userId,
+            DecisionNo = string.IsNullOrWhiteSpace(group.DecisionNo) ? null : group.DecisionNo.Trim(), DecisionDate = group.DecisionDate,
+            ValidFrom = group.ValidFrom, ValidTo = group.ValidTo, Variants = Tvp.Ids(group.ItemVariantIds, "inv.IdList"), group.RowVersion, UserId = userId,
         }, ct)));
     }
 
@@ -146,7 +142,7 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
         decimal UnsettledValue, int UnsettledLines, decimal? ApprovalThreshold, bool NeedsApproval);
 
     private sealed record ShrinkageRow(int ItemVariantId, string VariantCode, string VariantName, int? ShrinkageNormId, decimal? Percent, byte? Base,
-        string? LegalReference, DateTime? FromDate, decimal BaseQty, decimal AdmittedQty, decimal MinusQty, decimal ShrinkageQty);
+        string? LegalReference, DateOnly? FromDate, decimal BaseQty, decimal AdmittedQty, decimal MinusQty, decimal ShrinkageQty);
 
     private sealed record PairRow(int Id, byte Kind, long MinusDifferenceId, string MinusVariantCode, string? MinusLotCode, long PlusDifferenceId,
         string PlusVariantCode, string? PlusLotCode, string? ConfusableGroupCode, decimal Qty, decimal MinusUnitCost, decimal PlusUnitCost, decimal ValueDiff,
@@ -158,9 +154,9 @@ public sealed class InventorySettlementStore(IDbSession session) : IInventorySet
     private sealed record ChangedRow(long Id, string Number, byte[] RowVersion, byte Status, bool NeedsApproval, bool IsApproved);
 
     private sealed record NormRow(int Id, int? ItemGroupId, string? ItemGroupName, int? ItemId, string? ItemCode, string? ItemName, byte? WarehouseKind,
-        decimal Percent, byte Base, string? LegalReference, DateTime ValidFrom, DateTime? ValidTo, byte[] RowVersion);
+        decimal Percent, byte Base, string? LegalReference, DateOnly ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
 
-    private sealed record GroupRow(int Id, string Code, string Name, string? DecisionNo, DateTime? DecisionDate, DateTime ValidFrom, DateTime? ValidTo,
+    private sealed record GroupRow(int Id, string Code, string Name, string? DecisionNo, DateOnly? DecisionDate, DateOnly ValidFrom, DateOnly? ValidTo,
         byte[] RowVersion);
 
     private sealed record GroupItemRow(int ConfusableGroupId, int ItemVariantId, string VariantCode, string VariantName);

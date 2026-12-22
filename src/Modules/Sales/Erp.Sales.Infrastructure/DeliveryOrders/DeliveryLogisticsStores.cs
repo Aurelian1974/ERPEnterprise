@@ -16,9 +16,9 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
 {
     public async Task<IReadOnlyList<ETransportRuleDto>> ListRulesAsync(int companyId, DateOnly? onDate, bool activeOnly, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<RuleRow>(session.Proc("sales.usp_ETransportRule_List",
-            new { CompanyId = companyId, OnDate = onDate?.ToDateTime(TimeOnly.MinValue), ActiveOnly = activeOnly }, ct)).ConfigureAwait(false))
+            new { CompanyId = companyId, OnDate = onDate, ActiveOnly = activeOnly }, ct)).ConfigureAwait(false))
             .Select(r => new ETransportRuleDto(r.Id, r.CompanyId, r.Code, r.Name, r.Scope, r.CnCodePrefixes, r.MinGrossWeightKg, r.MinValueRon, r.ThresholdBasis,
-                DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo), r.IsActive, r.IsSystem, r.RowVersion))];
+                r.ValidFrom, r.ValidTo, r.IsActive, r.IsSystem, r.RowVersion))];
 
     public Task<SalesSaved> SaveRuleAsync(int companyId, SaveETransportRule rule, int userId, CancellationToken ct)
     {
@@ -27,7 +27,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
         {
             CompanyId = companyId, rule.Id, Code = rule.Code.Trim(), Name = rule.Name.Trim(), rule.Scope,
             CnCodePrefixes = string.IsNullOrWhiteSpace(rule.CnCodePrefixes) ? null : rule.CnCodePrefixes.Trim(), rule.MinGrossWeightKg, rule.MinValueRon,
-            rule.ThresholdBasis, ValidFrom = rule.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = rule.ValidTo?.ToDateTime(TimeOnly.MinValue), rule.IsActive,
+            rule.ThresholdBasis, ValidFrom = rule.ValidFrom, ValidTo = rule.ValidTo, rule.IsActive,
             rule.RowVersion, UserId = userId,
         }, ct));
     }
@@ -38,7 +38,7 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
         var row = await session.Connection.QuerySingleAsync<UpsertRow>(session.Proc("sales.usp_ETransport_Upsert", new
         {
             CompanyId = companyId, upsert.DeliveryNoteId, upsert.Status, upsert.RuleId, upsert.OperationTypeCode, upsert.PurposeCode, upsert.RequestId,
-            upsert.VehicleNo, upsert.TrailerNo, TransportDate = upsert.TransportDate?.ToDateTime(TimeOnly.MinValue), upsert.GrossWeightKg, upsert.ValueRon,
+            upsert.VehicleNo, upsert.TrailerNo, TransportDate = upsert.TransportDate, upsert.GrossWeightKg, upsert.ValueRon,
             UserId = userId,
         }, ct)).ConfigureAwait(false);
         return row.ETransportStatus;
@@ -49,16 +49,16 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
         ArgumentNullException.ThrowIfNull(response);
         var row = await session.Connection.QuerySingleOrDefaultAsync<ResponseRow>(session.Proc("sales.usp_ETransport_SaveResponse", new
         {
-            response.RequestId, response.Uit, UitValidUntil = response.UitValidUntil?.ToDateTime(TimeOnly.MinValue), response.Errors,
+            response.RequestId, response.Uit, UitValidUntil = response.UitValidUntil, response.Errors,
         }, ct)).ConfigureAwait(false);
-        return row is null ? null : new ETransportResponseRow(row.Id, row.CompanyId, row.DeliveryNoteId, row.Status, row.Uit, Dates.Of(row.UitValidUntil), row.Errors);
+        return row is null ? null : new ETransportResponseRow(row.Id, row.CompanyId, row.DeliveryNoteId, row.Status, row.Uit, row.UitValidUntil, row.Errors);
     }
 
     public async Task<IReadOnlyList<ETransportDeclarationRow>> ListAsync(int companyId, long deliveryNoteId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<DeclarationRow>(session.Proc("sales.usp_ETransport_List",
             new { CompanyId = companyId, DeliveryNoteId = deliveryNoteId }, ct)).ConfigureAwait(false))
             .Select(r => new ETransportDeclarationRow(r.Id, r.Seq, r.RuleId, r.RuleCode, r.OperationTypeCode.Trim(), r.OperationTypeName, r.PurposeCode.Trim(),
-                r.PurposeName, r.Status, r.RequestId, r.Uit, Dates.Of(r.UitValidUntil), r.Errors, r.VehicleNo, r.TrailerNo, DateOnly.FromDateTime(r.TransportDate),
+                r.PurposeName, r.Status, r.RequestId, r.Uit, r.UitValidUntil, r.Errors, r.VehicleNo, r.TrailerNo, r.TransportDate,
                 r.GrossWeightKg, r.ValueRon, r.SubmittedAt, r.RespondedAt))];
 
     public async Task<ETransportNoteData?> GetDataAsync(int companyId, long deliveryNoteId, int? loadingLocationId, int? consignmentLocationId,
@@ -88,15 +88,15 @@ public sealed class ETransportStore(IDbSession session) : IETransportStore
             .Select(r => new ETransportGoods(r.DeliveryNoteId, r.CnCode?.Trim(), r.GrossWeightKg, r.ValueRon))];
 
     private sealed record RuleRow(int Id, int? CompanyId, string Code, string Name, byte Scope, string? CnCodePrefixes, decimal MinGrossWeightKg,
-        decimal MinValueRon, byte ThresholdBasis, DateTime ValidFrom, DateTime? ValidTo, bool IsActive, bool IsSystem, byte[] RowVersion);
+        decimal MinValueRon, byte ThresholdBasis, DateOnly ValidFrom, DateOnly? ValidTo, bool IsActive, bool IsSystem, byte[] RowVersion);
 
     private sealed record UpsertRow(long? Id, byte ETransportStatus);
 
-    private sealed record ResponseRow(long Id, int CompanyId, long DeliveryNoteId, byte Status, string? Uit, DateTime? UitValidUntil, string? Errors);
+    private sealed record ResponseRow(long Id, int CompanyId, long DeliveryNoteId, byte Status, string? Uit, DateOnly? UitValidUntil, string? Errors);
 
     private sealed record DeclarationRow(long Id, short Seq, int? RuleId, string? RuleCode, string OperationTypeCode, string OperationTypeName,
-        string PurposeCode, string PurposeName, byte Status, Guid? RequestId, string? Uit, DateTime? UitValidUntil, string? Errors, string? VehicleNo,
-        string? TrailerNo, DateTime TransportDate, decimal GrossWeightKg, decimal ValueRon, DateTime? SubmittedAt, DateTime? RespondedAt);
+        string PurposeCode, string PurposeName, byte Status, Guid? RequestId, string? Uit, DateOnly? UitValidUntil, string? Errors, string? VehicleNo,
+        string? TrailerNo, DateOnly TransportDate, decimal GrossWeightKg, decimal ValueRon, DateTime? SubmittedAt, DateTime? RespondedAt);
 
     private sealed record DataRow(string? PartnerTaxId, string PartnerName, string PartnerCountryCode, string? LoadingCountryCode, string? LoadingCountyCode,
         string? LoadingCity, string? LoadingStreet, string UnloadingCountryCode, string? UnloadingCountyCode, string? UnloadingCity, string? UnloadingStreet,
@@ -139,9 +139,9 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
         ArgumentNullException.ThrowIfNull(query);
         return [.. (await session.Connection.QueryAsync<PlanRow>(session.Proc("sales.usp_DeliveryPlan_List", new
         {
-            CompanyId = companyId, FromDate = query.FromDate?.ToDateTime(TimeOnly.MinValue), ToDate = query.ToDate?.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, FromDate = query.FromDate, ToDate = query.ToDate,
             query.WarehouseId, Status = (byte?)query.Status,
-        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryPlanRow(r.Id, r.Number, DateOnly.FromDateTime(r.PlanDate), r.WarehouseId, r.VehicleId, r.PlateNo,
+        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryPlanRow(r.Id, r.Number, r.PlanDate, r.WarehouseId, r.VehicleId, r.PlateNo,
             r.CapacityKg, r.DriverName, (DeliveryPlanStatus)r.Status, r.TotalGrossWeightKg, r.TotalValueRon, r.StopCount, r.NoteCount))];
     }
 
@@ -155,12 +155,12 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
             return null;
         }
 
-        var header = new DeliveryPlanHeaderDto(h.Id, h.Number, DateOnly.FromDateTime(h.PlanDate), h.WarehouseId, h.VehicleId, h.PlateNo, h.CapacityKg,
+        var header = new DeliveryPlanHeaderDto(h.Id, h.Number, h.PlanDate, h.WarehouseId, h.VehicleId, h.PlateNo, h.CapacityKg,
             h.StrictCapacity, h.DriverUserId, h.DriverName, h.CarrierPartnerId, h.TrailerNo, (DeliveryPlanStatus)h.Status, h.TotalGrossWeightKg, h.TotalValueRon,
             h.Note, h.DispatchedAt, h.CompletedAt, h.RowVersion);
         var stops = (await grid.ReadAsync<DeliveryPlanStopDto>().ConfigureAwait(false)).ToList();
         var notes = (await grid.ReadAsync<NoteRow>().ConfigureAwait(false)).Select(n => new DeliveryPlanNoteDto(n.Id, n.Number, n.DeliveryPlanStopId, n.PartnerId,
-            (SalesDeliveryNoteStatus)n.Status, n.GrossWeightKg, n.TotalAmountRon, n.ETransportStatus, n.Uit, Dates.Of(n.UitValidUntil), n.VehicleNo)).ToList();
+            (SalesDeliveryNoteStatus)n.Status, n.GrossWeightKg, n.TotalAmountRon, n.ETransportStatus, n.Uit, n.UitValidUntil, n.VehicleNo)).ToList();
         var orders = (await grid.ReadAsync<OrderRow>().ConfigureAwait(false))
             .Select(o => new DeliveryPlanOrderDto(o.Id, o.Number, (DeliveryOrderStatus)o.Status, o.GrossWeightKg)).ToList();
         return new DeliveryPlanDetail(header, stops, notes, orders);
@@ -171,7 +171,7 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
         ArgumentNullException.ThrowIfNull(save);
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_DeliveryPlan_Save", new
         {
-            CompanyId = companyId, save.Id, save.Number, PlanDate = save.PlanDate.ToDateTime(TimeOnly.MinValue), save.WarehouseId, save.VehicleId,
+            CompanyId = companyId, save.Id, save.Number, PlanDate = save.PlanDate, save.WarehouseId, save.VehicleId,
             save.DriverUserId, save.DriverName, save.CarrierPartnerId, save.TrailerNo, save.Note, NoteIds = JsonSerializer.Serialize(save.NoteIds),
             DeliveryOrderIds = JsonSerializer.Serialize(save.DeliveryOrderIds), save.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
@@ -187,15 +187,15 @@ public sealed class DeliveryPlanStore(IDbSession session) : IDeliveryPlanStore
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
-    private sealed record PlanRow(long Id, string Number, DateTime PlanDate, int WarehouseId, int? VehicleId, string? PlateNo, decimal? CapacityKg,
+    private sealed record PlanRow(long Id, string Number, DateOnly PlanDate, int WarehouseId, int? VehicleId, string? PlateNo, decimal? CapacityKg,
         string? DriverName, byte Status, decimal TotalGrossWeightKg, decimal TotalValueRon, int StopCount, int NoteCount);
 
-    private sealed record HeaderRow(long Id, string Number, DateTime PlanDate, int WarehouseId, int? VehicleId, string? PlateNo, decimal? CapacityKg,
+    private sealed record HeaderRow(long Id, string Number, DateOnly PlanDate, int WarehouseId, int? VehicleId, string? PlateNo, decimal? CapacityKg,
         bool? StrictCapacity, int? DriverUserId, string? DriverName, int? CarrierPartnerId, string? TrailerNo, byte Status, decimal TotalGrossWeightKg,
         decimal TotalValueRon, string? Note, DateTime? DispatchedAt, DateTime? CompletedAt, byte[] RowVersion);
 
     private sealed record NoteRow(long Id, string? Number, long? DeliveryPlanStopId, int PartnerId, byte Status, decimal GrossWeightKg, decimal TotalAmountRon,
-        byte ETransportStatus, string? Uit, DateTime? UitValidUntil, string? VehicleNo);
+        byte ETransportStatus, string? Uit, DateOnly? UitValidUntil, string? VehicleNo);
 
     private sealed record OrderRow(long Id, string Number, byte Status, decimal GrossWeightKg);
 }
@@ -206,8 +206,8 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
     public async Task<IReadOnlyList<ConsignmentReportRow>> ListAsync(int companyId, int? partnerId, ConsignmentReportStatus? status, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_ConsignmentReport_List",
             new { CompanyId = companyId, PartnerId = partnerId, Status = (byte?)status }, ct)).ConfigureAwait(false))
-            .Select(r => new ConsignmentReportRow(r.Id, r.Number, DateOnly.FromDateTime(r.DocDate), r.PartnerId, r.PartnerName, r.ConsignmentWarehouseId,
-                DateOnly.FromDateTime(r.PeriodFrom), DateOnly.FromDateTime(r.PeriodTo), (ConsignmentReportStatus)r.Status, r.Source, r.LineCount, r.TotalQtyBase))];
+            .Select(r => new ConsignmentReportRow(r.Id, r.Number, r.DocDate, r.PartnerId, r.PartnerName, r.ConsignmentWarehouseId,
+                r.PeriodFrom, r.PeriodTo, (ConsignmentReportStatus)r.Status, r.Source, r.LineCount, r.TotalQtyBase))];
 
     public async Task<ConsignmentReportDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
@@ -220,8 +220,8 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
         }
 
         var lines = (await grid.ReadAsync<ConsignmentReportLineDto>().ConfigureAwait(false)).ToList();
-        return new ConsignmentReportDetail(new ConsignmentReportHeaderDto(h.Id, h.Number, DateOnly.FromDateTime(h.DocDate), h.PartnerId, h.PartnerName,
-            h.ConsignmentWarehouseId, DateOnly.FromDateTime(h.PeriodFrom), DateOnly.FromDateTime(h.PeriodTo), (ConsignmentReportStatus)h.Status, h.Source, h.Note,
+        return new ConsignmentReportDetail(new ConsignmentReportHeaderDto(h.Id, h.Number, h.DocDate, h.PartnerId, h.PartnerName,
+            h.ConsignmentWarehouseId, h.PeriodFrom, h.PeriodTo, (ConsignmentReportStatus)h.Status, h.Source, h.Note,
             h.ValidatedAt, h.CreatedAt, h.RowVersion), lines);
     }
 
@@ -230,8 +230,8 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
         ArgumentNullException.ThrowIfNull(report);
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_ConsignmentReport_Save", new
         {
-            CompanyId = companyId, report.Id, DocDate = report.DocDate.ToDateTime(TimeOnly.MinValue), report.PartnerId, report.ConsignmentWarehouseId,
-            PeriodFrom = report.PeriodFrom.ToDateTime(TimeOnly.MinValue), PeriodTo = report.PeriodTo.ToDateTime(TimeOnly.MinValue), report.Source, report.Note,
+            CompanyId = companyId, report.Id, DocDate = report.DocDate, report.PartnerId, report.ConsignmentWarehouseId,
+            PeriodFrom = report.PeriodFrom, PeriodTo = report.PeriodTo, report.Source, report.Note,
             Lines = JsonSerializer.Serialize(report.Lines), report.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return (row.Id, row.RowVersion);
@@ -260,9 +260,9 @@ public sealed class ConsignmentStore(IDbSession session) : IConsignmentStore
 
     private sealed record PendingRow(int ItemVariantId, decimal QtyBase);
 
-    private sealed record ListRow(long Id, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int ConsignmentWarehouseId, DateTime PeriodFrom,
-        DateTime PeriodTo, byte Status, byte Source, int LineCount, decimal TotalQtyBase);
+    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int ConsignmentWarehouseId, DateOnly PeriodFrom,
+        DateOnly PeriodTo, byte Status, byte Source, int LineCount, decimal TotalQtyBase);
 
-    private sealed record HeaderRow(long Id, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int ConsignmentWarehouseId, DateTime PeriodFrom,
-        DateTime PeriodTo, byte Status, byte Source, string? Note, DateTime? ValidatedAt, DateTime CreatedAt, byte[] RowVersion);
+    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int ConsignmentWarehouseId, DateOnly PeriodFrom,
+        DateOnly PeriodTo, byte Status, byte Source, string? Note, DateTime? ValidatedAt, DateTime CreatedAt, byte[] RowVersion);
 }

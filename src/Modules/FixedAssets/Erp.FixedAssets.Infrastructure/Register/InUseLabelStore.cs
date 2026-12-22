@@ -19,9 +19,9 @@ public sealed class InUseLabelStore(IDbSession session) : IInUseLabelStore
         }, ct)).ConfigureAwait(false);
         var formats = (await grid.ReadAsync<LabelFormatRow>().ConfigureAwait(false)).ToList();
         var labels = (await grid.ReadAsync<LabelRow>().ConfigureAwait(false)).Select(l => new AssetLabelRow(l.InUseRecordId, l.LabelFormatId, l.Code, l.Name,
-            l.CompanyName, l.LocationName, DateOnly.FromDateTime(l.PlacedOn))).ToList();
+            l.CompanyName, l.LocationName, l.PlacedOn)).ToList();
         return (formats, labels);
     }
 
-    private sealed record LabelRow(long InUseRecordId, int LabelFormatId, string Code, string Name, string CompanyName, string? LocationName, DateTime PlacedOn);
+    private sealed record LabelRow(long InUseRecordId, int LabelFormatId, string Code, string Name, string CompanyName, string? LocationName, DateOnly PlacedOn);
 }

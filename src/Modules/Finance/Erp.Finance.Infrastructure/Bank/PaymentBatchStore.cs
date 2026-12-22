@@ -40,7 +40,7 @@ public sealed class PaymentBatchStore(IDbSession session) : IPaymentBatchStore
         var h = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);
         var orders = (await grid.ReadAsync<OrderRow>().ConfigureAwait(false)).Select(o => new PaymentBatchOrder(o.Id, o.Number, (PaymentOrderStatus)o.Status,
             o.ReversalOfId, o.ConfirmationStatus is { } c ? (PaymentConfirmationStatus)c : null, o.ApprovedAt, (PaymentOrderOrigin)o.Origin, o.PartnerId,
-            o.BeneficiaryName, o.BeneficiaryIban, o.BeneficiaryBic, o.Amount, o.RemittanceInfo, o.EndToEndId, DateOnly.FromDateTime(o.RequestedExecutionDate),
+            o.BeneficiaryName, o.BeneficiaryIban, o.BeneficiaryBic, o.Amount, o.RemittanceInfo, o.EndToEndId, o.RequestedExecutionDate,
             o.IsUrgent, o.RowVersion)).ToList();
         return new PaymentBatchData(h.Id, h.TreasuryAccountId, h.AccountCode, h.CurrencyCode.Trim(), h.AccountIban, h.BankBic,
             h.PaymentFormat is { } pf ? (PaymentFileFormat)pf : null,
@@ -81,7 +81,7 @@ public sealed class PaymentBatchStore(IDbSession session) : IPaymentBatchStore
 
     private sealed record OrderRow(int Id, string? Number, byte Status, int? ReversalOfId, byte? ConfirmationStatus, DateTime? ApprovedAt, byte Origin,
         int? PartnerId, string BeneficiaryName, string BeneficiaryIban, string? BeneficiaryBic, decimal Amount, string? RemittanceInfo, string? EndToEndId,
-        DateTime RequestedExecutionDate, bool IsUrgent, byte[] RowVersion);
+        DateOnly RequestedExecutionDate, bool IsUrgent, byte[] RowVersion);
 
     private sealed record ItemRow(int Id, int TreasuryAccountId, string AccountCode, string? Number, byte? Format, int OrderCount, decimal TotalAmount,
         byte Status, int ExportCount, DateTime? ExportedAt, byte[] RowVersion);

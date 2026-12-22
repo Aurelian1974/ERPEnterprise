@@ -4,6 +4,7 @@ using Erp.Configuration;
 using Erp.Core.Api;
 using Erp.Core.Application;
 using Erp.Core.Infrastructure;
+using Erp.Data;
 using Erp.Core.Infrastructure.Licensing;
 using Erp.Hosting;
 using Erp.Core.Contracts;
@@ -24,6 +25,8 @@ using Microsoft.Data.SqlClient;
 
 // Erp.Host (8.7, 8.10, 8.14, 10.4, 10.5). Configurarea vine din ERP_INSTANCE_DIR (web.config); interfata React se adauga ulterior.
 // In mediul Development, fara ERP_INSTANCE_DIR, aceleasi chei (Erp:*, Database:*) vin din appsettings.Development.json / user-secrets.
+// DateOnly citit si trimis direct prin Dapper (Erp.Data, NET-07), inainte de orice comanda.
+DapperTypes.Register();
 var builder = WebApplication.CreateBuilder(args);
 var development = builder.Environment.IsDevelopment();
 var instanceDirectory = Environment.GetEnvironmentVariable(InstanceDataPaths.InstanceDirectoryVariable);

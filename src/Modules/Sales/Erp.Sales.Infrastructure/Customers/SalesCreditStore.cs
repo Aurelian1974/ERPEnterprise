@@ -12,7 +12,7 @@ public sealed class SalesCreditStore(IDbSession session) : ISalesCreditStore
     public async Task<SalesVisibility> GetVisibilityAsync(int companyId, int userId, DateOnly onDate, int? partnerId, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<(byte Scope, int? AgentId, bool SeesPartner)>(session.Proc("sales.usp_DataScope_Get",
-            new { CompanyId = companyId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue), PartnerId = partnerId }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, UserId = userId, OnDate = onDate, PartnerId = partnerId }, ct)).ConfigureAwait(false);
         return new SalesVisibility((SalesDataScope)r.Scope, r.AgentId, r.SeesPartner);
     }
 
@@ -34,7 +34,7 @@ public sealed class SalesCreditStore(IDbSession session) : ISalesCreditStore
     {
         var rows = await session.Connection.QueryAsync<Row>(session.Proc("sales.usp_CreditRelease_List", new
         {
-            CompanyId = companyId, PartnerId = partnerId, OnlyOpen = onlyOpen, Now = now, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, PartnerId = partnerId, OnlyOpen = onlyOpen, Now = now, UserId = userId, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
         return rows.Select(r => new CreditReleaseDto(r.Id, r.PartnerId, r.PartnerName, r.DocumentType, r.DocumentId, r.DocumentRef, r.Amount, r.ValidUntil,
             r.ReasonCodeId, r.ReasonCode, r.Note, r.GrantedBy, r.GrantedByName, r.GrantedAt, r.ConsumedAt, r.ConsumedDocumentType, r.ConsumedDocumentId,

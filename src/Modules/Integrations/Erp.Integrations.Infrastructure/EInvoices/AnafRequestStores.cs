@@ -17,7 +17,7 @@ public sealed class AnafRequestStore(IDbSession session) : IAnafRequestStore
         {
             request.RequestId, request.CompanyId, Kind = (byte)request.Kind, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId,
             request.SourceAttempt, request.Endpoint, request.BuyerCif, UserId = userId, request.Uit,
-            UitValidUntil = request.UitValidUntil?.ToDateTime(TimeOnly.MinValue),
+            UitValidUntil = request.UitValidUntil,
         }, ct));
     }
 

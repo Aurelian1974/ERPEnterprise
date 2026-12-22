@@ -23,7 +23,7 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
 
         var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_Compensation_Save", new
         {
-            Id = id, CompanyId = companyId, DocumentDate = Day(documentDate), Kind = (byte)kind, ExternalRef = externalRef, CurrencyCode = currencyCode, Note = note,
+            Id = id, CompanyId = companyId, DocumentDate = documentDate, Kind = (byte)kind, ExternalRef = externalRef, CurrencyCode = currencyCode, Note = note,
             Lines = table.AsTableValuedParameter("fin.CompensationLineList"), RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(row.Id, row.RowVersion);
@@ -44,9 +44,9 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
             .Select(l => new CompensationLineDto(l.LineNumber, l.OpenItemId, l.PartnerId, l.PartnerName, (PartnerRole)l.Role, (OpenItemKind)l.Kind, l.DocumentNo,
-                DateOnly.FromDateTime(l.DocumentDate), DateOnly.FromDateTime(l.DueDate), Money.Format(l.ItemAmount), Money.Format(l.OpenAmount), Money.Format(l.Amount),
+                l.DocumentDate, l.DueDate, Money.Format(l.ItemAmount), Money.Format(l.OpenAmount), Money.Format(l.Amount),
                 l.IsVatOnCollection)).ToList();
-        return new CompensationDetailDto(h.Id, h.Number, DateOnly.FromDateTime(h.DocumentDate), (CompensationKind)h.Kind, h.ExternalRef, h.CurrencyCode,
+        return new CompensationDetailDto(h.Id, h.Number, h.DocumentDate, (CompensationKind)h.Kind, h.ExternalRef, h.CurrencyCode,
             Money.Format(h.TotalAmount), (CompensationStatus)h.Status, h.SignedAttachmentId, h.Note, h.ValidatedAt, h.ReversedAt, h.CreatedAt, h.CreatedByName, lines,
             h.RowVersion);
     }
@@ -57,7 +57,7 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
         {
             CompanyId = companyId, Year = year, Status = (byte?)status, WithoutSigned = withoutSigned, Search = search,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new CompensationItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), (CompensationKind)r.Kind, r.CurrencyCode, Money.Format(r.TotalAmount),
+        .Select(r => new CompensationItemDto(r.Id, r.Number, r.DocumentDate, (CompensationKind)r.Kind, r.CurrencyCode, Money.Format(r.TotalAmount),
             (CompensationStatus)r.Status, r.HasSignedScan, r.Partners)).ToList();
 
     public async Task<IReadOnlyList<CompensationValidatedLine>> ValidateAsync(int companyId, int id, string number, byte[] rowVersion, int userId,
@@ -85,14 +85,12 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
             new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(p => new CompensationProposalDto(p.PartnerId, p.PartnerName, p.CurrencyCode, Money.Format(p.Amount))).ToList();
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record HeaderRow(int Id, string? Number, DateTime DocumentDate, byte Kind, string? ExternalRef, string CurrencyCode, decimal TotalAmount, byte Status,
+    private sealed record HeaderRow(int Id, string? Number, DateOnly DocumentDate, byte Kind, string? ExternalRef, string CurrencyCode, decimal TotalAmount, byte Status,
         int? SignedAttachmentId, string? Note, DateTime? ValidatedAt, DateTime? ReversedAt, DateTime CreatedAt, string? CreatedByName, byte[] RowVersion);
 
-    private sealed record LineRow(short LineNumber, long OpenItemId, int PartnerId, string PartnerName, byte Role, byte Kind, string DocumentNo, DateTime DocumentDate,
-        DateTime DueDate, decimal ItemAmount, decimal OpenAmount, decimal Amount, bool IsVatOnCollection, decimal VatAmountRon, decimal ExchangeRate);
+    private sealed record LineRow(short LineNumber, long OpenItemId, int PartnerId, string PartnerName, byte Role, byte Kind, string DocumentNo, DateOnly DocumentDate,
+        DateOnly DueDate, decimal ItemAmount, decimal OpenAmount, decimal Amount, bool IsVatOnCollection, decimal VatAmountRon, decimal ExchangeRate);
 
-    private sealed record ListRow(int Id, string? Number, DateTime DocumentDate, byte Kind, string CurrencyCode, decimal TotalAmount, byte Status, bool HasSignedScan,
+    private sealed record ListRow(int Id, string? Number, DateOnly DocumentDate, byte Kind, string CurrencyCode, decimal TotalAmount, byte Status, bool HasSignedScan,
         string? Partners);
 }

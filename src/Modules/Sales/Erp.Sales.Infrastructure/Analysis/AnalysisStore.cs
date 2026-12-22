@@ -22,7 +22,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     {
         ArgumentNullException.ThrowIfNull(scope);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_SalesMargin",
-            new { CompanyId = companyId, From = Date(from), To = Date(to), GroupBy = groupBy, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, From = from, To = to, GroupBy = groupBy, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<SalesMarginData>().ConfigureAwait(false)).ToList();
         var changes = (await grid.ReadAsync<MarginCostChange>().ConfigureAwait(false)).ToList();
         return (rows, changes);
@@ -33,7 +33,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         ArgumentNullException.ThrowIfNull(scope);
         return (await session.Connection.QueryAsync<TargetRow>(session.Proc("sales.usp_Report_Targets",
                 new { CompanyId = companyId, Year = (short)year, Month = (byte)month, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false))
-            .Select(r => new SalesTargetRow(r.Id, r.Dimension, r.DimensionId, r.Name, r.Measure, r.TargetValue, r.Realized, null, Day(r.ReachedOn))).ToList();
+            .Select(r => new SalesTargetRow(r.Id, r.Dimension, r.DimensionId, r.Name, r.Measure, r.TargetValue, r.Realized, null, r.ReachedOn)).ToList();
     }
 
     public Task SaveTargetsAsync(int companyId, int year, int month, IReadOnlyList<SalesTargetInput> targets, int userId, CancellationToken ct) =>
@@ -65,18 +65,18 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     }
 
     public async Task<bool> MarkTargetReachedAsync(int companyId, int id, DateOnly today, CancellationToken ct) =>
-        await session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_SalesTarget_MarkReached", new { CompanyId = companyId, Id = id, Today = Date(today) }, ct))
+        await session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_SalesTarget_MarkReached", new { CompanyId = companyId, Id = id, Today = today }, ct))
             .ConfigureAwait(false) > 0;
 
     public Task RefreshServiceAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("sales.usp_Service_Update", new { CompanyId = companyId, From = Date(from), To = Date(to) }, ct));
+        session.Connection.ExecuteAsync(session.Proc("sales.usp_Service_Update", new { CompanyId = companyId, From = from, To = to }, ct));
 
     public async Task<(ServiceLevelData Summary, IReadOnlyList<LostSaleRow> Lost, IReadOnlyList<ServiceCustomerData> Customers)> GetServiceLevelAsync(int companyId, DateOnly from, DateOnly to, AnalysisScope scope,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_ServiceLevel",
-            new { CompanyId = companyId, From = Date(from), To = Date(to), scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, From = from, To = to, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var summary = await grid.ReadSingleAsync<ServiceLevelData>().ConfigureAwait(false);
         var lost = (await grid.ReadAsync<LostSaleRow>().ConfigureAwait(false)).ToList();
         var customers = (await grid.ReadAsync<ServiceCustomerData>().ConfigureAwait(false)).ToList();
@@ -87,9 +87,9 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     {
         ArgumentNullException.ThrowIfNull(scope);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Report_Dashboard",
-            new { CompanyId = companyId, Today = Date(today), scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Today = today, scope.AgentId, scope.Team }, ct)).ConfigureAwait(false);
         var data = await grid.ReadSingleAsync<DashboardData>().ConfigureAwait(false);
-        var months = (await grid.ReadAsync<MonthRow>().ConfigureAwait(false)).Select(m => new DashboardMonthData(Day(m.PeriodMonth), m.NetAmountRon, m.CostAmountRon))
+        var months = (await grid.ReadAsync<MonthRow>().ConfigureAwait(false)).Select(m => new DashboardMonthData(m.PeriodMonth, m.NetAmountRon, m.CostAmountRon))
             .ToList();
         var top = (await grid.ReadAsync<DashboardCustomerData>().ConfigureAwait(false)).ToList();
         var agents = (await grid.ReadAsync<DashboardAgentData>().ConfigureAwait(false)).ToList();
@@ -104,7 +104,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_Fact_Reassign", new
         {
-            CompanyId = companyId, FromAgentId = fromAgentId, ToAgentId = toAgentId, From = Date(from), To = Date(to), PartnerId = partnerId, Reason = reason,
+            CompanyId = companyId, FromAgentId = fromAgentId, ToAgentId = toAgentId, From = from, To = to, PartnerId = partnerId, Reason = reason,
             UserId = userId,
         }, ct));
 
@@ -112,13 +112,13 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<int>(session.Proc("sales.usp_Fact_ApplyCostAdjustment", new
         {
-            CompanyId = companyId, EventId = eventId, AdjustmentKind = adjustmentKind, AccountingDate = Date(accountingDate), Lines = JsonSerializer.Serialize(lines),
+            CompanyId = companyId, EventId = eventId, AdjustmentKind = adjustmentKind, AccountingDate = accountingDate, Lines = JsonSerializer.Serialize(lines),
         }, ct));
 
     public Task ApplyCollectionAsync(int companyId, long allocationId, long invoiceId, decimal amountRon, DateOnly collectedOn, bool isUndo, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("sales.usp_Fact_ApplyCollection", new
         {
-            CompanyId = companyId, AllocationId = allocationId, InvoiceId = invoiceId, AmountRon = amountRon, CollectedOn = Date(collectedOn), IsUndo = isUndo,
+            CompanyId = companyId, AllocationId = allocationId, InvoiceId = invoiceId, AmountRon = amountRon, CollectedOn = collectedOn, IsUndo = isUndo,
         }, ct));
 
     public Task WriteExceptionAsync(SalesExceptionDto exception, CancellationToken ct)
@@ -136,7 +136,7 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         int skip, int take, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SalesExceptionRow>(session.Proc("sales.usp_ExceptionLog_List", new
         {
-            CompanyId = companyId, From = Date(from), To = Date(to),
+            CompanyId = companyId, From = from, To = to,
             ExceptionCode = new DbString { Value = string.IsNullOrWhiteSpace(code) ? null : code, IsAnsi = true, Length = 40 }, ApprovedBy = approvedBy,
             PartnerId = partnerId, Skip = skip, Take = take,
         }, ct)).ConfigureAwait(false)).ToList();
@@ -146,10 +146,10 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Document_Trace", new
         {
-            CompanyId = companyId, Docs = JsonSerializer.Serialize(docs.Select(d => new { d.DocType, d.DocId })), Today = Date(today),
+            CompanyId = companyId, Docs = JsonSerializer.Serialize(docs.Select(d => new { d.DocType, d.DocId })), Today = today,
         }, ct)).ConfigureAwait(false);
         var nodes = (await grid.ReadAsync<NodeRow>().ConfigureAwait(false))
-            .Select(n => new SalesTraceNodeData(n.DocType, n.DocId, n.Number, Day(n.DocDate), n.Status, n.PartnerName, n.ValueRon, n.ValidatedByName, n.Pending)).ToList();
+            .Select(n => new SalesTraceNodeData(n.DocType, n.DocId, n.Number, n.DocDate, n.Status, n.PartnerName, n.ValueRon, n.ValidatedByName, n.Pending)).ToList();
         var attached = (await grid.ReadAsync<SalesTraceAttached>().ConfigureAwait(false)).ToList();
         return (nodes, attached);
     }
@@ -185,24 +185,18 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
     public async Task<CustomerSalesSummaryDto> GetCustomerSummaryAsync(int companyId, int partnerId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<SummaryRow>(session.Proc("sales.usp_CustomerSales_Summary",
-            new { CompanyId = companyId, PartnerId = partnerId, From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
-        return new CustomerSalesSummaryDto(partnerId, r.NetAmountRon, r.QtyBase, r.Invoices, Day(r.LastInvoiceDate));
+            new { CompanyId = companyId, PartnerId = partnerId, From = from, To = to }, ct)).ConfigureAwait(false);
+        return new CustomerSalesSummaryDto(partnerId, r.NetAmountRon, r.QtyBase, r.Invoices, r.LastInvoiceDate);
     }
 
-    internal static DateOnly Day(DateTime value) => DateOnly.FromDateTime(value);
+    private sealed record TargetRow(int Id, byte Dimension, int DimensionId, byte Measure, decimal TargetValue, DateOnly? ReachedOn, string? Name, decimal Realized);
 
-    internal static DateOnly? Day(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
+    private sealed record MonthRow(DateOnly PeriodMonth, decimal NetAmountRon, decimal CostAmountRon);
 
-    internal static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record TargetRow(int Id, byte Dimension, int DimensionId, byte Measure, decimal TargetValue, DateTime? ReachedOn, string? Name, decimal Realized);
-
-    private sealed record MonthRow(DateTime PeriodMonth, decimal NetAmountRon, decimal CostAmountRon);
-
-    private sealed record NodeRow(string DocType, long DocId, string? Number, DateTime? DocDate, byte? Status, string? PartnerName, decimal? ValueRon,
+    private sealed record NodeRow(string DocType, long DocId, string? Number, DateOnly? DocDate, byte? Status, string? PartnerName, decimal? ValueRon,
         string? ValidatedByName, string? Pending);
 
-    private sealed record SummaryRow(decimal NetAmountRon, decimal QtyBase, int Invoices, DateTime? LastInvoiceDate);
+    private sealed record SummaryRow(decimal NetAmountRon, decimal QtyBase, int Invoices, DateOnly? LastInvoiceDate);
 
     private sealed record SavedRow(int Id, byte[] RowVersion);
 }
@@ -217,7 +211,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).ToLookup(t => t.SchemeId);
         var excluded = (await grid.ReadAsync<ExcludedRow>().ConfigureAwait(false)).ToLookup(e => e.SchemeId);
         return schemes.Select(s => new CommissionSchemeDto(s.Id, s.Code, s.Name, s.Basis, s.RatePct, s.TargetBonusPct, s.TargetBonusBasis, s.LateCollectionDays,
-            AnalysisStore.Day(s.ValidFrom), AnalysisStore.Day(s.ValidTo), s.IsActive, s.RowVersion, s.AgentCount, s.IsLocked,
+            s.ValidFrom, s.ValidTo, s.IsActive, s.RowVersion, s.AgentCount, s.IsLocked,
             [.. tiers[s.Id].Select(t => new CommissionTierDto(t.FromAchievementPct, t.RatePct))],
             [.. excluded[s.Id].Select(e => new CommissionExcludedGroupDto(e.ItemGroupId, e.ItemGroupName))])).ToList();
     }
@@ -228,8 +222,8 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         var parameters = new DynamicParameters(new
         {
             CompanyId = companyId, scheme.Id, Code = (scheme.Code ?? string.Empty).Trim(), Name = (scheme.Name ?? string.Empty).Trim(), scheme.Basis, scheme.RatePct,
-            scheme.TargetBonusPct, scheme.TargetBonusBasis, scheme.LateCollectionDays, ValidFrom = AnalysisStore.Date(scheme.ValidFrom),
-            ValidTo = scheme.ValidTo is { } to ? AnalysisStore.Date(to) : (DateTime?)null, scheme.IsActive,
+            scheme.TargetBonusPct, scheme.TargetBonusBasis, scheme.LateCollectionDays, ValidFrom = scheme.ValidFrom,
+            ValidTo = scheme.ValidTo, scheme.IsActive,
             Tiers = JsonSerializer.Serialize(scheme.Tiers ?? []), ExcludedGroups = JsonSerializer.Serialize(scheme.ExcludedGroupIds ?? []), UserId = userId,
         });
         parameters.Add("RowVersion", scheme.RowVersion, DbType.Binary, size: 8);
@@ -247,7 +241,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
             new { CompanyId = companyId, Year = (short)year, Month = (byte)month, AgentId = agentId }, ct)).ConfigureAwait(false);
         var agents = (await grid.ReadAsync<CommissionAgent>().ConfigureAwait(false)).ToList();
         var invoices = (await grid.ReadAsync<InvoiceRow>().ConfigureAwait(false))
-            .Select(i => new CommissionInvoice(i.AgentId, i.InvoiceId, i.InvoiceNumber, AnalysisStore.Day(i.DocDate), i.PartnerName, i.NetAmountRon, i.MarginAmountRon,
+            .Select(i => new CommissionInvoice(i.AgentId, i.InvoiceId, i.InvoiceNumber, i.DocDate, i.PartnerName, i.NetAmountRon, i.MarginAmountRon,
                 i.CollectedRon)).ToList();
         var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).GroupBy(t => t.SchemeId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<CommissionTierDto>)[.. g.Select(t => new CommissionTierDto(t.FromAchievementPct, t.RatePct))]);
@@ -261,7 +255,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         var saved = await session.Connection.QuerySingleAsync<StatementSavedRow>(session.Proc("sales.usp_Commission_Calculate", new
         {
             CompanyId = companyId, AgentId = agentId, Year = (short)year, Month = (byte)month, SchemeId = schemeId, result.RatePct, result.AchievementPct,
-            result.BaseAmountRon, result.CommissionRon, result.BonusRon, Lines = JsonSerializer.Serialize(result.Lines), Today = AnalysisStore.Date(today), UserId = userId,
+            result.BaseAmountRon, result.CommissionRon, result.BonusRon, Lines = JsonSerializer.Serialize(result.Lines), Today = today, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new SalesDocumentSaved(saved.Id, saved.RowVersion, []);
     }
@@ -281,7 +275,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         }
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
-            .Select(l => new CommissionStatementLineDto(l.Id, l.InvoiceId, l.InvoiceNumber, AnalysisStore.Day(l.DocDate), l.PartnerName, l.NetAmountRon, l.MarginAmountRon,
+            .Select(l => new CommissionStatementLineDto(l.Id, l.InvoiceId, l.InvoiceNumber, l.DocDate, l.PartnerName, l.NetAmountRon, l.MarginAmountRon,
                 l.CollectedRon, l.BaseAmountRon, l.CommissionRon)).ToList();
         return new CommissionStatementDetail(Map(statement), lines);
     }
@@ -303,13 +297,13 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         s.Status, s.CalculatedAt, s.ApprovedAt, s.ApprovedByName, s.ExportedAt, s.RowVersion);
 
     private sealed record SchemeRow(int Id, string Code, string Name, byte Basis, decimal? RatePct, decimal? TargetBonusPct, byte? TargetBonusBasis,
-        short LateCollectionDays, DateTime ValidFrom, DateTime? ValidTo, bool IsActive, byte[] RowVersion, int AgentCount, bool IsLocked);
+        short LateCollectionDays, DateOnly ValidFrom, DateOnly? ValidTo, bool IsActive, byte[] RowVersion, int AgentCount, bool IsLocked);
 
     private sealed record TierRow(int SchemeId, decimal FromAchievementPct, decimal RatePct);
 
     private sealed record ExcludedRow(int SchemeId, int ItemGroupId, string? ItemGroupName);
 
-    private sealed record InvoiceRow(int AgentId, long InvoiceId, string? InvoiceNumber, DateTime DocDate, string PartnerName, decimal NetAmountRon,
+    private sealed record InvoiceRow(int AgentId, long InvoiceId, string? InvoiceNumber, DateOnly DocDate, string PartnerName, decimal NetAmountRon,
         decimal MarginAmountRon, decimal CollectedRon);
 
     private sealed record StatementRow(long Id, string Number, int AgentId, string AgentName, int? EmployeeId, int? AgentPartnerId, byte AgentKind, short Year,
@@ -317,7 +311,7 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
         decimal CommissionRon, decimal BonusRon, decimal AdjustmentRon, decimal TotalRon, byte Status, DateTime CalculatedAt, DateTime? ApprovedAt,
         string? ApprovedByName, DateTime? ExportedAt, byte[] RowVersion);
 
-    private sealed record LineRow(long Id, long InvoiceId, string? InvoiceNumber, DateTime DocDate, string PartnerName, decimal NetAmountRon, decimal MarginAmountRon,
+    private sealed record LineRow(long Id, long InvoiceId, string? InvoiceNumber, DateOnly DocDate, string PartnerName, decimal NetAmountRon, decimal MarginAmountRon,
         decimal CollectedRon, decimal BaseAmountRon, decimal CommissionRon);
 
     private sealed record StatementSavedRow(long Id, byte[] RowVersion);

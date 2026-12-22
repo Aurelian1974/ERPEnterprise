@@ -58,7 +58,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
         return rules.Select(r => new MappingRuleDto(r.Id, r.Priority, r.SourceKind, r.SourceAccountId, r.SourceAccountCode, r.SourceFrom, r.SourceTo,
             sources[r.Id].Select(s => new MappingSourceDto(s.AccountId, s.Code)).ToList(), r.CompanyId, r.Side, r.PartnerKind, r.PartnerGroupId, r.PartnerId,
             r.PartnerName, r.DimensionType, r.DimensionCondition, r.DimensionValueId, r.DimensionValueCode, r.DimensionValueName, r.ItemGroupId,
-            r.CurrencyCode?.Trim(), r.BalanceSign, DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } t ? DateOnly.FromDateTime(t) : null, r.IsActive, r.Note,
+            r.CurrencyCode?.Trim(), r.BalanceSign, r.ValidFrom, r.ValidTo, r.IsActive, r.Note,
             r.RowVersion, targets[r.Id].Select(x => new MappingTargetDto(x.TargetAccountId, x.Code, x.Name, Percent(x.Percent))).ToList())).ToList();
     }
 
@@ -69,7 +69,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
             rule.Id, rule.ChartId, rule.Priority, rule.SourceKind, rule.SourceAccountId, rule.SourceFrom, rule.SourceTo,
             SourceAccounts = JsonSerializer.Serialize(rule.SourceAccounts), rule.CompanyId, rule.Side, rule.PartnerKind, rule.PartnerGroupId, rule.PartnerId,
             rule.DimensionType, rule.DimensionCondition, rule.DimensionValueId, rule.ItemGroupId, rule.CurrencyCode, rule.BalanceSign,
-            ValidFrom = rule.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = rule.ValidTo?.ToDateTime(TimeOnly.MinValue), rule.IsActive, rule.Note,
+            ValidFrom = rule.ValidFrom, ValidTo = rule.ValidTo, rule.IsActive, rule.Note,
             Targets = JsonSerializer.Serialize(rule.Targets.Select(t => new { accountId = t.AccountId, percent = t.Percent })), rule.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(row.Id, row.RowVersion);
@@ -89,7 +89,7 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
             {
                 ChartId = chartId, CompanyId = companyId, AccountCode = accountCode, Side = side, PartnerId = partnerId, CostCenterId = costCenterId,
                 ProjectId = projectId, WarehouseId = warehouseId, SiteId = siteId, ItemGroupId = itemGroupId, CurrencyCode = currencyCode,
-                OnDate = onDate.ToDateTime(TimeOnly.MinValue),
+                OnDate = onDate,
             }, ct)).ConfigureAwait(false)).ToList();
         return rows.Count == 0 ? new SimulationDto(null, null, null, [])
             : new SimulationDto(rows[0].RuleId, rows[0].Priority, rows[0].Note,
@@ -107,5 +107,5 @@ public sealed class AltMappingStore(IDbSession session) : IAltMappingStore
     private sealed record RuleRow(int Id, int Priority, byte SourceKind, int? SourceAccountId, string? SourceAccountCode, string? SourceFrom, string? SourceTo,
         int? CompanyId, byte Side, byte? PartnerKind, int? PartnerGroupId, int? PartnerId, string? PartnerName, string? DimensionType, byte DimensionCondition,
         int? DimensionValueId, string? DimensionValueCode, string? DimensionValueName, int? ItemGroupId, string? CurrencyCode, byte BalanceSign,
-        DateTime ValidFrom, DateTime? ValidTo, bool IsActive, string? Note, byte[] RowVersion);
+        DateOnly ValidFrom, DateOnly? ValidTo, bool IsActive, string? Note, byte[] RowVersion);
 }

@@ -12,7 +12,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
     {
         var rows = await session.Connection.QueryAsync<ScopeRow>(session.Proc("fa.usp_AssetCount_ScanScope", new { CompanyId = companyId, UserId = userId }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetCountScopeDto(r.AssetCountId, r.Number, DateOnly.FromDateTime(r.CountDate), r.LocationId, r.LocationCode,
+        return [.. rows.Select(r => new AssetCountScopeDto(r.AssetCountId, r.Number, r.CountDate, r.LocationId, r.LocationCode,
             r.LocationName, r.CommitteeNo, r.CommitteeName, r.Expected, r.Found, Utc(r.FinishedAt)))];
     }
 
@@ -24,7 +24,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
         var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
         var extras = await grid.ReadAsync<ExtraRow>().ConfigureAwait(false);
         return new AssetCountScanListDto(
-            new AssetCountScanHeaderDto(h.AssetCountId, h.Number, DateOnly.FromDateTime(h.CountDate), h.LocationId, h.LocationCode, h.LocationName,
+            new AssetCountScanHeaderDto(h.AssetCountId, h.Number, h.CountDate, h.LocationId, h.LocationCode, h.LocationName,
                 h.CommitteeNo, h.CommitteeName),
             [.. lines.Select(l => new AssetCountScanLineDto(l.Id, l.LineKind, l.LabelCode, l.Name, l.ExpectedLocationId, l.ExpectedLocationName,
                 l.ExpectedQuantity, l.CheckMode, l.IsConserved, l.FoundQuantity, l.FoundLocationId, l.Condition, Utc(l.ScannedAt), l.SerialNumber,
@@ -77,7 +77,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
 
     private static DateTime? Utc(DateTime? d) => d is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
 
-    private sealed record ScopeRow(long AssetCountId, string Number, DateTime CountDate, int LocationId, string LocationCode, string LocationName,
+    private sealed record ScopeRow(long AssetCountId, string Number, DateOnly CountDate, int LocationId, string LocationCode, string LocationName,
         short CommitteeNo, string CommitteeName, int Expected, int Found, DateTime? FinishedAt);
 
     private sealed record RenewalRow(long AssetCountId, string CountNumber, long LineId, long? AssetId, string InventoryNumber, string Name,
@@ -85,7 +85,7 @@ public sealed class AssetCountScanStore(IDbSession session) : IAssetCountScanSto
 
     private sealed record FinishRow(long AssetCountId, int LocationId, int Expected, int? Found, int? Missing, DateTime FinishedAt);
 
-    private sealed record HeaderRow(long AssetCountId, string Number, DateTime CountDate, int LocationId, string LocationCode, string LocationName,
+    private sealed record HeaderRow(long AssetCountId, string Number, DateOnly CountDate, int LocationId, string LocationCode, string LocationName,
         short CommitteeNo, string CommitteeName);
 
     private sealed record LineRow(long Id, byte LineKind, string LabelCode, string Name, int? ExpectedLocationId, string? ExpectedLocationName,

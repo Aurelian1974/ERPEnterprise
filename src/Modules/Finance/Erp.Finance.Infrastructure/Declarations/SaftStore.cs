@@ -30,20 +30,20 @@ public sealed class SaftStore(IDbSession session) : ISaftStore
         int take, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SaftLedgerLine>(session.Proc("fin.usp_Saft_ReadGeneralLedger", new
         {
-            CompanyId = companyId, JournalId = journalId, From = D(from), To = D(to), AfterEntryId = afterEntryId, AfterLine = afterLine, Take = take,
+            CompanyId = companyId, JournalId = journalId, From = from, To = to, AfterEntryId = afterEntryId, AfterLine = afterLine, Take = take,
         }, ct, commandTimeout: 0)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<SaftInvoiceRow>> InvoicePageAsync(int companyId, byte direction, DateOnly from, DateOnly to, long afterId, int take,
         CancellationToken ct) =>
         (await session.Connection.QueryAsync<SaftInvoiceRow>(session.Proc("fin.usp_Saft_ReadInvoices", new
         {
-            CompanyId = companyId, Direction = direction, From = D(from), To = D(to), AfterId = afterId, Take = take,
+            CompanyId = companyId, Direction = direction, From = from, To = to, AfterId = afterId, Take = take,
         }, ct, commandTimeout: 0)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<SaftSegmentPart>> SegmentsAsync(int companyId, DateOnly from, DateOnly to, int segmentLines, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SaftSegmentPart>(session.Proc("fin.usp_Saft_Segments", new
         {
-            CompanyId = companyId, From = D(from), To = D(to), SegmentLines = segmentLines,
+            CompanyId = companyId, From = from, To = to, SegmentLines = segmentLines,
         }, ct, commandTimeout: 0)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<SaftInvoiceItem>> InvoiceItemsAsync(int companyId, IReadOnlyCollection<(string DocumentType, long DocumentId)> documents,
@@ -59,7 +59,7 @@ public sealed class SaftStore(IDbSession session) : ISaftStore
         CancellationToken ct) =>
         (await session.Connection.QueryAsync<SaftPaymentLine>(session.Proc("fin.usp_Saft_ReadPayments", new
         {
-            CompanyId = companyId, From = D(from), To = D(to), AfterEntryId = afterEntryId, AfterLine = afterLine, Take = take,
+            CompanyId = companyId, From = from, To = to, AfterEntryId = afterEntryId, AfterLine = afterLine, Take = take,
         }, ct, commandTimeout: 0)).ConfigureAwait(false)).ToList();
 
     public async Task<SaftCompanyContact> CompanyContactAsync(int companyId, CancellationToken ct)
@@ -77,7 +77,5 @@ public sealed class SaftStore(IDbSession session) : ISaftStore
             new { CompanyId = companyId, DocumentTypePrefix = documentTypePrefix }, ct, commandTimeout: 0)).ConfigureAwait(false))
             .ToDictionary(r => (r.SourceDocumentType, r.SourceDocumentId), r => r.EntryNumber);
 
-    private static object Period(int companyId, DateOnly from, DateOnly to) => new { CompanyId = companyId, From = D(from), To = D(to) };
-
-    private static DateTime D(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
+    private static object Period(int companyId, DateOnly from, DateOnly to) => new { CompanyId = companyId, From = from, To = to };
 }

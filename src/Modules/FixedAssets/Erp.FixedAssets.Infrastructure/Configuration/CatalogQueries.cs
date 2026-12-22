@@ -43,7 +43,7 @@ public sealed class AssetThresholdPolicy(IDbSession session) : IAssetThresholdPo
     // Fara grupa data, grupa (si clasa) vin din profilul de imobilizare al articolului (M2.4b).
     private Task<ContextRow> ContextAsync(int companyId, DateOnly date, int? assetGroupId, CancellationToken ct, int? itemId = null) =>
         session.Connection.QuerySingleAsync<ContextRow>(session.Proc("fa.usp_AssetThreshold_Context",
-            new { CompanyId = companyId, Date = date.ToDateTime(TimeOnly.MinValue), AssetGroupId = assetGroupId, ItemId = itemId }, ct));
+            new { CompanyId = companyId, Date = date, AssetGroupId = assetGroupId, ItemId = itemId }, ct));
 
     private sealed record ContextRow(decimal? Threshold, byte? BelowThresholdPolicy, int? AssetGroupId, byte? Nature, bool? AllowBelowThreshold,
         decimal? MinCapitalizationAmount, int? DefaultClassificationId);
@@ -68,9 +68,9 @@ public sealed class AssetCatalogQueries(IDbSession session) : IAssetCatalogQueri
         return row is null
             ? null
             : new ClassificationDto(row.Id, row.Code, row.Name, row.MinLifeYears, row.MaxLifeYears, row.FiscalCategory, row.IsSelectable,
-                row.ValidTo is { } to ? DateOnly.FromDateTime(to) : null);
+                row.ValidTo);
     }
 
     private sealed record ClassificationRow(int Id, string Code, string Name, decimal? MinLifeYears, decimal? MaxLifeYears, byte FiscalCategory,
-        bool IsSelectable, DateTime? ValidTo);
+        bool IsSelectable, DateOnly? ValidTo);
 }

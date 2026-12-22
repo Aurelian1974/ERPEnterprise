@@ -13,22 +13,20 @@ public sealed class FxReportStore(IDbSession session) : IFxReportStore
         string? search, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(session.Proc("fin.usp_FxDifference_List", new
         {
-            CompanyId = companyId, From = Day(from), To = Day(to), Source = source, CurrencyCode = currencyCode, PartnerId = partnerId, Search = search,
+            CompanyId = companyId, From = from, To = to, Source = source, CurrencyCode = currencyCode, PartnerId = partnerId, Search = search,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new FxDifferenceRow(r.Id, DateOnly.FromDateTime(r.DifferenceDate), r.Source, r.PartnerId, r.PartnerName, (PartnerRole?)r.Role, r.OpenItemId,
+        .Select(r => new FxDifferenceRow(r.Id, r.DifferenceDate, r.Source, r.PartnerId, r.PartnerName, (PartnerRole?)r.Role, r.OpenItemId,
             r.DocumentNo, r.AllocationId, r.CounterDocumentNo, r.AccountCode, r.CounterAccountCode, r.CurrencyCode.Trim(), r.ForeignAmount, r.CarryingAmountRon,
             r.SettlementAmountRon, r.DifferenceRon, r.GlAccountCode, r.IsIndexed, r.IsReversal, r.IsCorrection)).ToList();
 
     public async Task<IReadOnlyList<FxExposureRow>> ExposureAsync(int companyId, DateOnly asOf, bool includeAdvances, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(byte Category, string CurrencyCode, string Name, string? Description, DateTime? DueDate, decimal Amount,
-            decimal CarryingAmountRon)>(session.Proc("fin.usp_FxExposure_Report", new { CompanyId = companyId, AsOf = Day(asOf), IncludeAdvances = includeAdvances }, ct))
+        (await session.Connection.QueryAsync<(byte Category, string CurrencyCode, string Name, string? Description, DateOnly? DueDate, decimal Amount,
+            decimal CarryingAmountRon)>(session.Proc("fin.usp_FxExposure_Report", new { CompanyId = companyId, AsOf = asOf, IncludeAdvances = includeAdvances }, ct))
             .ConfigureAwait(false))
-        .Select(r => new FxExposureRow(r.Category, r.CurrencyCode.Trim(), r.Name, r.Description, r.DueDate is { } d ? DateOnly.FromDateTime(d) : null, r.Amount,
+        .Select(r => new FxExposureRow(r.Category, r.CurrencyCode.Trim(), r.Name, r.Description, r.DueDate, r.Amount,
             r.CarryingAmountRon)).ToList();
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record Row(long Id, DateTime DifferenceDate, byte Source, int? PartnerId, string? PartnerName, byte? Role, long? OpenItemId, string? DocumentNo,
+    private sealed record Row(long Id, DateOnly DifferenceDate, byte Source, int? PartnerId, string? PartnerName, byte? Role, long? OpenItemId, string? DocumentNo,
         long? AllocationId, string? CounterDocumentNo, string? AccountCode, string? CounterAccountCode, string CurrencyCode, decimal ForeignAmount,
         decimal CarryingAmountRon, decimal SettlementAmountRon, decimal DifferenceRon, string GlAccountCode, bool IsIndexed, bool IsReversal, bool IsCorrection);
 }

@@ -11,14 +11,13 @@ namespace Erp.Purchasing.Infrastructure.Analysis;
 /// <summary>Evaluarile furnizorilor si campaniile (purch.usp_SupplierEvaluation_*, usp_SupplierEvaluationCampaign_Create), 02.04 A7.3.</summary>
 public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvaluationStore
 {
-    private static DateTime At(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     private static string? Day(DateOnly? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public Task<long> CreateAsync(int companyId, int? campaignId, int partnerId, DateOnly from, DateOnly to, EvaluationIndicators indicators, int userId, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_SupplierEvaluation_Create", new
         {
-            CompanyId = companyId, CampaignId = campaignId, PartnerId = partnerId, PeriodFrom = At(from), PeriodTo = At(to),
+            CompanyId = companyId, CampaignId = campaignId, PartnerId = partnerId, PeriodFrom = from, PeriodTo = to,
             Indicators = JsonSerializer.Serialize(new[] { indicators }), UserId = userId,
         }, ct));
 
@@ -38,20 +37,20 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         }
 
         var criteria = (await grid.ReadAsync<CriterionRow>().ConfigureAwait(false)).Select(c => new EvaluationCriterionDto(c.Id, c.CriterionId, c.Code, c.Name, c.IsRequired,
-            c.HasExpiry, c.Rating, c.Notes, c.ExpiresOn is { } e ? DateOnly.FromDateTime(e) : null)).ToList();
+            c.HasExpiry, c.Rating, c.Notes, c.ExpiresOn)).ToList();
         var actions = (await grid.ReadAsync<ActionRow>().ConfigureAwait(false)).Select(a => new EvaluationActionDto(a.Id, a.Description, a.ResponsibleSide, a.Responsible,
-            DateOnly.FromDateTime(a.DueDate), a.Status)).ToList();
-        return new SupplierEvaluationDetail(new EvaluationHeaderDto(h.Id, h.Number, h.CampaignId, h.PartnerId, h.PartnerName, h.BuyerUserId, DateOnly.FromDateTime(h.PeriodFrom),
-            DateOnly.FromDateTime(h.PeriodTo), h.Deliveries, h.OtdPct, h.InFullPct, h.OtifPct, h.QualityIssuePct, h.PriceDeviationPct, h.InvoiceMatchPct, h.RfqResponsePct,
+            a.DueDate, a.Status)).ToList();
+        return new SupplierEvaluationDetail(new EvaluationHeaderDto(h.Id, h.Number, h.CampaignId, h.PartnerId, h.PartnerName, h.BuyerUserId, h.PeriodFrom,
+            h.PeriodTo, h.Deliveries, h.OtdPct, h.InFullPct, h.OtifPct, h.QualityIssuePct, h.PriceDeviationPct, h.InvoiceMatchPct, h.RfqResponsePct,
             h.ActualLeadTimeDays, h.SpendRon, h.CalculatedScore, h.CalculatedClass, h.ManualScore, h.FinalScore, h.FinalClass, h.ProposedDecision, h.Decision, h.DecisionReason,
-            h.NextEvaluationDate is { } n ? DateOnly.FromDateTime(n) : null, h.Status, h.SubmittedAt, h.ApprovedBy, h.ApprovedAt, h.ReturnComment, h.RowVersion,
+            h.NextEvaluationDate, h.Status, h.SubmittedAt, h.ApprovedBy, h.ApprovedAt, h.ReturnComment, h.RowVersion,
             h.SupplierBlocked, h.SupplierBlockReason), criteria, actions);
     }
 
     public async Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
-            .Select(r => new SupplierEvaluationRow(r.Id, r.Number, r.PartnerId, r.PartnerName, DateOnly.FromDateTime(r.PeriodFrom), DateOnly.FromDateTime(r.PeriodTo),
-                r.CalculatedScore, r.FinalScore, r.FinalClass, r.Decision, r.NextEvaluationDate is { } n ? DateOnly.FromDateTime(n) : null, r.Status, r.OpenActions))];
+            .Select(r => new SupplierEvaluationRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.PeriodFrom, r.PeriodTo,
+                r.CalculatedScore, r.FinalScore, r.FinalClass, r.Decision, r.NextEvaluationDate, r.Status, r.OpenActions))];
 
     public Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
         SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct) =>
@@ -67,7 +66,7 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     public Task SetStatusAsync(int companyId, long id, byte from, byte to, string? number, string? comment, DateOnly? next, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierEvaluation_SetStatus", new
         {
-            CompanyId = companyId, Id = id, FromStatus = from, ToStatus = to, Number = number, Comment = comment, NextEvaluation = next is { } n ? At(n) : (DateTime?)null,
+            CompanyId = companyId, Id = id, FromStatus = from, ToStatus = to, Number = number, Comment = comment, NextEvaluation = next,
             UserId = userId,
         }, ct));
 
@@ -75,7 +74,7 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierEvaluationCampaign_Create", new
         {
-            CompanyId = companyId, Name = name, PeriodFrom = At(from), PeriodTo = At(to), UserId = userId,
+            CompanyId = companyId, Name = name, PeriodFrom = from, PeriodTo = to, UserId = userId,
         }, ct)).ConfigureAwait(false);
         var id = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
         return (id, [.. await grid.ReadAsync<int>().ConfigureAwait(false)]);
@@ -85,16 +84,16 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         await session.Connection.QuerySingleOrDefaultAsync<(byte, byte)?>(session.Sql(
             "SELECT AutoWeightPct, EvaluationFrequencyMonths FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId", new { CompanyId = companyId }, ct)).ConfigureAwait(false) ?? ((byte)80, (byte)12);
 
-    private sealed record HeaderRow(long Id, string? Number, int? CampaignId, int PartnerId, string PartnerName, int? BuyerUserId, DateTime PeriodFrom, DateTime PeriodTo,
+    private sealed record HeaderRow(long Id, string? Number, int? CampaignId, int PartnerId, string PartnerName, int? BuyerUserId, DateOnly PeriodFrom, DateOnly PeriodTo,
         int Deliveries, decimal? OtdPct, decimal? InFullPct, decimal? OtifPct, decimal? QualityIssuePct, decimal? PriceDeviationPct, decimal? InvoiceMatchPct,
         decimal? RfqResponsePct, decimal? ActualLeadTimeDays, decimal SpendRon, decimal? CalculatedScore, byte CalculatedClass, decimal? ManualScore, decimal? FinalScore,
-        byte FinalClass, byte? ProposedDecision, byte? Decision, string? DecisionReason, DateTime? NextEvaluationDate, byte Status, DateTime? SubmittedAt, int? ApprovedBy,
+        byte FinalClass, byte? ProposedDecision, byte? Decision, string? DecisionReason, DateOnly? NextEvaluationDate, byte Status, DateTime? SubmittedAt, int? ApprovedBy,
         DateTime? ApprovedAt, string? ReturnComment, byte[] RowVersion, bool SupplierBlocked, string? SupplierBlockReason);
 
-    private sealed record CriterionRow(long Id, int CriterionId, string Code, string Name, bool IsRequired, bool HasExpiry, byte? Rating, string? Notes, DateTime? ExpiresOn);
+    private sealed record CriterionRow(long Id, int CriterionId, string Code, string Name, bool IsRequired, bool HasExpiry, byte? Rating, string? Notes, DateOnly? ExpiresOn);
 
-    private sealed record ActionRow(long Id, string Description, byte ResponsibleSide, string? Responsible, DateTime DueDate, byte Status);
+    private sealed record ActionRow(long Id, string Description, byte ResponsibleSide, string? Responsible, DateOnly DueDate, byte Status);
 
-    private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, DateTime PeriodFrom, DateTime PeriodTo, decimal? CalculatedScore, decimal? FinalScore,
-        byte FinalClass, byte? Decision, DateTime? NextEvaluationDate, byte Status, int OpenActions);
+    private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, DateOnly PeriodFrom, DateOnly PeriodTo, decimal? CalculatedScore, decimal? FinalScore,
+        byte FinalClass, byte? Decision, DateOnly? NextEvaluationDate, byte Status, int OpenActions);
 }

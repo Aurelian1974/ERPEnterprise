@@ -12,12 +12,12 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
         [.. (await session.Connection.QueryAsync<CnRow>(session.Proc("core.usp_CnCode_Search",
                 new { Query = query, ParentKey = parentKey, OnlyNc8 = onlyNc8, Top = top }, ct)).ConfigureAwait(false))
             .Select(r => new CnCodeDto(r.Key, r.Code, r.Kind, r.ParentKey, r.DashLevel, r.NameRo, r.NameEn, r.SupplementaryUom,
-                DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.HasChildren))];
+                r.ValidFrom, r.ValidTo, r.HasChildren))];
 
     public async Task<IReadOnlyList<CnCodeVersionDto>> GetCnHistoryAsync(string key, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<VersionRow>(session.Proc("core.usp_CnCode_History", new { Key = key }, ct)).ConfigureAwait(false))
-            .Select(r => new CnCodeVersionDto(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, DateOnly.FromDateTime(r.ValidFrom),
-                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.SourceVersion))];
+            .Select(r => new CnCodeVersionDto(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, r.ValidFrom,
+                r.ValidTo, r.SourceVersion))];
 
     public async Task<TradeNomenclaturesDto> GetTradeNomenclaturesAsync(CancellationToken ct)
     {
@@ -95,13 +95,13 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
     }
 
     public Task<bool> IsValidCnCodeAsync(string code, DateOnly date, CancellationToken ct) =>
-        session.Connection.ExecuteScalarAsync<bool>(session.Proc("core.usp_CnCode_IsValid", new { Code = code, Date = date.ToDateTime(TimeOnly.MinValue) }, ct));
+        session.Connection.ExecuteScalarAsync<bool>(session.Proc("core.usp_CnCode_IsValid", new { Code = code, Date = date }, ct));
 
     public async Task<CnCodeAtDate?> GetCnCodeAtDateAsync(string code, DateOnly date, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<AtDateRow>(session.Proc("core.usp_CnCode_AtDate", new { Code = code, Date = date.ToDateTime(TimeOnly.MinValue) }, ct))
+        (await session.Connection.QueryAsync<AtDateRow>(session.Proc("core.usp_CnCode_AtDate", new { Code = code, Date = date }, ct))
             .ConfigureAwait(false))
-            .Select(r => new CnCodeAtDate(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, DateOnly.FromDateTime(r.ValidFrom),
-                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null))
+            .Select(r => new CnCodeAtDate(r.Code, r.NameRo, r.NameEn, r.SupplementaryUom, r.ValidFrom,
+                r.ValidTo))
             .FirstOrDefault();
 
     public async Task<DeliveryTermInfo?> GetDeliveryTermAsync(string code, CancellationToken ct) =>
@@ -109,12 +109,12 @@ public sealed class TradeNomenclatureStore(IDbSession session) : ITradeNomenclat
             .Select(t => new DeliveryTermInfo(t.Code, t.MainCarriagePaidBySeller, t.InsurancePaidBySeller, t.IsActive)).FirstOrDefault();
 
     private sealed record CnRow(string Key, string? Code, byte Kind, string? ParentKey, byte? DashLevel, string NameRo, string NameEn, string? SupplementaryUom,
-        DateTime ValidFrom, DateTime? ValidTo, bool HasChildren);
+        DateOnly ValidFrom, DateOnly? ValidTo, bool HasChildren);
 
-    private sealed record VersionRow(string? Code, string NameRo, string NameEn, string? SupplementaryUom, DateTime ValidFrom, DateTime? ValidTo,
+    private sealed record VersionRow(string? Code, string NameRo, string NameEn, string? SupplementaryUom, DateOnly ValidFrom, DateOnly? ValidTo,
         short SourceVersion);
 
-    private sealed record AtDateRow(string Code, string NameRo, string NameEn, string? SupplementaryUom, DateTime ValidFrom, DateTime? ValidTo);
+    private sealed record AtDateRow(string Code, string NameRo, string NameEn, string? SupplementaryUom, DateOnly ValidFrom, DateOnly? ValidTo);
 
     private sealed record BatchRow(int Id, short Year, byte SourceKind, string FileName, string Nomenclatures, byte Status, DateTime CreatedAt);
 

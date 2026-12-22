@@ -21,7 +21,7 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
     {
         return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_ValuationMethodChange_Save", new
         {
-            Id = id, CompanyId = companyId, NewMethod = (byte)method, EffectiveDate = effectiveDate.ToDateTime(TimeOnly.MinValue), Reason = reason,
+            Id = id, CompanyId = companyId, NewMethod = (byte)method, EffectiveDate = effectiveDate, Reason = reason,
             ItemIds = Tvp.Ids(itemIds, "inv.IdList"), RowVersion = rowVersion, UserId = userId,
         }, ct));
     }
@@ -41,14 +41,14 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
         var preview = (await grid.ReadAsync<PreviewRow>().ConfigureAwait(false))
             .Select(p => new ValuationChangePreviewDto(p.VariantCode, p.VariantName, p.WarehouseCode, p.DepotCode, Quantity.Format(p.Qty), p.OpenLayers,
                 Money(p.Value), Quantity.Format(p.AverageCost is { } a ? decimal.Round(a, 4) : null))).ToList();
-        return new ValuationChangeDto(head.Id, head.Number, (ValuationMethod)head.NewMethod, DateOnly.FromDateTime(head.EffectiveDate), head.Reason, head.Status,
+        return new ValuationChangeDto(head.Id, head.Number, (ValuationMethod)head.NewMethod, head.EffectiveDate, head.Reason, head.Status,
             head.CreatedAt, head.CreatedByName, items, preview, head.RowVersion);
     }
 
     public async Task<IReadOnlyList<ValuationChangeListItemDto>> ListChangesAsync(int companyId, byte? status, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ListRow>(session.Proc("inv.usp_ValuationMethodChange_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false))
-        .Select(r => new ValuationChangeListItemDto(r.Id, r.Number, (ValuationMethod)r.NewMethod, DateOnly.FromDateTime(r.EffectiveDate), r.Status, r.ItemCount,
+        .Select(r => new ValuationChangeListItemDto(r.Id, r.Number, (ValuationMethod)r.NewMethod, r.EffectiveDate, r.Status, r.ItemCount,
             r.FirstItemName))
         .ToList();
 
@@ -57,7 +57,7 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_ValuationMethodChange_Validate", new
         {
-            CompanyId = companyId, Id = id, RowVersion = rowVersion, Number = number, Today = today.ToDateTime(TimeOnly.MinValue), UserId = userId,
+            CompanyId = companyId, Id = id, RowVersion = rowVersion, Number = number, Today = today, UserId = userId,
         }, ct)).ConfigureAwait(false);
         var saved = await grid.ReadSingleAsync<InventorySaved>().ConfigureAwait(false);
         var items = (await grid.ReadAsync<(int ItemId, byte OldMethod)>().ConfigureAwait(false)).Select(i => (i.ItemId, (ValuationMethod)i.OldMethod)).ToList();
@@ -76,10 +76,10 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
             new { CompanyId = companyId, ItemVariantId = itemVariantId, WarehouseId = warehouseId, OpenOnly = openOnly }, ct)).ConfigureAwait(false);
         var layers = (await grid.ReadAsync<LayerRow>().ConfigureAwait(false))
             .Select(l => new CostLayerDto(l.Id, l.WarehouseId, l.WarehouseCode, l.DepotCode, l.LotId, l.SourceDocument, l.OriginDocument,
-                DateOnly.FromDateTime(l.LayerDate), Quantity.Format(l.QtyIn), Quantity.Format(l.QtyRemaining), Quantity.Format(l.UnitCost), Money(l.ValueRemaining),
+                l.LayerDate, Quantity.Format(l.QtyIn), Quantity.Format(l.QtyRemaining), Quantity.Format(l.UnitCost), Money(l.ValueRemaining),
                 l.IsNegative)).ToList();
         var consumptions = (await grid.ReadAsync<ConsumptionRow>().ConfigureAwait(false))
-            .Select(c => new CostConsumptionDto(DateOnly.FromDateTime(c.MovementDate), c.Outbound, Quantity.Format(c.Qty), c.LayerDocument,
+            .Select(c => new CostConsumptionDto(c.MovementDate, c.Outbound, Quantity.Format(c.Qty), c.LayerDocument,
                 Quantity.Format(c.UnitCost), Money(c.Value))).ToList();
         return new CostLayersDto(layers, consumptions);
     }
@@ -87,23 +87,23 @@ public sealed class ValuationViewStore(IDbSession session) : IValuationViewStore
     public async Task<IReadOnlyList<CostAdjustmentDto>> AdjustmentsAsync(int companyId, byte? kind, int top, CancellationToken ct) =>
         (await session.Connection.QueryAsync<AdjustmentRow>(session.Proc("inv.usp_CostAdjustment_List", new { CompanyId = companyId, Kind = kind, Top = top }, ct))
             .ConfigureAwait(false))
-        .Select(a => new CostAdjustmentDto(a.Id, a.Kind, DateOnly.FromDateTime(a.AccountingDate), a.WarehouseCode, a.VariantCode, a.MovementId, a.SourceDocumentType,
+        .Select(a => new CostAdjustmentDto(a.Id, a.Kind, a.AccountingDate, a.WarehouseCode, a.VariantCode, a.MovementId, a.SourceDocumentType,
             a.SourceDocumentId, Money(a.Amount), a.InStock, a.CreatedAt))
         .ToList();
 
-    private sealed record HeadRow(int Id, string? Number, byte NewMethod, DateTime EffectiveDate, string Reason, byte Status, DateTime CreatedAt,
+    private sealed record HeadRow(int Id, string? Number, byte NewMethod, DateOnly EffectiveDate, string Reason, byte Status, DateTime CreatedAt,
         string? CreatedByName, byte[] RowVersion);
 
     private sealed record PreviewRow(string VariantCode, string VariantName, string WarehouseCode, string? DepotCode, decimal Qty, int OpenLayers, decimal Value,
         decimal? AverageCost);
 
-    private sealed record ListRow(int Id, string? Number, byte NewMethod, DateTime EffectiveDate, byte Status, int ItemCount, string? FirstItemName);
+    private sealed record ListRow(int Id, string? Number, byte NewMethod, DateOnly EffectiveDate, byte Status, int ItemCount, string? FirstItemName);
 
     private sealed record LayerRow(long Id, int WarehouseId, string WarehouseCode, string? DepotCode, int? LotId, string SourceDocument, string? OriginDocument,
-        DateTime LayerDate, decimal QtyIn, decimal QtyRemaining, decimal UnitCost, decimal ValueRemaining, bool IsNegative);
+        DateOnly LayerDate, decimal QtyIn, decimal QtyRemaining, decimal UnitCost, decimal ValueRemaining, bool IsNegative);
 
-    private sealed record ConsumptionRow(DateTime MovementDate, string Outbound, decimal Qty, string LayerDocument, decimal UnitCost, decimal Value);
+    private sealed record ConsumptionRow(DateOnly MovementDate, string Outbound, decimal Qty, string LayerDocument, decimal UnitCost, decimal Value);
 
-    private sealed record AdjustmentRow(long Id, byte Kind, DateTime AccountingDate, string WarehouseCode, string VariantCode, long? MovementId,
+    private sealed record AdjustmentRow(long Id, byte Kind, DateOnly AccountingDate, string WarehouseCode, string VariantCode, long? MovementId,
         string? SourceDocumentType, long? SourceDocumentId, decimal Amount, bool InStock, DateTime CreatedAt);
 }

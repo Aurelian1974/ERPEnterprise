@@ -15,7 +15,7 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_Construction_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new ConstructionListItemDto(r.Id, r.Number, r.Name, DateOnly.FromDateTime(r.StartDate), r.AssetGroupCode, r.ProjectCode,
+        return [.. rows.Select(r => new ConstructionListItemDto(r.Id, r.Number, r.Name, r.StartDate, r.AssetGroupCode, r.ProjectCode,
             FaAmounts.Money(r.Budget), FaAmounts.Money(r.AccumulatedAmount), FaAmounts.Money(r.SettledAmount), FaAmounts.Money(r.RemainingAmount), r.Status))];
     }
 
@@ -30,12 +30,12 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
         }
 
         var costs = await grid.ReadAsync<CostRow>().ConfigureAwait(false);
-        return new ConstructionData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.Name, DateOnly.FromDateTime(h.StartDate), h.AssetGroupId,
+        return new ConstructionData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.Name, h.StartDate, h.AssetGroupId,
             h.AssetGroupCode, h.ProjectId, h.ProjectCode, h.ProjectName, h.TargetAssetGroupId, h.TargetAssetGroupCode, h.TargetClassificationId,
             h.TargetClassificationCode, h.Budget, h.AccumulatedAmount, h.SettledAmount, h.Status, h.Notes, h.CreatedAt, h.CreatedBy,
-            [.. costs.Select(c => new ConstructionCostData(c.Id, c.TransactionTypeId, c.TransactionCode, c.CostKind, DateOnly.FromDateTime(c.CostDate), c.Amount, c.Qty,
+            [.. costs.Select(c => new ConstructionCostData(c.Id, c.TransactionTypeId, c.TransactionCode, c.CostKind, c.CostDate, c.Amount, c.Qty,
                 c.Description, c.PartnerId, c.PartnerName, c.CostCenterId, c.SourceDocumentType, c.SourceDocumentId, c.SourceLineId, c.SourceDocumentRef, c.Status,
-                c.ReversalDate is { } r ? DateOnly.FromDateTime(r) : null, c.ReversalReason, c.IfrsOnly))],
+                c.ReversalDate, c.ReversalReason, c.IfrsOnly))],
             h.RowVersion, h.IfrsOnlyAmount, h.IfrsOnlySettled);
     }
 
@@ -45,7 +45,7 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
         return session.Connection.QuerySingleAsync<SavedConstruction>(session.Proc("fa.usp_Construction_Save", new
         {
             construction.CompanyId, UserId = userId, construction.Id, construction.TransactionTypeId, construction.Number, construction.Name,
-            StartDate = construction.StartDate.ToDateTime(TimeOnly.MinValue), construction.AssetGroupId, construction.ProjectId, construction.TargetAssetGroupId,
+            StartDate = construction.StartDate, construction.AssetGroupId, construction.ProjectId, construction.TargetAssetGroupId,
             construction.TargetClassificationId, construction.Budget, construction.Notes, construction.RowVersion,
         }, ct));
     }
@@ -60,7 +60,7 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
         return session.Connection.QuerySingleAsync<AddedConstructionCost>(session.Proc("fa.usp_Construction_AddCost", new
         {
             cost.CompanyId, UserId = userId, cost.ConstructionId, cost.TransactionTypeId, CostKind = (byte)cost.Kind,
-            CostDate = cost.CostDate.ToDateTime(TimeOnly.MinValue), cost.Amount, cost.Qty, cost.Description, cost.PartnerId, cost.CostCenterId,
+            CostDate = cost.CostDate, cost.Amount, cost.Qty, cost.Description, cost.PartnerId, cost.CostCenterId,
             cost.SourceDocumentType, cost.SourceDocumentId, cost.SourceLineId, cost.SourceDocumentRef, cost.IfrsOnly,
         }, ct));
     }
@@ -78,7 +78,7 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
     public Task<SavedConstruction> ReverseCostAsync(int companyId, int userId, long costId, DateOnly reversalDate, string reason, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SavedConstruction>(session.Proc("fa.usp_Construction_ReverseCost", new
         {
-            CompanyId = companyId, UserId = userId, CostId = costId, ReversalDate = reversalDate.ToDateTime(TimeOnly.MinValue), Reason = reason,
+            CompanyId = companyId, UserId = userId, CostId = costId, ReversalDate = reversalDate, Reason = reason,
         }, ct));
 
     public Task RefreshAsync(int companyId, long id, CancellationToken ct) =>
@@ -95,17 +95,17 @@ public sealed class ConstructionStore(IDbSession session) : IConstructionStore
             SourceLineId = sourceLineId,
         }, ct));
 
-    private sealed record ListRow(long Id, string Number, string Name, DateTime StartDate, string AssetGroupCode, string ProjectCode, decimal? Budget,
+    private sealed record ListRow(long Id, string Number, string Name, DateOnly StartDate, string AssetGroupCode, string ProjectCode, decimal? Budget,
         decimal AccumulatedAmount, decimal SettledAmount, decimal RemainingAmount, byte Status);
 
-    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string Number, string Name, DateTime StartDate, int AssetGroupId,
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string Number, string Name, DateOnly StartDate, int AssetGroupId,
         string AssetGroupCode, int ProjectId, string ProjectCode, string ProjectName, int? TargetAssetGroupId, string? TargetAssetGroupCode,
         int? TargetClassificationId, string? TargetClassificationCode, decimal? Budget, decimal AccumulatedAmount, decimal SettledAmount, decimal IfrsOnlyAmount,
         decimal IfrsOnlySettled, byte Status, string? Notes, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
-    private sealed record CostRow(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateTime CostDate, decimal Amount, decimal? Qty,
+    private sealed record CostRow(long Id, int TransactionTypeId, string TransactionCode, byte CostKind, DateOnly CostDate, decimal Amount, decimal? Qty,
         string? Description, int? PartnerId, string? PartnerName, int? CostCenterId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-        string? SourceDocumentRef, byte Status, DateTime? ReversalDate, string? ReversalReason, bool IfrsOnly);
+        string? SourceDocumentRef, byte Status, DateOnly? ReversalDate, string? ReversalReason, bool IfrsOnly);
 }
 
 /// <summary>
@@ -122,7 +122,7 @@ public sealed class ConstructionLinkSource(IDbSession session) : ILinkableDocume
         ArgumentNullException.ThrowIfNull(query);
         var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("fa.usp_Construction_Source", new { query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses) }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocDate), r.Status, null, null, "RON"))];
+        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, null, null, "RON"))];
     }
 
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
@@ -133,7 +133,7 @@ public sealed class ConstructionLinkSource(IDbSession session) : ILinkableDocume
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, null, r.DocumentStatus, null, r.Amount, r.Amount, r.Label, "lei"))];
     }
 
-    private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status);
+    private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status);
 
     private sealed record LineRow(long DocumentId, byte DocumentStatus, decimal Amount, string Label);
 }

@@ -14,7 +14,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
     public async Task<OrgTreeDto> GetTreeAsync(int userId, DateOnly atDate, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_OrgTree_Get",
-            new { UserId = userId, AtDate = atDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { UserId = userId, AtDate = atDate }, ct)).ConfigureAwait(false);
         var groups = (await grid.ReadAsync<CompanyGroupNode>().ConfigureAwait(false)).ToList();
         var companies = (await grid.ReadAsync<CompanyNode>().ConfigureAwait(false)).ToList();
         var branches = (await grid.ReadAsync<BranchNode>().ConfigureAwait(false)).ToList();
@@ -26,7 +26,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
             .ToList();
         var statuses = (await grid.ReadAsync<FiscalStatusRow>().ConfigureAwait(false))
             .Select(r => new BranchFiscalStatusDto(r.BranchId, r.Status, r.CifBranchId, r.UatSirutaCode, r.CompanyVariantStatus, r.BranchVariantStatus,
-                r.NewSince is null ? null : DateOnly.FromDateTime(r.NewSince.Value)))
+                r.NewSince))
             .ToList();
         return new OrgTreeDto(groups, companies, branches, locations, contacts, shareholdings, statuses);
     }
@@ -80,7 +80,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
         ShareCapital = command.ShareCapital is null ? (decimal?)null : decimal.Parse(command.ShareCapital, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
         command.Address, command.City, command.CitySirutaCode, command.CountyCode, CountryCode = Ansi(command.CountryCode, 2), command.PostalCode, command.Phone, command.Email,
         command.DefaultPrecisionPolicyId, command.IncludeInConsolidation, command.IsActive, command.RowVersion, UserId = userId,
-        EffectiveFrom = command.EffectiveFrom?.ToDateTime(TimeOnly.MinValue),
+        EffectiveFrom = command.EffectiveFrom,
     }, ct);
 
     public Task<SavedEntity> SaveBranchAsync(SaveBranch command, int userId, CancellationToken ct) => SaveAsync("core.usp_Branch_Save", new
@@ -156,7 +156,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
         string? ExternalHolderCountryCode, string? ExternalHolderFiscalCode, decimal CapitalPercent, byte[] RowVersion);
 
     private sealed record FiscalStatusRow(int BranchId, byte Status, int? CifBranchId, int? UatSirutaCode, byte? CompanyVariantStatus,
-        byte? BranchVariantStatus, DateTime? NewSince);
+        byte? BranchVariantStatus, DateOnly? NewSince);
 
     private sealed record CompanyRow(int Id, int? GroupId, string Code, string Name, string FiscalCode, bool VatPayer, bool VatOnCollection,
         string TradeRegisterNo, decimal? ShareCapital, string Address, string City, int? CitySirutaCode, string? CountyCode, string CountryCode, string? PostalCode,
@@ -183,7 +183,7 @@ public sealed class NumberSeriesService(IDbSession session) : INumberSeriesServi
 
         var row = await session.Connection.QuerySingleAsync<AllocatedNumber>(session.Proc("core.usp_NumberSeries_Next", new
             {
-                CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate.ToDateTime(TimeOnly.MinValue),
+                CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate,
                 choice?.SeriesId, choice?.UserId, choice?.LocationId, PartnerScope = (byte?)choice?.PartnerScope,
             }, ct)).ConfigureAwait(false);
         return new DocumentNumber(row.Prefix, row.Year, row.Number, DocumentNumberFormat.Format(row.Prefix, row.Year, row.Number, row.Padding));
@@ -194,7 +194,7 @@ public sealed class NumberSeriesService(IDbSession session) : INumberSeriesServi
     {
         var rows = (await session.Connection.QueryAsync<OptionRow>(session.Proc("core.usp_NumberSeries_Options", new
             {
-                CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate.ToDateTime(TimeOnly.MinValue),
+                CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate,
                 choice?.UserId, choice?.LocationId, PartnerScope = (byte?)choice?.PartnerScope,
             }, ct)).ConfigureAwait(false)).ToList();
         var options = rows.Select(r => new NumberSeriesOption(r.SeriesId, r.Prefix, r.Year, DocumentNumberFormat.Format(r.Prefix, r.Year, r.NextNumber, r.Padding),

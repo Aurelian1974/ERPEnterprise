@@ -24,23 +24,23 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashFlow_ForecastInputs", new
         {
-            CompanyId = companyId, Start = Day(start), To = Day(to), TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
+            CompanyId = companyId, Start = start, To = to, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
         }, ct)).ConfigureAwait(false);
         var accounts = (await grid.ReadAsync<(int Id, string Code, string Name, byte Kind, string CurrencyCode, decimal Balance)>().ConfigureAwait(false))
             .Select(a => new ForecastAccountRow(a.Id, a.Code, a.Name, a.Kind, a.CurrencyCode.Trim(), a.Balance)).ToList();
-        var items = (await grid.ReadAsync<(long Id, int PartnerId, byte Role, byte Kind, string DocumentNo, DateTime DueDate, string CurrencyCode, decimal OpenAmount)>()
-            .ConfigureAwait(false)).Select(i => new ForecastOpenItemRow(i.Id, i.PartnerId, i.Role, i.Kind, i.DocumentNo, DateOnly.FromDateTime(i.DueDate),
+        var items = (await grid.ReadAsync<(long Id, int PartnerId, byte Role, byte Kind, string DocumentNo, DateOnly DueDate, string CurrencyCode, decimal OpenAmount)>()
+            .ConfigureAwait(false)).Select(i => new ForecastOpenItemRow(i.Id, i.PartnerId, i.Role, i.Kind, i.DocumentNo, i.DueDate,
                 i.CurrencyCode.Trim(), i.OpenAmount)).ToList();
-        var proposals = (await grid.ReadAsync<(long LineId, string Number, DateTime Planned, int PartnerId, int AccountId, string CurrencyCode, decimal Amount)>()
-            .ConfigureAwait(false)).Select(p => new ForecastProposalRow(p.LineId, p.Number, DateOnly.FromDateTime(p.Planned), p.PartnerId, p.AccountId,
+        var proposals = (await grid.ReadAsync<(long LineId, string Number, DateOnly Planned, int PartnerId, int AccountId, string CurrencyCode, decimal Amount)>()
+            .ConfigureAwait(false)).Select(p => new ForecastProposalRow(p.LineId, p.Number, p.Planned, p.PartnerId, p.AccountId,
                 p.CurrencyCode.Trim(), p.Amount)).ToList();
-        var orders = (await grid.ReadAsync<(int Id, DateTime Date, int? PartnerId, int AccountId, string CurrencyCode, decimal Amount)>().ConfigureAwait(false))
-            .Select(o => new ForecastDraftOrderRow(o.Id, DateOnly.FromDateTime(o.Date), o.PartnerId, o.AccountId, o.CurrencyCode.Trim(), o.Amount)).ToList();
+        var orders = (await grid.ReadAsync<(int Id, DateOnly Date, int? PartnerId, int AccountId, string CurrencyCode, decimal Amount)>().ConfigureAwait(false))
+            .Select(o => new ForecastDraftOrderRow(o.Id, o.Date, o.PartnerId, o.AccountId, o.CurrencyCode.Trim(), o.Amount)).ToList();
         var plans = (await grid.ReadAsync<PlanRow>().ConfigureAwait(false)).Select(p => new ForecastPlanRow(p.Id, p.CategoryId, p.Direction, p.Description,
-            p.CurrencyCode.Trim(), p.Amount, p.TreasuryAccountId, DateOnly.FromDateTime(p.FirstDate), (Recurrence)p.Recurrence, p.RecurrenceDay,
-            p.EndDate is { } e ? DateOnly.FromDateTime(e) : null, p.Probability)).ToList();
-        var cards = (await grid.ReadAsync<(int Id, DateTime Date, decimal Gross)>().ConfigureAwait(false))
-            .Select(c => new ForecastCardRow(c.Id, DateOnly.FromDateTime(c.Date), c.Gross)).ToList();
+            p.CurrencyCode.Trim(), p.Amount, p.TreasuryAccountId, p.FirstDate, (Recurrence)p.Recurrence, p.RecurrenceDay,
+            p.EndDate, p.Probability)).ToList();
+        var cards = (await grid.ReadAsync<(int Id, DateOnly Date, decimal Gross)>().ConfigureAwait(false))
+            .Select(c => new ForecastCardRow(c.Id, c.Date, c.Gross)).ToList();
         var behavior = (await grid.ReadAsync<ForecastBehaviorRow>().ConfigureAwait(false)).ToList();
         return new CashFlowInputs(accounts, items, proposals, orders, plans, cards, behavior);
     }
@@ -66,7 +66,7 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
     public Task<int> RecalculateBehaviorAsync(int companyId, DateOnly asOf, int historyMonths, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_PartnerPaymentBehavior_Recalculate", new
         {
-            CompanyId = companyId, AsOf = Day(asOf), HistoryMonths = historyMonths, UserId = userId,
+            CompanyId = companyId, AsOf = asOf, HistoryMonths = historyMonths, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<DelayBucketDto>> BucketsAsync(int companyId, CancellationToken ct) =>
@@ -88,14 +88,14 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
         (await session.Connection.QueryAsync<PlanItemRow>(session.Proc("fin.usp_CashFlowPlanItem_List", new { CompanyId = companyId, IncludeInactive = includeInactive }, ct))
             .ConfigureAwait(false))
         .Select(p => new CashFlowPlanItemDto(p.Id, p.CategoryId, p.CategoryCode, p.CategoryName, p.Direction, p.Description, p.CurrencyCode.Trim(),
-            Money.Format(p.Amount), p.TreasuryAccountId, p.TreasuryAccountCode, DateOnly.FromDateTime(p.FirstDate), (Recurrence)p.Recurrence, p.RecurrenceDay,
-            p.EndDate is { } e ? DateOnly.FromDateTime(e) : null, p.IsActive, p.Probability, p.RowVersion)).ToList();
+            Money.Format(p.Amount), p.TreasuryAccountId, p.TreasuryAccountCode, p.FirstDate, (Recurrence)p.Recurrence, p.RecurrenceDay,
+            p.EndDate, p.IsActive, p.Probability, p.RowVersion)).ToList();
 
     public Task<int> SavePlanItemAsync(int companyId, CashFlowPlanItemRecord item, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowPlanItem_Save", new
         {
             CompanyId = companyId, item.Id, item.CategoryId, item.Description, item.CurrencyCode, item.Amount, item.TreasuryAccountId,
-            FirstDate = Day(item.FirstDate), Recurrence = (byte)item.Recurrence, item.RecurrenceDay, EndDate = item.EndDate is { } e ? Day(e) : (DateTime?)null,
+            FirstDate = item.FirstDate, Recurrence = (byte)item.Recurrence, item.RecurrenceDay, EndDate = item.EndDate,
             item.IsActive, item.Probability, item.RowVersion, UserId = userId,
         }, ct));
 
@@ -106,13 +106,11 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
         int.TryParse(await session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct))
             .ConfigureAwait(false), NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
     private sealed record PlanRow(int Id, int CategoryId, byte Direction, string Description, string CurrencyCode, decimal Amount, int? TreasuryAccountId,
-        DateTime FirstDate, byte Recurrence, byte? RecurrenceDay, DateTime? EndDate, byte Probability);
+        DateOnly FirstDate, byte Recurrence, byte? RecurrenceDay, DateOnly? EndDate, byte Probability);
 
     private sealed record PlanItemRow(int Id, int CategoryId, string CategoryCode, string CategoryName, byte Direction, string Description, string CurrencyCode,
-        decimal Amount, int? TreasuryAccountId, string? TreasuryAccountCode, DateTime FirstDate, byte Recurrence, byte? RecurrenceDay, DateTime? EndDate,
+        decimal Amount, int? TreasuryAccountId, string? TreasuryAccountCode, DateOnly FirstDate, byte Recurrence, byte? RecurrenceDay, DateOnly? EndDate,
         bool IsActive, byte Probability, byte[] RowVersion);
 }
 
@@ -131,7 +129,7 @@ public sealed class PaymentBehaviorRecalculation(FinanceConnection connection, T
     {
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
-        var today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue);
+        var today = BusinessDay.Today(clock);
         var companies = (await sql.QueryAsync<(int CompanyId, int HistoryMonths)>(DbCommands.Proc("fin.usp_PartnerPaymentBehavior_Companies", null, null, ct)).ConfigureAwait(false)).ToList();
         foreach (var (companyId, months) in companies)
         {

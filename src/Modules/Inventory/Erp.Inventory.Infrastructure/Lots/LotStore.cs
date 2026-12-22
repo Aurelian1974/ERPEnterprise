@@ -29,18 +29,14 @@ public sealed class LotStore(IDbSession session) : ILotStore
         }
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
     public async Task<IReadOnlyList<LotItemDto>> ListAsync(int companyId, int? itemVariantId, int? warehouseId, string? search, int? expiringWithinDays,
         DateOnly today, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_Lot_List", new
         {
             CompanyId = companyId, ItemVariantId = itemVariantId, WarehouseId = warehouseId, Search = search, ExpiringWithinDays = expiringWithinDays,
-            Today = today.ToDateTime(TimeOnly.MinValue),
+            Today = today,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new LotItemDto(r.LotId, r.ItemVariantId, r.VariantCode, r.VariantName, r.LotCode, r.CkuCode, r.SupplierLotCode, Date(r.ExpiryDate), r.ExpiryKind,
+        .Select(r => new LotItemDto(r.LotId, r.ItemVariantId, r.VariantCode, r.VariantName, r.LotCode, r.CkuCode, r.SupplierLotCode, r.ExpiryDate, r.ExpiryKind,
             r.DaysLeft, (LotStatus)r.Status, r.IsTechnical, r.WarehouseId, r.WarehouseCode, Quantity.Format(r.QtyOnHand)) { WarehouseDimensionId = r.WarehouseDimensionId })
         .ToList();
 
@@ -49,7 +45,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
         ArgumentNullException.ThrowIfNull(lookup);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_Get", new
         {
-            CompanyId = companyId, lookup.LotId, lookup.CkuCode, lookup.CkuUid, lookup.ItemVariantId, lookup.LotCode, ExpiryDate = Date(lookup.ExpiryDate),
+            CompanyId = companyId, lookup.LotId, lookup.CkuCode, lookup.CkuUid, lookup.ItemVariantId, lookup.LotCode, ExpiryDate = lookup.ExpiryDate,
         }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<HeadRow>().ConfigureAwait(false);
         if (head is null)
@@ -63,8 +59,8 @@ public sealed class LotStore(IDbSession session) : ILotStore
         var stock = (await grid.ReadAsync<(int WarehouseId, string WarehouseCode, decimal QtyOnHand)>().ConfigureAwait(false))
             .Select(s => new LotStockDto(s.WarehouseId, s.WarehouseCode, Quantity.Format(s.QtyOnHand))).ToList();
         return new LotDto(head.LotId, head.ItemVariantId, head.VariantCode, head.VariantName, head.LotCode, head.CkuCode, head.CkuUid, head.SupplierLotCode,
-            head.SupplierPartnerId, head.SupplierName, Date(head.ProductionDate), Date(head.ExpiryDate), head.ExpiryKind, head.CountryOfOriginCode,
-            (LotStatus)head.Status, head.StatusReason, head.IsTechnical, Date(head.FirstReceiptDate), history, stock, head.RowVersion);
+            head.SupplierPartnerId, head.SupplierName, head.ProductionDate, head.ExpiryDate, head.ExpiryKind, head.CountryOfOriginCode,
+            (LotStatus)head.Status, head.StatusReason, head.IsTechnical, head.FirstReceiptDate, history, stock, head.RowVersion);
     }
 
     public Task<LotStatusChange> ChangeStatusAsync(int companyId, int lotId, LotStatus to, string? reason, byte[]? rowVersion, string? documentType,
@@ -83,18 +79,18 @@ public sealed class LotStore(IDbSession session) : ILotStore
         string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
         Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_Lot_Update", new
         {
-            CompanyId = companyId, LotId = lotId, SupplierLotCode = supplierLotCode, CountryOfOriginCode = countryCode, ProductionDate = Date(productionDate),
-            ExpiryDate = Date(expiryDate), Reason = reason, RowVersion = rowVersion, UserId = userId,
+            CompanyId = companyId, LotId = lotId, SupplierLotCode = supplierLotCode, CountryOfOriginCode = countryCode, ProductionDate = productionDate,
+            ExpiryDate = expiryDate, Reason = reason, RowVersion = rowVersion, UserId = userId,
         }, ct)));
 
     public async Task<LotExpiryScan> ExpiryScanAsync(int companyId, DateOnly today, int userId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_ExpiryScan",
-            new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue), UserId = userId }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Today = today, UserId = userId }, ct)).ConfigureAwait(false);
         var expired = (await grid.ReadAsync<(int LotId, int ItemVariantId, string LotCode, byte FromStatus, int? SupplierPartnerId)>().ConfigureAwait(false))
             .Select(e => (e.LotId, e.ItemVariantId, e.LotCode, (LotStatus)e.FromStatus, e.SupplierPartnerId)).ToList();
-        var warnings = (await grid.ReadAsync<(int WarehouseId, int LotId, int ItemVariantId, DateTime ExpiryDate, decimal QtyOnHand)>().ConfigureAwait(false))
-            .Select(w => (w.WarehouseId, new LotExpiryLine(w.LotId, w.ItemVariantId, DateOnly.FromDateTime(w.ExpiryDate), w.QtyOnHand))).ToList();
+        var warnings = (await grid.ReadAsync<(int WarehouseId, int LotId, int ItemVariantId, DateOnly ExpiryDate, decimal QtyOnHand)>().ConfigureAwait(false))
+            .Select(w => (w.WarehouseId, new LotExpiryLine(w.LotId, w.ItemVariantId, w.ExpiryDate, w.QtyOnHand))).ToList();
         return new LotExpiryScan(expired, warnings);
     }
 
@@ -104,11 +100,11 @@ public sealed class LotStore(IDbSession session) : ILotStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_Propose", new
         {
             CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, ItemVariantId = itemVariantId, PartnerId = partnerId,
-            OnDate = onDate.ToDateTime(TimeOnly.MinValue), ExcludeReservationsOfSourceLineId = excludeReservationsOfSourceLineId,
+            OnDate = onDate, ExcludeReservationsOfSourceLineId = excludeReservationsOfSourceLineId,
         }, ct)).ConfigureAwait(false);
         var lots = (await grid.ReadAsync<CandidateRow>().ConfigureAwait(false))
-            .Select(c => new LotCandidate(c.WarehouseId, c.DepotId, c.ItemVariantId, c.LotId, c.LotCode, c.Status, Date(c.ExpiryDate), c.ExpiryKind,
-                Date(c.FirstReceiptDate), c.IsTechnical, c.Available) { CkuCode = c.CkuCode })
+            .Select(c => new LotCandidate(c.WarehouseId, c.DepotId, c.ItemVariantId, c.LotId, c.LotCode, c.Status, c.ExpiryDate, c.ExpiryKind,
+                c.FirstReceiptDate, c.IsTechnical, c.Available) { CkuCode = c.CkuCode })
             .ToList();
         var settings = await grid.ReadSingleOrDefaultAsync<(int MinRemainingDays, byte PickRule)>().ConfigureAwait(false);
         return (lots, settings.MinRemainingDays, settings.PickRule == 0 ? (byte)1 : settings.PickRule);
@@ -123,12 +119,12 @@ public sealed class LotStore(IDbSession session) : ILotStore
             }, ct)).ConfigureAwait(false)).ToList());
 
     private sealed record ItemRow(int LotId, int ItemVariantId, string VariantCode, string VariantName, string LotCode, string CkuCode, string? SupplierLotCode,
-        DateTime? ExpiryDate, byte? ExpiryKind, int? DaysLeft, byte Status, bool IsTechnical, int WarehouseId, string WarehouseCode, int WarehouseDimensionId,
+        DateOnly? ExpiryDate, byte? ExpiryKind, int? DaysLeft, byte Status, bool IsTechnical, int WarehouseId, string WarehouseCode, int WarehouseDimensionId,
         decimal QtyOnHand);
 
     private sealed record HeadRow(int LotId, int ItemVariantId, string VariantCode, string VariantName, string LotCode, string CkuCode, Guid CkuUid,
-        string? SupplierLotCode, int? SupplierPartnerId, string? SupplierName, DateTime? ProductionDate, DateTime? ExpiryDate, byte? ExpiryKind,
-        string? CountryOfOriginCode, byte Status, string? StatusReason, bool IsTechnical, DateTime? FirstReceiptDate, byte[] RowVersion);
+        string? SupplierLotCode, int? SupplierPartnerId, string? SupplierName, DateOnly? ProductionDate, DateOnly? ExpiryDate, byte? ExpiryKind,
+        string? CountryOfOriginCode, byte Status, string? StatusReason, bool IsTechnical, DateOnly? FirstReceiptDate, byte[] RowVersion);
 
     private sealed record HistoryRow(byte? FromStatus, byte ToStatus, string? Reason, string? SourceDocumentType, long? SourceDocumentId, DateTime ChangedAt,
         string? ChangedByName);
@@ -136,7 +132,7 @@ public sealed class LotStore(IDbSession session) : ILotStore
     private sealed record ChangeRow(int LotId, int ItemVariantId, string LotCode, byte FromStatus, byte ToStatus, int? SupplierPartnerId, byte[] RowVersion);
 
     private sealed record CandidateRow(int WarehouseId, int? DepotId, int ItemVariantId, int LotId, string CkuCode, string LotCode, byte Status,
-        DateTime? ExpiryDate, byte? ExpiryKind, DateTime? FirstReceiptDate, bool IsTechnical, decimal Available);
+        DateOnly? ExpiryDate, byte? ExpiryKind, DateOnly? FirstReceiptDate, bool IsTechnical, decimal Available);
 }
 
 /// <summary>

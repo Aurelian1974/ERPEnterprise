@@ -13,7 +13,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     public async Task<IReadOnlyList<PurchaseOrderRow>> ListAsync(int companyId, OrderListView view, int? partnerId, int? buyerUserId, DateOnly today, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseOrder_List", new
         {
-            CompanyId = companyId, View = (byte)view, PartnerId = partnerId, BuyerUserId = buyerUserId, Today = today.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, View = (byte)view, PartnerId = partnerId, BuyerUserId = buyerUserId, Today = today,
         }, ct)).ConfigureAwait(false)).Select(r => r.ToRow())];
 
     public async Task<IReadOnlyList<OrderAwardRow>> AwardSnapshotAsync(int companyId, long id, CancellationToken ct) =>
@@ -67,9 +67,9 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     {
         var saved = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("purch.usp_PurchaseOrder_Save", new
         {
-            o.Id, CompanyId = companyId, o.TransactionTypeId, DocDate = o.DocDate.ToDateTime(TimeOnly.MinValue), o.PartnerId, o.BuyerUserId, o.CurrencyCode, o.PaymentTermDays,
-            o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.DeliveryWarehouseId, RequestedDate = o.RequestedDate.ToDateTime(TimeOnly.MinValue),
-            DeliveryDate = o.DeliveryDate.ToDateTime(TimeOnly.MinValue), o.SupplierEmail,
+            o.Id, CompanyId = companyId, o.TransactionTypeId, DocDate = o.DocDate, o.PartnerId, o.BuyerUserId, o.CurrencyCode, o.PaymentTermDays,
+            o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.DeliveryWarehouseId, RequestedDate = o.RequestedDate,
+            DeliveryDate = o.DeliveryDate, o.SupplierEmail,
             o.Language, o.NoteToSupplier, o.InternalNote, o.ConfirmationRequired, o.NetAmount, o.VatAmount, o.TotalAmount, o.NetAmountRon, Lines = JsonSerializer.Serialize(o.Lines),
             o.RowVersion, ActorId = userId,
         }, ct)).ConfigureAwait(false);
@@ -115,14 +115,14 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         {
             CompanyId = companyId, Variants = itemVariantIds.Count == 0 ? null : JsonSerializer.Serialize(itemVariantIds), WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false)).Select(r => new PurchaseSupplyRow(r.PurchaseOrderId, r.Number, r.PartnerId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase,
-            DateOnly.FromDateTime(r.ExpectedDate), r.IsConfirmed))];
+            r.ExpectedDate, r.IsConfirmed))];
 
     public async Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenCommitmentsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<CommitmentRow>(session.Proc("purch.usp_PurchaseCommitment_Open", new
         {
-            CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, From = from, To = to,
         }, ct)).ConfigureAwait(false)).Select(r => new PurchaseCommitmentRow(r.OrderId, r.Number, r.PartnerId, r.CurrencyCode.Trim(), r.AmountWithVat, r.AmountWithVatRon,
-            DateOnly.FromDateTime(r.ExpectedPaymentDate), r.IsAdvance, r.IsConfirmed))];
+            r.ExpectedPaymentDate, r.IsAdvance, r.IsConfirmed))];
 
     public async Task<ApprovalPlan> PlanAsync(int companyId, string documentType, long documentId, CancellationToken ct)
     {
@@ -153,7 +153,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         var head = await sets.ReadSingleAsync<BriefRow>().ConfigureAwait(false);
         var actions = (await sets.ReadAsync<ActionRow>().ConfigureAwait(false)).Select(a => new ConfirmLineAction(a.LineId, a.CloseRestBase, a.RevisePrice)).ToList();
         var lines = (await sets.ReadAsync<ConfirmedRow>().ConfigureAwait(false))
-            .Select(r => new OrderConfirmedLine(r.ItemVariantId, DateOnly.FromDateTime(r.RequestedDate), r.OrderedQty, r.ConfirmedQty, Date(r.ConfirmedDate), r.HasDifference)).ToList();
+            .Select(r => new OrderConfirmedLine(r.ItemVariantId, r.RequestedDate, r.OrderedQty, r.ConfirmedQty, r.ConfirmedDate, r.HasDifference)).ToList();
         return new ConfirmResult(new OrderBrief(head.Id, head.Number, (PurchaseOrderStatus)head.Status, head.Revision, head.PartnerId, head.RowVersion), actions, lines);
     }
 
@@ -195,11 +195,11 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     public async Task<FollowUpResult> FollowUpAsync(int companyId, DateOnly today, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseOrder_FollowUp",
-            new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Today = today }, ct)).ConfigureAwait(false);
         var reminders = (await sets.ReadAsync<ReminderRow>().ConfigureAwait(false)).Select(r => new OrderReminder(r.OrderId, r.Number, r.Kind, r.PartnerId, r.PartnerName,
-            r.SupplierEmail, r.AutoEmailSupplier, r.BuyerUserId, Date(r.ExpectedDate), r.SentAt)).ToList();
+            r.SupplierEmail, r.AutoEmailSupplier, r.BuyerUserId, r.ExpectedDate, r.SentAt)).ToList();
         var late = (await sets.ReadAsync<LateRow>().ConfigureAwait(false)).Select(l => new OrderLateLine(l.OrderId, l.LineNumber, l.VariantCode, l.VariantName, l.UomCode, l.RestQty,
-            DateOnly.FromDateTime(l.ExpectedDate))).ToList();
+            l.ExpectedDate)).ToList();
         return new FollowUpResult(reminders, late);
     }
 
@@ -236,28 +236,26 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
             CompanyId = companyId, DocumentType = documentType, Rules = JsonSerializer.Serialize(rules), ActorId = userId,
         }, ct));
 
-    private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
-
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
-    private sealed record ListRow(long Id, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int BuyerUserId, string CurrencyCode, byte Status, short Revision,
-        bool ConfirmationRequired, decimal NetAmount, decimal NetAmountRon, decimal TotalAmount, DateTime? SentAt, byte RequiredLevel, byte CurrentLevel, DateTime? NextExpectedDate,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int BuyerUserId, string CurrencyCode, byte Status, short Revision,
+        bool ConfirmationRequired, decimal NetAmount, decimal NetAmountRon, decimal TotalAmount, DateTime? SentAt, byte RequiredLevel, byte CurrentLevel, DateOnly? NextExpectedDate,
         decimal ReceivedPct, decimal InvoicedPct, bool IsOverdue, byte[] RowVersion)
     {
-        public PurchaseOrderRow ToRow() => new(Id, Number, DateOnly.FromDateTime(DocDate), PartnerId, PartnerName, BuyerUserId, CurrencyCode.Trim(), (PurchaseOrderStatus)Status, Revision,
-            ConfirmationRequired, NetAmount, NetAmountRon, TotalAmount, SentAt, RequiredLevel, CurrentLevel, Date(NextExpectedDate), ReceivedPct, InvoicedPct, IsOverdue, RowVersion);
+        public PurchaseOrderRow ToRow() => new(Id, Number, DocDate, PartnerId, PartnerName, BuyerUserId, CurrencyCode.Trim(), (PurchaseOrderStatus)Status, Revision,
+            ConfirmationRequired, NetAmount, NetAmountRon, TotalAmount, SentAt, RequiredLevel, CurrentLevel, NextExpectedDate, ReceivedPct, InvoicedPct, IsOverdue, RowVersion);
     }
 
-    private sealed record HeaderRow(long Id, string? Number, DateTime DocDate, int TransactionTypeId, string TransactionCode, int PartnerId, string PartnerName, int BuyerUserId,
+    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, int PartnerId, string PartnerName, int BuyerUserId,
         string BuyerName, string CurrencyCode, short PaymentTermDays, decimal AdvancePct, string? Incoterm, string? IncotermPlace, string? TransportModeCode, int? DeliveryWarehouseId,
-        DateTime RequestedDate, DateTime DeliveryDate, string? SupplierEmail, string Language, string? NoteToSupplier, string? InternalNote, byte Status, short Revision, bool ConfirmationRequired,
+        DateOnly RequestedDate, DateOnly DeliveryDate, string? SupplierEmail, string Language, string? NoteToSupplier, string? InternalNote, byte Status, short Revision, bool ConfirmationRequired,
         string? SupplierConfirmationRef, DateTime? ConfirmedAt, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon, decimal? ApprovedNetAmountRon,
         byte RequiredLevel, byte CurrentLevel, DateTime? SubmittedAt, int? SubmittedBy, DateTime? SentAt, int? SentBy, DateTime? ClosedAt, DateTime? CancelledAt, string? CancelReason,
         int CreatedBy, byte[] RowVersion)
     {
-        public PurchaseOrderHeaderDto ToDto() => new(Id, Number, DateOnly.FromDateTime(DocDate), TransactionTypeId, TransactionCode, PartnerId, PartnerName, BuyerUserId, BuyerName,
-            CurrencyCode.Trim(), PaymentTermDays, AdvancePct, Incoterm?.Trim(), IncotermPlace, TransportModeCode?.Trim(), DeliveryWarehouseId, DateOnly.FromDateTime(RequestedDate),
-            DateOnly.FromDateTime(DeliveryDate), SupplierEmail, Language.Trim(), NoteToSupplier, InternalNote, (PurchaseOrderStatus)Status, Revision, ConfirmationRequired, SupplierConfirmationRef, ConfirmedAt, NetAmount,
+        public PurchaseOrderHeaderDto ToDto() => new(Id, Number, DocDate, TransactionTypeId, TransactionCode, PartnerId, PartnerName, BuyerUserId, BuyerName,
+            CurrencyCode.Trim(), PaymentTermDays, AdvancePct, Incoterm?.Trim(), IncotermPlace, TransportModeCode?.Trim(), DeliveryWarehouseId, RequestedDate,
+            DeliveryDate, SupplierEmail, Language.Trim(), NoteToSupplier, InternalNote, (PurchaseOrderStatus)Status, Revision, ConfirmationRequired, SupplierConfirmationRef, ConfirmedAt, NetAmount,
             VatAmount, TotalAmount, NetAmountRon, ApprovedNetAmountRon, RequiredLevel, CurrentLevel, SubmittedAt, SubmittedBy, SentAt, SentBy, ClosedAt, CancelledAt, CancelReason,
             CreatedBy, RowVersion);
     }
@@ -267,10 +265,10 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         decimal NetAmount, string? SupplierItemCode, int? CostCenterId, int? ProjectId, decimal? ConfirmedUnitPrice, byte ConfirmationState, bool IsClosed, decimal ReceivedBase,
         decimal InvoicedBase, decimal ClosedBase);
 
-    private sealed record ScheduleRow(long Id, long LineId, short Seq, DateTime RequestedDate, decimal Qty, DateTime? ConfirmedDate, decimal? ConfirmedQty, DateTime ExpectedDate,
+    private sealed record ScheduleRow(long Id, long LineId, short Seq, DateOnly RequestedDate, decimal Qty, DateOnly? ConfirmedDate, decimal? ConfirmedQty, DateOnly ExpectedDate,
         bool IsOpen)
     {
-        public PurchaseOrderScheduleDto ToDto() => new(Id, Seq, DateOnly.FromDateTime(RequestedDate), Qty, Date(ConfirmedDate), ConfirmedQty, DateOnly.FromDateTime(ExpectedDate), IsOpen, 0m);
+        public PurchaseOrderScheduleDto ToDto() => new(Id, Seq, RequestedDate, Qty, ConfirmedDate, ConfirmedQty, ExpectedDate, IsOpen, 0m);
     }
 
     private sealed record ApprovalRow(long Id, byte Level, int UserId, string UserName, byte Decision, DateTime DecidedAt, string? Comment);
@@ -296,8 +294,8 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     private sealed record ActionRow(long LineId, decimal CloseRestBase, decimal? RevisePrice);
 
-    private sealed record ConfirmedRow(int ItemVariantId, int UomId, long LineId, long ScheduleId, decimal OrderedQty, decimal? ConfirmedQty, DateTime? ConfirmedDate,
-        DateTime RequestedDate, bool HasDifference);
+    private sealed record ConfirmedRow(int ItemVariantId, int UomId, long LineId, long ScheduleId, decimal OrderedQty, decimal? ConfirmedQty, DateOnly? ConfirmedDate,
+        DateOnly RequestedDate, bool HasDifference);
 
     private sealed record RevisedRow(long Id, string Number, byte Status, short Revision, int PartnerId, bool NeedsApproval, decimal NetAmountRonBefore, decimal NetAmountRonAfter,
         byte[] RowVersion);
@@ -307,21 +305,20 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     private sealed record RefreshRow(byte OldStatus, byte NewStatus);
 
     private sealed record ReminderRow(long OrderId, string Number, byte Kind, int PartnerId, string PartnerName, string? SupplierEmail, bool AutoEmailSupplier, int BuyerUserId,
-        DateTime? ExpectedDate, DateTime? SentAt);
+        DateOnly? ExpectedDate, DateTime? SentAt);
 
-    private sealed record LateRow(long OrderId, short LineNumber, string VariantCode, string VariantName, string UomCode, decimal RestQty, DateTime ExpectedDate);
+    private sealed record LateRow(long OrderId, short LineNumber, string VariantCode, string VariantName, string UomCode, decimal RestQty, DateOnly ExpectedDate);
 
     private sealed record RevisionRow(long Id, short Revision, DateTime ChangedAt, int ChangedBy, string Reason, decimal NetAmountRonBefore, decimal NetAmountRonAfter,
         bool RequiredReapproval, DateTime? SentAt, string? SnapshotJson);
 
-
     private sealed record SentRow(long Id, string Number, byte Status, short Revision, int PartnerId, string CurrencyCode, decimal NetAmount, decimal NetAmountRon,
         int? DeliveryWarehouseId, byte[] RowVersion);
 
-    private sealed record CommitmentRow(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal AmountWithVat, decimal AmountWithVatRon, DateTime ExpectedPaymentDate,
+    private sealed record CommitmentRow(long OrderId, string Number, int PartnerId, string CurrencyCode, decimal AmountWithVat, decimal AmountWithVatRon, DateOnly ExpectedPaymentDate,
         bool IsAdvance, bool IsConfirmed);
 
-    private sealed record SupplyRow(long PurchaseOrderId, string Number, int PartnerId, int ItemVariantId, int? WarehouseId, decimal OpenQtyBase, DateTime ExpectedDate, bool IsConfirmed);
+    private sealed record SupplyRow(long PurchaseOrderId, string Number, int PartnerId, int ItemVariantId, int? WarehouseId, decimal OpenQtyBase, DateOnly ExpectedDate, bool IsConfirmed);
 
     private sealed record PlanRow(byte RequiredLevel, decimal BasisValueRon);
 

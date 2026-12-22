@@ -19,12 +19,12 @@ public sealed class CostRecalcStore(IDbSession session) : ICostRecalcStore
             table.AddRow(k.WarehouseId, k.DepotId, k.ItemVariantId, k.LotId);
         }
 
-        var date = fromDate == DateOnly.MinValue ? new DateTime(1900, 1, 1) : fromDate.ToDateTime(TimeOnly.MinValue);
+        var date = fromDate == DateOnly.MinValue ? new DateOnly(1900, 1, 1) : fromDate;
         return (await session.Connection.QueryAsync<QueueRow>(session.Proc("inv.usp_CostRecalc_Enqueue", new
         {
             CompanyId = companyId, Keys = table.AsTableValuedParameter("inv.tt_CostKey"), FromDate = date,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new QueuedCostKey(new CostKey(r.WarehouseId, r.DepotId, r.ItemVariantId, r.LotId), DateOnly.FromDateTime(r.FromDate), r.MovementCount,
+        .Select(r => new QueuedCostKey(new CostKey(r.WarehouseId, r.DepotId, r.ItemVariantId, r.LotId), r.FromDate, r.MovementCount,
             r.CostRecalcScope))
         .ToList();
     }
@@ -36,14 +36,14 @@ public sealed class CostRecalcStore(IDbSession session) : ICostRecalcStore
             CompanyId = companyId, key.WarehouseId, key.DepotId, key.ItemVariantId, key.LotId,
         }, ct)).ConfigureAwait(false);
         var head = await grid.ReadSingleAsync<(byte Method, decimal? FallbackUnitCost, bool IsForced)>().ConfigureAwait(false);
-        var movements = (await grid.ReadAsync<MovementRow>().ConfigureAwait(false)).Select(m => new CostHistoryMovement(m.Id, DateOnly.FromDateTime(m.MovementDate),
-            DateOnly.FromDateTime(m.AccountingDate), m.PostingSeq, m.QtyBase, m.UnitCost, m.CostAmount, m.CounterMovementId, m.ReversalOfId, m.SourceModule,
+        var movements = (await grid.ReadAsync<MovementRow>().ConfigureAwait(false)).Select(m => new CostHistoryMovement(m.Id, m.MovementDate,
+            m.AccountingDate, m.PostingSeq, m.QtyBase, m.UnitCost, m.CostAmount, m.CounterMovementId, m.ReversalOfId, m.SourceModule,
             m.SourceDocumentType, m.SourceDocumentId)).ToList();
         var amounts = (await grid.ReadAsync<(long MovementId, decimal CostAmount)>().ConfigureAwait(false)).ToDictionary(a => a.MovementId, a => a.CostAmount);
         var parts = (await grid.ReadAsync<PartRow>().ConfigureAwait(false))
-            .ToLookup(p => p.OutboundMovementId, p => new CostCounterPart(p.Qty, p.CostAmount, DateOnly.FromDateTime(p.LayerDate), p.PostingSeq, p.LayerId));
-        var changes = (await grid.ReadAsync<(DateTime EffectiveDate, byte OldMethod, byte NewMethod)>().ConfigureAwait(false))
-            .Select(c => (DateOnly.FromDateTime(c.EffectiveDate), (CostMethod)c.OldMethod, (CostMethod)c.NewMethod)).ToList();
+            .ToLookup(p => p.OutboundMovementId, p => new CostCounterPart(p.Qty, p.CostAmount, p.LayerDate, p.PostingSeq, p.LayerId));
+        var changes = (await grid.ReadAsync<(DateOnly EffectiveDate, byte OldMethod, byte NewMethod)>().ConfigureAwait(false))
+            .Select(c => (c.EffectiveDate, (CostMethod)c.OldMethod, (CostMethod)c.NewMethod)).ToList();
         return new CostHistory((CostMethod)head.Method, head.FallbackUnitCost, movements, amounts, parts) { MethodChanges = head.IsForced ? [] : changes };
     }
 
@@ -73,29 +73,29 @@ public sealed class CostRecalcStore(IDbSession session) : ICostRecalcStore
             Adjustments = StockMovementStore.AdjustmentTable(adjustments).AsTableValuedParameter("inv.tt_CostAdjustmentWrite"),
             state.Qty, state.Value, state.LastUnitCost, UserId = userId,
             AdjustmentDocumentType = attribution?.DocumentType, AdjustmentDocumentId = attribution?.DocumentId,
-            AdjustmentDate = attribution?.AccountingDate.ToDateTime(TimeOnly.MinValue),
+            AdjustmentDate = attribution?.AccountingDate,
         }, ct)).ConfigureAwait(false))
-        .Select(f => (new CostKey(f.WarehouseId, f.DepotId, f.ItemVariantId, f.LotId), DateOnly.FromDateTime(f.FromDate)))
+        .Select(f => (new CostKey(f.WarehouseId, f.DepotId, f.ItemVariantId, f.LotId), f.FromDate))
         .ToList();
     }
 
     public async Task<IReadOnlyList<CostRecalcQueueItemDto>> QueueAsync(int? companyId, int top, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_CostRecalcQueue_List", new { CompanyId = companyId, Top = top }, ct)).ConfigureAwait(false))
         .Select(r => new CostRecalcQueueItemDto(r.CompanyId, r.WarehouseId, r.WarehouseCode, r.DepotId, r.ItemVariantId, r.VariantCode, r.LotId,
-            DateOnly.FromDateTime(r.FromDate), r.EnqueuedAt))
+            r.FromDate, r.EnqueuedAt))
         .ToList();
 
-    private sealed record QueueRow(int WarehouseId, int? DepotId, int ItemVariantId, int? LotId, DateTime FromDate, int MovementCount, byte CostRecalcScope);
+    private sealed record QueueRow(int WarehouseId, int? DepotId, int ItemVariantId, int? LotId, DateOnly FromDate, int MovementCount, byte CostRecalcScope);
 
-    private sealed record MovementRow(long Id, DateTime MovementDate, DateTime AccountingDate, long PostingSeq, decimal QtyBase, decimal UnitCost, decimal CostAmount,
+    private sealed record MovementRow(long Id, DateOnly MovementDate, DateOnly AccountingDate, long PostingSeq, decimal QtyBase, decimal UnitCost, decimal CostAmount,
         long? CounterMovementId, long? ReversalOfId, string SourceModule, string SourceDocumentType, long SourceDocumentId);
 
-    private sealed record PartRow(long OutboundMovementId, decimal Qty, decimal CostAmount, DateTime LayerDate, long PostingSeq, long LayerId);
+    private sealed record PartRow(long OutboundMovementId, decimal Qty, decimal CostAmount, DateOnly LayerDate, long PostingSeq, long LayerId);
 
-    private sealed record FollowerRow(int WarehouseId, int? DepotId, int ItemVariantId, int? LotId, DateTime FromDate);
+    private sealed record FollowerRow(int WarehouseId, int? DepotId, int ItemVariantId, int? LotId, DateOnly FromDate);
 
     private sealed record ItemRow(int CompanyId, int WarehouseId, string WarehouseCode, int? DepotId, int ItemVariantId, string VariantCode, int? LotId,
-        DateTime FromDate, DateTime EnqueuedAt);
+        DateOnly FromDate, DateTime EnqueuedAt);
 }
 
 /// <summary>

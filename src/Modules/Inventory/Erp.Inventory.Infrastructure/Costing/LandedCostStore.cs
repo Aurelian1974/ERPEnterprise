@@ -56,8 +56,8 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
 
             return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LandedCost_Save", new
             {
-                record.Id, record.CompanyId, DocumentDate = record.DocumentDate.ToDateTime(TimeOnly.MinValue),
-                AccountingDate = record.AccountingDate.ToDateTime(TimeOnly.MinValue), record.SourceKind, record.SupplierInvoiceId, record.PartnerId,
+                record.Id, record.CompanyId, DocumentDate = record.DocumentDate,
+                AccountingDate = record.AccountingDate, record.SourceKind, record.SupplierInvoiceId, record.PartnerId,
                 record.Amount, record.AllocationBasis, record.Notes, Lines = lines.AsTableValuedParameter("inv.tt_LandedCostLine"), record.RowVersion,
                 UserId = userId,
             }, ct));
@@ -75,10 +75,10 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
             .Select(l => new LandedCostLineDto(l.LineNumber, l.MovementId, l.WarehouseId, l.WarehouseCode, l.ItemVariantId, l.VariantCode, l.VariantName,
-                DateOnly.FromDateTime(l.MovementDate), l.SourceDocumentType, l.SourceDocumentNumber, Quantity.Format(l.QtyBase), Money(l.CostAmount),
+                l.MovementDate, l.SourceDocumentType, l.SourceDocumentNumber, Quantity.Format(l.QtyBase), Money(l.CostAmount),
                 MoneyOptional(l.ManualAmount), Money(l.AllocatedAmount)))
             .ToList();
-        return new LandedCostDto(head.Id, head.Number, DateOnly.FromDateTime(head.DocumentDate), DateOnly.FromDateTime(head.AccountingDate), head.SourceKind,
+        return new LandedCostDto(head.Id, head.Number, head.DocumentDate, head.AccountingDate, head.SourceKind,
             head.SupplierInvoiceId, head.PartnerId, head.PartnerName, Money(head.Amount), head.AllocationBasis, head.Status, head.Notes,
             MoneyOptional(head.StockAmount), MoneyOptional(head.ExpenseAmount), lines, head.RowVersion);
     }
@@ -86,7 +86,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
     public async Task<IReadOnlyList<LandedCostItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_LandedCost_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false))
-        .Select(r => new LandedCostItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), DateOnly.FromDateTime(r.AccountingDate), r.SourceKind,
+        .Select(r => new LandedCostItemDto(r.Id, r.Number, r.DocumentDate, r.AccountingDate, r.SourceKind,
             r.SupplierInvoiceId, r.PartnerName, Money(r.Amount), r.AllocationBasis, r.Status, MoneyOptional(r.StockAmount), MoneyOptional(r.ExpenseAmount),
             r.LineCount))
         .ToList();
@@ -108,16 +108,16 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
     private static string? MoneyOptional(decimal? value) => value is { } v ? Money(v) : null;
 
     private sealed record TargetRow(long RequestedId, long MovementId, int WarehouseId, string WarehouseCode, int? DepotId, int ItemVariantId, string VariantCode,
-        int? LotId, DateTime MovementDate, decimal QtyBase, decimal CostAmount, string SourceDocumentType, string? SourceDocumentNumber, decimal? WeightKg,
+        int? LotId, DateOnly MovementDate, decimal QtyBase, decimal CostAmount, string SourceDocumentType, string? SourceDocumentNumber, decimal? WeightKg,
         decimal? VolumeM3);
 
-    private sealed record HeadRow(int Id, string? Number, DateTime DocumentDate, DateTime AccountingDate, byte SourceKind, long? SupplierInvoiceId, int? PartnerId,
+    private sealed record HeadRow(int Id, string? Number, DateOnly DocumentDate, DateOnly AccountingDate, byte SourceKind, long? SupplierInvoiceId, int? PartnerId,
         string? PartnerName, decimal Amount, byte AllocationBasis, byte Status, string? Notes, decimal? StockAmount, decimal? ExpenseAmount, byte[] RowVersion);
 
     private sealed record LineRow(int LineNumber, long MovementId, int WarehouseId, string WarehouseCode, int ItemVariantId, string VariantCode, string VariantName,
-        DateTime MovementDate, string SourceDocumentType, string? SourceDocumentNumber, decimal QtyBase, decimal CostAmount, decimal? ManualAmount,
+        DateOnly MovementDate, string SourceDocumentType, string? SourceDocumentNumber, decimal QtyBase, decimal CostAmount, decimal? ManualAmount,
         decimal AllocatedAmount);
 
-    private sealed record ItemRow(int Id, string? Number, DateTime DocumentDate, DateTime AccountingDate, byte SourceKind, long? SupplierInvoiceId,
+    private sealed record ItemRow(int Id, string? Number, DateOnly DocumentDate, DateOnly AccountingDate, byte SourceKind, long? SupplierInvoiceId,
         string? PartnerName, decimal Amount, byte AllocationBasis, byte Status, decimal? StockAmount, decimal? ExpenseAmount, int LineCount);
 }

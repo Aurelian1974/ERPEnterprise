@@ -14,8 +14,8 @@ public sealed class TaxObligationStore(IDbSession session) : ITaxObligationStore
     {
         var r = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("fin.usp_TaxObligation_Get", new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false);
-        return r is null ? null : new TaxObligationInfo(r.Id, r.ReturnId, r.BudgetKind, r.Amount, DateOnly.FromDateTime(r.DueDate), r.PaidAmount, r.PaymentOrderId,
-            r.FormCode, DateOnly.FromDateTime(r.PeriodFrom), r.RegistrationNumber, r.OperationTypeId);
+        return r is null ? null : new TaxObligationInfo(r.Id, r.ReturnId, r.BudgetKind, r.Amount, r.DueDate, r.PaidAmount, r.PaymentOrderId,
+            r.FormCode, r.PeriodFrom, r.RegistrationNumber, r.OperationTypeId);
     }
 
     public Task LinkPaymentOrderAsync(int companyId, int id, int paymentOrderId, CancellationToken ct) =>
@@ -24,14 +24,14 @@ public sealed class TaxObligationStore(IDbSession session) : ITaxObligationStore
     public Task PayAsync(int companyId, int id, string documentType, int documentId, decimal amount, DateOnly date, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxObligation_Pay", new
         {
-            CompanyId = companyId, Id = id, DocumentType = documentType, DocumentId = documentId, Amount = amount, PaymentDate = date.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Id = id, DocumentType = documentType, DocumentId = documentId, Amount = amount, PaymentDate = date,
         }, ct));
 
     public Task UnpayAsync(int companyId, string? documentType, int documentId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxObligation_Unpay", new { CompanyId = companyId, DocumentType = documentType, DocumentId = documentId }, ct));
 
-    private sealed record Row(int Id, int ReturnId, byte BudgetKind, decimal Amount, DateTime DueDate, decimal PaidAmount, int? PaymentOrderId, string FormCode,
-        DateTime PeriodFrom, string? RegistrationNumber, int? OperationTypeId);
+    private sealed record Row(int Id, int ReturnId, byte BudgetKind, decimal Amount, DateOnly DueDate, decimal PaidAmount, int? PaymentOrderId, string FormCode,
+        DateOnly PeriodFrom, string? RegistrationNumber, int? OperationTypeId);
 }
 
 /// <summary>Obligatia creata la depunere (C4 5.1): propunerea de OP in F2 si notificarea Contabilului sef (C4.2b).</summary>

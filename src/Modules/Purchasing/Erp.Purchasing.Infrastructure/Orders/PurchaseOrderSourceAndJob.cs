@@ -27,7 +27,7 @@ public sealed class PurchaseOrderLinkSource(IDbSession session) : ILinkableDocum
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocDate), r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
+        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
     }
 
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
@@ -37,7 +37,7 @@ public sealed class PurchaseOrderLinkSource(IDbSession session) : ILinkableDocum
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
 
-    private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
+    private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
     private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
 }

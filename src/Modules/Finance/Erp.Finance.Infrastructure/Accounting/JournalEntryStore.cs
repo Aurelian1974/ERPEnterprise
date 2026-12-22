@@ -19,7 +19,7 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
     {
         var row = await session.Connection.QuerySingleAsync<(long Id, byte[] RowVersion)>(session.Proc("fin.usp_JournalEntry_SaveDraft", new
         {
-            Id = id, CompanyId = companyId, JournalId = journalId, EntryDate = Day(entryDate), AccountingDate = Day(accountingDate), SourceKind = (byte)kind,
+            Id = id, CompanyId = companyId, JournalId = journalId, EntryDate = entryDate, AccountingDate = accountingDate, SourceKind = (byte)kind,
             Description = description, DocumentRef = documentRef, RowVersion = rowVersion, UserId = userId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
             {
@@ -41,7 +41,7 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
         int userId, CancellationToken ct) =>
         Header(await session.Connection.QuerySingleAsync<HeaderRow>(session.Proc("fin.usp_JournalEntry_Reverse", new
         {
-            CompanyId = companyId, Id = id, AccountingDate = Day(accountingDate), Description = description, Black = black, AllowAutomatic = allowAutomatic,
+            CompanyId = companyId, Id = id, AccountingDate = accountingDate, Description = description, Black = black, AllowAutomatic = allowAutomatic,
             UserId = userId,
         }, ct)).ConfigureAwait(false));
 
@@ -62,8 +62,8 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
             l.Side, Money.Format(l.AmountRon), l.CurrencyCode?.Trim(), l.AmountCurrency is { } c ? Money.Format(c) : null, l.PartnerId, l.PartnerName, l.EmployeeId,
             l.CostCenterId, l.CostCenterCode, l.ProjectId, l.ProjectCode, l.WarehouseId, l.WarehouseCode, l.SiteId, l.SiteCode, l.Description, l.ResolvedFrom))
             .ToList();
-        return new JournalEntryDto(e.Id, e.JournalId, e.JournalCode, e.Number, JournalEntryNumbers.Display(e.JournalCode, e.Number), D(e.EntryDate),
-            D(e.AccountingDate), (EntrySourceKind)e.SourceKind, e.SourceModule, e.SourceDocumentType, e.SourceDocumentId, e.SourceDocumentNumber, e.Status,
+        return new JournalEntryDto(e.Id, e.JournalId, e.JournalCode, e.Number, JournalEntryNumbers.Display(e.JournalCode, e.Number), e.EntryDate,
+            e.AccountingDate, (EntrySourceKind)e.SourceKind, e.SourceModule, e.SourceDocumentType, e.SourceDocumentId, e.SourceDocumentNumber, e.Status,
             e.ReversalOfId, e.ReversedById, e.Description, Money.Format(e.TotalDebit), Money.Format(e.TotalCredit), e.ValidatedAt, e.ValidatedByName,
             e.CreatedByName, e.RowVersion, lines);
     }
@@ -72,12 +72,12 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Search", new
         {
-            CompanyId = companyId, From = Day(search.From), To = Day(search.To), search.JournalId, SourceKind = (byte?)search.SourceKind, search.Status,
+            CompanyId = companyId, From = search.From, To = search.To, search.JournalId, SourceKind = (byte?)search.SourceKind, search.Status,
             search.AccountCode, search.Search, search.Skip, search.Take,
         }, ct)).ConfigureAwait(false);
         var total = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
         var items = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(i => new JournalEntryItemDto(i.Id, i.JournalCode, i.Number,
-            JournalEntryNumbers.Display(i.JournalCode, i.Number), D(i.AccountingDate), (EntrySourceKind)i.SourceKind, i.SourceDocumentType, i.SourceDocumentNumber,
+            JournalEntryNumbers.Display(i.JournalCode, i.Number), i.AccountingDate, (EntrySourceKind)i.SourceKind, i.SourceDocumentType, i.SourceDocumentNumber,
             i.Status, i.Description, Money.Format(i.TotalDebit), i.LineCount, i.DebitAccounts, i.CreditAccounts)).ToList();
         return new JournalEntryPageDto(total, items);
     }
@@ -89,17 +89,13 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
         session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));
 
     private static JournalEntryHeader Header(HeaderRow h) =>
-        new(h.Id, h.CompanyId, h.JournalCode, h.Number, D(h.AccountingDate), (EntrySourceKind)h.SourceKind, h.SourceDocumentType, h.SourceDocumentId, h.TotalDebit,
+        new(h.Id, h.CompanyId, h.JournalCode, h.Number, h.AccountingDate, (EntrySourceKind)h.SourceKind, h.SourceDocumentType, h.SourceDocumentId, h.TotalDebit,
             h.RowVersion);
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly D(DateTime value) => DateOnly.FromDateTime(value);
-
-    private sealed record HeaderRow(long Id, int CompanyId, string JournalCode, int Number, DateTime AccountingDate, byte SourceKind, string? SourceDocumentType,
+    private sealed record HeaderRow(long Id, int CompanyId, string JournalCode, int Number, DateOnly AccountingDate, byte SourceKind, string? SourceDocumentType,
         long? SourceDocumentId, decimal TotalDebit, byte[] RowVersion);
 
-    private sealed record EntryRow(long Id, int JournalId, string JournalCode, int? Number, DateTime EntryDate, DateTime AccountingDate, byte SourceKind,
+    private sealed record EntryRow(long Id, int JournalId, string JournalCode, int? Number, DateOnly EntryDate, DateOnly AccountingDate, byte SourceKind,
         string? SourceModule, string? SourceDocumentType, long? SourceDocumentId, string? SourceDocumentNumber, byte Status, long? ReversalOfId, long? ReversedById,
         string? Description, decimal TotalDebit, decimal TotalCredit, DateTime? ValidatedAt, string? ValidatedByName, string? CreatedByName, int CreatedBy,
         byte[] RowVersion);
@@ -108,6 +104,6 @@ public sealed class JournalEntryStore(IDbSession session) : IJournalEntryStore
         decimal? AmountCurrency, int? PartnerId, string? PartnerName, int? EmployeeId, int? CostCenterId, string? CostCenterCode, int? ProjectId,
         string? ProjectCode, int? WarehouseId, string? WarehouseCode, int? SiteId, string? SiteCode, string? Description, byte? ResolvedFrom);
 
-    private sealed record ItemRow(long Id, string JournalCode, int? Number, DateTime AccountingDate, byte SourceKind, string? SourceDocumentType,
+    private sealed record ItemRow(long Id, string JournalCode, int? Number, DateOnly AccountingDate, byte SourceKind, string? SourceDocumentType,
         string? SourceDocumentNumber, byte Status, string? Description, decimal TotalDebit, int LineCount, string? DebitAccounts, string? CreditAccounts);
 }

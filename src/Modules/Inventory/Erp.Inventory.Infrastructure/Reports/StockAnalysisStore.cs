@@ -14,8 +14,6 @@ public sealed class StockAnalysisStore(IDbSession session) : IStockAnalysisStore
 {
     private static readonly InventorySqlErrors Errors = new();
 
-    private static DateTime Date(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
-
     private static async Task<T> Translated<T>(Func<Task<T>> call)
     {
         try
@@ -33,7 +31,7 @@ public sealed class StockAnalysisStore(IDbSession session) : IStockAnalysisStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_StockAging_Report", new
         {
-            CompanyId = companyId, AtDate = Date(atDate), WarehouseId = warehouseId, ItemVariantId = itemVariantId, NoMovementDays = noMovementDays,
+            CompanyId = companyId, AtDate = atDate, WarehouseId = warehouseId, ItemVariantId = itemVariantId, NoMovementDays = noMovementDays,
         }, ct, commandTimeout: 300)).ConfigureAwait(false);
         var buckets = (await grid.ReadAsync<AgingBucketDto>().ConfigureAwait(false)).ToList();
         var keys = (await grid.ReadAsync<StockAgingKey>().ConfigureAwait(false)).ToList();
@@ -76,7 +74,7 @@ public sealed class StockAnalysisStore(IDbSession session) : IStockAnalysisStore
 
         return Translated(() => session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_DepreciationProposal_Create", new
         {
-            CompanyId = companyId, WarehouseId = warehouseId, AtDate = Date(atDate), Lines = table.AsTableValuedParameter("inv.tt_DepreciationProposalLine"),
+            CompanyId = companyId, WarehouseId = warehouseId, AtDate = atDate, Lines = table.AsTableValuedParameter("inv.tt_DepreciationProposalLine"),
             UserId = userId,
         }, ct, commandTimeout: 300)));
     }
@@ -114,6 +112,6 @@ public sealed class StockAnalysisStore(IDbSession session) : IStockAnalysisStore
     public async Task<IReadOnlyList<StockRotationSource>> RotationAsync(int companyId, DateOnly from, DateOnly to, int? warehouseId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<StockRotationSource>(session.Proc("inv.usp_StockRotation_Report", new
         {
-            CompanyId = companyId, From = Date(from), To = Date(to), WarehouseId = warehouseId,
+            CompanyId = companyId, From = from, To = to, WarehouseId = warehouseId,
         }, ct, commandTimeout: 300)).ConfigureAwait(false)).ToList();
 }

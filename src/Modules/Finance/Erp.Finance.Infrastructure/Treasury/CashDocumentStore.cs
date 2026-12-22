@@ -17,7 +17,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashDesk_Lookups", new
         {
-            CompanyId = companyId, UserId = userId, ViewAll = viewAll, Day = Date(day),
+            CompanyId = companyId, UserId = userId, ViewAll = viewAll, Day = day,
         }, ct)).ConfigureAwait(false);
         var accounts = (await grid.ReadAsync<AccountRow>().ConfigureAwait(false))
             .Select(a => new CashAccountOptionDto(a.Id, a.Code, a.Name, a.CurrencyCode.Trim(), a.CanValidate)).ToList();
@@ -35,7 +35,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashDay_Get", new
         {
-            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = Date(day),
+            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = day,
         }, ct)).ConfigureAwait(false);
         if (grid.IsConsumed)
         {
@@ -48,9 +48,9 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
             return (null, []);
         }
 
-        var summary = new CashDaySummaryDto(row.TreasuryAccountId, row.Code, row.Name, row.CurrencyCode.Trim(), DateOnly.FromDateTime(row.Day),
+        var summary = new CashDaySummaryDto(row.TreasuryAccountId, row.Code, row.Name, row.CurrencyCode.Trim(), row.Day,
             Money.Format(row.OpeningBalance), Money.Format(row.TotalIn), Money.Format(row.TotalOut), Money.Format(row.ClosingBalance), row.DayStatus == 2,
-            Day(row.FirstOpenDay), Day(row.LastClosedDay), Money.Format(row.MaxClosingBalance));
+            row.FirstOpenDay, row.LastClosedDay, Money.Format(row.MaxClosingBalance));
         var documents = (await grid.ReadAsync<DayDocumentRow>().ConfigureAwait(false))
             .Select(d => new CashDayDocumentDto(d.Id, (CashDocumentKind)d.Kind, d.Number, (CashDocumentStatus)d.Status, d.PersonName, d.OperationName,
                 Money.Format(d.TotalAmount), d.Description, d.ReversalOfId, d.ReversedById, d.ValidatedAt)).ToList();
@@ -69,8 +69,8 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var document = new CashDocumentDetailDto(h.Id, h.TreasuryAccountId, h.TreasuryAccountCode, h.TreasuryAccountName, (CashDocumentKind)h.Kind, h.Number,
-            DateOnly.FromDateTime(h.DocumentDate), (CashDocumentStatus)h.Status, h.PartnerId, h.PartnerName, h.EmployeeId, h.EmployeeName, h.PersonName,
-            h.HasPersonId, h.CurrencyCode.Trim(), h.ExchangeRate.ToString("0.######", CultureInfo.InvariantCulture), DateOnly.FromDateTime(h.RateDate),
+            h.DocumentDate, (CashDocumentStatus)h.Status, h.PartnerId, h.PartnerName, h.EmployeeId, h.EmployeeName, h.PersonName,
+            h.HasPersonId, h.CurrencyCode.Trim(), h.ExchangeRate.ToString("0.######", CultureInfo.InvariantCulture), h.RateDate,
             Money.Format(h.TotalAmount), Money.Format(h.TotalAmountRon), h.Description, h.ReversalOfId, h.ReversalOfNumber, h.ReversedById,
             h.ReversedByNumber, h.ValidatedAt, h.ValidatedByName, h.CreatedAt, h.ModifiedAt, h.ModifiedByName,
             lines.Select(l => new CashDocumentLineDto(l.Id, l.LineNumber, l.TreasuryOperationTypeId, l.OperationTypeCode, l.OperationTypeName,
@@ -79,13 +79,13 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
             h.RowVersion);
         return new CashDocumentState(document, h.BranchId, h.ReceiptSeriesId, h.CashInSeriesId, h.CashOutSeriesId, h.PartnerType,
             lines.Select(l => new CashLineState(l.Id, l.OperationTypeCode, l.CashLimitCategory, l.Amount, l.AmountRon, l.SettlementRef,
-                l.CounterTreasuryAccountId, l.CostCenterId, l.ProjectId, l.GlAccountCode, l.OperationCounterGlAccountCode)).ToList(), h.CashAdvanceId, h.AdvancePurpose, Day(h.AdvanceDueDate), h.ExpenseReportId);
+                l.CounterTreasuryAccountId, l.CostCenterId, l.ProjectId, l.GlAccountCode, l.OperationCounterGlAccountCode)).ToList(), h.CashAdvanceId, h.AdvancePurpose, h.AdvanceDueDate, h.ExpenseReportId);
     }
 
     public Task<bool> IsAssignedAsync(int treasuryAccountId, int userId, DateOnly day, bool forValidation, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<bool>(session.Proc("fin.usp_TreasuryAccountUser_IsAssigned", new
         {
-            TreasuryAccountId = treasuryAccountId, UserId = userId, Day = Date(day), ForValidation = forValidation,
+            TreasuryAccountId = treasuryAccountId, UserId = userId, Day = day, ForValidation = forValidation,
         }, ct));
 
     public Task<FinanceSaved> SaveAsync(CashDocumentRecord document, bool requireAssignment, int userId, CancellationToken ct)
@@ -102,9 +102,9 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
 
         return session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_CashDocument_Save", new
         {
-            document.Id, document.CompanyId, document.TreasuryAccountId, Kind = (byte)document.Kind, DocumentDate = Date(document.DocumentDate),
+            document.Id, document.CompanyId, document.TreasuryAccountId, Kind = (byte)document.Kind, DocumentDate = document.DocumentDate,
             document.PartnerId, document.EmployeeId, document.PersonName, document.PersonIdEncrypted, document.KeepPersonId, document.ExchangeRate,
-            RateDate = Date(document.RateDate), document.TotalAmount, document.TotalAmountRon, document.Description,
+            RateDate = document.RateDate, document.TotalAmount, document.TotalAmountRon, document.Description,
             Lines = lines.AsTableValuedParameter("fin.CashDocumentLineList"), document.CashAdvanceId, document.ExpenseReportId, document.RowVersion,
             RequireAssignment = requireAssignment, UserId = userId,
         }, ct));
@@ -120,13 +120,13 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
         string? personName, int excludeId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(string Category, decimal Total)>(session.Proc("fin.usp_CashLimit_GetDayTotals", new
         {
-            CompanyId = companyId, Day = Date(day), PartnerId = partnerId, EmployeeId = employeeId, PersonName = personName, ExcludeId = excludeId,
+            CompanyId = companyId, Day = day, PartnerId = partnerId, EmployeeId = employeeId, PersonName = personName, ExcludeId = excludeId,
         }, ct)).ConfigureAwait(false)).ToDictionary(r => r.Category, r => r.Total, StringComparer.Ordinal);
 
     public async Task<IReadOnlyList<CashLimit>> GetLimitsAsync(int companyId, DateOnly day, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(string Category, decimal Amount, byte Action)>(session.Proc("fin.usp_CashLimitRule_ListEffective", new
         {
-            CompanyId = companyId, Day = Date(day),
+            CompanyId = companyId, Day = day,
         }, ct)).ConfigureAwait(false)).Select(r => new CashLimit(r.Category, r.Amount, (CashLimitAction)r.Action)).ToList();
 
     public Task<CashValidation> ValidateAsync(int companyId, int id, string? number, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -138,30 +138,26 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
     public Task<CashValidation> ReverseAsync(int companyId, int id, byte[] rowVersion, DateOnly day, string? number, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<CashValidation>(session.Proc("fin.usp_CashDocument_Reverse", new
         {
-            CashDocumentId = id, CompanyId = companyId, RowVersion = rowVersion, Day = Date(day), Number = number, UserId = userId,
+            CashDocumentId = id, CompanyId = companyId, RowVersion = rowVersion, Day = day, Number = number, UserId = userId,
         }, ct));
-
-    private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Day(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
 
     private sealed record AccountRow(int Id, string Code, string Name, string CurrencyCode, bool CanValidate);
 
     private sealed record OperationRow(int Id, string Code, string Name, byte Direction, bool RequiresPartner, bool RequiresEmployee,
         bool RequiresCounterAccount, string? CashLimitCategory, byte SettlementKind, string? CounterGlAccountCode);
 
-    private sealed record DayRow(int TreasuryAccountId, string Code, string Name, string CurrencyCode, decimal? MaxClosingBalance, DateTime Day,
-        decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, byte DayStatus, DateTime? ClosedAt, DateTime? FirstOpenDay,
-        DateTime? LastClosedDay);
+    private sealed record DayRow(int TreasuryAccountId, string Code, string Name, string CurrencyCode, decimal? MaxClosingBalance, DateOnly Day,
+        decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, byte DayStatus, DateTime? ClosedAt, DateOnly? FirstOpenDay,
+        DateOnly? LastClosedDay);
 
-    private sealed record DayDocumentRow(int Id, byte Kind, string? Number, DateTime DocumentDate, byte Status, string? PersonName, decimal TotalAmount,
+    private sealed record DayDocumentRow(int Id, byte Kind, string? Number, DateOnly DocumentDate, byte Status, string? PersonName, decimal TotalAmount,
         decimal TotalAmountRon, string? Description, int? ReversalOfId, int? ReversedById, DateTime? ValidatedAt, string? OperationName);
 
     private sealed record HeaderRow(int Id, int CompanyId, int TreasuryAccountId, string TreasuryAccountCode, string TreasuryAccountName, int? BranchId,
-        int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId, byte Kind, string? Number, DateTime DocumentDate, byte Status, int? PartnerId,
+        int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId, byte Kind, string? Number, DateOnly DocumentDate, byte Status, int? PartnerId,
         string? PartnerName, byte? PartnerType, int? EmployeeId, string? EmployeeName, string? PersonName, bool HasPersonId, string CurrencyCode,
-        decimal ExchangeRate, DateTime RateDate, decimal TotalAmount, decimal TotalAmountRon, string? Description, int? ReversalOfId,
-        string? ReversalOfNumber, int? ReversedById, string? ReversedByNumber, int? CashAdvanceId, byte? AdvancePurpose, DateTime? AdvanceDueDate,
+        decimal ExchangeRate, DateOnly RateDate, decimal TotalAmount, decimal TotalAmountRon, string? Description, int? ReversalOfId,
+        string? ReversalOfNumber, int? ReversedById, string? ReversedByNumber, int? CashAdvanceId, byte? AdvancePurpose, DateOnly? AdvanceDueDate,
         int? ExpenseReportId, DateTime? ValidatedAt, string? ValidatedByName, DateTime CreatedAt,
         DateTime? ModifiedAt, string? ModifiedByName, byte[] RowVersion);
 
@@ -182,7 +178,7 @@ public sealed class CashLimitLog(IDbSession session, FinanceConnection connectio
         var parameters = new
         {
             CompanyId = companyId, CashDocumentId = cashDocumentId, UserId = userId, document.PartnerId, document.EmployeeId, document.PersonName,
-            breach.Category, DocumentDate = document.DocumentDate.ToDateTime(TimeOnly.MinValue), breach.Amount, breach.DayTotal,
+            breach.Category, DocumentDate = document.DocumentDate, breach.Amount, breach.DayTotal,
             LimitAmount = breach.Limit, Action = (byte)breach.Action, Confirmed = confirmed,
         };
         if (!outsideTransaction)

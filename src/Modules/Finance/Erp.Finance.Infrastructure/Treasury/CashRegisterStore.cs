@@ -21,37 +21,37 @@ public sealed class CashRegisterStore(IDbSession session) : ICashRegisterStore
     {
         var row = await connection.QuerySingleAsync<ClosingRow>(DbCommands.Proc("fin.usp_CashRegisterDay_Close", new
         {
-            TreasuryAccountId = treasuryAccountId, CompanyId = companyId, Day = day.ToDateTime(TimeOnly.MinValue), UserId = userId,
+            TreasuryAccountId = treasuryAccountId, CompanyId = companyId, Day = day, UserId = userId,
         }, transaction, ct)).ConfigureAwait(false);
-        return new CashDayClosing(row.CashRegisterDayId, DateOnly.FromDateTime(row.Day), row.OpeningBalance, row.TotalIn, row.TotalOut, row.ClosingBalance,
+        return new CashDayClosing(row.CashRegisterDayId, row.Day, row.OpeningBalance, row.TotalIn, row.TotalOut, row.ClosingBalance,
             row.FirstPageNo, row.LastPageNo, row.MaxClosingBalance, row.LegalLimit, row.CurrencyCode.Trim());
     }
 
     public async Task<IReadOnlyList<DateOnly>> ReopenAsync(int companyId, int treasuryAccountId, DateOnly day, string reason, int userId,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<DateTime>(session.Proc("fin.usp_CashRegisterDay_Reopen", new
+        (await session.Connection.QueryAsync<DateOnly>(session.Proc("fin.usp_CashRegisterDay_Reopen", new
         {
-            TreasuryAccountId = treasuryAccountId, CompanyId = companyId, Day = day.ToDateTime(TimeOnly.MinValue), Reason = reason, UserId = userId,
+            TreasuryAccountId = treasuryAccountId, CompanyId = companyId, Day = day, Reason = reason, UserId = userId,
         }, ct)).ConfigureAwait(false))
-        .Select(DateOnly.FromDateTime).ToList();
+        .ToList();
 
     public async Task<(IReadOnlyList<CashRegisterDayRow> Days, IReadOnlyList<CashRegisterDocumentRow> Documents)?> GetAsync(int companyId,
         int treasuryAccountId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CashRegister_Get", new
         {
-            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, From = from, To = to,
         }, ct)).ConfigureAwait(false);
         if (grid.IsConsumed)
         {
             return null;
         }
 
-        var days = (await grid.ReadAsync<DayRow>().ConfigureAwait(false)).Select(d => new CashRegisterDayRow(DateOnly.FromDateTime(d.Day), d.OpeningBalance,
+        var days = (await grid.ReadAsync<DayRow>().ConfigureAwait(false)).Select(d => new CashRegisterDayRow(d.Day, d.OpeningBalance,
             d.TotalIn, d.TotalOut, d.ClosingBalance, d.Status == 2, d.FirstPageNo, d.LastPageNo, d.ClosedAt, d.ClosedByName, d.ReopenedAt, d.ReopenedByName,
             d.ReopenReason, d.DraftCount, d.RegisterAttachmentId)).ToList();
         var documents = (await grid.ReadAsync<DocumentRow>().ConfigureAwait(false)).Select(d => new CashRegisterDocumentRow(d.Id,
-            DateOnly.FromDateTime(d.DocumentDate), (CashDocumentKind)d.Kind, d.Number, d.PersonName, d.Description, d.TotalAmount, (CashDocumentStatus)d.Status,
+            d.DocumentDate, (CashDocumentKind)d.Kind, d.Number, d.PersonName, d.Description, d.TotalAmount, (CashDocumentStatus)d.Status,
             d.ReversalOfId is not null, d.ValidatedAt)).ToList();
         return (days, documents);
     }
@@ -59,21 +59,21 @@ public sealed class CashRegisterStore(IDbSession session) : ICashRegisterStore
     public async Task<CashRegisterPdfTarget?> PdfTargetAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<CashRegisterPdfTarget>(session.Proc("fin.usp_CashRegisterDay_PdfTarget", new
         {
-            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = day.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = day,
         }, ct)).ConfigureAwait(false);
 
     public async Task<bool> SetPdfAsync(int cashRegisterDayId, int attachmentId, int userId, CancellationToken ct) =>
         await session.Connection.ExecuteScalarAsync<int>(session.Proc("fin.usp_CashRegisterDay_SetPdf",
             new { Id = cashRegisterDayId, AttachmentId = attachmentId, UserId = userId }, ct)).ConfigureAwait(false) == 1;
 
-    private sealed record ClosingRow(int CashRegisterDayId, DateTime Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance,
+    private sealed record ClosingRow(int CashRegisterDayId, DateOnly Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance,
         int? FirstPageNo, int? LastPageNo, decimal? MaxClosingBalance, decimal? LegalLimit, string CurrencyCode);
 
-    private sealed record DayRow(DateTime Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, byte Status, int? FirstPageNo,
+    private sealed record DayRow(DateOnly Day, decimal OpeningBalance, decimal TotalIn, decimal TotalOut, decimal ClosingBalance, byte Status, int? FirstPageNo,
         int? LastPageNo, DateTime? ClosedAt, string? ClosedByName, DateTime? ReopenedAt, string? ReopenedByName, string? ReopenReason, int DraftCount,
         int? RegisterAttachmentId);
 
-    private sealed record DocumentRow(int Id, DateTime DocumentDate, byte Kind, string? Number, string? PersonName, string? Description, decimal TotalAmount,
+    private sealed record DocumentRow(int Id, DateOnly DocumentDate, byte Kind, string? Number, string? PersonName, string? Description, decimal TotalAmount,
         byte Status, int? ReversalOfId, DateTime? ValidatedAt);
 }
 
@@ -113,8 +113,8 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
         var yesterday = BusinessDay.Today(clock).AddDays(-1);
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
-        var candidates = (await sql.QueryAsync<(int TreasuryAccountId, int CompanyId, string Code, DateTime Day)>(DbCommands.Proc(
-            "fin.usp_CashRegisterDay_ListAutoClose", new { UpTo = yesterday.ToDateTime(TimeOnly.MinValue) }, null, ct)).ConfigureAwait(false)).ToList();
+        var candidates = (await sql.QueryAsync<(int TreasuryAccountId, int CompanyId, string Code, DateOnly Day)>(DbCommands.Proc(
+            "fin.usp_CashRegisterDay_ListAutoClose", new { UpTo = yesterday }, null, ct)).ConfigureAwait(false)).ToList();
 
         var closed = new List<(int, DateOnly)>();
         var leftOpen = new List<(int, DateOnly, string)>();
@@ -122,7 +122,7 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
         {
             foreach (var candidate in account)
             {
-                var day = DateOnly.FromDateTime(candidate.Day);
+                var day = candidate.Day;
                 await using var transaction = (SqlTransaction)await sql.BeginTransactionAsync(ct).ConfigureAwait(false);
                 try
                 {
@@ -204,7 +204,7 @@ public sealed class CashAdvanceOverdue(FinanceConnection connection, TimeProvide
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
         var marked = (await sql.QueryAsync<int>(DbCommands.Proc("fin.usp_CashAdvance_MarkOverdue",
-            new { Today = BusinessDay.Today(clock).ToDateTime(TimeOnly.MinValue) }, null, ct))
+            new { Today = BusinessDay.Today(clock) }, null, ct))
             .ConfigureAwait(false)).Count();
         log.LogInformation("Avansuri spre decontare marcate depășite: {Count}.", marked);
         return marked;

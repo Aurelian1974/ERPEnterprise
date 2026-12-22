@@ -12,7 +12,7 @@ public sealed class FixedAssetDashboardStore(IDbSession session) : IFixedAssetDa
     public async Task<FixedAssetDashboardDto> GetAsync(int companyId, DateOnly asOf, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_Dashboard",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, AsOf = asOf }, ct)).ConfigureAwait(false);
         var k = await grid.ReadSingleAsync<KpiRow>().ConfigureAwait(false);
         var groups = await grid.ReadAsync<GroupRow>().ConfigureAwait(false);
         var months = await grid.ReadAsync<MonthRow>().ConfigureAwait(false);
@@ -21,7 +21,7 @@ public sealed class FixedAssetDashboardStore(IDbSession session) : IFixedAssetDa
             new FixedAssetDashboardKpisDto(k.AssetCount, FaAmounts.Money(k.Gross), FaAmounts.Money(k.Net), k.WearPercent, FaAmounts.Money(k.MonthDepreciation),
                 k.RunStatus, k.ConstructionCount, FaAmounts.Money(k.ConstructionAmount), FaAmounts.Money(k.InUseValue), k.InUsePersons),
             [.. groups.Select(g => new FixedAssetDashboardGroupDto(g.GroupCode, g.GroupName, FaAmounts.Money(g.Gross), FaAmounts.Money(g.Net)))],
-            [.. months.Select(m => new FixedAssetDashboardMonthDto(DateOnly.FromDateTime(m.PeriodMonth), FaAmounts.Money(m.Amount), m.IsEstimate,
+            [.. months.Select(m => new FixedAssetDashboardMonthDto(m.PeriodMonth, FaAmounts.Money(m.Amount), m.IsEstimate,
                 FaAmounts.Money(m.Planned)))],
             new FixedAssetDashboardTodoDto(null, t.AwaitingCommissioning, t.UnconfirmedTransfers, t.UnconfirmedInUse, t.OpenHandovers, t.WarrantiesExpiring,
                 t.FullyDepreciated, t.OpenCountNumber, t.OpenCountId, t.ContractsExpiring));
@@ -32,7 +32,7 @@ public sealed class FixedAssetDashboardStore(IDbSession session) : IFixedAssetDa
 
     private sealed record GroupRow(string GroupCode, string GroupName, decimal Gross, decimal Net);
 
-    private sealed record MonthRow(DateTime PeriodMonth, decimal Amount, bool IsEstimate, decimal Planned);
+    private sealed record MonthRow(DateOnly PeriodMonth, decimal Amount, bool IsEstimate, decimal Planned);
 
     private sealed record TodoRow(int AwaitingCommissioning, int UnconfirmedTransfers, int UnconfirmedInUse, int OpenHandovers, int WarrantiesExpiring,
         int FullyDepreciated, string? OpenCountNumber, long? OpenCountId, int ContractsExpiring);

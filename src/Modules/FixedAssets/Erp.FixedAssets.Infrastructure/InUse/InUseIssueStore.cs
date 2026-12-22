@@ -14,7 +14,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_InUseIssue_List",
             new { CompanyId = companyId, Status = status, Pending = pending }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new InUseIssueListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Status,
+        return [.. rows.Select(r => new InUseIssueListItemDto(r.Id, r.Number, r.DocumentDate, r.TransactionCode, r.Status,
             r.SourceNumber, r.LineCount, r.PendingCount, FaAmounts.Money(r.Amount)))];
     }
 
@@ -30,12 +30,12 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
         var lines = await grid.ReadAsync<LineRow>().ConfigureAwait(false);
         var records = await grid.ReadAsync<RecordRow>().ConfigureAwait(false);
-        return new InUseIssueData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Number, DateOnly.FromDateTime(h.DocumentDate),
-            h.SourceStockIssueId, h.SourceNumber, h.PostsOffBalance, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt,
+        return new InUseIssueData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Number, h.DocumentDate,
+            h.SourceStockIssueId, h.SourceNumber, h.PostsOffBalance, h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt,
             h.CreatedBy,
             [.. lines.Select(l => new InUseIssueLineData(l.Id, l.LineNumber, l.SourceLineId, l.ItemId, l.ItemCode, l.ItemName, l.ItemVariantId, l.UomCode,
                 l.Quantity, l.UnitValue, l.Amount, l.EmployeeId, l.EmployeeName, l.LocationId, l.LocationName, l.CostCenterId, l.CostCenterName, l.Notes,
-                Date(l.PlacedOn)))],
+                l.PlacedOn))],
             [.. records.Select(r => new InUseIssueRecordData(r.Id, r.IssueLineId, r.IndividualNumber, r.Quantity, r.Value))],
             h.RowVersion);
     }
@@ -51,12 +51,12 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         {
             table.AddRow(l.LineNumber, l.SourceLineId, l.ItemId, l.ItemVariantId, l.Quantity, l.UnitValue,
                 l.Amount, l.EmployeeId, l.LocationId, l.CostCenterId,
-                l.Notes, l.PlacedOn is { } placed ? placed.ToDateTime(TimeOnly.MinValue) : null);
+                l.Notes, l.PlacedOn);
         }
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_InUseIssue_Save", new
         {
-            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = Date(record.DocumentDate), record.SourceStockIssueId,
+            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = record.DocumentDate, record.SourceStockIssueId,
             record.SourceNumber, record.PostsOffBalance, record.Notes, record.RowVersion, Lines = table.AsTableValuedParameter("fa.InUseIssueLineList"),
         }, ct)).ConfigureAwait(false);
         return new SavedInUseIssue(row.Id, row.RowVersion);
@@ -82,11 +82,11 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
 
     public async Task<IReadOnlyList<(int? EmployeeId, decimal Amount)>> SubledgerByEmployeeAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int? EmployeeId, decimal Amount)>(session.Proc("fa.usp_InUseSubledger_EmployeeBalance",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).ToList();
+            new { CompanyId = companyId, AsOf = asOf }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<decimal> SubledgerTotalAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int KeyId, string? KeyName, decimal Amount)>(session.Proc("fa.usp_InUseSubledger_Balance",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).Sum(r => r.Amount);
+            new { CompanyId = companyId, AsOf = asOf }, ct)).ConfigureAwait(false)).Sum(r => r.Amount);
 
     public Task<byte[]> SetOpeningReasonAsync(int companyId, long id, string reason, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_InUseIssue_SetOpeningReason", new { CompanyId = companyId, Id = id, Reason = reason }, ct));
@@ -102,7 +102,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseIssue_Reverse", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, ReversalDate = Date(reversalDate), Reason = reason,
+            CompanyId = companyId, UserId = userId, Id = id, ReversalDate = reversalDate, Reason = reason,
         }, ct)).ConfigureAwait(false);
         return await PostedAsync(grid).ConfigureAwait(false);
     }
@@ -132,13 +132,13 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseRecord_List", new
         {
-            CompanyId = companyId, AtDate = Date(atDate), EmployeeId = employeeId, LocationId = locationId, ItemId = itemId, Search = search,
+            CompanyId = companyId, AtDate = atDate, EmployeeId = employeeId, LocationId = locationId, ItemId = itemId, Search = search,
             Skip = skip, Take = take,
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<RecordListRow>().ConfigureAwait(false)).ToList();
         var total = await grid.ReadSingleAsync<TotalRow>().ConfigureAwait(false);
         return new InUseRecordPage([.. rows.Select(r => new InUseRecordRow(r.Id, r.ItemId, r.ItemCode, r.ItemName, r.UomCode, r.IndividualNumber,
-            r.Quantity, r.UnitValue, r.Value, DateOnly.FromDateTime(r.IssuedOn), DateOnly.FromDateTime(r.PlacedOn), r.EmployeeId, r.EmployeeName,
+            r.Quantity, r.UnitValue, r.Value, r.IssuedOn, r.PlacedOn, r.EmployeeId, r.EmployeeName,
             r.LocationId, r.LocationName, r.CostCenterId, r.CostCenterName, r.IssueId, r.IssueNumber, r.TransactionCode) { SerialNumber = r.SerialNumber })],
             total.Total, total.Value);
     }
@@ -153,20 +153,16 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         return [.. rows];
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, byte Status, string? SourceNumber, int LineCount,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Status, string? SourceNumber, int LineCount,
         int PendingCount, decimal Amount);
 
-    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Behavior, string? Number, DateTime DocumentDate,
-        long? SourceStockIssueId, string? SourceNumber, bool PostsOffBalance, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate,
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Behavior, string? Number, DateOnly DocumentDate,
+        long? SourceStockIssueId, string? SourceNumber, bool PostsOffBalance, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate,
         string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, long? SourceLineId, int ItemId, string ItemCode, string ItemName, int? ItemVariantId,
         string UomCode, decimal Quantity, decimal UnitValue, decimal Amount, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-        int? CostCenterId, string? CostCenterName, string? Notes, DateTime? PlacedOn);
+        int? CostCenterId, string? CostCenterName, string? Notes, DateOnly? PlacedOn);
 
     private sealed record RecordRow(long Id, long IssueLineId, string? IndividualNumber, decimal Quantity, decimal Value);
 
@@ -174,7 +170,7 @@ public sealed class InUseIssueStore(IDbSession session) : IInUseIssueStore
         int? CostCenterId, string? IndividualNumber, decimal Quantity, decimal Value);
 
     private sealed record RecordListRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
-        decimal UnitValue, decimal Value, DateTime IssuedOn, DateTime PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
+        decimal UnitValue, decimal Value, DateOnly IssuedOn, DateOnly PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
         int? CostCenterId, string? CostCenterName, long IssueId, string? IssueNumber, string TransactionCode, string? SerialNumber);
 
     private sealed record TotalRow(int Total, decimal Value);

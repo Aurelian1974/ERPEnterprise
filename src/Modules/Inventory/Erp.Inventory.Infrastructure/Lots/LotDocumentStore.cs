@@ -12,10 +12,6 @@ namespace Erp.Inventory.Infrastructure.Lots;
 /// <summary>Schimbarea lotului, retragerea si trasabilitatea prin inv.usp_LotChange_*, inv.usp_Recall_*, inv.usp_Lot_Trace (NET-06).</summary>
 public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
 {
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
     public Task<InventorySaved> SaveLotChangeAsync(int companyId, int? id, int warehouseId, int? depotId, DateOnly date, string? notes,
         IReadOnlyList<(int ItemVariantId, int FromLotId, int? ToLotId, string? NewLotCode, DateOnly? NewExpiryDate, decimal Qty)> lines, byte[]? rowVersion,
         int userId, CancellationToken ct)
@@ -27,12 +23,12 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
         foreach (var l in lines)
         {
             table.AddRow(++number, l.ItemVariantId, l.FromLotId, l.ToLotId, l.NewLotCode,
-                Date(l.NewExpiryDate), l.Qty);
+                l.NewExpiryDate, l.Qty);
         }
 
         return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LotChange_Save", new
         {
-            Id = id, CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, DocumentDate = date.ToDateTime(TimeOnly.MinValue), Notes = notes,
+            Id = id, CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, DocumentDate = date, Notes = notes,
             Lines = table.AsTableValuedParameter("inv.tt_LotChangeLine"), RowVersion = rowVersion, UserId = userId,
         }, ct));
     }
@@ -49,15 +45,15 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
 
         var lines = (await grid.ReadAsync<LotChangeLineRow>().ConfigureAwait(false))
             .Select(l => new LotChangeLineDto(l.LineId, l.LineNumber, l.ItemVariantId, l.VariantCode, l.FromLotId, l.FromCku, l.ToLotId, l.ToCku, l.NewLotCode,
-                Date(l.NewExpiryDate), Quantity.Format(l.QtyBase)))
+                l.NewExpiryDate, Quantity.Format(l.QtyBase)))
             .ToList();
-        return new LotChangeDto(head.Id, head.Number, head.WarehouseId, head.WarehouseCode, head.DepotId, DateOnly.FromDateTime(head.DocumentDate), head.Status,
+        return new LotChangeDto(head.Id, head.Number, head.WarehouseId, head.WarehouseCode, head.DepotId, head.DocumentDate, head.Status,
             head.Notes, lines, head.RowVersion);
     }
 
     public async Task<IReadOnlyList<LotChangeItemDto>> ListLotChangesAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<LotChangeItemRow>(session.Proc("inv.usp_LotChange_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new LotChangeItemDto(r.Id, r.Number, r.WarehouseId, r.WarehouseCode, DateOnly.FromDateTime(r.DocumentDate), r.Status, r.LineCount))
+        .Select(r => new LotChangeItemDto(r.Id, r.Number, r.WarehouseId, r.WarehouseCode, r.DocumentDate, r.Status, r.LineCount))
         .ToList();
 
     public Task<InventorySaved> SetLotChangeStatusAsync(int companyId, int id, byte status, string? number, byte[] rowVersion, bool check, int userId,
@@ -73,7 +69,7 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
         ArgumentNullException.ThrowIfNull(lotIds);
         return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_Recall_Save", new
         {
-            Id = id, CompanyId = companyId, DocumentDate = date.ToDateTime(TimeOnly.MinValue), SourceKind = sourceKind, Reason = reason,
+            Id = id, CompanyId = companyId, DocumentDate = date, SourceKind = sourceKind, Reason = reason,
             SupplierPartnerId = supplierPartnerId, SupplierLotCode = supplierLotCode, LotIds = Tvp.Ids(lotIds, "inv.IdList"), RowVersion = rowVersion,
             UserId = userId,
         }, ct));
@@ -95,15 +91,15 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
             .ToList();
         var customers = (await grid.ReadAsync<RecallCustomerRow>().ConfigureAwait(false))
             .Select(c => new RecallCustomerDto(c.Id, c.LotId, c.CkuCode, c.PartnerId, c.PartnerName, c.SourceDocumentType, c.SourceDocumentId,
-                c.SourceDocumentNumber, DateOnly.FromDateTime(c.MovementDate), Quantity.Format(c.QtyBase), c.Outcome, c.OutcomeNote))
+                c.SourceDocumentNumber, c.MovementDate, Quantity.Format(c.QtyBase), c.Outcome, c.OutcomeNote))
             .ToList();
-        return new RecallDto(head.Id, head.Number, DateOnly.FromDateTime(head.DocumentDate), head.SourceKind, head.Reason, head.SupplierPartnerId,
+        return new RecallDto(head.Id, head.Number, head.DocumentDate, head.SourceKind, head.Reason, head.SupplierPartnerId,
             head.SupplierName, head.SupplierLotCode, head.Status, head.ValidatedAt, head.ClosedAt, lots, customers, head.RowVersion);
     }
 
     public async Task<IReadOnlyList<RecallItemDto>> ListRecallsAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<RecallItemRow>(session.Proc("inv.usp_Recall_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new RecallItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.SourceKind, r.SupplierLotCode, r.Status, r.LotCount,
+        .Select(r => new RecallItemDto(r.Id, r.Number, r.DocumentDate, r.SourceKind, r.SupplierLotCode, r.Status, r.LotCount,
             r.CustomerCount))
         .ToList();
 
@@ -142,43 +138,43 @@ public sealed class LotDocumentStore(IDbSession session) : ILotDocumentStore
             return null;
         }
 
-        var back = (await grid.ReadAsync<(int Depth, int LotId, string CkuCode, string? SupplierLotCode, string? SupplierName, DateTime? FirstReceiptDate)>()
+        var back = (await grid.ReadAsync<(int Depth, int LotId, string CkuCode, string? SupplierLotCode, string? SupplierName, DateOnly? FirstReceiptDate)>()
                 .ConfigureAwait(false))
-            .Select(b => new LotTraceOriginDto(b.Depth, b.LotId, b.CkuCode, b.SupplierLotCode, b.SupplierName, Date(b.FirstReceiptDate)))
+            .Select(b => new LotTraceOriginDto(b.Depth, b.LotId, b.CkuCode, b.SupplierLotCode, b.SupplierName, b.FirstReceiptDate))
             .ToList();
         var forward = (await grid.ReadAsync<TraceMovementRow>().ConfigureAwait(false))
-            .Select(m => new LotTraceMovementDto(m.Depth, m.MovementId, m.LotId, m.CkuCode, DateOnly.FromDateTime(m.MovementDate), m.MovementTypeCode,
+            .Select(m => new LotTraceMovementDto(m.Depth, m.MovementId, m.LotId, m.CkuCode, m.MovementDate, m.MovementTypeCode,
                 m.WarehouseCode, Quantity.Format(m.QtyBase), m.PartnerId, m.PartnerName, m.SourceDocumentType, m.SourceDocumentId, m.SourceDocumentNumber))
             .ToList();
         var stock = (await grid.ReadAsync<(int WarehouseId, string WarehouseCode, byte WarehouseKind, decimal QtyOnHand)>().ConfigureAwait(false))
             .Select(s => new LotStockDto(s.WarehouseId, s.WarehouseCode, Quantity.Format(s.QtyOnHand)))
             .ToList();
-        return new LotTraceDto(head.LotId, head.CkuCode, head.SupplierLotCode, head.SupplierName, Date(head.FirstReceiptDate),
+        return new LotTraceDto(head.LotId, head.CkuCode, head.SupplierLotCode, head.SupplierName, head.FirstReceiptDate,
             head.ReceiptDocumentType is null ? null : $"{head.ReceiptDocumentType} {head.ReceiptDocumentNumber}".Trim(), back, forward, stock);
     }
 
-    private sealed record LotChangeRow(int Id, string? Number, int WarehouseId, string WarehouseCode, int? DepotId, DateTime DocumentDate, byte Status,
+    private sealed record LotChangeRow(int Id, string? Number, int WarehouseId, string WarehouseCode, int? DepotId, DateOnly DocumentDate, byte Status,
         string? Notes, byte[] RowVersion);
 
     private sealed record LotChangeLineRow(long LineId, int LineNumber, int ItemVariantId, string VariantCode, int FromLotId, string FromCku, int? ToLotId,
-        string? ToCku, string? NewLotCode, DateTime? NewExpiryDate, decimal QtyBase);
+        string? ToCku, string? NewLotCode, DateOnly? NewExpiryDate, decimal QtyBase);
 
-    private sealed record LotChangeItemRow(int Id, string? Number, int WarehouseId, string WarehouseCode, DateTime DocumentDate, byte Status, int LineCount);
+    private sealed record LotChangeItemRow(int Id, string? Number, int WarehouseId, string WarehouseCode, DateOnly DocumentDate, byte Status, int LineCount);
 
-    private sealed record RecallRow(int Id, string? Number, DateTime DocumentDate, byte SourceKind, string Reason, int? SupplierPartnerId, string? SupplierName,
+    private sealed record RecallRow(int Id, string? Number, DateOnly DocumentDate, byte SourceKind, string Reason, int? SupplierPartnerId, string? SupplierName,
         string? SupplierLotCode, byte Status, DateTime? ValidatedAt, DateTime? ClosedAt, byte[] RowVersion);
 
     private sealed record RecallCustomerRow(long Id, int LotId, string CkuCode, int? PartnerId, string? PartnerName, string SourceDocumentType,
-        long SourceDocumentId, string? SourceDocumentNumber, DateTime MovementDate, decimal QtyBase, byte? Outcome, string? OutcomeNote);
+        long SourceDocumentId, string? SourceDocumentNumber, DateOnly MovementDate, decimal QtyBase, byte? Outcome, string? OutcomeNote);
 
-    private sealed record RecallItemRow(int Id, string? Number, DateTime DocumentDate, byte SourceKind, string? SupplierLotCode, byte Status, int LotCount,
+    private sealed record RecallItemRow(int Id, string? Number, DateOnly DocumentDate, byte SourceKind, string? SupplierLotCode, byte Status, int LotCount,
         int CustomerCount);
 
     private sealed record TraceHeadRow(int LotId, string CkuCode, string LotCode, string? SupplierLotCode, DateTime? ExpiryDate, byte Status,
-        int? SupplierPartnerId, string? SupplierName, DateTime? FirstReceiptDate, string? ReceiptDocumentType, string? ReceiptDocumentNumber,
+        int? SupplierPartnerId, string? SupplierName, DateOnly? FirstReceiptDate, string? ReceiptDocumentType, string? ReceiptDocumentNumber,
         decimal? ReceiptQty);
 
-    private sealed record TraceMovementRow(int Depth, long MovementId, int LotId, string CkuCode, DateTime MovementDate, string MovementTypeCode,
+    private sealed record TraceMovementRow(int Depth, long MovementId, int LotId, string CkuCode, DateOnly MovementDate, string MovementTypeCode,
         string WarehouseCode, decimal QtyBase, int? PartnerId, string? PartnerName, string SourceDocumentType, long SourceDocumentId,
         string? SourceDocumentNumber);
 }

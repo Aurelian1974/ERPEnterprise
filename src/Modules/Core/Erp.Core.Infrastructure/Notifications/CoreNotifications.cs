@@ -60,11 +60,11 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
     {
         var today = Today;
         var rows = (await session.Connection.QueryAsync<ExpiringAccess>(session.Proc("core.usp_User_ExternalAccessExpiring",
-            new { Today = today.ToDateTime(TimeOnly.MinValue), Days = ExternalAccessWarningDays }, ct)).ConfigureAwait(false)).ToList();
+            new { Today = today, Days = ExternalAccessWarningDays }, ct)).ConfigureAwait(false)).ToList();
         var created = 0;
         foreach (var row in rows)
         {
-            var until = DateOnly.FromDateTime(row.ValidUntil);
+            var until = row.ValidUntil;
             created += await notifications.NotifyUsersAsync([row.SponsorUserId], new NotificationDto(NotificationTypeCodes.ExternalAccessExpiring,
                 $"Accesul expiră: {row.DisplayName}", $"Accesul utilizatorului extern {row.UserName} expiră la {until:dd.MM.yyyy}. Prelungiți-l sau lăsați-l să expire.",
                 CoreNotificationLinks.Users, "User", row.UserId, $"ext-access:{row.UserId}:{until:yyyyMMdd}"), ct).ConfigureAwait(false);
@@ -153,7 +153,7 @@ public sealed class CoreNotificationRunner(IDbSession session, INotificationServ
             new { ReadBefore = clock.GetUtcNow().UtcDateTime.AddDays(-days) }, ct)).ConfigureAwait(false);
     }
 
-    private sealed record ExpiringAccess(int UserId, string UserName, string DisplayName, int SponsorUserId, DateTime ValidUntil);
+    private sealed record ExpiringAccess(int UserId, string UserName, string DisplayName, int SponsorUserId, DateOnly ValidUntil);
 
     private sealed record FailedMessage(long Id, string EventType, int Attempts);
 

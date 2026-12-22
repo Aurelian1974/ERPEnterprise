@@ -14,13 +14,13 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_BillingPlan_List",
-            new { CompanyId = companyId, Status = (byte?)status, PartnerId = partnerId, Search = search, OnDate = Day(onDate) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Status = (byte?)status, PartnerId = partnerId, Search = search, OnDate = onDate }, ct)).ConfigureAwait(false);
         var plans = (await grid.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<ListLineRow>().ConfigureAwait(false))
-            .ToLookup(l => l.PlanId, l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, OfN(l.ValidFrom), OfN(l.ValidTo)));
+            .ToLookup(l => l.PlanId, l => new BillingPlanAmountLine(l.Qty, l.UnitPrice, l.ValidFrom, l.ValidTo));
         return [.. plans.Select(r => new BillingPlanRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.ContractRef, r.CurrencyCode.Trim(), (BillingFrequency)r.Frequency,
-                r.IntervalCount, Of(r.StartDate), OfN(r.EndDate), OfN(r.NextBillingDate), (BillingPlanStatus)r.Status,
-                BillingIndexation.PeriodAmount(Of(r.NextPeriodStart ?? r.StartDate), lines[r.Id]), r.AutoValidate, r.Indexation, OfN(r.NextIndexationDate), r.IndexationDue))];
+                r.IntervalCount, r.StartDate, r.EndDate, r.NextBillingDate, (BillingPlanStatus)r.Status,
+                BillingIndexation.PeriodAmount(r.NextPeriodStart ?? r.StartDate, lines[r.Id]), r.AutoValidate, r.Indexation, r.NextIndexationDate, r.IndexationDue))];
     }
 
     public async Task<BillingPlanDetail?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -34,17 +34,17 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         }
 
         var header = new BillingPlanHeaderDto(h.Id, h.Number, h.PartnerId, h.PartnerName, h.ContractRef, h.CurrencyCode.Trim(), (BillingFrequency)h.Frequency,
-            h.IntervalCount, h.BillingDay, h.BillingMode, Of(h.StartDate), OfN(h.EndDate), OfN(h.NextPeriodStart), OfN(h.NextBillingDate),
-            OfN(h.LastBilledPeriodEnd), h.Indexation, h.IndexationPct, OfN(h.NextIndexationDate), h.AutoValidate, h.PaymentTermDays, h.PaymentMethodId,
+            h.IntervalCount, h.BillingDay, h.BillingMode, h.StartDate, h.EndDate, h.NextPeriodStart, h.NextBillingDate,
+            h.LastBilledPeriodEnd, h.Indexation, h.IndexationPct, h.NextIndexationDate, h.AutoValidate, h.PaymentTermDays, h.PaymentMethodId,
             h.CostCenterId, h.ProjectId, h.Notes, h.SuspendReason, (BillingPlanStatus)h.Status, h.CreatedAt, h.RowVersion, h.IndexationCurrency?.Trim(),
             h.IndexationBaseRate);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new BillingPlanLineDto(l.Id, l.LineNo, l.ItemVariantId, l.VariantCode,
-            l.VariantName, l.LineText, l.UomId, l.UomCode.Trim(), l.Qty, l.UnitPrice, l.VatRateId, OfN(l.ValidFrom), OfN(l.ValidTo), l.CostCenterId, l.ProjectId))
+            l.VariantName, l.LineText, l.UomId, l.UomCode.Trim(), l.Qty, l.UnitPrice, l.VatRateId, l.ValidFrom, l.ValidTo, l.CostCenterId, l.ProjectId))
             .ToList();
         var indexations = (await grid.ReadAsync<IndexRow>().ConfigureAwait(false))
-            .Select(i => new BillingPlanIndexationDto(Of(i.EffectiveFrom), i.Pct, i.Source, i.AmountBefore, i.AmountAfter, i.CreatedAt, i.Reference)).ToList();
-        var invoices = (await grid.ReadAsync<InvoiceRow>().ConfigureAwait(false)).Select(i => new BillingPlanInvoiceDto(i.InvoiceId, i.Number, Of(i.DocDate),
-            Of(i.PeriodFrom), Of(i.PeriodTo), i.TotalAmount, (SalesInvoiceStatus)i.Status)).ToList();
+            .Select(i => new BillingPlanIndexationDto(i.EffectiveFrom, i.Pct, i.Source, i.AmountBefore, i.AmountAfter, i.CreatedAt, i.Reference)).ToList();
+        var invoices = (await grid.ReadAsync<InvoiceRow>().ConfigureAwait(false)).Select(i => new BillingPlanInvoiceDto(i.InvoiceId, i.Number, i.DocDate,
+            i.PeriodFrom, i.PeriodTo, i.TotalAmount, (SalesInvoiceStatus)i.Status)).ToList();
         return new BillingPlanDetail(header, lines, indexations, invoices);
     }
 
@@ -64,9 +64,9 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         ArgumentNullException.ThrowIfNull(schedule);
         return session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_BillingPlan_SetSchedule", new
         {
-            CompanyId = companyId, Id = id, Status = (byte)schedule.Status, NextPeriodStart = Day(schedule.NextPeriodStart),
-            NextBillingDate = Day(schedule.NextBillingDate), LastBilledPeriodEnd = Day(schedule.LastBilledPeriodEnd),
-            NextIndexationDate = Day(schedule.NextIndexationDate), schedule.SuspendReason, Number = schedule.Number?.Formatted, schedule.Number?.Prefix,
+            CompanyId = companyId, Id = id, Status = (byte)schedule.Status, NextPeriodStart = schedule.NextPeriodStart,
+            NextBillingDate = schedule.NextBillingDate, LastBilledPeriodEnd = schedule.LastBilledPeriodEnd,
+            NextIndexationDate = schedule.NextIndexationDate, schedule.SuspendReason, Number = schedule.Number?.Formatted, schedule.Number?.Prefix,
             Year = (short?)schedule.Number?.Year, schedule.IndexationBaseRate, RowVersion = rowVersion, UserId = userId,
         }, ct));
     }
@@ -75,7 +75,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_BillingPlan_Index", new
         {
-            CompanyId = companyId, Id = id, EffectiveFrom = Day(effectiveFrom), Pct = pct, Source = source, UserId = userId, Reference = reference,
+            CompanyId = companyId, Id = id, EffectiveFrom = effectiveFrom, Pct = pct, Source = source, UserId = userId, Reference = reference,
             BaseRate = baseRate,
         }, ct));
 
@@ -83,7 +83,7 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         session.Connection.ExecuteAsync(session.Proc("sales.usp_BillingPlan_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 
     public async Task<IReadOnlyList<long>> DueAsync(int companyId, DateOnly onDate, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<long>(session.Proc("sales.usp_BillingPlan_Due", new { CompanyId = companyId, OnDate = Day(onDate) }, ct))
+        [.. await session.Connection.QueryAsync<long>(session.Proc("sales.usp_BillingPlan_Due", new { CompanyId = companyId, OnDate = onDate }, ct))
             .ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<BillingForecastPlan>> ForecastAsync(int companyId, CancellationToken ct)
@@ -93,44 +93,36 @@ public sealed class BillingPlanStore(IDbSession session) : IBillingPlanStore
         var plans = (await grid.ReadAsync<ForecastRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<ForecastLineRow>().ConfigureAwait(false)).ToLookup(l => l.PlanId);
         return [.. plans.Select(p => new BillingForecastPlan(p.Id, p.Number, p.PartnerId, p.CurrencyCode.Trim(), (BillingFrequency)p.Frequency, p.IntervalCount,
-            p.BillingDay, p.BillingMode, OfN(p.EndDate), Of(p.NextPeriodStart), p.Indexation, p.IndexationPct, OfN(p.NextIndexationDate), p.PaymentTermDays,
-            [.. lines[p.Id].Select(l => new BillingForecastLine(l.Qty, l.UnitPrice, l.VatPercent, OfN(l.ValidFrom), OfN(l.ValidTo)))]))];
+            p.BillingDay, p.BillingMode, p.EndDate, p.NextPeriodStart, p.Indexation, p.IndexationPct, p.NextIndexationDate, p.PaymentTermDays,
+            [.. lines[p.Id].Select(l => new BillingForecastLine(l.Qty, l.UnitPrice, l.VatPercent, l.ValidFrom, l.ValidTo))]))];
     }
-
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private static DateTime? Day(DateOnly? d) => d?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
-    private static DateOnly? OfN(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, string? ContractRef, string CurrencyCode, byte Frequency,
-        byte IntervalCount, DateTime StartDate, DateTime? EndDate, DateTime? NextBillingDate, byte Status, DateTime? NextPeriodStart, bool AutoValidate,
-        byte Indexation, DateTime? NextIndexationDate, bool IndexationDue);
+        byte IntervalCount, DateOnly StartDate, DateOnly? EndDate, DateOnly? NextBillingDate, byte Status, DateOnly? NextPeriodStart, bool AutoValidate,
+        byte Indexation, DateOnly? NextIndexationDate, bool IndexationDue);
 
-    private sealed record ListLineRow(long PlanId, decimal Qty, decimal UnitPrice, DateTime? ValidFrom, DateTime? ValidTo);
+    private sealed record ListLineRow(long PlanId, decimal Qty, decimal UnitPrice, DateOnly? ValidFrom, DateOnly? ValidTo);
 
     private sealed record HeaderRow(long Id, string? Number, int PartnerId, string PartnerName, string? ContractRef, string CurrencyCode, byte Frequency,
-        byte IntervalCount, byte BillingDay, byte BillingMode, DateTime StartDate, DateTime? EndDate, DateTime? NextPeriodStart, DateTime? NextBillingDate,
-        DateTime? LastBilledPeriodEnd, byte Indexation, decimal? IndexationPct, DateTime? NextIndexationDate, bool AutoValidate, short? PaymentTermDays,
+        byte IntervalCount, byte BillingDay, byte BillingMode, DateOnly StartDate, DateOnly? EndDate, DateOnly? NextPeriodStart, DateOnly? NextBillingDate,
+        DateOnly? LastBilledPeriodEnd, byte Indexation, decimal? IndexationPct, DateOnly? NextIndexationDate, bool AutoValidate, short? PaymentTermDays,
         int? PaymentMethodId, int? CostCenterId, int? ProjectId, string? Notes, string? SuspendReason, byte Status, DateTime CreatedAt, byte[] RowVersion,
         string? IndexationCurrency, decimal? IndexationBaseRate);
 
     private sealed record LineRow(long Id, short LineNo, int? ItemVariantId, string? VariantCode, string? VariantName, string? LineText, int UomId, string UomCode,
-        decimal Qty, decimal UnitPrice, int VatRateId, DateTime? ValidFrom, DateTime? ValidTo, int? CostCenterId, int? ProjectId);
+        decimal Qty, decimal UnitPrice, int VatRateId, DateOnly? ValidFrom, DateOnly? ValidTo, int? CostCenterId, int? ProjectId);
 
-    private sealed record IndexRow(DateTime EffectiveFrom, decimal Pct, byte Source, decimal AmountBefore, decimal AmountAfter, DateTime CreatedAt, string? Reference);
+    private sealed record IndexRow(DateOnly EffectiveFrom, decimal Pct, byte Source, decimal AmountBefore, decimal AmountAfter, DateTime CreatedAt, string? Reference);
 
     private sealed record ForecastRow(long Id, string? Number, int PartnerId, string CurrencyCode, byte Frequency, byte IntervalCount, byte BillingDay,
-        byte BillingMode, DateTime? EndDate, DateTime NextPeriodStart, byte Indexation, decimal? IndexationPct, DateTime? NextIndexationDate,
+        byte BillingMode, DateOnly? EndDate, DateOnly NextPeriodStart, byte Indexation, decimal? IndexationPct, DateOnly? NextIndexationDate,
         short PaymentTermDays);
 
-    private sealed record ForecastLineRow(long PlanId, decimal Qty, decimal UnitPrice, decimal VatPercent, DateTime? ValidFrom, DateTime? ValidTo);
+    private sealed record ForecastLineRow(long PlanId, decimal Qty, decimal UnitPrice, decimal VatPercent, DateOnly? ValidFrom, DateOnly? ValidTo);
 
-    private sealed record InvoiceRow(long InvoiceId, string? Number, DateTime DocDate, DateTime PeriodFrom, DateTime PeriodTo, decimal TotalAmount, byte Status);
+    private sealed record InvoiceRow(long InvoiceId, string? Number, DateOnly DocDate, DateOnly PeriodFrom, DateOnly PeriodTo, decimal TotalAmount, byte Status);
 }
 
 /// <summary>Indicii preturilor de consum prin sales.usp_ConsumerPriceIndex_* (V5 3.6).</summary>

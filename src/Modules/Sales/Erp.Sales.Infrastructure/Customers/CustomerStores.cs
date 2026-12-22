@@ -10,13 +10,6 @@ using Erp.Sales.Contracts;
 
 namespace Erp.Sales.Infrastructure.Customers;
 
-internal static class Dates
-{
-    public static DateOnly? Of(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
-    public static DateTime? To(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
-}
-
 /// <summary>Zonele, agentii, portofoliile si propunerea agentului prin sales.usp_SalesZone_*, usp_SalesAgent_*, usp_AgentPortfolio_*, usp_Agent_Propose (V1 3.7).</summary>
 public sealed class SalesAgentStore(IDbSession session) : ISalesAgentStore
 {
@@ -33,7 +26,7 @@ public sealed class SalesAgentStore(IDbSession session) : ISalesAgentStore
     {
         var rows = await session.Connection.QueryAsync<AgentRow>(session.Proc("sales.usp_SalesAgent_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         return rows.Select(r => new SalesAgentDto(r.Id, r.Code, r.Name, r.UserId, r.UserName, r.EmployeeId, r.PartnerId, r.PartnerName, (AgentKind)r.AgentKind,
-            r.ManagerAgentId, r.ManagerName, r.DefaultWarehouseId, r.MaxDiscountPct, r.CommissionSchemeId, DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo),
+            r.ManagerAgentId, r.ManagerName, r.DefaultWarehouseId, r.MaxDiscountPct, r.CommissionSchemeId, r.ValidFrom, r.ValidTo,
             r.IsActive, r.OpenPortfolioRows, r.IsUsed, r.RowVersion)).ToList();
     }
 
@@ -41,7 +34,7 @@ public sealed class SalesAgentStore(IDbSession session) : ISalesAgentStore
         session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_SalesAgent_Save", new
         {
             CompanyId = companyId, a.Id, a.Code, a.Name, a.UserId, a.EmployeeId, a.PartnerId, AgentKind = (byte)a.AgentKind, a.ManagerAgentId,
-            a.DefaultWarehouseId, a.MaxDiscountPct, a.CommissionSchemeId, ValidFrom = a.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = Dates.To(a.ValidTo),
+            a.DefaultWarehouseId, a.MaxDiscountPct, a.CommissionSchemeId, ValidFrom = a.ValidFrom, ValidTo = a.ValidTo,
             a.IsActive, a.RowVersion, ActorId = userId,
         }, ct));
 
@@ -50,41 +43,41 @@ public sealed class SalesAgentStore(IDbSession session) : ISalesAgentStore
         var rows = await session.Connection.QueryAsync<PortfolioRow>(session.Proc("sales.usp_AgentPortfolio_List",
             new { CompanyId = companyId, AgentId = agentId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
         return rows.Select(r => new AgentPortfolioDto(r.Id, r.AgentId, r.AgentCode, r.AgentName, r.PartnerId, r.PartnerName, r.SalesZoneId, r.SalesZoneName,
-            r.CustomerGroupId, r.CustomerGroupName, r.IsPrimary, r.SubstituteAgentId, r.SubstituteAgentName, Dates.Of(r.SubstituteFrom), Dates.Of(r.SubstituteTo),
-            DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo), r.RowVersion)).ToList();
+            r.CustomerGroupId, r.CustomerGroupName, r.IsPrimary, r.SubstituteAgentId, r.SubstituteAgentName, r.SubstituteFrom, r.SubstituteTo,
+            r.ValidFrom, r.ValidTo, r.RowVersion)).ToList();
     }
 
     public Task<SalesSaved> SavePortfolioAsync(int companyId, SaveAgentPortfolio p, DateOnly today, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_AgentPortfolio_Save", new
         {
             CompanyId = companyId, p.Id, p.AgentId, p.PartnerId, p.SalesZoneId, p.CustomerGroupId, p.IsPrimary, p.SubstituteAgentId,
-            SubstituteFrom = Dates.To(p.SubstituteFrom), SubstituteTo = Dates.To(p.SubstituteTo), ValidFrom = p.ValidFrom.ToDateTime(TimeOnly.MinValue),
-            ValidTo = Dates.To(p.ValidTo), p.RowVersion, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
+            SubstituteFrom = p.SubstituteFrom, SubstituteTo = p.SubstituteTo, ValidFrom = p.ValidFrom,
+            ValidTo = p.ValidTo, p.RowVersion, Today = today, ActorId = userId,
         }, ct));
 
     public Task<int> ReassignAsync(int companyId, int fromAgentId, int toAgentId, DateOnly onDate, DateOnly today, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("sales.usp_AgentPortfolio_Reassign", new
         {
-            CompanyId = companyId, FromAgentId = fromAgentId, ToAgentId = toAgentId, OnDate = onDate.ToDateTime(TimeOnly.MinValue),
-            Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
+            CompanyId = companyId, FromAgentId = fromAgentId, ToAgentId = toAgentId, OnDate = onDate,
+            Today = today, ActorId = userId,
         }, ct));
 
     public async Task<AgentProposal> ProposeAsync(int companyId, int partnerId, int? deliveryPointId, int? userId, DateOnly onDate, CancellationToken ct)
     {
         var r = await session.Connection.QuerySingleAsync<ProposalRow>(session.Proc("sales.usp_Agent_Propose", new
         {
-            CompanyId = companyId, PartnerId = partnerId, DeliveryPointId = deliveryPointId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, PartnerId = partnerId, DeliveryPointId = deliveryPointId, UserId = userId, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
         return new AgentProposal(r.AgentId, r.HandledByAgentId, (AgentProposalSource)r.Source);
     }
 
     private sealed record AgentRow(int Id, string Code, string Name, int? UserId, string? UserName, int? EmployeeId, int? PartnerId, string? PartnerName,
-        byte AgentKind, int? ManagerAgentId, string? ManagerName, int? DefaultWarehouseId, decimal? MaxDiscountPct, int? CommissionSchemeId, DateTime ValidFrom,
-        DateTime? ValidTo, bool IsActive, int OpenPortfolioRows, bool IsUsed, byte[] RowVersion);
+        byte AgentKind, int? ManagerAgentId, string? ManagerName, int? DefaultWarehouseId, decimal? MaxDiscountPct, int? CommissionSchemeId, DateOnly ValidFrom,
+        DateOnly? ValidTo, bool IsActive, int OpenPortfolioRows, bool IsUsed, byte[] RowVersion);
 
     private sealed record PortfolioRow(int Id, int AgentId, string AgentCode, string AgentName, int? PartnerId, string? PartnerName, int? SalesZoneId,
         string? SalesZoneName, int? CustomerGroupId, string? CustomerGroupName, bool IsPrimary, int? SubstituteAgentId, string? SubstituteAgentName,
-        DateTime? SubstituteFrom, DateTime? SubstituteTo, DateTime ValidFrom, DateTime? ValidTo, byte[] RowVersion);
+        DateOnly? SubstituteFrom, DateOnly? SubstituteTo, DateOnly ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
 
     private sealed record ProposalRow(int? AgentId, int? HandledByAgentId, byte Source);
 }
@@ -110,7 +103,7 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
     public async Task<IReadOnlyList<CustomerTermsListItem>> ListAsync(int companyId, bool onlyBlocked, int? agentId, int userId, DateOnly onDate, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_CustomerTerms_List",
-            new { CompanyId = companyId, OnlyBlocked = onlyBlocked, AgentId = agentId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, OnlyBlocked = onlyBlocked, AgentId = agentId, UserId = userId, OnDate = onDate }, ct)).ConfigureAwait(false);
         return rows.Select(r => new CustomerTermsListItem(r.PartnerId, r.PartnerCode, r.PartnerName, r.FiscalCode, r.CustomerGroupId, r.CustomerGroupName,
             r.SalesChannelId, r.SalesAgentId, r.SalesAgentName, r.SalesZoneId, r.CurrencyCode, r.PaymentTermDays, r.CreditLimitAmount,
             (CreditCheckMode?)r.CreditCheckMode, r.CashOnly, r.PayerPartnerId, r.IsBlocked, r.BlockReason, r.RowVersion)).ToList();
@@ -119,7 +112,7 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
     public async Task<IReadOnlyList<int>> WithoutLimitAsync(int companyId, IReadOnlyCollection<int> partnerIds, int userId, DateOnly onDate, CancellationToken ct)
     {
         return [.. await session.Connection.QueryAsync<int>(session.Proc("sales.usp_CustomerTerms_WithoutLimit",
-            new { CompanyId = companyId, PartnerIds = Tvp.Ids(partnerIds, "core.IdList"), UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, PartnerIds = Tvp.Ids(partnerIds, "core.IdList"), UserId = userId, OnDate = onDate }, ct)).ConfigureAwait(false)];
     }
 
     public Task<SalesSaved> SaveAsync(int companyId, SaveCustomerTerms t, DateOnly today, int userId, CancellationToken ct) =>
@@ -131,7 +124,7 @@ public sealed class CustomerTermsStore(IDbSession session) : ICustomerTermsStore
             t.PrintValuesOnDeliveryNote, t.AllowPartialDelivery, t.ReservationPriority, t.RequiredAdvancePct, t.ConsignmentReportFrequency, t.Incoterm,
             t.IncotermPlace, t.TransportModeCode, t.TransactionNatureCode, t.DefaultQuoteTransactionTypeId, t.DefaultOrderTransactionTypeId,
             t.DefaultDeliveryTransactionTypeId, t.DefaultInvoiceTransactionTypeId, t.EmailOnValidation, t.InvoiceEmail, t.IsBlocked, t.BlockReason, t.Notes,
-            t.RowVersion, t.InvoiceSplitDays, t.PaymentScheduleTemplateId, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
+            t.RowVersion, t.InvoiceSplitDays, t.PaymentScheduleTemplateId, Today = today, ActorId = userId,
         }, ct));
 
     private sealed record TermsRow(int PartnerId, string PartnerName, string? FiscalCode, bool IsCustomer, byte PartnerType, int? CustomerGroupId,
@@ -174,7 +167,7 @@ public sealed class CustomerCatalogStore(IDbSession session) : ICustomerCatalogS
         var rows = await session.Connection.QueryAsync<ItemRow>(session.Proc("sales.usp_CustomerItem_List",
             new { CompanyId = companyId, PartnerId = partnerId, ItemVariantId = itemVariantId, OnlyListed = onlyListed }, ct)).ConfigureAwait(false);
         return rows.Select(r => new CustomerItemDto(r.Id, r.CompanyId, r.PartnerId, r.PartnerName, r.ItemVariantId, r.VariantCode, r.VariantName, r.CustomerCode,
-            r.CustomerName, r.OrderUomId, r.OrderUomCode, r.OrderMultiple, r.IsListed, Dates.Of(r.ListedFrom), Dates.Of(r.ListedTo), (CustomerItemSource)r.Source,
+            r.CustomerName, r.OrderUomId, r.OrderUomCode, r.OrderMultiple, r.IsListed, r.ListedFrom, r.ListedTo, (CustomerItemSource)r.Source,
             r.IsActive, r.RowVersion)).ToList();
     }
 
@@ -182,7 +175,7 @@ public sealed class CustomerCatalogStore(IDbSession session) : ICustomerCatalogS
         session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_CustomerItem_Save", new
         {
             i.Id, CompanyId = companyId, i.AllCompanies, i.PartnerId, i.ItemVariantId, i.CustomerCode, i.CustomerName, CustomerNameSearch = nameSearch,
-            i.OrderUomId, i.OrderMultiple, i.IsListed, ListedFrom = Dates.To(i.ListedFrom), ListedTo = Dates.To(i.ListedTo), Source = (byte)i.Source, i.IsActive,
+            i.OrderUomId, i.OrderMultiple, i.IsListed, ListedFrom = i.ListedFrom, ListedTo = i.ListedTo, Source = (byte)i.Source, i.IsActive,
             i.RowVersion, ActorId = userId,
         }, ct));
 
@@ -204,6 +197,6 @@ public sealed class CustomerCatalogStore(IDbSession session) : ICustomerCatalogS
     }
 
     private sealed record ItemRow(int Id, int? CompanyId, int PartnerId, string PartnerName, int ItemVariantId, string VariantCode, string VariantName,
-        string? CustomerCode, string? CustomerName, int OrderUomId, string OrderUomCode, decimal? OrderMultiple, bool IsListed, DateTime? ListedFrom,
-        DateTime? ListedTo, byte Source, bool IsActive, byte[] RowVersion);
+        string? CustomerCode, string? CustomerName, int OrderUomId, string OrderUomCode, decimal? OrderMultiple, bool IsListed, DateOnly? ListedFrom,
+        DateOnly? ListedTo, byte Source, bool IsActive, byte[] RowVersion);
 }

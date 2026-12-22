@@ -16,9 +16,9 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
         ArgumentNullException.ThrowIfNull(filter);
         return [.. (await session.Connection.QueryAsync<CandidateRow>(session.Proc("sales.usp_MassInvoicing_Candidates", new
         {
-            CompanyId = companyId, UpTo = Day(filter.UpTo), filter.WarehouseId, filter.SalesAgentId, filter.SalesZoneId, filter.PartnerId, UserId = userId,
-            Today = Day(today),
-        }, ct)).ConfigureAwait(false)).Select(r => new MassInvoicingCandidate(r.DeliveryNoteId, r.Number, DateOnly.FromDateTime(r.DocDate), r.PartnerId,
+            CompanyId = companyId, UpTo = filter.UpTo, filter.WarehouseId, filter.SalesAgentId, filter.SalesZoneId, filter.PartnerId, UserId = userId,
+            Today = today,
+        }, ct)).ConfigureAwait(false)).Select(r => new MassInvoicingCandidate(r.DeliveryNoteId, r.Number, r.DocDate, r.PartnerId,
             r.PartnerName, r.PayerPartnerId, r.CurrencyCode.Trim(), r.SalesOrderId, (InvoiceGrouping)r.Grouping, r.SplitDays, r.FiscalCode, r.PartnerType,
             r.Delivered, r.PodRequired, r.HasInvoiceEmail, r.OpenAmount))];
     }
@@ -34,7 +34,7 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
         });
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_MassInvoicing_Start", new
         {
-            CompanyId = companyId, UpTo = Day(filter.UpTo), Filters = JsonSerializer.Serialize(filter with { UpTo = filter.UpTo }), AutoValidate = autoValidate,
+            CompanyId = companyId, UpTo = filter.UpTo, Filters = JsonSerializer.Serialize(filter with { UpTo = filter.UpTo }), AutoValidate = autoValidate,
             IsAutomatic = isAutomatic, Items = JsonSerializer.Serialize(items), UserId = userId,
         }, ct)).ConfigureAwait(false);
         var runId = await grid.ReadSingleAsync<long>().ConfigureAwait(false);
@@ -86,18 +86,16 @@ public sealed class MassInvoicingStore(IDbSession session) : IMassInvoicingStore
     }
 
     private static MassInvoicingRunDto Run(RunRow r, IReadOnlyList<MassInvoicingRunItemDto> items) =>
-        new(r.Id, DateOnly.FromDateTime(r.UpToDate), r.Filters, r.AutoValidate, r.IsAutomatic, r.IsFinished, r.InvoiceCount, r.FailedCount, r.TotalAmountRon,
+        new(r.Id, r.UpToDate, r.Filters, r.AutoValidate, r.IsAutomatic, r.IsFinished, r.InvoiceCount, r.FailedCount, r.TotalAmountRon,
             r.StartedAt, r.StartedByName, r.FinishedAt, items);
 
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record CandidateRow(long DeliveryNoteId, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int? PayerPartnerId,
+    private sealed record CandidateRow(long DeliveryNoteId, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int? PayerPartnerId,
         string CurrencyCode, long? SalesOrderId, byte Grouping, string? SplitDays, string? FiscalCode, byte PartnerType, bool Delivered, bool PodRequired,
         bool HasInvoiceEmail, decimal OpenAmount);
 
     private sealed record ItemRow(long Id, long RunId, byte Status, string NoteIds, bool AutoValidate, long? InvoiceId);
 
-    private sealed record RunRow(long Id, DateTime UpToDate, string? Filters, bool AutoValidate, bool IsAutomatic, bool IsFinished, int InvoiceCount,
+    private sealed record RunRow(long Id, DateOnly UpToDate, string? Filters, bool AutoValidate, bool IsAutomatic, bool IsFinished, int InvoiceCount,
         int FailedCount, decimal TotalAmountRon, DateTime StartedAt, string StartedByName, DateTime? FinishedAt);
 
     private sealed record RunItemRow(long Id, int Seq, string GroupKey, int PartnerId, string PartnerName, string CurrencyCode, int NoteCount, decimal Amount,

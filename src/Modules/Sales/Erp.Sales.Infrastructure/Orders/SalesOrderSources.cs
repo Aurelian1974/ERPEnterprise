@@ -31,7 +31,7 @@ public abstract class SalesLinkSource(IDbSession session, byte documentType) : I
             CompanyId = query.CompanyId, DocumentType = documentType, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId,
             query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocDate), r.Status, r.PartnerId, r.PartnerName,
+        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName,
             r.CurrencyCode.Trim()))];
     }
 
@@ -52,7 +52,7 @@ public abstract class SalesLinkSource(IDbSession session, byte documentType) : I
             CompanyId = 0, DocumentType = documentType, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture),
         }, ct));
 
-    private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
+    private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
     private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
 }
@@ -88,7 +88,7 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
             CompanyId = companyId, Mode = (byte)1, ItemVariantIds = JsonSerializer.Serialize(itemVariantIds), WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SalesDemandRow(r.SalesOrderId, r.Number, r.ScheduleId, r.PartnerId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase,
-            DateOnly.FromDateTime(r.RequiredDate), r.IsReserved, r.IsOnCreditHold))];
+            r.RequiredDate, r.IsReserved, r.IsOnCreditHold))];
     }
 
     public async Task<IReadOnlyList<OpenOrderLineDto>> GetOpenLinesAsync(int companyId, int warehouseId, DateOnly promisedUpTo, int? partnerId, bool includeOnHold,
@@ -96,11 +96,11 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
     {
         var rows = await session.Connection.QueryAsync<OpenLineRow>(session.Proc("sales.usp_SalesOrder_Demand", new
         {
-            CompanyId = companyId, Mode = (byte)2, WarehouseId = warehouseId, PromisedUpTo = promisedUpTo.ToDateTime(TimeOnly.MinValue), PartnerId = partnerId,
+            CompanyId = companyId, Mode = (byte)2, WarehouseId = warehouseId, PromisedUpTo = promisedUpTo, PartnerId = partnerId,
             IncludeOnHold = includeOnHold,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new OpenOrderLineDto(r.SalesOrderId, r.Number, r.LineId, r.ScheduleId, r.PartnerId, r.DeliveryPointId, r.ItemVariantId,
-            r.UomId, r.OpenQty, r.OpenQtyBase, DateOnly.FromDateTime(r.RequestedDate), r.PromisedDate is { } p ? DateOnly.FromDateTime(p) : null,
+            r.UomId, r.OpenQty, r.OpenQtyBase, r.RequestedDate, r.PromisedDate,
             r.MinShelfLifeDays, r.CreditHold, r.AdvanceHold, r.Priority))];
     }
 
@@ -111,7 +111,7 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
         return r is null
             ? null
             : new SalesOrderSummaryDto(r.Id, r.CompanyId, r.Number, (SalesOrderStatus)r.Status, r.PartnerId, r.DeliveryPointId, r.WarehouseId, r.CurrencyCode.Trim(),
-                r.CustomerOrderRef, r.CustomerOrderDate is { } d ? DateOnly.FromDateTime(d) : null, r.PaymentTermDays, r.CreditHold, r.AdvanceHold,
+                r.CustomerOrderRef, r.CustomerOrderDate, r.PaymentTermDays, r.CreditHold, r.AdvanceHold,
                 r.NoteToWarehouse);
     }
 
@@ -120,23 +120,23 @@ public sealed class SalesOrderDemand(IDbSession session) : ISalesOrderDemand, IS
     {
         var rows = await session.Connection.QueryAsync<FlowRow>(session.Proc("sales.usp_SalesOrder_Demand", new
         {
-            CompanyId = companyId, Mode = (byte)4, WarehouseId = warehouseId, ItemVariantId = itemVariantId, From = from.ToDateTime(TimeOnly.MinValue),
-            To = to.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Mode = (byte)4, WarehouseId = warehouseId, ItemVariantId = itemVariantId, From = from,
+            To = to,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new ProjectedFlow(DateOnly.FromDateTime(r.Date), r.Incoming, r.Outgoing, ProjectedFlowKind.SalesOrder, r.Reference, r.IsFlagged))];
+        return [.. rows.Select(r => new ProjectedFlow(r.Date, r.Incoming, r.Outgoing, ProjectedFlowKind.SalesOrder, r.Reference, r.IsFlagged))];
     }
 
     private sealed record DemandRow(long SalesOrderId, string Number, long ScheduleId, int PartnerId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase,
-        DateTime RequiredDate, bool IsReserved, bool IsOnCreditHold);
+        DateOnly RequiredDate, bool IsReserved, bool IsOnCreditHold);
 
     private sealed record OpenLineRow(long SalesOrderId, string Number, long LineId, long ScheduleId, int PartnerId, int? DeliveryPointId, int ItemVariantId,
-        int UomId, decimal OpenQty, decimal OpenQtyBase, DateTime RequestedDate, DateTime? PromisedDate, short? MinShelfLifeDays, bool CreditHold, bool AdvanceHold,
+        int UomId, decimal OpenQty, decimal OpenQtyBase, DateOnly RequestedDate, DateOnly? PromisedDate, short? MinShelfLifeDays, bool CreditHold, bool AdvanceHold,
         byte Priority);
 
     private sealed record SummaryRow(long Id, int CompanyId, string? Number, byte Status, int PartnerId, int? DeliveryPointId, int WarehouseId, string CurrencyCode,
-        string? CustomerOrderRef, DateTime? CustomerOrderDate, short PaymentTermDays, bool CreditHold, bool AdvanceHold, string? NoteToWarehouse);
+        string? CustomerOrderRef, DateOnly? CustomerOrderDate, short PaymentTermDays, bool CreditHold, bool AdvanceHold, string? NoteToWarehouse);
 
-    private sealed record FlowRow(DateTime Date, decimal Incoming, decimal Outgoing, string? Reference, bool IsFlagged);
+    private sealed record FlowRow(DateOnly Date, decimal Incoming, decimal Outgoing, string? Reference, bool IsFlagged);
 }
 
 /// <summary>

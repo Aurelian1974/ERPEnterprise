@@ -17,9 +17,9 @@ public sealed class JournalContextStore(IDbSession session) : IJournalContextSto
     public async Task<IReadOnlyList<JournalRegisterLine>> RegisterAsync(int companyId, DateOnly from, DateOnly to, int? journalId, int maxLines, CancellationToken ct) =>
         (await session.Connection.QueryAsync<RegisterRow>(session.Proc("fin.usp_JournalRegister_Get", new
         {
-            CompanyId = companyId, From = Day(from), To = Day(to), JournalId = journalId, MaxLines = maxLines,
+            CompanyId = companyId, From = from, To = to, JournalId = journalId, MaxLines = maxLines,
         }, ct, commandTimeout: 300)).ConfigureAwait(false))
-        .Select(r => new JournalRegisterLine(DateOnly.FromDateTime(r.AccountingDate), r.JournalCode, r.Number, r.SourceDocumentType, r.SourceDocumentNumber,
+        .Select(r => new JournalRegisterLine(r.AccountingDate, r.JournalCode, r.Number, r.SourceDocumentType, r.SourceDocumentNumber,
             r.Description, r.AccountCode, r.AccountName, r.Side, r.AmountRon)).ToList();
 
     public async Task<JournalEntryContextDto> ContextAsync(int companyId, long entryId, CancellationToken ct)
@@ -27,7 +27,7 @@ public sealed class JournalContextStore(IDbSession session) : IJournalContextSto
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Context", new { CompanyId = companyId, EntryId = entryId }, ct)).ConfigureAwait(false);
         var source = (await grid.ReadAsync<(string EventType, string Payload)>().ConfigureAwait(false)).Select(s => Source(s.EventType, s.Payload)).FirstOrDefault();
         var related = (await grid.ReadAsync<RelatedRow>().ConfigureAwait(false)).Select(r => new RelatedEntryDto(r.Id, JournalEntryNumbers.Display(r.JournalCode, r.Number),
-            r.JournalCode, DateOnly.FromDateTime(r.AccountingDate), (EntrySourceKind)r.SourceKind, r.Status, r.SourceDocumentType, r.SourceDocumentNumber, r.Description,
+            r.JournalCode, r.AccountingDate, (EntrySourceKind)r.SourceKind, r.Status, r.SourceDocumentType, r.SourceDocumentNumber, r.Description,
             Money.Format(r.TotalRon), (byte)r.Relation)).ToList();
         var mappings = (await grid.ReadAsync<MappingRow>().ConfigureAwait(false)).Select(m => new EntryAltMappingDto(m.ChartCode, m.ChartName, m.LineNumber,
             m.SourceCode, m.Side, m.TargetCode, m.TargetName, m.PercentShare?.ToString("0.######", CultureInfo.InvariantCulture), Money.Format(m.AmountRon))).ToList();
@@ -41,12 +41,10 @@ public sealed class JournalContextStore(IDbSession session) : IJournalContextSto
             p.Components.Select(c => new EntrySourceComponentDto(c.Component, Money.Format(c.Amount), Money.Format(c.AmountRon))).ToList());
     }
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record RegisterRow(DateTime AccountingDate, string JournalCode, int? Number, string? SourceDocumentType, string? SourceDocumentNumber,
+    private sealed record RegisterRow(DateOnly AccountingDate, string JournalCode, int? Number, string? SourceDocumentType, string? SourceDocumentNumber,
         string? Description, string AccountCode, string AccountName, byte Side, decimal AmountRon);
 
-    private sealed record RelatedRow(long Id, string JournalCode, int? Number, DateTime AccountingDate, byte SourceKind, byte Status, string? SourceDocumentType,
+    private sealed record RelatedRow(long Id, string JournalCode, int? Number, DateOnly AccountingDate, byte SourceKind, byte Status, string? SourceDocumentType,
         string? SourceDocumentNumber, string? Description, decimal TotalRon, int Relation);
 
     private sealed record MappingRow(string ChartCode, string ChartName, int LineNumber, string SourceCode, byte Side, string? TargetCode, string? TargetName,

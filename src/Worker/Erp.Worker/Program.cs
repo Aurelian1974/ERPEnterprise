@@ -1,5 +1,6 @@
 using Erp.Core.Application;
 using Erp.Core.Infrastructure;
+using Erp.Data;
 using Erp.Finance.Infrastructure;
 using Erp.Inventory.Infrastructure;
 using Erp.FixedAssets.Infrastructure;
@@ -15,6 +16,8 @@ using Microsoft.Data.SqlClient;
 
 // Erp.Worker (8.12): serviciu Windows, procesarea Hangfire pornita doar cu baza compatibila si fara mentenanta (10.4, 10.5).
 // In mediul Development, fara --instance-dir, configurarea vine din appsettings.Development.json / user-secrets.
+// DateOnly citit si trimis direct prin Dapper (Erp.Data, NET-07), inainte de orice comanda.
+DapperTypes.Register();
 var builder = Host.CreateApplicationBuilder(args);
 var development = builder.Environment.IsDevelopment();
 // AddErpMediator inregistreaza toti handlerii modulelor, dar Worker-ul trimite doar comenzile joburilor. Handlerii ecranelor depind de servicii

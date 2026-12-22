@@ -25,7 +25,7 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
         var documentTypes = (await grid.ReadAsync<DocumentTypeOptionDto>().ConfigureAwait(false)).ToList();
         return m is null ? null : new PostingModelDto(m.Id, m.EventType, m.Name, m.JournalCode, m.JournalName, m.IsSystem, m.IsActive,
             variants.Select(v => new PostingVariantDto(v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType,
-                DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.IsActive, v.RowVersion,
+                v.ValidFrom, v.ValidTo, v.IsActive, v.RowVersion,
                 lines[v.Id].Select(l => new PostingModelLineDto(l.LineNumber, l.Component, l.FilterVatCategory, l.FilterOperationTypeCode, l.Side, l.Sign,
                     l.AccountKey, l.DefaultAccountCode, l.CopyDimensions, l.GroupBy, l.DescriptionTemplate)).ToList(), v.PreviousVariantId, v.EntryCount, v.CreatedAt,
                 v.ModifiedAt)).ToList(), keys, documentTypes);
@@ -37,7 +37,7 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
         {
             variant.Id, variant.Priority, Name = variant.Name.Trim(), RequiredFlags = variant.RequiredFlags?.Trim(), ForbiddenFlags = variant.ForbiddenFlags?.Trim(),
             variant.PartnerKind, DocumentType = new DbString { Value = variant.DocumentType?.Trim(), Length = 50, IsAnsi = true },
-            ValidTo = variant.ValidTo?.ToDateTime(TimeOnly.MinValue), EffectiveFrom = variant.EffectiveFrom?.ToDateTime(TimeOnly.MinValue), variant.RowVersion,
+            ValidTo = variant.ValidTo, EffectiveFrom = variant.EffectiveFrom, variant.RowVersion,
             UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new CreatedVariant(row.Id, row.RowVersion);
@@ -59,7 +59,7 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
     {
         var v = await session.Connection.QuerySingleOrDefaultAsync<VariantRow>(session.Proc("fin.usp_PostingModelVariant_Get", new { Id = id }, ct)).ConfigureAwait(false);
         return v is null ? null : new PostingVariantDto(v.Id, v.Priority, v.Name, v.RequiredFlags, v.ForbiddenFlags, v.PartnerKind, v.DocumentType,
-            DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.IsActive, v.RowVersion, [], v.PreviousVariantId, v.EntryCount,
+            v.ValidFrom, v.ValidTo, v.IsActive, v.RowVersion, [], v.PreviousVariantId, v.EntryCount,
             v.CreatedAt, v.ModifiedAt);
     }
 
@@ -74,8 +74,8 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
         var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PostingModelVariant_Create", new
         {
             variant.ModelId, variant.Priority, Name = variant.Name.Trim(), RequiredFlags = variant.RequiredFlags?.Trim(), ForbiddenFlags = variant.ForbiddenFlags?.Trim(),
-            variant.PartnerKind, DocumentType = new DbString { Value = variant.DocumentType?.Trim(), Length = 50, IsAnsi = true }, ValidFrom = variant.ValidFrom.ToDateTime(TimeOnly.MinValue),
-            ValidTo = variant.ValidTo?.ToDateTime(TimeOnly.MinValue), UserId = userId,
+            variant.PartnerKind, DocumentType = new DbString { Value = variant.DocumentType?.Trim(), Length = 50, IsAnsi = true }, ValidFrom = variant.ValidFrom,
+            ValidTo = variant.ValidTo, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new CreatedVariant(row.Id, row.RowVersion);
     }
@@ -98,7 +98,7 @@ public sealed class PostingModelStore(IDbSession session) : IPostingModelStore
     private sealed record ModelRow(int Id, string EventType, string Name, string JournalCode, string JournalName, bool IsSystem, bool IsActive);
 
     private sealed record VariantRow(int Id, int Priority, string Name, string? RequiredFlags, string? ForbiddenFlags, byte? PartnerKind, string? DocumentType,
-        DateTime ValidFrom, DateTime? ValidTo, bool IsActive, byte[] RowVersion, int? PreviousVariantId, long EntryCount, DateTime? CreatedAt, DateTime? ModifiedAt);
+        DateOnly ValidFrom, DateOnly? ValidTo, bool IsActive, byte[] RowVersion, int? PreviousVariantId, long EntryCount, DateTime? CreatedAt, DateTime? ModifiedAt);
 
     private sealed record LineRow(int VariantId, int LineNumber, string Component, string? FilterVatCategory, string? FilterOperationTypeCode, byte Side, short Sign,
         string AccountKey, string? DefaultAccountCode, byte CopyDimensions, byte GroupBy, string? DescriptionTemplate);

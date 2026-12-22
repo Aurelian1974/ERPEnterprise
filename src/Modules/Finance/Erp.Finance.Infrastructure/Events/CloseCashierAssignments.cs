@@ -15,6 +15,6 @@ public sealed class CloseCashierAssignments(IDbSession session, TimeProvider tim
     {
         session.RequireTransaction();
         return session.Connection.ExecuteAsync(session.Proc("fin.usp_TreasuryAccountUser_CloseForUser",
-            new { evt.UserId, Day = BusinessDay.Today(time).ToDateTime(TimeOnly.MinValue) }, ct));
+            new { evt.UserId, Day = BusinessDay.Today(time) }, ct));
     }
 }

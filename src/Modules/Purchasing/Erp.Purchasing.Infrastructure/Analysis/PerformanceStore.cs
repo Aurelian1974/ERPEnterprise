@@ -11,21 +11,20 @@ namespace Erp.Purchasing.Infrastructure.Analysis;
 /// <summary>Instantaneele lunare, scorurile si propunerile de termen (purch.usp_SupplierPerformance_*, usp_LeadTimeProposal_*), 02.04 A7.2.</summary>
 public sealed class SupplierPerformanceStore(IDbSession session) : ISupplierPerformanceStore
 {
-    private static DateTime At(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     public async Task<IReadOnlyList<int>> BuildAsync(int companyId, DateOnly month, DateOnly today, bool force, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<int>(session.Proc("purch.usp_SupplierPerformance_Build", new
         {
-            CompanyId = companyId, Month = At(month), Today = At(today), Force = force,
+            CompanyId = companyId, Month = month, Today = today, Force = force,
         }, ct, commandTimeout: 300)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<PerformanceMonthRow>> GetMonthsAsync(int companyId, DateOnly from, DateOnly to, IReadOnlyList<int>? partnerIds, int? buyerId,
         CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<MonthRow>(session.Proc("purch.usp_SupplierPerformance_Months", new
             {
-                CompanyId = companyId, From = At(from), To = At(to), PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds), BuyerId = buyerId,
+                CompanyId = companyId, From = from, To = to, PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds), BuyerId = buyerId,
             }, ct)).ConfigureAwait(false))
-            .Select(r => new PerformanceMonthRow(r.PartnerId, r.PartnerName, DateOnly.FromDateTime(r.Month), new PerformanceSums(r.Deliveries, r.OnTimeDeliveries,
+            .Select(r => new PerformanceMonthRow(r.PartnerId, r.PartnerName, r.Month, new PerformanceSums(r.Deliveries, r.OnTimeDeliveries,
                 r.InFullDeliveries, r.OtifDeliveries, r.ReceivedQtyBase, r.IssueQtyBase, r.DiscrepancyReports, r.RejectedLots, r.Recalls, r.InvoicedNetRon, r.PriceDeviationRon,
                 r.InvoicesWithOrder, r.InvoicesMatched, r.RfqSent, r.RfqAnswered, r.ConfirmDaysSum, r.Confirmations, r.LeadTimeDaysWeighted, r.LeadTimeValueRon), r.Score,
                 (SupplierClass)r.Class, r.IsFrozen))];
@@ -33,17 +32,17 @@ public sealed class SupplierPerformanceStore(IDbSession session) : ISupplierPerf
     public Task SetScoresAsync(int companyId, DateOnly month, IReadOnlyList<(int PartnerId, decimal? Score, SupplierClass Class)> scores, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierPerformance_SetScores", new
         {
-            CompanyId = companyId, Month = At(month), Scores = JsonSerializer.Serialize(scores.Select(s => new { s.PartnerId, s.Score, Class = (byte)s.Class })),
+            CompanyId = companyId, Month = month, Scores = JsonSerializer.Serialize(scores.Select(s => new { s.PartnerId, s.Score, Class = (byte)s.Class })),
         }, ct));
 
     public Task FreezeAsync(int companyId, DateOnly month, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierPerformance_Freeze", new { CompanyId = companyId, Month = At(month) }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierPerformance_Freeze", new { CompanyId = companyId, Month = month }, ct));
 
     public async Task<IReadOnlyList<(long Id, int PartnerId, int? ItemVariantId, short DeclaredDays, decimal ActualDays)>> RefreshProposalsAsync(int companyId, DateOnly since,
         decimal threshold, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<(long, int, int?, short, decimal)>(session.Proc("purch.usp_LeadTimeProposal_Refresh", new
         {
-            CompanyId = companyId, Since = At(since), Threshold = threshold,
+            CompanyId = companyId, Since = since, Threshold = threshold,
         }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<LeadTimeProposalDto>> ListProposalsAsync(int companyId, byte? status, CancellationToken ct) =>
@@ -63,7 +62,7 @@ public sealed class SupplierPerformanceStore(IDbSession session) : ISupplierPerf
     public Task<ScoreSettings> GetScoreSettingsAsync(int companyId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<ScoreSettings>(session.Proc("purch.usp_SupplierPerformance_Settings", new { CompanyId = companyId }, ct));
 
-    private sealed record MonthRow(int PartnerId, string PartnerName, DateTime Month, int Deliveries, int OnTimeDeliveries, int InFullDeliveries, int OtifDeliveries,
+    private sealed record MonthRow(int PartnerId, string PartnerName, DateOnly Month, int Deliveries, int OnTimeDeliveries, int InFullDeliveries, int OtifDeliveries,
         decimal ReceivedQtyBase, decimal IssueQtyBase, int DiscrepancyReports, int RejectedLots, int Recalls, decimal InvoicedNetRon, decimal PriceDeviationRon,
         int InvoicesWithOrder, int InvoicesMatched, int RfqSent, int RfqAnswered, decimal ConfirmDaysSum, int Confirmations, decimal LeadTimeDaysWeighted,
         decimal LeadTimeValueRon, decimal? Score, byte Class, bool IsFrozen);

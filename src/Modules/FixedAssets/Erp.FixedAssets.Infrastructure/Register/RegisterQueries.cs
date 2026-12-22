@@ -23,7 +23,7 @@ public sealed class AssetRegisterQueries(IDbSession session) : IAssetRegisterQue
         }
 
         var rows = await session.Connection.QueryAsync<BookValueRow>(session.Proc("fa.usp_AssetBookValue_List",
-            new { AssetId = assetId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { AssetId = assetId, AsOf = asOf }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetBookValueDto(r.BookCode, r.GrossValue, r.AccumulatedDepreciation, r.Impairment, r.RevaluationReserve,
             r.NetValue, r.RemainingMonths, r.IsSuspended))];
     }
@@ -37,12 +37,12 @@ public sealed class AssetRegisterQueries(IDbSession session) : IAssetRegisterQue
         return row is null
             ? null
             : new AssetSummaryDto(row.Id, row.CompanyId, row.InventoryNumber, row.Name, row.AssetGroupId, row.ClassificationId, row.Status,
-                DateOnly.FromDateTime(row.IntakeDate), row.CommissioningDate is { } c ? DateOnly.FromDateTime(c) : null, row.LocationId,
+                row.IntakeDate, row.CommissioningDate, row.LocationId,
                 row.ResponsibleEmployeeId, row.CostCenterId, row.ParentAssetId);
     }
 
     private sealed record SummaryRow(long Id, int CompanyId, string? InventoryNumber, string Name, int AssetGroupId, int? ClassificationId, byte Status,
-        DateTime IntakeDate, DateTime? CommissioningDate, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, long? ParentAssetId);
+        DateOnly IntakeDate, DateOnly? CommissioningDate, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, long? ParentAssetId);
 }
 
 /// <summary>Alocarea si rezervarea numerelor de inventar, in tranzactia documentului (02.15 M1 3.8).</summary>

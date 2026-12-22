@@ -15,13 +15,13 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
         ArgumentNullException.ThrowIfNull(request);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Balance_Get", new
         {
-            request.CompanyId, request.ChartId, From = Day(request.From), To = Day(request.To), IncludeClosing = request.IncludeClosingEntries,
+            request.CompanyId, request.ChartId, From = request.From, To = request.To, IncludeClosing = request.IncludeClosingEntries,
             request.AccountFilter, request.ByPartner, request.ByCostCenter, request.ByProject,
         }, ct)).ConfigureAwait(false);
-        var year = await grid.ReadSingleAsync<(DateTime Start, DateTime End, bool IsAlternative)>().ConfigureAwait(false);
+        var year = await grid.ReadSingleAsync<(DateOnly Start, DateOnly End, bool IsAlternative)>().ConfigureAwait(false);
         var inputs = (await grid.ReadAsync<BalanceInput>().ConfigureAwait(false)).ToList();
         var accounts = (await grid.ReadAsync<BalanceAccount>().ConfigureAwait(false)).ToDictionary(a => a.Code, StringComparer.OrdinalIgnoreCase);
-        return new BalanceData(DateOnly.FromDateTime(year.Start), DateOnly.FromDateTime(year.End), year.IsAlternative, inputs, accounts);
+        return new BalanceData(year.Start, year.End, year.IsAlternative, inputs, accounts);
     }
 
     public async Task<(LedgerHeader Header, IReadOnlyList<LedgerLineRecord> Lines)> LedgerAsync(int companyId, LedgerFilter filter, CancellationToken ct)
@@ -29,12 +29,12 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
         ArgumentNullException.ThrowIfNull(filter);
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AccountLedger_Get", new
         {
-            CompanyId = companyId, filter.AccountCode, From = Day(filter.From), To = Day(filter.To), filter.PartnerId, filter.CostCenterId, filter.ProjectId,
+            CompanyId = companyId, filter.AccountCode, From = filter.From, To = filter.To, filter.PartnerId, filter.CostCenterId, filter.ProjectId,
             filter.IncludeClosing, filter.Skip, filter.Take,
         }, ct)).ConfigureAwait(false);
         var header = await grid.ReadSingleAsync<LedgerHeader>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new LedgerLineRecord(l.LineId, l.EntryId, l.JournalCode, l.Number,
-            DateOnly.FromDateTime(l.AccountingDate), l.AccountCode, l.SourceKind, l.SourceDocumentType, l.SourceDocumentNumber, l.Description, l.PartnerName,
+            l.AccountingDate, l.AccountCode, l.SourceKind, l.SourceDocumentType, l.SourceDocumentNumber, l.Description, l.PartnerName,
             l.CostCenterCode, l.ProjectCode, l.Debit, l.Credit, l.Balance, l.SourceDocumentId)).ToList();
         return (header, lines);
     }
@@ -43,19 +43,17 @@ public sealed class BalanceStore(IDbSession session) : IBalanceStore
         DateOnly to, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(string, string, decimal, decimal)>(session.Proc("fin.usp_GeneralLedger_Get", new
         {
-            CompanyId = companyId, From = Day(from), To = Day(to),
+            CompanyId = companyId, From = from, To = to,
         }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<CurrencyBalanceRecord>> CurrencyBalanceAsync(int companyId, DateOnly from, DateOnly to, string? accountFilter,
         CancellationToken ct) =>
         (await session.Connection.QueryAsync<CurrencyBalanceRecord>(session.Proc("fin.usp_Balance_Currency", new
         {
-            CompanyId = companyId, From = Day(from), To = Day(to), AccountFilter = accountFilter,
+            CompanyId = companyId, From = from, To = to, AccountFilter = accountFilter,
         }, ct)).ConfigureAwait(false)).ToList();
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record LineRow(long LineId, long EntryId, string JournalCode, int? Number, DateTime AccountingDate, string AccountCode, byte SourceKind,
+    private sealed record LineRow(long LineId, long EntryId, string JournalCode, int? Number, DateOnly AccountingDate, string AccountCode, byte SourceKind,
         string? SourceDocumentType, string? SourceDocumentNumber, string? Description, string? PartnerName, string? CostCenterCode, string? ProjectCode,
         decimal Debit, decimal Credit, decimal Balance, long? SourceDocumentId);
 }

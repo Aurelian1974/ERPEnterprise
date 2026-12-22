@@ -12,7 +12,7 @@ public sealed class CostSourceReader(IDbSession session) : ICostSourceReader
     {
         var rows = (await session.Connection.QueryAsync<InvoiceRow>(session.Proc("purch.usp_CostSource_Invoices", Page(companyId, search), ct)).ConfigureAwait(false)).ToList();
         return new(rows.Count == 0 ? 0 : rows[0].Total,
-            [.. rows.Select(r => new CostSourceInvoice(r.Id, r.Number, r.SupplierDocNo, r.PartnerName, DateOnly.FromDateTime(r.DocumentDate)))]);
+            [.. rows.Select(r => new CostSourceInvoice(r.Id, r.Number, r.SupplierDocNo, r.PartnerName, r.DocumentDate))]);
     }
 
     public async Task<CostSourcePage<CostSourceDeclaration>> DeclarationsAsync(int companyId, CostSourceSearch search, CancellationToken ct)
@@ -20,7 +20,7 @@ public sealed class CostSourceReader(IDbSession session) : ICostSourceReader
         var rows = (await session.Connection.QueryAsync<DeclarationRow>(session.Proc("purch.usp_CostSource_Declarations", Page(companyId, search), ct))
             .ConfigureAwait(false)).ToList();
         return new(rows.Count == 0 ? 0 : rows[0].Total,
-            [.. rows.Select(r => new CostSourceDeclaration(r.Id, r.Number, r.Mrn, r.PartnerName, DateOnly.FromDateTime(r.DeclarationDate)))]);
+            [.. rows.Select(r => new CostSourceDeclaration(r.Id, r.Number, r.Mrn, r.PartnerName, r.DeclarationDate))]);
     }
 
     public async Task<IReadOnlyList<int>> ReceiptWarehousesAsync(int companyId, CancellationToken ct) =>
@@ -32,15 +32,15 @@ public sealed class CostSourceReader(IDbSession session) : ICostSourceReader
         parameters.Add("WarehouseIds", Tvp.Ids(warehouseIds, "core.IdList"));
         var rows = (await session.Connection.QueryAsync<ReceiptRow>(session.Proc("purch.usp_CostSource_Receipts", parameters, ct)).ConfigureAwait(false)).ToList();
         return new(rows.Count == 0 ? 0 : rows[0].Total,
-            [.. rows.Select(r => new CostSourceReceipt(r.Id, r.Number, r.PartnerName, DateOnly.FromDateTime(r.ReceiptDate), r.SupplierDocNo, r.NetAmountRon))]);
+            [.. rows.Select(r => new CostSourceReceipt(r.Id, r.Number, r.PartnerName, r.ReceiptDate, r.SupplierDocNo, r.NetAmountRon))]);
     }
 
     private static DynamicParameters Page(int companyId, CostSourceSearch search) =>
         new(new { CompanyId = companyId, Search = search.Text, search.Skip, search.Take });
 
-    private sealed record InvoiceRow(long Id, string? Number, string SupplierDocNo, string PartnerName, DateTime DocumentDate, int Total);
+    private sealed record InvoiceRow(long Id, string? Number, string SupplierDocNo, string PartnerName, DateOnly DocumentDate, int Total);
 
-    private sealed record DeclarationRow(long Id, string? Number, string Mrn, string PartnerName, DateTime DeclarationDate, int Total);
+    private sealed record DeclarationRow(long Id, string? Number, string Mrn, string PartnerName, DateOnly DeclarationDate, int Total);
 
-    private sealed record ReceiptRow(long Id, string? Number, string PartnerName, DateTime ReceiptDate, string? SupplierDocNo, decimal NetAmountRon, int Total);
+    private sealed record ReceiptRow(long Id, string? Number, string PartnerName, DateOnly ReceiptDate, string? SupplierDocNo, decimal NetAmountRon, int Total);
 }

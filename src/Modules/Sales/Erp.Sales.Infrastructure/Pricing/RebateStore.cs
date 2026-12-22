@@ -17,9 +17,9 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
         (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_RebateAgreement_List",
             new { CompanyId = companyId, PartnerId = partnerId, Status = (byte?)status }, ct)).ConfigureAwait(false))
         .Select(r => new RebateAgreementListItem(r.Id, r.Code, r.Name, r.PartnerId, r.PartnerName, (RebatePeriodKind)r.PeriodKind, (RebateBasis)r.Basis,
-            r.IsRetroactive, Day(r.ValidFrom), Day(r.ValidTo), (RebateAgreementStatus)r.Status,
+            r.IsRetroactive, r.ValidFrom, r.ValidTo, (RebateAgreementStatus)r.Status,
             r.PeriodStart is { } start
-                ? new RebateAccrualDto(Day(start), Day(r.PeriodEnd!.Value), Day(r.AccrualDate!.Value), r.Turnover ?? 0m, r.TierPct ?? 0m, r.RebateAmount ?? 0m,
+                ? new RebateAccrualDto(start, r.PeriodEnd!.Value, r.AccrualDate!.Value, r.Turnover ?? 0m, r.TierPct ?? 0m, r.RebateAmount ?? 0m,
                     r.NextThreshold)
                 : null)).ToList();
 
@@ -38,8 +38,8 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
         var tiers = (await grid.ReadAsync<TierRow>().ConfigureAwait(false)).Select(t => new DiscountTier(t.Threshold, t.Value)).ToList();
         var accrual = await grid.ReadSingleOrDefaultAsync<AccrualRow>().ConfigureAwait(false);
         return new RebateAgreementDto(r.Id, r.Code, r.Name, r.PartnerId, r.PartnerName, (RebatePeriodKind)r.PeriodKind, (RebateBasis)r.Basis, r.IsRetroactive,
-            Day(r.ValidFrom), Day(r.ValidTo), (RebateAgreementStatus)r.Status, r.Notes, r.RowVersion, targets, tiers,
-            accrual is null ? null : new RebateAccrualDto(Day(accrual.PeriodStart), Day(accrual.PeriodEnd), Day(accrual.AccrualDate), accrual.Turnover,
+            r.ValidFrom, r.ValidTo, (RebateAgreementStatus)r.Status, r.Notes, r.RowVersion, targets, tiers,
+            accrual is null ? null : new RebateAccrualDto(accrual.PeriodStart, accrual.PeriodEnd, accrual.AccrualDate, accrual.Turnover,
                 accrual.TierPct, accrual.RebateAmount, accrual.NextThreshold));
     }
 
@@ -61,8 +61,8 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
         var parameters = new DynamicParameters(new
         {
             CompanyId = companyId, agreement.Id, Code = agreement.Code.Trim(), Name = agreement.Name.Trim(), agreement.PartnerId,
-            PeriodKind = (byte)agreement.PeriodKind, Basis = (byte)agreement.Basis, agreement.IsRetroactive, ValidFrom = Date(agreement.ValidFrom),
-            ValidTo = Date(agreement.ValidTo), Notes = string.IsNullOrWhiteSpace(agreement.Notes) ? null : agreement.Notes.Trim(), agreement.RowVersion,
+            PeriodKind = (byte)agreement.PeriodKind, Basis = (byte)agreement.Basis, agreement.IsRetroactive, ValidFrom = agreement.ValidFrom,
+            ValidTo = agreement.ValidTo, Notes = string.IsNullOrWhiteSpace(agreement.Notes) ? null : agreement.Notes.Trim(), agreement.RowVersion,
             UserId = userId,
         });
         parameters.Add("Targets", targets.AsTableValuedParameter("sales.DiscountTargetList"));
@@ -85,16 +85,16 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
         var settings = await grid.ReadSingleAsync<SettingsRow>().ConfigureAwait(false);
         var agreements = (await grid.ReadAsync<ActiveRow>().ConfigureAwait(false)).ToList();
         var tiers = (await grid.ReadAsync<ActiveTierRow>().ConfigureAwait(false)).ToLookup(t => t.AgreementId);
-        var settled = (await grid.ReadAsync<SettledRow>().ConfigureAwait(false)).ToLookup(s => s.AgreementId, s => Day(s.PeriodFrom));
+        var settled = (await grid.ReadAsync<SettledRow>().ConfigureAwait(false)).ToLookup(s => s.AgreementId, s => s.PeriodFrom);
         return new ActiveRebates(settings.RebateSettlementDay,
             [.. agreements.Select(a => new ActiveRebateAgreement(a.Id, a.Code, a.PartnerId, (RebatePeriodKind)a.PeriodKind, (RebateBasis)a.Basis, a.IsRetroactive,
-                Day(a.ValidFrom), Day(a.ValidTo), [.. tiers[a.Id].Select(t => new DiscountTier(t.Threshold, t.Pct))], settled[a.Id].ToHashSet()))]);
+                a.ValidFrom, a.ValidTo, [.. tiers[a.Id].Select(t => new DiscountTier(t.Threshold, t.Pct))], settled[a.Id].ToHashSet()))]);
     }
 
     public async Task<RebateTurnover> TurnoverAsync(int companyId, int agreementId, DateOnly from, DateOnly to, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Rebate_Turnover",
-            new { CompanyId = companyId, AgreementId = agreementId, From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, AgreementId = agreementId, From = from, To = to }, ct)).ConfigureAwait(false);
         var total = await grid.ReadSingleAsync<TurnoverRow>().ConfigureAwait(false);
         var bases = (await grid.ReadAsync<CreditPeriodBase>().ConfigureAwait(false)).ToList();
         return new RebateTurnover(total.NetAmountRon, total.QtyBase, total.AlreadyGranted, bases);
@@ -105,8 +105,8 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
         ArgumentNullException.ThrowIfNull(accrual);
         return session.Connection.ExecuteAsync(session.Proc("sales.usp_RebateAccrual_Write", new
         {
-            CompanyId = companyId, AgreementId = agreementId, PeriodStart = Date(accrual.PeriodStart), PeriodEnd = Date(accrual.PeriodEnd),
-            AccrualDate = Date(accrual.AccrualDate), accrual.Turnover, accrual.TierPct, accrual.RebateAmount, accrual.NextThreshold,
+            CompanyId = companyId, AgreementId = agreementId, PeriodStart = accrual.PeriodStart, PeriodEnd = accrual.PeriodEnd,
+            AccrualDate = accrual.AccrualDate, accrual.Turnover, accrual.TierPct, accrual.RebateAmount, accrual.NextThreshold,
         }, ct));
     }
 
@@ -124,7 +124,7 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
 
         var parameters = new DynamicParameters(new
         {
-            CompanyId = companyId, AgreementId = agreementId, PeriodFrom = Date(from), PeriodTo = Date(to), Today = Date(today), TurnoverNet = computed.Measure,
+            CompanyId = companyId, AgreementId = agreementId, PeriodFrom = from, PeriodTo = to, Today = today, TurnoverNet = computed.Measure,
             computed.TierPct, computed.RebateAmount, turnover.AlreadyGranted, UserId = userId,
         });
         parameters.Add("Vat", vat.AsTableValuedParameter("sales.RebateVatList"));
@@ -153,42 +153,38 @@ public sealed class RebateStore(IDbSession session) : IRebateStore
             new { CompanyId = companyId, Id = id, CreditNoteId = creditNoteId, RowVersion = rowVersion }, ct)).ConfigureAwait(false);
 
     private static RebateSettlementDto Map(SettlementRow r, IReadOnlyList<RebateVatDto> vat) =>
-        new(r.Id, r.AgreementId, r.AgreementCode, r.AgreementName, r.PartnerId, r.PartnerName, (RebateBasis)r.Basis, Day(r.PeriodFrom), Day(r.PeriodTo),
+        new(r.Id, r.AgreementId, r.AgreementCode, r.AgreementName, r.PartnerId, r.PartnerName, (RebateBasis)r.Basis, r.PeriodFrom, r.PeriodTo,
             r.TurnoverNet, r.TierPct, r.RebateAmount, r.AlreadyGranted, r.ToGrant, (RebateSettlementStatus)r.Status, r.ApprovedAt, r.ApprovedByName, r.CreditNoteId,
             r.CreditNoteNumber, r.RowVersion, vat);
 
     private static SalesDocumentSaved Saved(SettlementSavedRow r) => new(r.Id, r.RowVersion, []);
 
-    private static DateOnly Day(DateTime value) => DateOnly.FromDateTime(value);
-
-    private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
-
     private sealed record ListRow(int Id, string Code, string Name, int PartnerId, string PartnerName, byte PeriodKind, byte Basis, bool IsRetroactive,
-        DateTime ValidFrom, DateTime ValidTo, byte Status, DateTime? PeriodStart, DateTime? PeriodEnd, DateTime? AccrualDate, decimal? Turnover, decimal? TierPct,
+        DateOnly ValidFrom, DateOnly ValidTo, byte Status, DateOnly? PeriodStart, DateOnly? PeriodEnd, DateOnly? AccrualDate, decimal? Turnover, decimal? TierPct,
         decimal? RebateAmount, decimal? NextThreshold);
 
     private sealed record AgreementRow(int Id, string Code, string Name, int PartnerId, string PartnerName, byte PeriodKind, byte Basis, bool IsRetroactive,
-        DateTime ValidFrom, DateTime ValidTo, byte Status, string? Notes, byte[] RowVersion);
+        DateOnly ValidFrom, DateOnly ValidTo, byte Status, string? Notes, byte[] RowVersion);
 
     private sealed record TargetRow(byte TargetKind, int TargetId, bool IsExcluded, string? TargetName);
 
     private sealed record TierRow(decimal Threshold, decimal Value);
 
-    private sealed record AccrualRow(DateTime PeriodStart, DateTime PeriodEnd, DateTime AccrualDate, decimal Turnover, decimal TierPct, decimal RebateAmount,
+    private sealed record AccrualRow(DateOnly PeriodStart, DateOnly PeriodEnd, DateOnly AccrualDate, decimal Turnover, decimal TierPct, decimal RebateAmount,
         decimal? NextThreshold);
 
     private sealed record SettingsRow(byte RebateSettlementDay, bool RebateAccrualEnabled);
 
-    private sealed record ActiveRow(int Id, string Code, int PartnerId, byte PeriodKind, byte Basis, bool IsRetroactive, DateTime ValidFrom, DateTime ValidTo);
+    private sealed record ActiveRow(int Id, string Code, int PartnerId, byte PeriodKind, byte Basis, bool IsRetroactive, DateOnly ValidFrom, DateOnly ValidTo);
 
     private sealed record ActiveTierRow(int AgreementId, decimal Threshold, decimal Pct);
 
-    private sealed record SettledRow(int AgreementId, DateTime PeriodFrom);
+    private sealed record SettledRow(int AgreementId, DateOnly PeriodFrom);
 
     private sealed record TurnoverRow(decimal NetAmountRon, decimal QtyBase, decimal AlreadyGranted);
 
     private sealed record SettlementRow(long Id, int AgreementId, string AgreementCode, string AgreementName, int PartnerId, string PartnerName, byte Basis,
-        DateTime PeriodFrom, DateTime PeriodTo, decimal TurnoverNet, decimal TierPct, decimal RebateAmount, decimal AlreadyGranted, decimal ToGrant, byte Status,
+        DateOnly PeriodFrom, DateOnly PeriodTo, decimal TurnoverNet, decimal TierPct, decimal RebateAmount, decimal AlreadyGranted, decimal ToGrant, byte Status,
         DateTime? ApprovedAt, string? ApprovedByName, long? CreditNoteId, string? CreditNoteNumber, byte[] RowVersion);
 
     private sealed record SettlementSavedRow(long Id, byte[] RowVersion);

@@ -15,7 +15,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
 
     public async Task<PostingModelDef?> LoadModelAsync(string eventType, DateOnly onDate, CancellationToken ct)
     {
-        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PostingModel_Load", new { EventType = eventType, OnDate = Day(onDate) }, ct))
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_PostingModel_Load", new { EventType = eventType, OnDate = onDate }, ct))
             .ConfigureAwait(false);
         var model = (await grid.ReadAsync<ModelRow>().ConfigureAwait(false)).SingleOrDefault();
         var variants = (await grid.ReadAsync<VariantRow>().ConfigureAwait(false)).ToList();
@@ -28,7 +28,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         return new PostingModelDef(model.EventType, model.JournalId, variants.Select(v => new VariantDef(v.Id, v.Priority, v.Name, Flags(v.RequiredFlags),
             Flags(v.ForbiddenFlags), lines[v.Id].Select(l => new ModelLineDef(l.LineNumber, l.Component, l.Side, l.AccountKey, l.DefaultAccountCode, l.Sign,
                 l.FilterVatCategory, l.FilterOperationTypeCode, l.CopyDimensions, l.GroupBy, l.DescriptionTemplate)).ToList(),
-            DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.PartnerKind, v.DocumentType)).ToList());
+            v.ValidFrom, v.ValidTo, v.PartnerKind, v.DocumentType)).ToList());
     }
 
     public async Task<ResolutionData> LoadContextAsync(int companyId, DateOnly onDate, IReadOnlyCollection<int> partnerIds, IReadOnlyCollection<int> itemIds,
@@ -36,7 +36,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_AccountResolution_LoadContext", new
         {
-            CompanyId = companyId, OnDate = Day(onDate), Partners = JsonSerializer.Serialize(partnerIds), Items = JsonSerializer.Serialize(itemIds),
+            CompanyId = companyId, OnDate = onDate, Partners = JsonSerializer.Serialize(partnerIds), Items = JsonSerializer.Serialize(itemIds),
             Variants = JsonSerializer.Serialize(variantIds),
         }, ct)).ConfigureAwait(false);
         var roles = (await grid.ReadAsync<RoleRow>().ConfigureAwait(false)).ToList();
@@ -47,9 +47,9 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
             .ToDictionary(x => x.Code, x => x.Account, StringComparer.OrdinalIgnoreCase);
         var partners = (await grid.ReadAsync<(int Id, byte Kind)>().ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.Kind);
         var currency = (await grid.ReadAsync<(string Code, byte Mode)>().ConfigureAwait(false)).ToDictionary(x => x.Code.ToUpperInvariant(), x => x.Mode);
-        var rates = (await grid.ReadAsync<(string Code, decimal Percent, string Category, DateTime ValidFrom, DateTime? ValidTo)>().ConfigureAwait(false))
-            .Select(r => new Domain.Declarations.VatRateInfo(r.Code, r.Percent, r.Category.Trim(), DateOnly.FromDateTime(r.ValidFrom),
-                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null)).ToList();
+        var rates = (await grid.ReadAsync<(string Code, decimal Percent, string Category, DateOnly ValidFrom, DateOnly? ValidTo)>().ConfigureAwait(false))
+            .Select(r => new Domain.Declarations.VatRateInfo(r.Code, r.Percent, r.Category.Trim(), r.ValidFrom,
+                r.ValidTo)).ToList();
         var itemGroups = (await grid.ReadAsync<(byte Kind, int Id, int ItemGroupId)>().ConfigureAwait(false)).ToList();
         var parents = (await grid.ReadAsync<(int Id, int ParentId)>().ConfigureAwait(false)).ToDictionary(x => x.Id, x => x.ParentId);
         var groupAccounts = (await grid.ReadAsync<(int ItemGroupId, string AccountKey, string Code)>().ConfigureAwait(false))
@@ -70,7 +70,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         var p = request.Payload;
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_Insert", new
         {
-            request.CompanyId, JournalId = journalId, AccountingDate = Day(p.AccountingDate), DocumentDate = Day(p.DocumentDate), p.SourceModule,
+            request.CompanyId, JournalId = journalId, AccountingDate = p.AccountingDate, DocumentDate = p.DocumentDate, p.SourceModule,
             SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
             SourceEventId = request.EventId, VariantId = variantId, Description = Description(p), UserId = PostingService.SystemUserId,
             request.EventType, Payload = JsonSerializer.Serialize(p, Json),
@@ -85,7 +85,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_ReverseFromEvent", new
         {
             request.CompanyId, OriginalDocumentType = p.DocumentType, OriginalDocumentId = originalDocumentId, SourceEventId = request.EventId,
-            AccountingDate = Day(p.AccountingDate), SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
+            AccountingDate = p.AccountingDate, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
             Black = black, UserId = PostingService.SystemUserId,
         }, ct)).ConfigureAwait(false);
         return await Written(grid).ConfigureAwait(false);
@@ -103,8 +103,8 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         var rows = await session.Connection.QueryAsync<(long Id, Guid EventId, string EventType, int CompanyId, string Payload)>(session.Proc(
             "fin.usp_PostingQueue_Due", new
             {
-                filter.CompanyId, filter.Id, Reason = (byte?)filter.Reason, From = filter.From is { } f ? Day(f) : (DateTime?)null,
-                To = filter.To is { } t ? Day(t) : (DateTime?)null, filter.OlderThan, filter.SkipClosedPeriod, filter.Take,
+                filter.CompanyId, filter.Id, Reason = (byte?)filter.Reason, From = filter.From,
+                To = filter.To, filter.OlderThan, filter.SkipClosedPeriod, filter.Take,
             }, ct)).ConfigureAwait(false);
         return rows.Select(r => new QueuedEvent(r.Id, r.EventId, r.EventType, r.CompanyId, Payload(r.Payload))).ToList();
     }
@@ -113,7 +113,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         (await session.Connection.QueryAsync<QueueRow>(session.Proc("fin.usp_PostingQueue_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false))
         .Select(q => new PostingQueueItemDto(q.Id, q.EventId, q.EventType, q.SourceDocumentType, q.SourceDocumentId, q.SourceDocumentNumber,
-            DateOnly.FromDateTime(q.AccountingDate), (PostingFailureReason)q.Reason, q.Details, q.Status, q.Attempts, q.LastAttemptAt, q.ResolvedEntryId,
+            q.AccountingDate, (PostingFailureReason)q.Reason, q.Details, q.Status, q.Attempts, q.LastAttemptAt, q.ResolvedEntryId,
             q.IgnoreReason, q.RowVersion, q.MissingRole)).ToList();
 
     public Task IgnoreAsync(int companyId, long id, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -126,11 +126,11 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_JournalEntry_RepostCandidates", new
         {
-            CompanyId = companyId, From = Day(from), To = Day(to), EventType = eventType,
+            CompanyId = companyId, From = from, To = to, EventType = eventType,
         }, ct)).ConfigureAwait(false);
         var entries = (await grid.ReadAsync<CandidateRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<CandidateLineRow>().ConfigureAwait(false)).ToLookup(l => l.EntryId);
-        return entries.Select(e => new RepostCandidate(e.Id, e.JournalCode, e.Number, DateOnly.FromDateTime(e.AccountingDate), e.EventType, Payload(e.Payload),
+        return entries.Select(e => new RepostCandidate(e.Id, e.JournalCode, e.Number, e.AccountingDate, e.EventType, Payload(e.Payload),
             e.RowVersion, lines[e.Id].Select(l => new ExistingLine(l.AccountCode, l.Side, l.AmountRon, l.PartnerId, l.EmployeeId, l.CostCenterId, l.ProjectId,
                 l.WarehouseId, l.SiteId)).ToList())).ToList();
     }
@@ -147,7 +147,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         {
             request.EventId, request.EventType, request.CompanyId, SourceDocumentType = request.Payload.DocumentType,
             SourceDocumentId = request.Payload.DocumentId == 0 ? (long?)null : request.Payload.DocumentId, SourceDocumentNumber = request.Payload.DocumentNumber,
-            AccountingDate = Day(request.Payload.AccountingDate), Reason = (byte)reason, Details = details is { Length: > 2000 } ? details[..2000] : details,
+            AccountingDate = request.Payload.AccountingDate, Reason = (byte)reason, Details = details is { Length: > 2000 } ? details[..2000] : details,
             Payload = JsonSerializer.Serialize(request.Payload, Json), MissingRole = missingRole,
         }, ct)).ConfigureAwait(false);
 
@@ -155,7 +155,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         session.Connection.ExecuteAsync(session.Proc("fin.usp_InvoiceItemLine_Write", new
         {
             CompanyId = companyId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
-            DocumentDate = payload.DocumentDate.ToDateTime(TimeOnly.MinValue),
+            DocumentDate = payload.DocumentDate,
             Items = JsonSerializer.Serialize((payload.Items ?? []).Select(i => new
             {
                 lineNumber = i.LineNumber, itemCode = i.ItemCode, description = i.Description.Length > 500 ? i.Description[..500] : i.Description,
@@ -169,8 +169,8 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         session.Connection.ExecuteAsync(session.Proc("fin.usp_VatEntry_Write", new
         {
             CompanyId = companyId, EntryId = entryId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
-            DocumentNumber = payload.DocumentNumber, DocumentDate = Day(payload.DocumentDate), Direction = direction, payload.PartnerId,
-            ExigibilityDate = Day(payload.AccountingDate), IsVatOnCollection = vatOnCollection, payload.EInvoiceStatus,
+            DocumentNumber = payload.DocumentNumber, DocumentDate = payload.DocumentDate, Direction = direction, payload.PartnerId,
+            ExigibilityDate = payload.AccountingDate, IsVatOnCollection = vatOnCollection, payload.EInvoiceStatus,
             Rows = JsonSerializer.Serialize(rows.Select(r => new
             {
                 operationTypeCode = r.OperationTypeCode, vatRateCode = r.VatRateCode, vatRatePercent = r.VatRatePercent, baseRon = r.BaseRon, vatRon = r.VatRon,
@@ -183,7 +183,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fin.usp_VatEntry_WriteExigible", new
         {
-            CompanyId = companyId, EntryId = entryId, SourceDocumentType = documentType, SourceDocumentId = documentId, ExigibilityDate = Day(date),
+            CompanyId = companyId, EntryId = entryId, SourceDocumentType = documentType, SourceDocumentId = documentId, ExigibilityDate = date,
             BaseRon = baseRon, VatRon = vatRon,
         }, ct));
 
@@ -206,7 +206,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         var status = await grid.ReadSingleAsync<(int ErrorCode, string? ErrorMessage)>().ConfigureAwait(false);
         var header = grid.IsConsumed ? null : (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         return new PostingInsertResult(status.ErrorCode, status.ErrorMessage, header is null ? null
-            : new JournalEntryHeader(header.Id, header.CompanyId, header.JournalCode, header.Number, DateOnly.FromDateTime(header.AccountingDate),
+            : new JournalEntryHeader(header.Id, header.CompanyId, header.JournalCode, header.Number, header.AccountingDate,
                 (EntrySourceKind)header.SourceKind, header.SourceDocumentType, header.SourceDocumentId, header.TotalDebit, header.RowVersion));
     }
 
@@ -215,13 +215,11 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     private static IReadOnlyList<string> Flags(string? csv) =>
         string.IsNullOrWhiteSpace(csv) ? [] : csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
     private sealed record QueueRow(long Id, Guid EventId, string EventType, string? SourceDocumentType, long? SourceDocumentId, string? SourceDocumentNumber,
-        DateTime AccountingDate, byte Reason, string? Details, byte Status, int Attempts, DateTime LastAttemptAt, long? ResolvedEntryId, string? IgnoreReason,
+        DateOnly AccountingDate, byte Reason, string? Details, byte Status, int Attempts, DateTime LastAttemptAt, long? ResolvedEntryId, string? IgnoreReason,
         string Payload, byte[] RowVersion, string? MissingRole);
 
-    private sealed record CandidateRow(long Id, string JournalCode, int Number, DateTime AccountingDate, string EventType, string Payload, byte[] RowVersion);
+    private sealed record CandidateRow(long Id, string JournalCode, int Number, DateOnly AccountingDate, string EventType, string Payload, byte[] RowVersion);
 
     private sealed record CandidateLineRow(long EntryId, string AccountCode, byte Side, decimal AmountRon, int? PartnerId, int? EmployeeId, int? CostCenterId,
         int? ProjectId, int? WarehouseId, int? SiteId);
@@ -229,11 +227,11 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
     private sealed record ModelRow(int Id, string EventType, int JournalId);
 
     private sealed record VariantRow(int Id, int Priority, string Name, string? RequiredFlags, string? ForbiddenFlags, byte? PartnerKind, string? DocumentType,
-        DateTime ValidFrom, DateTime? ValidTo);
+        DateOnly ValidFrom, DateOnly? ValidTo);
 
     private sealed record LineRow(int VariantId, int LineNumber, string Component, string? FilterVatCategory, string? FilterOperationTypeCode, byte Side, short Sign,
         string AccountKey, string? DefaultAccountCode, byte CopyDimensions, byte GroupBy, string? DescriptionTemplate);
 
-    private sealed record HeaderRow(long Id, int CompanyId, string JournalCode, int Number, DateTime AccountingDate, byte SourceKind,
+    private sealed record HeaderRow(long Id, int CompanyId, string JournalCode, int Number, DateOnly AccountingDate, byte SourceKind,
         string? SourceDocumentType, long? SourceDocumentId, decimal TotalDebit, byte[] RowVersion);
 }

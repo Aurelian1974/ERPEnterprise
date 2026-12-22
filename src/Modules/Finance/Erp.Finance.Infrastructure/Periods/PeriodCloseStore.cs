@@ -19,9 +19,9 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
 
     public async Task<(DateOnly Start, DateOnly End, PeriodState Status)?> PeriodAsync(int companyId, int periodId, CancellationToken ct)
     {
-        var row = await session.Connection.QuerySingleOrDefaultAsync<(int Id, DateTime Start, DateTime End, byte Status)?>(session.Proc("fin.usp_AccountingPeriod_Get",
+        var row = await session.Connection.QuerySingleOrDefaultAsync<(int Id, DateOnly Start, DateOnly End, byte Status)?>(session.Proc("fin.usp_AccountingPeriod_Get",
             new { CompanyId = companyId, Id = periodId }, ct)).ConfigureAwait(false);
-        return row is { } r ? (DateOnly.FromDateTime(r.Start), DateOnly.FromDateTime(r.End), (PeriodState)r.Status) : null;
+        return row is { } r ? (r.Start, r.End, (PeriodState)r.Status) : null;
     }
 
     public async Task<IReadOnlySet<string>> ActiveStepsAsync(CancellationToken ct) =>
@@ -59,7 +59,7 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_Reconciliation_Get", new
         {
-            CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue), Explain = true,
+            CompanyId = companyId, AsOf = asOf, Explain = true,
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<(byte Area, int KeyId, string? KeyName, decimal Ledger, decimal Subledger, decimal Difference)>().ConfigureAwait(false)).ToList();
         var explain = (await grid.ReadAsync<(byte Area, int KeyId, long QueueId, string DocumentNo, byte Reason, decimal Amount)>().ConfigureAwait(false))
@@ -74,7 +74,7 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
         {
             var ledger = (await session.Connection.QueryAsync<(int KeyId, decimal Amount)>(session.Proc("fin.usp_Reconciliation_Ledger", new
             {
-                CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue), Roles = string.Join(',', provider.LedgerRoles),
+                CompanyId = companyId, AsOf = asOf, Roles = string.Join(',', provider.LedgerRoles),
             }, ct)).ConfigureAwait(false)).ToDictionary(l => l.KeyId, l => l.Amount);
             var balances = (await provider.GetBalancesAsync(companyId, asOf, ct).ConfigureAwait(false)).ToDictionary(b => b.KeyId);
             foreach (var key in ledger.Keys.Union(balances.Keys).Order())
@@ -110,10 +110,10 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
 
     public async Task<Application.Accounting.JournalEntryHeader> HeaderAsync(long entryId, CancellationToken ct)
     {
-        var h = await session.Connection.QuerySingleAsync<(long Id, int CompanyId, string JournalCode, int Number, DateTime AccountingDate, byte SourceKind,
+        var h = await session.Connection.QuerySingleAsync<(long Id, int CompanyId, string JournalCode, int Number, DateOnly AccountingDate, byte SourceKind,
             string? SourceDocumentType, long? SourceDocumentId, decimal TotalDebit, byte[] RowVersion)>(session.Proc("fin.usp_JournalEntry_Header", new { Id = entryId }, ct))
             .ConfigureAwait(false);
-        return new Application.Accounting.JournalEntryHeader(h.Id, h.CompanyId, h.JournalCode, h.Number, DateOnly.FromDateTime(h.AccountingDate),
+        return new Application.Accounting.JournalEntryHeader(h.Id, h.CompanyId, h.JournalCode, h.Number, h.AccountingDate,
             (Contracts.Accounting.EntrySourceKind)h.SourceKind, h.SourceDocumentType, h.SourceDocumentId, h.TotalDebit, h.RowVersion);
     }
 
@@ -142,7 +142,7 @@ public sealed class SqlPeriodCloseCheck(IDbSession session, string code, CloseCh
     {
         var issues = (await session.Connection.QueryAsync<CloseCheckIssue>(session.Proc("fin.usp_PeriodClose_Check", new
         {
-            CompanyId = companyId, Code = code, Start = periodStart.ToDateTime(TimeOnly.MinValue), End = periodEnd.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Code = code, Start = periodStart, End = periodEnd,
         }, ct)).ConfigureAwait(false)).ToList();
         return issues.Count == 0
             ? new CloseCheckResult(CloseCheckOutcome.Ok, okSummary, [])
@@ -247,22 +247,22 @@ public sealed class AutoSoftCloseJob(IServiceScopeFactory scopes, FinanceConnect
 
     public async Task<int> RunAsync(DateOnly today, CancellationToken ct)
     {
-        List<(int CompanyId, string Value, int PeriodId, DateTime EndDate, byte[] RowVersion)> candidates;
+        List<(int CompanyId, string Value, int PeriodId, DateOnly EndDate, byte[] RowVersion)> candidates;
         await using (var sql = new SqlConnection(connection.ConnectionString))
         {
-            candidates = (await sql.QueryAsync<(int, string, int, DateTime, byte[])>(DbCommands.Sql("""
+            candidates = (await sql.QueryAsync<(int, string, int, DateOnly, byte[])>(DbCommands.Sql("""
                 SELECT s.CompanyId, s.Value, p.Id, p.EndDate, p.RowVersion
                 FROM fin.CompanySetting AS s
                 JOIN fin.AccountingPeriod AS p ON p.CompanyId = s.CompanyId AND p.Status = 1 AND p.EndDate < @Today
                 WHERE s.Code = @Code
                 ORDER BY s.CompanyId, p.StartDate
-                """, new { Code = AutoSoftClose.Setting, Today = today.ToDateTime(TimeOnly.MinValue) }, null, ct)).ConfigureAwait(false)).ToList();
+                """, new { Code = AutoSoftClose.Setting, Today = today }, null, ct)).ConfigureAwait(false)).ToList();
         }
 
         var closed = 0;
         foreach (var c in candidates)
         {
-            if (AutoSoftClose.ParseDay(c.Value) is not { } day || !AutoSoftClose.IsDue(today, day, DateOnly.FromDateTime(c.EndDate)))
+            if (AutoSoftClose.ParseDay(c.Value) is not { } day || !AutoSoftClose.IsDue(today, day, c.EndDate))
             {
                 continue;
             }

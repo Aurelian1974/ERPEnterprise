@@ -12,7 +12,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetCount_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetCountListItemDto(r.Id, r.Number, r.TransactionCode, DateOnly.FromDateTime(r.CountDate), Date(r.DueDate),
+        return [.. rows.Select(r => new AssetCountListItemDto(r.Id, r.Number, r.TransactionCode, r.CountDate, r.DueDate,
             r.Status, r.Lines, r.Checked))];
     }
 
@@ -34,7 +34,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
             return null;
         }
 
-        return new AssetCountData(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, DateOnly.FromDateTime(h.CountDate), Date(h.DueDate),
+        return new AssetCountData(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, h.CountDate, h.DueDate,
             h.IncludeAssets, h.IncludeInUse, h.IncludeThirdParty, h.DecisionReference, h.Status, h.Notes, h.StartedAt, h.Lines, h.Checked, h.BookValue,
             h.ChangedLines, locations, groups,
             [.. committees.Select(c => new AssetCountCommitteeDto(c.CommitteeNo, c.Name, c.IsCentral,
@@ -53,7 +53,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         return [.. rows.Select(r => new AssetCountLineData(r.Id, r.LineKind, r.AssetId, r.InUseRecordId, r.ThirdPartyAssetId, r.LabelCode, r.Name, r.UomCode,
             r.ExpectedLocationId, r.ExpectedLocationName, r.ExpectedEmployeeId, r.ExpectedEmployeeName, r.ExpectedQuantity, r.BookValue, r.CheckMode,
             r.IsConserved, r.FoundQuantity, r.FoundLocationId, r.FoundLocationName, r.Condition, r.LabelRenewal, r.ScannedAt, r.OwnerName,
-            r.ContractNumber, Date(r.ContractStart), r.ImpairedValue, r.ImpairmentReason, components.Contains(r.Id) ? [.. components[r.Id]] : null))];
+            r.ContractNumber, r.ContractStart, r.ImpairedValue, r.ImpairmentReason, components.Contains(r.Id) ? [.. components[r.Id]] : null))];
     }
 
     public async Task<SavedAssetCount> SaveAsync(int companyId, int userId, AssetCountRecord record, CancellationToken ct)
@@ -77,8 +77,8 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetCount_Save", new
         {
-            CompanyId = companyId, UserId = userId, record.Id, record.Number, record.TransactionTypeId, CountDate = Day(record.CountDate),
-            DueDate = record.DueDate is { } due ? Day(due) : (DateTime?)null, record.IncludeAssets, record.IncludeInUse, record.IncludeThirdParty,
+            CompanyId = companyId, UserId = userId, record.Id, record.Number, record.TransactionTypeId, CountDate = record.CountDate,
+            DueDate = record.DueDate, record.IncludeAssets, record.IncludeInUse, record.IncludeThirdParty,
             record.DecisionReference, record.Notes, Locations = Ids(record.LocationIds), Groups = Ids(record.GroupIds),
             Committees = committees.AsTableValuedParameter("fa.AssetCountCommitteeList"), Members = members.AsTableValuedParameter("fa.AssetCountMemberList"),
             CommitteeLocations = committeeLocations.AsTableValuedParameter("fa.AssetCountCommitteeLocationList"), record.RowVersion,
@@ -108,7 +108,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
     {
         var rows = await session.Connection.QueryAsync<RunningRow>(session.Proc("fa.usp_AssetCount_Running",
             new { CompanyId = companyId, Locations = Ids(locationIds) }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new RunningAssetCountDto(r.Id, r.Number, DateOnly.FromDateTime(r.CountDate), r.IncludeAssets, r.IncludeInUse))];
+        return [.. rows.Select(r => new RunningAssetCountDto(r.Id, r.Number, r.CountDate, r.IncludeAssets, r.IncludeInUse))];
     }
 
     public async Task<(Application.Register.LabelFormatRow? Format, IReadOnlyList<AssetCountRefDto> Locations)> LocationLabelsAsync(int companyId, long id,
@@ -126,13 +126,9 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         return Tvp.Ids(ids, "fa.IntIdList");
     }
 
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
+    private sealed record ListRow(long Id, string Number, string TransactionCode, DateOnly CountDate, DateOnly? DueDate, byte Status, int Lines, int Checked);
 
-    private static DateOnly? Date(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private sealed record ListRow(long Id, string Number, string TransactionCode, DateTime CountDate, DateTime? DueDate, byte Status, int Lines, int Checked);
-
-    private sealed record HeaderRow(long Id, string Number, int TransactionTypeId, string TransactionCode, DateTime CountDate, DateTime? DueDate,
+    private sealed record HeaderRow(long Id, string Number, int TransactionTypeId, string TransactionCode, DateOnly CountDate, DateOnly? DueDate,
         bool IncludeAssets, bool IncludeInUse, bool IncludeThirdParty, string? DecisionReference, byte Status, string? Notes, DateTime? StartedAt,
         int Lines, int Checked, decimal BookValue, int ChangedLines, byte[] RowVersion, int? DecisionAttachmentId, string? DecisionFileName);
 
@@ -155,7 +151,7 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
         string UomCode, int? ExpectedLocationId, string? ExpectedLocationName, int? ExpectedEmployeeId, string? ExpectedEmployeeName,
         decimal ExpectedQuantity, decimal BookValue, byte CheckMode, bool IsConserved, decimal? FoundQuantity, int? FoundLocationId,
         string? FoundLocationName, byte? Condition, bool LabelRenewal, DateTime? ScannedAt, string? OwnerName, string? ContractNumber,
-        DateTime? ContractStart, decimal? ImpairedValue, string? ImpairmentReason);
+        DateOnly? ContractStart, decimal? ImpairedValue, string? ImpairmentReason);
 
     private sealed record ComponentRow(long LineId, long AssetId, string? InventoryNumber, string Name, decimal BookValue);
 
@@ -165,5 +161,5 @@ public sealed class AssetCountStore(IDbSession session) : IAssetCountStore
 
     private sealed record RefreshedRow(byte[] RowVersion, int Added, int Updated, int Removed);
 
-    private sealed record RunningRow(long Id, string Number, DateTime CountDate, bool IncludeAssets, bool IncludeInUse);
+    private sealed record RunningRow(long Id, string Number, DateOnly CountDate, bool IncludeAssets, bool IncludeInUse);
 }

@@ -23,19 +23,19 @@ public sealed class AvailabilityStore(IDbSession session) : IAvailabilityStore
         var row = 0;
         foreach (var f in external)
         {
-            table.AddRow(++row, f.Date.ToDateTime(TimeOnly.MinValue), f.Incoming, f.Outgoing, (byte)f.Kind,
+            table.AddRow(++row, f.Date, f.Incoming, f.Outgoing, (byte)f.Kind,
                 f.Reference is { Length: > 100 } r ? r[..100] : f.Reference, f.IsFlagged);
         }
 
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Availability_Projected", new
         {
-            CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, ItemVariantId = itemVariantId, From = from.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, WarehouseId = warehouseId, DepotId = depotId, ItemVariantId = itemVariantId, From = from,
             Days = days, External = table.AsTableValuedParameter("inv.tt_ProjectedFlow"),
         }, ct)).ConfigureAwait(false);
-        var dayRows = (await grid.ReadAsync<(DateTime Day, decimal Incoming, decimal Outgoing, decimal Projected)>().ConfigureAwait(false))
-            .Select(d => new ProjectedAvailabilityDto(DateOnly.FromDateTime(d.Day), d.Incoming, d.Outgoing, d.Projected)).ToList();
-        var flows = (await grid.ReadAsync<(DateTime FlowDate, byte Kind, string? Reference, decimal Incoming, decimal Outgoing, bool IsFlagged)>().ConfigureAwait(false))
-            .Select(f => new ProjectedFlow(DateOnly.FromDateTime(f.FlowDate), f.Incoming, f.Outgoing, (ProjectedFlowKind)f.Kind, f.Reference, f.IsFlagged)).ToList();
+        var dayRows = (await grid.ReadAsync<(DateOnly Day, decimal Incoming, decimal Outgoing, decimal Projected)>().ConfigureAwait(false))
+            .Select(d => new ProjectedAvailabilityDto(d.Day, d.Incoming, d.Outgoing, d.Projected)).ToList();
+        var flows = (await grid.ReadAsync<(DateOnly FlowDate, byte Kind, string? Reference, decimal Incoming, decimal Outgoing, bool IsFlagged)>().ConfigureAwait(false))
+            .Select(f => new ProjectedFlow(f.FlowDate, f.Incoming, f.Outgoing, (ProjectedFlowKind)f.Kind, f.Reference, f.IsFlagged)).ToList();
         var available = await grid.ReadSingleAsync<decimal>().ConfigureAwait(false);
         return new ProjectedCalculation(available, dayRows, flows);
     }

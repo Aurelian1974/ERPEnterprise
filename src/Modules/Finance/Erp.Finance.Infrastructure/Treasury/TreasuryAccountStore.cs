@@ -45,10 +45,10 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
         }
 
         var cashiers = (await grid.ReadAsync<CashierRow>().ConfigureAwait(false))
-            .Select(c => new TreasuryCashierDto(c.UserId, c.DisplayName, c.CanValidate, Date(c.ValidFrom), Date(c.ValidTo))).ToList();
+            .Select(c => new TreasuryCashierDto(c.UserId, c.DisplayName, c.CanValidate, c.ValidFrom, c.ValidTo)).ToList();
         return new TreasuryAccountDetailDto(row.Id, row.CompanyId, (TreasuryAccountKind)row.Kind, row.Code, row.Name, row.BranchId,
             row.CurrencyCode.Trim(), row.CompanyBankAccountId, row.GlAccountCode, row.ResponsibleUserId, row.ReceiptSeriesId, row.CashInSeriesId,
-            row.CashOutSeriesId, Money.Format(row.MaxClosingBalance), (CashCloseMode)row.CloseMode, Date(row.OpeningDate), row.IsActive, row.HasDocuments,
+            row.CashOutSeriesId, Money.Format(row.MaxClosingBalance), (CashCloseMode)row.CloseMode, row.OpeningDate, row.IsActive, row.HasDocuments,
             row.CreatedAt, row.ModifiedAt, row.ModifiedByName, cashiers, row.RowVersion, row.LocationId);
     }
 
@@ -58,7 +58,7 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
             ("ValidTo", typeof(DateTime)));
         foreach (var c in account.Cashiers ?? [])
         {
-            cashiers.AddRow(c.UserId, c.CanValidate, DateTime(c.ValidFrom), DateTime(c.ValidTo));
+            cashiers.AddRow(c.UserId, c.CanValidate, c.ValidFrom, c.ValidTo);
         }
 
         return session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_TreasuryAccount_Save", new
@@ -66,7 +66,7 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
             account.Id, account.CompanyId, Kind = (byte)account.Kind, account.Code, account.Name, account.BranchId, account.LocationId,
             CurrencyCode = new DbString { Value = account.CurrencyCode, Length = 3, IsAnsi = true, IsFixedLength = true },
             account.CompanyBankAccountId, account.GlAccountCode, account.ResponsibleUserId, account.ReceiptSeriesId, account.CashInSeriesId,
-            account.CashOutSeriesId, account.MaxClosingBalance, CloseMode = (byte)account.CloseMode, OpeningDate = DateTime(account.OpeningDate),
+            account.CashOutSeriesId, account.MaxClosingBalance, CloseMode = (byte)account.CloseMode, OpeningDate = account.OpeningDate,
             account.IsActive, Cashiers = cashiers.AsTableValuedParameter("fin.TreasuryCashierList"), account.RowVersion, UserId = userId,
         }, ct));
     }
@@ -76,10 +76,6 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
             new { CompanyId = companyId, Id = id }, ct))
             .ConfigureAwait(false)).ToList();
 
-    internal static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
-    internal static DateTime? DateTime(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
-
     private sealed record ItemRow(int Id, byte Kind, string Code, string Name, int? BranchId, string? BranchName, int? LocationId, string? LocationName,
         string CurrencyCode, string? GlAccountCode, int? CompanyBankAccountId, string? BankName, string? Iban, bool IsActive, int CashierCount);
 
@@ -87,10 +83,10 @@ public sealed class TreasuryAccountStore(IDbSession session) : ITreasuryAccountS
 
     private sealed record DetailRow(int Id, int CompanyId, byte Kind, string Code, string Name, int? BranchId, int? LocationId, string CurrencyCode,
         int? CompanyBankAccountId, string? GlAccountCode, int? ResponsibleUserId, int? ReceiptSeriesId, int? CashInSeriesId, int? CashOutSeriesId,
-        decimal? MaxClosingBalance, byte CloseMode, DateTime? OpeningDate, bool IsActive, bool HasDocuments, DateTime CreatedAt, DateTime? ModifiedAt,
+        decimal? MaxClosingBalance, byte CloseMode, DateOnly? OpeningDate, bool IsActive, bool HasDocuments, DateTime CreatedAt, DateTime? ModifiedAt,
         string? ModifiedByName, byte[] RowVersion);
 
-    private sealed record CashierRow(int UserId, string DisplayName, bool CanValidate, DateTime? ValidFrom, DateTime? ValidTo);
+    private sealed record CashierRow(int UserId, string DisplayName, bool CanValidate, DateOnly? ValidFrom, DateOnly? ValidTo);
 }
 
 /// <summary>ITreasuryAccountQueries (F1 6): conturile active ale unei firme si soldul unui cont, pentru celelalte module.</summary>
@@ -99,7 +95,7 @@ public sealed class TreasuryAccountQueries(IDbSession session, IExchangeRateProv
     public async Task<TreasuryBalanceDto> GetBalanceAsync(int companyId, int treasuryAccountId, DateOnly day, CancellationToken ct)
     {
         var row = await session.Connection.QuerySingleOrDefaultAsync<BalanceRow>(session.Proc("fin.usp_TreasuryAccount_GetBalance",
-            new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = TreasuryAccountStore.DateTime(day) }, ct)).ConfigureAwait(false)
+            new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Day = day }, ct)).ConfigureAwait(false)
             ?? throw ErpException.NotFound(FinanceErrorCodes.TreasuryAccountNotFound, "Contul de trezorerie nu există.");
         var currency = row.CurrencyCode.Trim();
         var rate = await rates.GetClosingRateAsync(currency, day, ct).ConfigureAwait(false);

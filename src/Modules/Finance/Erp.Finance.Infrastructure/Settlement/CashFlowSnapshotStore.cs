@@ -20,7 +20,7 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
         CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowSnapshot_Create", new
         {
-            CompanyId = companyId, Name = name, UserId = userId, StartDate = Day(start), HorizonFrom = Day(from), HorizonTo = Day(to),
+            CompanyId = companyId, Name = name, UserId = userId, StartDate = start, HorizonFrom = from, HorizonTo = to,
             Granularity = (byte)granularity, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode, IsAutomatic = isAutomatic,
             OpeningBalanceRon = openingBalanceRon, Parameters = parameters,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
@@ -32,8 +32,8 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
 
     public async Task<IReadOnlyList<CashFlowSnapshotItemDto>> ListAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_CashFlowSnapshot_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(s => new CashFlowSnapshotItemDto(s.Id, s.Name, s.TakenAt, s.TakenByName, DateOnly.FromDateTime(s.StartDate), DateOnly.FromDateTime(s.HorizonFrom),
-            DateOnly.FromDateTime(s.HorizonTo), (Granularity)s.Granularity, s.TreasuryAccountId, s.TreasuryAccountCode, s.CurrencyCode?.Trim(), s.IsAutomatic,
+        .Select(s => new CashFlowSnapshotItemDto(s.Id, s.Name, s.TakenAt, s.TakenByName, s.StartDate, s.HorizonFrom,
+            s.HorizonTo, (Granularity)s.Granularity, s.TreasuryAccountId, s.TreasuryAccountCode, s.CurrencyCode?.Trim(), s.IsAutomatic,
             Erp.Finance.Domain.Money.Format(s.OpeningBalanceRon))).ToList();
 
     public async Task<(SnapshotHeader Header, IReadOnlyList<(DateOnly PeriodStart, int? CategoryId, decimal AmountRon)> Lines)?> GetAsync(int companyId, int id,
@@ -47,35 +47,35 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
             return null;
         }
 
-        var lines = (await grid.ReadAsync<(DateTime PeriodStart, int? CategoryId, decimal AmountRon)>().ConfigureAwait(false))
-            .Select(l => (DateOnly.FromDateTime(l.PeriodStart), l.CategoryId, l.AmountRon)).ToList();
-        return (new SnapshotHeader(h.Id, h.Name, h.TakenAt, DateOnly.FromDateTime(h.StartDate), DateOnly.FromDateTime(h.HorizonFrom),
-            DateOnly.FromDateTime(h.HorizonTo), (Granularity)h.Granularity, h.TreasuryAccountId, h.CurrencyCode?.Trim(), h.IsAutomatic, h.OpeningBalanceRon), lines);
+        var lines = (await grid.ReadAsync<(DateOnly PeriodStart, int? CategoryId, decimal AmountRon)>().ConfigureAwait(false))
+            .Select(l => (l.PeriodStart, l.CategoryId, l.AmountRon)).ToList();
+        return (new SnapshotHeader(h.Id, h.Name, h.TakenAt, h.StartDate, h.HorizonFrom,
+            h.HorizonTo, (Granularity)h.Granularity, h.TreasuryAccountId, h.CurrencyCode?.Trim(), h.IsAutomatic, h.OpeningBalanceRon), lines);
     }
 
     public async Task<IReadOnlyList<ActualRow>> ActualsAsync(int companyId, DateOnly from, DateOnly to, int? treasuryAccountId, string? currencyCode,
         CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(DateTime Date, int? CategoryId, string CurrencyCode, decimal Amount, decimal? AmountRon)>(session.Proc(
+        (await session.Connection.QueryAsync<(DateOnly Date, int? CategoryId, string CurrencyCode, decimal Amount, decimal? AmountRon)>(session.Proc(
             "fin.usp_CashFlow_Actuals", new
             {
-                CompanyId = companyId, From = Day(from), To = Day(to), TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
+                CompanyId = companyId, From = from, To = to, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
             }, ct)).ConfigureAwait(false))
-        .Select(a => new ActualRow(DateOnly.FromDateTime(a.Date), a.CategoryId, a.CurrencyCode.Trim(), a.Amount, a.AmountRon)).ToList();
+        .Select(a => new ActualRow(a.Date, a.CategoryId, a.CurrencyCode.Trim(), a.Amount, a.AmountRon)).ToList();
 
     public async Task<IReadOnlyList<ActualDocumentRow>> ActualDocumentsAsync(int companyId, DateOnly from, DateOnly to, int? categoryId, int? treasuryAccountId,
         string? currencyCode, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(byte Source, long DocumentId, int? ParentId, string? Reference, DateTime Date, int? PartnerId, string? PartnerName,
+        (await session.Connection.QueryAsync<(byte Source, long DocumentId, int? ParentId, string? Reference, DateOnly Date, int? PartnerId, string? PartnerName,
             int AccountId, string AccountCode, string CurrencyCode, decimal Amount, decimal? AmountRon)>(session.Proc("fin.usp_CashFlow_ActualDocuments", new
         {
-            CompanyId = companyId, From = Day(from), To = Day(to), CategoryId = categoryId, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
+            CompanyId = companyId, From = from, To = to, CategoryId = categoryId, TreasuryAccountId = treasuryAccountId, CurrencyCode = currencyCode,
         }, ct)).ConfigureAwait(false))
-        .Select(d => new ActualDocumentRow(d.Source, d.DocumentId, d.ParentId, d.Reference, DateOnly.FromDateTime(d.Date), d.PartnerId, d.PartnerName, d.AccountId, d.AccountCode,
+        .Select(d => new ActualDocumentRow(d.Source, d.DocumentId, d.ParentId, d.Reference, d.Date, d.PartnerId, d.PartnerName, d.AccountId, d.AccountCode,
             d.CurrencyCode.Trim(), d.Amount, d.AmountRon)).ToList();
 
     public async Task<IReadOnlyList<AlertRuleRow>> AlertRulesAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<RuleRow>(session.Proc("fin.usp_CashFlowAlertRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new AlertRuleRow(r.Id, r.TreasuryAccountId, r.TreasuryAccountCode, r.MinBalanceRon, r.HorizonDays, r.NotifyRoleId, r.NotifyRoleName,
-            r.IsActive, r.LastAlertedOn is { } d ? DateOnly.FromDateTime(d) : null)).ToList();
+            r.IsActive, r.LastAlertedOn)).ToList();
 
     public Task SaveAlertRulesAsync(int companyId, IReadOnlyList<(int? Id, int? TreasuryAccountId, decimal MinBalanceRon, short HorizonDays, int? NotifyRoleId,
         bool IsActive)> rules, int userId, CancellationToken ct) =>
@@ -90,19 +90,17 @@ public sealed class CashFlowSnapshotStore(IDbSession session) : ICashFlowSnapsho
         }, ct));
 
     public async Task<bool> MarkAlertedAsync(int companyId, int ruleId, DateOnly today, CancellationToken ct) =>
-        await session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowAlertRule_MarkAlerted", new { CompanyId = companyId, Id = ruleId, Today = Day(today) },
+        await session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_CashFlowAlertRule_MarkAlerted", new { CompanyId = companyId, Id = ruleId, Today = today },
             ct)).ConfigureAwait(false) == 1;
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record ItemRow(int Id, string Name, DateTime TakenAt, string? TakenByName, DateTime StartDate, DateTime HorizonFrom, DateTime HorizonTo,
+    private sealed record ItemRow(int Id, string Name, DateTime TakenAt, string? TakenByName, DateOnly StartDate, DateOnly HorizonFrom, DateOnly HorizonTo,
         byte Granularity, int? TreasuryAccountId, string? TreasuryAccountCode, string? CurrencyCode, bool IsAutomatic, decimal OpeningBalanceRon);
 
-    private sealed record HeaderRow(int Id, string Name, DateTime TakenAt, DateTime StartDate, DateTime HorizonFrom, DateTime HorizonTo, byte Granularity,
+    private sealed record HeaderRow(int Id, string Name, DateTime TakenAt, DateOnly StartDate, DateOnly HorizonFrom, DateOnly HorizonTo, byte Granularity,
         int? TreasuryAccountId, string? CurrencyCode, bool IsAutomatic, decimal OpeningBalanceRon);
 
     private sealed record RuleRow(int Id, int? TreasuryAccountId, string? TreasuryAccountCode, decimal MinBalanceRon, short HorizonDays, int? NotifyRoleId,
-        string? NotifyRoleName, bool IsActive, DateTime? LastAlertedOn);
+        string? NotifyRoleName, bool IsActive, DateOnly? LastAlertedOn);
 }
 
 /// <summary>

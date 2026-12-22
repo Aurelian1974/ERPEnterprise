@@ -22,7 +22,7 @@ public sealed class AssetAccountAnalytics(IDbSession session)
         }
 
         var rows = await session.Connection.QueryAsync<Row>(session.Proc("fa.usp_AssetAccountAnalytic_List",
-            new { CompanyId = companyId, Date = payload.AccountingDate.ToDateTime(TimeOnly.MinValue), Assets = Tvp.Ids(assets, "fa.AssetIdList") }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Date = payload.AccountingDate, Assets = Tvp.Ids(assets, "fa.AssetIdList") }, ct)).ConfigureAwait(false);
         var analytics = rows.ToDictionary(r => r.AssetId, r => r.AccountAnalytic);
         if (analytics.Count == 0)
         {

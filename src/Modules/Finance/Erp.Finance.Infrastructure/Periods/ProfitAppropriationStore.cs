@@ -13,12 +13,12 @@ public sealed class ProfitAppropriationStore(IDbSession session) : IProfitApprop
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ProfitAppropriation_Data", new
         {
-            CompanyId = companyId, Year = (short)year, DecisionDate = decisionDate.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Year = (short)year, DecisionDate = decisionDate,
         }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleAsync<Header>().ConfigureAwait(false);
         var accounts = (await grid.ReadAsync<(int Id, string Code, bool IsPostable, bool IsActive)>().ConfigureAwait(false))
             .ToDictionary(a => a.Id, a => (a.Code, a.IsPostable, a.IsActive));
-        return new ProfitAppropriationData(h.FiscalYearId, h.YearEnd is { } end ? DateOnly.FromDateTime(end) : null, h.YearStatus, h.RetainedAccountId, h.Available,
+        return new ProfitAppropriationData(h.FiscalYearId, h.YearEnd, h.YearStatus, h.RetainedAccountId, h.Available,
             accounts);
     }
 
@@ -26,7 +26,7 @@ public sealed class ProfitAppropriationStore(IDbSession session) : IProfitApprop
         CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_ProfitAppropriation_Save", new
         {
-            CompanyId = companyId, FiscalYearId = fiscalYearId, DecisionDate = decisionDate.ToDateTime(TimeOnly.MinValue), DecisionNumber = decisionNumber,
+            CompanyId = companyId, FiscalYearId = fiscalYearId, DecisionDate = decisionDate, DecisionNumber = decisionNumber,
             AmountRon = amount, EntryId = entryId, UserId = userId,
         }, ct));
 
@@ -39,11 +39,11 @@ public sealed class ProfitAppropriationStore(IDbSession session) : IProfitApprop
     public async Task<IReadOnlyList<ProfitAppropriationDto>> ListAsync(int companyId, int year, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(session.Proc("fin.usp_ProfitAppropriation_List", new { CompanyId = companyId, Year = (short)year }, ct))
             .ConfigureAwait(false))
-        .Select(r => new ProfitAppropriationDto(r.Id, DateOnly.FromDateTime(r.DecisionDate), r.DecisionNumber, Money.Format(r.AmountRon), r.EntryId, r.EntryNumber,
+        .Select(r => new ProfitAppropriationDto(r.Id, r.DecisionDate, r.DecisionNumber, Money.Format(r.AmountRon), r.EntryId, r.EntryNumber,
             r.EntryStatus, r.AttachmentId, r.AttachmentName)).ToList();
 
-    private sealed record Header(int? FiscalYearId, DateTime? YearEnd, byte? YearStatus, int? RetainedAccountId, decimal Available);
+    private sealed record Header(int? FiscalYearId, DateOnly? YearEnd, byte? YearStatus, int? RetainedAccountId, decimal Available);
 
-    private sealed record Row(int Id, DateTime DecisionDate, string DecisionNumber, decimal AmountRon, long EntryId, int? EntryNumber, byte EntryStatus,
+    private sealed record Row(int Id, DateOnly DecisionDate, string DecisionNumber, decimal AmountRon, long EntryId, int? EntryNumber, byte EntryStatus,
         int? AttachmentId, string? AttachmentName, DateTime CreatedAt);
 }

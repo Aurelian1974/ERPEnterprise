@@ -14,7 +14,7 @@ public sealed class SalesPartnerVisibility(IDbSession session) : IPartnerVisibil
     public async Task<IReadOnlyCollection<int>?> VisibleCustomersAsync(int companyId, int userId, DateOnly onDate, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_VisibleCustomers_List",
-            new { CompanyId = companyId, UserId = userId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, UserId = userId, OnDate = onDate }, ct)).ConfigureAwait(false);
         var scope = await grid.ReadSingleAsync<byte>().ConfigureAwait(false);
         var partners = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToHashSet();
         return scope == 1 ? null : partners;

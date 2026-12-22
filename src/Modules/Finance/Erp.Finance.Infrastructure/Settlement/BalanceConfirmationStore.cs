@@ -17,7 +17,7 @@ public sealed class BalanceConfirmationStore(IDbSession session) : IBalanceConfi
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_BalanceConfirmation_Generate", new
         {
-            CompanyId = companyId, Number = number, AsOf = Day(asOf), Role = (byte?)role, MinBalance = minBalance,
+            CompanyId = companyId, Number = number, AsOf = asOf, Role = (byte?)role, MinBalance = minBalance,
             PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds), UserId = userId,
         }, ct)).ConfigureAwait(false);
         var batchId = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
@@ -25,17 +25,17 @@ public sealed class BalanceConfirmationStore(IDbSession session) : IBalanceConfi
     }
 
     public async Task<IReadOnlyList<OpenItemAsOf>> OpenItemsAsOfAsync(int companyId, int partnerId, PartnerRole role, DateOnly asOf, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(long OpenItemId, byte Kind, string DocumentNo, DateTime DocumentDate, DateTime DueDate, string CurrencyCode,
+        (await session.Connection.QueryAsync<(long OpenItemId, byte Kind, string DocumentNo, DateOnly DocumentDate, DateOnly DueDate, string CurrencyCode,
             decimal Amount, decimal OpenAsOf, decimal OpenRon)>(session.Proc("fin.usp_OpenItem_AsOf",
-            new { CompanyId = companyId, PartnerId = partnerId, Role = (byte)role, AsOf = Day(asOf) }, ct)).ConfigureAwait(false))
-        .Select(i => new OpenItemAsOf(i.OpenItemId, (OpenItemKind)i.Kind, i.DocumentNo, DateOnly.FromDateTime(i.DocumentDate), DateOnly.FromDateTime(i.DueDate),
+            new { CompanyId = companyId, PartnerId = partnerId, Role = (byte)role, AsOf = asOf }, ct)).ConfigureAwait(false))
+        .Select(i => new OpenItemAsOf(i.OpenItemId, (OpenItemKind)i.Kind, i.DocumentNo, i.DocumentDate, i.DueDate,
             i.CurrencyCode, i.Amount, i.OpenAsOf, i.OpenRon)).ToList();
 
     public Task<byte[]> UpdateAsync(int companyId, ConfirmationUpdate update, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("fin.usp_BalanceConfirmation_Update", new
         {
             update.Id, CompanyId = companyId, update.GeneratedAttachmentId, update.SentTo, update.EmailMessageId, ResponseStatus = (byte?)update.Status,
-            ResponseDate = update.ResponseDate is { } d ? Day(d) : (DateTime?)null, update.PartnerBalance, update.ResponseNote, update.ResponseAttachmentId,
+            ResponseDate = update.ResponseDate, update.PartnerBalance, update.ResponseNote, update.ResponseAttachmentId,
             update.IsResolved, update.RowVersion, UserId = userId,
         }, ct));
 
@@ -47,7 +47,7 @@ public sealed class BalanceConfirmationStore(IDbSession session) : IBalanceConfi
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_BalanceConfirmation_List", new { CompanyId = companyId, BatchId = batchId }, ct))
             .ConfigureAwait(false);
         var batches = (await grid.ReadAsync<BatchRow>().ConfigureAwait(false))
-            .Select(b => new BalanceConfirmationBatchDto(b.Id, b.Number, DateOnly.FromDateTime(b.AsOfDate), (PartnerRole?)b.Role, Money.Format(b.MinBalance), b.SentAt,
+            .Select(b => new BalanceConfirmationBatchDto(b.Id, b.Number, b.AsOfDate, (PartnerRole?)b.Role, Money.Format(b.MinBalance), b.SentAt,
                 b.Total, b.Confirmed ?? 0, b.Contested ?? 0, b.Unanswered ?? 0)).ToList();
         var items = (await grid.ReadAsync<Row>().ConfigureAwait(false)).Select(Map).ToList();
         return new BalanceConfirmationsDto(batches, items);
@@ -58,18 +58,16 @@ public sealed class BalanceConfirmationStore(IDbSession session) : IBalanceConfi
             .ConfigureAwait(false)).Select(Map).ToList();
 
     private static BalanceConfirmationDto Map(Row r) =>
-        new(r.Id, r.BatchId, r.PartnerId, r.PartnerName, r.FiscalCode, (PartnerRole)r.Role, r.Number, DateOnly.FromDateTime(r.AsOfDate), Money.Format(r.OurBalance),
-            r.GeneratedAttachmentId, r.SentAt, r.SentTo, (ConfirmationStatus)r.ResponseStatus, r.ResponseDate is { } d ? DateOnly.FromDateTime(d) : null,
+        new(r.Id, r.BatchId, r.PartnerId, r.PartnerName, r.FiscalCode, (PartnerRole)r.Role, r.Number, r.AsOfDate, Money.Format(r.OurBalance),
+            r.GeneratedAttachmentId, r.SentAt, r.SentTo, (ConfirmationStatus)r.ResponseStatus, r.ResponseDate,
             r.PartnerBalance is { } p ? Money.Format(p) : null, r.Difference is { } x ? Money.Format(x) : null, r.ResponseNote, r.ResponseAttachmentId, r.IsResolved,
             r.Email, r.EmailStatus, r.EmailError, r.RowVersion);
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record BatchRow(int Id, string Number, DateTime AsOfDate, byte? Role, decimal MinBalance, DateTime? SentAt, int Total, int? Confirmed,
+    private sealed record BatchRow(int Id, string Number, DateOnly AsOfDate, byte? Role, decimal MinBalance, DateTime? SentAt, int Total, int? Confirmed,
         int? Contested, int? Unanswered);
 
-    private sealed record Row(int Id, int BatchId, int PartnerId, string PartnerName, string? FiscalCode, byte Role, string Number, DateTime AsOfDate,
-        decimal OurBalance, int? GeneratedAttachmentId, DateTime? SentAt, string? SentTo, byte ResponseStatus, DateTime? ResponseDate, decimal? PartnerBalance,
+    private sealed record Row(int Id, int BatchId, int PartnerId, string PartnerName, string? FiscalCode, byte Role, string Number, DateOnly AsOfDate,
+        decimal OurBalance, int? GeneratedAttachmentId, DateTime? SentAt, string? SentTo, byte ResponseStatus, DateOnly? ResponseDate, decimal? PartnerBalance,
         decimal? Difference, string? ResponseNote, int? ResponseAttachmentId, bool IsResolved, string? Email, byte? EmailStatus, string? EmailError,
         byte[] RowVersion);
 }

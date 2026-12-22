@@ -13,7 +13,7 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
         await session.Connection.QuerySingleAsync<(int Id, long OpenItemId)>(session.Proc("fin.usp_CommercialPaper_Register", new
         {
             CompanyId = companyId, paper.PartnerId, Direction = (byte)paper.Direction, Kind = (byte)paper.Kind, paper.Series, paper.Number, paper.IssuerBank,
-            paper.IssuerAccount, paper.Amount, paper.CurrencyCode, paper.ExchangeRate, IssueDate = Day(paper.IssueDate), MaturityDate = Day(paper.MaturityDate),
+            paper.IssuerAccount, paper.Amount, paper.CurrencyCode, paper.ExchangeRate, IssueDate = paper.IssueDate, MaturityDate = paper.MaturityDate,
             paper.Note, UserId = userId,
         }, ct)).ConfigureAwait(false);
 
@@ -23,7 +23,7 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
         var r = await session.Connection.QuerySingleAsync<(byte PreviousStatus, byte Direction, long OpenItemId, byte[] RowVersion)>(session.Proc(
             "fin.usp_CommercialPaper_ChangeStatus", new
             {
-                change.Id, CompanyId = companyId, Status = (byte)change.Status, EventDate = Day(change.EventDate), change.TreasuryAccountId, change.BankStatementLineId,
+                change.Id, CompanyId = companyId, Status = (byte)change.Status, EventDate = change.EventDate, change.TreasuryAccountId, change.BankStatementLineId,
                 change.EndorsedToPartnerId, change.Note, change.RowVersion, UserId = userId,
             }, ct)).ConfigureAwait(false);
         return ((PaperStatus)r.PreviousStatus, (PaperDirection)r.Direction, r.OpenItemId, r.RowVersion);
@@ -40,13 +40,13 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
         }
 
         var events = (await grid.ReadAsync<EventRow>().ConfigureAwait(false))
-            .Select(e => new CommercialPaperEventDto((PaperStatus)e.Status, DateOnly.FromDateTime(e.EventDate), e.TreasuryAccountCode, e.BankStatementLineId, e.Note,
+            .Select(e => new CommercialPaperEventDto((PaperStatus)e.Status, e.EventDate, e.TreasuryAccountCode, e.BankStatementLineId, e.Note,
                 e.CreatedAt, e.CreatedByName)).ToList();
-        var invoices = (await grid.ReadAsync<(long OpenItemId, string DocumentNo, DateTime DocumentDate, decimal Amount, byte AllocationStatus)>().ConfigureAwait(false))
-            .Select(i => new CommercialPaperInvoiceDto(i.OpenItemId, i.DocumentNo, DateOnly.FromDateTime(i.DocumentDate), Money.Format(i.Amount), i.AllocationStatus == 1))
+        var invoices = (await grid.ReadAsync<(long OpenItemId, string DocumentNo, DateOnly DocumentDate, decimal Amount, byte AllocationStatus)>().ConfigureAwait(false))
+            .Select(i => new CommercialPaperInvoiceDto(i.OpenItemId, i.DocumentNo, i.DocumentDate, Money.Format(i.Amount), i.AllocationStatus == 1))
             .ToList();
         return new CommercialPaperDetailDto(h.Id, h.PartnerId, h.PartnerName, (PaperDirection)h.Direction, (PaperKind)h.Kind, h.Series, h.Number, h.IssuerBank,
-            h.IssuerAccount, Money.Format(h.Amount), h.CurrencyCode, DateOnly.FromDateTime(h.IssueDate), DateOnly.FromDateTime(h.MaturityDate), h.TreasuryAccountId,
+            h.IssuerAccount, Money.Format(h.Amount), h.CurrencyCode, h.IssueDate, h.MaturityDate, h.TreasuryAccountId,
             h.TreasuryAccountCode, (PaperStatus)h.Status, h.GlAccountCode, h.OpenItemId, h.EndorsedToPartnerId, h.EndorsedToPartnerName, h.Note, events, invoices,
             h.RowVersion);
     }
@@ -56,11 +56,11 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_CommercialPaper_List", new
         {
-            CompanyId = companyId, Direction = (byte?)direction, ActiveOnly = activeOnly, MaturityTo = maturityTo is { } m ? Day(m) : (DateTime?)null, Year = year,
+            CompanyId = companyId, Direction = (byte?)direction, ActiveOnly = activeOnly, MaturityTo = maturityTo, Year = year,
         }, ct)).ConfigureAwait(false);
         var items = (await grid.ReadAsync<ListRow>().ConfigureAwait(false))
             .Select(r => new CommercialPaperItemDto(r.Id, r.PartnerId, r.PartnerName, (PaperDirection)r.Direction, (PaperKind)r.Kind, r.Series, r.Number,
-                Money.Format(r.Amount), r.CurrencyCode, DateOnly.FromDateTime(r.IssueDate), DateOnly.FromDateTime(r.MaturityDate), (PaperStatus)r.Status,
+                Money.Format(r.Amount), r.CurrencyCode, r.IssueDate, r.MaturityDate, (PaperStatus)r.Status,
                 r.TreasuryAccountCode)).ToList();
         var t = await grid.ReadSingleAsync<(decimal InPortfolio, int InPortfolioCount, decimal Deposited, int DepositedCount, decimal IssuedToPay, int IssuedToPayCount,
             decimal Refused, int RefusedCount)>().ConfigureAwait(false);
@@ -68,15 +68,13 @@ public sealed class CommercialPaperStore(IDbSession session) : ICommercialPaperS
             Money.Format(t.IssuedToPay), t.IssuedToPayCount, Money.Format(t.Refused), t.RefusedCount), items);
     }
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
     private sealed record HeaderRow(int Id, int PartnerId, string PartnerName, byte Direction, byte Kind, string Series, string Number, string? IssuerBank,
-        string? IssuerAccount, decimal Amount, string CurrencyCode, DateTime IssueDate, DateTime MaturityDate, int? TreasuryAccountId, string? TreasuryAccountCode,
+        string? IssuerAccount, decimal Amount, string CurrencyCode, DateOnly IssueDate, DateOnly MaturityDate, int? TreasuryAccountId, string? TreasuryAccountCode,
         byte Status, string? GlAccountCode, long? OpenItemId, int? EndorsedToPartnerId, string? EndorsedToPartnerName, string? Note, byte[] RowVersion);
 
-    private sealed record EventRow(byte Status, DateTime EventDate, string? TreasuryAccountCode, long? BankStatementLineId, string? Note, DateTime CreatedAt,
+    private sealed record EventRow(byte Status, DateOnly EventDate, string? TreasuryAccountCode, long? BankStatementLineId, string? Note, DateTime CreatedAt,
         string? CreatedByName);
 
     private sealed record ListRow(int Id, int PartnerId, string PartnerName, byte Direction, byte Kind, string Series, string Number, decimal Amount, string CurrencyCode,
-        DateTime IssueDate, DateTime MaturityDate, byte Status, string? TreasuryAccountCode);
+        DateOnly IssueDate, DateOnly MaturityDate, byte Status, string? TreasuryAccountCode);
 }

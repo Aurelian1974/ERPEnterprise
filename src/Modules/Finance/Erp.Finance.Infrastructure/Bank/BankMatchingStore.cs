@@ -19,8 +19,8 @@ public sealed class BankMatchingStore(IDbSession session) : IBankMatchingStore
             CompanyId = companyId, BankStatementId = bankStatementId, TreasuryAccountId = treasuryAccountId, FeeTolerancePercent = feeTolerancePercent,
             UserId = userId,
         }, ct, commandTimeout: 300)).ConfigureAwait(false);
-        var matched = (await grid.ReadAsync<(long Id, byte Source, bool AutoValidate, byte[] RowVersion, DateTime BookingDate, byte ContinuityStatus)>()
-            .ConfigureAwait(false)).Select(m => new MatchedLine(m.Id, (BankMatchSource)m.Source, m.AutoValidate, m.RowVersion, DateOnly.FromDateTime(m.BookingDate),
+        var matched = (await grid.ReadAsync<(long Id, byte Source, bool AutoValidate, byte[] RowVersion, DateOnly BookingDate, byte ContinuityStatus)>()
+            .ConfigureAwait(false)).Select(m => new MatchedLine(m.Id, (BankMatchSource)m.Source, m.AutoValidate, m.RowVersion, m.BookingDate,
             (ContinuityStatus)m.ContinuityStatus)).ToList();
         var (considered, proposed) = await grid.ReadSingleAsync<(int Considered, int Proposed)>().ConfigureAwait(false);
         return new MatchingRun(matched, considered, proposed);
@@ -54,13 +54,13 @@ public sealed class BankMatchingStore(IDbSession session) : IBankMatchingStore
         {
             CompanyId = companyId, rule.Id, rule.Priority, rule.TreasuryAccountId, rule.Direction, rule.CounterpartyIban, rule.CounterpartyFiscalCode,
             rule.RemittanceContains, rule.BankTransactionCode, rule.AmountFrom, rule.AmountTo, TreasuryOperationTypeId = rule.OperationTypeId, rule.PartnerId,
-            rule.NoteTemplate, FromDate = fromDate.ToDateTime(TimeOnly.MinValue),
+            rule.NoteTemplate, FromDate = fromDate,
         }, ct, commandTimeout: 120)).ConfigureAwait(false);
         var (lines, explained, taken) = await grid.ReadSingleAsync<(int Lines, int AlreadyExplained, int TakenByOtherRule)>().ConfigureAwait(false);
         var totals = (await grid.ReadAsync<(string CurrencyCode, int Lines, decimal TotalIn, decimal TotalOut)>().ConfigureAwait(false))
             .Select(t => new MatchingRuleTestTotalDto(t.CurrencyCode, t.Lines, Money.Format(t.TotalIn), Money.Format(t.TotalOut))).ToList();
         var items = (await grid.ReadAsync<TestLineRow>().ConfigureAwait(false))
-            .Select(r => new MatchingRuleTestLineDto(r.Id, r.BankStatementId, DateOnly.FromDateTime(r.BookingDate), r.AccountCode, r.CurrencyCode, Money.Format(r.Amount),
+            .Select(r => new MatchingRuleTestLineDto(r.Id, r.BankStatementId, r.BookingDate, r.AccountCode, r.CurrencyCode, Money.Format(r.Amount),
                 r.CounterpartyName, r.RemittanceInfo, (BankLineMatchStatus)r.MatchStatus, r.ExplainedAs, r.ExplainedByRuleName, r.TakenByRuleName)).ToList();
         return new MatchingRuleTestDto(fromDate, lines, explained, taken, totals, items);
     }
@@ -83,14 +83,14 @@ public sealed class BankMatchingStore(IDbSession session) : IBankMatchingStore
         string sourceModule, string sourceRef, int userId, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<int>(session.Proc("fin.usp_CardSettlement_Register", new
         {
-            CompanyId = companyId, AcquirerCode = acquirerCode, SalesDate = salesDate.ToDateTime(TimeOnly.MinValue), GrossAmount = grossAmount,
-            ExpectedSettlementDate = expectedSettlementDate.ToDateTime(TimeOnly.MinValue), SourceModule = sourceModule, SourceRef = sourceRef, UserId = userId,
+            CompanyId = companyId, AcquirerCode = acquirerCode, SalesDate = salesDate, GrossAmount = grossAmount,
+            ExpectedSettlementDate = expectedSettlementDate, SourceModule = sourceModule, SourceRef = sourceRef, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<CardSettlementDto>> ListCardSettlementsAsync(int companyId, CardSettlementStatus? status, CancellationToken ct) =>
         (await session.Connection.QueryAsync<CardRow>(session.Proc("fin.usp_CardSettlement_List", new { CompanyId = companyId, Status = (byte?)status }, ct))
-            .ConfigureAwait(false)).Select(c => new CardSettlementDto(c.Id, c.AcquirerCode, DateOnly.FromDateTime(c.SalesDate), Money.Format(c.GrossAmount),
-            DateOnly.FromDateTime(c.ExpectedSettlementDate), c.SourceModule, c.SourceRef, c.SettledAmount is { } s ? Money.Format(s) : null,
+            .ConfigureAwait(false)).Select(c => new CardSettlementDto(c.Id, c.AcquirerCode, c.SalesDate, Money.Format(c.GrossAmount),
+            c.ExpectedSettlementDate, c.SourceModule, c.SourceRef, c.SettledAmount is { } s ? Money.Format(s) : null,
             c.FeeAmount is { } f ? Money.Format(f) : null, (CardSettlementStatus)c.Status, c.BankStatementLineId, c.Note, c.RowVersion)).ToList();
 
     public Task<byte[]> ResolveCardSettlementAsync(int companyId, int id, string note, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -100,8 +100,8 @@ public sealed class BankMatchingStore(IDbSession session) : IBankMatchingStore
     public async Task<IReadOnlyList<TransitItemDto>> ListTransitAsync(int companyId, int? treasuryAccountId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<TransitRow>(session.Proc("fin.usp_TransitItem_List", new
         {
-            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, AsOf = asOf.ToDateTime(TimeOnly.MinValue),
-        }, ct)).ConfigureAwait(false)).Select(t => new TransitItemDto((TransitKind)t.Kind, t.TreasuryAccountId, t.SourceAccountId, DateOnly.FromDateTime(t.ItemDate),
+            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, AsOf = asOf,
+        }, ct)).ConfigureAwait(false)).Select(t => new TransitItemDto((TransitKind)t.Kind, t.TreasuryAccountId, t.SourceAccountId, t.ItemDate,
             Money.Format(t.Amount), t.Reference, t.SourceId, t.AgeDays)).ToList();
 
     private sealed record RuleRow(int Id, int Priority, string Name, int? TreasuryAccountId, byte? Direction, string? CounterpartyIban,
@@ -109,12 +109,12 @@ public sealed class BankMatchingStore(IDbSession session) : IBankMatchingStore
         string OperationTypeCode, int? PartnerId, string? PartnerName, int? CostCenterId, int? ProjectId, string? NoteTemplate, bool AutoValidate,
         long? CreatedFromLineId, bool IsActive, byte[] RowVersion, int UsageCount);
 
-    private sealed record CardRow(int Id, string AcquirerCode, DateTime SalesDate, decimal GrossAmount, DateTime ExpectedSettlementDate, string SourceModule,
+    private sealed record CardRow(int Id, string AcquirerCode, DateOnly SalesDate, decimal GrossAmount, DateOnly ExpectedSettlementDate, string SourceModule,
         string SourceRef, decimal? SettledAmount, decimal? FeeAmount, byte Status, long? BankStatementLineId, string? Note, byte[] RowVersion);
 
-    private sealed record TransitRow(int Kind, int? TreasuryAccountId, int? SourceAccountId, DateTime ItemDate, decimal Amount, string? Reference, long SourceId,
+    private sealed record TransitRow(int Kind, int? TreasuryAccountId, int? SourceAccountId, DateOnly ItemDate, decimal Amount, string? Reference, long SourceId,
         int AgeDays);
 
-    private sealed record TestLineRow(long Id, int BankStatementId, DateTime BookingDate, string AccountCode, string CurrencyCode, decimal Amount,
+    private sealed record TestLineRow(long Id, int BankStatementId, DateOnly BookingDate, string AccountCode, string CurrencyCode, decimal Amount,
         string? CounterpartyName, string? RemittanceInfo, byte MatchStatus, string? ExplainedAs, string? ExplainedByRuleName, string? TakenByRuleName);
 }

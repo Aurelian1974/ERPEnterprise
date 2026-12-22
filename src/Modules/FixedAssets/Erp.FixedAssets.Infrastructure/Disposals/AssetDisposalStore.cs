@@ -15,7 +15,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetDisposal_List",
             new { CompanyId = companyId, Status = status, Kind = kind }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetDisposalListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.DisposalKind,
+        return [.. rows.Select(r => new AssetDisposalListItemDto(r.Id, r.Number, r.DocumentDate, r.TransactionCode, r.DisposalKind,
             r.Status, r.ReasonName, r.PartnerName, r.ApprovedAt, r.AssetCount, FaAmounts.Money(r.GrossValue), FaAmounts.Money(r.NetValue)))];
     }
 
@@ -34,7 +34,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var members = await grid.ReadAsync<AssetDisposalMemberDto>().ConfigureAwait(false);
         var recoveries = await grid.ReadAsync<AssetDisposalRecoveryData>().ConfigureAwait(false);
         var charges = (await grid.ReadAsync<ChargeRow>().ConfigureAwait(false)).Select(c => new AssetDisposalChargeData(c.AssetId, c.Treatment, c.EmployeeId,
-            c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, Date(c.DueDate), c.DecisionRef, c.IsCalamity)).ToList();
+            c.EmployeeName, c.PartnerId, c.PartnerName, c.Amount, c.DueDate, c.DecisionRef, c.IsCalamity)).ToList();
         IReadOnlyList<AssetDisposalInUseItemDto> items = [];
         InUseLinkRow? link = null;
         if (h.DisposalKind == DisposalKinds.ToInventoryObject)
@@ -46,8 +46,8 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         }
 
         return new AssetDisposalData(h.Id, h.TransactionTypeId, h.TransactionCode, h.TransactionName, h.DisposalKind, h.Number,
-            DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
-            h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
+            h.DocumentDate, h.ReasonId, h.ReasonName, h.PartnerId, h.PartnerName, h.SourceDocumentType, h.SourceDocumentId,
+            h.ApprovedAt, h.ApprovedByName, h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines], [.. books], [.. members], h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber, [.. recoveries], h.RowVersion)
         {
             ContractRef = h.ContractRef, IsSponsorship = h.IsSponsorship, InvestmentAccountCode = h.InvestmentAccountCode, ToInUseCause = h.ToInUseCause, Charges = charges,
@@ -80,7 +80,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         ArgumentNullException.ThrowIfNull(record);
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetDisposal_Save", new
         {
-            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.DisposalKind, DocumentDate = Date(record.DocumentDate),
+            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.DisposalKind, DocumentDate = record.DocumentDate,
             record.ReasonId, record.PartnerId, record.SourceDocumentType, record.SourceDocumentId, record.Notes, record.RowVersion,
             Lines = LineTable(record.Lines), Members = MemberTable(record.Members), record.RecoveryWarehouseId,
             Recoveries = RecoveryTable(record.Recoveries), record.ContractRef, record.IsSponsorship, record.InvestmentAccountCode,
@@ -103,7 +103,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         bool fromInvoice, CancellationToken ct, bool late = false) =>
         ReversedAsync(new
         {
-            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = reversalDate, Reason = reason,
             FromInvoice = fromInvoice, Late = late,
         }, ct);
 
@@ -134,17 +134,17 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
     public async Task<IReadOnlyList<SaleableAssetDto>> SearchSaleableAsync(int companyId, string? search, long? salesInvoiceId, DateOnly date,
         CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<SaleableAssetDto>(session.Proc("fa.usp_AssetSale_Search",
-            new { CompanyId = companyId, Search = search, SalesInvoiceId = salesInvoiceId, Date = Date(date) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, Search = search, SalesInvoiceId = salesInvoiceId, Date = date }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<SaleableAssetDto>> GetSaleableAsync(int companyId, IReadOnlyList<long> assetIds, DateOnly date, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<SaleableAssetDto>(session.Proc("fa.usp_AssetSale_Get",
-            new { CompanyId = companyId, Date = Date(date), Assets = AssetIds(assetIds) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, Date = date, Assets = AssetIds(assetIds) }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<SaleableAssetDto>> ReserveForSaleAsync(int companyId, int userId, long salesInvoiceId, DateOnly date,
         IReadOnlyList<long> assetIds, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<SaleableAssetDto>(session.Proc("fa.usp_AssetSale_Reserve", new
         {
-            CompanyId = companyId, UserId = userId, SalesInvoiceId = salesInvoiceId, Date = Date(date), Assets = AssetIds(assetIds),
+            CompanyId = companyId, UserId = userId, SalesInvoiceId = salesInvoiceId, Date = date, Assets = AssetIds(assetIds),
         }, ct)).ConfigureAwait(false)];
 
     private static SqlMapper.ICustomQueryParameter AssetIds(IEnumerable<long> assetIds)
@@ -154,7 +154,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
 
     public async Task<IReadOnlyList<AssetSalePreviewBook>> PreviewSaleAsync(int companyId, long assetId, DateOnly date, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<AssetSalePreviewBook>(session.Proc("fa.usp_AssetSale_Preview",
-            new { CompanyId = companyId, AssetId = assetId, Date = Date(date) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, AssetId = assetId, Date = date }, ct)).ConfigureAwait(false)];
 
     public Task<AssetSaleTransaction?> SaleTransactionAsync(int companyId, int partnerId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<AssetSaleTransaction?>(session.Proc("fa.usp_AssetSale_Transaction",
@@ -171,9 +171,9 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         var head = await grid.ReadSingleAsync<GroupTransferHeadRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<GroupTransferLineRow>().ConfigureAwait(false)).Select(r => new GroupTransferLine(r.DisposalLineId, r.AssetId,
             r.InventoryNumber, r.Name, r.ItemId, r.ItemVariantId, r.ClassificationId, r.GroupCode, r.TargetGroupId, r.IncomeAmount, r.SerialNumber, r.ManufactureYear,
-            r.WarrantyUntil is { } w ? DateOnly.FromDateTime(w) : null)).ToList();
+            r.WarrantyUntil)).ToList();
         var books = (await grid.ReadAsync<GroupTransferBook>().ConfigureAwait(false)).ToList();
-        return new GroupTransferSource(head.TransactionTypeId, head.SellerPartnerId, head.Number, DateOnly.FromDateTime(head.DocumentDate), lines, books);
+        return new GroupTransferSource(head.TransactionTypeId, head.SellerPartnerId, head.Number, head.DocumentDate, lines, books);
     }
 
     public async Task<IReadOnlyList<GroupTransferRemaining>> GroupTransferRemainingAsync(int companyId, long intakeId, CancellationToken ct) =>
@@ -181,9 +181,9 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
             new { CompanyId = companyId, AssetIntakeId = intakeId }, ct)).ConfigureAwait(false)];
 
     private sealed record GroupTransferLineRow(long DisposalLineId, long AssetId, string InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
-        int? ClassificationId, string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateTime? WarrantyUntil);
+        int? ClassificationId, string GroupCode, int TargetGroupId, decimal IncomeAmount, string? SerialNumber, short? ManufactureYear, DateOnly? WarrantyUntil);
 
-    private sealed record GroupTransferHeadRow(int TransactionTypeId, int? SellerPartnerId, string? Number, DateTime DocumentDate);
+    private sealed record GroupTransferHeadRow(int TransactionTypeId, int? SellerPartnerId, string? Number, DateOnly DocumentDate);
 
     public Task<long?> FindBySourceAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<long?>(session.Proc("fa.usp_AssetDisposal_FindBySource",
@@ -201,7 +201,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         return session.Connection.ExecuteAsync(session.Proc("fa.usp_AssetDisposal_AdjustIncome", new
         {
             CompanyId = companyId, SourceDocumentType = sourceDocumentType, SalesInvoiceId = salesInvoiceId, CreditNoteId = creditNoteId,
-            AdjustmentDate = date.ToDateTime(TimeOnly.MinValue), Lines = table.AsTableValuedParameter("fa.AssetSaleIncomeAdjustmentList"), UserId = userId,
+            AdjustmentDate = date, Lines = table.AsTableValuedParameter("fa.AssetSaleIncomeAdjustmentList"), UserId = userId,
         }, ct));
     }
 
@@ -227,7 +227,7 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         foreach (var c in charges)
         {
             table.AddRow(c.AssetId, c.Treatment, c.EmployeeId, c.PartnerId, c.Amount,
-                Date(c.DueDate), c.DecisionRef, c.IsCalamity);
+                c.DueDate, c.DecisionRef, c.IsCalamity);
         }
 
         return table.AsTableValuedParameter("fa.AssetDisposalChargeList");
@@ -265,19 +265,15 @@ public sealed class AssetDisposalStore(IDbSession session) : IAssetDisposalStore
         return table.AsTableValuedParameter("fa.AssetDisposalMemberList");
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, string DisposalKind, byte Status, string? ReasonName,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string DisposalKind, byte Status, string? ReasonName,
         string? PartnerName, DateTime? ApprovedAt, int AssetCount, decimal? GrossValue, decimal? NetValue);
 
     private sealed record ChargeRow(long AssetId, byte Treatment, int? EmployeeId, string? EmployeeName, int? PartnerId, string? PartnerName, decimal? Amount,
-        DateTime? DueDate, string? DecisionRef, bool IsCalamity);
+        DateOnly? DueDate, string? DecisionRef, bool IsCalamity);
 
     private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string TransactionName, string DisposalKind, string? Number,
-        DateTime DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
-        DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason,
+        DateOnly DocumentDate, int? ReasonId, string? ReasonName, int? PartnerId, string? PartnerName, string? SourceDocumentType, long? SourceDocumentId,
+        DateTime? ApprovedAt, string? ApprovedByName, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason,
         DateTime CreatedAt, int CreatedBy, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber, byte[] RowVersion,
         string? ContractRef, bool IsSponsorship, string? InvestmentAccountCode, byte? ToInUseCause);
 

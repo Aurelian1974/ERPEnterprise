@@ -16,12 +16,12 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseNeed_Inputs",
             new { CompanyId = companyId, WarehouseIds = JsonSerializer.Serialize(warehouseIds), ExcludeNeedId = excludeNeedId }, ct)).ConfigureAwait(false);
         var requests = (await grid.ReadAsync<RequestRow>().ConfigureAwait(false)).Select(r => new NeedRequestInput(r.RequestId, r.RequestLineId, r.ItemVariantId,
-            r.Description, r.WarehouseId, DateOnly.FromDateTime(r.NeededBy), r.AvailableQtyBase, r.SuggestedPartnerId, r.Priority)).ToList();
+            r.Description, r.WarehouseId, r.NeededBy, r.AvailableQtyBase, r.SuggestedPartnerId, r.Priority)).ToList();
         var variants = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         var onOrder = (await grid.ReadAsync<NeedOnOrder>().ConfigureAwait(false)).ToList();
         var suppliers = (await grid.ReadAsync<NeedSupplier>().ConfigureAwait(false)).ToList();
         var mrp = (await grid.ReadAsync<MrpRow>().ConfigureAwait(false)).Select(m => new NeedMrpRow(m.Id, m.ItemVariantId, m.WarehouseId, m.QtyBase,
-            DateOnly.FromDateTime(m.NeededBy))).ToList();
+            m.NeededBy)).ToList();
         return new NeedInputs(requests, variants, onOrder, suppliers, mrp);
     }
 
@@ -35,7 +35,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_PurchaseNeed_Save", new
         {
-            CompanyId = companyId, TransactionTypeId = transactionTypeId, DocDate = docDate.ToDateTime(TimeOnly.MinValue), HorizonDate = horizon.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, TransactionTypeId = transactionTypeId, DocDate = docDate, HorizonDate = horizon,
             ParamsJson = paramsJson, UserId = userId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
             {
@@ -55,18 +55,18 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         }
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new PurchaseNeedLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode,
-            l.VariantName, l.Description, l.WarehouseId, DateOnly.FromDateTime(l.NeededBy), (NeedOrigin)l.Origin, l.QtyBase, l.PurchaseUomId, l.UomFactor, l.ProjectedMinQty,
+            l.VariantName, l.Description, l.WarehouseId, l.NeededBy, (NeedOrigin)l.Origin, l.QtyBase, l.PurchaseUomId, l.UomFactor, l.ProjectedMinQty,
             l.ProjectedAtHorizonQty, l.MinQty, l.MaxQty, l.ReorderQty, l.OnOrderQty, l.PartnerId, l.PartnerName, l.UnitPrice, l.CurrencyCode?.Trim(), l.DiscountPct,
             l.PriceSource, l.BuyerUserId, (NeedAction)l.Action, l.MrpDemandId, l.IsModified, l.IsOpen, l.Notes, l.VariantInactive)).ToList();
         var sources = (await grid.ReadAsync<(long NeedLineId, long RequestId, long RequestLineId, decimal QtyBase)>().ConfigureAwait(false))
             .Select(s => (s.NeedLineId, new NeedLineSource(s.RequestId, s.RequestLineId, s.QtyBase))).ToList();
-        return new PurchaseNeedDetail(new PurchaseNeedHeaderDto(h.Id, h.Number, DateOnly.FromDateTime(h.DocDate), h.TransactionTypeId, DateOnly.FromDateTime(h.HorizonDate),
+        return new PurchaseNeedDetail(new PurchaseNeedHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.HorizonDate,
             h.ParamsJson, h.CalculatedAt, h.CalculatedBy, h.Status, h.RowVersion), lines, sources);
     }
 
     public async Task<IReadOnlyList<PurchaseNeedRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseNeed_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
-            .Select(r => new PurchaseNeedRow(r.Id, r.Number, DateOnly.FromDateTime(r.DocDate), DateOnly.FromDateTime(r.HorizonDate), r.CalculatedBy, r.Status, r.LineCount,
+            .Select(r => new PurchaseNeedRow(r.Id, r.Number, r.DocDate, r.HorizonDate, r.CalculatedBy, r.Status, r.LineCount,
                 r.EstimatedValue))];
 
     public Task SaveLineAsync(int companyId, SavePurchaseNeedLine line, CancellationToken ct) =>
@@ -105,24 +105,24 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         [.. (await session.Connection.QueryAsync<OpenRow>(session.Proc("purch.usp_PurchaseNeed_OpenLines",
                 new { CompanyId = companyId, Variants = JsonSerializer.Serialize(itemVariantIds) }, ct)).ConfigureAwait(false))
             .Where(r => r.OpenQtyBase > 0m)
-            .Select(r => new OpenNeedRow(r.NeedLineId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase, DateOnly.FromDateTime(r.NeededBy), r.Origin, r.Action))];
+            .Select(r => new OpenNeedRow(r.NeedLineId, r.ItemVariantId, r.WarehouseId, r.OpenQtyBase, r.NeededBy, r.Origin, r.Action))];
 
-    private sealed record RequestRow(long RequestId, long RequestLineId, int? ItemVariantId, string? Description, int? WarehouseId, DateTime NeededBy, decimal AvailableQtyBase,
+    private sealed record RequestRow(long RequestId, long RequestLineId, int? ItemVariantId, string? Description, int? WarehouseId, DateOnly NeededBy, decimal AvailableQtyBase,
         int? SuggestedPartnerId, byte Priority);
 
-    private sealed record MrpRow(long Id, int ItemVariantId, int WarehouseId, decimal QtyBase, DateTime NeededBy);
+    private sealed record MrpRow(long Id, int ItemVariantId, int WarehouseId, decimal QtyBase, DateOnly NeededBy);
 
-    private sealed record HeaderRow(long Id, string? Number, DateTime DocDate, int TransactionTypeId, DateTime HorizonDate, string? ParamsJson, DateTime CalculatedAt,
+    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, DateOnly HorizonDate, string? ParamsJson, DateTime CalculatedAt,
         int CalculatedBy, byte Status, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, int? WarehouseId,
-        DateTime NeededBy, byte Origin, decimal QtyBase, int? PurchaseUomId, decimal UomFactor, decimal? ProjectedMinQty, decimal? ProjectedAtHorizonQty, decimal? MinQty,
+        DateOnly NeededBy, byte Origin, decimal QtyBase, int? PurchaseUomId, decimal UomFactor, decimal? ProjectedMinQty, decimal? ProjectedAtHorizonQty, decimal? MinQty,
         decimal? MaxQty, decimal? ReorderQty, decimal? OnOrderQty, int? PartnerId, string? PartnerName, decimal? UnitPrice, string? CurrencyCode, decimal DiscountPct,
         byte? PriceSource, int? BuyerUserId, byte Action, long? MrpDemandId, bool IsModified, bool IsOpen, string? Notes, bool VariantInactive);
 
-    private sealed record ListRow(long Id, string? Number, DateTime DocDate, DateTime HorizonDate, int CalculatedBy, byte Status, int LineCount, decimal EstimatedValue);
+    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, DateOnly HorizonDate, int CalculatedBy, byte Status, int LineCount, decimal EstimatedValue);
 
-    private sealed record OpenRow(long NeedLineId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase, DateTime NeededBy, byte Origin, byte Action);
+    private sealed record OpenRow(long NeedLineId, int ItemVariantId, int WarehouseId, decimal OpenQtyBase, DateOnly NeededBy, byte Origin, byte Action);
 }
 
 /// <summary>Referatele ca sursa a legaturilor NEED (Nucleu 3.6): liniile active, cantitatea aprobata in UM de baza.</summary>

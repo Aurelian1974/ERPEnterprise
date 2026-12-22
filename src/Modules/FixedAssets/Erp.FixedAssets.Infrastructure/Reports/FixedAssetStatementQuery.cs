@@ -13,8 +13,8 @@ public sealed class FixedAssetStatementQuery(IDbSession session) : IFixedAssetSt
             new
             {
                 CompanyId = companyId,
-                FromMonth = new DateTime(from.Year, from.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
-                ToMonth = new DateTime(to.Year, to.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
+                FromMonth = new DateOnly(from.Year, from.Month, 1),
+                ToMonth = new DateOnly(to.Year, to.Month, 1),
             }, ct, commandTimeout: 120))];
 
     public async Task<IReadOnlyList<FixedAssetScrapDto>> GetScrapByCostCenterAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
@@ -22,7 +22,7 @@ public sealed class FixedAssetStatementQuery(IDbSession session) : IFixedAssetSt
             new
             {
                 CompanyId = companyId,
-                FromMonth = new DateTime(from.Year, from.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
-                ToMonth = new DateTime(to.Year, to.Month, 1, 0, 0, 0, DateTimeKind.Unspecified),
+                FromMonth = new DateOnly(from.Year, from.Month, 1),
+                ToMonth = new DateOnly(to.Year, to.Month, 1),
             }, ct, commandTimeout: 120))];
 }

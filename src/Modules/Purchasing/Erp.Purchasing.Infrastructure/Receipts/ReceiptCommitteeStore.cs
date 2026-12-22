@@ -27,14 +27,14 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
         var members = (await sets.ReadAsync<MemberRow>().ConfigureAwait(false)).ToList();
         return h is null
             ? null
-            : new ReceiptReportDto(h.Id, h.ReceiptId, h.Number, DateOnly.FromDateTime(h.ReportDate), h.Conclusion, h.SentToSupplierAt,
+            : new ReceiptReportDto(h.Id, h.ReceiptId, h.Number, h.ReportDate, h.Conclusion, h.SentToSupplierAt,
                 [.. members.Select(m => new ReceiptReportMemberDto(m.UserId, m.ExternalName, m.ExternalDocument, m.ExternalCapacity, (CommitteeRole)m.Role, m.Signed))], h.RowVersion);
     }
 
     public Task<byte[]> SaveReportAsync(int companyId, long receiptId, DateOnly reportDate, string? conclusion, IReadOnlyList<ReceiptReportMemberDto> members, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_ReceiptReport_Save", new
         {
-            CompanyId = companyId, ReceiptId = receiptId, ReportDate = reportDate.ToDateTime(TimeOnly.MinValue), Conclusion = conclusion, ActorId = userId,
+            CompanyId = companyId, ReceiptId = receiptId, ReportDate = reportDate, Conclusion = conclusion, ActorId = userId,
             Members = JsonSerializer.Serialize(members.Select(m => new { m.UserId, m.ExternalName, m.ExternalDocument, m.ExternalCapacity, Role = (byte)m.Role, m.Signed })),
         }, ct));
 
@@ -58,7 +58,7 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
 
     private sealed record CommitteeRow(int UserId, byte Role);
 
-    private sealed record ReportRow(long Id, long ReceiptId, string? Number, DateTime ReportDate, string? Conclusion, DateTime? SentToSupplierAt, byte[] RowVersion);
+    private sealed record ReportRow(long Id, long ReceiptId, string? Number, DateOnly ReportDate, string? Conclusion, DateTime? SentToSupplierAt, byte[] RowVersion);
 
     private sealed record MemberRow(int? UserId, string? ExternalName, string? ExternalDocument, string? ExternalCapacity, byte Role, bool Signed);
 

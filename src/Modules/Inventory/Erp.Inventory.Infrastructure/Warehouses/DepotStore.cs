@@ -98,7 +98,7 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
 
     public Task<int?> GetKeeperEmployeeIdAsync(int warehouseId, DateOnly onDate, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("inv.usp_WarehouseLookup_Keeper",
-            new { WarehouseId = warehouseId, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct));
+            new { WarehouseId = warehouseId, OnDate = onDate }, ct));
 
     public async Task<StockKeepingLevel> GetLevelAsync(int locationId, CancellationToken ct) =>
         (StockKeepingLevel)await session.Connection.QuerySingleAsync<byte>(session.Sql("""
@@ -170,7 +170,7 @@ public sealed class RetailPriceReader(IDbSession session) : Contracts.IRetailPri
             CROSS APPLY (SELECT TOP (1) x.Price FROM inv.RetailPrice AS x
                          WHERE x.WarehouseId = @WarehouseId AND x.ItemVariantId = TRY_CAST(v.[value] AS int) AND x.ValidFrom <= @OnDate
                          ORDER BY x.ValidFrom DESC) AS p;
-            """, new { WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            """, new { WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate }, ct)).ConfigureAwait(false);
         return rows.ToDictionary(r => r.ItemVariantId, r => r.Price);
     }
 }

@@ -37,9 +37,9 @@ public sealed class InventoryTerminalStore(IDbSession session) : IInventoryTermi
     public async Task<IReadOnlyList<StockAccuracyRowDto>> AccuracyAsync(int companyId, DateOnly from, DateOnly to, int? warehouseId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<AccuracyRow>(session.Proc("inv.usp_InventoryCount_Accuracy", new
         {
-            CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue), WarehouseId = warehouseId,
+            CompanyId = companyId, From = from, To = to, WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new StockAccuracyRowDto(r.WarehouseId, r.WarehouseCode, DateOnly.FromDateTime(r.Month), r.Counts, r.KeyLines, r.ExactLines,
+        .Select(r => new StockAccuracyRowDto(r.WarehouseId, r.WarehouseCode, r.Month, r.Counts, r.KeyLines, r.ExactLines,
             Quantity.Format(r.AccuracyPct), Quantity.Format(r.AbsDiffValue), Quantity.Format(r.NetDiffValue))
         {
             WarehouseDimensionId = r.WarehouseDimensionId,
@@ -49,6 +49,6 @@ public sealed class InventoryTerminalStore(IDbSession session) : IInventoryTermi
     private sealed record StatusRow(int WarehouseId, string WarehouseCode, string WarehouseName, byte WarehouseKind, int WarehouseDimensionId, long? LastCountId,
         string? LastNumber, DateTime? LastReferenceAt, byte? LastCountType, decimal LastPlusValue, decimal LastMinusValue, int CountsInYear, int OpenCounts);
 
-    private sealed record AccuracyRow(int WarehouseId, string WarehouseCode, int WarehouseDimensionId, DateTime Month, int Counts, int KeyLines, int ExactLines,
+    private sealed record AccuracyRow(int WarehouseId, string WarehouseCode, int WarehouseDimensionId, DateOnly Month, int Counts, int KeyLines, int ExactLines,
         decimal AccuracyPct, decimal AbsDiffValue, decimal NetDiffValue);
 }

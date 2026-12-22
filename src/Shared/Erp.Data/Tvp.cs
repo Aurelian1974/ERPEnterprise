@@ -27,7 +27,7 @@ public static class Tvp
         return table;
     }
 
-    /// <summary>Adauga un rand cu valorile in ordinea coloanelor; <c>null</c> se trimite ca <see cref="DBNull"/>.</summary>
+    /// <summary>Adauga un rand cu valorile in ordinea coloanelor; <c>null</c> se trimite ca <see cref="DBNull"/>, iar un <see cref="DateOnly"/> intr-o coloana <see cref="DateTime"/> ca miezul noptii.</summary>
     public static DataTable AddRow(this DataTable table, params object?[] values)
     {
         ArgumentNullException.ThrowIfNull(table);
@@ -40,7 +40,10 @@ public static class Tvp
         var row = new object[values.Length];
         for (var i = 0; i < values.Length; i++)
         {
-            row[i] = values[i] ?? DBNull.Value;
+            // O zi (DateOnly) intr-o coloana DateTime pleaca la miezul noptii, ca ToDateTime(TimeOnly.MinValue) scris de mana.
+            row[i] = values[i] is DateOnly day && table.Columns[i].DataType == typeof(DateTime)
+                ? day.ToDateTime(TimeOnly.MinValue)
+                : values[i] ?? DBNull.Value;
         }
 
         table.Rows.Add(row);

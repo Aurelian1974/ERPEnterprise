@@ -29,10 +29,10 @@ public sealed class PriceListStore(IDbSession session) : IPriceListStore
     public async Task<IReadOnlyList<PriceListDto>> ListAsync(int companyId, int? id, int? partnerId, DateOnly today, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_PriceList_List",
-            new { CompanyId = companyId, Id = id, PartnerId = partnerId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Id = id, PartnerId = partnerId, Today = today }, ct)).ConfigureAwait(false);
         return rows.Select(r => new PriceListDto(r.Id, r.Code, r.Name, (PriceListKind)r.Kind, r.CurrencyCode, r.PricesIncludeVat, r.ParentPriceListId,
-            r.ParentCode, r.ParentAdjustPct, r.RoundingRuleId, r.RoundingCode, r.PrecisionPolicyId, r.RequiresApproval, DateOnly.FromDateTime(r.ValidFrom),
-            Dates.Of(r.ValidTo), r.PartnerId, r.PartnerName, r.IsDefault, r.IsActive, r.Notes, r.LineCount, r.CustomerCount, r.GroupCount, r.ChildCount,
+            r.ParentCode, r.ParentAdjustPct, r.RoundingRuleId, r.RoundingCode, r.PrecisionPolicyId, r.RequiresApproval, r.ValidFrom,
+            r.ValidTo, r.PartnerId, r.PartnerName, r.IsDefault, r.IsActive, r.Notes, r.LineCount, r.CustomerCount, r.GroupCount, r.ChildCount,
             r.IsUsed, r.RowVersion)).ToList();
     }
 
@@ -40,7 +40,7 @@ public sealed class PriceListStore(IDbSession session) : IPriceListStore
         session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_PriceList_Save", new
         {
             CompanyId = companyId, l.Id, l.Code, l.Name, Kind = (byte)l.Kind, l.CurrencyCode, l.PricesIncludeVat, l.ParentPriceListId, l.ParentAdjustPct,
-            l.RoundingRuleId, l.PrecisionPolicyId, l.RequiresApproval, ValidFrom = l.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = Dates.To(l.ValidTo),
+            l.RoundingRuleId, l.PrecisionPolicyId, l.RequiresApproval, ValidFrom = l.ValidFrom, ValidTo = l.ValidTo,
             l.PartnerId, l.IsDefault, l.IsActive, l.Notes, l.RowVersion, UserId = userId,
         }, ct));
 
@@ -52,10 +52,10 @@ public sealed class PriceListStore(IDbSession session) : IPriceListStore
     {
         var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("sales.usp_PriceListLine_List", new
         {
-            CompanyId = companyId, q.PriceListId, q.ItemVariantId, q.ItemId, q.Search, View = (byte)q.View, Today = today.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, q.PriceListId, q.ItemVariantId, q.ItemId, q.Search, View = (byte)q.View, Today = today,
         }, ct)).ConfigureAwait(false);
         return rows.Select(r => new SalesPriceListLineDto(r.Id, r.PriceListId, r.PriceListCode, r.ItemVariantId, r.VariantCode, r.VariantName, r.ItemId, r.ItemCode,
-            r.ItemName, (PriceTargetKind)r.TargetKind, r.MinQty, r.Price, r.MinPrice, DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo), r.IsTemporary,
+            r.ItemName, (PriceTargetKind)r.TargetKind, r.MinQty, r.Price, r.MinPrice, r.ValidFrom, r.ValidTo, r.IsTemporary,
             r.PriceChangeId, r.PriceChangeNumber, r.ReasonCodeId, r.ReasonCode, r.Notes, r.CreatedAt, r.CreatedByName, r.IsInEffect, r.RowVersion)).ToList();
     }
 
@@ -64,10 +64,10 @@ public sealed class PriceListStore(IDbSession session) : IPriceListStore
         var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_PriceListLine_Save", new
         {
             CompanyId = companyId, l.PriceListId, l.Id, l.ItemVariantId, l.ItemId, l.MinQty, l.Price, l.MinPrice,
-            ValidFrom = delete ? (DateTime?)null : l.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = Dates.To(l.ValidTo), l.IsTemporary, l.ReasonCodeId,
-            l.Notes, Delete = delete, Today = today.ToDateTime(TimeOnly.MinValue), l.RowVersion, UserId = userId,
+            ValidFrom = delete ? (DateOnly?)null : l.ValidFrom, ValidTo = l.ValidTo, l.IsTemporary, l.ReasonCodeId,
+            l.Notes, Delete = delete, Today = today, l.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
-        return new SavedPriceLine(r.Id, r.RowVersion, r.ItemVariantId, r.ItemId, r.MinQty, r.Price, DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo),
+        return new SavedPriceLine(r.Id, r.RowVersion, r.ItemVariantId, r.ItemId, r.MinQty, r.Price, r.ValidFrom, r.ValidTo,
             r.IsTemporary, (PriceListKind)r.Kind);
     }
 
@@ -75,17 +75,17 @@ public sealed class PriceListStore(IDbSession session) : IPriceListStore
         byte[] RowVersion);
 
     private sealed record ListRow(int Id, string Code, string Name, byte Kind, string CurrencyCode, bool PricesIncludeVat, int? ParentPriceListId,
-        string? ParentCode, decimal ParentAdjustPct, int? RoundingRuleId, string? RoundingCode, int? PrecisionPolicyId, bool RequiresApproval, DateTime ValidFrom,
-        DateTime? ValidTo, int? PartnerId, string? PartnerName, bool IsDefault, bool IsActive, string? Notes, int LineCount, int CustomerCount, int GroupCount,
+        string? ParentCode, decimal ParentAdjustPct, int? RoundingRuleId, string? RoundingCode, int? PrecisionPolicyId, bool RequiresApproval, DateOnly ValidFrom,
+        DateOnly? ValidTo, int? PartnerId, string? PartnerName, bool IsDefault, bool IsActive, string? Notes, int LineCount, int CustomerCount, int GroupCount,
         int ChildCount, bool IsUsed, byte[] RowVersion);
 
     private sealed record LineRow(long Id, int PriceListId, string PriceListCode, int? ItemVariantId, string? VariantCode, string? VariantName, int ItemId,
-        string ItemCode, string ItemName, byte TargetKind, decimal MinQty, decimal Price, decimal? MinPrice, DateTime ValidFrom, DateTime? ValidTo,
+        string ItemCode, string ItemName, byte TargetKind, decimal MinQty, decimal Price, decimal? MinPrice, DateOnly ValidFrom, DateOnly? ValidTo,
         bool IsTemporary, int? PriceChangeId, string? PriceChangeNumber, int? ReasonCodeId, string? ReasonCode, string? Notes, DateTime CreatedAt,
         string? CreatedByName, bool IsInEffect, byte[] RowVersion);
 
-    private sealed record SavedRow(long Id, byte[] RowVersion, int? ItemVariantId, int? ItemId, decimal MinQty, decimal Price, DateTime ValidFrom,
-        DateTime? ValidTo, bool IsTemporary, byte Kind);
+    private sealed record SavedRow(long Id, byte[] RowVersion, int? ItemVariantId, int? ItemId, decimal MinQty, decimal Price, DateOnly ValidFrom,
+        DateOnly? ValidTo, bool IsTemporary, byte Kind);
 }
 
 /// <summary>Citirile motorului de pret: sales.usp_Price_Resolve (TVP, un apel pentru toate liniile) si usp_PriceList_ResolveForDocument.</summary>
@@ -97,7 +97,7 @@ public sealed class PriceStore(IDbSession session) : IPriceStore
             ("PriceDate", typeof(DateTime)));
         foreach (var l in lines)
         {
-            table.AddRow(l.LineKey, l.ItemVariantId, l.UomId, l.Qty, l.PriceDate.ToDateTime(TimeOnly.MinValue));
+            table.AddRow(l.LineKey, l.ItemVariantId, l.UomId, l.Qty, l.PriceDate);
         }
 
         var parameters = new DynamicParameters(new { CompanyId = companyId, PriceListId = priceListId });
@@ -120,7 +120,7 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
         int? filterItemGroupId, int? filterItemId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<PriceChangeCandidate>(session.Proc("sales.usp_PriceChange_Candidates", new
         {
-            CompanyId = companyId, PriceListId = priceListId, OnDate = onDate.ToDateTime(TimeOnly.MinValue), SourcePriceListId = sourcePriceListId,
+            CompanyId = companyId, PriceListId = priceListId, OnDate = onDate, SourcePriceListId = sourcePriceListId,
             FilterItemGroupId = filterItemGroupId, FilterItemId = filterItemId,
         }, ct)).ConfigureAwait(false)).ToList();
 
@@ -158,9 +158,9 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
 
         var parameters = new DynamicParameters(new
         {
-            CompanyId = companyId, c.Id, Number = number, c.PriceListId, c.Name, EffectiveFrom = c.EffectiveFrom.ToDateTime(TimeOnly.MinValue),
-            EffectiveTo = Dates.To(c.EffectiveTo), Method = (byte)c.Method, c.Value, c.SourcePriceListId, c.RoundingRuleId, c.FilterItemGroupId, c.FilterItemId,
-            c.Notes, Today = today.ToDateTime(TimeOnly.MinValue), c.RowVersion, UserId = userId,
+            CompanyId = companyId, c.Id, Number = number, c.PriceListId, c.Name, EffectiveFrom = c.EffectiveFrom,
+            EffectiveTo = c.EffectiveTo, Method = (byte)c.Method, c.Value, c.SourcePriceListId, c.RoundingRuleId, c.FilterItemGroupId, c.FilterItemId,
+            c.Notes, Today = today, c.RowVersion, UserId = userId,
         });
         parameters.Add("Lines", table.AsTableValuedParameter("sales.PriceChangeLineList"));
         return session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_PriceChange_Save", parameters, ct));
@@ -169,7 +169,7 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
     public Task<SalesSaved> SetStatusAsync(int companyId, int id, byte action, byte[] rowVersion, DateOnly today, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_PriceChange_SetStatus", new
         {
-            CompanyId = companyId, Id = id, Action = action, Today = today.ToDateTime(TimeOnly.MinValue), RowVersion = rowVersion, UserId = userId,
+            CompanyId = companyId, Id = id, Action = action, Today = today, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public async Task<(SalesSaved Saved, PriceChangeStatus Status)> ApproveAsync(int companyId, int id, byte[] rowVersion, DateOnly today, int userId,
@@ -177,14 +177,14 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
     {
         var r = await session.Connection.QuerySingleAsync<ApprovedRow>(session.Proc("sales.usp_PriceChange_Approve", new
         {
-            CompanyId = companyId, Id = id, Today = today.ToDateTime(TimeOnly.MinValue), RowVersion = rowVersion, UserId = userId,
+            CompanyId = companyId, Id = id, Today = today, RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return (new SalesSaved(r.Id, r.RowVersion), (PriceChangeStatus)r.Status);
     }
 
     public async Task<IReadOnlyList<int>> ApplyDueAsync(int companyId, DateOnly today, CancellationToken ct) =>
         (await session.Connection.QueryAsync<int>(session.Proc("sales.usp_PriceChange_ApplyDue",
-            new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).ToList();
+            new { CompanyId = companyId, Today = today }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<AppliedPriceChange?> PricesAsync(int companyId, int priceChangeId, CancellationToken ct)
     {
@@ -195,25 +195,25 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
             return null;
         }
 
-        return new AppliedPriceChange(rows[0].PriceListId, (PriceListKind)rows[0].Kind, DateOnly.FromDateTime(rows[0].EffectiveFrom),
-            [.. rows.Select(r => new PriceChangedItem(r.ItemVariantId, r.ItemId, r.MinQty, r.Price, Dates.Of(r.ValidTo)))]);
+        return new AppliedPriceChange(rows[0].PriceListId, (PriceListKind)rows[0].Kind, rows[0].EffectiveFrom,
+            [.. rows.Select(r => new PriceChangedItem(r.ItemVariantId, r.ItemId, r.MinQty, r.Price, r.ValidTo))]);
     }
 
     private static PriceChangeDto ToDto(HeaderRow r) => new(r.Id, r.Number, r.PriceListId, r.PriceListCode, r.PriceListName, (PriceListKind)r.PriceListKind,
-        r.CurrencyCode, r.Name, DateOnly.FromDateTime(r.EffectiveFrom), Dates.Of(r.EffectiveTo), (PriceChangeMethod)r.Method, r.Value, r.SourcePriceListId,
+        r.CurrencyCode, r.Name, r.EffectiveFrom, r.EffectiveTo, (PriceChangeMethod)r.Method, r.Value, r.SourcePriceListId,
         r.SourcePriceListCode, r.RoundingRuleId, r.FilterItemGroupId, r.FilterItemId, (PriceChangeStatus)r.Status, r.PreparedBy, r.PreparedByName,
         r.SubmittedAt, r.ApprovedBy, r.ApprovedByName, r.ApprovedAt, r.AppliedAt, r.CancelledAt, r.Notes, r.CreatedAt, r.LineCount, r.RowVersion);
 
     private sealed record HeaderRow(int Id, string Number, int PriceListId, string PriceListCode, string PriceListName, byte PriceListKind, string CurrencyCode,
-        string Name, DateTime EffectiveFrom, DateTime? EffectiveTo, byte Method, decimal? Value, int? SourcePriceListId, string? SourcePriceListCode,
+        string Name, DateOnly EffectiveFrom, DateOnly? EffectiveTo, byte Method, decimal? Value, int? SourcePriceListId, string? SourcePriceListCode,
         int? RoundingRuleId, int? FilterItemGroupId, int? FilterItemId, byte Status, int PreparedBy, string PreparedByName, DateTime? SubmittedAt,
         int? ApprovedBy, string? ApprovedByName, DateTime? ApprovedAt, DateTime? AppliedAt, DateTime? CancelledAt, string? Notes, DateTime CreatedAt,
         int LineCount, byte[] RowVersion);
 
     private sealed record ApprovedRow(int Id, byte[] RowVersion, byte Status);
 
-    private sealed record PriceRow(int PriceListId, byte Kind, DateTime EffectiveFrom, int? ItemVariantId, int? ItemId, decimal MinQty, decimal Price,
-        DateTime? ValidTo);
+    private sealed record PriceRow(int PriceListId, byte Kind, DateOnly EffectiveFrom, int? ItemVariantId, int? ItemId, decimal MinQty, decimal Price,
+        DateOnly? ValidTo);
 }
 
 /// <summary>Listele de preturi pentru celelalte module (Stocuri, POS): datele listei, pretul de lista si exportul preturilor in vigoare.</summary>
@@ -245,15 +245,15 @@ public sealed class PriceListQueries(IDbSession session, PriceEngine engine) : I
         }
 
         var rows = await session.Connection.QueryAsync<ExportRow>(session.Proc("sales.usp_PriceList_Export",
-            new { PriceListId = priceListId, OnDate = date.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { PriceListId = priceListId, OnDate = date }, ct)).ConfigureAwait(false);
         return rows.Select(r => new PriceListExportRow(r.ItemVariantId, r.Sku, r.MinQty, r.Price, r.CurrencyCode, r.PricesIncludeVat,
-            DateOnly.FromDateTime(r.ValidFrom), Dates.Of(r.ValidTo))).ToList();
+            r.ValidFrom, r.ValidTo)).ToList();
     }
 
     private sealed record InfoRow(int Id, int CompanyId, string Code, string Name, byte Kind, string CurrencyCode, bool PricesIncludeVat, bool IsActive);
 
-    private sealed record ExportRow(int ItemVariantId, string Sku, decimal MinQty, decimal Price, string CurrencyCode, bool PricesIncludeVat, DateTime ValidFrom,
-        DateTime? ValidTo);
+    private sealed record ExportRow(int ItemVariantId, string Sku, decimal MinQty, decimal Price, string CurrencyCode, bool PricesIncludeVat, DateOnly ValidFrom,
+        DateOnly? ValidTo);
 }
 
 /// <summary>

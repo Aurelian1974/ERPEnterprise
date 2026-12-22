@@ -15,7 +15,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_InUseOperation_List",
             new { CompanyId = companyId, Kind = kind, Status = status }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new InUseOperationListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Kind, r.Status,
+        return [.. rows.Select(r => new InUseOperationListItemDto(r.Id, r.Number, r.DocumentDate, r.TransactionCode, r.Kind, r.Status,
             r.Reason, r.LineCount, FaAmounts.Qty(r.Quantity), FaAmounts.Money(r.Value)))];
     }
 
@@ -33,13 +33,13 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
         var members = await grid.ReadAsync<InUseOperationMemberDto>().ConfigureAwait(false);
         var recoveries = await grid.ReadAsync<InUseOperationRecoveryData>().ConfigureAwait(false);
         return new InUseOperationData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior ?? string.Empty, h.Kind, h.Number,
-            DateOnly.FromDateTime(h.DocumentDate), h.Status, h.Reason, h.Notes, h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber,
-            h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
+            h.DocumentDate, h.Status, h.Reason, h.Notes, h.RecoveryWarehouseId, h.RecoveryStockDocumentId, h.RecoveryStockNumber,
+            h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines.Select(l => new InUseOperationLineData(l.Id, l.LineNumber, l.InUseRecordId, l.ItemId, l.ItemCode, l.ItemName, l.UomCode,
                 l.IndividualNumber, l.FromEmployeeId, l.FromEmployeeName, l.FromLocationId, l.FromLocationName, l.FromCostCenterId, l.RecordQuantity,
                 l.RecordValue, l.Quantity, l.Value, l.ToEmployeeId, l.ToEmployeeName, l.ToLocationId, l.ToLocationName, l.ToCostCenterId, l.ToCostCenterName,
                 l.Condition, l.NewRecordId, l.Treatment, l.ChargeEmployeeId, l.ChargeEmployeeName, l.ChargePartnerId, l.ChargePartnerName, l.ChargeAmount,
-                Date(l.DueDate), l.DecisionRef, l.Notes))],
+                l.DueDate, l.DecisionRef, l.Notes))],
             [.. members], [.. recoveries], h.RowVersion);
     }
 
@@ -53,7 +53,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
         foreach (var l in record.Lines)
         {
             lines.AddRow(l.LineNumber, l.InUseRecordId, l.Quantity, l.ToEmployeeId, l.ToLocationId, l.ToCostCenterId, l.Condition,
-                l.Treatment, l.ChargeEmployeeId, l.ChargePartnerId, l.ChargeAmount, Date(l.DueDate), l.DecisionRef, l.Notes);
+                l.Treatment, l.ChargeEmployeeId, l.ChargePartnerId, l.ChargeAmount, l.DueDate, l.DecisionRef, l.Notes);
         }
 
         var members = Tvp.Create(("EmployeeId", typeof(int)), ("IsChairman", typeof(bool)), ("Role", typeof(string)));
@@ -71,7 +71,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_InUseOperation_Save", new
         {
-            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = Date(record.DocumentDate), record.Reason, record.Notes,
+            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = record.DocumentDate, record.Reason, record.Notes,
             record.RecoveryWarehouseId, record.RowVersion, Lines = lines.AsTableValuedParameter("fa.InUseOperationLineList"),
             Members = members.AsTableValuedParameter("fa.AssetDisposalMemberList"),
             Recoveries = recoveries.AsTableValuedParameter("fa.AssetDisposalRecoveryList"),
@@ -109,7 +109,7 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseOperation_Reverse", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = reversalDate, Reason = reason,
         }, ct)).ConfigureAwait(false);
         return await PostedAsync(grid).ConfigureAwait(false);
     }
@@ -124,30 +124,26 @@ public sealed class InUseOperationStore(IDbSession session) : IInUseOperationSto
         var version = await grid.ReadSingleAsync<byte[]>().ConfigureAwait(false);
         return new PostedInUseOperation([.. positions.Select(p => new InUseOperationPosition(p.LineId, p.InUseRecordId, p.NewRecordId, p.ItemId, p.ItemName,
             p.IndividualNumber, p.FromEmployeeId, p.FromLocationId, p.FromCostCenterId, p.ToEmployeeId, p.ToLocationId, p.ToCostCenterId, p.Quantity, p.Value,
-            p.Condition, p.Treatment, p.ChargeEmployeeId, p.ChargePartnerId, p.ChargeAmount, Date(p.DueDate), p.DecisionRef))], version);
+            p.Condition, p.Treatment, p.ChargeEmployeeId, p.ChargePartnerId, p.ChargeAmount, p.DueDate, p.DecisionRef))], version);
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, byte Kind, byte Status, string? Reason,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Kind, byte Status, string? Reason,
         int LineCount, decimal Quantity, decimal Value);
 
-    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Behavior, byte Kind, string? Number, DateTime DocumentDate,
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Behavior, byte Kind, string? Number, DateOnly DocumentDate,
         byte Status, string? Reason, string? Notes, int? RecoveryWarehouseId, int? RecoveryStockDocumentId, string? RecoveryStockNumber,
-        DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
+        DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, long InUseRecordId, int ItemId, string ItemCode, string ItemName, string UomCode,
         string? IndividualNumber, int? FromEmployeeId, string? FromEmployeeName, int? FromLocationId, string? FromLocationName, int? FromCostCenterId,
         decimal RecordQuantity, decimal RecordValue, decimal Quantity, decimal? Value, int? ToEmployeeId, string? ToEmployeeName, int? ToLocationId,
         string? ToLocationName, int? ToCostCenterId, string? ToCostCenterName, byte? Condition, long? NewRecordId, byte? Treatment, int? ChargeEmployeeId,
-        string? ChargeEmployeeName, int? ChargePartnerId, string? ChargePartnerName, decimal? ChargeAmount, DateTime? DueDate, string? DecisionRef,
+        string? ChargeEmployeeName, int? ChargePartnerId, string? ChargePartnerName, decimal? ChargeAmount, DateOnly? DueDate, string? DecisionRef,
         string? Notes);
 
     private sealed record PositionRow(long LineId, long InUseRecordId, long? NewRecordId, int ItemId, string ItemName, string? IndividualNumber,
         int? FromEmployeeId, int? FromLocationId, int? FromCostCenterId, int? ToEmployeeId, int? ToLocationId, int? ToCostCenterId, decimal Quantity,
-        decimal Value, byte? Condition, byte? Treatment, int? ChargeEmployeeId, int? ChargePartnerId, decimal? ChargeAmount, DateTime? DueDate,
+        decimal Value, byte? Condition, byte? Treatment, int? ChargeEmployeeId, int? ChargePartnerId, decimal? ChargeAmount, DateOnly? DueDate,
         string? DecisionRef);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
@@ -173,6 +169,6 @@ public sealed class InUseSubledgerBalanceProvider(IDbSession session, ILicenseIn
         }
 
         return [.. await session.Connection.QueryAsync<SubledgerBalance>(session.Proc("fa.usp_InUseSubledger_Balance",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, AsOf = asOf }, ct)).ConfigureAwait(false)];
     }
 }

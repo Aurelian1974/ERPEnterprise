@@ -13,7 +13,7 @@ public sealed class DepreciationStatusQuery(IDbSession session) : IDepreciationS
 {
     public async Task<DepreciationMonthStatusDto> GetMonthStatusAsync(int companyId, DateOnly periodMonth, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<DepreciationMonthStatusDto>(session.Proc("fa.usp_DepreciationRun_MonthStatus",
-            new { CompanyId = companyId, PeriodMonth = new DateOnly(periodMonth.Year, periodMonth.Month, 1).ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, PeriodMonth = new DateOnly(periodMonth.Year, periodMonth.Month, 1) }, ct)).ConfigureAwait(false);
 }
 
 /// <summary>

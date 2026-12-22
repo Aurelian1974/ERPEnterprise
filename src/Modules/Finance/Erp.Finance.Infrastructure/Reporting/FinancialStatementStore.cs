@@ -65,7 +65,7 @@ public sealed class FinancialStatementStore(IDbSession session) : IFinancialStat
         }, ct));
 
     public async Task<IReadOnlyList<StatementCorrelation>> CorrelationsAsync(string variant, DateOnly onDate, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<StatementCorrelation>(session.Proc("fin.usp_StatementCorrelation_List", new { Variant = variant, OnDate = onDate.ToDateTime(TimeOnly.MinValue) }, ct))
+        (await session.Connection.QueryAsync<StatementCorrelation>(session.Proc("fin.usp_StatementCorrelation_List", new { Variant = variant, OnDate = onDate }, ct))
             .ConfigureAwait(false)).ToList();
 
     private sealed record Header(int Id, short Year, byte Kind, byte EntityCategory, bool CategoryConfirmed, string? Variant, int FailedChecks, byte Status,

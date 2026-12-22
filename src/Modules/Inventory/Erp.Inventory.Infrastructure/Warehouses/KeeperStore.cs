@@ -14,21 +14,21 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
 {
     public async Task<IReadOnlyList<LeavingKeeperDto>> ListLeavingAsync(int companyId, DateOnly today, int days, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<LeavingRow>(session.Proc("inv.usp_WarehouseKeeper_Leaving",
-            new { CompanyId = companyId, Today = today.ToDateTime(TimeOnly.MinValue), Days = days }, ct)).ConfigureAwait(false))
-            .Select(r => new LeavingKeeperDto(r.WarehouseId, r.WarehouseCode, r.Role, r.EmployeeId, r.EmployeeName, DateOnly.FromDateTime(r.LeaveDate)))];
+            new { CompanyId = companyId, Today = today, Days = days }, ct)).ConfigureAwait(false))
+            .Select(r => new LeavingKeeperDto(r.WarehouseId, r.WarehouseCode, r.Role, r.EmployeeId, r.EmployeeName, r.LeaveDate))];
 
-    private sealed record LeavingRow(int WarehouseId, string WarehouseCode, byte Role, int EmployeeId, string EmployeeName, DateTime LeaveDate);
+    private sealed record LeavingRow(int WarehouseId, string WarehouseCode, byte Role, int EmployeeId, string EmployeeName, DateOnly LeaveDate);
 
     public async Task<WarehouseKeepersDto> ListAsync(int companyId, int warehouseId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_WarehouseKeeper_List",
             new { CompanyId = companyId, WarehouseId = warehouseId }, ct)).ConfigureAwait(false);
         var keepers = (await grid.ReadAsync<KeeperRow>().ConfigureAwait(false)).Select(k => new WarehouseKeeperDto(k.Id, k.EmployeeId, k.EmployeeName, k.Role,
-            DateOnly.FromDateTime(k.ValidFrom), Date(k.ValidTo), k.GuaranteeNote, k.HandoverId, Date(k.LeaveDate), k.RowVersion)).ToList();
+            k.ValidFrom, k.ValidTo, k.GuaranteeNote, k.HandoverId, k.LeaveDate, k.RowVersion)).ToList();
         var handovers = (await grid.ReadAsync<HandoverRow>().ConfigureAwait(false)).Select(h => new WarehouseHandoverDto(h.Id,
-            DateOnly.FromDateTime(h.HandoverDate), h.FromEmployeeId, h.FromEmployeeId is null ? null : h.FromEmployeeName, h.ToEmployeeId, h.ToEmployeeName,
+            h.HandoverDate, h.FromEmployeeId, h.FromEmployeeId is null ? null : h.FromEmployeeName, h.ToEmployeeId, h.ToEmployeeName,
             h.RequiresCount, h.InventoryCountId, h.Status, h.Notes, h.CompletedAt, h.RowVersion)).ToList();
-        var employees = (await grid.ReadAsync<EmployeeRow>().ConfigureAwait(false)).Select(e => new KeeperEmployeeDto(e.Id, e.Name, Date(e.LeaveDate)))
+        var employees = (await grid.ReadAsync<EmployeeRow>().ConfigureAwait(false)).Select(e => new KeeperEmployeeDto(e.Id, e.Name, e.LeaveDate))
             .ToList();
         return new WarehouseKeepersDto(keepers, handovers, employees);
     }
@@ -36,15 +36,15 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
     public Task<InventorySaved> SaveKeeperAsync(int companyId, WarehouseKeeperRecord k, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_WarehouseKeeper_Save", new
         {
-            CompanyId = companyId, k.Id, k.WarehouseId, k.EmployeeId, k.Role, ValidFrom = k.ValidFrom.ToDateTime(TimeOnly.MinValue),
-            ValidTo = k.ValidTo?.ToDateTime(TimeOnly.MinValue), k.GuaranteeNote, k.RowVersion, UserId = userId,
+            CompanyId = companyId, k.Id, k.WarehouseId, k.EmployeeId, k.Role, ValidFrom = k.ValidFrom,
+            ValidTo = k.ValidTo, k.GuaranteeNote, k.RowVersion, UserId = userId,
         }, ct));
 
     public Task<InventorySaved> StartHandoverAsync(int companyId, int warehouseId, DateOnly handoverDate, int toEmployeeId, string? notes, int userId,
         CancellationToken ct) =>
         session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_WarehouseHandover_Start", new
         {
-            CompanyId = companyId, WarehouseId = warehouseId, HandoverDate = handoverDate.ToDateTime(TimeOnly.MinValue), ToEmployeeId = toEmployeeId,
+            CompanyId = companyId, WarehouseId = warehouseId, HandoverDate = handoverDate, ToEmployeeId = toEmployeeId,
             Notes = notes, UserId = userId,
         }, ct));
 
@@ -52,7 +52,7 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
     {
         var r = await session.Connection.QuerySingleAsync<CompletedRow>(session.Proc("inv.usp_WarehouseHandover_Complete",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId }, ct)).ConfigureAwait(false);
-        return new HandoverCompleted(r.Id, r.RowVersion, r.WarehouseId, DateOnly.FromDateTime(r.HandoverDate), r.FromEmployeeId, r.ToEmployeeId,
+        return new HandoverCompleted(r.Id, r.RowVersion, r.WarehouseId, r.HandoverDate, r.FromEmployeeId, r.ToEmployeeId,
             r.InventoryCountId);
     }
 
@@ -60,17 +60,15 @@ public sealed class WarehouseKeeperStore(IDbSession session) : IWarehouseKeeperS
         session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_WarehouseHandover_Cancel",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion, UserId = userId }, ct));
 
-    private static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
+    private sealed record KeeperRow(int Id, int EmployeeId, string EmployeeName, byte Role, DateOnly ValidFrom, DateOnly? ValidTo, string? GuaranteeNote,
+        int? HandoverId, DateOnly? LeaveDate, byte[] RowVersion);
 
-    private sealed record KeeperRow(int Id, int EmployeeId, string EmployeeName, byte Role, DateTime ValidFrom, DateTime? ValidTo, string? GuaranteeNote,
-        int? HandoverId, DateTime? LeaveDate, byte[] RowVersion);
-
-    private sealed record HandoverRow(int Id, DateTime HandoverDate, int? FromEmployeeId, string FromEmployeeName, int ToEmployeeId, string ToEmployeeName,
+    private sealed record HandoverRow(int Id, DateOnly HandoverDate, int? FromEmployeeId, string FromEmployeeName, int ToEmployeeId, string ToEmployeeName,
         bool RequiresCount, int? InventoryCountId, byte Status, string? Notes, DateTime? CompletedAt, byte[] RowVersion);
 
-    private sealed record EmployeeRow(int Id, string Name, DateTime? LeaveDate);
+    private sealed record EmployeeRow(int Id, string Name, DateOnly? LeaveDate);
 
-    private sealed record CompletedRow(int Id, byte[] RowVersion, int WarehouseId, DateTime HandoverDate, int? FromEmployeeId, int ToEmployeeId,
+    private sealed record CompletedRow(int Id, byte[] RowVersion, int WarehouseId, DateOnly HandoverDate, int? FromEmployeeId, int ToEmployeeId,
         int? InventoryCountId);
 }
 

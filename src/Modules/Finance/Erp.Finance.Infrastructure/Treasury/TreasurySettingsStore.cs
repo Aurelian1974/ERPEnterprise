@@ -28,27 +28,27 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
     public async Task<IReadOnlyList<ExpenseTypeDto>> ListExpenseTypesAsync(CancellationToken ct) =>
         (await session.Connection.QueryAsync<ExpenseRow>(session.Proc("fin.usp_ExpenseType_List", new { }, ct)).ConfigureAwait(false))
         .Select(r => new ExpenseTypeDto(r.Id, r.Code, r.Name, r.IsPerDiem, Money.Format(r.DailyAmount), Money.Format(r.NonTaxableDailyLimit),
-            r.VatDeductibleOnReceipt, DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.CounterGlAccountCode,
+            r.VatDeductibleOnReceipt, r.ValidFrom, r.ValidTo, r.CounterGlAccountCode,
             r.IsSystem, r.IsActive, r.RowVersion, Money.Format(r.VatDeductionPercent))).ToList();
 
     public Task<FinanceSaved> SaveExpenseTypeAsync(SaveExpenseType type, decimal? dailyAmount, decimal? nonTaxableLimit, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_ExpenseType_Save", new
         {
             type.Id, type.Code, type.Name, type.IsPerDiem, DailyAmount = dailyAmount, NonTaxableDailyLimit = nonTaxableLimit, type.VatDeductibleOnReceipt,
-            ValidFrom = type.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = type.ValidTo?.ToDateTime(TimeOnly.MinValue), type.CounterGlAccountCode,
+            ValidFrom = type.ValidFrom, ValidTo = type.ValidTo, type.CounterGlAccountCode,
             type.IsActive, type.RowVersion, UserId = userId, VatDeductionPercent = Money.ParseOptional(type.VatDeductionPercent) ?? 100m,
         }, ct));
 
     public async Task<IReadOnlyList<CashLimitRuleDto>> ListCashLimitsAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<LimitRow>(session.Proc("fin.usp_CashLimitRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new CashLimitRuleDto(r.Id, r.Category, Money.Format(r.Amount), (CashLimitAction)r.Action, DateOnly.FromDateTime(r.ValidFrom),
-            r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.LegalReference, r.IsLegal, r.RowVersion)).ToList();
+        .Select(r => new CashLimitRuleDto(r.Id, r.Category, Money.Format(r.Amount), (CashLimitAction)r.Action, r.ValidFrom,
+            r.ValidTo, r.LegalReference, r.IsLegal, r.RowVersion)).ToList();
 
     public Task<FinanceSaved> SaveCashLimitAsync(int companyId, SaveCashLimitRule rule, decimal amount, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<FinanceSaved>(session.Proc("fin.usp_CashLimitRule_Save", new
         {
             rule.Id, CompanyId = companyId, Category = new DbString { Value = rule.Category, Length = 20, IsAnsi = true }, Amount = amount,
-            Action = (byte)rule.Action, ValidFrom = rule.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = rule.ValidTo?.ToDateTime(TimeOnly.MinValue),
+            Action = (byte)rule.Action, ValidFrom = rule.ValidFrom, ValidTo = rule.ValidTo,
             rule.RowVersion, UserId = userId,
         }, ct));
 
@@ -57,9 +57,9 @@ public sealed class TreasurySettingsStore(IDbSession session) : ITreasurySetting
         bool IsSystem, bool IsActive, byte[] RowVersion, int? CashFlowCategoryId);
 
     private sealed record ExpenseRow(int Id, string Code, string Name, bool IsPerDiem, decimal? DailyAmount, decimal? NonTaxableDailyLimit, string? CurrencyCode,
-        string? CountryCode, bool VatDeductibleOnReceipt, DateTime ValidFrom, DateTime? ValidTo, string? CounterGlAccountCode, bool IsSystem, bool IsActive,
+        string? CountryCode, bool VatDeductibleOnReceipt, DateOnly ValidFrom, DateOnly? ValidTo, string? CounterGlAccountCode, bool IsSystem, bool IsActive,
         byte[] RowVersion, decimal VatDeductionPercent);
 
-    private sealed record LimitRow(int Id, int? CompanyId, string Category, string CurrencyCode, decimal Amount, byte Action, DateTime ValidFrom,
-        DateTime? ValidTo, string? LegalReference, bool IsLegal, byte[] RowVersion);
+    private sealed record LimitRow(int Id, int? CompanyId, string Category, string CurrencyCode, decimal Amount, byte Action, DateOnly ValidFrom,
+        DateOnly? ValidTo, string? LegalReference, bool IsLegal, byte[] RowVersion);
 }

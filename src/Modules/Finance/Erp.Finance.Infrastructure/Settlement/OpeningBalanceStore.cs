@@ -34,8 +34,8 @@ public sealed class OpeningBalanceStore(IDbSession session) : IOpeningBalanceSto
         foreach (var r in rows)
         {
             var gl = r.Kind == OpenItemKind.OpeningBalance ? SettlementRules.InvoiceGlAccount(r.Role == PartnerRole.Customer) : null;
-            table.AddRow(r.RowNumber, r.PartnerId, (byte)r.Role, (byte)r.Kind, r.LineKey, r.DocumentNo, r.DocumentDate.ToDateTime(TimeOnly.MinValue),
-                r.DueDate.ToDateTime(TimeOnly.MinValue), r.CurrencyCode, r.ExchangeRate, r.Amount, r.AmountRon, r.VatAmountRon, r.IsVatOnCollection,
+            table.AddRow(r.RowNumber, r.PartnerId, (byte)r.Role, (byte)r.Kind, r.LineKey, r.DocumentNo, r.DocumentDate,
+                r.DueDate, r.CurrencyCode, r.ExchangeRate, r.Amount, r.AmountRon, r.VatAmountRon, r.IsVatOnCollection,
                 gl);
         }
 
@@ -44,8 +44,8 @@ public sealed class OpeningBalanceStore(IDbSession session) : IOpeningBalanceSto
     }
 
     public async Task<IReadOnlyList<OpeningCompareRow>> CompareAsync(int companyId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<(byte Role, DateTime? StartDate, decimal? BalanceRon, decimal ExistingRon)>(session.Proc(
+        [.. (await session.Connection.QueryAsync<(byte Role, DateOnly? StartDate, decimal? BalanceRon, decimal ExistingRon)>(session.Proc(
             "fin.usp_OpeningBalance_Compare", new { CompanyId = companyId }, ct))
-            .ConfigureAwait(false)).Select(r => new OpeningCompareRow((PartnerRole)r.Role, r.StartDate is { } s ? DateOnly.FromDateTime(s) : null, r.BalanceRon,
+            .ConfigureAwait(false)).Select(r => new OpeningCompareRow((PartnerRole)r.Role, r.StartDate, r.BalanceRon,
             r.ExistingRon))];
 }

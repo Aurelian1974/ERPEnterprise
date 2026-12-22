@@ -14,10 +14,8 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
 {
     private static readonly InventorySqlErrors Errors = new();
 
-    private static DateTime Date(DateOnly date) => date.ToDateTime(TimeOnly.MinValue);
-
     public async Task<IReadOnlyList<SubledgerBalance>> StockBalancesAsync(int companyId, DateOnly atDate, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SubledgerBalance>(session.Proc("inv.usp_StockSubledger_Balance", new { CompanyId = companyId, AsOf = Date(atDate) }, ct, commandTimeout: 300))
+        (await session.Connection.QueryAsync<SubledgerBalance>(session.Proc("inv.usp_StockSubledger_Balance", new { CompanyId = companyId, AsOf = atDate }, ct, commandTimeout: 300))
             .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<PendingStockEvents>> PendingEventsAsync(int companyId, CancellationToken ct) =>
@@ -35,7 +33,7 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
 
         return session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_Reconciliation_Save", new
         {
-            CompanyId = companyId, AtDate = Date(atDate), RunKind = runKind, Lines = table.AsTableValuedParameter("inv.tt_ReconciliationLine"), UserId = userId,
+            CompanyId = companyId, AtDate = atDate, RunKind = runKind, Lines = table.AsTableValuedParameter("inv.tt_ReconciliationLine"), UserId = userId,
         }, ct, commandTimeout: 300));
     }
 
@@ -44,7 +42,7 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Reconciliation_Get", new
         {
-            CompanyId = companyId, AtDate = atDate is { } d ? Date(d) : (DateTime?)null, RunId = runId,
+            CompanyId = companyId, AtDate = atDate, RunId = runId,
         }, ct, commandTimeout: 300)).ConfigureAwait(false);
         var head = await grid.ReadSingleOrDefaultAsync<StockReconciliationRunHead>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<StockReconciliationLineRow>().ConfigureAwait(false)).ToList();
@@ -68,7 +66,7 @@ public sealed class StockReconciliationStore(IDbSession session) : IStockReconci
 
     public async Task<IReadOnlyDictionary<int, decimal>> ExplainedAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int KeyId, decimal Difference)>(session.Proc("inv.usp_Reconciliation_Explained",
-            new { CompanyId = companyId, AsOf = Date(asOf) }, ct, commandTimeout: 300)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
+            new { CompanyId = companyId, AsOf = asOf }, ct, commandTimeout: 300)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
 }
 
 /// <summary>

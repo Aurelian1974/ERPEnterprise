@@ -13,8 +13,8 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetTransfer_List",
-            new { CompanyId = companyId, Status = status, DateFrom = Date(from), DateTo = Date(to), Unconfirmed = unconfirmed }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetTransferListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.Status,
+            new { CompanyId = companyId, Status = status, DateFrom = from, DateTo = to, Unconfirmed = unconfirmed }, ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new AssetTransferListItemDto(r.Id, r.Number, r.DocumentDate, r.TransactionCode, r.Status,
             r.ReasonName, r.ToEmployeeName, r.RequiresReceipt, r.AssetCount, r.PendingReceiptCount))];
     }
 
@@ -29,9 +29,9 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         }
 
         var lines = await grid.ReadAsync<AssetTransferLineDto>().ConfigureAwait(false);
-        return new AssetTransferDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, DateOnly.FromDateTime(h.DocumentDate), h.ReasonId, h.ReasonCode,
+        return new AssetTransferDto(h.Id, h.TransactionTypeId, h.TransactionCode, h.Number, h.DocumentDate, h.ReasonId, h.ReasonCode,
             h.ReasonName, h.FromEmployeeId, h.FromEmployeeName, h.ToEmployeeId, h.ToEmployeeName, h.RequiresReceipt, h.Status, h.Notes, h.ValidatedAt,
-            Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy, [.. lines], h.RowVersion);
+            h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy, [.. lines], h.RowVersion);
     }
 
     public async Task<SavedAssetTransfer> SaveAsync(AssetTransferRecord record, int userId, CancellationToken ct)
@@ -48,7 +48,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
 
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetTransfer_Save", new
         {
-            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = Date(record.DocumentDate), record.ReasonId,
+            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, DocumentDate = record.DocumentDate, record.ReasonId,
             record.FromEmployeeId, record.ToEmployeeId, record.Notes, record.RowVersion, Lines = lines.AsTableValuedParameter("fa.AssetTransferLineList"),
         }, ct)).ConfigureAwait(false);
         return new SavedAssetTransfer(row.Id, row.RowVersion);
@@ -76,7 +76,7 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         CancellationToken ct) =>
         PostedAsync("fa.usp_AssetTransfer_Reverse", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = reversalDate, Reason = reason,
         }, ct);
 
     public async Task<SavedAssetTransfer> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
@@ -91,10 +91,10 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
     {
         var rows = await session.Connection.QueryAsync<PlacementRow>(session.Proc("fa.usp_AssetPlacement_At", new
         {
-            CompanyId = companyId, Date = Date(date), AssetId = assetId, EmployeeId = employeeId, LocationId = locationId,
+            CompanyId = companyId, Date = date, AssetId = assetId, EmployeeId = employeeId, LocationId = locationId,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPlacementDto(r.AssetId, r.InventoryNumber, r.Name, r.LocationId, r.ResponsibleEmployeeId, r.CostCenterId,
-            r.DepartmentId, DateOnly.FromDateTime(r.ValidFrom), r.CustodyId))];
+            r.DepartmentId, r.ValidFrom, r.CustodyId))];
     }
 
     public async Task<IReadOnlyList<TransferAccountingLine>> AccountingAsync(int companyId, long id, CancellationToken ct) =>
@@ -118,23 +118,19 @@ public sealed class AssetTransferStore(IDbSession session) : IAssetTransferStore
         return Tvp.Ids(ids, "fa.AssetIdList");
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, byte Status, string? ReasonName,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, byte Status, string? ReasonName,
         string? ToEmployeeName, bool RequiresReceipt, int AssetCount, int PendingReceiptCount);
 
-    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Number, DateTime DocumentDate, int? ReasonId,
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string? Number, DateOnly DocumentDate, int? ReasonId,
         string? ReasonCode, string? ReasonName, int? FromEmployeeId, string? FromEmployeeName, int? ToEmployeeId, string? ToEmployeeName,
-        bool RequiresReceipt, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason, DateTime CreatedAt,
+        bool RequiresReceipt, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt,
         int CreatedBy, byte[] RowVersion);
 
     private sealed record MoveRow(long AssetId, string InventoryNumber, int? FromLocationId, int? FromResponsibleEmployeeId, int? FromCostCenterId,
         int? FromDepartmentId, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId);
 
     private sealed record PlacementRow(long AssetId, string InventoryNumber, string Name, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId,
-        int? DepartmentId, DateTime ValidFrom, int? CustodyId);
+        int? DepartmentId, DateOnly ValidFrom, int? CustodyId);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

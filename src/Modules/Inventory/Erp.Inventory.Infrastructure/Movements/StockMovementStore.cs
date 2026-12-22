@@ -56,7 +56,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
             new(warehouse, depotKey == 0 ? null : depotKey, variant, lotKey == 0 ? null : lotKey);
         var layers = layerRows.ToDictionary(l => l.Id, l => (Key: Key(l.WarehouseId, l.DepotKey, l.ItemVariantId, l.LotKey), Layer: new CostLayerState
         {
-            Id = l.Id, LayerDate = DateOnly.FromDateTime(l.LayerDate), Seq = l.PostingSeq, QtyIn = l.QtyIn, QtyRemaining = l.QtyRemaining,
+            Id = l.Id, LayerDate = l.LayerDate, Seq = l.PostingSeq, QtyIn = l.QtyIn, QtyRemaining = l.QtyRemaining,
             ValueRemaining = l.ValueRemaining, UnitCost = l.UnitCost, IsNegative = l.IsNegative, MovementId = l.MovementId, OriginLayerId = l.OriginLayerId,
         }));
         var states = keyRows.ToDictionary(k => Key(k.WarehouseId, k.DepotKey, k.ItemVariantId, k.LotKey), k => new CostKeyState
@@ -120,8 +120,8 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         {
             var r = line.Request;
             table.AddRow(line.Row, r.SourceLineId, r.SourceRole, r.MovementTypeCode, r.WarehouseId, r.DepotId, r.ItemVariantId, r.QtyBase, r.LotId,
-                r.CkuUid, r.NewLotCode, r.ExpiryDate?.ToDateTime(TimeOnly.MinValue),
-                r.ProductionDate?.ToDateTime(TimeOnly.MinValue), r.SupplierLotCode, r.CountryOfOriginCode,
+                r.CkuUid, r.NewLotCode, r.ExpiryDate,
+                r.ProductionDate, r.SupplierLotCode, r.CountryOfOriginCode,
                 r.ConfirmNewExpiry, line.ReversalOfId, line.CounterRow is not null);
         }
 
@@ -130,7 +130,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         {
             using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_Lot_ResolveForMovements", new
             {
-                request.CompanyId, request.SourceModule, request.SourceDocumentType, MovementDate = request.MovementDate.ToDateTime(TimeOnly.MinValue), request.IsExternalFact,
+                request.CompanyId, request.SourceModule, request.SourceDocumentType, MovementDate = request.MovementDate, request.IsExternalFact,
                 request.PartnerId, AllowExpiredReceipt = allowExpiredReceipt, Lines = table.AsTableValuedParameter("inv.tt_LotRequest"),
                 OwnReservationLines = Tvp.Ids(lines.Select(l => l.Request.ConsumesReservationOfSourceLineId).OfType<long>(), "inv.BigIdList"), UserId = userId,
             }, ct)).ConfigureAwait(false);
@@ -145,7 +145,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
                 .ToDictionary(r => r.RowNo, r => (r.Kind, r.LotId, r.MinRemainingDays));
             var candidates = (await grid.ReadAsync<CandidateRow>().ConfigureAwait(false))
                 .Select(c => new Domain.Lots.LotCandidate(c.WarehouseId, c.DepotId, c.ItemVariantId, c.LotId, c.LotCode, c.Status,
-                    c.ExpiryDate is { } e ? DateOnly.FromDateTime(e) : null, c.ExpiryKind, c.FirstReceiptDate is { } f ? DateOnly.FromDateTime(f) : null,
+                    c.ExpiryDate, c.ExpiryKind, c.FirstReceiptDate,
                     c.IsTechnical, c.Available))
                 .ToList();
             var technical = (await grid.ReadAsync<(int ItemVariantId, int LotId)>().ConfigureAwait(false)).ToDictionary(t => t.ItemVariantId, t => t.LotId);
@@ -155,7 +155,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
     }
 
     private sealed record CandidateRow(int WarehouseId, int? DepotId, int ItemVariantId, int LotId, string CkuCode, string LotCode, byte Status,
-        DateTime? ExpiryDate, byte? ExpiryKind, DateTime? FirstReceiptDate, bool IsTechnical, decimal Available);
+        DateOnly? ExpiryDate, byte? ExpiryKind, DateOnly? FirstReceiptDate, bool IsTechnical, decimal Available);
 
     public async Task<StockPostingOutcome> PostAsync(StockPostingRequest request, CostedPosting costed, int? employeeId, int userId, CancellationToken ct)
     {
@@ -190,7 +190,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         var rows = await Translated(() => session.Connection.QueryAsync<Row>(session.Proc("inv.usp_StockMovement_Post", new
         {
             request.CompanyId, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId, request.SourceDocumentNumber,
-            MovementDate = request.MovementDate.ToDateTime(TimeOnly.MinValue), AccountingDate = request.AccountingDate.ToDateTime(TimeOnly.MinValue),
+            MovementDate = request.MovementDate, AccountingDate = request.AccountingDate,
             request.PartnerId, EmployeeId = employeeId, request.IsExternalFact, Lines = lines.AsTableValuedParameter("inv.tt_StockMovementCosted"),
             KeyStates = keys.AsTableValuedParameter("inv.tt_CostKeyState"), Layers = layers.AsTableValuedParameter("inv.tt_CostLayerWrite"),
             Consumptions = consumptions.AsTableValuedParameter("inv.tt_CostConsumptionWrite"),
@@ -215,7 +215,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         return (await session.Connection.QueryAsync<StockAvailabilityDto>(session.Proc("inv.usp_Stock_Availability", new
         {
             CompanyId = companyId, DepotId = depotId, WarehouseId = warehouseId, Variants = Tvp.Ids(itemVariantIds, "inv.IdList"),
-            OnDate = onDate.ToDateTime(TimeOnly.MinValue),
+            OnDate = onDate,
         }, ct)).ConfigureAwait(false)).ToList();
     }
 
@@ -228,7 +228,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         foreach (var l in writes)
         {
             table.AddRow(l.LayerRef, l.LayerId, l.Row, l.MovementId, l.Key.WarehouseId, l.Key.DepotId, l.Key.ItemVariantId, l.Key.LotId,
-                l.LayerDate.ToDateTime(TimeOnly.MinValue), l.SeqOverride, l.QtyIn, l.QtyRemaining, l.ValueRemaining, l.UnitCost, l.IsNegative,
+                l.LayerDate, l.SeqOverride, l.QtyIn, l.QtyRemaining, l.ValueRemaining, l.UnitCost, l.IsNegative,
                 l.OriginLayerId);
         }
 
@@ -252,19 +252,19 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
             r.UnitCost, r.CostAmount, r.IsForcedNegative, r.MovementTypeCode, r.ReasonCode)
         {
             RetailAmount = r.RetailAmount, RetailVatAmount = r.RetailVatAmount, RetailDischargeMethod = r.RetailDischargeMethod, CostCenterId = r.CostCenterId,
-            LotId = r.LotId, LotCode = r.LotCode, CkuCode = r.CkuCode, CkuUid = r.CkuUid, ExpiryDate = r.ExpiryDate is { } e ? DateOnly.FromDateTime(e) : null,
-            SerialId = r.SerialId, SerialNo = r.SerialNo, WarrantyUntil = r.WarrantyUntil is { } w ? DateOnly.FromDateTime(w) : null,
+            LotId = r.LotId, LotCode = r.LotCode, CkuCode = r.CkuCode, CkuUid = r.CkuUid, ExpiryDate = r.ExpiryDate,
+            SerialId = r.SerialId, SerialNo = r.SerialNo, WarrantyUntil = r.WarrantyUntil,
         }).ToList(), rows.Count > 0 && rows.All(r => r.Replayed));
 
     private sealed record Row(long MovementId, long SourceLineId, byte SourceRole, int WarehouseId, int? DepotId, int ItemVariantId, decimal QtyBase,
         decimal UnitCost, decimal CostAmount, bool IsForcedNegative, string MovementTypeCode, string? ReasonCode, bool Replayed, decimal? RetailAmount,
-        decimal? RetailVatAmount, byte? RetailDischargeMethod, int? CostCenterId, int? LotId, string? LotCode, string? CkuCode, Guid? CkuUid, DateTime? ExpiryDate,
-        int? SerialId, string? SerialNo, DateTime? WarrantyUntil);
+        decimal? RetailVatAmount, byte? RetailDischargeMethod, int? CostCenterId, int? LotId, string? LotCode, string? CkuCode, Guid? CkuUid, DateOnly? ExpiryDate,
+        int? SerialId, string? SerialNo, DateOnly? WarrantyUntil);
 
     private sealed record KeyRow(int WarehouseId, int DepotKey, int ItemVariantId, int LotKey, decimal QtyOnHand, decimal CostOnHand, decimal? LastUnitCost,
         byte Method, decimal? FallbackUnitCost);
 
-    private sealed record LayerRow(long Id, int WarehouseId, int DepotKey, int ItemVariantId, int LotKey, DateTime LayerDate, long PostingSeq, decimal QtyIn,
+    private sealed record LayerRow(long Id, int WarehouseId, int DepotKey, int ItemVariantId, int LotKey, DateOnly LayerDate, long PostingSeq, decimal QtyIn,
         decimal QtyRemaining, decimal ValueRemaining, decimal UnitCost, bool IsNegative, long MovementId, long? OriginLayerId);
 
     private sealed record ReversalRow(long Id, long SourceLineId, byte SourceRole, string MovementTypeCode, int? DepotId, int WarehouseId, int ItemVariantId,
@@ -278,17 +278,17 @@ public sealed class StockMovementQueries(IDbSession session) : IStockMovementQue
         int? itemVariantId, DateOnly? from, DateOnly? to, long? afterSeq, int top, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_StockMovement_Search", new
         {
-            CompanyId = companyId, WarehouseId = warehouseId, ItemVariantId = itemVariantId, DateFrom = from?.ToDateTime(TimeOnly.MinValue),
-            DateTo = to?.ToDateTime(TimeOnly.MinValue), AfterSeq = afterSeq, Top = top,
+            CompanyId = companyId, WarehouseId = warehouseId, ItemVariantId = itemVariantId, DateFrom = from,
+            DateTo = to, AfterSeq = afterSeq, Top = top,
         }, ct)).ConfigureAwait(false))
-        .Select(r => (new Erp.Inventory.Contracts.StockMovementDto(r.Id, r.PostingSeq, DateOnly.FromDateTime(r.MovementDate), r.WarehouseId, r.WarehouseCode,
+        .Select(r => (new Erp.Inventory.Contracts.StockMovementDto(r.Id, r.PostingSeq, r.MovementDate, r.WarehouseId, r.WarehouseCode,
             r.DepotId, r.ItemVariantId, r.VariantCode, r.MovementTypeCode, Erp.Inventory.Domain.Quantity.Format(r.QtyBase),
             Erp.Inventory.Domain.Quantity.Format(r.UnitCost), r.CostAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
             Erp.Inventory.Domain.Quantity.Format(r.BalanceQty), r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceDocumentNumber, r.ReasonCode,
             r.IsForcedNegative, r.ReversalOfId), r.WarehouseDimensionId))
         .ToList();
 
-    private sealed record Row(long Id, long PostingSeq, DateTime MovementDate, int WarehouseId, string WarehouseCode, int WarehouseDimensionId, int? DepotId,
+    private sealed record Row(long Id, long PostingSeq, DateOnly MovementDate, int WarehouseId, string WarehouseCode, int WarehouseDimensionId, int? DepotId,
         int ItemVariantId, string VariantCode, string MovementTypeCode, decimal QtyBase, decimal UnitCost, decimal CostAmount, decimal? BalanceQty,
         string SourceModule, string SourceDocumentType, long SourceDocumentId, string? SourceDocumentNumber, string? ReasonCode, bool IsForcedNegative,
         long? ReversalOfId);

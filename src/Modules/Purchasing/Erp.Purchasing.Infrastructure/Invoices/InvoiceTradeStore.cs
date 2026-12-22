@@ -30,7 +30,7 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
         var parameters = new DynamicParameters(new
         {
             CompanyId = companyId, InvoiceId = invoiceId, save.Incoterm, save.IncotermPlace, save.TransportModeCode, save.TransactionNatureCode,
-            save.ContainerOrVehicleNo, save.DispatchCountryCode, SupplyDate = save.SupplyDate?.ToDateTime(TimeOnly.MinValue), UserId = userId,
+            save.ContainerOrVehicleNo, save.DispatchCountryCode, SupplyDate = save.SupplyDate, UserId = userId,
         });
         parameters.Add("Lines", table.AsTableValuedParameter("purch.InvoiceLineTradeList"));
         return session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_Save", parameters, ct));
@@ -38,11 +38,11 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
 
     public Task SetComputedAsync(long invoiceId, DateOnly? exigibility, long? viesCheckId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_SetComputed",
-            new { InvoiceId = invoiceId, VatExigibilityDate = exigibility?.ToDateTime(TimeOnly.MinValue), ViesCheckId = viesCheckId }, ct));
+            new { InvoiceId = invoiceId, VatExigibilityDate = exigibility, ViesCheckId = viesCheckId }, ct));
 
     public async Task SetReverseChargeReasonAsync(long invoiceId, string reason, int userId, CancellationToken ct)
     {
-        var current = await session.Connection.QuerySingleOrDefaultAsync<(DateTime? Exigibility, long? ViesCheckId)>(session.Sql(
+        var current = await session.Connection.QuerySingleOrDefaultAsync<(DateOnly? Exigibility, long? ViesCheckId)>(session.Sql(
             "SELECT VatExigibilityDate, ViesCheckId FROM purch.SupplierInvoiceTrade WHERE InvoiceId = @invoiceId", new { invoiceId }, ct)).ConfigureAwait(false);
         await session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoiceTrade_SetComputed", new
         {
@@ -58,7 +58,7 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
     public Task<long> AddViesCheckAsync(int companyId, int partnerId, string countryCode, string vatNumber, ViesResult result, int userId, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_ViesCheck_Save", new
         {
-            CompanyId = companyId, PartnerId = partnerId, CountryCode = countryCode, VatNumber = vatNumber, RequestDate = result.RequestDate.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, PartnerId = partnerId, CountryCode = countryCode, VatNumber = vatNumber, RequestDate = result.RequestDate,
             result.IsValid, result.TraderName, result.TraderAddress, result.ConsultationNumber, ErrorMessage = result.Error, UserId = userId,
         }, ct));
 
@@ -73,7 +73,7 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
     private async Task<IReadOnlyList<ViesCheckDto>> List(int companyId, int? partnerId, long? id, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ViesRow>(session.Proc("purch.usp_ViesCheck_List", new { CompanyId = companyId, PartnerId = partnerId, Id = id }, ct))
                 .ConfigureAwait(false))
-            .Select(r => new ViesCheckDto(r.Id, r.PartnerId, r.CountryCode, r.VatNumber, DateOnly.FromDateTime(r.RequestDate), r.IsValid, r.TraderName, r.TraderAddress,
+            .Select(r => new ViesCheckDto(r.Id, r.PartnerId, r.CountryCode, r.VatNumber, r.RequestDate, r.IsValid, r.TraderName, r.TraderAddress,
                 r.ConsultationNumber, r.ErrorMessage, r.CheckedAt))];
 
     private async Task<InvoiceTradeDto?> Read(string procedure, object parameters, CancellationToken ct)
@@ -87,20 +87,20 @@ public sealed class InvoiceTradeStore(IDbSession session) : IInvoiceTradeStore
         }
 
         ViesCheckDto? vies = h.ViesId is { } viesId
-            ? new ViesCheckDto(viesId, h.ViesPartnerId!.Value, h.ViesCountryCode!, h.ViesVatNumber!, DateOnly.FromDateTime(h.ViesRequestDate!.Value), h.ViesIsValid,
+            ? new ViesCheckDto(viesId, h.ViesPartnerId!.Value, h.ViesCountryCode!, h.ViesVatNumber!, h.ViesRequestDate!.Value, h.ViesIsValid,
                 h.ViesTraderName, h.ViesTraderAddress, h.ViesConsultationNumber, h.ViesErrorMessage, h.ViesCheckedAt!.Value)
             : null;
-        return new InvoiceTradeDto(h.InvoiceId, h.PartnerCountryCode, h.PartnerIsEu, DateOnly.FromDateTime(h.DocumentDate), h.Incoterm?.Trim(), h.IncotermPlace,
-            h.TransportModeCode, h.TransactionNatureCode, h.ContainerOrVehicleNo, h.DispatchCountryCode, h.SupplyDate is { } s ? DateOnly.FromDateTime(s) : null,
-            h.VatExigibilityDate is { } e ? DateOnly.FromDateTime(e) : null, h.ReverseChargeReason, vies, lines);
+        return new InvoiceTradeDto(h.InvoiceId, h.PartnerCountryCode, h.PartnerIsEu, h.DocumentDate, h.Incoterm?.Trim(), h.IncotermPlace,
+            h.TransportModeCode, h.TransactionNatureCode, h.ContainerOrVehicleNo, h.DispatchCountryCode, h.SupplyDate,
+            h.VatExigibilityDate, h.ReverseChargeReason, vies, lines);
     }
 
-    private sealed record HeaderRow(long InvoiceId, string PartnerCountryCode, bool PartnerIsEu, DateTime DocumentDate, string? Incoterm, string? IncotermPlace,
-        string? TransportModeCode, string? TransactionNatureCode, string? ContainerOrVehicleNo, string? DispatchCountryCode, DateTime? SupplyDate,
-        DateTime? VatExigibilityDate, string? ReverseChargeReason, long? ViesId, int? ViesPartnerId, string? ViesCountryCode, string? ViesVatNumber,
-        DateTime? ViesRequestDate, bool? ViesIsValid, string? ViesTraderName, string? ViesTraderAddress, string? ViesConsultationNumber, string? ViesErrorMessage,
+    private sealed record HeaderRow(long InvoiceId, string PartnerCountryCode, bool PartnerIsEu, DateOnly DocumentDate, string? Incoterm, string? IncotermPlace,
+        string? TransportModeCode, string? TransactionNatureCode, string? ContainerOrVehicleNo, string? DispatchCountryCode, DateOnly? SupplyDate,
+        DateOnly? VatExigibilityDate, string? ReverseChargeReason, long? ViesId, int? ViesPartnerId, string? ViesCountryCode, string? ViesVatNumber,
+        DateOnly? ViesRequestDate, bool? ViesIsValid, string? ViesTraderName, string? ViesTraderAddress, string? ViesConsultationNumber, string? ViesErrorMessage,
         DateTime? ViesCheckedAt);
 
-    private sealed record ViesRow(long Id, int PartnerId, string CountryCode, string VatNumber, DateTime RequestDate, bool? IsValid, string? TraderName,
+    private sealed record ViesRow(long Id, int PartnerId, string CountryCode, string VatNumber, DateOnly RequestDate, bool? IsValid, string? TraderName,
         string? TraderAddress, string? ConsultationNumber, string? ErrorMessage, DateTime CheckedAt);
 }

@@ -17,9 +17,9 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("inv.usp_StockDocument_List", new
         {
             CompanyId = companyId, DocumentType = documentType, Status = status, WarehouseId = warehouseId,
-            DateFrom = from?.ToDateTime(TimeOnly.MinValue), DateTo = to?.ToDateTime(TimeOnly.MinValue),
+            DateFrom = from, DateTo = to,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new StockDocumentItemDto(r.Id, r.DocumentType, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.Status, r.ApprovalStatus, r.IsReversal,
+        .Select(r => new StockDocumentItemDto(r.Id, r.DocumentType, r.Number, r.DocumentDate, r.Status, r.ApprovalStatus, r.IsReversal,
             r.FromWarehouseId, r.FromWarehouseCode, r.ToWarehouseId, r.ToWarehouseCode, r.ReasonName, Money(r.TotalCost), r.LineCount)
         {
             WarehouseDimensions = Dimensions(r.FromWarehouseDimensionId, r.ToWarehouseDimensionId),
@@ -40,13 +40,13 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             l.ItemNameSnapshot, l.UomId, Quantity.Format(l.Qty), Quantity.Format(l.UomFactor), Quantity.Format(l.QtyBase), Quantity.Format(l.UnitCost),
             l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId, l.CostCenterId, l.ProjectId, Quantity.Format(l.ReceivedQtyBase),
             Quantity.Format(l.DifferenceQtyBase), l.DifferenceResolution, l.ReversedLineId, Quantity.Format(l.UnitCostPosted), Money(l.CostAmountPosted),
-            l.ShipmentLineId, l.LotCode, l.ExpiryDate is { } expiry ? DateOnly.FromDateTime(expiry) : null, l.ConfirmNewExpiry)
+            l.ShipmentLineId, l.LotCode, l.ExpiryDate, l.ConfirmNewExpiry)
             {
                 ToConstruction = l.ToConstruction, EmployeeId = l.EmployeeId, LocationId = l.LocationId, IsInventoryObject = l.IsInventoryObject,
                 EmployeeName = l.EmployeeName,
             })
             .ToList();
-        return new StockDocumentDto(d.Id, d.DocumentType, d.Number, DateOnly.FromDateTime(d.DocumentDate), DateOnly.FromDateTime(d.AccountingDate), d.FromDepotId,
+        return new StockDocumentDto(d.Id, d.DocumentType, d.Number, d.DocumentDate, d.AccountingDate, d.FromDepotId,
             d.FromWarehouseId, d.FromWarehouseCode, d.ToDepotId, d.ToWarehouseId, d.ToWarehouseCode, d.ReasonId, d.ReasonCode, d.ReasonName,
             d.RequiresAttachment ?? false, d.PartnerId, d.CostCenterId, d.ProjectId, d.EmployeeId, d.TransferMode, d.TransitShipmentId, d.RelatedDocumentId,
             d.IsReversal, d.Status, d.ApprovalStatus, d.ApprovalNote, d.Notes, d.IsForcedNegative, Money(d.TotalCost), d.ValidatedAt, d.ReversedByDocumentId,
@@ -66,13 +66,13 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         foreach (var l in d.Lines)
         {
             lines.AddRow(l.LineNo, l.ItemVariantId, l.UomId, l.Qty, l.UomFactor, l.UnitCost, l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId,
-                l.CostCenterId, l.ProjectId, l.LotCode, l.ExpiryDate?.ToDateTime(TimeOnly.MinValue), l.ConfirmNewExpiry, l.EmployeeId, l.LocationId);
+                l.CostCenterId, l.ProjectId, l.LotCode, l.ExpiryDate, l.ConfirmNewExpiry, l.EmployeeId, l.LocationId);
         }
 
         return session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_StockDocument_Save", new
         {
-            d.Id, d.CompanyId, d.DocumentType, DocumentDate = d.DocumentDate.ToDateTime(TimeOnly.MinValue),
-            AccountingDate = d.AccountingDate.ToDateTime(TimeOnly.MinValue), d.FromDepotId, d.FromWarehouseId, d.ToDepotId, d.ToWarehouseId, d.ReasonId,
+            d.Id, d.CompanyId, d.DocumentType, DocumentDate = d.DocumentDate,
+            AccountingDate = d.AccountingDate, d.FromDepotId, d.FromWarehouseId, d.ToDepotId, d.ToWarehouseId, d.ReasonId,
             d.PartnerId, d.CostCenterId, d.ProjectId, d.EmployeeId, d.Notes, Lines = lines.AsTableValuedParameter("inv.tt_StockDocumentLine"), d.RowVersion,
             UserId = userId,
         }, ct));
@@ -88,7 +88,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
     public Task<int> CreateReversalAsync(int companyId, int id, DateOnly documentDate, byte[] rowVersion, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_StockDocument_CreateReversal", new
         {
-            CompanyId = companyId, Id = id, DocumentDate = documentDate.ToDateTime(TimeOnly.MinValue), RowVersion = rowVersion, UserId = userId,
+            CompanyId = companyId, Id = id, DocumentDate = documentDate, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
     public Task MarkReversedAsync(int companyId, int id, int reversalId, string number, int userId, CancellationToken ct) =>
@@ -119,7 +119,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
     public Task<int> CreateReceiptAsync(int companyId, int shipmentId, DateOnly documentDate, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("inv.usp_TransitShipment_CreateReceipt", new
         {
-            CompanyId = companyId, ShipmentId = shipmentId, DocumentDate = documentDate.ToDateTime(TimeOnly.MinValue), UserId = userId,
+            CompanyId = companyId, ShipmentId = shipmentId, DocumentDate = documentDate, UserId = userId,
         }, ct));
 
     public Task<InventorySaved> SaveReceiptAsync(int companyId, int id, string? notes, IReadOnlyList<ReceiptLineRecord> lines, byte[] rowVersion, int userId,
@@ -145,14 +145,14 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         (await session.Connection.QueryAsync<ShipmentRow>(session.Proc("inv.usp_TransitShipment_List",
             new { CompanyId = companyId, ToWarehouseId = toWarehouseId, OpenOnly = openOnly }, ct)).ConfigureAwait(false))
         .Select(r => new TransitShipmentDto(r.Id, r.NpDocumentId, r.NpNumber, r.FromWarehouseId, r.FromWarehouseCode, r.ToWarehouseId, r.ToWarehouseCode,
-            DateOnly.FromDateTime(r.ShippedDate), r.Status, r.AgeDays)
+            r.ShippedDate, r.Status, r.AgeDays)
         {
             WarehouseDimensions = [r.FromWarehouseDimensionId, r.ToWarehouseDimensionId],
         })
         .ToList();
 
     private sealed record ShipmentRow(int Id, int NpDocumentId, string? NpNumber, int FromWarehouseId, string FromWarehouseCode, int FromWarehouseDimensionId,
-        int ToWarehouseId, string ToWarehouseCode, int ToWarehouseDimensionId, DateTime ShippedDate, byte Status, int AgeDays);
+        int ToWarehouseId, string ToWarehouseCode, int ToWarehouseDimensionId, DateOnly ShippedDate, byte Status, int AgeDays);
 
     private static string? Money(decimal? value) => value?.ToString("0.00", CultureInfo.InvariantCulture);
 
@@ -164,11 +164,11 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             new { CompanyId = companyId, DocumentId = documentId, LineIds = Tvp.Ids(lineIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
     }
 
-    private sealed record ItemRow(int Id, string DocumentType, string? Number, DateTime DocumentDate, byte Status, byte ApprovalStatus, bool IsReversal,
+    private sealed record ItemRow(int Id, string DocumentType, string? Number, DateOnly DocumentDate, byte Status, byte ApprovalStatus, bool IsReversal,
         int? FromWarehouseId, string? FromWarehouseCode, int? FromWarehouseDimensionId, int? ToWarehouseId, string? ToWarehouseCode,
         int? ToWarehouseDimensionId, string? ReasonName, decimal? TotalCost, int LineCount);
 
-    private sealed record HeaderRow(int Id, string DocumentType, string? Number, DateTime DocumentDate, DateTime AccountingDate, int? FromDepotId,
+    private sealed record HeaderRow(int Id, string DocumentType, string? Number, DateOnly DocumentDate, DateOnly AccountingDate, int? FromDepotId,
         int? FromWarehouseId, string? FromWarehouseCode, int? FromWarehouseDimensionId, int? ToDepotId, int? ToWarehouseId, string? ToWarehouseCode,
         int? ToWarehouseDimensionId, int? ReasonId, string? ReasonCode, string? ReasonName, bool? RequiresAttachment, int? PartnerId, int? CostCenterId,
         int? ProjectId, int? EmployeeId, byte? TransferMode, int? TransitShipmentId, int? RelatedDocumentId, bool IsReversal, byte Status, byte ApprovalStatus,
@@ -178,7 +178,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
     private sealed record LineRow(long Id, int LineNumber, int ItemVariantId, string VariantCode, string ItemNameSnapshot, int? UomId, decimal Qty, decimal UomFactor,
         decimal QtyBase, decimal? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
         decimal? ReceivedQtyBase, decimal? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, decimal? UnitCostPosted,
-        decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateTime? ExpiryDate, bool ConfirmNewExpiry, bool ToConstruction,
+        decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateOnly? ExpiryDate, bool ConfirmNewExpiry, bool ToConstruction,
         int? EmployeeId, int? LocationId, bool IsInventoryObject, string? EmployeeName);
 
     private sealed record ReasonRow(int Id, string Code, string Name, short Direction, byte VatTreatment, bool IsDeductible, bool RequiresAttachment,

@@ -11,20 +11,20 @@ public sealed class ReportDefinitionStore(IDbSession session) : IReportDefinitio
 {
     public async Task<IReadOnlyList<ReportDefinitionItemDto>> ListAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_ReportDefinition_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new ReportDefinitionItemDto(r.Id, r.Code, r.Name, r.Kind, r.Version, D(r.ValidFrom), D(r.ValidTo), r.Rows)).ToList();
+        .Select(r => new ReportDefinitionItemDto(r.Id, r.Code, r.Name, r.Kind, r.Version, r.ValidFrom, r.ValidTo, r.Rows)).ToList();
 
     public async Task<ReportDefinitionData?> GetAsync(int companyId, int? id, string? code, DateOnly? onDate, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ReportDefinition_Get", new
         {
-            CompanyId = companyId, Id = id, Code = code, OnDate = onDate?.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Id = id, Code = code, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ReportRowDto>().ConfigureAwait(false)).ToList();
         var codes = (await grid.ReadAsync<string>().ConfigureAwait(false)).ToList();
         var dims = (await grid.ReadAsync<ReportDimension>().ConfigureAwait(false)).ToList();
         var columns = (await grid.ReadAsync<ReportColumnDto>().ConfigureAwait(false)).ToList();
-        return h is null ? null : new ReportDefinitionData(new ReportDefinitionDto(h.Id, h.Code, h.Name, h.Kind, h.ChartId, h.Version, D(h.ValidFrom), D(h.ValidTo),
+        return h is null ? null : new ReportDefinitionData(new ReportDefinitionDto(h.Id, h.Code, h.Name, h.Kind, h.ChartId, h.Version, h.ValidFrom, h.ValidTo,
             h.RowVersion, rows, columns), codes, dims);
     }
 
@@ -55,9 +55,7 @@ public sealed class ReportDefinitionStore(IDbSession session) : IReportDefinitio
             .ToList();
     }
 
-    private static DateOnly? D(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
+    private sealed record ItemRow(int Id, string Code, string Name, byte Kind, short Version, DateOnly? ValidFrom, DateOnly? ValidTo, int Rows);
 
-    private sealed record ItemRow(int Id, string Code, string Name, byte Kind, short Version, DateTime? ValidFrom, DateTime? ValidTo, int Rows);
-
-    private sealed record HeaderRow(int Id, string Code, string Name, byte Kind, int? ChartId, short Version, DateTime? ValidFrom, DateTime? ValidTo, byte[] RowVersion);
+    private sealed record HeaderRow(int Id, string Code, string Name, byte Kind, int? ChartId, short Version, DateOnly? ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
 }

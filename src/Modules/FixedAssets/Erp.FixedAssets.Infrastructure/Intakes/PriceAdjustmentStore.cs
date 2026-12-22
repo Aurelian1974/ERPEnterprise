@@ -26,7 +26,7 @@ public sealed class PriceAdjustmentStore(IDbSession session) : IAssetPriceAdjust
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_AssetIntake_PriceAdjust", new
         {
             adjustment.CompanyId, UserId = userId, adjustment.TransactionTypeId, adjustment.Number,
-            DocumentDate = adjustment.DocumentDate.ToDateTime(TimeOnly.MinValue), adjustment.PartnerId, adjustment.SourceDocumentRef,
+            DocumentDate = adjustment.DocumentDate, adjustment.PartnerId, adjustment.SourceDocumentRef,
             Lines = JsonSerializer.Serialize(adjustment.Lines),
         }, ct)).ConfigureAwait(false);
         var header = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);

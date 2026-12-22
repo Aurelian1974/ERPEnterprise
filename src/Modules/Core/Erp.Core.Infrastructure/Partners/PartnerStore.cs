@@ -46,7 +46,7 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
         var properties = (await grid.ReadAsync<ValueRow>().ConfigureAwait(false))
             .Select(v => new PartnerPropertyValue(v.PropertyDefinitionId, v.ValueText,
                 v.ValueNumber?.ToString("0.######", CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? DateOnly.FromDateTime(date) : null, v.ValueBool, v.ValueOptionId, v.ValueUserId))
+                v.ValueDate, v.ValueBool, v.ValueOptionId, v.ValueUserId))
             .ToList();
         return row is null ? null : new PartnerDetailDto(row.Id, row.Code, row.Name, row.PartnerType, row.FiscalCode, row.HasPersonalId, row.IsCustomer,
             row.IsSupplier, row.PartnerGroupId, row.VatPayer, row.VatOnCollection, row.AnafInactive, Utc(row.AnafCheckedAt), row.TradeRegisterNo,
@@ -145,7 +145,7 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
         {
             table.AddRow(v.PropertyDefinitionId, v.ValueText?.Trim(),
                 v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : null,
+                v.ValueDate,
                 v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }
 
@@ -169,7 +169,7 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
         bool IsActive, DateTime CreatedAt, string ModifiedByName, DateTime LastChangedAt, byte[] RowVersion, int? OwnerCompanyId, int? OwnerBranchId,
         int? OwnerLocationId, string? OwnerName, string? DocumentLanguage);
 
-    private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateTime? ValueDate, bool? ValueBool,
+    private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateOnly? ValueDate, bool? ValueBool,
         int? ValueOptionId, int? ValueUserId);
 
     private sealed record HistoryRow(long Id, DateTime OccurredAt, string Action, string EntityType, long? EntityId, string UserName, string? Changes);

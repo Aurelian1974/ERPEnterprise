@@ -13,8 +13,8 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_EmployeeHandover_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new EmployeeHandoverListItemDto(r.Id, r.Number, r.EmployeeId, r.EmployeeName, DateOnly.FromDateTime(r.OpenedOn),
-            DateOnly.FromDateTime(r.LeaveDate), r.Status, FaAmounts.Money(r.ChargeTotal), r.Items, r.Resolved))];
+        return [.. rows.Select(r => new EmployeeHandoverListItemDto(r.Id, r.Number, r.EmployeeId, r.EmployeeName, r.OpenedOn,
+            r.LeaveDate, r.Status, FaAmounts.Money(r.ChargeTotal), r.Items, r.Resolved))];
     }
 
     public async Task<EmployeeHandoverData?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -30,7 +30,7 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
         var items = (await grid.ReadAsync<ItemRow>().ConfigureAwait(false)).Select(i => new EmployeeHandoverItemData(i.Id, i.Kind, i.AssetId, i.InUseRecordId,
             i.Code, i.Name, i.LocationName, i.Quantity, i.Value, i.Resolution, i.ResolutionDocumentType, i.ResolutionDocumentId, i.DocumentNumber,
             i.DocumentTransactionCode, (byte?)i.DocumentStatus, i.ThirdPartyAssetId)).ToList();
-        return new EmployeeHandoverData(h.Id, h.Number, h.EmployeeId, h.EmployeeName, DateOnly.FromDateTime(h.OpenedOn), DateOnly.FromDateTime(h.LeaveDate),
+        return new EmployeeHandoverData(h.Id, h.Number, h.EmployeeId, h.EmployeeName, h.OpenedOn, h.LeaveDate,
             h.SuccessorEmployeeId, h.SuccessorName, h.Status, h.ChargeTotal, h.Notes, items, h.RowVersion, h.WithholdingBasis, h.WithholdingAmount);
     }
 
@@ -39,7 +39,7 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
     {
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_EmployeeHandover_Open", new
         {
-            CompanyId = companyId, UserId = userId, EmployeeId = employeeId, Number = number, OpenedOn = Day(openedOn), LeaveDate = Day(leaveDate),
+            CompanyId = companyId, UserId = userId, EmployeeId = employeeId, Number = number, OpenedOn = openedOn, LeaveDate = leaveDate,
             SuccessorEmployeeId = successorEmployeeId, Notes = notes,
         }, ct)).ConfigureAwait(false);
         return new SavedEmployeeHandover(row.Id, row.RowVersion);
@@ -71,12 +71,10 @@ public sealed class EmployeeHandoverStore(IDbSession session) : IEmployeeHandove
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_EmployeeHandover_Cancel",
             new { CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion }, ct));
 
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record ListRow(long Id, string Number, int EmployeeId, string EmployeeName, DateTime OpenedOn, DateTime LeaveDate, byte Status,
+    private sealed record ListRow(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate, byte Status,
         decimal? ChargeTotal, int Items, int Resolved);
 
-    private sealed record HeaderRow(long Id, string Number, int EmployeeId, string EmployeeName, DateTime OpenedOn, DateTime LeaveDate,
+    private sealed record HeaderRow(long Id, string Number, int EmployeeId, string EmployeeName, DateOnly OpenedOn, DateOnly LeaveDate,
         int? SuccessorEmployeeId, string? SuccessorName, byte Status, decimal? ChargeTotal, string? Notes, DateTime? ClosedAt, byte[] RowVersion,
         byte? WithholdingBasis, decimal? WithholdingAmount);
 

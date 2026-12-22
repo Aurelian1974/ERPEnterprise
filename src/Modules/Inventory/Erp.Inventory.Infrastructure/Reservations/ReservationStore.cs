@@ -37,7 +37,7 @@ public sealed class ReservationStore(IDbSession session) : IReservationStore
             {
                 request.CompanyId, request.SourceModule, request.SourceDocumentType, request.SourceDocumentId, request.SourceLineId, request.DepotId,
                 request.WarehouseId, request.ItemVariantId, request.LotId, request.SerialId, request.QtyBase, Kind = (byte)request.Kind, request.PartnerId,
-                RequiredDate = request.RequiredDate.ToDateTime(TimeOnly.MinValue), request.Priority, request.ExpiresAt, request.AllowWaiting,
+                RequiredDate = request.RequiredDate, request.Priority, request.ExpiresAt, request.AllowWaiting,
                 Reason = reason, UserId = userId,
             }, ct)).ConfigureAwait(false)).ToList());
 

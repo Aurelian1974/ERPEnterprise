@@ -12,17 +12,17 @@ public sealed class InUseSheetStore(IDbSession session) : IInUseSheetStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_InUseSheet", new
         {
-            CompanyId = companyId, EmployeeId = employeeId, LocationId = locationId, AtDate = atDate.ToDateTime(TimeOnly.MinValue),
-            FromDate = fromDate?.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, EmployeeId = employeeId, LocationId = locationId, AtDate = atDate,
+            FromDate = fromDate,
         }, ct)).ConfigureAwait(false);
         var positions = (await grid.ReadAsync<PositionRow>().ConfigureAwait(false)).ToList();
         var movements = (await grid.ReadAsync<MovementRow>().ConfigureAwait(false)).ToList();
         var header = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);
         return new InUseSheetData(header.EmployeeName, header.LocationName,
             [.. positions.Select(p => new InUseSheetPositionRow(p.Id, p.ItemId, p.ItemCode, p.ItemName, p.UomCode, p.IndividualNumber, p.Quantity,
-                p.UnitValue, p.Value, DateOnly.FromDateTime(p.IssuedOn), DateOnly.FromDateTime(p.PlacedOn), p.EmployeeId, p.EmployeeName, p.LocationId,
-                p.LocationName, p.IssueNumber, p.TransactionCode, p.LastConfirmedOn is { } c ? DateOnly.FromDateTime(c) : null))],
-            [.. movements.Select(m => new InUseSheetMovementRow(DateOnly.FromDateTime(m.MovementDate), m.MovementType, m.InUseRecordId, m.ItemName,
+                p.UnitValue, p.Value, p.IssuedOn, p.PlacedOn, p.EmployeeId, p.EmployeeName, p.LocationId,
+                p.LocationName, p.IssueNumber, p.TransactionCode, p.LastConfirmedOn))],
+            [.. movements.Select(m => new InUseSheetMovementRow(m.MovementDate, m.MovementType, m.InUseRecordId, m.ItemName,
                 m.IndividualNumber, m.Quantity, m.Value, m.DocumentNumber, m.TransactionCode))]);
     }
 
@@ -33,23 +33,23 @@ public sealed class InUseSheetStore(IDbSession session) : IInUseSheetStore
     {
         return await session.Connection.QuerySingleAsync<int>(session.Proc("fa.usp_InUseReceipt_Confirm", new
         {
-            CompanyId = companyId, UserId = userId, AtDate = atDate.ToDateTime(TimeOnly.MinValue), Records = Tvp.Ids(recordIds, "fa.AssetIdList"),
+            CompanyId = companyId, UserId = userId, AtDate = atDate, Records = Tvp.Ids(recordIds, "fa.AssetIdList"),
         }, ct)).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<UnconfirmedReceiptDto>> UnconfirmedAsync(int companyId, DateOnly atDate, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<UnconfirmedRow>(session.Proc("fa.usp_InUseReceipt_Unconfirmed",
-            new { CompanyId = companyId, AtDate = atDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            new { CompanyId = companyId, AtDate = atDate }, ct)).ConfigureAwait(false))
             .Select(r => new UnconfirmedReceiptDto(r.EmployeeId, r.EmployeeNo, r.EmployeeName, r.Positions, r.Unconfirmed,
-                r.LastConfirmedOn is { } c ? DateOnly.FromDateTime(c) : null))];
+                r.LastConfirmedOn))];
 
-    private sealed record UnconfirmedRow(int EmployeeId, string EmployeeNo, string EmployeeName, int Positions, int Unconfirmed, DateTime? LastConfirmedOn);
+    private sealed record UnconfirmedRow(int EmployeeId, string EmployeeNo, string EmployeeName, int Positions, int Unconfirmed, DateOnly? LastConfirmedOn);
 
     private sealed record PositionRow(long Id, int ItemId, string ItemCode, string ItemName, string UomCode, string? IndividualNumber, decimal Quantity,
-        decimal UnitValue, decimal Value, DateTime IssuedOn, DateTime PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
-        string? IssueNumber, string TransactionCode, DateTime? LastConfirmedOn);
+        decimal UnitValue, decimal Value, DateOnly IssuedOn, DateOnly PlacedOn, int? EmployeeId, string? EmployeeName, int? LocationId, string? LocationName,
+        string? IssueNumber, string TransactionCode, DateOnly? LastConfirmedOn);
 
-    private sealed record MovementRow(DateTime MovementDate, string MovementType, long InUseRecordId, string ItemName, string? IndividualNumber,
+    private sealed record MovementRow(DateOnly MovementDate, string MovementType, long InUseRecordId, string ItemName, string? IndividualNumber,
         decimal Quantity, decimal Value, string? DocumentNumber, string? TransactionCode);
 
     private sealed record HeaderRow(string? EmployeeName, string? LocationName);

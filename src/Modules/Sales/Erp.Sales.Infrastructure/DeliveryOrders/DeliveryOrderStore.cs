@@ -18,9 +18,9 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
         ArgumentNullException.ThrowIfNull(query);
         return [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_DeliveryOrder_List", new
         {
-            CompanyId = companyId, Status = (byte?)query.Status, query.WarehouseId, PlannedDate = Day(query.PlannedDate),
+            CompanyId = companyId, Status = (byte?)query.Status, query.WarehouseId, PlannedDate = query.PlannedDate,
             Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim(),
-        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryOrderRow(r.Id, r.Number, Of(r.DocDate), r.WarehouseId, Of(r.PlannedDate), r.DeliveryPlanId,
+        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryOrderRow(r.Id, r.Number, r.DocDate, r.WarehouseId, r.PlannedDate, r.DeliveryPlanId,
             r.AssignedToUserId, r.AssignedToName, r.Priority, (DeliveryOrderStatus)r.Status, r.NeedsRework, r.OrderChanged, r.GrossWeightKg, r.LineCount,
             r.CustomerCount, r.QtyRequested, r.QtyPicked))];
     }
@@ -35,7 +35,7 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
             return null;
         }
 
-        var header = new DeliveryOrderHeaderDto(h.Id, h.Number, Of(h.DocDate), h.TransactionTypeId, h.TransactionCode, h.WarehouseId, h.DepotId, Of(h.PlannedDate),
+        var header = new DeliveryOrderHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.TransactionCode, h.WarehouseId, h.DepotId, h.PlannedDate,
             h.DeliveryPlanId, h.DeliveryPlanNumber, h.AssignedToUserId, h.AssignedToName, h.Priority, (DeliveryOrderStatus)h.Status, h.PackagesCount,
             h.PalletsCount, h.GrossWeightKg, h.VolumeM3, h.NoteToWarehouse, h.NeedsRework, h.OrderChanged, h.ReleasedAt, h.CompletedAt, h.CreatedAt, h.CreatedBy,
             h.CreatedByName, h.RowVersion);
@@ -43,7 +43,7 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
             l.SalesOrderId, l.SalesOrderNumber, l.PartnerId, l.PartnerName, l.DeliveryPointId, l.ItemVariantId, l.VariantCode, l.VariantName, l.IsStockable,
             l.UomCode, l.QtyRequested, l.QtyPicked, l.DifferenceReasonId, l.MinShelfLifeDays, l.GrossWeightKg, l.DeliveredQtyBase, l.DraftNoteQtyBase)).ToList();
         var picks = (await grid.ReadAsync<PickRow>().ConfigureAwait(false)).Select(p => new DeliveryOrderPickDto(p.Id, p.LineId, p.LotId, p.SerialId, p.LotCode,
-            Dates.Of(p.ExpiryDate), p.QtyProposed, p.QtyPicked, p.LotOverrideReason, p.PickedBy, p.PickedAt, p.DeliveredQtyBase)).ToList();
+            p.ExpiryDate, p.QtyProposed, p.QtyPicked, p.LotOverrideReason, p.PickedBy, p.PickedAt, p.DeliveredQtyBase)).ToList();
         return new DeliveryOrderDetail(header, lines, picks);
     }
 
@@ -72,7 +72,7 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
         [.. (await session.Connection.QueryAsync<PickWrittenRow>(session.Proc("sales.usp_DeliveryOrder_WritePicks", new
         {
             CompanyId = companyId, Id = id, Lines = JsonSerializer.Serialize(lines), Picks = JsonSerializer.Serialize(picks), UserId = userId,
-        }, ct)).ConfigureAwait(false)).Select(p => new DeliveryPickRow(p.Id, p.LineId, p.LotId, p.SerialId, p.LotCode, Dates.Of(p.ExpiryDate), p.QtyProposed,
+        }, ct)).ConfigureAwait(false)).Select(p => new DeliveryPickRow(p.Id, p.LineId, p.LotId, p.SerialId, p.LotCode, p.ExpiryDate, p.QtyProposed,
             p.QtyPicked))];
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
@@ -92,24 +92,18 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
                           WHERE l.DeliveryOrderId = o.Id AND k.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@PickIds)));
             """, new { CompanyId = companyId, PickIds = JsonSerializer.Serialize(pickIds) }, ct)).ConfigureAwait(false)];
 
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private static DateTime? Day(DateOnly? d) => d?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record LineIdRow(short LineNo, long Id);
 
     private sealed record ClosedRow(long LineId, long SalesOrderId, decimal QtyBase);
 
-    private sealed record ListRow(long Id, string Number, DateTime DocDate, int WarehouseId, DateTime PlannedDate, long? DeliveryPlanId, int? AssignedToUserId,
+    private sealed record ListRow(long Id, string Number, DateOnly DocDate, int WarehouseId, DateOnly PlannedDate, long? DeliveryPlanId, int? AssignedToUserId,
         string? AssignedToName, byte Priority, byte Status, bool NeedsRework, bool OrderChanged, decimal GrossWeightKg, int LineCount, int CustomerCount,
         decimal QtyRequested, decimal QtyPicked);
 
-    private sealed record HeaderRow(long Id, string Number, DateTime DocDate, int TransactionTypeId, string TransactionCode, int WarehouseId, int? DepotId,
-        DateTime PlannedDate, long? DeliveryPlanId, string? DeliveryPlanNumber, int? AssignedToUserId, string? AssignedToName, byte Priority, byte Status,
+    private sealed record HeaderRow(long Id, string Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, int WarehouseId, int? DepotId,
+        DateOnly PlannedDate, long? DeliveryPlanId, string? DeliveryPlanNumber, int? AssignedToUserId, string? AssignedToName, byte Priority, byte Status,
         short? PackagesCount, short? PalletsCount, decimal GrossWeightKg, decimal? VolumeM3, string? NoteToWarehouse, bool NeedsRework, bool OrderChanged,
         DateTime? ReleasedAt, DateTime? CompletedAt, DateTime CreatedAt, int CreatedBy, string CreatedByName, byte[] RowVersion);
 
@@ -117,10 +111,10 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
         int? DeliveryPointId, int ItemVariantId, string VariantCode, string VariantName, bool IsStockable, string UomCode, decimal QtyRequested,
         decimal QtyPicked, int? DifferenceReasonId, short? MinShelfLifeDays, decimal GrossWeightKg, decimal DeliveredQtyBase, decimal DraftNoteQtyBase);
 
-    private sealed record PickRow(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateTime? ExpiryDate, decimal QtyProposed,
+    private sealed record PickRow(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyProposed,
         decimal? QtyPicked, byte? LotOverrideReason, int? PickedBy, DateTime? PickedAt, decimal DeliveredQtyBase);
 
-    private sealed record PickWrittenRow(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateTime? ExpiryDate, decimal QtyProposed,
+    private sealed record PickWrittenRow(long Id, long LineId, int? LotId, int? SerialId, string? LotCode, DateOnly? ExpiryDate, decimal QtyProposed,
         decimal? QtyPicked);
 }
 

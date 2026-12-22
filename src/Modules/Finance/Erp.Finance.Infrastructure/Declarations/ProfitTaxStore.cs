@@ -28,7 +28,7 @@ public sealed class ProfitTaxStore(IDbSession session) : IProfitTaxStore
         var rules = (await grid.ReadAsync<(string Code, decimal Value)>().ConfigureAwait(false)).ToDictionary(r => r.Code, r => r.Value, StringComparer.Ordinal);
         var history = (await grid.ReadAsync<(short Year, decimal FiscalResult, decimal LossUsed, int RecoveryYears)>().ConfigureAwait(false))
             .Select(y => new ProfitTaxYear(y.Year, y.FiscalResult, y.LossUsed, y.RecoveryYears)).ToList();
-        return new ProfitTaxData(turnover, DateOnly.FromDateTime(h.YearStart), DateOnly.FromDateTime(h.QuarterEnd), h.LastMonthStatus, h.Regime, h.Rate, h.PriorTax,
+        return new ProfitTaxData(turnover, h.YearStart, h.QuarterEnd, h.LastMonthStatus, h.Regime, h.Rate, h.PriorTax,
             manual, accounts.TryGetValue("691", out var e) ? e : null, accounts.TryGetValue("4411", out var p) ? p : null, h.SalaryExpense, h.NetTurnover, h.EurRate,
             rules, history);
     }
@@ -47,7 +47,7 @@ public sealed class ProfitTaxStore(IDbSession session) : IProfitTaxStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_ProfitTax_Get", new
         {
-            CompanyId = companyId, Year = (short?)year, Quarter = quarter, PeriodTo = periodTo?.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Year = (short?)year, Quarter = quarter, PeriodTo = periodTo,
         }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<Row>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<(string RowCode, string Label, int SortOrder, bool IsManual, decimal Amount, string? Reason)>().ConfigureAwait(false))
@@ -61,7 +61,7 @@ public sealed class ProfitTaxStore(IDbSession session) : IProfitTaxStore
     {
         var r = await session.Connection.QuerySingleAsync<(long EntryId, bool IsNew, int OldVersion, decimal OldTotal)>(session.Proc("fin.usp_SystemEntry_Write", new
         {
-            CompanyId = companyId, EntryId = entryId, AccountingDate = date.ToDateTime(TimeOnly.MinValue), SourceKind = (byte)4,
+            CompanyId = companyId, EntryId = entryId, AccountingDate = date, SourceKind = (byte)4,
             SourceDocumentType = "Finance.ProfitTax", SourceDocumentId = (long)computationId, Description = reason, Reason = reason, UserId = userId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new { accountId = l.AccountId, side = l.Side, amountRon = l.AmountRon })),
         }, ct)).ConfigureAwait(false);
@@ -76,18 +76,18 @@ public sealed class ProfitTaxStore(IDbSession session) : IProfitTaxStore
         (await RuleListAsync(at, ct).ConfigureAwait(false)).ToDictionary(r => r.Code, r => r.Value, StringComparer.Ordinal);
 
     public async Task<IReadOnlyList<ProfitTaxRuleDto>> RuleListAsync(DateOnly at, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(string Code, decimal Value, DateTime ValidFrom, string Description)>(session.Proc("fin.usp_ProfitTaxRule_List",
-            new { At = at.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
-        .Select(r => new ProfitTaxRuleDto(r.Code, r.Value, DateOnly.FromDateTime(r.ValidFrom), r.Description)).ToList();
+        (await session.Connection.QueryAsync<(string Code, decimal Value, DateOnly ValidFrom, string Description)>(session.Proc("fin.usp_ProfitTaxRule_List",
+            new { At = at }, ct)).ConfigureAwait(false))
+        .Select(r => new ProfitTaxRuleDto(r.Code, r.Value, r.ValidFrom, r.Description)).ToList();
 
     public async Task<IReadOnlyList<ProfitTaxRegimeDto>> RegimesAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<RegimeRow>(session.Proc("fin.usp_ProfitTaxRegime_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-        .Select(r => new ProfitTaxRegimeDto(r.Id, DateOnly.FromDateTime(r.ValidFrom), r.Regime, r.Rate, r.Note, r.RowVersion)).ToList();
+        .Select(r => new ProfitTaxRegimeDto(r.Id, r.ValidFrom, r.Regime, r.Rate, r.Note, r.RowVersion)).ToList();
 
     public Task<int> SaveRegimeAsync(int companyId, DateOnly validFrom, byte regime, decimal? rate, string? note, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_ProfitTaxRegime_Save", new
         {
-            CompanyId = companyId, ValidFrom = validFrom.ToDateTime(TimeOnly.MinValue), Regime = regime, Rate = rate, Note = note, UserId = userId,
+            CompanyId = companyId, ValidFrom = validFrom, Regime = regime, Rate = rate, Note = note, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<ProfitTaxRowAccountDto>> RowAccountsAsync(int companyId, int year, byte quarter, string rowCode, CancellationToken ct) =>
@@ -95,10 +95,10 @@ public sealed class ProfitTaxStore(IDbSession session) : IProfitTaxStore
             new { CompanyId = companyId, Year = (short)year, Quarter = quarter, RowCode = rowCode }, ct)).ConfigureAwait(false))
         .Select(r => new ProfitTaxRowAccountDto(r.AccountCode, r.AccountName, r.TaxTreatment, Money.Format(r.Amount))).ToList();
 
-    private sealed record Header(DateTime YearStart, DateTime QuarterEnd, byte? LastMonthStatus, byte Regime, decimal? Rate, decimal PriorTax, decimal SalaryExpense,
+    private sealed record Header(DateOnly YearStart, DateOnly QuarterEnd, byte? LastMonthStatus, byte Regime, decimal? Rate, decimal PriorTax, decimal SalaryExpense,
         decimal NetTurnover, decimal? EurRate);
 
-    private sealed record RegimeRow(int Id, DateTime ValidFrom, byte Regime, decimal? Rate, string? Note, byte[] RowVersion);
+    private sealed record RegimeRow(int Id, DateOnly ValidFrom, byte Regime, decimal? Rate, string? Note, byte[] RowVersion);
 
     private sealed record Row(int Id, short Year, byte Quarter, byte Regime, decimal TaxRate, decimal TaxDue, long? EntryId, int? EntryNumber, decimal? PostedAmount,
         DateTime CalculatedAt, DateTime? PostedAt, int Hash);

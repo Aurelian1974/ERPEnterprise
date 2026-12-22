@@ -30,7 +30,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     public async Task<ProformaDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_Proforma_Get",
-            new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Id = id, UserId = userId, Today = today }, ct)).ConfigureAwait(false);
         var h = (await grid.ReadAsync<HeaderRow>().ConfigureAwait(false)).SingleOrDefault();
         if (h is null)
         {
@@ -40,7 +40,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new ProformaLineDto(l.Id, l.LineNo, l.SourceLineId, l.ItemVariantId,
             l.VariantCode, l.UomId, l.UomCode, l.Qty, l.UnitPrice, l.Description, l.VatRateId, l.VatPercent, l.NetAmount, l.VatAmount)).ToList();
         var payments = (await grid.ReadAsync<PaymentRow>().ConfigureAwait(false)).Select(Payment).ToList();
-        var header = new ProformaHeaderDto(h.Id, h.Number, Of(h.DocDate), Of(h.DueDate), h.TransactionTypeId, h.TransactionCode, (ProformaKind)h.Kind, h.PartnerId,
+        var header = new ProformaHeaderDto(h.Id, h.Number, h.DocDate, h.DueDate, h.TransactionTypeId, h.TransactionCode, (ProformaKind)h.Kind, h.PartnerId,
             h.PartnerName, h.SalesOrderId, h.SalesOrderNumber, h.SalesQuoteId, h.SalesQuoteNumber, h.AdvancePct, h.AdvanceAmount, h.CurrencyCode.Trim(),
             h.ExchangeRate, h.NetAmount, h.VatAmount, h.TotalAmount, h.TotalAmountRon, h.PaidAmount, (ProformaStatus)h.Status, h.Email, h.Note, h.IssuedAt,
             h.CancelledAt, h.CancelNote, h.CreatedBy, h.CreatedByName, h.RowVersion);
@@ -52,8 +52,8 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
         ArgumentNullException.ThrowIfNull(query);
         return (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_Proforma_List", new
         {
-            CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesOrderId, query.Search,
-        }, ct)).ConfigureAwait(false)).Select(r => new ProformaRow(r.Id, r.Number, Of(r.DocDate), Of(r.DueDate), (ProformaKind)r.Kind, r.PartnerId, r.PartnerName,
+            CompanyId = companyId, UserId = userId, Today = today, Status = (byte?)query.Status, query.PartnerId, query.SalesOrderId, query.Search,
+        }, ct)).ConfigureAwait(false)).Select(r => new ProformaRow(r.Id, r.Number, r.DocDate, r.DueDate, (ProformaKind)r.Kind, r.PartnerId, r.PartnerName,
             r.SalesOrderId, r.SalesOrderNumber, r.CurrencyCode.Trim(), r.TotalAmount, r.PaidAmount, (ProformaStatus)r.Status)).ToList();
     }
 
@@ -73,7 +73,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
         return PaymentAsync(new
         {
             CompanyId = companyId, Id = id, Link = true, payment.SourceModule, payment.SourceDocumentId, payment.SourceLineId, payment.Number,
-            PaymentDate = Day(payment.PaymentDate), payment.Amount, payment.AmountRon, payment.MatchedBy, UserId = userId,
+            PaymentDate = payment.PaymentDate, payment.Amount, payment.AmountRon, payment.MatchedBy, UserId = userId,
         }, ct);
     }
 
@@ -93,7 +93,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
 
     public async Task<IReadOnlyList<ProformaDto>> GetOpenAsync(int companyId, int partnerId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<OpenRow>(session.Proc("sales.usp_Proforma_Lookup", new { CompanyId = companyId, Mode = (byte)3, PartnerId = partnerId }, ct))
-            .ConfigureAwait(false)).Select(r => new ProformaDto(r.Id, r.Number, Of(r.DocDate), Of(r.DueDate), (ProformaKind)r.Kind, r.PartnerId, r.SalesOrderId,
+            .ConfigureAwait(false)).Select(r => new ProformaDto(r.Id, r.Number, r.DocDate, r.DueDate, (ProformaKind)r.Kind, r.PartnerId, r.SalesOrderId,
             r.CurrencyCode.Trim(), r.TotalAmount, r.PaidAmount)).ToList();
 
     public async Task<IReadOnlyList<ProformaPaymentDto>> GetPaymentsAsync(int companyId, long proformaId, CancellationToken ct) =>
@@ -107,11 +107,7 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     }
 
     private static ProformaPaymentDto Payment(PaymentRow r) => new(r.Id, r.ProformaId, r.SourceModule, r.SourceDocumentId, r.SourceLineId, r.Number,
-        Of(r.PaymentDate), r.Amount, r.AmountRon, r.MatchedBy, r.LinkedAt);
-
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
+        r.PaymentDate, r.Amount, r.AmountRon, r.MatchedBy, r.LinkedAt);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -122,10 +118,10 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
 
     private sealed record FoundRow(long Id, string CurrencyCode, decimal ExchangeRate);
 
-    private sealed record OpenRow(long Id, string Number, DateTime DocDate, DateTime DueDate, byte Kind, int PartnerId, long? SalesOrderId, string CurrencyCode,
+    private sealed record OpenRow(long Id, string Number, DateOnly DocDate, DateOnly DueDate, byte Kind, int PartnerId, long? SalesOrderId, string CurrencyCode,
         decimal TotalAmount, decimal PaidAmount);
 
-    private sealed record HeaderRow(long Id, string? Number, DateTime DocDate, DateTime DueDate, int TransactionTypeId, string TransactionCode, byte Kind,
+    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, DateOnly DueDate, int TransactionTypeId, string TransactionCode, byte Kind,
         int PartnerId, string PartnerName, long? SalesOrderId, string? SalesOrderNumber, long? SalesQuoteId, string? SalesQuoteNumber, decimal? AdvancePct,
         decimal? AdvanceAmount, string CurrencyCode, decimal ExchangeRate, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal TotalAmountRon,
         decimal PaidAmount, byte Status, string? Email, string? Note, DateTime? IssuedAt, DateTime? CancelledAt, string? CancelNote, int CreatedBy,
@@ -134,10 +130,10 @@ public sealed class ProformaStore(IDbSession session) : ISalesProformaStore, IPr
     private sealed record LineRow(long Id, short LineNo, long? SourceLineId, int? ItemVariantId, string? VariantCode, int? UomId, string? UomCode, decimal? Qty,
         decimal? UnitPrice, string Description, int? VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount);
 
-    private sealed record PaymentRow(long Id, long ProformaId, string SourceModule, long SourceDocumentId, long SourceLineId, string? Number, DateTime PaymentDate,
+    private sealed record PaymentRow(long Id, long ProformaId, string SourceModule, long SourceDocumentId, long SourceLineId, string? Number, DateOnly PaymentDate,
         decimal Amount, decimal AmountRon, byte MatchedBy, DateTime LinkedAt);
 
-    private sealed record ListRow(long Id, string? Number, DateTime DocDate, DateTime DueDate, byte Kind, int PartnerId, string PartnerName, long? SalesOrderId,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, DateOnly DueDate, byte Kind, int PartnerId, string PartnerName, long? SalesOrderId,
         string? SalesOrderNumber, string CurrencyCode, decimal TotalAmount, decimal PaidAmount, byte Status);
 }
 
@@ -173,12 +169,12 @@ public sealed class SalesBacklogForecast(IDbSession session) : ISalesBacklogFore
 {
     public async Task<IReadOnlyList<SalesBacklogRow>> GetOpenAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(session.Proc("sales.usp_SalesBacklog_Forecast",
-            new { CompanyId = companyId, From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            new { CompanyId = companyId, From = from, To = to }, ct)).ConfigureAwait(false))
         .Select(r => new SalesBacklogRow(r.DocumentId, (SalesDocumentType)r.DocumentType, r.Number, r.PartnerId, r.CurrencyCode.Trim(), r.AmountWithVat,
-            r.AmountWithVatRon, DateOnly.FromDateTime(r.ExpectedReceiptDate), r.IsAdvance, r.IsOnHold)).ToList();
+            r.AmountWithVatRon, r.ExpectedReceiptDate, r.IsAdvance, r.IsOnHold)).ToList();
 
     private sealed record Row(long DocumentId, byte DocumentType, string Number, int PartnerId, string CurrencyCode, decimal AmountWithVat, decimal AmountWithVatRon,
-        DateTime ExpectedReceiptDate, bool IsAdvance, bool IsOnHold);
+        DateOnly ExpectedReceiptDate, bool IsAdvance, bool IsOnHold);
 }
 
 /// <summary>

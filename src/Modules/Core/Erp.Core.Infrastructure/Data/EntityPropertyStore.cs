@@ -19,7 +19,7 @@ public sealed class EntityPropertyStore(IDbSession session) : IEntityPropertySto
         var users = (await grid.ReadAsync<EntityPropertyUserDto>().ConfigureAwait(false)).ToList();
         var values = (await grid.ReadAsync<ValueRow>().ConfigureAwait(false))
             .Select(v => new EntityPropertyValue(v.PropertyDefinitionId, v.ValueText, v.ValueNumber?.ToString("0.######", CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? DateOnly.FromDateTime(date) : null, v.ValueBool, v.ValueOptionId, v.ValueUserId)).ToList();
+                v.ValueDate, v.ValueBool, v.ValueOptionId, v.ValueUserId)).ToList();
         return new EntityPropertiesDto(definitions, options, users, values);
     }
 
@@ -31,7 +31,7 @@ public sealed class EntityPropertyStore(IDbSession session) : IEntityPropertySto
         {
             table.AddRow(v.PropertyDefinitionId, v.ValueText,
                 v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : null,
+                v.ValueDate,
                 v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }
 
@@ -47,6 +47,6 @@ public sealed class EntityPropertyStore(IDbSession session) : IEntityPropertySto
     private sealed record DefinitionRow(int Id, string Code, string Name, byte DataType, byte AppliesTo, string Section, int SortOrder, bool IsRequired,
         bool IsFilterable);
 
-    private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateTime? ValueDate, bool? ValueBool, int? ValueOptionId,
+    private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateOnly? ValueDate, bool? ValueBool, int? ValueOptionId,
         int? ValueUserId);
 }

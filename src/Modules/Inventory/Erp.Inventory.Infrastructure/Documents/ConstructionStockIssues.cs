@@ -20,7 +20,7 @@ public sealed class ConsumptionLinkSource(IDbSession session) : ILinkableDocumen
         {
             query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.WarehouseId,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocDate), r.Status, null, null, null))];
+        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, null, null, null))];
     }
 
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
@@ -31,7 +31,7 @@ public sealed class ConsumptionLinkSource(IDbSession session) : ILinkableDocumen
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
 
-    private sealed record FindRow(int DocumentId, string Number, DateTime DocDate, byte Status);
+    private sealed record FindRow(int DocumentId, string Number, DateOnly DocDate, byte Status);
 
     private sealed record LineRow(int DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
 }
@@ -43,11 +43,11 @@ public sealed class ConstructionStockIssueReader(IDbSession session) : IConstruc
     {
         var rows = await session.Connection.QueryAsync<Row>(session.Proc("inv.usp_Consumption_ConstructionLines",
             new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds), ProjectId = projectId }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new ConstructionStockIssueLineDto(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocumentDate),
-            DateOnly.FromDateTime(r.AccountingDate), r.LineId, r.LineNumber, r.ItemVariantId, r.VariantCode, r.ItemName, r.QtyBase, r.CostAmount, r.ProjectId,
+        return [.. rows.Select(r => new ConstructionStockIssueLineDto(r.DocumentId, r.Number, r.DocumentDate,
+            r.AccountingDate, r.LineId, r.LineNumber, r.ItemVariantId, r.VariantCode, r.ItemName, r.QtyBase, r.CostAmount, r.ProjectId,
             r.CostCenterId, r.WarehouseId, r.WarehouseCode))];
     }
 
-    private sealed record Row(int DocumentId, string Number, DateTime DocumentDate, DateTime AccountingDate, long LineId, int LineNumber, int ItemVariantId,
+    private sealed record Row(int DocumentId, string Number, DateOnly DocumentDate, DateOnly AccountingDate, long LineId, int LineNumber, int ItemVariantId,
         string VariantCode, string ItemName, decimal QtyBase, decimal CostAmount, int? ProjectId, int? CostCenterId, int? WarehouseId, string? WarehouseCode);
 }

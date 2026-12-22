@@ -89,6 +89,19 @@ public sealed class DataHelpersTests
 
     [Fact]
     [Trait("Regula", "NET-08")]
+    public void AddRow_sends_a_day_as_midnight_in_a_date_time_column_and_keeps_it_in_a_date_only_column()
+    {
+        var day = new DateOnly(2026, 12, 21);
+        using var table = Tvp.Create(("Moment", typeof(DateTime?)), ("Day", typeof(DateOnly)));
+
+        table.AddRow(day, day);
+
+        Assert.Equal(new DateTime(2026, 12, 21, 0, 0, 0, DateTimeKind.Unspecified), table.Rows[0]["Moment"]);
+        Assert.Equal(day, table.Rows[0]["Day"]);
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-08")]
     public void An_id_list_has_one_id_column_without_duplicates()
     {
         using var ints = Tvp.IdTable(new[] { 3, 1, 3 });

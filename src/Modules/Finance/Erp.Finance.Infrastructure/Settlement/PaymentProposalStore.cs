@@ -17,10 +17,10 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         IReadOnlyList<string>? currencies, byte? maxPriority, int? excludeProposalId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<CandidateRow>(session.Proc("fin.usp_PaymentProposal_Candidates", new
         {
-            CompanyId = companyId, DueUntil = Day(dueUntil), PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds),
+            CompanyId = companyId, DueUntil = dueUntil, PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds),
             Currencies = currencies is null ? null : JsonSerializer.Serialize(currencies), MaxPriority = maxPriority, ExcludeProposalId = excludeProposalId,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new PayableCandidate(r.OpenItemId, r.PartnerId, r.PartnerName, r.DocumentNo, DateOnly.FromDateTime(r.DueDate), r.CurrencyCode.Trim(), r.OpenAmount,
+        .Select(r => new PayableCandidate(r.OpenItemId, r.PartnerId, r.PartnerName, r.DocumentNo, r.DueDate, r.CurrencyCode.Trim(), r.OpenAmount,
             r.ExchangeRate, r.PaymentPriority, r.PreferredTreasuryAccountId, r.AnafInactive, (EInvoiceStatus)r.EInvoiceStatus, r.SpvExempt, r.PartnerBankAccountId))
         .ToList();
 
@@ -40,14 +40,14 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
 
         foreach (var l in lines)
         {
-            table.AddRow(l.LineNumber, l.OpenItemId, l.PartnerId, Day(l.DueDate), l.CurrencyCode, l.OpenAmount, l.ProposedAmount, l.ProposedAmountRon, l.TreasuryAccountId,
+            table.AddRow(l.LineNumber, l.OpenItemId, l.PartnerId, l.DueDate, l.CurrencyCode, l.OpenAmount, l.ProposedAmount, l.ProposedAmountRon, l.TreasuryAccountId,
                 l.Priority, l.Warnings.Count == 0 ? null : JsonSerializer.Serialize(l.Warnings), (byte)l.LineStatus, l.RejectReason);
         }
 
         var saved = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentProposal_Save", new
         {
-            Id = id, CompanyId = companyId, Name = name, ProposalDate = Day(proposalDate), PlannedPaymentDate = Day(plannedPaymentDate),
-            DueDateUntil = Day(dueDateUntil), DefaultTreasuryAccountId = defaultAccountId, Lines = table.AsTableValuedParameter("fin.PaymentProposalLineList"),
+            Id = id, CompanyId = companyId, Name = name, ProposalDate = proposalDate, PlannedPaymentDate = plannedPaymentDate,
+            DueDateUntil = dueDateUntil, DefaultTreasuryAccountId = defaultAccountId, Lines = table.AsTableValuedParameter("fin.PaymentProposalLineList"),
             RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(saved.Id, saved.RowVersion);
@@ -64,7 +64,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         }
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
-            .Select(l => new ProposalLineDto(l.Id, l.LineNumber, l.OpenItemId, l.DocumentNo, l.PartnerId, l.PartnerName, DateOnly.FromDateTime(l.DueDate),
+            .Select(l => new ProposalLineDto(l.Id, l.LineNumber, l.OpenItemId, l.DocumentNo, l.PartnerId, l.PartnerName, l.DueDate,
                 l.CurrencyCode.Trim(), Money.Format(l.OpenAmount), Money.Format(l.ProposedAmount), Money.Format(l.ProposedAmountRon), l.TreasuryAccountId,
                 l.TreasuryAccountCode, l.TreasuryCurrencyCode.Trim(), l.Priority,
                 l.Warnings is null ? [] : JsonSerializer.Deserialize<List<string>>(l.Warnings) ?? [], (ProposalLineStatus)l.LineStatus, l.RejectReason,
@@ -72,8 +72,8 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         var approvals = (await grid.ReadAsync<(long Id, int SubmissionNo, byte Level, int UserId, string UserName, byte Decision, DateTime DecidedAt, string? Comment,
                 string? RejectedLineIds)>().ConfigureAwait(false))
             .Select(a => new ProposalApprovalDto(a.Id, a.SubmissionNo, a.Level, a.UserId, a.UserName, (ApprovalDecision)a.Decision, a.DecidedAt, a.Comment)).ToList();
-        return new ProposalDto(h.Id, h.Number, h.Name, DateOnly.FromDateTime(h.ProposalDate), DateOnly.FromDateTime(h.PlannedPaymentDate),
-            DateOnly.FromDateTime(h.DueDateUntil), h.DefaultTreasuryAccountId, h.DefaultTreasuryAccountCode, Money.Format(h.TotalAmountRon), Money.Format(h.MaxLineRon),
+        return new ProposalDto(h.Id, h.Number, h.Name, h.ProposalDate, h.PlannedPaymentDate,
+            h.DueDateUntil, h.DefaultTreasuryAccountId, h.DefaultTreasuryAccountCode, Money.Format(h.TotalAmountRon), Money.Format(h.MaxLineRon),
             h.RequiredApprovalLevel, h.CurrentApprovalLevel, h.SubmissionNo, (ProposalStatus)h.Status, h.LastApproverId, h.ReturnReason, h.SubmittedAt, h.ApprovedAt,
             h.GeneratedAt, h.CreatedBy, h.CreatedByName, lines, approvals, h.RowVersion);
     }
@@ -81,7 +81,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
     public async Task<IReadOnlyList<ProposalItemDto>> ListAsync(int companyId, ProposalStatus? status, int? pendingForUser, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ListRow>(session.Proc("fin.usp_PaymentProposal_List",
             new { CompanyId = companyId, Status = (byte?)status, PendingForUser = pendingForUser }, ct)).ConfigureAwait(false))
-        .Select(r => new ProposalItemDto(r.Id, r.Number, r.Name, DateOnly.FromDateTime(r.ProposalDate), DateOnly.FromDateTime(r.PlannedPaymentDate),
+        .Select(r => new ProposalItemDto(r.Id, r.Number, r.Name, r.ProposalDate, r.PlannedPaymentDate,
             Money.Format(r.TotalAmountRon), (ProposalStatus)r.Status, r.RequiredApprovalLevel, r.CurrentApprovalLevel, r.CreatedByName, r.LineCount, r.PartnerCount))
         .ToList();
 
@@ -132,20 +132,18 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
             Rules = JsonSerializer.Serialize(rules.Select(r => new { level = r.Level, thresholdRon = r.ThresholdRon, basis = r.Basis, approverRoleId = r.ApproverRoleId })),
         }, ct));
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record CandidateRow(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateTime DueDate, string CurrencyCode, decimal OpenAmount,
+    private sealed record CandidateRow(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateOnly DueDate, string CurrencyCode, decimal OpenAmount,
         decimal ExchangeRate, byte PaymentPriority, int? PreferredTreasuryAccountId, bool AnafInactive, byte EInvoiceStatus, bool SpvExempt, int? PartnerBankAccountId);
 
-    private sealed record HeaderRow(int Id, string Number, string? Name, DateTime ProposalDate, DateTime PlannedPaymentDate, DateTime DueDateUntil,
+    private sealed record HeaderRow(int Id, string Number, string? Name, DateOnly ProposalDate, DateOnly PlannedPaymentDate, DateOnly DueDateUntil,
         int DefaultTreasuryAccountId, string DefaultTreasuryAccountCode, decimal TotalAmountRon, byte? RequiredApprovalLevel, byte CurrentApprovalLevel, int SubmissionNo,
         byte Status, int? LastApproverId, string? ReturnReason, DateTime? SubmittedAt, DateTime? ApprovedAt, DateTime? GeneratedAt, int CreatedBy, string? CreatedByName,
         DateTime CreatedAt, byte[] RowVersion, decimal MaxLineRon);
 
-    private sealed record LineRow(long Id, int LineNumber, long OpenItemId, string DocumentNo, int PartnerId, string PartnerName, DateTime DueDate, string CurrencyCode,
+    private sealed record LineRow(long Id, int LineNumber, long OpenItemId, string DocumentNo, int PartnerId, string PartnerName, DateOnly DueDate, string CurrencyCode,
         decimal OpenAmount, decimal ProposedAmount, decimal ProposedAmountRon, int TreasuryAccountId, string TreasuryAccountCode, string TreasuryCurrencyCode, byte Priority,
         string? Warnings, byte LineStatus, string? RejectReason, int? PaymentOrderId, string? PaymentOrderNumber);
 
-    private sealed record ListRow(int Id, string Number, string? Name, DateTime ProposalDate, DateTime PlannedPaymentDate, decimal TotalAmountRon, byte Status,
+    private sealed record ListRow(int Id, string Number, string? Name, DateOnly ProposalDate, DateOnly PlannedPaymentDate, decimal TotalAmountRon, byte Status,
         byte? RequiredApprovalLevel, byte CurrentApprovalLevel, string? CreatedByName, int LineCount, int PartnerCount);
 }

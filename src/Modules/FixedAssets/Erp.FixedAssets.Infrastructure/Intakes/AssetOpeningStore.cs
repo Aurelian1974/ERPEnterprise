@@ -31,8 +31,8 @@ public sealed class AssetOpeningStore(IDbSession session) : IAssetOpeningStore
             ("Impairment", typeof(decimal)), ("RevaluationReserve", typeof(decimal)));
         foreach (var line in lines)
         {
-            lineTable.AddRow(line.LineNumber, line.InventoryNumber, line.IntakeDate.ToDateTime(TimeOnly.MinValue),
-                line.CommissioningDate.ToDateTime(TimeOnly.MinValue));
+            lineTable.AddRow(line.LineNumber, line.InventoryNumber, line.IntakeDate,
+                line.CommissioningDate);
             foreach (var book in line.Books)
             {
                 bookTable.AddRow(line.LineNumber, book.BookCode, book.GrossValue, book.Impairment, book.RevaluationReserve);
@@ -48,5 +48,5 @@ public sealed class AssetOpeningStore(IDbSession session) : IAssetOpeningStore
 
     public async Task<IReadOnlyList<OpeningGroupTotals>> TotalsAsync(int companyId, DateOnly openingDate, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<OpeningGroupTotals>(session.Proc("fa.usp_AssetOpening_Totals",
-            new { CompanyId = companyId, OpeningDate = openingDate.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, OpeningDate = openingDate }, ct)).ConfigureAwait(false)];
 }

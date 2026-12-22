@@ -16,8 +16,8 @@ public sealed class FiscalYearCloseStore(IDbSession session) : IFiscalYearCloseS
         var h = await grid.ReadSingleAsync<Header>().ConfigureAwait(false);
         var entries = (await grid.ReadAsync<(byte Kind, long EntryId)>().ConfigureAwait(false)).ToDictionary(e => e.Kind, e => e.EntryId);
         var carried = (await grid.ReadAsync<CarriedBalance>().ConfigureAwait(false)).ToList();
-        return new YearCloseData(h.YearId, DateOnly.FromDateTime(h.StartDate), DateOnly.FromDateTime(h.EndDate), h.OpenMonths, h.NextYearId,
-            h.NextStart is { } n ? DateOnly.FromDateTime(n) : null, h.Status, h.GrossProfit ?? 0, h.ShareCapital ?? 0, h.ExistingReserve ?? 0, entries, carried);
+        return new YearCloseData(h.YearId, h.StartDate, h.EndDate, h.OpenMonths, h.NextYearId,
+            h.NextStart, h.Status, h.GrossProfit ?? 0, h.ShareCapital ?? 0, h.ExistingReserve ?? 0, entries, carried);
     }
 
     public async Task<ClosingWrite> WriteAsync(int companyId, long? entryId, DateOnly date, byte sourceKind, int yearId, string description,
@@ -25,7 +25,7 @@ public sealed class FiscalYearCloseStore(IDbSession session) : IFiscalYearCloseS
     {
         var r = await session.Connection.QuerySingleAsync<(long EntryId, bool IsNew, int OldVersion, decimal OldTotal)>(session.Proc("fin.usp_SystemEntry_Write", new
         {
-            CompanyId = companyId, EntryId = entryId, AccountingDate = date.ToDateTime(TimeOnly.MinValue), SourceKind = sourceKind,
+            CompanyId = companyId, EntryId = entryId, AccountingDate = date, SourceKind = sourceKind,
             SourceDocumentType = "Finance.FiscalYearClose", SourceDocumentId = (long)yearId, Description = description, Reason = reason, UserId = userId,
             Lines = JsonSerializer.Serialize(lines.Select(l => new
             {
@@ -45,6 +45,6 @@ public sealed class FiscalYearCloseStore(IDbSession session) : IFiscalYearCloseS
             CompanyId = companyId, YearId = yearId, Status = status, Reason = reason, UserId = userId,
         }, ct));
 
-    private sealed record Header(int YearId, DateTime StartDate, DateTime EndDate, int OpenMonths, int? NextYearId, DateTime? NextStart, byte Status,
+    private sealed record Header(int YearId, DateOnly StartDate, DateOnly EndDate, int OpenMonths, int? NextYearId, DateOnly? NextStart, byte Status,
         decimal? GrossProfit, decimal? ShareCapital, decimal? ExistingReserve);
 }

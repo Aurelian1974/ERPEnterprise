@@ -17,17 +17,17 @@ public sealed class RecurringEntryStore(IDbSession session) : IRecurringEntrySto
         DateOnly? endDate, string? description, string lines, byte[]? rowVersion, int userId, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<(int, byte[])>(session.Proc("fin.usp_RecurringEntryTemplate_Save", new
         {
-            Id = id, CompanyId = companyId, Name = name, JournalId = journalId, Periodicity = periodicity, NextDate = Day(nextDate),
-            EndDate = endDate is { } e ? Day(e) : (DateTime?)null, Description = description, Lines = lines, RowVersion = rowVersion, UserId = userId,
+            Id = id, CompanyId = companyId, Name = name, JournalId = journalId, Periodicity = periodicity, NextDate = nextDate,
+            EndDate = endDate, Description = description, Lines = lines, RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<RecurringTemplateDto>> ListAsync(int companyId, DateOnly? dueOn, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(session.Proc("fin.usp_RecurringEntryTemplate_List", new
         {
-            CompanyId = companyId, DueOn = dueOn is { } d ? Day(d) : (DateTime?)null,
+            CompanyId = companyId, DueOn = dueOn,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new RecurringTemplateDto(r.Id, r.Name, r.JournalId, r.JournalCode, r.Periodicity, DateOnly.FromDateTime(r.NextDate),
-            r.EndDate is { } e ? DateOnly.FromDateTime(e) : null, r.Description, RecurringLines.Parse(r.Lines), r.IsActive, r.LastEntryId, r.RowVersion))
+        .Select(r => new RecurringTemplateDto(r.Id, r.Name, r.JournalId, r.JournalCode, r.Periodicity, r.NextDate,
+            r.EndDate, r.Description, RecurringLines.Parse(r.Lines), r.IsActive, r.LastEntryId, r.RowVersion))
         .ToList();
 
     public Task SetActiveAsync(int companyId, int id, bool isActive, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -39,18 +39,16 @@ public sealed class RecurringEntryStore(IDbSession session) : IRecurringEntrySto
     public async Task<decimal> AccountBalanceAsync(int companyId, int accountId, DateOnly asOf, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<decimal>(session.Proc("fin.usp_Account_BalanceAt", new
         {
-            CompanyId = companyId, AccountId = accountId, AsOf = Day(asOf),
+            CompanyId = companyId, AccountId = accountId, AsOf = asOf,
         }, ct)).ConfigureAwait(false);
 
     public async Task<bool> AdvanceAsync(int companyId, int id, DateOnly generatedFor, long? entryId, CancellationToken ct) =>
         await session.Connection.QuerySingleAsync<int>(session.Proc("fin.usp_RecurringEntryTemplate_Advance", new
         {
-            CompanyId = companyId, Id = id, GeneratedFor = Day(generatedFor), EntryId = entryId,
+            CompanyId = companyId, Id = id, GeneratedFor = generatedFor, EntryId = entryId,
         }, ct)).ConfigureAwait(false) == 1;
 
-    private static DateTime Day(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
-
-    private sealed record Row(int Id, string Name, int JournalId, string JournalCode, byte Periodicity, DateTime NextDate, DateTime? EndDate,
+    private sealed record Row(int Id, string Name, int JournalId, string JournalCode, byte Periodicity, DateOnly NextDate, DateOnly? EndDate,
         string? Description, string Lines, bool IsActive, long? LastEntryId, byte[] RowVersion);
 }
 

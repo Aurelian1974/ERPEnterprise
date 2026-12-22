@@ -14,8 +14,8 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
     public async Task<IReadOnlyList<AssetIntakeListItemDto>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetIntake_List",
-            new { CompanyId = companyId, Status = status, DateFrom = Date(from), DateTo = Date(to) }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetIntakeListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate), r.TransactionCode, r.AcquisitionModeCode,
+            new { CompanyId = companyId, Status = status, DateFrom = from, DateTo = to }, ct)).ConfigureAwait(false);
+        return [.. rows.Select(r => new AssetIntakeListItemDto(r.Id, r.Number, r.DocumentDate, r.TransactionCode, r.AcquisitionModeCode,
             r.PartnerId, r.PartnerName, r.Status, r.LineCount, FaAmounts.Money(r.TotalValue)))];
     }
 
@@ -31,16 +31,16 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var books = (await grid.ReadAsync<BookRow>().ConfigureAwait(false)).ToLookup(b => b.LineNumber);
-        return new AssetIntakeData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior, h.Number, DateOnly.FromDateTime(h.DocumentDate),
-            DateOnly.FromDateTime(h.AccountingDate), h.AcquisitionModeId, h.AcquisitionModeCode, h.PartnerId, h.PartnerName, h.SourceDocumentRef, h.CurrencyCode,
-            h.ExchangeRate, h.CommissionImmediately, h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
+        return new AssetIntakeData(h.Id, h.TransactionTypeId, h.TransactionCode, h.Behavior, h.Number, h.DocumentDate,
+            h.AccountingDate, h.AcquisitionModeId, h.AcquisitionModeCode, h.PartnerId, h.PartnerName, h.SourceDocumentRef, h.CurrencyCode,
+            h.ExchangeRate, h.CommissionImmediately, h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. lines.Select(l => new AssetIntakeLineData(l.Id, l.LineNumber, l.AssetId, l.InventoryNumber, l.Name, l.ItemId, l.ItemVariantId, l.AssetGroupId,
                 l.AssetGroupCode, l.ClassificationId, l.ClassificationCode, l.IntakeValue, l.NonDeductibleVat, l.AdditionalCost, l.LocationId,
-                l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear, Date(l.WarrantyUntil), l.ParentLineNumber,
+                l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber, l.ManufactureYear, l.WarrantyUntil, l.ParentLineNumber,
                 l.SupplierPartnerId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Notes, l.AssetStatus,
                 [.. books[l.LineNumber].Select(b => new AssetIntakeBookData(b.BookCode, b.DepreciationProfileId, b.UsefulLifeMonths, b.LifeReasonId,
-                    b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal, Date(b.DepreciationStart), b.OpeningGrossValue,
-                    b.OpeningImpairment, b.OpeningRevaluationReserve))], Date(l.OpeningIntakeDate), Date(l.OpeningCommissioningDate), l.CustodyId))],
+                    b.PriorDepreciationMonths, b.PriorAccumulatedDepreciation, b.SalvageValue, b.UnitsTotal, b.DepreciationStart, b.OpeningGrossValue,
+                    b.OpeningImpairment, b.OpeningRevaluationReserve))], l.OpeningIntakeDate, l.OpeningCommissioningDate, l.CustodyId))],
             h.RowVersion);
     }
 
@@ -50,8 +50,8 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         var (lines, books) = Tables(intake.Lines);
         return await session.Connection.QuerySingleAsync<SavedIntake>(session.Proc("fa.usp_AssetIntake_Save", new
         {
-            intake.Id, intake.CompanyId, UserId = userId, intake.TransactionTypeId, DocumentDate = Date(intake.DocumentDate),
-            AccountingDate = Date(intake.AccountingDate), intake.AcquisitionModeId, intake.PartnerId, intake.SourceDocumentRef, intake.CurrencyCode,
+            intake.Id, intake.CompanyId, UserId = userId, intake.TransactionTypeId, DocumentDate = intake.DocumentDate,
+            AccountingDate = intake.AccountingDate, intake.AcquisitionModeId, intake.PartnerId, intake.SourceDocumentRef, intake.CurrencyCode,
             intake.ExchangeRate, intake.CommissionImmediately, intake.IsLeased, intake.Notes, intake.RowVersion,
             Lines = lines.AsTableValuedParameter("fa.AssetIntakeLineList"), Books = books.AsTableValuedParameter("fa.AssetIntakeBookList"),
         }, ct)).ConfigureAwait(false);
@@ -63,7 +63,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         var (lineTable, bookTable) = Tables(lines);
         return await session.Connection.QuerySingleAsync<SavedIntake>(session.Proc("fa.usp_AssetIntake_SaveDetails", new
         {
-            Id = id, CompanyId = companyId, UserId = userId, AccountingDate = Date(accountingDate), CommissionImmediately = commissionImmediately, Notes = notes,
+            Id = id, CompanyId = companyId, UserId = userId, AccountingDate = accountingDate, CommissionImmediately = commissionImmediately, Notes = notes,
             RowVersion = rowVersion, Lines = lineTable.AsTableValuedParameter("fa.AssetIntakeLineList"),
             Books = bookTable.AsTableValuedParameter("fa.AssetIntakeBookList"),
         }, ct)).ConfigureAwait(false);
@@ -89,7 +89,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
         {
             lines.AddRow(l.LineNumber, l.Name, l.ItemId, l.ItemVariantId, l.AssetGroupId, l.ClassificationId, l.IntakeValue, l.NonDeductibleVat,
                 l.AdditionalCost, l.LocationId, l.ResponsibleEmployeeId, l.CostCenterId, l.DepartmentId, l.SerialNumber,
-                l.ManufactureYear, l.WarrantyUntil is { } w ? w.ToDateTime(TimeOnly.MinValue) : null, l.ParentLineNumber,
+                l.ManufactureYear, l.WarrantyUntil, l.ParentLineNumber,
                 l.SupplierPartnerId, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.Notes, l.CustodyId);
             foreach (var b in l.Books)
             {
@@ -114,7 +114,7 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
     public Task<PostedIntake> ReverseAsync(int companyId, int userId, long id, byte[] rowVersion, DateOnly reversalDate, string reason, CancellationToken ct) =>
         PostedAsync("fa.usp_AssetIntake_Reverse", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = reversalDate, Reason = reason,
         }, ct, withCommissionings: true);
 
     public Task<SavedIntake> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
@@ -142,26 +142,22 @@ public sealed class AssetIntakeStore(IDbSession session) : IAssetIntakeStore, IA
             rowVersion, commissionings);
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, string TransactionCode, string AcquisitionModeCode, int? PartnerId,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, string TransactionCode, string AcquisitionModeCode, int? PartnerId,
         string? PartnerName, byte Status, int LineCount, decimal TotalValue);
 
-    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateTime DocumentDate,
-        DateTime AccountingDate, int AcquisitionModeId, string AcquisitionModeCode, int? PartnerId, string? PartnerName, string? SourceDocumentRef,
-        string? CurrencyCode, decimal? ExchangeRate, bool CommissionImmediately, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate,
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string Behavior, string? Number, DateOnly DocumentDate,
+        DateOnly AccountingDate, int AcquisitionModeId, string AcquisitionModeCode, int? PartnerId, string? PartnerName, string? SourceDocumentRef,
+        string? CurrencyCode, decimal? ExchangeRate, bool CommissionImmediately, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate,
         string? ReversalReason, DateTime CreatedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, long AssetId, string? InventoryNumber, string Name, int? ItemId, int? ItemVariantId,
         int AssetGroupId, string AssetGroupCode, int? ClassificationId, string? ClassificationCode, decimal IntakeValue, decimal NonDeductibleVat,
         decimal AdditionalCost, int? LocationId, int? ResponsibleEmployeeId, int? CostCenterId, int? DepartmentId, string? SerialNumber, short? ManufactureYear,
-        DateTime? WarrantyUntil, short? ParentLineNumber, int? SupplierPartnerId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
-        string? Notes, byte AssetStatus, DateTime? OpeningIntakeDate, DateTime? OpeningCommissioningDate, int? CustodyId);
+        DateOnly? WarrantyUntil, short? ParentLineNumber, int? SupplierPartnerId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId,
+        string? Notes, byte AssetStatus, DateOnly? OpeningIntakeDate, DateOnly? OpeningCommissioningDate, int? CustodyId);
 
     private sealed record BookRow(short LineNumber, string BookCode, int DepreciationProfileId, short UsefulLifeMonths, int? LifeReasonId,
-        short PriorDepreciationMonths, decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateTime? DepreciationStart,
+        short PriorDepreciationMonths, decimal PriorAccumulatedDepreciation, decimal SalvageValue, decimal? UnitsTotal, DateOnly? DepreciationStart,
         decimal? OpeningGrossValue, decimal OpeningImpairment, decimal OpeningRevaluationReserve);
 
     private sealed record PostedRow(long AssetId, short LineNumber, string InventoryNumber, int AssetGroupId, int? ClassificationId, long? ParentAssetId,

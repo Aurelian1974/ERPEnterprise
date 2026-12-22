@@ -15,15 +15,15 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationPlan_Inputs", new
         {
             CompanyId = companyId, AssetIds = Tvp.Ids(assetIds, "fa.AssetIdList"), OnlyMissing = onlyMissing,
-            EffectiveMonth = effectiveMonth?.ToDateTime(TimeOnly.MinValue),
+            EffectiveMonth = effectiveMonth,
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<InputRow>().ConfigureAwait(false)).ToList();
         var readings = (await grid.ReadAsync<ReadingRow>().ConfigureAwait(false))
-            .ToLookup(r => r.AssetId, r => new UsageMonth(DateOnly.FromDateTime(r.PeriodMonth), r.Units));
+            .ToLookup(r => r.AssetId, r => new UsageMonth(r.PeriodMonth, r.Units));
         return [.. rows.Select(r => new DepreciationPlanBookData(r.AssetBookId, r.AssetId, r.BookCode, r.AssetStatus, r.Method, r.DegressiveCoefficients,
-            r.AcceleratedFirstYearPct, r.SwitchToLinear, r.RoundingMode, r.StartConvention, r.UsefulLifeMonths, r.PriorDepreciationMonths, Date(r.DepreciationStart),
+            r.AcceleratedFirstYearPct, r.SwitchToLinear, r.RoundingMode, r.StartConvention, r.UsefulLifeMonths, r.PriorDepreciationMonths, r.DepreciationStart,
             r.SalvageValue, r.IsSuspended, r.UnitsTotal, r.GrossValue, r.AccumulatedDepreciation, r.Impairment, r.DepreciatedMonths, r.UnitsUsed,
-            Date(r.LastDepreciatedMonth), Date(r.OpeningMonth), r.Method == 4 ? [.. readings[r.AssetId]] : null, effectiveMonth, r.PlannedBeforeEffect, r.PlannedMonthsBeforeEffect))];
+            r.LastDepreciatedMonth, r.OpeningMonth, r.Method == 4 ? [.. readings[r.AssetId]] : null, effectiveMonth, r.PlannedBeforeEffect, r.PlannedMonthsBeforeEffect))];
     }
 
     public async Task<int> ReplaceAsync(int companyId, int userId, IReadOnlyList<DepreciationPlanReplacement> plans, string? sourceDocumentType,
@@ -36,11 +36,11 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
             ("IsSuspended", typeof(bool)), ("Units", typeof(decimal)));
         foreach (var plan in plans)
         {
-            books.AddRow(plan.AssetBookId, plan.FromMonth.ToDateTime(TimeOnly.MinValue));
+            books.AddRow(plan.AssetBookId, plan.FromMonth);
             foreach (var r in plan.Rows)
             {
-                rows.AddRow(plan.AssetBookId, r.PeriodMonth.ToDateTime(TimeOnly.MinValue), checked((short)r.MonthNo), r.OpeningNet, r.Amount, r.ClosingNet,
-                    (byte)r.Phase, r.IsSuspended, r.Units is { } u ? u : null);
+                rows.AddRow(plan.AssetBookId, r.PeriodMonth, checked((short)r.MonthNo), r.OpeningNet, r.Amount, r.ClosingNet,
+                    (byte)r.Phase, r.IsSuspended, r.Units);
             }
         }
 
@@ -57,27 +57,25 @@ public sealed class DepreciationPlanStore(IDbSession session) : IDepreciationPla
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationSchedule_Get", new { CompanyId = companyId, AssetId = assetId }, ct))
             .ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ScheduleRowData>().ConfigureAwait(false)).Select(r => new DepreciationScheduleRecord(r.BookCode,
-            DateOnly.FromDateTime(r.PeriodMonth), r.MonthNo, r.PlanVersion, r.OpeningNet, r.Amount, r.ClosingNet, r.MethodPhase, r.IsSuspended, r.Units,
+            r.PeriodMonth, r.MonthNo, r.PlanVersion, r.OpeningNet, r.Amount, r.ClosingNet, r.MethodPhase, r.IsSuspended, r.Units,
             r.Realized)).ToList();
         var versions = (await grid.ReadAsync<VersionRow>().ConfigureAwait(false)).Select(v => new DepreciationPlanVersionRecord(v.BookCode, v.PlanVersion,
-            DateOnly.FromDateTime(v.FromMonth), DateOnly.FromDateTime(v.ToMonth), v.Months, v.Amount, DateTime.SpecifyKind(v.CreatedAt, DateTimeKind.Utc),
+            v.FromMonth, v.ToMonth, v.Months, v.Amount, DateTime.SpecifyKind(v.CreatedAt, DateTimeKind.Utc),
             v.SourceDocumentType, v.SourceDocumentId, v.HasCurrentRows)).ToList();
         return (rows, versions);
     }
 
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
     private sealed record InputRow(long AssetBookId, long AssetId, string BookCode, byte AssetStatus, byte Method, string? DegressiveCoefficients,
         decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention, short UsefulLifeMonths, short PriorDepreciationMonths,
-        DateTime? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
-        decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateTime? LastDepreciatedMonth, DateTime? OpeningMonth, decimal PlannedBeforeEffect,
+        DateOnly? DepreciationStart, decimal SalvageValue, bool IsSuspended, decimal? UnitsTotal, decimal GrossValue, decimal AccumulatedDepreciation,
+        decimal Impairment, int DepreciatedMonths, decimal UnitsUsed, DateOnly? LastDepreciatedMonth, DateOnly? OpeningMonth, decimal PlannedBeforeEffect,
         int PlannedMonthsBeforeEffect);
 
-    private sealed record ReadingRow(long AssetId, DateTime PeriodMonth, decimal Units);
+    private sealed record ReadingRow(long AssetId, DateOnly PeriodMonth, decimal Units);
 
-    private sealed record ScheduleRowData(string BookCode, DateTime PeriodMonth, short MonthNo, int PlanVersion, decimal OpeningNet, decimal Amount,
+    private sealed record ScheduleRowData(string BookCode, DateOnly PeriodMonth, short MonthNo, int PlanVersion, decimal OpeningNet, decimal Amount,
         decimal ClosingNet, byte MethodPhase, bool IsSuspended, decimal? Units, decimal? Realized);
 
-    private sealed record VersionRow(string BookCode, int PlanVersion, DateTime FromMonth, DateTime ToMonth, int Months, decimal Amount, DateTime CreatedAt,
+    private sealed record VersionRow(string BookCode, int PlanVersion, DateOnly FromMonth, DateOnly ToMonth, int Months, decimal Amount, DateTime CreatedAt,
         string? SourceDocumentType, long? SourceDocumentId, bool HasCurrentRows);
 }

@@ -89,7 +89,7 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
     private static ReservationItemDto Map(Row r) =>
         new(r.Id, (ReservationKind)r.Kind, (ReservationStatus)r.Status, r.WarehouseId, r.WarehouseCode, r.DepotId, r.ItemVariantId, r.VariantCode, r.VariantName,
             r.LotId, r.LotCode, r.SerialId, r.SerialNo, r.SourceModule, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.PartnerId, r.PartnerName,
-            DateOnly.FromDateTime(r.RequiredDate), r.Priority, Quantity.Format(r.QtyRequested), Quantity.Format(r.QtyReserved), Quantity.Format(r.QtyWaiting),
+            r.RequiredDate, r.Priority, Quantity.Format(r.QtyRequested), Quantity.Format(r.QtyReserved), Quantity.Format(r.QtyWaiting),
             Quantity.Format(r.QtyConsumed), r.ExpiresAt, r.CreatedAt, r.Reason, r.RowVersion)
         {
             WarehouseDimensionId = r.WarehouseDimensionId,
@@ -97,7 +97,7 @@ public sealed class ReservationQueries(IDbSession session) : IReservationQueries
 
     private sealed record Row(long Id, byte Kind, byte Status, int WarehouseId, string WarehouseCode, int WarehouseDimensionId, int? DepotId, int ItemVariantId,
         string VariantCode, string VariantName, int? LotId, string? LotCode, int? SerialId, string? SerialNo, string SourceModule, string SourceDocumentType,
-        long SourceDocumentId, long SourceLineId, int? PartnerId, string? PartnerName, DateTime RequiredDate, byte Priority, decimal QtyRequested,
+        long SourceDocumentId, long SourceLineId, int? PartnerId, string? PartnerName, DateOnly RequiredDate, byte Priority, decimal QtyRequested,
         decimal QtyReserved, decimal QtyWaiting, decimal QtyConsumed, DateTime? ExpiresAt, DateTime CreatedAt, string? Reason, byte[] RowVersion);
 
     private sealed record LogRow(long Id, DateTime CreatedAt, byte Action, decimal QtyDelta, decimal QtyReserved, decimal QtyWaiting, decimal QtyConsumed,

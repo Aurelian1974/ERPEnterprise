@@ -13,14 +13,14 @@ public sealed class DepreciationForecastStore(IDbSession session) : IDepreciatio
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationForecast", new
         {
-            CompanyId = companyId, BookCode = bookCode, FromMonth = fromMonth.ToDateTime(TimeOnly.MinValue), ToMonth = toMonth.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, BookCode = bookCode, FromMonth = fromMonth, ToMonth = toMonth,
         }, ct)).ConfigureAwait(false);
         var plans = (await grid.ReadAsync<PlanRow>().ConfigureAwait(false))
-            .Select(p => new ForecastPlanRow(DateOnly.FromDateTime(p.PeriodMonth), p.AssetGroupId, p.AssetGroupCode, p.AssetGroupName, p.CostCenterId,
+            .Select(p => new ForecastPlanRow(p.PeriodMonth, p.AssetGroupId, p.AssetGroupCode, p.AssetGroupName, p.CostCenterId,
                 p.CostCenterCode, p.Amount)).ToList();
         var constructions = (await grid.ReadAsync<ConstructionRow>().ConfigureAwait(false))
             .Select(c => new ForecastConstruction(c.ConstructionId, c.Number, c.Name,
-                c.EstimatedCommissioningDate is { } estimated ? DateOnly.FromDateTime(estimated) : null, c.OpenAmount,
+                c.EstimatedCommissioningDate, c.OpenAmount,
                 c.AssetGroupId, c.AssetGroupCode, c.AssetGroupName, c.DefaultLifeMonths, c.MinLifeYears, c.MaxLifeYears, c.Method, c.DegressiveCoefficients,
                 c.AcceleratedFirstYearPct, c.SwitchToLinear, c.RoundingMode, c.StartConvention)).ToList();
         return (plans, constructions);
@@ -29,13 +29,13 @@ public sealed class DepreciationForecastStore(IDbSession session) : IDepreciatio
     public Task SetEstimatedCommissioningAsync(int companyId, int userId, long constructionId, DateOnly? date, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fa.usp_Construction_SetEstimatedCommissioning", new
         {
-            CompanyId = companyId, UserId = userId, Id = constructionId, EstimatedCommissioningDate = date?.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, UserId = userId, Id = constructionId, EstimatedCommissioningDate = date,
         }, ct));
 
-    private sealed record PlanRow(DateTime PeriodMonth, int AssetGroupId, string AssetGroupCode, string AssetGroupName, int? CostCenterId, string? CostCenterCode,
+    private sealed record PlanRow(DateOnly PeriodMonth, int AssetGroupId, string AssetGroupCode, string AssetGroupName, int? CostCenterId, string? CostCenterCode,
         decimal Amount);
 
-    private sealed record ConstructionRow(long ConstructionId, string Number, string Name, DateTime? EstimatedCommissioningDate, decimal OpenAmount,
+    private sealed record ConstructionRow(long ConstructionId, string Number, string Name, DateOnly? EstimatedCommissioningDate, decimal OpenAmount,
         int AssetGroupId, string AssetGroupCode, string AssetGroupName, short? DefaultLifeMonths, decimal? MinLifeYears, decimal? MaxLifeYears, byte Method,
         string? DegressiveCoefficients, decimal? AcceleratedFirstYearPct, bool SwitchToLinear, byte RoundingMode, byte StartConvention);
 }

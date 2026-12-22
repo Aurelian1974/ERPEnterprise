@@ -27,10 +27,6 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
         }
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
     private Task<InventoryCountSaved> SavedAsync(string procedure, object parameters, CancellationToken ct) =>
         Translated(async () => await session.Connection.QuerySingleAsync<SavedRow>(session.Proc(procedure, parameters, ct)).ConfigureAwait(false) is var r
             ? new InventoryCountSaved(r.Id, r.Number, r.RowVersion)
@@ -50,7 +46,7 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
         {
             CompanyId = companyId, command.Id, command.WarehouseId, command.DepotId, CountType = (byte)command.CountType, command.ScopeKind,
             FreezeMode = (byte?)command.FreezeMode, command.IsBlind, DecisionNo = string.IsNullOrWhiteSpace(command.DecisionNo) ? null : command.DecisionNo.Trim(),
-            DecisionDate = Date(command.DecisionDate), command.HandoverId, Notes = string.IsNullOrWhiteSpace(command.Notes) ? null : command.Notes.Trim(),
+            DecisionDate = command.DecisionDate, command.HandoverId, Notes = string.IsNullOrWhiteSpace(command.Notes) ? null : command.Notes.Trim(),
             Scope = scope.AsTableValuedParameter("inv.tt_InventoryScope"), command.RowVersion, UserId = userId,
         }, ct);
     }
@@ -88,10 +84,10 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
             var r = await session.Connection.QuerySingleAsync<RecordedRow>(session.Proc("inv.usp_InventoryCountLine_Record", new
             {
                 CompanyId = companyId, line.InventoryCountId, line.ListNo, line.ClientLineId, line.Round, line.ItemVariantId, line.LotId, line.LotCode,
-                ExpiryDate = Date(line.ExpiryDate), line.ConfirmNewExpiry, line.SerialId, line.SerialNo, line.UomId, line.Qty, line.IsZeroConfirmed, line.BinCode,
+                ExpiryDate = line.ExpiryDate, line.ConfirmNewExpiry, line.SerialId, line.SerialNo, line.UomId, line.Qty, line.IsZeroConfirmed, line.BinCode,
                 UserId = userId,
             }, ct)).ConfigureAwait(false);
-            return new CountLineRecorded(r.Id, r.InventoryListId, r.Round, r.ItemVariantId, r.LotId, r.NewLotCode, Date(r.NewExpiryDate), r.SerialId,
+            return new CountLineRecorded(r.Id, r.InventoryListId, r.Round, r.ItemVariantId, r.LotId, r.NewLotCode, r.NewExpiryDate, r.SerialId,
                 Quantity.Format(r.QtyBase), r.IsZeroConfirmed, r.IsForeignSerial, r.Replayed);
         });
 
@@ -142,9 +138,9 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
         var scope = (await grid.ReadAsync<InventoryScopeDto>().ConfigureAwait(false)).ToList();
         var lists = (await grid.ReadAsync<InventoryListDto>().ConfigureAwait(false)).ToList();
         return new InventoryCountDto(h.Id, h.Uid, h.Number, h.WarehouseId, h.WarehouseCode, h.WarehouseName, h.DepotId, (InventoryCountType)h.CountType, h.ScopeKind,
-            (CountFreezeMode)h.FreezeMode, h.IsBlind, h.DecisionNo, Date(h.DecisionDate), h.HandoverId, h.PreviousCountId, h.ReferenceAt,
+            (CountFreezeMode)h.FreezeMode, h.IsBlind, h.DecisionNo, h.DecisionDate, h.HandoverId, h.PreviousCountId, h.ReferenceAt,
             (InventoryCountStatus)h.Status, h.StartedAt, h.CountingClosedAt, h.StartDeclaration, h.Notes, h.DecisionFileId, h.MinutesFileId, h.DifferenceNumber,
-            Date(h.AccountingDate), h.FinalizedAt, h.RowVersion, commission, scope, lists)
+            h.AccountingDate, h.FinalizedAt, h.RowVersion, commission, scope, lists)
         {
             WarehouseDimensionId = h.WarehouseDimensionId,
         };
@@ -153,8 +149,8 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
     public async Task<IReadOnlyList<InventoryListLineDto>> ListLinesAsync(int companyId, long id, int listNo, bool showBook, CancellationToken ct) =>
         (await session.Connection.QueryAsync<LineRow>(session.Proc("inv.usp_InventoryList_Lines",
             new { CompanyId = companyId, InventoryCountId = id, ListNo = listNo, ShowBook = showBook }, ct)).ConfigureAwait(false))
-        .Select(l => new InventoryListLineDto(l.ItemVariantId, l.VariantCode, l.VariantName, l.BaseUomCode, l.LotId, l.LotCode, l.CkuCode, Date(l.ExpiryDate),
-            l.NewLotCode, Date(l.NewExpiryDate), l.SerialId, l.SerialNo, l.BinCode, l.InSnapshot, Quantity.Format(l.BookQty), Quantity.Format(l.R1),
+        .Select(l => new InventoryListLineDto(l.ItemVariantId, l.VariantCode, l.VariantName, l.BaseUomCode, l.LotId, l.LotCode, l.CkuCode, l.ExpiryDate,
+            l.NewLotCode, l.NewExpiryDate, l.SerialId, l.SerialNo, l.BinCode, l.InSnapshot, Quantity.Format(l.BookQty), Quantity.Format(l.R1),
             Quantity.Format(l.R2), Quantity.Format(l.R3), l.IsCounted, l.RecountRound, Quantity.Format(l.FinalQty), l.IsForeignSerial, l.ForeignWarehouseCode,
             Quantity.Format(l.UnitCost)))
         .ToList();
@@ -162,8 +158,8 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
     public async Task<IReadOnlyList<InventoryDifferenceDto>> DifferencesAsync(int companyId, long id, bool nonZeroOnly, CancellationToken ct) =>
         (await session.Connection.QueryAsync<DifferenceRow>(session.Proc("inv.usp_InventoryDifference_List",
             new { CompanyId = companyId, InventoryCountId = id, NonZeroOnly = nonZeroOnly }, ct)).ConfigureAwait(false))
-        .Select(d => new InventoryDifferenceDto(d.Id, d.ItemVariantId, d.VariantCode, d.VariantName, d.LotId, d.LotCode, Date(d.ExpiryDate), d.NewLotCode,
-            Date(d.NewExpiryDate), d.SerialId, d.SerialNo, d.BinCode, Quantity.Format(d.BookQty), Quantity.Format(d.CountedQty), Quantity.Format(d.DiffQty),
+        .Select(d => new InventoryDifferenceDto(d.Id, d.ItemVariantId, d.VariantCode, d.VariantName, d.LotId, d.LotCode, d.ExpiryDate, d.NewLotCode,
+            d.NewExpiryDate, d.SerialId, d.SerialNo, d.BinCode, Quantity.Format(d.BookQty), Quantity.Format(d.CountedQty), Quantity.Format(d.DiffQty),
             Quantity.Format(d.UnitCost), Quantity.Format(d.DiffValue), d.IsForeignSerial, Quantity.Format(d.ShrinkageQty), Quantity.Format(d.CompensatedQty),
             Quantity.Format(d.LotCorrectionQty), Quantity.Format(d.ChargeableQty), Quantity.Format(d.NonChargeableQty), d.NonChargeableReason,
             Quantity.Format(d.ReplacementPrice), Quantity.Format(d.UnsettledQty), d.IsDepreciationProposal, Quantity.Format(d.DepreciationPct),
@@ -183,7 +179,7 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
     private sealed record StartedRow(long Id, string Number, byte[] RowVersion, int WarehouseId, byte CountType, DateTime ReferenceAt, byte FreezeMode,
         int SnapshotKeys, int Lists);
 
-    private sealed record RecordedRow(long Id, int InventoryListId, byte Round, int ItemVariantId, int? LotId, string? NewLotCode, DateTime? NewExpiryDate,
+    private sealed record RecordedRow(long Id, int InventoryListId, byte Round, int ItemVariantId, int? LotId, string? NewLotCode, DateOnly? NewExpiryDate,
         int? SerialId, decimal QtyBase, bool IsZeroConfirmed, bool IsForeignSerial, bool Replayed);
 
     private sealed record ClosedRow(long Id, string Number, byte[] RowVersion, int WarehouseId, int DifferenceLines, decimal PlusValue, decimal MinusValue);
@@ -192,17 +188,17 @@ public sealed class InventoryCountStore(IDbSession session) : IInventoryCountSto
         byte FreezeMode, bool IsBlind, DateTime? ReferenceAt, byte Status, DateTime CreatedAt, int BookKeys, int CountedKeys);
 
     private sealed record HeadRow(long Id, Guid Uid, string Number, int WarehouseId, string WarehouseCode, string WarehouseName, int WarehouseDimensionId,
-        int? DepotId, byte CountType, byte ScopeKind, byte FreezeMode, bool IsBlind, string? DecisionNo, DateTime? DecisionDate, int? HandoverId,
+        int? DepotId, byte CountType, byte ScopeKind, byte FreezeMode, bool IsBlind, string? DecisionNo, DateOnly? DecisionDate, int? HandoverId,
         long? PreviousCountId, DateTime? ReferenceAt, byte Status, DateTime? StartedAt, DateTime? CountingClosedAt, string? StartDeclaration, string? Notes,
-        int? DecisionFileId, int? MinutesFileId, string? DifferenceNumber, DateTime? AccountingDate, DateTime? FinalizedAt, byte[] RowVersion);
+        int? DecisionFileId, int? MinutesFileId, string? DifferenceNumber, DateOnly? AccountingDate, DateTime? FinalizedAt, byte[] RowVersion);
 
     private sealed record LineRow(int ItemVariantId, string VariantCode, string VariantName, string? BaseUomCode, int? LotId, string? LotCode, string? CkuCode,
-        DateTime? ExpiryDate, string? NewLotCode, DateTime? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, bool InSnapshot, decimal? BookQty,
+        DateOnly? ExpiryDate, string? NewLotCode, DateOnly? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, bool InSnapshot, decimal? BookQty,
         decimal? R1, decimal? R2, decimal? R3, bool IsCounted, byte? RecountRound, decimal? FinalQty, bool IsForeignSerial, string? ForeignWarehouseCode,
         decimal? UnitCost);
 
-    private sealed record DifferenceRow(long Id, int ItemVariantId, string VariantCode, string VariantName, int? LotId, string? LotCode, DateTime? ExpiryDate,
-        string? NewLotCode, DateTime? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, decimal BookQty, decimal CountedQty, decimal DiffQty,
+    private sealed record DifferenceRow(long Id, int ItemVariantId, string VariantCode, string VariantName, int? LotId, string? LotCode, DateOnly? ExpiryDate,
+        string? NewLotCode, DateOnly? NewExpiryDate, int? SerialId, string? SerialNo, string? BinCode, decimal BookQty, decimal CountedQty, decimal DiffQty,
         decimal UnitCost, decimal DiffValue, bool IsForeignSerial, decimal ShrinkageQty, decimal CompensatedQty, decimal LotCorrectionQty, decimal ChargeableQty,
         decimal NonChargeableQty, string? NonChargeableReason, decimal ReplacementPrice, decimal UnsettledQty, bool IsDepreciationProposal,
         decimal? DepreciationPct, string? DepreciationReason, byte[] RowVersion);

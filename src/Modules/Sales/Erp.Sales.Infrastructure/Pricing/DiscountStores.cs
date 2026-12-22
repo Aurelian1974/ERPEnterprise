@@ -25,7 +25,7 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
         {
             request.CompanyId, request.UserId, request.PartnerId, request.DeliveryPointId, DocumentType = (byte)request.DocumentType,
             TransactionTypeId = (int?)request.TransactionTypeId, PriceListId = (int?)request.PriceListId,
-            PriceDate = request.DocumentDate.ToDateTime(TimeOnly.MinValue), request.PaymentMethodId, request.SalesAgentId,
+            PriceDate = request.DocumentDate, request.PaymentMethodId, request.SalesAgentId,
         });
         parameters.Add("Lines", lines.AsTableValuedParameter("sales.DiscountLineList"));
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DiscountRule_Candidates", parameters, ct)).ConfigureAwait(false);
@@ -52,15 +52,15 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
 
     public async Task<IReadOnlyList<DiscountRuleListItem>> ListAsync(int companyId, string? search, DateOnly today, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_DiscountRule_List",
-            new { CompanyId = companyId, Search = search, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            new { CompanyId = companyId, Search = search, Today = today }, ct)).ConfigureAwait(false))
         .Select(r => new DiscountRuleListItem(r.Id, r.Code, r.Name, (DiscountKind)r.Kind, (DiscountLevel)r.Level, (DiscountCalc)r.Calc, r.Value, r.MaxValue,
-            r.IsPromotion, r.Priority, DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, (DiscountRuleStatus)r.Status,
+            r.IsPromotion, r.Priority, r.ValidFrom, r.ValidTo, (DiscountRuleStatus)r.Status,
             r.TierCount, r.TargetCount)).ToList();
 
     public async Task<DiscountRuleDto?> GetAsync(int companyId, int id, DateOnly today, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_DiscountRule_Get",
-            new { CompanyId = companyId, Id = id, Today = today.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Id = id, Today = today }, ct)).ConfigureAwait(false);
         var r = await grid.ReadSingleOrDefaultAsync<RuleRow>().ConfigureAwait(false);
         if (r is null)
         {
@@ -74,7 +74,7 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
         return new DiscountRuleDto(r.Id, r.Code, r.Name, (DiscountKind)r.Kind, (DiscountLevel)r.Level, (DiscountCalc)r.Calc, r.Value, r.IsEditable, r.MaxValue,
             r.TierBasis, r.CurrencyCode, r.IsPromotion, r.ExclusiveGroup, r.Priority, (DiscountPresentation?)r.Presentation, r.DocumentTypes, r.PaymentMethodId,
             r.MinDocumentAmount, r.BuyQty, r.FreeItemVariantId, r.FreeItemVariantCode, r.FreeQty, r.MaxFreeQty, r.FreeGoodsVatTreatment,
-            DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, (DiscountRuleStatus)r.Status, r.Notes, r.RowVersion, targets,
+            r.ValidFrom, r.ValidTo, (DiscountRuleStatus)r.Status, r.Notes, r.RowVersion, targets,
             tiers, roles);
     }
 
@@ -99,8 +99,8 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
             rule.Value, rule.IsEditable, rule.MaxValue, rule.TierBasis, CurrencyCode = rule.CurrencyCode?.Trim().ToUpperInvariant(), rule.IsPromotion,
             ExclusiveGroup = string.IsNullOrWhiteSpace(rule.ExclusiveGroup) ? null : rule.ExclusiveGroup.Trim(), rule.Priority,
             Presentation = (byte?)rule.Presentation, rule.DocumentTypes, rule.PaymentMethodId, rule.MinDocumentAmount, rule.BuyQty, rule.FreeItemVariantId,
-            rule.FreeQty, rule.MaxFreeQty, rule.FreeGoodsVatTreatment, ValidFrom = rule.ValidFrom.ToDateTime(TimeOnly.MinValue),
-            ValidTo = rule.ValidTo?.ToDateTime(TimeOnly.MinValue), Notes = string.IsNullOrWhiteSpace(rule.Notes) ? null : rule.Notes.Trim(), rule.RowVersion,
+            rule.FreeQty, rule.MaxFreeQty, rule.FreeGoodsVatTreatment, ValidFrom = rule.ValidFrom,
+            ValidTo = rule.ValidTo, Notes = string.IsNullOrWhiteSpace(rule.Notes) ? null : rule.Notes.Trim(), rule.RowVersion,
             UserId = userId,
         });
         parameters.Add("Targets", targets.AsTableValuedParameter("sales.DiscountTargetList"));
@@ -134,7 +134,7 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
     }
 
     private static DiscountRuleSaved Saved(SavedRow r) =>
-        new(r.Id, r.Code, (DiscountRuleStatus)r.Status, DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.RowVersion);
+        new(r.Id, r.Code, (DiscountRuleStatus)r.Status, r.ValidFrom, r.ValidTo, r.RowVersion);
 
     private sealed record PolicyRow(byte LineDiscountCombination, bool PromotionsExclusive, byte DefaultDiscountPresentation, decimal MaxTotalDiscountPct,
         decimal MinMarginPct, byte BelowMarginAction, byte BelowCostAction, bool AuthorIsAdmin, decimal? AuthorManualCapPct);
@@ -150,18 +150,18 @@ public sealed class DiscountStore(IDbSession session) : IDiscountStore
     private sealed record RuleLineRow(int DiscountRuleId, int LineKey);
 
     private sealed record ListRow(int Id, string Code, string Name, byte Kind, byte Level, byte Calc, decimal? Value, decimal? MaxValue, bool IsPromotion,
-        short Priority, DateTime ValidFrom, DateTime? ValidTo, byte Status, int TierCount, int TargetCount);
+        short Priority, DateOnly ValidFrom, DateOnly? ValidTo, byte Status, int TierCount, int TargetCount);
 
     private sealed record RuleRow(int Id, string Code, string Name, byte Kind, byte Level, byte Calc, decimal? Value, bool IsEditable, decimal? MaxValue,
         byte? TierBasis, string? CurrencyCode, bool IsPromotion, string? ExclusiveGroup, short Priority, byte? Presentation, byte DocumentTypes,
         int? PaymentMethodId, decimal? MinDocumentAmount, decimal? BuyQty, int? FreeItemVariantId, string? FreeItemVariantCode, decimal? FreeQty,
-        decimal? MaxFreeQty, byte? FreeGoodsVatTreatment, DateTime ValidFrom, DateTime? ValidTo, byte Status, string? Notes, byte[] RowVersion);
+        decimal? MaxFreeQty, byte? FreeGoodsVatTreatment, DateOnly ValidFrom, DateOnly? ValidTo, byte Status, string? Notes, byte[] RowVersion);
 
     private sealed record TargetRow(byte TargetKind, int TargetId, bool IsExcluded, string? TargetName);
 
     private sealed record TierRow(decimal Threshold, decimal Value);
 
-    private sealed record SavedRow(int Id, string Code, byte Status, DateTime ValidFrom, DateTime? ValidTo, byte[] RowVersion);
+    private sealed record SavedRow(int Id, string Code, byte Status, DateOnly ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
 
     private sealed record SettingsSavedRow(int Id, byte[] RowVersion);
 }

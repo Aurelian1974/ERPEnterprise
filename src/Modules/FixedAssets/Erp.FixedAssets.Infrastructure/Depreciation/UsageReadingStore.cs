@@ -17,8 +17,8 @@ public sealed class UsageReadingStore(IDbSession session) : IUsageReadingStore
         var rowNo = 0;
         foreach (var r in readings)
         {
-            table.AddRow(++rowNo, r.AssetId is { } id ? id : null, r.InventoryNumber, r.PeriodMonth.ToDateTime(TimeOnly.MinValue),
-                r.Units, r.MeterValue is { } m ? m : null);
+            table.AddRow(++rowNo, r.AssetId, r.InventoryNumber, r.PeriodMonth,
+                r.Units, r.MeterValue);
         }
 
         return [.. await session.Connection.QueryAsync<long>(session.Proc("fa.usp_AssetUsageReading_Save", new
@@ -30,6 +30,6 @@ public sealed class UsageReadingStore(IDbSession session) : IUsageReadingStore
     public async Task<IReadOnlyList<UsageReadingRecord>> MonthAsync(int companyId, DateOnly periodMonth, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<UsageReadingRecord>(session.Proc("fa.usp_AssetUsageReading_Month", new
         {
-            CompanyId = companyId, PeriodMonth = periodMonth.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, PeriodMonth = periodMonth,
         }, ct)).ConfigureAwait(false)];
 }

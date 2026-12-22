@@ -32,7 +32,7 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
 
         var ids = await session.Connection.QueryAsync<int>(session.Proc("sales.usp_OrderImport_Lookup", new
         {
-            CompanyId = companyId, Mode = (byte)2, PartnerId = partnerId, Date = date.ToDateTime(TimeOnly.MinValue), VariantIds = JsonSerializer.Serialize(variantIds),
+            CompanyId = companyId, Mode = (byte)2, PartnerId = partnerId, Date = date, VariantIds = JsonSerializer.Serialize(variantIds),
         }, ct)).ConfigureAwait(false);
         return ids.ToHashSet();
     }
@@ -86,18 +86,18 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
 
         return new OrderImportDetail(head.Id, (OrderImportFormat)head.Format, head.ProfileId, head.FileName, head.ImportedAt, head.ImportedByName,
         [
-            .. messages.Select(m => new OrderImportMessageDto(m.Id, m.MessageNo, m.CustomerOrderRef, Day(m.CustomerOrderDate), m.BuyerFiscalCode, m.BuyerGln,
-                m.DeliveryGln, m.PartnerId, m.PartnerName, m.DeliveryPointId, Day(m.RequestedDate), m.SalesOrderId, m.SalesOrderNumber,
+            .. messages.Select(m => new OrderImportMessageDto(m.Id, m.MessageNo, m.CustomerOrderRef, m.CustomerOrderDate, m.BuyerFiscalCode, m.BuyerGln,
+                m.DeliveryGln, m.PartnerId, m.PartnerName, m.DeliveryPointId, m.RequestedDate, m.SalesOrderId, m.SalesOrderNumber,
                 (SalesOrderStatus?)m.SalesOrderStatus, (ImportMessageStatus)m.Status, m.ErrorText,
                 [.. lines[m.Id].Select(l => new OrderImportLineDto(l.Id, l.MessageId, l.LineNo, l.OurCode, l.Gtin, l.CustomerCode, l.Name, l.UomCode, l.Qty,
-                    l.UnitPrice, Day(l.RequestedDate), l.ItemVariantId, l.VariantCode, l.UomId, (ImportLineStatus)l.MatchStatus, (CustomerMatchStep?)l.MatchStep,
+                    l.UnitPrice, l.RequestedDate, l.ItemVariantId, l.VariantCode, l.UomId, (ImportLineStatus)l.MatchStatus, (CustomerMatchStep?)l.MatchStep,
                     l.PriceDiffPct, l.OrderLineId, l.ResolvedAt))])),
         ]);
     }
 
     public async Task<IReadOnlyList<OrderImportRow>> ListAsync(int companyId, DateOnly? from, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_OrderImport_List",
-            new { CompanyId = companyId, From = from?.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
+            new { CompanyId = companyId, From = from }, ct)).ConfigureAwait(false))
         .Select(r => new OrderImportRow(r.Id, (OrderImportFormat)r.Format, r.FileName, r.ImportedAt, r.ImportedByName, r.Messages, r.Orders, r.Confirmed,
             r.Duplicates, r.Errors, r.Unresolved)).ToList();
 
@@ -125,20 +125,18 @@ public sealed class OrderImportStore(IDbSession session) : IOrderImportStore
             WHERE l.Id = @Id AND i.CompanyId = @CompanyId
             """, new { Id = importLineId, CompanyId = companyId }, ct));
 
-    private static DateOnly? Day(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
     private sealed record PartyRow(int? PartnerId, int? DeliveryPointId);
 
     private sealed record SavedRow(int Id, byte[] RowVersion);
 
     private sealed record ImportRow(long Id, byte Format, int? ProfileId, string FileName, int? AttachmentId, DateTime ImportedAt, int ImportedBy, string ImportedByName);
 
-    private sealed record MessageRow(long Id, short MessageNo, string? CustomerOrderRef, DateTime? CustomerOrderDate, string? BuyerFiscalCode, string? BuyerGln,
-        string? DeliveryGln, int? PartnerId, string? PartnerName, int? DeliveryPointId, DateTime? RequestedDate, long? SalesOrderId, string? SalesOrderNumber,
+    private sealed record MessageRow(long Id, short MessageNo, string? CustomerOrderRef, DateOnly? CustomerOrderDate, string? BuyerFiscalCode, string? BuyerGln,
+        string? DeliveryGln, int? PartnerId, string? PartnerName, int? DeliveryPointId, DateOnly? RequestedDate, long? SalesOrderId, string? SalesOrderNumber,
         byte? SalesOrderStatus, byte Status, string? ErrorText);
 
     private sealed record LineRow(long Id, long MessageId, short LineNo, string? OurCode, string? Gtin, string? CustomerCode, string? Name, string? UomCode, decimal Qty,
-        decimal? UnitPrice, DateTime? RequestedDate, int? ItemVariantId, string? VariantCode, int? UomId, byte MatchStatus, byte? MatchStep, decimal? PriceDiffPct,
+        decimal? UnitPrice, DateOnly? RequestedDate, int? ItemVariantId, string? VariantCode, int? UomId, byte MatchStatus, byte? MatchStep, decimal? PriceDiffPct,
         long? OrderLineId, DateTime? ResolvedAt);
 
     private sealed record ListRow(long Id, byte Format, string FileName, DateTime ImportedAt, string ImportedByName, int Messages, int Orders, int Confirmed,

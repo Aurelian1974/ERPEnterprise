@@ -16,7 +16,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_ItemLookups_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
         var vat = (await grid.ReadAsync<VatRow>().ConfigureAwait(false)).Select(v => new VatRateDto(v.Id, v.Code, v.Name, Decimals.Format(v.Percent, 2),
-            v.Category, DateOnly.FromDateTime(v.ValidFrom), v.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, v.UsageCount, v.RowVersion)).ToList();
+            v.Category, v.ValidFrom, v.ValidTo, v.UsageCount, v.RowVersion)).ToList();
         var units = (await grid.ReadAsync<UnitOfMeasureDto>().ConfigureAwait(false)).ToList();
         var sets = (await grid.ReadAsync<SetRow>().ConfigureAwait(false)).ToList();
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToLookup(l => l.UomSetId);
@@ -35,8 +35,8 @@ public sealed class ItemStore(IDbSession session) : IItemStore
             ("Category", typeof(string)), ("ValidFrom", typeof(DateTime)), ("ValidTo", typeof(DateTime)), ("RowVersion", typeof(byte[])));
         foreach (var r in rows)
         {
-            table.AddRow(r.Id, r.Code, r.Name, Parse(r.Percent), r.Category, r.ValidFrom.ToDateTime(TimeOnly.MinValue),
-                r.ValidTo is { } to ? to.ToDateTime(TimeOnly.MinValue) : null, r.RowVersion);
+            table.AddRow(r.Id, r.Code, r.Name, Parse(r.Percent), r.Category, r.ValidFrom,
+                r.ValidTo, r.RowVersion);
         }
 
         return Batch("core.usp_VatRate_SaveBatch", table, "core.VatRateList", userId, ct);
@@ -107,7 +107,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
         var barcodes = (await grid.ReadAsync<ItemBarcodeDto>().ConfigureAwait(false)).ToList();
         var properties = (await grid.ReadAsync<ValueRow>().ConfigureAwait(false))
             .Select(v => new PartnerPropertyValue(v.PropertyDefinitionId, v.ValueText, v.ValueNumber?.ToString("0.######", CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? DateOnly.FromDateTime(date) : null, v.ValueBool, v.ValueOptionId, v.ValueUserId))
+                v.ValueDate, v.ValueBool, v.ValueOptionId, v.ValueUserId))
             .ToList();
         return row is null ? null : new ItemDetailDto(row.Id, row.Code, row.Name, row.ItemType, row.UomSetId, row.BaseUomId, row.DefaultVatRateId, row.ItemGroupId,
             row.PricePrecision, row.QuantityPrecision, row.IsStockable, row.CnCode, row.DepositItemId, row.DepositItemCode, row.DepositItemName,
@@ -231,7 +231,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
         {
             table.AddRow(v.PropertyDefinitionId, v.ValueText?.Trim(),
                 v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
-                v.ValueDate is { } date ? date.ToDateTime(TimeOnly.MinValue) : null,
+                v.ValueDate,
                 v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }
 
@@ -242,7 +242,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
 
     private static string? Measure(decimal? value) => value is { } v ? Decimals.Trim(v) : null;
 
-    private sealed record VatRow(int Id, string Code, string Name, decimal Percent, string Category, DateTime ValidFrom, DateTime? ValidTo, int UsageCount,
+    private sealed record VatRow(int Id, string Code, string Name, decimal Percent, string Category, DateOnly ValidFrom, DateOnly? ValidTo, int UsageCount,
         byte[] RowVersion);
 
     private sealed record SetRow(int Id, string Code, string Name, bool IsActive, int UsageCount, byte[] RowVersion);
@@ -266,7 +266,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
         byte[] RowVersion, int? OwnerCompanyId, int? OwnerBranchId, int? OwnerLocationId, string? OwnerName, string? CpvCode, string? CpvName,
         int? ItemFamilyId, string? ItemFamilyName, string? ItemFamilyCnCode, bool CnCodeOverridden, string? CountryOfOriginCode, byte[]? TradeInfoRowVersion);
 
-    private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateTime? ValueDate, bool? ValueBool, int? ValueOptionId,
+    private sealed record ValueRow(int PropertyDefinitionId, string? ValueText, decimal? ValueNumber, DateOnly? ValueDate, bool? ValueBool, int? ValueOptionId,
         int? ValueUserId);
 
     private sealed record HistoryRow(long Id, DateTime OccurredAt, string Action, string EntityType, long? EntityId, string UserName, string? Changes);

@@ -128,8 +128,8 @@ public sealed class InvoicingNomenclatureStore(IDbSession session) : Application
 {
     public async Task<IReadOnlyList<Application.Settings.EInvoiceScopeRuleDto>> ListRulesAsync(int companyId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<RuleRow>(session.Proc("sales.usp_EInvoiceScopeRule_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-            .Select(r => new Application.Settings.EInvoiceScopeRuleDto(r.Id, r.Code, r.Name, r.PartnerScope, r.Mode, DateOnly.FromDateTime(r.ValidFrom),
-                r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.LegalBasis, r.IsActive, r.IsSystem, r.RowVersion))];
+            .Select(r => new Application.Settings.EInvoiceScopeRuleDto(r.Id, r.Code, r.Name, r.PartnerScope, r.Mode, r.ValidFrom,
+                r.ValidTo, r.LegalBasis, r.IsActive, r.IsSystem, r.RowVersion))];
 
     public Task<SalesSaved> SaveRuleAsync(int companyId, Application.Settings.SaveEInvoiceScopeRule rule, int userId, CancellationToken ct)
     {
@@ -137,7 +137,7 @@ public sealed class InvoicingNomenclatureStore(IDbSession session) : Application
         return session.Connection.QuerySingleAsync<SalesSaved>(session.Proc("sales.usp_EInvoiceScopeRule_Save", new
         {
             CompanyId = companyId, rule.Id, Code = rule.Code.Trim(), Name = rule.Name.Trim(), rule.PartnerScope, rule.Mode,
-            ValidFrom = rule.ValidFrom.ToDateTime(TimeOnly.MinValue), ValidTo = rule.ValidTo?.ToDateTime(TimeOnly.MinValue),
+            ValidFrom = rule.ValidFrom, ValidTo = rule.ValidTo,
             LegalBasis = string.IsNullOrWhiteSpace(rule.LegalBasis) ? null : rule.LegalBasis.Trim(), rule.IsActive, rule.RowVersion, UserId = userId,
         }, ct));
     }
@@ -163,7 +163,7 @@ public sealed class InvoicingNomenclatureStore(IDbSession session) : Application
         }, ct));
     }
 
-    private sealed record RuleRow(int Id, string Code, string Name, byte PartnerScope, byte Mode, DateTime ValidFrom, DateTime? ValidTo, string? LegalBasis,
+    private sealed record RuleRow(int Id, string Code, string Name, byte PartnerScope, byte Mode, DateOnly ValidFrom, DateOnly? ValidTo, string? LegalBasis,
         bool IsActive, bool IsSystem, byte[] RowVersion);
 
     private sealed record TemplateRow(int Id, string Code, string Name, bool IsActive, bool IsSystem, byte[] RowVersion, int CustomerCount);

@@ -13,11 +13,11 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
     {
         var rows = await session.Connection.QueryAsync<Row>(session.Proc("fa.usp_ThirdPartyAsset_List", new
         {
-            CompanyId = companyId, Status = status, OwnerPartnerId = ownerPartnerId, EmployeeId = employeeId, ExpiringBy = Day(expiringBy), Id = id,
+            CompanyId = companyId, Status = status, OwnerPartnerId = ownerPartnerId, EmployeeId = employeeId, ExpiringBy = expiringBy, Id = id,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new ThirdPartyAssetData(r.Id, r.Kind, r.OffBalanceAccountCode, r.InventoryNumber, r.Name, r.OwnerPartnerId, r.OwnerName,
-            r.ContractNumber, Date(r.ContractStart), Date(r.ContractEnd), r.DeclaredValue, r.LocationId, r.LocationName, r.EmployeeId, r.EmployeeName,
-            DateOnly.FromDateTime(r.ReceivedOn), Date(r.ReturnedOn), r.Status, r.Notes, r.RowVersion))];
+            r.ContractNumber, r.ContractStart, r.ContractEnd, r.DeclaredValue, r.LocationId, r.LocationName, r.EmployeeId, r.EmployeeName,
+            r.ReceivedOn, r.ReturnedOn, r.Status, r.Notes, r.RowVersion))];
     }
 
     public async Task<(SavedThirdPartyAsset Saved, bool IsNew)> SaveAsync(int companyId, int userId, ThirdPartyAssetRecord record, CancellationToken ct)
@@ -25,8 +25,8 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_ThirdPartyAsset_Save", new
         {
             CompanyId = companyId, UserId = userId, record.Id, record.Kind, record.InventoryNumber, record.Name, record.OwnerPartnerId, record.ContractNumber,
-            ContractStart = Day(record.ContractStart), ContractEnd = Day(record.ContractEnd), record.DeclaredValue, record.LocationId, record.EmployeeId,
-            ReceivedOn = Day(record.ReceivedOn), record.Notes, record.RowVersion, record.AllocateNumber,
+            ContractStart = record.ContractStart, ContractEnd = record.ContractEnd, record.DeclaredValue, record.LocationId, record.EmployeeId,
+            ReceivedOn = record.ReceivedOn, record.Notes, record.RowVersion, record.AllocateNumber,
         }, ct)).ConfigureAwait(false);
         return (new SavedThirdPartyAsset(row.Id, row.RowVersion), row.IsNew);
     }
@@ -34,16 +34,12 @@ public sealed class ThirdPartyAssetStore(IDbSession session) : IThirdPartyAssetS
     public Task<byte[]> CloseAsync(int companyId, int userId, long id, byte status, DateOnly? returnedOn, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("fa.usp_ThirdPartyAsset_Close", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, Status = status, ReturnedOn = Day(returnedOn), RowVersion = rowVersion,
+            CompanyId = companyId, UserId = userId, Id = id, Status = status, ReturnedOn = returnedOn, RowVersion = rowVersion,
         }, ct));
 
-    private static DateTime? Day(DateOnly? d) => d?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
-
     private sealed record Row(long Id, byte Kind, string OffBalanceAccountCode, string? InventoryNumber, string Name, int OwnerPartnerId, string OwnerName,
-        string? ContractNumber, DateTime? ContractStart, DateTime? ContractEnd, decimal DeclaredValue, int LocationId, string LocationName, int? EmployeeId,
-        string? EmployeeName, DateTime ReceivedOn, DateTime? ReturnedOn, byte Status, string? Notes, byte[] RowVersion);
+        string? ContractNumber, DateOnly? ContractStart, DateOnly? ContractEnd, decimal DeclaredValue, int LocationId, string LocationName, int? EmployeeId,
+        string? EmployeeName, DateOnly ReceivedOn, DateOnly? ReturnedOn, byte Status, string? Notes, byte[] RowVersion);
 
     private sealed record SavedRow(long Id, byte[] RowVersion, bool IsNew);
 }

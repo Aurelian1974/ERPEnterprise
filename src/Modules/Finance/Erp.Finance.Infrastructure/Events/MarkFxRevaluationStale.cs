@@ -12,6 +12,6 @@ public sealed class MarkFxRevaluationStale(IDbSession session) : IIntegrationEve
 {
     public Task HandleAsync(CursValutarActualizat evt, CancellationToken ct) =>
         session.Connection.ExecuteAsync(new CommandDefinition("fin.usp_FxRevaluation_MarkStale",
-            new { RateDate = evt.RateDate.ToDateTime(TimeOnly.MinValue) }, session.RequireTransaction(), commandType: CommandType.StoredProcedure,
+            new { RateDate = evt.RateDate }, session.RequireTransaction(), commandType: CommandType.StoredProcedure,
             cancellationToken: ct));
 }

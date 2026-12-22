@@ -13,7 +13,7 @@ public sealed class AssetSubsidyStore(IDbSession session) : IAssetSubsidyStore
         session.Connection.QuerySingleAsync<long>(session.Proc("fa.usp_AssetSubsidy_Add", new
         {
             CompanyId = companyId, UserId = userId, AssetId = assetId, SubsidyAccount = account, Amount = amount,
-            GrantDate = grantDate.ToDateTime(TimeOnly.MinValue), DocumentRef = documentRef, Notes = notes,
+            GrantDate = grantDate, DocumentRef = documentRef, Notes = notes,
         }, ct));
 
     public Task<long> DeleteAsync(int companyId, long id, CancellationToken ct) =>

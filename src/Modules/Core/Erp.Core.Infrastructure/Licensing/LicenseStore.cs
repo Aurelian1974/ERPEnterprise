@@ -25,9 +25,9 @@ public sealed class LicenseStore(IDbSession session) : ILicenseStore
             LimitUsers = license.Limits.Users,
             LimitPayrollEmployees = license.Limits.PayrollEmployees,
             LimitPosTerminals = license.Limits.PosTerminals,
-            IssuedDate = license.IssuedAt.ToDateTime(TimeOnly.MinValue),
-            ValidUntil = license.ValidUntil?.ToDateTime(TimeOnly.MinValue),
-            UpdatesUntil = license.UpdatesUntil?.ToDateTime(TimeOnly.MinValue),
+            IssuedDate = license.IssuedAt,
+            ValidUntil = license.ValidUntil,
+            UpdatesUntil = license.UpdatesUntil,
             UserId = userId,
         }, ct)).ConfigureAwait(false);
         return row.Id;
@@ -36,16 +36,16 @@ public sealed class LicenseStore(IDbSession session) : ILicenseStore
     public async Task<IReadOnlyList<LicenseHistoryItem>> ListAsync(CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<HistoryRow>(session.Proc("core.usp_InstallationLicense_List", null, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new LicenseHistoryItem(r.LicenseId, r.KeyId, r.CustomerName, r.LimitCompanies, DateOnly.FromDateTime(r.IssuedDate),
-            r.ValidUntil is { } v ? DateOnly.FromDateTime(v) : null, r.UpdatesUntil is { } u ? DateOnly.FromDateTime(u) : null, r.IsCurrent,
+        return [.. rows.Select(r => new LicenseHistoryItem(r.LicenseId, r.KeyId, r.CustomerName, r.LimitCompanies, r.IssuedDate,
+            r.ValidUntil, r.UpdatesUntil, r.IsCurrent,
             DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc)))];
     }
 
     public Task<LicenseUsage> GetUsageAsync(CancellationToken ct) =>
         session.Connection.QuerySingleAsync<LicenseUsage>(session.Proc("core.usp_InstallationLicense_Usage", null, ct));
 
-    private sealed record SavedRow(int Id, string LicenseId, DateTime? ValidUntil);
+    private sealed record SavedRow(int Id, string LicenseId, DateOnly? ValidUntil);
 
-    private sealed record HistoryRow(int Id, string LicenseId, string KeyId, string CustomerName, int LimitCompanies, DateTime IssuedDate,
-        DateTime? ValidUntil, DateTime? UpdatesUntil, bool IsCurrent, DateTime CreatedAt);
+    private sealed record HistoryRow(int Id, string LicenseId, string KeyId, string CustomerName, int LimitCompanies, DateOnly IssuedDate,
+        DateOnly? ValidUntil, DateOnly? UpdatesUntil, bool IsCurrent, DateTime CreatedAt);
 }

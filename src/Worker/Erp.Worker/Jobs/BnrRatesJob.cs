@@ -32,7 +32,7 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
         await connection.OpenAsync(ct);
         var hasToday = await connection.ExecuteScalarAsync<int?>(DbCommands.Sql(
             "SELECT TOP (1) 1 FROM core.ExchangeRate WHERE Source = 'BNR' AND RateDate = @Today",
-            new { Today = today.ToDateTime(TimeOnly.MinValue) }, null, ct)) is not null;
+            new { Today = today }, null, ct)) is not null;
         if (hasToday)
         {
             log.LogDebug("Cursurile BNR din {Date} sunt deja salvate.", today);
@@ -59,12 +59,12 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
             ("Multiplier", typeof(int)));
         foreach (var rate in rates.DistinctBy(r => (r.Currency, r.Date)))
         {
-            table.AddRow(rate.Currency, rate.Date.ToDateTime(TimeOnly.MinValue), rate.Rate, rate.Multiplier);
+            table.AddRow(rate.Currency, rate.Date, rate.Rate, rate.Multiplier);
         }
 
-        var rows = await connection.QueryAsync<(string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier)>(DbCommands.Proc(
+        var rows = await connection.QueryAsync<(string CurrencyCode, DateOnly RateDate, decimal Rate, int Multiplier)>(DbCommands.Proc(
             "core.usp_ExchangeRate_SaveBatch", new { Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = SystemUserId }, transaction, ct));
-        return [.. rows.Select(r => new BnrRate(r.CurrencyCode.Trim(), DateOnly.FromDateTime(r.RateDate), r.Rate, r.Multiplier))];
+        return [.. rows.Select(r => new BnrRate(r.CurrencyCode.Trim(), r.RateDate, r.Rate, r.Multiplier))];
     }
 
     // Aceeasi anvelopa ca IOutbox din Nucleu (Erp.Core.Infrastructure.Data.Outbox): tipul complet, versiunea, JSON web.

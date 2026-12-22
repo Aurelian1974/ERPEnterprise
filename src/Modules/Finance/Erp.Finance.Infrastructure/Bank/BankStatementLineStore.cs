@@ -16,7 +16,7 @@ public sealed class BankStatementLineStore(IDbSession session) : IBankStatementL
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_BankStatementLine_Get",
             new { CompanyId = companyId, Lines = Versions(ids.Select(id => new BankLineVersion(id, null!))) }, ct, commandTimeout: 120)).ConfigureAwait(false);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new BankLineRow(l.Id, l.BankStatementId, l.StatementNo, l.LineNumber,
-            DateOnly.FromDateTime(l.BookingDate), l.ValueDate is { } v ? DateOnly.FromDateTime(v) : null, l.Amount, l.CounterpartyName, l.CounterpartyIban,
+            l.BookingDate, l.ValueDate, l.Amount, l.CounterpartyName, l.CounterpartyIban,
             l.RemittanceInfo, l.EndToEndId, l.BankReference, (BankLineMatchStatus)l.MatchStatus, l.PartnerId, l.PartnerName, l.TreasuryAccountId,
             (TreasuryAccountKind)l.AccountKind, l.CurrencyCode.Trim(), l.ValidatedAt, l.RowVersion) { ContinuityStatus = (ContinuityStatus)l.ContinuityStatus }).ToList();
         var parts = (await grid.ReadAsync<BankLinePartRow>().ConfigureAwait(false)).ToList();
@@ -62,8 +62,8 @@ public sealed class BankStatementLineStore(IDbSession session) : IBankStatementL
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_BankStatementLine_Validate",
             new { CompanyId = companyId, Lines = Versions(lines), UserId = userId, CardFeeTolerancePercent = cardFeeTolerancePercent }, ct, commandTimeout: 120)).ConfigureAwait(false);
         var saved = (await grid.ReadAsync<(long Id, byte[] RowVersion)>().ConfigureAwait(false)).Select(r => new BankLineSaved(r.Id, r.RowVersion)).ToList();
-        var confirmed = (await grid.ReadAsync<(int PaymentOrderId, long BankStatementLineId, decimal Amount, DateTime BookingDate)>().ConfigureAwait(false))
-            .Select(c => new PaymentOrderConfirmed(c.PaymentOrderId, c.BankStatementLineId, c.Amount, DateOnly.FromDateTime(c.BookingDate))).ToList();
+        var confirmed = (await grid.ReadAsync<(int PaymentOrderId, long BankStatementLineId, decimal Amount, DateOnly BookingDate)>().ConfigureAwait(false))
+            .Select(c => new PaymentOrderConfirmed(c.PaymentOrderId, c.BankStatementLineId, c.Amount, c.BookingDate)).ToList();
         var rejected = (await grid.ReadAsync<(int PaymentOrderId, long BankStatementLineId)>().ConfigureAwait(false)).ToList();
         return (saved, confirmed, rejected);
     }
@@ -83,7 +83,7 @@ public sealed class BankStatementLineStore(IDbSession session) : IBankStatementL
         return table.AsTableValuedParameter("fin.BankLineVersionList");
     }
 
-    private sealed record LineRow(long Id, int BankStatementId, string? StatementNo, int LineNumber, DateTime BookingDate, DateTime? ValueDate, decimal Amount,
+    private sealed record LineRow(long Id, int BankStatementId, string? StatementNo, int LineNumber, DateOnly BookingDate, DateOnly? ValueDate, decimal Amount,
         string? CounterpartyName, string? CounterpartyIban, string? RemittanceInfo, string? EndToEndId, string BankReference, byte MatchStatus, int? PartnerId,
         string? PartnerName, int TreasuryAccountId, byte AccountKind, string CurrencyCode, DateTime? ValidatedAt, byte[] RowVersion, byte ContinuityStatus);
 }

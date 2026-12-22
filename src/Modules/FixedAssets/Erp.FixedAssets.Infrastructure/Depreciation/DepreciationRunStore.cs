@@ -12,7 +12,7 @@ public sealed class DepreciationRunStore(IDbSession session) : IDepreciationRunS
         CancellationToken ct) =>
         await session.Connection.ExecuteScalarAsync<long>(session.Proc("fa.usp_DepreciationRun_Generate", new
         {
-            CompanyId = companyId, UserId = userId, PeriodMonth = Date(periodMonth), TransactionTypeId = transactionTypeId, GeneratedBy = (byte)origin,
+            CompanyId = companyId, UserId = userId, PeriodMonth = periodMonth, TransactionTypeId = transactionTypeId, GeneratedBy = (byte)origin,
             Simulate = false,
         }, ct)).ConfigureAwait(false);
 
@@ -20,7 +20,7 @@ public sealed class DepreciationRunStore(IDbSession session) : IDepreciationRunS
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fa.usp_DepreciationRun_Generate", new
         {
-            CompanyId = companyId, UserId = userId, PeriodMonth = Date(periodMonth), TransactionTypeId = 0, GeneratedBy = (byte)DepreciationRunOrigin.User,
+            CompanyId = companyId, UserId = userId, PeriodMonth = periodMonth, TransactionTypeId = 0, GeneratedBy = (byte)DepreciationRunOrigin.User,
             Simulate = true,
         }, ct)).ConfigureAwait(false);
         return (await ReadAsync(grid).ConfigureAwait(false))!;
@@ -35,7 +35,7 @@ public sealed class DepreciationRunStore(IDbSession session) : IDepreciationRunS
 
     public async Task<IReadOnlyList<DepreciationRunListRecord>> ListAsync(int companyId, int? year, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_DepreciationRun_List", new { CompanyId = companyId, Year = year }, ct))
-            .ConfigureAwait(false)).Select(r => new DepreciationRunListRecord(r.Id, DateOnly.FromDateTime(r.PeriodMonth), r.Number, r.Status, r.BookAmount,
+            .ConfigureAwait(false)).Select(r => new DepreciationRunListRecord(r.Id, r.PeriodMonth, r.Number, r.Status, r.BookAmount,
                 r.TaxAmount, r.IfrsAmount, r.SurplusAmount, r.AssetCount, r.ExceptionCount, r.GeneratedAt, r.ValidatedAt))];
 
     public async Task<byte[]> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct) =>
@@ -76,23 +76,21 @@ public sealed class DepreciationRunStore(IDbSession session) : IDepreciationRunS
         var aggregates = (await grid.ReadAsync<DepreciationRunAggregate>().ConfigureAwait(false)).ToList();
         var exceptions = (await grid.ReadAsync<DepreciationRunExceptionDto>().ConfigureAwait(false)).ToList();
         var catchUps = (await grid.ReadAsync<CatchUpRow>().ConfigureAwait(false))
-            .Select(c => new DepreciationCatchUp(c.AssetId, c.InventoryNumber, c.Name, c.BookCode, DateOnly.FromDateTime(c.PlanMonth), c.Amount, c.Reason))
+            .Select(c => new DepreciationCatchUp(c.AssetId, c.InventoryNumber, c.Name, c.BookCode, c.PlanMonth, c.Amount, c.Reason))
             .ToList();
-        return new DepreciationRunData(new DepreciationRunHeader(header.Id, DateOnly.FromDateTime(header.PeriodMonth), header.Number, header.Status,
+        return new DepreciationRunData(new DepreciationRunHeader(header.Id, header.PeriodMonth, header.Number, header.Status,
             header.BookAmount, header.TaxAmount, header.IfrsAmount, header.SurplusAmount, header.AssetCount)
         {
             TransactionTypeId = header.TransactionTypeId, GeneratedBy = header.GeneratedBy, GeneratedAt = header.GeneratedAt, ValidatedAt = header.ValidatedAt,
-            ReversalDate = header.ReversalDate is { } r ? DateOnly.FromDateTime(r) : null, ReversalReason = header.ReversalReason, RowVersion = header.RowVersion,
+            ReversalDate = header.ReversalDate, ReversalReason = header.ReversalReason, RowVersion = header.RowVersion,
         }, aggregates, exceptions, catchUps);
     }
-
-    private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
 
     // Coloanele optionale lipsesc din simulare: Dapper le lasa null.
     private sealed class HeaderRow
     {
         public long? Id { get; init; }
-        public DateTime PeriodMonth { get; init; }
+        public DateOnly PeriodMonth { get; init; }
         public string? Number { get; init; }
         public byte Status { get; init; }
         public decimal BookAmount { get; init; }
@@ -104,13 +102,13 @@ public sealed class DepreciationRunStore(IDbSession session) : IDepreciationRunS
         public byte? GeneratedBy { get; init; }
         public DateTime? GeneratedAt { get; init; }
         public DateTime? ValidatedAt { get; init; }
-        public DateTime? ReversalDate { get; init; }
+        public DateOnly? ReversalDate { get; init; }
         public string? ReversalReason { get; init; }
         public byte[]? RowVersion { get; init; }
     }
 
-    private sealed record CatchUpRow(long AssetId, string? InventoryNumber, string Name, string BookCode, DateTime PlanMonth, decimal Amount, string? Reason);
+    private sealed record CatchUpRow(long AssetId, string? InventoryNumber, string Name, string BookCode, DateOnly PlanMonth, decimal Amount, string? Reason);
 
-    private sealed record ListRow(long Id, DateTime PeriodMonth, string? Number, byte Status, decimal BookAmount, decimal TaxAmount, decimal IfrsAmount,
+    private sealed record ListRow(long Id, DateOnly PeriodMonth, string? Number, byte Status, decimal BookAmount, decimal TaxAmount, decimal IfrsAmount,
         decimal SurplusAmount, int AssetCount, int ExceptionCount, DateTime GeneratedAt, DateTime? ValidatedAt);
 }

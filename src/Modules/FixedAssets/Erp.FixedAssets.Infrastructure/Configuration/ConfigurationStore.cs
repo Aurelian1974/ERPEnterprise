@@ -8,9 +8,6 @@ namespace Erp.FixedAssets.Infrastructure.Configuration;
 /// <summary>Configurarea Mijloacelor fixe prin procedurile fa (02.15 M1), in tranzactia comuna (IDbSession).</summary>
 public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAssetConfigurationStore
 {
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Day(DateTime? d) => d is { } v ? DateOnly.FromDateTime(v) : null;
 
     public async Task<FixedAssetSettingsDto?> GetSettingsAsync(int companyId, CancellationToken ct)
     {
@@ -21,7 +18,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
             : new FixedAssetSettingsDto(row.IfrsBookEnabled, row.IntakeFromInvoiceMode, row.AutoCommissionOnIntake, row.DepreciationRunDay,
                 row.DepreciationByCostCenter, row.DepreciationPostingDetail, row.ConservationSuspendsBook, row.ConservationSuspendsTax, row.RevaluationMethod,
                 row.RevaluationSurplusTransfer, row.BelowThresholdPolicy, row.InUseTracking, row.AutoInUseFromStockIssue, row.InUseIndividualNumbers,
-                row.RequireApprovalKinds, row.ComponentDefault, row.CountRequiresScan, Day(row.IfrsEnabledAt), row.RowVersion, row.CapitalizeBorrowingCostsInBook,
+                row.RequireApprovalKinds, row.ComponentDefault, row.CountRequiresScan, row.IfrsEnabledAt, row.RowVersion, row.CapitalizeBorrowingCostsInBook,
                 row.PlacementAccountAnalytics, row.CustodyAccountAnalytics, row.InUsePersonAnalytics, row.OpeningRequiresBalance, row.RevaluationPolicyText,
                 row.ContributionReserveTaxable, row.LabelLinkBaseUrl);
     }
@@ -38,12 +35,12 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
 
     public async Task<IReadOnlyList<AssetThresholdDto>> ListThresholdsAsync(int companyId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ThresholdRow>(session.Proc("fa.usp_AssetThreshold_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
-            .Select(r => new AssetThresholdDto(r.Id, DateOnly.FromDateTime(r.ValidFrom), r.Amount, r.LegalReference))];
+            .Select(r => new AssetThresholdDto(r.Id, r.ValidFrom, r.Amount, r.LegalReference))];
 
     public Task<int> AddThresholdAsync(int companyId, DateOnly validFrom, decimal amount, string legalReference, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("fa.usp_AssetThreshold_Add", new
         {
-            CompanyId = companyId, ValidFrom = Day(validFrom), Amount = amount, LegalReference = legalReference, UserId = userId,
+            CompanyId = companyId, ValidFrom = validFrom, Amount = amount, LegalReference = legalReference, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<DepreciationProfileDto>> ListProfilesAsync(CancellationToken ct) =>
@@ -110,7 +107,7 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     public async Task<IReadOnlyList<ClassificationNodeDto>> ListClassificationsAsync(CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ClassificationRow>(session.Proc("fa.usp_AssetClassification_List", null, ct)).ConfigureAwait(false))
             .Select(r => new ClassificationNodeDto(r.Id, r.Code, r.ParentId, r.Level, r.Name, r.MinLifeYears, r.MaxLifeYears, r.FiscalCategory,
-                r.IsSelectable, Day(r.ValidTo)))];
+                r.IsSelectable, r.ValidTo))];
 
     public async Task<FixedAssetNomenclaturesDto> ListNomenclaturesAsync(int companyId, CancellationToken ct)
     {
@@ -146,11 +143,11 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     private sealed record SettingsRow(bool IfrsBookEnabled, byte IntakeFromInvoiceMode, bool AutoCommissionOnIntake, byte DepreciationRunDay,
         bool DepreciationByCostCenter, byte DepreciationPostingDetail, bool ConservationSuspendsBook, bool ConservationSuspendsTax, byte RevaluationMethod,
         byte RevaluationSurplusTransfer, byte BelowThresholdPolicy, byte InUseTracking, bool AutoInUseFromStockIssue, bool InUseIndividualNumbers,
-        string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateTime? IfrsEnabledAt, byte[] RowVersion, bool CapitalizeBorrowingCostsInBook,
+        string RequireApprovalKinds, byte ComponentDefault, bool CountRequiresScan, DateOnly? IfrsEnabledAt, byte[] RowVersion, bool CapitalizeBorrowingCostsInBook,
         byte PlacementAccountAnalytics, bool CustodyAccountAnalytics, bool InUsePersonAnalytics, bool OpeningRequiresBalance, string? RevaluationPolicyText,
         bool ContributionReserveTaxable, string? LabelLinkBaseUrl);
 
-    private sealed record ThresholdRow(int Id, DateTime ValidFrom, decimal Amount, string LegalReference);
+    private sealed record ThresholdRow(int Id, DateOnly ValidFrom, decimal Amount, string LegalReference);
 
     private sealed record GroupRow(int Id, string Code, string Name, byte Nature, int? DefaultClassificationId, string AssetAccountCode,
         string? DepreciationAccountCode, string? DepreciationExpenseAccountCode, string? ImpairmentAccountCode, string? RevaluationReserveAccountCode,
@@ -163,5 +160,5 @@ public sealed class FixedAssetConfigurationStore(IDbSession session) : IFixedAss
     private sealed record AllowedRow(string BookCode, int DepreciationProfileId);
 
     private sealed record ClassificationRow(int Id, string Code, int? ParentId, byte Level, string Name, decimal? MinLifeYears, decimal? MaxLifeYears,
-        byte FiscalCategory, bool IsSelectable, DateTime? ValidTo);
+        byte FiscalCategory, bool IsSelectable, DateOnly? ValidTo);
 }

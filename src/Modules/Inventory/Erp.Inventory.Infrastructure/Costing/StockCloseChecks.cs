@@ -35,7 +35,7 @@ public sealed class StockCloseCheck(IDbSession session, string code, CloseCheckS
     {
         var issues = (await session.Connection.QueryAsync<CloseCheckIssue>(session.Proc("inv.usp_StockClose_Check", new
         {
-            CompanyId = companyId, Code = code, Start = periodStart.ToDateTime(TimeOnly.MinValue), End = periodEnd.ToDateTime(TimeOnly.MinValue),
+            CompanyId = companyId, Code = code, Start = periodStart, End = periodEnd,
         }, ct)).ConfigureAwait(false)).ToList();
         return issues.Count == 0
             ? new CloseCheckResult(CloseCheckOutcome.Ok, okSummary, [])
@@ -57,10 +57,10 @@ public sealed class StockSubledgerBalanceProvider(IDbSession session) : ISubledg
 
     public async Task<IReadOnlyList<SubledgerBalance>> GetBalancesAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SubledgerBalance>(session.Proc("inv.usp_StockSubledger_Balance",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).ToList();
+            new { CompanyId = companyId, AsOf = asOf }, ct)).ConfigureAwait(false)).ToList();
 
     /// <summary>Diferentele explicate in concordanta Stocurilor (S7 3.3); C3 nu le mai blocheaza cat timp raman exact aceleasi.</summary>
     public async Task<IReadOnlyDictionary<int, decimal>> GetExplainedDifferencesAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(int KeyId, decimal Difference)>(session.Proc("inv.usp_Reconciliation_Explained",
-            new { CompanyId = companyId, AsOf = asOf.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
+            new { CompanyId = companyId, AsOf = asOf }, ct)).ConfigureAwait(false)).ToDictionary(r => r.KeyId, r => r.Difference);
 }

@@ -25,7 +25,7 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
         }
 
         return new EmployeePageDto([.. rows.Select(r => new EmployeeListItemDto(r.Id, r.CompanyId, r.CompanyName, r.BranchId, r.BranchName,
-            r.EmployeeNo, r.FirstName, r.LastName, r.Department, r.JobTitle, r.WorkEmail, Date(r.HireDate), Date(r.LeaveDate), r.IsActive, r.UserId,
+            r.EmployeeNo, r.FirstName, r.LastName, r.Department, r.JobTitle, r.WorkEmail, r.HireDate, r.LeaveDate, r.IsActive, r.UserId,
             r.UserName))], total, active);
     }
 
@@ -34,7 +34,7 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
         var r = await session.Connection.QuerySingleOrDefaultAsync<DetailRow>(session.Proc("core.usp_Employee_Get", new { Id = id, ActorId = actorId }, ct))
             .ConfigureAwait(false);
         return r is null ? null : new EmployeeDetailDto(r.Id, r.CompanyId, r.CompanyName, r.BranchId, r.BranchName, r.EmployeeNo, r.FirstName,
-            r.LastName, r.Department, r.JobTitle, r.WorkEmail, r.Phone, Date(r.HireDate), Date(r.LeaveDate), r.IsActive, r.UserId, r.UserName,
+            r.LastName, r.Department, r.JobTitle, r.WorkEmail, r.Phone, r.HireDate, r.LeaveDate, r.IsActive, r.UserId, r.UserName,
             DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc), DateTime.SpecifyKind(r.LastChangedAt, DateTimeKind.Utc), r.ModifiedByName,
             r.RowVersion);
     }
@@ -57,18 +57,16 @@ public sealed class EmployeeStore(IDbSession session) : IEmployeeStore
         session.Connection.QuerySingleAsync<EmployeeSaveResult>(session.Proc("core.usp_Employee_Save", new
         {
             command.Id, command.CompanyId, command.BranchId, command.EmployeeNo, command.FirstName, command.LastName, command.Department,
-            command.JobTitle, command.WorkEmail, command.Phone, HireDate = command.HireDate?.ToDateTime(TimeOnly.MinValue),
-            LeaveDate = command.LeaveDate?.ToDateTime(TimeOnly.MinValue), command.IsActive, command.RowVersion, UserId = userId,
+            command.JobTitle, command.WorkEmail, command.Phone, HireDate = command.HireDate,
+            LeaveDate = command.LeaveDate, command.IsActive, command.RowVersion, UserId = userId,
         }, ct));
 
-    private static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
     private sealed record SearchRow(int Id, int CompanyId, string CompanyName, int? BranchId, string? BranchName, string EmployeeNo, string FirstName,
-        string LastName, string? Department, string? JobTitle, string? WorkEmail, DateTime? HireDate, DateTime? LeaveDate, bool IsActive, int? UserId,
+        string LastName, string? Department, string? JobTitle, string? WorkEmail, DateOnly? HireDate, DateOnly? LeaveDate, bool IsActive, int? UserId,
         string? UserName, int TotalCount);
 
     private sealed record DetailRow(int Id, int CompanyId, string CompanyName, int? BranchId, string? BranchName, string EmployeeNo, string FirstName,
-        string LastName, string? Department, string? JobTitle, string? WorkEmail, string? Phone, DateTime? HireDate, DateTime? LeaveDate, bool IsActive,
+        string LastName, string? Department, string? JobTitle, string? WorkEmail, string? Phone, DateOnly? HireDate, DateOnly? LeaveDate, bool IsActive,
         int? UserId, string? UserName, DateTime CreatedAt, DateTime LastChangedAt, string ModifiedByName, byte[] RowVersion);
 
     private sealed record HistoryRow(long Id, DateTime OccurredAt, string Action, string EntityType, long? EntityId, string UserName, string? Changes);

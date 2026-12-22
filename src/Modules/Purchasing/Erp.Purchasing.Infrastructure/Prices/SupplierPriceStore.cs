@@ -24,15 +24,15 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
         }
 
         var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new PriceListLineDto(l.Id, l.ItemVariantId, l.VariantCode, l.VariantName,
-            l.UomId, l.UomCode, l.MinQty, l.UnitPrice, l.DiscountPct, Date(l.ValidFrom), Date(l.ValidTo))).ToList();
+            l.UomId, l.UomCode, l.MinQty, l.UnitPrice, l.DiscountPct, l.ValidFrom, l.ValidTo)).ToList();
         return new PriceListDetail(header.ToRow(), lines);
     }
 
     public Task<PurchasingSaved> SaveAsync(int companyId, SaveSupplierPriceList l, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<PurchasingSaved>(session.Proc("purch.usp_SupplierPriceList_Save", new
         {
-            l.Id, CompanyId = companyId, l.PartnerId, l.Code, l.Name, l.CurrencyCode, l.PricesIncludeVat, ValidFrom = l.ValidFrom.ToDateTime(TimeOnly.MinValue),
-            ValidTo = l.ValidTo?.ToDateTime(TimeOnly.MinValue), l.SourceQuotationId, l.Notes, Lines = JsonSerializer.Serialize(l.Lines), l.RowVersion, ActorId = userId,
+            l.Id, CompanyId = companyId, l.PartnerId, l.Code, l.Name, l.CurrencyCode, l.PricesIncludeVat, ValidFrom = l.ValidFrom,
+            ValidTo = l.ValidTo, l.SourceQuotationId, l.Notes, Lines = JsonSerializer.Serialize(l.Lines), l.RowVersion, ActorId = userId,
         }, ct));
 
     public async Task<PriceListChange> ActivateAsync(int companyId, int id, int userId, CancellationToken ct) =>
@@ -41,7 +41,7 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
 
     public async Task<PriceListChange> CloseAsync(int companyId, int id, DateOnly closedOn, int userId, CancellationToken ct) =>
         (await session.Connection.QuerySingleAsync<ChangeRow>(session.Proc("purch.usp_SupplierPriceList_Close",
-            new { CompanyId = companyId, Id = id, ClosedOn = closedOn.ToDateTime(TimeOnly.MinValue), ActorId = userId }, ct)).ConfigureAwait(false)).ToChange();
+            new { CompanyId = companyId, Id = id, ClosedOn = closedOn, ActorId = userId }, ct)).ConfigureAwait(false)).ToChange();
 
     public Task DeleteAsync(int companyId, int id, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierPriceList_Delete", new { CompanyId = companyId, Id = id }, ct));
@@ -53,13 +53,13 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierPrice_Load", new
         {
-            CompanyId = companyId, PartnerId = partnerId, Date = date.ToDateTime(TimeOnly.MinValue), Variants = JsonSerializer.Serialize(itemVariantIds),
+            CompanyId = companyId, PartnerId = partnerId, Date = date, Variants = JsonSerializer.Serialize(itemVariantIds),
         }, ct)).ConfigureAwait(false);
         var lines = (await sets.ReadAsync<PriceLineRow>().ConfigureAwait(false)).Select(r => new PriceListLineData(r.PriceListId, r.CurrencyCode.Trim(), r.PricesIncludeVat,
-            DateOnly.FromDateTime(r.ListValidFrom), r.ItemVariantId, r.UomId, r.MinQty, r.UnitPrice, r.DiscountPct, Date(r.LineValidFrom))).ToList();
+            r.ListValidFrom, r.ItemVariantId, r.UomId, r.MinQty, r.UnitPrice, r.DiscountPct, r.LineValidFrom)).ToList();
         var uoms = (await sets.ReadAsync<ItemUomData>().ConfigureAwait(false)).ToList();
         var lasts = (await sets.ReadAsync<LastRow>().ConfigureAwait(false)).Select(r => new LastPriceData(r.ItemVariantId, r.UomId, r.LastPrice, r.CurrencyCode.Trim(),
-            DateOnly.FromDateTime(r.PurchaseDate))).ToList();
+            r.PurchaseDate)).ToList();
         return new SupplierPriceData(lines, uoms, lasts);
     }
 
@@ -77,25 +77,23 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
         return new ImportLookups(partners, variants, uoms, variantUoms);
     }
 
-    private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record HeaderRow(int Id, int PartnerId, string PartnerName, string Code, string Name, string CurrencyCode, bool PricesIncludeVat, DateTime ValidFrom,
-        DateTime? ValidTo, int? SourceQuotationId, byte Status, string? Notes, int LineCount, byte[] RowVersion)
+    private sealed record HeaderRow(int Id, int PartnerId, string PartnerName, string Code, string Name, string CurrencyCode, bool PricesIncludeVat, DateOnly ValidFrom,
+        DateOnly? ValidTo, int? SourceQuotationId, byte Status, string? Notes, int LineCount, byte[] RowVersion)
     {
-        public PriceListRow ToRow() => new(Id, PartnerId, PartnerName, Code, Name, CurrencyCode.Trim(), PricesIncludeVat, DateOnly.FromDateTime(ValidFrom), Date(ValidTo),
+        public PriceListRow ToRow() => new(Id, PartnerId, PartnerName, Code, Name, CurrencyCode.Trim(), PricesIncludeVat, ValidFrom, ValidTo,
             SourceQuotationId, Status, Notes, LineCount, RowVersion);
     }
 
     private sealed record LineRow(int Id, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal MinQty, decimal UnitPrice,
-        decimal DiscountPct, DateTime? ValidFrom, DateTime? ValidTo);
+        decimal DiscountPct, DateOnly? ValidFrom, DateOnly? ValidTo);
 
-    private sealed record ChangeRow(int PriceListId, int PartnerId, string CurrencyCode, DateTime ValidFrom, DateTime? ValidTo, int LineCount, int ReplacedLists, byte[] RowVersion)
+    private sealed record ChangeRow(int PriceListId, int PartnerId, string CurrencyCode, DateOnly ValidFrom, DateOnly? ValidTo, int LineCount, int ReplacedLists, byte[] RowVersion)
     {
-        public PriceListChange ToChange() => new(PriceListId, PartnerId, CurrencyCode.Trim(), DateOnly.FromDateTime(ValidFrom), Date(ValidTo), LineCount, ReplacedLists, RowVersion);
+        public PriceListChange ToChange() => new(PriceListId, PartnerId, CurrencyCode.Trim(), ValidFrom, ValidTo, LineCount, ReplacedLists, RowVersion);
     }
 
-    private sealed record PriceLineRow(int PriceListId, string CurrencyCode, bool PricesIncludeVat, DateTime ListValidFrom, int ItemVariantId, int UomId, decimal MinQty,
-        decimal UnitPrice, decimal DiscountPct, DateTime? LineValidFrom);
+    private sealed record PriceLineRow(int PriceListId, string CurrencyCode, bool PricesIncludeVat, DateOnly ListValidFrom, int ItemVariantId, int UomId, decimal MinQty,
+        decimal UnitPrice, decimal DiscountPct, DateOnly? LineValidFrom);
 
-    private sealed record LastRow(int ItemVariantId, int UomId, decimal LastPrice, string CurrencyCode, DateTime PurchaseDate);
+    private sealed record LastRow(int ItemVariantId, int UomId, decimal LastPrice, string CurrencyCode, DateOnly PurchaseDate);
 }

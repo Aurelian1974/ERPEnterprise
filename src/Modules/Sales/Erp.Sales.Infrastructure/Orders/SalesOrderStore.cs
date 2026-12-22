@@ -22,7 +22,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     {
         var r = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("sales.usp_SalesOrder_Save", new
         {
-            CompanyId = companyId, Header = Header(order), Lines = Lines(order), Today = Day(today), order.RowVersion, UserId = userId,
+            CompanyId = companyId, Header = Header(order), Lines = Lines(order), Today = today, order.RowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return (r.Id, r.RowVersion);
     }
@@ -30,7 +30,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     public async Task<SalesOrderDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("sales.usp_SalesOrder_Get",
-            new { CompanyId = companyId, Id = id, UserId = userId, Today = Day(today) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Id = id, UserId = userId, Today = today }, ct)).ConfigureAwait(false);
         if (grid.IsConsumed)
         {
             return null;
@@ -44,10 +44,10 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
 
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
         var schedules = (await grid.ReadAsync<ScheduleRow>().ConfigureAwait(false)).ToLookup(s => s.LineId);
-        var header = new SalesOrderHeaderDto(h.Id, h.Number, Of(h.DocDate), h.TransactionTypeId, h.TransactionCode, h.SourceQuoteId, h.SourceQuoteNumber,
+        var header = new SalesOrderHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.TransactionCode, h.SourceQuoteId, h.SourceQuoteNumber,
             h.PartnerId, h.PartnerName, h.DeliveryPointId, h.PayerPartnerId, h.SalesAgentId, h.SalesAgentName, h.SalesChannelId, h.CustomerOrderRef,
-            Dates.Of(h.CustomerOrderDate), h.CurrencyCode.Trim(), h.ExchangeRate, h.PriceListId, h.PriceListCode, Of(h.PriceDate), h.PaymentTermDays,
-            h.PaymentMethodId, h.ShippingMethodId, h.Incoterm, h.IncotermPlace, h.WarehouseId, Dates.Of(h.RequestedDate), h.AllowPartialDelivery,
+            h.CustomerOrderDate, h.CurrencyCode.Trim(), h.ExchangeRate, h.PriceListId, h.PriceListCode, h.PriceDate, h.PaymentTermDays,
+            h.PaymentMethodId, h.ShippingMethodId, h.Incoterm, h.IncotermPlace, h.WarehouseId, h.RequestedDate, h.AllowPartialDelivery,
             h.ReservationPriority, h.AdvancePct, h.AdvanceAmount, h.AdvanceHold, h.CreditHold, (CreditHoldReason?)h.CreditHoldReason, (SalesOrderStatus)h.Status,
             h.Revision, h.ListAmount, h.DiscountAmount, h.NetAmount, h.VatAmount, h.TotalAmount, h.NetAmountRon, h.TotalAmountRon, h.ApprovedNetAmountRon,
             h.ApprovalSourceQuoteId, h.ConfirmedAt, h.NoteToCustomer, h.NoteToWarehouse, h.InternalNote, h.ClosedAt, h.CancelledAt, h.CancelReasonId, h.CancelNote,
@@ -56,19 +56,19 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
             l.IsStockable, l.UomId, l.UomCode, l.Qty, l.QtyBase, l.Description, l.ListPrice, l.UnitPrice, l.ManualDiscountPct, l.IsPriceOverridden, l.VatRateId,
             l.VatPercent, l.NetAmount, l.VatAmount, l.WarehouseId, l.QuoteLineId, l.CustomerItemCode, l.MinShelfLifeDays, l.ClosedQtyBase, l.ClosedReasonId,
             l.DeliveredQtyBase, l.ReversedQtyBase, l.DraftDeliveryQtyBase, l.PreparingQtyBase,
-            [.. schedules[l.Id].Select(s => new SalesOrderScheduleDto(s.Id, s.Seq, Of(s.RequestedDate), s.Qty, s.QtyBase, Dates.Of(s.PromisedDate),
-                s.IsPromiseManual, Dates.Of(s.PromiseRiskDate), s.IsInReservationHorizon))])).ToList();
+            [.. schedules[l.Id].Select(s => new SalesOrderScheduleDto(s.Id, s.Seq, s.RequestedDate, s.Qty, s.QtyBase, s.PromisedDate,
+                s.IsPromiseManual, s.PromiseRiskDate, s.IsInReservationHorizon))])).ToList();
         return new SalesOrderDetail(header, lineDtos);
     }
 
     public async Task<IReadOnlyList<SalesOrderRow>> ListAsync(int companyId, GetSalesOrders query, int userId, DateOnly today, CancellationToken ct) =>
         (await session.Connection.QueryAsync<ListRow>(session.Proc("sales.usp_SalesOrder_List", new
         {
-            CompanyId = companyId, UserId = userId, Today = Day(today), Status = (byte?)query.Status, query.PartnerId, query.SalesAgentId, query.Search,
+            CompanyId = companyId, UserId = userId, Today = today, Status = (byte?)query.Status, query.PartnerId, query.SalesAgentId, query.Search,
             query.OnlyHolds, Attention = (byte?)query.Attention,
-        }, ct)).ConfigureAwait(false)).Select(r => new SalesOrderRow(r.Id, r.Number, Of(r.DocDate), r.PartnerId, r.PartnerName, r.SalesAgentId,
+        }, ct)).ConfigureAwait(false)).Select(r => new SalesOrderRow(r.Id, r.Number, r.DocDate, r.PartnerId, r.PartnerName, r.SalesAgentId,
             r.SalesAgentName, r.CustomerOrderRef, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount, (SalesOrderStatus)r.Status, r.Revision, r.CreditHold,
-            r.AdvanceHold, r.ApprovalHold, Dates.Of(r.FirstPromisedDate), r.IsFullyReserved, r.TransactionCode, r.AtRisk, r.IsLate)).ToList();
+            r.AdvanceHold, r.ApprovalHold, r.FirstPromisedDate, r.IsFullyReserved, r.TransactionCode, r.AtRisk, r.IsLate)).ToList();
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
@@ -88,7 +88,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
     public Task<SalesOrderState> ReviseAsync(int companyId, long id, string reason, OrderSave order, int userId, DateOnly today, CancellationToken ct) =>
         State("sales.usp_SalesOrder_Revise", new
         {
-            CompanyId = companyId, Id = id, Reason = reason, Header = Header(order), Lines = Lines(order), Today = Day(today), order.RowVersion, UserId = userId,
+            CompanyId = companyId, Id = id, Reason = reason, Header = Header(order), Lines = Lines(order), Today = today, order.RowVersion, UserId = userId,
         }, ct);
 
     public Task<SalesOrderState> ReleaseAdvanceAsync(int companyId, long id, string reason, byte[] rowVersion, int userId, CancellationToken ct) =>
@@ -118,7 +118,7 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
         State("sales.usp_SalesOrder_SetCreditHold", new { CompanyId = companyId, Id = id, Hold = hold, Reason = (byte?)reason, UserId = userId }, ct);
 
     public async Task<IReadOnlyList<long>> HorizonCandidatesAsync(int companyId, DateOnly until, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<long>(session.Proc("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)2, Until = Day(until) }, ct))
+        (await session.Connection.QueryAsync<long>(session.Proc("sales.usp_SalesOrder_Lookup", new { CompanyId = companyId, Mode = (byte)2, Until = until }, ct))
             .ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<long>> OpenOrdersAsync(int companyId, CancellationToken ct) =>
@@ -151,19 +151,15 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
 
     private static string Lines(OrderSave o) => JsonSerializer.Serialize(o.Lines);
 
-    private static DateTime Day(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly Of(DateTime d) => DateOnly.FromDateTime(d);
-
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record StateRow(long Id, string? Number, byte Status, short Revision, byte[] RowVersion);
 
-    private sealed record HeaderRow(long Id, string? Number, DateTime DocDate, int TransactionTypeId, string TransactionCode, long? SourceQuoteId,
+    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, string TransactionCode, long? SourceQuoteId,
         string? SourceQuoteNumber, int PartnerId, string PartnerName, int? DeliveryPointId, int? PayerPartnerId, int? SalesAgentId, string? SalesAgentName,
-        int? SalesChannelId, string? CustomerOrderRef, DateTime? CustomerOrderDate, string CurrencyCode, decimal ExchangeRate, int? PriceListId,
-        string? PriceListCode, DateTime PriceDate, short PaymentTermDays, int? PaymentMethodId, int? ShippingMethodId, string? Incoterm, string? IncotermPlace,
-        int WarehouseId, DateTime? RequestedDate, bool AllowPartialDelivery, byte ReservationPriority, decimal AdvancePct, decimal AdvanceAmount, bool AdvanceHold,
+        int? SalesChannelId, string? CustomerOrderRef, DateOnly? CustomerOrderDate, string CurrencyCode, decimal ExchangeRate, int? PriceListId,
+        string? PriceListCode, DateOnly PriceDate, short PaymentTermDays, int? PaymentMethodId, int? ShippingMethodId, string? Incoterm, string? IncotermPlace,
+        int WarehouseId, DateOnly? RequestedDate, bool AllowPartialDelivery, byte ReservationPriority, decimal AdvancePct, decimal AdvanceAmount, bool AdvanceHold,
         bool CreditHold, byte? CreditHoldReason, byte Status, short Revision, decimal ListAmount, decimal DiscountAmount, decimal NetAmount, decimal VatAmount,
         decimal TotalAmount, decimal NetAmountRon, decimal TotalAmountRon, decimal? ApprovedNetAmountRon, long? ApprovalSourceQuoteId, DateTime? ConfirmedAt,
         string? NoteToCustomer, string? NoteToWarehouse, string? InternalNote, DateTime? ClosedAt, DateTime? CancelledAt, int? CancelReasonId, string? CancelNote,
@@ -175,10 +171,10 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
         string? CustomerItemCode, short? MinShelfLifeDays, decimal ClosedQtyBase, int? ClosedReasonId, decimal DeliveredQtyBase, decimal ReversedQtyBase,
         decimal DraftDeliveryQtyBase, decimal PreparingQtyBase);
 
-    private sealed record ScheduleRow(long Id, long LineId, short Seq, DateTime RequestedDate, decimal Qty, decimal QtyBase, DateTime? PromisedDate,
-        bool IsPromiseManual, DateTime? PromiseRiskDate, bool IsInReservationHorizon);
+    private sealed record ScheduleRow(long Id, long LineId, short Seq, DateOnly RequestedDate, decimal Qty, decimal QtyBase, DateOnly? PromisedDate,
+        bool IsPromiseManual, DateOnly? PromiseRiskDate, bool IsInReservationHorizon);
 
-    private sealed record ListRow(long Id, string? Number, DateTime DocDate, int PartnerId, string PartnerName, int? SalesAgentId, string? SalesAgentName,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int? SalesAgentId, string? SalesAgentName,
         string? CustomerOrderRef, string CurrencyCode, decimal NetAmount, decimal TotalAmount, byte Status, short Revision, bool CreditHold, bool AdvanceHold,
-        bool ApprovalHold, DateTime? FirstPromisedDate, bool IsFullyReserved, string TransactionCode, bool AtRisk, bool IsLate);
+        bool ApprovalHold, DateOnly? FirstPromisedDate, bool IsFullyReserved, string TransactionCode, bool AtRisk, bool IsLate);
 }

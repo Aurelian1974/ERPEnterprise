@@ -20,8 +20,8 @@ public sealed class DimensionStore(IDbSession session) : IDimensionStore
         }, ct)).ConfigureAwait(false);
         var types = (await grid.ReadAsync<DimensionTypeDto>().ConfigureAwait(false)).ToList();
         var values = (await grid.ReadAsync<ValueRow>().ConfigureAwait(false)).Select(v => new DimensionValueItemDto(v.Id, v.CompanyId, v.CompanyName,
-            v.DimensionType, v.Code, v.Name, v.ParentId, v.ParentCode, v.ParentName, v.ResponsibleUserId, v.ResponsibleName, Date(v.ValidFrom),
-            Date(v.ValidTo), v.IsActive, v.ActiveChildren, v.RowVersion)).ToList();
+            v.DimensionType, v.Code, v.Name, v.ParentId, v.ParentCode, v.ParentName, v.ResponsibleUserId, v.ResponsibleName, v.ValidFrom,
+            v.ValidTo, v.IsActive, v.ActiveChildren, v.RowVersion)).ToList();
         var companies = (await grid.ReadAsync<CompanyOptionDto>().ConfigureAwait(false)).ToList();
         var users = (await grid.ReadAsync<UserOptionDto>().ConfigureAwait(false)).ToList();
         return new DimensionPageDto(types, values, companies, users);
@@ -31,17 +31,13 @@ public sealed class DimensionStore(IDbSession session) : IDimensionStore
         session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_DimensionValue_Save", new
         {
             value.Id, value.CompanyId, DimensionType = Type(value.DimensionType), value.Code, value.Name, value.ParentId, value.ResponsibleUserId,
-            ValidFrom = DateTime(value.ValidFrom), ValidTo = DateTime(value.ValidTo), value.IsActive, value.RowVersion, UserId = userId,
+            ValidFrom = value.ValidFrom, ValidTo = value.ValidTo, value.IsActive, value.RowVersion, UserId = userId,
         }, ct));
 
     internal static DbString Type(string type) => new() { Value = type, Length = 20, IsAnsi = true };
 
-    internal static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
-    private static DateTime? DateTime(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
-
     private sealed record ValueRow(int Id, int CompanyId, string CompanyName, string DimensionType, string Code, string Name, int? ParentId,
-        string? ParentCode, string? ParentName, int? ResponsibleUserId, string? ResponsibleName, DateTime? ValidFrom, DateTime? ValidTo, bool IsActive,
+        string? ParentCode, string? ParentName, int? ResponsibleUserId, string? ResponsibleName, DateOnly? ValidFrom, DateOnly? ValidTo, bool IsActive,
         int ActiveChildren, byte[] RowVersion);
 }
 
@@ -53,7 +49,7 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
         var row = await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Proc("core.usp_DimensionValue_Get",
             new { Id = dimensionValueId }, ct)).ConfigureAwait(false);
         return row is null ? null : new DimensionValueDto(row.Id, row.CompanyId, row.DimensionType, row.Code, row.Name, row.ParentId,
-            DimensionStore.Date(row.ValidFrom), DimensionStore.Date(row.ValidTo), row.IsActive);
+            row.ValidFrom, row.ValidTo, row.IsActive);
     }
 
     public async Task<int> EnsureAsync(int companyId, string dimensionType, string code, string name, CancellationToken ct)
@@ -86,6 +82,6 @@ public sealed class DimensionLookup(IDbSession session, ICurrentContext context,
         }
     }
 
-    private sealed record Row(int Id, int CompanyId, string DimensionType, string Code, string Name, int? ParentId, DateTime? ValidFrom,
-        DateTime? ValidTo, bool IsActive);
+    private sealed record Row(int Id, int CompanyId, string DimensionType, string Code, string Name, int? ParentId, DateOnly? ValidFrom,
+        DateOnly? ValidTo, bool IsActive);
 }

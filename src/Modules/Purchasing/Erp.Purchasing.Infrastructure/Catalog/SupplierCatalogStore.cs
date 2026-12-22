@@ -16,7 +16,7 @@ public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogS
             new { CompanyId = companyId, PartnerId = partnerId, ItemVariantId = itemVariantId, IncludeInactive = includeInactive }, ct)).ConfigureAwait(false))
         .Select(r => new SupplierItemRow(r.Id, r.CompanyId, r.PartnerId, r.PartnerName, r.ItemVariantId, r.VariantCode, r.VariantName, r.SupplierCode,
             r.SupplierName, r.Gtin, r.PurchaseUomId, r.PurchaseUomCode, r.MinOrderQty, r.OrderMultiple, r.LeadTimeDays, r.IsPreferred,
-            r.CountryOfOriginCode, r.LastPrice, r.LastPriceCurrency, r.LastPurchaseDate is { } d ? DateOnly.FromDateTime(d) : null, r.Source, r.IsActive,
+            r.CountryOfOriginCode, r.LastPrice, r.LastPriceCurrency, r.LastPurchaseDate, r.Source, r.IsActive,
             r.VariantIsActive, r.RowVersion))
         .ToList();
 
@@ -85,15 +85,15 @@ public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogS
             new { CompanyId = companyId, ItemVariantId = itemVariantId }, ct)).ConfigureAwait(false))
         .Select(r => new SupplierItemDto(r.Id, r.CompanyId, r.PartnerId, r.ItemVariantId, r.SupplierCode, r.SupplierName, r.Gtin, r.PurchaseUomId,
             r.MinOrderQty, r.OrderMultiple, r.LeadTimeDays, r.IsPreferred, r.LastPrice, r.LastPriceCurrency,
-            r.LastPurchaseDate is { } d ? DateOnly.FromDateTime(d) : null))
+            r.LastPurchaseDate))
         .ToList();
 
     private sealed record ItemRow(int Id, int? CompanyId, int PartnerId, string PartnerName, int ItemVariantId, string VariantCode, string VariantName,
         string? SupplierCode, string? SupplierName, string? Gtin, int PurchaseUomId, string PurchaseUomCode, decimal? MinOrderQty, decimal? OrderMultiple,
-        short? LeadTimeDays, bool IsPreferred, string? CountryOfOriginCode, decimal? LastPrice, string? LastPriceCurrency, DateTime? LastPurchaseDate,
+        short? LeadTimeDays, bool IsPreferred, string? CountryOfOriginCode, decimal? LastPrice, string? LastPriceCurrency, DateOnly? LastPurchaseDate,
         byte Source, bool IsActive, bool VariantIsActive, byte[] RowVersion);
 
     private sealed record ForVariantRow(int Id, int? CompanyId, int PartnerId, int ItemVariantId, string? SupplierCode, string? SupplierName, string? Gtin,
         int PurchaseUomId, decimal? MinOrderQty, decimal? OrderMultiple, short? LeadTimeDays, bool IsPreferred, decimal? LastPrice, string? LastPriceCurrency,
-        DateTime? LastPurchaseDate);
+        DateOnly? LastPurchaseDate);
 }

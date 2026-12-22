@@ -16,6 +16,7 @@ public static class DbCommands
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(procedure);
+        DapperTypes.Register();
         return new CommandDefinition(procedure, parameters, session.Transaction, commandTimeout, CommandType.StoredProcedure, cancellationToken: ct);
     }
 
@@ -24,6 +25,7 @@ public static class DbCommands
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+        DapperTypes.Register();
         return new CommandDefinition(sql, parameters, session.Transaction, commandTimeout, CommandType.Text, cancellationToken: ct);
     }
 
@@ -34,6 +36,7 @@ public static class DbCommands
     public static CommandDefinition Proc(string procedure, object? parameters, DbTransaction? transaction, CancellationToken ct, int? commandTimeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(procedure);
+        DapperTypes.Register();
         return new CommandDefinition(procedure, parameters, transaction, commandTimeout, CommandType.StoredProcedure, cancellationToken: ct);
     }
 
@@ -41,6 +44,7 @@ public static class DbCommands
     public static CommandDefinition Sql(string sql, object? parameters, DbTransaction? transaction, CancellationToken ct, int? commandTimeout = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+        DapperTypes.Register();
         return new CommandDefinition(sql, parameters, transaction, commandTimeout, CommandType.Text, cancellationToken: ct);
     }
 }

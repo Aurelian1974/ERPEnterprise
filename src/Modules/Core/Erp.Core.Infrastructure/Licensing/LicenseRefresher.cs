@@ -88,8 +88,8 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
     {
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
         var clock = await connection.QuerySingleAsync<ClockRow>(DbCommands.Proc("core.usp_LicenseClock_Touch",
-            new { Today = today.ToDateTime(TimeOnly.MinValue), UserId = SystemUserId }, transaction, ct)).ConfigureAwait(false);
-        var highest = DateOnly.FromDateTime(clock.Highest);
+            new { Today = today, UserId = SystemUserId }, transaction, ct)).ConfigureAwait(false);
+        var highest = clock.Highest;
         if (today < highest.AddDays(-1) && !info.ClockBehind)
         {
             // 08, 4.4: ceasul dat inapoi nu prelungeste licenta; administratorii vad avertismentul, iar faptul ramane in audit.
@@ -131,5 +131,5 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
 
     private sealed record CompanyRow(int Id, string FiscalCode);
 
-    private sealed record ClockRow(DateTime? PreviousHighest, DateTime Highest);
+    private sealed record ClockRow(DateTime? PreviousHighest, DateOnly Highest);
 }

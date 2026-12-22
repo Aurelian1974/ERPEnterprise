@@ -13,8 +13,8 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetRestructure_List", new { CompanyId = companyId, Status = status }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetRestructureListItemDto(r.Id, r.Number, DateOnly.FromDateTime(r.DocumentDate),
-            DateOnly.FromDateTime(r.EffectiveMonth), r.TransactionCode, r.RestructureKind, r.Status, r.SourceCount, r.TargetCount))];
+        return [.. rows.Select(r => new AssetRestructureListItemDto(r.Id, r.Number, r.DocumentDate,
+            r.EffectiveMonth, r.TransactionCode, r.RestructureKind, r.Status, r.SourceCount, r.TargetCount))];
     }
 
     public async Task<AssetRestructureData?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -30,8 +30,8 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         var sources = await grid.ReadAsync<AssetRestructureSourceData>().ConfigureAwait(false);
         var targets = await grid.ReadAsync<TargetRow>().ConfigureAwait(false);
         var effects = await grid.ReadAsync<EffectRow>().ConfigureAwait(false);
-        return new AssetRestructureData(h.Id, h.TransactionTypeId, h.TransactionCode, h.RestructureKind, h.Number, DateOnly.FromDateTime(h.DocumentDate),
-            DateOnly.FromDateTime(h.EffectiveMonth), h.Status, h.Notes, h.ValidatedAt, Date(h.ReversalDate), h.ReversalReason, h.CreatedAt, h.CreatedBy,
+        return new AssetRestructureData(h.Id, h.TransactionTypeId, h.TransactionCode, h.RestructureKind, h.Number, h.DocumentDate,
+            h.EffectiveMonth, h.Status, h.Notes, h.ValidatedAt, h.ReversalDate, h.ReversalReason, h.CreatedAt, h.CreatedBy,
             [.. sources],
             [.. targets.Select(t => new AssetRestructureTargetData(t.Id, t.LineNumber, t.KeepsSource, t.AssetId, t.InventoryNumber, t.Name, t.SharePercent,
                 t.GrossAmount, t.LocationId, t.LocationName, t.ResponsibleEmployeeId, t.CostCenterId, t.RemainingLifeMonths))],
@@ -43,8 +43,8 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         ArgumentNullException.ThrowIfNull(record);
         var row = await session.Connection.QuerySingleAsync<SavedRow>(session.Proc("fa.usp_AssetRestructure_Save", new
         {
-            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.RestructureKind, DocumentDate = Date(record.DocumentDate),
-            EffectiveMonth = Date(record.EffectiveMonth), record.Notes, record.RowVersion, Sources = Ids(record.SourceAssetIds), Targets = Targets(record.Targets),
+            record.Id, record.CompanyId, UserId = userId, record.TransactionTypeId, record.RestructureKind, DocumentDate = record.DocumentDate,
+            EffectiveMonth = record.EffectiveMonth, record.Notes, record.RowVersion, Sources = Ids(record.SourceAssetIds), Targets = Targets(record.Targets),
             record.TargetAssetId,
         }, ct)).ConfigureAwait(false);
         return new SavedAssetRestructure(row.Id, row.RowVersion);
@@ -70,7 +70,7 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         CancellationToken ct) =>
         PostedAsync("fa.usp_AssetRestructure_Reverse", new
         {
-            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = Date(reversalDate), Reason = reason,
+            CompanyId = companyId, UserId = userId, Id = id, RowVersion = rowVersion, ReversalDate = reversalDate, Reason = reason,
         }, ct);
 
     public async Task<SavedAssetRestructure> CancelAsync(int companyId, int userId, long id, byte[] rowVersion, CancellationToken ct)
@@ -125,15 +125,11 @@ public sealed class AssetRestructureStore(IDbSession session) : IAssetRestructur
         return table.AsTableValuedParameter("fa.AssetRestructureMoveList");
     }
 
-    private static DateTime? Date(DateOnly? date) => date?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? date) => date is { } d ? DateOnly.FromDateTime(d) : null;
-
-    private sealed record ListRow(long Id, string? Number, DateTime DocumentDate, DateTime EffectiveMonth, string TransactionCode, string RestructureKind,
+    private sealed record ListRow(long Id, string? Number, DateOnly DocumentDate, DateOnly EffectiveMonth, string TransactionCode, string RestructureKind,
         byte Status, int SourceCount, int TargetCount);
 
-    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number, DateTime DocumentDate,
-        DateTime EffectiveMonth, byte Status, string? Notes, DateTime? ValidatedAt, DateTime? ReversalDate, string? ReversalReason, DateTime CreatedAt,
+    private sealed record HeaderRow(long Id, int TransactionTypeId, string TransactionCode, string RestructureKind, string? Number, DateOnly DocumentDate,
+        DateOnly EffectiveMonth, byte Status, string? Notes, DateTime? ValidatedAt, DateOnly? ReversalDate, string? ReversalReason, DateTime CreatedAt,
         int CreatedBy, byte[] RowVersion, long? TargetAssetId = null, string? TargetInventoryNumber = null, string? TargetName = null);
 
     private sealed record TargetRow(long Id, short LineNumber, bool KeepsSource, long? AssetId, string? InventoryNumber, string? Name, decimal? SharePercent,

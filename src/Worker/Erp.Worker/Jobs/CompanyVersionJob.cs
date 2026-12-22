@@ -19,7 +19,7 @@ public sealed class CompanyVersionJob(Func<SqlConnection> connect, TimeProvider 
         await connection.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         var changed = (await connection.QueryAsync<int>(DbCommands.Proc("core.usp_CompanyVersion_Apply",
-            new { Today = RomaniaTime.Today(clock).ToDateTime(TimeOnly.MinValue) }, transaction, ct))).ToList();
+            new { Today = RomaniaTime.Today(clock) }, transaction, ct))).ToList();
         await transaction.CommitAsync(ct);
         log.LogInformation("Date de firmă aplicate de la data programată: {Count} ({CompanyIds}).", changed.Count, string.Join(",", changed));
     }

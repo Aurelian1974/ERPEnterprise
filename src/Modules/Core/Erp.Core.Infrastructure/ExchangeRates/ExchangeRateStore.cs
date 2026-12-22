@@ -15,15 +15,15 @@ public sealed class ExchangeRateStore(IDbSession session) : IExchangeRateStore
     public async Task<ExchangeRatesDto> ListAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_ExchangeRate_List",
-            new { From = Date(from), To = Date(to) }, ct)).ConfigureAwait(false);
+            new { From = from, To = to }, ct)).ConfigureAwait(false);
         var currencies = (await grid.ReadAsync<CurrencyDto>().ConfigureAwait(false)).ToList();
         var bnr = (await grid.ReadAsync<RateRow>().ConfigureAwait(false)).Select(Bnr).ToList();
         var previous = (await grid.ReadAsync<RateRow>().ConfigureAwait(false)).Select(Bnr).ToList();
         var manual = (await grid.ReadAsync<ManualRow>().ConfigureAwait(false)).Select(m => new ManualRateDto(m.Id, m.CurrencyCode,
-            DateOnly.FromDateTime(m.RateDate), Decimals.Trim(m.Rate), m.Multiplier, m.Note, m.ChangedByName, Utc(m.ChangedAt), m.RowVersion)).ToList();
+            m.RateDate, Decimals.Trim(m.Rate), m.Multiplier, m.Note, m.ChangedByName, Utc(m.ChangedAt), m.RowVersion)).ToList();
         var last = await grid.ReadSingleAsync<LastRow>().ConfigureAwait(false);
         return new ExchangeRatesDto(from, to, currencies, bnr, previous, manual, last.LastImportAt is { } at ? Utc(at) : null,
-            last.LastRateDate is { } date ? DateOnly.FromDateTime(date) : null);
+            last.LastRateDate);
     }
 
     public async Task<IReadOnlyList<CurrencyDto>> ListCurrenciesAsync(CancellationToken ct) =>
@@ -32,7 +32,7 @@ public sealed class ExchangeRateStore(IDbSession session) : IExchangeRateStore
     public Task<SavedEntity> SaveManualAsync(ManualRateRecord rate, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_ExchangeRate_SaveManual", new
         {
-            rate.Id, CurrencyCode = Code(rate.CurrencyCode), RateDate = Date(rate.RateDate), rate.Rate, rate.Multiplier, rate.Note, rate.RowVersion,
+            rate.Id, CurrencyCode = Code(rate.CurrencyCode), RateDate = rate.RateDate, rate.Rate, rate.Multiplier, rate.Note, rate.RowVersion,
             UserId = userId,
         }, ct));
 
@@ -45,18 +45,16 @@ public sealed class ExchangeRateStore(IDbSession session) : IExchangeRateStore
     internal static DbString Code(string code) => new() { Value = code, Length = 3, IsAnsi = true, IsFixedLength = true };
 
     private static BnrRateDto Bnr(RateRow r) =>
-        new(r.CurrencyCode, DateOnly.FromDateTime(r.RateDate), Decimals.Trim(r.Rate), r.Multiplier, Utc(r.CreatedAt));
-
-    private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
+        new(r.CurrencyCode, r.RateDate, Decimals.Trim(r.Rate), r.Multiplier, Utc(r.CreatedAt));
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
-    private sealed record RateRow(string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier, DateTime CreatedAt);
+    private sealed record RateRow(string CurrencyCode, DateOnly RateDate, decimal Rate, int Multiplier, DateTime CreatedAt);
 
-    private sealed record ManualRow(int Id, string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier, string Note, string ChangedByName,
+    private sealed record ManualRow(int Id, string CurrencyCode, DateOnly RateDate, decimal Rate, int Multiplier, string Note, string ChangedByName,
         DateTime ChangedAt, byte[] RowVersion);
 
-    private sealed record LastRow(DateTime? LastImportAt, DateTime? LastRateDate);
+    private sealed record LastRow(DateTime? LastImportAt, DateOnly? LastRateDate);
 }
 
 /// <summary>Cursul pentru documente (core.usp_ExchangeRate_Get), cu codul THROW tradus si din afara comenzilor (NET-09).</summary>
@@ -72,9 +70,9 @@ public sealed class ExchangeRateProvider(IDbSession session, ISqlErrorTranslator
         {
             var row = await session.Connection.QuerySingleAsync<Row>(session.Proc("core.usp_ExchangeRate_Get", new
             {
-                CurrencyCode = ExchangeRateStore.Code(currency), Date = date.ToDateTime(TimeOnly.MinValue), Closing = closing,
+                CurrencyCode = ExchangeRateStore.Code(currency), Date = date, Closing = closing,
             }, ct)).ConfigureAwait(false);
-            return new ExchangeRateDto(row.Currency.Trim(), DateOnly.FromDateTime(row.RateDate), row.Rate, row.Multiplier, row.Source);
+            return new ExchangeRateDto(row.Currency.Trim(), row.RateDate, row.Rate, row.Multiplier, row.Source);
         }
         catch (Exception exception) when (errors.Translate(exception) is { } translated)
         {
@@ -82,7 +80,7 @@ public sealed class ExchangeRateProvider(IDbSession session, ISqlErrorTranslator
         }
     }
 
-    private sealed record Row(string Currency, DateTime RateDate, decimal Rate, int Multiplier, string Source);
+    private sealed record Row(string Currency, DateOnly RateDate, decimal Rate, int Multiplier, string Source);
 }
 
 /// <summary>Salvarea cursurilor BNR (core.usp_ExchangeRate_SaveBatch) si evenimentul CursValutarActualizat pe fiecare zi cu cursuri noi.</summary>
@@ -94,14 +92,14 @@ public sealed class ExchangeRateWriter(IDbSession session, IOutbox outbox, ICurr
             ("Multiplier", typeof(int)));
         foreach (var rate in rates.DistinctBy(r => (r.Currency, r.RateDate)))
         {
-            table.AddRow(rate.Currency, rate.RateDate.ToDateTime(TimeOnly.MinValue), rate.Rate, rate.Multiplier);
+            table.AddRow(rate.Currency, rate.RateDate, rate.Rate, rate.Multiplier);
         }
 
         var added = (await session.Connection.QueryAsync<Row>(session.Proc("core.usp_ExchangeRate_SaveBatch", new
         {
             Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = context.UserId,
         }, ct)).ConfigureAwait(false))
-            .Select(r => new ExchangeRateDto(r.CurrencyCode.Trim(), DateOnly.FromDateTime(r.RateDate), r.Rate, r.Multiplier, "BNR")).ToList();
+            .Select(r => new ExchangeRateDto(r.CurrencyCode.Trim(), r.RateDate, r.Rate, r.Multiplier, "BNR")).ToList();
 
         foreach (var day in added.GroupBy(r => r.RateDate))
         {
@@ -112,7 +110,7 @@ public sealed class ExchangeRateWriter(IDbSession session, IOutbox outbox, ICurr
         return added;
     }
 
-    private sealed record Row(string CurrencyCode, DateTime RateDate, decimal Rate, int Multiplier);
+    private sealed record Row(string CurrencyCode, DateOnly RateDate, decimal Rate, int Multiplier);
 }
 
 /// <summary>Fisierele BNR prin Erp.Bnr: intai cel pe 10 zile; daca lipseste sau nu are formatul asteptat, cel zilnic.</summary>

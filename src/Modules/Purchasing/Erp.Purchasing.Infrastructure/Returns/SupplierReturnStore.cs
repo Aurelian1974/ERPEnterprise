@@ -15,7 +15,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierReturn_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, ReceiptId = receiptId,
-        }, ct)).ConfigureAwait(false)).Select(r => new SupplierReturnRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, DateOnly.FromDateTime(r.ReturnDate),
+        }, ct)).ConfigureAwait(false)).Select(r => new SupplierReturnRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReturnDate,
             (SupplierReturnStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.ExpectCreditNote, r.RowVersion))];
 
     public async Task<SupplierReturnDetail?> GetAsync(int companyId, long id, CancellationToken ct)
@@ -30,7 +30,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
 
         return new SupplierReturnDetail(
             new SupplierReturnHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, (TransactionMode)h.TransactionMode, h.PartnerId, h.PartnerName, h.DepotId,
-                h.WarehouseId, DateOnly.FromDateTime(h.ReturnDate), h.CurrencyCode.Trim(), h.ExchangeRate, h.ReasonId, h.Reason, h.ExpectCreditNote, h.TransportUit, h.VehicleNo,
+                h.WarehouseId, h.ReturnDate, h.CurrencyCode.Trim(), h.ExchangeRate, h.ReasonId, h.Reason, h.ExpectCreditNote, h.TransportUit, h.VehicleNo,
                 h.DriverName, (SupplierReturnStatus)h.Status, h.NetAmount, h.NetAmountRon, h.VatAmountRon, h.CostAmountRon, h.ValidatedAt, h.Notes, h.RowVersion),
             [.. lines.Select(l => new SupplierReturnLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode, l.VariantName, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase,
                 l.LotId, l.LotCode, l.SerialId, l.SerialNo, l.SourceReceiptLineId, l.SourceTrackingId, l.SourceReceiptId, l.SourceReceiptNumber, l.UnitPrice, l.DiscountPct,
@@ -50,7 +50,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierReturn_Save", new
         {
-            s.Id, CompanyId = companyId, s.TransactionTypeId, s.PartnerId, s.DepotId, s.WarehouseId, ReturnDate = s.ReturnDate.ToDateTime(TimeOnly.MinValue), s.CurrencyCode,
+            s.Id, CompanyId = companyId, s.TransactionTypeId, s.PartnerId, s.DepotId, s.WarehouseId, ReturnDate = s.ReturnDate, s.CurrencyCode,
             s.ExchangeRate, s.ReasonId, s.Reason, s.ExpectCreditNote, s.TransportUit, s.VehicleNo, s.DriverName, s.Notes, s.NetAmount, s.NetAmountRon, s.VatAmountRon,
             s.CostAmountRon, Lines = JsonSerializer.Serialize(s.Lines), s.RowVersion, ActorId = userId,
         }, ct)).ConfigureAwait(false);
@@ -62,7 +62,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     public Task<byte[]> ValidateAsync(int companyId, long id, string number, DateOnly today, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_SupplierReturn_Validate", new
         {
-            CompanyId = companyId, Id = id, Number = number, Today = today.ToDateTime(TimeOnly.MinValue), ActorId = userId,
+            CompanyId = companyId, Id = id, Number = number, Today = today, ActorId = userId,
         }, ct));
 
     public Task SetMovementsAsync(int companyId, long id, IReadOnlyList<ReturnMovement> movements, CancellationToken ct) =>
@@ -75,11 +75,11 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     public Task CancelAsync(int companyId, long id, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierReturn_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
-    private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateTime ReturnDate, byte Status, string CurrencyCode,
+    private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReturnDate, byte Status, string CurrencyCode,
         decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, bool ExpectCreditNote, byte[] RowVersion);
 
     private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, string TransactionCode, byte TransactionMode, int PartnerId, string PartnerName, int? DepotId,
-        int WarehouseId, DateTime ReturnDate, string CurrencyCode, decimal ExchangeRate, int? ReasonId, string? Reason, bool ExpectCreditNote, string? TransportUit,
+        int WarehouseId, DateOnly ReturnDate, string CurrencyCode, decimal ExchangeRate, int? ReasonId, string? Reason, bool ExpectCreditNote, string? TransportUit,
         string? VehicleNo, string? DriverName, byte Status, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal CostAmountRon, DateTime? ValidatedAt,
         int? ValidatedBy, string? Notes, int CreatedBy, byte[] RowVersion);
 
@@ -112,7 +112,7 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
         {
             CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, DateOnly.FromDateTime(r.DocDate), r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
+        return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
     }
 
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
@@ -123,7 +123,7 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
 
-    private sealed record FindRow(long DocumentId, string Number, DateTime DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
+    private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
     private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
 }

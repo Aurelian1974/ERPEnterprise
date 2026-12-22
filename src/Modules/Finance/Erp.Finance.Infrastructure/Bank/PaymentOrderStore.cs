@@ -23,8 +23,8 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
 
         var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentOrder_Save", new
         {
-            draft.Id, CompanyId = companyId, draft.TreasuryAccountId, DocumentDate = draft.DocumentDate.ToDateTime(TimeOnly.MinValue),
-            RequestedExecutionDate = draft.RequestedExecutionDate.ToDateTime(TimeOnly.MinValue), draft.IsUrgent, Origin = (byte)draft.Origin,
+            draft.Id, CompanyId = companyId, draft.TreasuryAccountId, DocumentDate = draft.DocumentDate,
+            RequestedExecutionDate = draft.RequestedExecutionDate, draft.IsUrgent, Origin = (byte)draft.Origin,
             Purpose = (byte)draft.Purpose, draft.PartnerId, draft.EmployeeId, draft.PartnerBankAccountId, draft.BeneficiaryName, draft.BeneficiaryIban,
             draft.BeneficiaryBic, draft.BeneficiaryFiscalCode, draft.AllowFreeIban, draft.RemittanceInfo, draft.BudgetObligationRef, draft.SourceProposalId,
             Lines = lines.AsTableValuedParameter("fin.PaymentOrderLineList"), draft.RowVersion, UserId = userId,
@@ -46,8 +46,8 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
 
         var h = await grid.ReadSingleAsync<HeaderRow>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
-        var order = new PaymentOrderDetailDto(h.Id, h.TreasuryAccountId, h.AccountCode, h.Number, DateOnly.FromDateTime(h.DocumentDate),
-            DateOnly.FromDateTime(h.RequestedExecutionDate), h.IsUrgent, (PaymentOrderOrigin)h.Origin, (PaymentPurpose)h.Purpose, h.PartnerId, h.PartnerName,
+        var order = new PaymentOrderDetailDto(h.Id, h.TreasuryAccountId, h.AccountCode, h.Number, h.DocumentDate,
+            h.RequestedExecutionDate, h.IsUrgent, (PaymentOrderOrigin)h.Origin, (PaymentPurpose)h.Purpose, h.PartnerId, h.PartnerName,
             h.PartnerAnafInactive, h.EmployeeId, h.PartnerBankAccountId, h.BeneficiaryName, h.BeneficiaryIban, h.BeneficiaryBic, h.BeneficiaryFiscalCode,
             h.IsFreeIban, h.CurrencyCode.Trim(), Money.Format(h.Amount), h.RemittanceInfo, h.EndToEndId, h.BudgetObligationRef, (PaymentOrderStatus)h.Status,
             h.ConfirmationStatus is { } c ? (PaymentConfirmationStatus)c : null, h.BankStatementLineId, h.PaymentBatchId, h.ValidatedAt, h.ValidatedByName,
@@ -63,9 +63,9 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_PaymentOrder_List", new
         {
             CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Status = (byte?)status, Unconfirmed = unconfirmed,
-            From = from?.ToDateTime(TimeOnly.MinValue), To = to?.ToDateTime(TimeOnly.MinValue),
-        }, ct)).ConfigureAwait(false)).Select(o => new PaymentOrderItemDto(o.Id, o.TreasuryAccountId, o.AccountCode, o.Number, DateOnly.FromDateTime(o.DocumentDate),
-            DateOnly.FromDateTime(o.RequestedExecutionDate), (PaymentOrderOrigin)o.Origin, (PaymentPurpose)o.Purpose, o.PartnerId, o.BeneficiaryName,
+            From = from, To = to,
+        }, ct)).ConfigureAwait(false)).Select(o => new PaymentOrderItemDto(o.Id, o.TreasuryAccountId, o.AccountCode, o.Number, o.DocumentDate,
+            o.RequestedExecutionDate, (PaymentOrderOrigin)o.Origin, (PaymentPurpose)o.Purpose, o.PartnerId, o.BeneficiaryName,
             o.BeneficiaryIban, o.CurrencyCode.Trim(), Money.Format(o.Amount), o.RemittanceInfo, (PaymentOrderStatus)o.Status,
             o.ConfirmationStatus is { } c ? (PaymentConfirmationStatus)c : null, o.ApprovedAt is not null, o.PaymentBatchId, o.ReversalOfId, o.RowVersion)).ToList();
 
@@ -95,13 +95,13 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
     {
         var row = await session.Connection.QuerySingleAsync<(int Id, byte[] RowVersion)>(session.Proc("fin.usp_PaymentOrder_Reverse", new
         {
-            Id = id, CompanyId = companyId, Number = number, ReversalDate = reversalDate.ToDateTime(TimeOnly.MinValue), RowVersion = rowVersion, UserId = userId,
+            Id = id, CompanyId = companyId, Number = number, ReversalDate = reversalDate, RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(row.Id, row.RowVersion);
     }
 
-    private sealed record HeaderRow(int Id, int TreasuryAccountId, string AccountCode, int? BranchId, string? Number, DateTime DocumentDate,
-        DateTime RequestedExecutionDate, bool IsUrgent, byte Origin, byte Purpose, int? PartnerId, string? PartnerName, bool PartnerAnafInactive, int? EmployeeId,
+    private sealed record HeaderRow(int Id, int TreasuryAccountId, string AccountCode, int? BranchId, string? Number, DateOnly DocumentDate,
+        DateOnly RequestedExecutionDate, bool IsUrgent, byte Origin, byte Purpose, int? PartnerId, string? PartnerName, bool PartnerAnafInactive, int? EmployeeId,
         int? PartnerBankAccountId, string BeneficiaryName, string BeneficiaryIban, string? BeneficiaryBic, string? BeneficiaryFiscalCode, bool IsFreeIban,
         string CurrencyCode, decimal Amount, string? RemittanceInfo, string? EndToEndId, string? BudgetObligationRef, byte Status, byte? ConfirmationStatus,
         long? BankStatementLineId, int? PaymentBatchId, DateTime? ValidatedAt, string? ValidatedByName, int? ValidatedBy, DateTime? ApprovedAt,
@@ -110,7 +110,7 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
     private sealed record LineRow(long Id, short LineNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName, string? SettlementRef,
         decimal Amount, int? CostCenterId, int? ProjectId);
 
-    private sealed record ItemRow(int Id, int TreasuryAccountId, string AccountCode, string? Number, DateTime DocumentDate, DateTime RequestedExecutionDate,
+    private sealed record ItemRow(int Id, int TreasuryAccountId, string AccountCode, string? Number, DateOnly DocumentDate, DateOnly RequestedExecutionDate,
         byte Origin, byte Purpose, int? PartnerId, string BeneficiaryName, string BeneficiaryIban, string CurrencyCode, decimal Amount, string? RemittanceInfo,
         byte Status, byte? ConfirmationStatus, DateTime? ApprovedAt, int? PaymentBatchId, int? ReversalOfId, byte[] RowVersion);
 

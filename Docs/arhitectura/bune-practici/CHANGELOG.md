@@ -12,6 +12,7 @@ Făcute de Claude la pasul DA1, la cererea lui Aurelian din 21.12.2026 (analiza 
 | `NET-08` | Detalii: ajutorul comun pentru parametrii de tip tabel e `Tvp` (`Ids`, `Create`, `AddRow`). Verificare: `DataAccessHelperTests` | Regula cerea un ajutor care nu exista (R145): 71 de fișiere își construiau singure `DataTable` |
 | `00_Proces/DefinitionOfDone.md` | Punct nou pentru `NET-07`/`NET-08` la backend | Regulă obligatorie fără punct de verificare |
 | `NET-07` (pasul DA2) | Detalii: forma statică `DbCommands.Proc/Sql(..., tranzacție, ct)` pentru lucrul de fundal cu conexiune proprie | Dispecerul outbox-ului, licența și joburile Worker nu au `IDbSession` |
+| `NET-07`, `NET-08` (pasul DA6) | Detalii: zilele rămân `DateOnly` până în SQL (`DapperTypes`), fără `ToDateTime(TimeOnly.MinValue)`/`DateOnly.FromDateTime` la granița Dapper; `AddRow` trimite un `DateOnly` într-o coloană `DateTime` ca miezul nopții. Verificare: `DateOnlyDapperIntegrationTests` | Aproape 1.000 de conversii manuale și zeci de ajutoare `Day(...)`/`Date(...)` copiate în store-uri |
 
 ## Revizuirea pe specialiști din 18.12.2026
 

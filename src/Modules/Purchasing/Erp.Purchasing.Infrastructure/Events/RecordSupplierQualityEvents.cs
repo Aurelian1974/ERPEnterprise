@@ -58,7 +58,6 @@ internal static class SupplierQualityEvents
             SourceId = sourceId,
             Reference = reference is { Length: > ReferenceLength } ? reference[..ReferenceLength] : reference,
             // Luna notei de calitate e a zilei Romaniei a evenimentului (NET-29).
-            EventDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(evt.OccurredAtUtc, DateTimeKind.Utc), RomaniaTime.Zone))
-                .ToDateTime(TimeOnly.MinValue),
+            EventDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(evt.OccurredAtUtc, DateTimeKind.Utc), RomaniaTime.Zone)),
         }, session.RequireTransaction(), commandType: CommandType.StoredProcedure, cancellationToken: ct));
 }

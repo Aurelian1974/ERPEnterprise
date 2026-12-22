@@ -48,7 +48,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 17.12.2026 | [„Azi” în SQL și contractul API](CHANGELOG.md#azi-în-sql-și-contractul-api-din-17122026) (Claude): `NET-29` acoperă calculul în SQL și toate locurile licenței, cu verificarea lui automată; `UI-03b` numește `check:api` | Acceptat de Aurelian, 17.12.2026 |
 | 17.12.2026 | [Răspunsul 400 în contractul API](CHANGELOG.md#răspunsul-400-în-contractul-api-din-17122026) (Claude): `NET-10` cere 400 declarat la orice operație cu parametri sau corp, adăugat central; `UI-03b` spune ce prinde fiecare verificare | Hotărât de Aurelian, 17.12.2026 |
 | 18.12.2026 | [Revizuirea pe specialiști](CHANGELOG.md#revizuirea-pe-specialiști-din-18122026) (Claude): [revizuirea unui pas](00_Proces/CodeReview.md) pornește întâi specialiștii SQL, C# și UI, în paralel, apoi `code-reviewer`, care verifică constatările lor și dă singurul verdict | Hotărât de Aurelian, 18.12.2026 |
-| 21.12.2026 | [Ajutoarele comune pentru accesul la date](CHANGELOG.md#ajutoarele-comune-pentru-accesul-la-date-din-21122026) (Claude): `NET-07` cere `session.Proc`/`session.Sql`, `NET-08` numește ajutorul `Tvp`, amândouă verificate automat pe modulele migrate | Cerut de Aurelian, 21.12.2026 |
+| 21.12.2026 | [Ajutoarele comune pentru accesul la date](CHANGELOG.md#ajutoarele-comune-pentru-accesul-la-date-din-21122026) (Claude): `NET-07` cere `session.Proc`/`session.Sql`, `NET-08` numește ajutorul `Tvp`, amândouă verificate automat pe modulele migrate; `DateOnly` direct prin Dapper (pasul DA6) | Cerut de Aurelian, 21.12.2026 |
 
 ## Cum se aplică
 

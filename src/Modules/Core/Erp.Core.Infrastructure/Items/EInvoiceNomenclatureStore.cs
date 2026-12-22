@@ -10,17 +10,17 @@ public sealed class EInvoiceNomenclatureStore(IDbSession session) : IEInvoiceNom
 {
     public async Task<IReadOnlyList<PublicHolidayDto>> ListHolidaysAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<HolidayRow>(session.Proc("core.usp_PublicHoliday_List",
-                new { From = from.ToDateTime(TimeOnly.MinValue), To = to.ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false))
-            .Select(r => new PublicHolidayDto(DateOnly.FromDateTime(r.HolidayDate), r.Name))];
+                new { From = from, To = to }, ct)).ConfigureAwait(false))
+            .Select(r => new PublicHolidayDto(r.HolidayDate, r.Name))];
 
     public async Task<IReadOnlySet<DateOnly>> GetHolidaysAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
         (await ListHolidaysAsync(from, to, ct).ConfigureAwait(false)).Select(h => h.HolidayDate).ToHashSet();
 
     public Task SaveHolidayAsync(DateOnly date, string name, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("core.usp_PublicHoliday_Save", new { HolidayDate = date.ToDateTime(TimeOnly.MinValue), Name = name, UserId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("core.usp_PublicHoliday_Save", new { HolidayDate = date, Name = name, UserId = userId }, ct));
 
     public Task DeleteHolidayAsync(DateOnly date, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("core.usp_PublicHoliday_Delete", new { HolidayDate = date.ToDateTime(TimeOnly.MinValue) }, ct));
+        session.Connection.ExecuteAsync(session.Proc("core.usp_PublicHoliday_Delete", new { HolidayDate = date }, ct));
 
     public async Task<IReadOnlyList<UneceUnitDto>> SearchUnitsAsync(string? query, bool onlyCommon, int top, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<UneceUnitDto>(session.Proc("core.usp_UneceUnit_Search", new { Query = query, OnlyCommon = onlyCommon, Top = top }, ct))
@@ -32,5 +32,5 @@ public sealed class EInvoiceNomenclatureStore(IDbSession session) : IEInvoiceNom
     public Task SetItemCpvAsync(int itemId, string? cpvCode, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("core.usp_Item_SetCpvCode", new { ItemId = itemId, CpvCode = cpvCode, UserId = userId }, ct));
 
-    private sealed record HolidayRow(DateTime HolidayDate, string Name);
+    private sealed record HolidayRow(DateOnly HolidayDate, string Name);
 }

@@ -33,13 +33,13 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
         }
 
         var dimensions = (await grid.ReadAsync<AccountDimensionDto>().ConfigureAwait(false)).ToList();
-        var roles = (await grid.ReadAsync<(int Id, int? CompanyId, string Role, byte? PartnerKind, string? CurrencyCode, DateTime ValidFrom, DateTime? ValidTo)>()
-            .ConfigureAwait(false)).Select(r => new AccountRoleDto(r.Id, r.CompanyId, r.Role, r.PartnerKind, r.CurrencyCode?.Trim(), Day(r.ValidFrom),
-                r.ValidTo is { } t ? Day(t) : null)).ToList();
+        var roles = (await grid.ReadAsync<(int Id, int? CompanyId, string Role, byte? PartnerKind, string? CurrencyCode, DateOnly ValidFrom, DateOnly? ValidTo)>()
+            .ConfigureAwait(false)).Select(r => new AccountRoleDto(r.Id, r.CompanyId, r.Role, r.PartnerKind, r.CurrencyCode?.Trim(), r.ValidFrom,
+                r.ValidTo)).ToList();
         var history = (await grid.ReadAsync<AccountNameHistoryDto>().ConfigureAwait(false)).ToList();
         return new GlAccountDetailDto(a.Id, a.ChartId, a.Code, a.Name, a.ParentId, a.ParentCode, a.Level, a.AccountType, a.IsPostable, a.CompanyId,
             a.IsOffBalance, a.IsManagement, a.StatutoryReporting, a.CurrencyMode, a.CurrencyCode?.Trim(), a.PartyRequirement, a.ManualPosting,
-            a.SaftAccountCode, a.TaxTreatment, a.ClosingTarget, a.ValidFrom is { } f ? Day(f) : null, a.ValidTo is { } to ? Day(to) : null, a.IsSystem,
+            a.SaftAccountCode, a.TaxTreatment, a.ClosingTarget, a.ValidFrom, a.ValidTo, a.IsSystem,
             a.IsActive, a.RowVersion, dimensions, roles, history);
     }
 
@@ -49,7 +49,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
         {
             account.Id, account.ParentId, account.Code, account.Name, account.CompanyId, account.CurrencyMode, account.CurrencyCode,
             account.PartyRequirement, account.StatutoryReporting, account.ManualPosting, account.TaxTreatment,
-            ValidFrom = account.ValidFrom is { } f ? Date(f) : (DateTime?)null, ValidTo = account.ValidTo is { } t ? Date(t) : (DateTime?)null,
+            ValidFrom = account.ValidFrom, ValidTo = account.ValidTo,
             account.RowVersion, account.ContextCompanyId, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(row.Id, row.RowVersion);
@@ -71,7 +71,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     public async Task<IReadOnlyList<RoleAssignmentDto>> RolesAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<RoleRow>(session.Proc("fin.usp_GlAccountRole_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false))
         .Select(r => new RoleAssignmentDto(r.Id, r.CompanyId, r.Role, r.AccountId, r.AccountCode, r.AccountName, r.PartnerKind, r.CurrencyCode?.Trim(),
-            Day(r.ValidFrom), r.ValidTo is { } t ? Day(t) : null)).ToList();
+            r.ValidFrom, r.ValidTo)).ToList();
 
     public Task SaveRolesAsync(int companyId, IReadOnlyList<RoleAssignmentInput> roles, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fin.usp_GlAccountRole_Save", new
@@ -89,7 +89,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_GlAccount_FindPostable", new
         {
-            CompanyId = companyId, Code = code, OnDate = Date(onDate),
+            CompanyId = companyId, Code = code, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
         var account = (await grid.ReadAsync<PostableRow>().ConfigureAwait(false)).SingleOrDefault();
         var reason = await grid.ReadSingleAsync<int>().ConfigureAwait(false);
@@ -100,7 +100,7 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     {
         var row = await session.Connection.QuerySingleOrDefaultAsync<PostableRow>(session.Proc("fin.usp_GlAccount_FindByRole", new
         {
-            CompanyId = companyId, Role = role, PartnerKind = partnerKind, CurrencyCode = currencyCode, OnDate = Date(onDate),
+            CompanyId = companyId, Role = role, PartnerKind = partnerKind, CurrencyCode = currencyCode, OnDate = onDate,
         }, ct)).ConfigureAwait(false);
         return row is null ? null : Dto(row);
     }
@@ -115,26 +115,22 @@ public sealed class ChartOfAccountsStore(IDbSession session) : IChartOfAccountsS
     private static GlAccountItemDto Item(AccountRow a) =>
         new(a.Id, a.Code, a.Name, a.ParentId, a.Level, a.AccountType, a.IsPostable, a.CompanyId, a.IsOffBalance, a.IsManagement, a.StatutoryReporting,
             a.CurrencyMode, a.CurrencyCode?.Trim(), a.PartyRequirement, a.ManualPosting, a.SaftAccountCode, a.TaxTreatment, a.ClosingTarget,
-            a.ValidFrom is { } f ? Day(f) : null, a.ValidTo is { } t ? Day(t) : null, a.IsSystem, a.IsActive);
-
-    private static DateOnly Day(DateTime value) => DateOnly.FromDateTime(value);
-
-    private static DateTime Date(DateOnly day) => day.ToDateTime(TimeOnly.MinValue);
+            a.ValidFrom, a.ValidTo, a.IsSystem, a.IsActive);
 
     private sealed record ChartRow(int Id, string Code, string Name, byte Kind, byte? Purpose, string LanguageCode, bool RequireCompleteMapping, bool IsActive,
         int AccountCount, int RuleCount, int CompanyCount);
 
     private sealed record AccountRow(int Id, string Code, string Name, int? ParentId, byte Level, byte? AccountType, bool IsPostable, int? CompanyId,
         bool IsOffBalance, bool IsManagement, bool StatutoryReporting, byte CurrencyMode, string? CurrencyCode, byte PartyRequirement, bool ManualPosting,
-        string? SaftAccountCode, byte TaxTreatment, byte ClosingTarget, DateTime? ValidFrom, DateTime? ValidTo, bool IsSystem, bool IsActive);
+        string? SaftAccountCode, byte TaxTreatment, byte ClosingTarget, DateOnly? ValidFrom, DateOnly? ValidTo, bool IsSystem, bool IsActive);
 
     private sealed record DetailRow(int Id, int ChartId, string Code, string Name, int? ParentId, string? ParentCode, byte Level, byte? AccountType,
         bool IsPostable, int? CompanyId, bool IsOffBalance, bool IsManagement, bool StatutoryReporting, byte CurrencyMode, string? CurrencyCode,
-        byte PartyRequirement, bool ManualPosting, string? SaftAccountCode, byte TaxTreatment, byte ClosingTarget, DateTime? ValidFrom, DateTime? ValidTo,
+        byte PartyRequirement, bool ManualPosting, string? SaftAccountCode, byte TaxTreatment, byte ClosingTarget, DateOnly? ValidFrom, DateOnly? ValidTo,
         bool IsSystem, bool IsActive, byte[] RowVersion);
 
     private sealed record RoleRow(int Id, int? CompanyId, string Role, int AccountId, string AccountCode, string AccountName, byte? PartnerKind,
-        string? CurrencyCode, DateTime ValidFrom, DateTime? ValidTo);
+        string? CurrencyCode, DateOnly ValidFrom, DateOnly? ValidTo);
 
     private sealed record PostableRow(int Id, string Code, string Name, byte? AccountType, bool IsPostable, byte CurrencyMode, string? CurrencyCode,
         byte PartyRequirement, int? CompanyId);

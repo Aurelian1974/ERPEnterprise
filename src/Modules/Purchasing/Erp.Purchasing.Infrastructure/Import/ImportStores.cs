@@ -27,7 +27,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         var rates = (await grid.ReadAsync<RateRow>().ConfigureAwait(false)).ToList();
         var members = (await grid.ReadAsync<(int GroupId, string CountryCode)>().ConfigureAwait(false)).ToLookup(m => m.GroupId, m => m.CountryCode);
         return [.. rates.Select(r => new DutyRate(r.Id, r.CnCode, r.CountryCode, r.CountryGroupId, r.CountryGroupId is { } g ? [.. members[g]] : [], r.PreferenceCode,
-            r.MeasureType, r.RatePct, r.ProofOfOriginType, DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null))];
+            r.MeasureType, r.RatePct, r.ProofOfOriginType, r.ValidFrom, r.ValidTo))];
     }
 
     public async Task<(long Id, byte[] RowVersion)> SaveAsync(int companyId, CustomsSave save, int userId, CancellationToken ct)
@@ -41,7 +41,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         });
         var row = await session.Connection.QuerySingleAsync<(long Id, byte[] RowVersion)>(session.Proc("purch.usp_CustomsDeclaration_Save", new
         {
-            save.Id, CompanyId = companyId, save.TransactionTypeId, save.PartnerId, save.Mrn, DeclarationDate = save.DeclarationDate.ToDateTime(TimeOnly.MinValue),
+            save.Id, CompanyId = companyId, save.TransactionTypeId, save.PartnerId, save.Mrn, DeclarationDate = save.DeclarationDate,
             save.CustomsOfficeCode, save.BrokerPartnerId, save.DispatchCountryCode, save.OriginCountryCode, save.PreferenceCode, save.ProofOfOriginType,
             save.ProofOfOriginNo, save.CustomsCurrencyCode, save.CustomsExchangeRate, save.CustomsRegime, VatPaymentMode = (byte)save.VatPaymentMode, save.Notes,
             Lines = JsonSerializer.Serialize(lines), save.RowVersion, UserId = userId,
@@ -62,7 +62,7 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         var lines = (await grid.ReadAsync<CustomsDeclarationLineDto>().ConfigureAwait(false)).ToList();
         var sources = (await grid.ReadAsync<CustomsSourceDto>().ConfigureAwait(false)).ToList();
         return new CustomsDeclarationDetail(new CustomsDeclarationHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.PartnerId, h.PartnerName, h.Mrn,
-            DateOnly.FromDateTime(h.DeclarationDate), h.CustomsOfficeCode, h.BrokerPartnerId, h.DispatchCountryCode, h.OriginCountryCode, h.PreferenceCode,
+            h.DeclarationDate, h.CustomsOfficeCode, h.BrokerPartnerId, h.DispatchCountryCode, h.OriginCountryCode, h.PreferenceCode,
             h.ProofOfOriginType, h.ProofOfOriginNo, h.CustomsCurrencyCode.Trim(), h.CustomsExchangeRate, h.CustomsRegime, (ImportVatPaymentMode)h.VatPaymentMode,
             h.CustomsValueRon, h.DutyRon, h.ExciseRon, h.OtherTaxesRon, h.VatBaseRon, h.VatRon, (CustomsDeclarationStatus)h.Status, h.ReversalOfId, h.Notes, h.RowVersion),
             lines, sources);
@@ -71,9 +71,9 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     public async Task<IReadOnlyList<CustomsDeclarationRow>> ListAsync(int companyId, DateOnly? from, DateOnly? to, CustomsDeclarationStatus? status, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_CustomsDeclaration_List", new
             {
-                CompanyId = companyId, From = from?.ToDateTime(TimeOnly.MinValue), To = to?.ToDateTime(TimeOnly.MinValue), Status = (byte?)status,
+                CompanyId = companyId, From = from, To = to, Status = (byte?)status,
             }, ct)).ConfigureAwait(false))
-            .Select(r => new CustomsDeclarationRow(r.Id, r.Number, r.Mrn, DateOnly.FromDateTime(r.DeclarationDate), r.PartnerId, r.PartnerName,
+            .Select(r => new CustomsDeclarationRow(r.Id, r.Number, r.Mrn, r.DeclarationDate, r.PartnerId, r.PartnerName,
                 (ImportVatPaymentMode)r.VatPaymentMode, r.CustomsValueRon, r.DutyRon, r.VatRon, (CustomsDeclarationStatus)r.Status))];
 
     public Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct) =>
@@ -88,14 +88,14 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         session.Connection.ExecuteScalarAsync<int>(session.Proc("purch.usp_CustomsDutyRate_Save", new
         {
             Id = id, CnCode = cnCode, CountryCode = countryCode, CountryGroupId = countryGroupId, PreferenceCode = preferenceCode, MeasureType = measureType,
-            RatePct = ratePct, ProofOfOriginType = proofOfOriginType, ValidFrom = validFrom.ToDateTime(TimeOnly.MinValue), ValidTo = validTo?.ToDateTime(TimeOnly.MinValue),
+            RatePct = ratePct, ProofOfOriginType = proofOfOriginType, ValidFrom = validFrom, ValidTo = validTo,
             Source = source, UserId = userId,
         }, ct));
 
     public async Task<IReadOnlyList<DutyRateDto>> ListDutyRatesAsync(string? cnCode, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<RateRow>(session.Proc("purch.usp_CustomsDutyRate_List", new { CnCode = cnCode }, ct)).ConfigureAwait(false))
             .Select(r => new DutyRateDto(r.Id, r.CnCode, r.CountryCode, r.CountryGroupId, r.PreferenceCode, r.MeasureType, r.RatePct, r.ProofOfOriginType,
-                DateOnly.FromDateTime(r.ValidFrom), r.ValidTo is { } to ? DateOnly.FromDateTime(to) : null, r.Source))];
+                r.ValidFrom, r.ValidTo, r.Source))];
 
     public Task<int> SaveCountryGroupAsync(int? id, string code, string name, bool isActive, IReadOnlyList<string> countries, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<int>(session.Proc("purch.usp_CustomsCountryGroup_Save",
@@ -112,14 +112,14 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     private sealed record InvoiceRow(long InvoiceId, int PartnerId, string CurrencyCode, decimal ExchangeRate, byte Status, string VatOperationType, string? DispatchCountryCode);
 
     private sealed record RateRow(int Id, string CnCode, string? CountryCode, int? CountryGroupId, string PreferenceCode, byte MeasureType, decimal RatePct,
-        string? ProofOfOriginType, DateTime ValidFrom, DateTime? ValidTo, byte Source);
+        string? ProofOfOriginType, DateOnly ValidFrom, DateOnly? ValidTo, byte Source);
 
-    private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, int PartnerId, string PartnerName, string Mrn, DateTime DeclarationDate,
+    private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, int PartnerId, string PartnerName, string Mrn, DateOnly DeclarationDate,
         string? CustomsOfficeCode, int? BrokerPartnerId, string? DispatchCountryCode, string? OriginCountryCode, string PreferenceCode, string? ProofOfOriginType,
         string? ProofOfOriginNo, string CustomsCurrencyCode, decimal CustomsExchangeRate, string CustomsRegime, byte VatPaymentMode, decimal CustomsValueRon, decimal DutyRon,
         decimal ExciseRon, decimal OtherTaxesRon, decimal VatBaseRon, decimal VatRon, byte Status, long? ReversalOfId, string? Notes, byte[] RowVersion);
 
-    private sealed record ListRow(long Id, string? Number, string Mrn, DateTime DeclarationDate, int PartnerId, string PartnerName, byte VatPaymentMode, decimal CustomsValueRon,
+    private sealed record ListRow(long Id, string? Number, string Mrn, DateOnly DeclarationDate, int PartnerId, string PartnerName, byte VatPaymentMode, decimal CustomsValueRon,
         decimal DutyRon, decimal VatRon, byte Status);
 }
 
@@ -173,7 +173,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
         int userId, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_LandedCost_Save", new
         {
-            CompanyId = companyId, TransactionTypeId = transactionTypeId, InvoiceId = invoiceId, AllocationDate = date.ToDateTime(TimeOnly.MinValue), Basis = (byte)basis,
+            CompanyId = companyId, TransactionTypeId = transactionTypeId, InvoiceId = invoiceId, AllocationDate = date, Basis = (byte)basis,
             Component = (byte)component, AmountRon = amountRon,
             Sources = JsonSerializer.Serialize(sources.Select(s => new { s.InvoiceLineId, s.AmountRon })),
             Targets = JsonSerializer.Serialize(targets.Select(t => new { t.ReceiptLineId, t.BasisValue, t.AmountRon })), UserId = userId,
@@ -187,7 +187,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_LandedCost_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<AllocationRow>().ConfigureAwait(false);
         var targets = (await grid.ReadAsync<LandedCostTargetDto>().ConfigureAwait(false)).ToList();
-        return h is null ? null : new LandedCostAllocationDto(h.Id, h.SourceDocumentId, DateOnly.FromDateTime(h.AllocationDate), (AllocationBasis)h.Basis,
+        return h is null ? null : new LandedCostAllocationDto(h.Id, h.SourceDocumentId, h.AllocationDate, (AllocationBasis)h.Basis,
             (LandedCostComponent)h.Component, h.AmountRon, h.Status, h.StockAdjustmentId, targets);
     }
 
@@ -204,13 +204,13 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
 
     public async Task<IReadOnlyList<IntrastatPurchaseValueDto>> GetIntrastatValuesAsync(int companyId, DateOnly month, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<IntrastatPurchaseValueDto>(session.Proc("purch.usp_ImportCost_IntrastatValues",
-            new { CompanyId = companyId, Month = new DateOnly(month.Year, month.Month, 1).ToDateTime(TimeOnly.MinValue) }, ct)).ConfigureAwait(false)];
+            new { CompanyId = companyId, Month = new DateOnly(month.Year, month.Month, 1) }, ct)).ConfigureAwait(false)];
 
     public Task<long> SaveShipmentAsync(int companyId, SaveImportShipment save, int userId, CancellationToken ct) =>
         session.Connection.ExecuteScalarAsync<long>(session.Proc("purch.usp_ImportShipment_Save", new
         {
             save.Id, CompanyId = companyId, save.Number, save.PartnerId, save.Incoterm, save.IncotermPlace, save.TransportModeCode, save.ContainerOrVehicleNo, save.Uit,
-            Etd = save.Etd?.ToDateTime(TimeOnly.MinValue), Eta = save.Eta?.ToDateTime(TimeOnly.MinValue), ArrivedAt = save.ArrivedAt?.ToDateTime(TimeOnly.MinValue),
+            Etd = save.Etd, Eta = save.Eta, ArrivedAt = save.ArrivedAt,
             Status = (byte)save.Status, save.Notes,
             Documents = JsonSerializer.Serialize(save.Documents.Select(d => new { d.DocumentType, d.DocumentId })),
             ExpectedCosts = JsonSerializer.Serialize(save.ExpectedCosts.Select(c => new { Component = (byte)c.Component, c.Description, c.EstimatedRon, c.InvoiceId })),
@@ -231,9 +231,8 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
             .ToLookup(d => d.ShipmentId);
         var costs = (await grid.ReadAsync<(long ShipmentId, long Id, byte Component, string Description, decimal? EstimatedRon, long? InvoiceId)>().ConfigureAwait(false))
             .ToLookup(c => c.ShipmentId);
-        static DateOnly? D(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
         return [.. rows.Select(r => new ImportShipmentDto(r.Id, r.Number, r.PartnerId, r.PartnerName, r.Incoterm?.Trim(), r.IncotermPlace, r.TransportModeCode,
-            r.ContainerOrVehicleNo, r.Uit, D(r.Etd), D(r.Eta), D(r.ArrivedAt), (ImportShipmentStatus)r.Status, r.Notes,
+            r.ContainerOrVehicleNo, r.Uit, r.Etd, r.Eta, r.ArrivedAt, (ImportShipmentStatus)r.Status, r.Notes,
             [.. docs[r.Id].Select(d => new ShipmentDocumentDto(d.DocumentType, d.DocumentId, d.Number, d.Status))],
             [.. costs[r.Id].Select(c => new ShipmentExpectedCostDto(c.Id, (LandedCostComponent)c.Component, c.Description, c.EstimatedRon, c.InvoiceId))], r.RowVersion))];
     }
@@ -241,8 +240,8 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     private sealed record TargetRow(long ReceiptId, long ReceiptLineId, byte ReceiptStatus, bool IsReversed, int ItemVariantId, decimal AcceptedQtyBase, decimal NetAmountRon,
         decimal? WeightKg, decimal? VolumeM3);
 
-    private sealed record AllocationRow(long Id, long SourceDocumentId, DateTime AllocationDate, byte Basis, byte Component, decimal AmountRon, byte Status, int? StockAdjustmentId);
+    private sealed record AllocationRow(long Id, long SourceDocumentId, DateOnly AllocationDate, byte Basis, byte Component, decimal AmountRon, byte Status, int? StockAdjustmentId);
 
     private sealed record ShipmentRow(long Id, string Number, int PartnerId, string PartnerName, string? Incoterm, string? IncotermPlace, string? TransportModeCode,
-        string? ContainerOrVehicleNo, string? Uit, DateTime? Etd, DateTime? Eta, DateTime? ArrivedAt, byte Status, string? Notes, byte[] RowVersion);
+        string? ContainerOrVehicleNo, string? Uit, DateOnly? Etd, DateOnly? Eta, DateOnly? ArrivedAt, byte Status, string? Notes, byte[] RowVersion);
 }

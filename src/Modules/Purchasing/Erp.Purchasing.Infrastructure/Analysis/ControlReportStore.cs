@@ -8,11 +8,10 @@ namespace Erp.Purchasing.Infrastructure.Analysis;
 /// <summary>Termenul mediu de plata si rapoartele de control pe jurnalul de exceptii (02.04 A7 3.5, 3.7).</summary>
 public sealed class PurchaseControlReportStore(IDbSession session) : IPurchaseControlReportStore
 {
-    private static DateTime At(DateOnly d) => d.ToDateTime(TimeOnly.MinValue);
 
     public async Task<IReadOnlyList<PaymentTermRow>> GetPaymentTermsAsync(int companyId, DateOnly from, DateOnly to, int? buyerId, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<PaymentTermRow>(session.Proc("purch.usp_Analysis_PaymentTerm",
-            new { CompanyId = companyId, From = At(from), To = At(to), BuyerId = buyerId }, ct, commandTimeout: 120)).ConfigureAwait(false)];
+            new { CompanyId = companyId, From = from, To = to, BuyerId = buyerId }, ct, commandTimeout: 120)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<ApproverExceptionRow>> GetExceptionsByApproverAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<ApproverExceptionRow>(session.Proc("purch.usp_ExceptionLog_ByApprover", new

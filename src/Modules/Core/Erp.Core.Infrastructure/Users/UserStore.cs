@@ -14,14 +14,14 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("core.usp_User_Search", new
         {
-            criteria.Search, criteria.Kind, criteria.Filter, criteria.CompanyId, criteria.RoleId, Today = Date(criteria.Today), criteria.Offset,
+            criteria.Search, criteria.Kind, criteria.Filter, criteria.CompanyId, criteria.RoleId, Today = criteria.Today, criteria.Offset,
             criteria.PageSize, criteria.ActorId,
         }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<SearchRow>().ConfigureAwait(false)).ToList();
         var roles = (await grid.ReadAsync<RoleRow>().ConfigureAwait(false)).ToLookup(r => r.UserId);
         var counters = await grid.ReadSingleAsync<CounterRow>().ConfigureAwait(false);
         var items = rows.Select(r => new UserListItemDto(r.Id, r.UserName, r.DisplayName, r.Email, r.IsActive, r.IsSystem, r.IsEmployee, r.EmployeeNo,
-            Date(r.EmployeeLeaveDate), r.ExternalAccessType, r.OrganizationName, Date(r.ValidUntil), r.TwoFactorEnabled, Utc(r.LastLoginAt),
+            r.EmployeeLeaveDate, r.ExternalAccessType, r.OrganizationName, r.ValidUntil, r.TwoFactorEnabled, Utc(r.LastLoginAt),
             [.. roles[r.Id].Select(x => new UserRoleSummaryDto(x.CompanyId, x.CompanyName, x.RoleCode, x.RoleName, x.CompanyGroupId, x.GroupName,
                 x.BranchId, x.BranchName, x.LocationId, x.LocationName))])).ToList();
         var total = rows.Count > 0 ? rows[0].TotalCount : 0;
@@ -41,9 +41,9 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
         var roles = (await grid.ReadAsync<UserRoleAssignmentDto>().ConfigureAwait(false)).ToList();
         return r is null ? null : new UserDetailDto(r.Id, r.UserName, r.DisplayName, r.FirstName, r.LastName, r.Email, r.Phone, r.IsActive, r.IsSystem,
             r.IsEmployee, r.EmployeeId, r.EmployeeNo, r.EmployeeCompanyId, r.EmployeeCompanyName, r.EmployeeBranchName, r.EmployeeDepartment,
-            r.EmployeeJobTitle, r.EmployeePhone, Date(r.EmployeeHireDate), Date(r.EmployeeLeaveDate), r.EmployeeIsActive, r.ExternalAccessType,
-            r.ExternalPartnerId, r.ExternalPartnerName, r.ExternalPartnerFiscalCode, r.SponsorUserId, r.SponsorName, r.AccessReason, Date(r.ValidFrom),
-            Date(r.ValidUntil), r.Language, r.LastCompanyId, Utc(r.LastLoginAt), Utc(r.CreatedAt)!.Value, r.CreatedByName, Utc(r.LastChangedAt)!.Value,
+            r.EmployeeJobTitle, r.EmployeePhone, r.EmployeeHireDate, r.EmployeeLeaveDate, r.EmployeeIsActive, r.ExternalAccessType,
+            r.ExternalPartnerId, r.ExternalPartnerName, r.ExternalPartnerFiscalCode, r.SponsorUserId, r.SponsorName, r.AccessReason, r.ValidFrom,
+            r.ValidUntil, r.Language, r.LastCompanyId, Utc(r.LastLoginAt), Utc(r.CreatedAt)!.Value, r.CreatedByName, Utc(r.LastChangedAt)!.Value,
             r.ModifiedByName, r.HasAccount, r.HasPassword ?? false, Utc(r.PasswordChangedAt), r.MustChangePassword ?? false,
             r.TwoFactorEnabled ?? false, r.TwoFactorRequired ?? false, Utc(r.LockedUntil), r.ActiveSessions ?? 0, r.RowVersion, roles,
             NotificationPreferenceRules.Effective(r.NotificationPreferences));
@@ -77,7 +77,7 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
         {
             user.Id, user.SubjectId, user.UserName, user.IsEmployee, user.EmployeeId, user.FirstName, user.LastName, user.Email, user.Phone,
             ExternalAccessType = new DbString { Value = user.ExternalAccessType, Length = 20, IsAnsi = true },
-            user.ExternalPartnerId, user.SponsorUserId, user.AccessReason, ValidFrom = Date(user.ValidFrom), ValidUntil = Date(user.ValidUntil),
+            user.ExternalPartnerId, user.SponsorUserId, user.AccessReason, ValidFrom = user.ValidFrom, ValidUntil = user.ValidUntil,
             Language = new DbString { Value = user.Language, Length = 10, IsAnsi = true }, user.LastCompanyId, user.IsActive,
             MaxActiveUsers = maxActiveUsers, user.RowVersion, user.SaveNotificationPreferences, user.NotificationPreferences, UserId = actorUserId,
         }, ct));
@@ -122,16 +122,10 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
         return table;
     }
 
-    private static DateTime? Date(DateOnly? value) => value?.ToDateTime(TimeOnly.MinValue);
-
-    private static DateTime Date(DateOnly value) => value.ToDateTime(TimeOnly.MinValue);
-
-    private static DateOnly? Date(DateTime? value) => value is { } v ? DateOnly.FromDateTime(v) : null;
-
     private static DateTime? Utc(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
 
     private sealed record SearchRow(int Id, Guid SubjectId, string UserName, string DisplayName, string? Email, bool IsActive, bool IsSystem, bool IsEmployee,
-        string? EmployeeNo, DateTime? EmployeeLeaveDate, string? ExternalAccessType, string? OrganizationName, DateTime? ValidUntil,
+        string? EmployeeNo, DateOnly? EmployeeLeaveDate, string? ExternalAccessType, string? OrganizationName, DateOnly? ValidUntil,
         bool? TwoFactorEnabled, DateTime? LastLoginAt, int TotalCount);
 
     private sealed record RoleRow(int UserId, int? CompanyId, string? CompanyName, string RoleCode, string RoleName, int? CompanyGroupId,
@@ -143,9 +137,9 @@ public sealed class UserStore(IDbSession session, Application.Abstractions.ISqlE
     private sealed record DetailRow(int Id, Guid SubjectId, string UserName, string DisplayName, string? FirstName, string? LastName, string? Email,
         string? Phone, bool IsActive, bool IsSystem, bool IsEmployee, int? EmployeeId, string? EmployeeNo, int? EmployeeCompanyId,
         string? EmployeeCompanyName, string? EmployeeBranchName, string? EmployeeDepartment, string? EmployeeJobTitle, string? EmployeePhone,
-        DateTime? EmployeeHireDate, DateTime? EmployeeLeaveDate, bool? EmployeeIsActive, string? ExternalAccessType, int? ExternalPartnerId,
+        DateOnly? EmployeeHireDate, DateOnly? EmployeeLeaveDate, bool? EmployeeIsActive, string? ExternalAccessType, int? ExternalPartnerId,
         string? ExternalPartnerName, string? ExternalPartnerFiscalCode, int? SponsorUserId, string? SponsorName, string? AccessReason,
-        DateTime? ValidFrom, DateTime? ValidUntil, string Language, int? LastCompanyId, DateTime? LastLoginAt, DateTime? CreatedAt,
+        DateOnly? ValidFrom, DateOnly? ValidUntil, string Language, int? LastCompanyId, DateTime? LastLoginAt, DateTime? CreatedAt,
         string CreatedByName, DateTime? LastChangedAt, string ModifiedByName, bool? HasPassword, DateTime? PasswordChangedAt,
         bool? MustChangePassword, bool? TwoFactorEnabled, bool? TwoFactorRequired, DateTime? LockedUntil, int? ActiveSessions, bool HasAccount,
         byte[] RowVersion, string? NotificationPreferences);

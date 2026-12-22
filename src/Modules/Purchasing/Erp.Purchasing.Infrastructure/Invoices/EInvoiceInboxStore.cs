@@ -14,7 +14,7 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
         var row = await session.Connection.QuerySingleAsync<InsertedRow>(session.Proc("purch.usp_EInvoiceInbox_Insert", new
         {
             CompanyId = companyId, SpvIndexNo = file.IndexNo, invoice.SupplierFiscalCode, invoice.SupplierName, invoice.InvoiceNo,
-            IssueDate = invoice.IssueDate.ToDateTime(TimeOnly.MinValue), DueDate = invoice.DueDate?.ToDateTime(TimeOnly.MinValue), invoice.InvoiceTypeCode, invoice.CurrencyCode,
+            IssueDate = invoice.IssueDate, DueDate = invoice.DueDate, invoice.InvoiceTypeCode, invoice.CurrencyCode,
             invoice.NetAmount, invoice.VatAmount, invoice.TotalAmount, invoice.OrderReference, invoice.DespatchReference, invoice.BillingReference, file.Xml,
             Lines = JsonSerializer.Serialize(invoice.Lines), ActorId = userId,
         }, ct)).ConfigureAwait(false);
@@ -35,7 +35,7 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
         return h is null
             ? null
             : new InboxItemDetail(Row(h.ToHeader()), h.OrderReference, h.DespatchReference, h.BillingReference, h.NetAmount, h.VatAmount,
-                h.DueDate is { } due ? DateOnly.FromDateTime(due) : null, h.StatusReason, lines);
+                h.DueDate, h.StatusReason, lines);
     }
 
     public async Task<(int? PartnerId, long? InvoiceId)> LookupAsync(int companyId, string? fiscalCode, int? partnerId, string invoiceNo, SupplierInvoiceKind kind,
@@ -74,19 +74,19 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
             "SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = @percent AND IsActive = 1 ORDER BY Id", new { percent }, ct));
 
     private static InboxItemRow Row(HeaderRow r) =>
-        new(r.Id, r.SpvIndexNo, r.InvoiceNo, DateOnly.FromDateTime(r.IssueDate), r.SupplierFiscalCode, r.SupplierName, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim(),
+        new(r.Id, r.SpvIndexNo, r.InvoiceNo, r.IssueDate, r.SupplierFiscalCode, r.SupplierName, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim(),
             r.TotalAmount, r.InvoiceTypeCode.Trim(), (InboxStatus)r.Status, r.InvoiceId, r.InvoiceNumber, r.ReceivedAt);
 
     private sealed record InsertedRow(long Id, bool Duplicate);
 
     private sealed record LookupRow(int? PartnerId, long? InvoiceId);
 
-    private sealed record HeaderRow(long Id, string SpvIndexNo, string InvoiceNo, DateTime IssueDate, string? SupplierFiscalCode, string? SupplierName, int? PartnerId,
+    private sealed record HeaderRow(long Id, string SpvIndexNo, string InvoiceNo, DateOnly IssueDate, string? SupplierFiscalCode, string? SupplierName, int? PartnerId,
         string? PartnerName, string CurrencyCode, decimal TotalAmount, string InvoiceTypeCode, byte Status, long? InvoiceId, string? InvoiceNumber, DateTime ReceivedAt);
 
-    private sealed record DetailRow(long Id, string SpvIndexNo, string InvoiceNo, DateTime IssueDate, string? SupplierFiscalCode, string? SupplierName, int? PartnerId,
+    private sealed record DetailRow(long Id, string SpvIndexNo, string InvoiceNo, DateOnly IssueDate, string? SupplierFiscalCode, string? SupplierName, int? PartnerId,
         string? PartnerName, string CurrencyCode, decimal TotalAmount, string InvoiceTypeCode, byte Status, long? InvoiceId, string? InvoiceNumber, DateTime ReceivedAt,
-        string? OrderReference, string? DespatchReference, string? BillingReference, decimal NetAmount, decimal VatAmount, DateTime? DueDate, string? StatusReason,
+        string? OrderReference, string? DespatchReference, string? BillingReference, decimal NetAmount, decimal VatAmount, DateOnly? DueDate, string? StatusReason,
         byte[] RowVersion)
     {
         public HeaderRow ToHeader() => new(Id, SpvIndexNo, InvoiceNo, IssueDate, SupplierFiscalCode, SupplierName, PartnerId, PartnerName, CurrencyCode, TotalAmount,

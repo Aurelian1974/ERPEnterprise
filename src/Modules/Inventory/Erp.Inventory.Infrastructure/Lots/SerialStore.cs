@@ -12,13 +12,11 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
 {
     private static readonly InventorySqlErrors Errors = new();
 
-    private static DateOnly? Date(DateTime? value) => value is { } d ? DateOnly.FromDateTime(d) : null;
-
     public async Task<IReadOnlyList<SerialInfoDto>> FindAsync(int? companyId, int? itemVariantId, string value, string? typeCode, bool exact, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<(int SerialId, string SerialNo, int ItemVariantId, int CompanyId, byte Status, int? WarehouseId, DateTime? WarrantyUntil)>(
+        (await session.Connection.QueryAsync<(int SerialId, string SerialNo, int ItemVariantId, int CompanyId, byte Status, int? WarehouseId, DateOnly? WarrantyUntil)>(
             session.Proc("inv.usp_Serial_Find", new { CompanyId = companyId, ItemVariantId = itemVariantId, Value = value, TypeCode = typeCode, Exact = exact }, ct))
             .ConfigureAwait(false))
-        .Select(s => new SerialInfoDto(s.SerialId, s.SerialNo, s.ItemVariantId, s.CompanyId, (SerialStatus)s.Status, s.WarehouseId, Date(s.WarrantyUntil)))
+        .Select(s => new SerialInfoDto(s.SerialId, s.SerialNo, s.ItemVariantId, s.CompanyId, (SerialStatus)s.Status, s.WarehouseId, s.WarrantyUntil))
         .ToList();
 
     public async Task<IReadOnlyList<SerialItemDto>> ListAsync(int companyId, int? itemVariantId, int? warehouseId, byte? status, string? search, CancellationToken ct) =>
@@ -38,9 +36,9 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
         }
 
         var identifiers = (await grid.ReadAsync<SerialIdentifierDto>().ConfigureAwait(false)).ToList();
-        var movements = (await grid.ReadAsync<(long MovementId, DateTime MovementDate, string MovementTypeCode, string WarehouseCode, decimal QtyBase,
+        var movements = (await grid.ReadAsync<(long MovementId, DateOnly MovementDate, string MovementTypeCode, string WarehouseCode, decimal QtyBase,
                 string SourceDocumentType, string? SourceDocumentNumber, int? PartnerId)>().ConfigureAwait(false))
-            .Select(m => new SerialMovementDto(m.MovementId, DateOnly.FromDateTime(m.MovementDate), m.MovementTypeCode, m.WarehouseCode, Quantity.Format(m.QtyBase),
+            .Select(m => new SerialMovementDto(m.MovementId, m.MovementDate, m.MovementTypeCode, m.WarehouseCode, Quantity.Format(m.QtyBase),
                 m.SourceDocumentType, m.SourceDocumentNumber, m.PartnerId)).ToList();
         return new SerialDto(ToDto(serial), identifiers, movements);
     }
@@ -74,9 +72,9 @@ public sealed class SerialStore(IDbSession session) : ISerialStore
         .Where(t => t.IsActive).Select(t => (t.Code, t.Mask, t.CheckKind)).ToList();
 
     private static SerialItemDto ToDto(SerialRow r) => new(r.SerialId, r.SerialNo, r.ItemVariantId, r.VariantCode, r.VariantName, (SerialStatus)r.Status,
-        r.WarehouseId, r.WarehouseCode, r.LotId, r.LotCode, Date(r.SoldAt), r.SoldToPartnerId, r.SoldToName, Date(r.WarrantyUntil), r.IsCapturedAtIssue);
+        r.WarehouseId, r.WarehouseCode, r.LotId, r.LotCode, r.SoldAt, r.SoldToPartnerId, r.SoldToName, r.WarrantyUntil, r.IsCapturedAtIssue);
 
     private sealed record SerialRow(int SerialId, string SerialNo, int ItemVariantId, string VariantCode, string VariantName, byte Status, int? WarehouseId,
-        string? WarehouseCode, int? LotId, string? LotCode, DateTime? SoldAt, int? SoldToPartnerId, string? SoldToName, DateTime? WarrantyUntil,
+        string? WarehouseCode, int? LotId, string? LotCode, DateOnly? SoldAt, int? SoldToPartnerId, string? SoldToName, DateOnly? WarrantyUntil,
         bool IsCapturedAtIssue);
 }
