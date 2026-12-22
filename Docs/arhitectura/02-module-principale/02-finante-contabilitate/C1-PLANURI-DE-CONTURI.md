@@ -410,7 +410,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | C1-A3 | Codul unui cont cu rulaj nu se poate schimba, iar contul nu se poate șterge | Test de integrare |
 | C1-A4 | „Împarte contul” mută soldul pe analitice printr-o notă de reclasificare, iar balanța lunilor închise rămâne neschimbată | Test de integrare |
 | C1-A5 | Cu regulile din 3.5, liniile pe `628` ajung în `6110`, `6210` sau `6900` după centrul de cost, iar suma pe cele trei = rulajul `628` | Test de integrare |
-| C1-A6 | O regulă procentuală 60 / 40 pe o linie de 1.000,01 lei dă 600,01 și 400,00 (ultima ia restul), fără bani pierduți | Test unitar |
+| C1-A6 | O regulă procentuală 60 / 40 pe o linie de 1.000,01 lei dă 600,01 și 400,00 (ultima ia restul), fără bani pierduți | Test de integrare |
 | C1-A7 | Totalul debit și credit pe orice plan alternativ, inclusiv rândul „Nemapat”, e egal cu totalul planului românesc pentru aceeași firmă și lună | Test de proprietate |
 | C1-A8 | Schimbarea unei reguli recalculează doar lunile afectate și sare peste lunile înghețate, pe care le listează | Test de integrare |
 | C1-A9 | Simulatorul dă exact contul pe care îl scrie maparea la validarea notei, pentru aceleași atribute | Test de proprietate |

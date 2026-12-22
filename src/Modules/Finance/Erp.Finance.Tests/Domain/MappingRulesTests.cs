@@ -1,28 +1,10 @@
 using Erp.Finance.Domain.Accounts;
-using Erp.Testing.Sql;
 
 namespace Erp.Finance.Tests.Domain;
 
-/// <summary>Maparea pe planurile alternative (02.02, C1 3.5, 4.5): impartirea procentuala, sursele si regulile care nu se aplica niciodata.</summary>
+/// <summary>Maparea pe planurile alternative (02.02, C1 3.5, 4.5): sursele si regulile care nu se aplica niciodata.</summary>
 public sealed class MappingRulesTests
 {
-    [Fact]
-    [Trait("Criteriu", "02.02-C1-A6")]
-    public void A_percentage_split_rounds_each_part_and_the_last_target_takes_the_rest()
-    {
-        Assert.Equal([600.01m, 400.00m], MappingRules.Split(1_000.01m, [60m, 40m], TestPrecision.Default));
-        Assert.Equal([333.33m, 333.33m, 333.34m], MappingRules.Split(1_000m, [33.333333m, 33.333333m, 33.333334m], TestPrecision.Default));
-        Assert.Equal([-600.01m, -400.00m], MappingRules.Split(-1_000.01m, [60m, 40m], TestPrecision.Default));
-        // Jumatatea urmeaza modul firmei (NET-14, R112), ca fin.usp_AltMapping_Apply.
-        Assert.Equal([500.13m, 500.12m], MappingRules.Split(1_000.25m, [50m, 50m], TestPrecision.Default));
-        Assert.Equal([500.12m, 500.13m], MappingRules.Split(1_000.25m, [50m, 50m], TestPrecision.ToEven));
-
-        // Mod cu directie (in jos): se rotunjeste marimea, deci impartirea sumei negative (stornarea) e oglinda celei pozitive.
-        var down = TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
-        Assert.Equal([500.12m, 500.13m], MappingRules.Split(1_000.25m, [50m, 50m], down));
-        Assert.Equal([-500.12m, -500.13m], MappingRules.Split(-1_000.25m, [50m, 50m], down));
-    }
-
     [Fact]
     public void A_source_account_covers_its_lower_grade_synthetics_and_analytics_and_ranges_use_the_normalized_code()
     {

@@ -1,5 +1,3 @@
-using Erp.Core.Contracts;
-
 namespace Erp.Finance.Domain.Accounts;
 
 /// <summary>Forma unei reguli de mapare pentru verificare (C1 3.5, 4.5): sursa rezolvata la codurile conturilor romanesti si conditiile.</summary>
@@ -29,24 +27,6 @@ public static class MappingRules
         || accountCode.StartsWith(sourceCode + ".", StringComparison.OrdinalIgnoreCase)
         || (!sourceCode.Contains('.', StringComparison.Ordinal) && accountCode.Length > sourceCode.Length
             && accountCode.StartsWith(sourceCode, StringComparison.OrdinalIgnoreCase) && char.IsAsciiDigit(accountCode[sourceCode.Length]));
-
-    /// <summary>
-    /// Imparte o suma pe tinte dupa procent (C1 3.5, P7, NET-14): fiecare parte cu precizia firmei (marimea rotunjita, semnul dupa), ca fin.usp_AltMapping_Apply, ultima ia restul, deci suma partilor e exact
-    /// suma liniei (C1-A6: 1.000,01 la 60/40 da 600,01 si 400,00).
-    /// </summary>
-    public static IReadOnlyList<decimal> Split(decimal amount, IReadOnlyList<decimal> percents, PrecisionInfo amounts)
-    {
-        ArgumentNullException.ThrowIfNull(percents);
-        var parts = new decimal[percents.Count];
-        var left = amount;
-        for (var i = 0; i < percents.Count; i++)
-        {
-            parts[i] = i == percents.Count - 1 ? left : PrecisionRounding.Magnitude(amount * percents[i] / 100m, amounts);
-            left -= parts[i];
-        }
-
-        return parts;
-    }
 
     /// <summary>
     /// Suprapunerile dintre regulile active pe linie (fara conditie de sold), in ordinea prioritatii (C1 4.5): doua reguli se suprapun daca au
