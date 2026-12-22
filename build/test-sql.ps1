@@ -12,10 +12,10 @@
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
     Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in parti (ultima ia tot ce nu e in celelalte), Erp.Finance.Tests in
-    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi) si Erp.Purchasing.Tests in doua jumatati.
+    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi) si Erp.Purchasing.Tests si Erp.FixedAssets.Tests in cate doua jumatati.
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
-    Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log.
+    Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log. Durata fiecarui test, cele mai lente intai: durate-teste.csv, in acelasi folder.
     Partile pornesc de la cea mai lunga la ultima rulare (artifacts/test-sql/<server>/durate.json; o parte noua, prima), ca o parte lunga sa nu
     ramana la coada; imaginea Docker se descarca o data, inainte de pornirea in paralel.
     Pregatirea nu se repeta in fiecare container: imaginea are colatia deja schimbata (erp-test-sql:<server>-<imagine>, creata o data cu
@@ -90,6 +90,16 @@ $financeTreasury = @('AdvanceIntegrationTests', 'BankFolderImportTests', 'BankLi
     'PaymentProposalIntegrationTests', 'SettlementIntegrationTests', 'SettlementTreasuryIntegrationTests', 'TreasuryAccountIntegrationTests',
     'TreasurySettingsIntegrationTests') | ForEach-Object { "Erp.Finance.Tests.Sql.$_" }
 
+# Mijloacele fixe in doua jumatati egale ca durata (cea mai lunga parte; duratele pe test din durate-teste.csv, 22.12.2026, plus baza
+# restaurata de fiecare clasa); clasele noi merg in a doua.
+$fixedAssetsFirst = @('AnalyticAllocationIntegrationTests', 'AssetCountResolutionIntegrationTests', 'AssetSaleIntegrationTests', 'ConservationIntegrationTests',
+    'DashboardIntegrationTests', 'DepreciationReportIntegrationTests', 'DepreciationRunIntegrationTests', 'DepreciationValidationIntegrationTests',
+    'DisposalRecoveryIntegrationTests', 'EmployeeHandoverIntegrationTests', 'FixedAssetsSetupIntegrationTests', 'GrantReleaseIntegrationTests',
+    'ImpairmentIntegrationTests', 'InUseOpeningIntegrationTests', 'InUseSheetIntegrationTests', 'IntakeIntegrationTests', 'LabelSettingsIntegrationTests',
+    'OpeningIntegrationTests', 'OperationReportsIntegrationTests', 'PlacementAnalyticsIntegrationTests', 'RegisterReportIntegrationTests',
+    'RevaluationIntegrationTests', 'StatementIntegrationTests', 'ThirdPartyHandoverIntegrationTests', 'UsageReadingIntegrationTests') |
+    ForEach-Object { "Erp.FixedAssets.Tests.Sql.$_" }
+
 $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
     if ($name -eq 'Setup') {
         for ($i = 0; $i -lt $setupGroups.Count; $i++) {
@@ -105,12 +115,18 @@ $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
         [pscustomobject]@{ Name = 'Purchasing-1'; Project = $projects.Purchasing; Filter = @($purchasingFirst | ForEach-Object { '--filter-class', $_ }) }
         [pscustomobject]@{ Name = 'Purchasing-2'; Project = $projects.Purchasing; Filter = @($purchasingFirst | ForEach-Object { '--filter-not-class', $_ }) }
     }
+    elseif ($name -eq 'FixedAssets') {
+        [pscustomobject]@{ Name = 'FixedAssets-1'; Project = $projects.FixedAssets; Filter = @($fixedAssetsFirst | ForEach-Object { '--filter-class', $_ }) }
+        [pscustomobject]@{ Name = 'FixedAssets-2'; Project = $projects.FixedAssets; Filter = @($fixedAssetsFirst | ForEach-Object { '--filter-not-class', $_ }) }
+    }
     else {
         [pscustomobject]@{ Name = $name; Project = $projects[$name]; Filter = @() }
     }
 }
-# Partile de performanta: la final, cate una (proiectele cu teste Category=Performance).
-$performanceParts = foreach ($name in @('Finance', 'Inventory') | Where-Object { $_ -in $Project }) {
+# Partile de performanta: la final, cate una (proiectele cu teste Category=Performance). La Mijloace fixe toate sunt si de volum:
+# cu -NoVolume partea n-ar avea niciun test.
+$performanceProjects = @('Finance', 'Inventory') + @(if (-not $NoVolume) { 'FixedAssets' })
+$performanceParts = foreach ($name in $performanceProjects | Where-Object { $_ -in $Project }) {
     [pscustomobject]@{ Name = "$name-perf"; Project = $projects[$name]; Filter = @(); Performance = $true }
 }
 
@@ -222,8 +238,9 @@ $batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel {
 
     $log = Join-Path $using:logs "$($part.Name).log"
     $clock = [Diagnostics.Stopwatch]::StartNew()
+    # Iesirea detaliata pastreaza in jurnal durata fiecarui test: din ea se scrie durate-teste.csv.
     $arguments = @('test', '--project', (Join-Path $using:root $part.Project), '-c', $using:Configuration, '--no-build',
-        '--timeout', '45m') + $part.Filter
+        '--timeout', '45m', '--output', 'Detailed') + $part.Filter
     # Doua --filter-trait s-ar combina cu SAU: partea de performanta filtreaza numai pe Performance (toate sunt si Integration).
     $arguments += $part.Performance ? @('--filter-trait', 'Category=Performance') : @('--filter-trait', 'Category=Integration', '--filter-not-trait', 'Category=Performance')
     if ($using:NoVolume) { $arguments += @('--filter-not-trait', 'Category=Volume') }
@@ -249,6 +266,23 @@ Write-Host ''
 Write-Host ("Server {0}, {1:N1} min" -f $Server, ((Get-Date) - $started).TotalMinutes) -ForegroundColor Cyan
 foreach ($r in $results) { $durations[$r.Name] = $r.Minutes }
 $durations | ConvertTo-Json | Set-Content $durationsFile -Encoding utf8NoBOM
+
+# Durata fiecarui test (fara baza clasei, care se restaureaza inaintea primului test): cele mai lente intai, pentru impartirea pe parti.
+$testTimes = foreach ($r in $results) {
+    foreach ($m in [regex]::Matches((Get-Content $r.Log -Raw), '(?m)^passed (\S+?)(\(.*\))? \((?:(\d+)h )?(?:(\d+)m )?(?:(\d+)s )?(\d+)ms\)\s*$')) {
+        $name = $m.Groups[1].Value
+        $cut = $name.LastIndexOf('.')
+        [pscustomobject]@{
+            Parte   = $r.Name
+            Clasa   = $name.Substring(0, $cut)
+            Test    = $name.Substring($cut + 1) + $m.Groups[2].Value
+            Secunde = [math]::Round(3600 * [int]('0' + $m.Groups[3].Value) + 60 * [int]('0' + $m.Groups[4].Value) + [int]('0' + $m.Groups[5].Value) + [int]$m.Groups[6].Value / 1000, 3)
+        }
+    }
+}
+$testTimesFile = Join-Path $logs 'durate-teste.csv'
+$testTimes | Sort-Object Secunde -Descending | Export-Csv $testTimesFile -Encoding utf8NoBOM
+Write-Host "Duratele pe test: $testTimesFile" -ForegroundColor DarkGray
 foreach ($r in $results | Sort-Object { [array]::IndexOf($order, $_.Name) }) {
     $ok = $r.Code -eq 0
     Write-Host ("{0,-10} {1,-7} {2,4} teste, {3} picate ({4} min)" -f $r.Name, ($ok ? 'trecut' : 'PICAT'), $r.Total, $r.Failed, $r.Minutes) -ForegroundColor ($ok ? 'Green' : 'Red')

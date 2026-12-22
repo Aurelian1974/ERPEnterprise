@@ -19,6 +19,7 @@ public sealed class RegisterReportVolumeIntegrationTests(FixedAssetsDatabase dat
     [Fact]
     [Trait("Criteriu", "02.15-M7-A8")]
     [Trait("Category", "Volume")]
+    [Trait("Category", "Performance")]
     public async Task Large_reports_run_in_under_five_seconds_on_ten_thousand_assets()
     {
         Permissions.UnionWith([FixedAssetsPermissions.AssetView, FixedAssetsPermissions.AssetViewValues, FixedAssetsPermissions.DepreciationView]);

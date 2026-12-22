@@ -428,6 +428,7 @@ public sealed class BankMatchingIntegrationTests : BankTestBase, IClassFixture<F
 
     [Fact]
     [Trait("Criteriu", "02.02-F2-A13")]
+    [Trait("Category", "Performance")]
     public async Task Importing_and_matching_a_statement_of_10000_lines_takes_under_60_seconds()
     {
         var (account, iban) = await NewBank();

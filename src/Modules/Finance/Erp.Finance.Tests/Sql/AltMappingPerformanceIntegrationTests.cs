@@ -138,6 +138,7 @@ public sealed class AltMappingVolumeIntegrationTests(FinanceDatabase database) :
     [Fact]
     [Trait("Criteriu", "02.02-C1-A10")]
     [Trait("Category", "Volume")]
+    [Trait("Category", "Performance")]
     public async Task A_2_million_line_month_recalculates_within_5_minutes_and_the_indexed_view_matches_the_lines()
     {
         var (ro, centers, charts, journal) = await Arrange();

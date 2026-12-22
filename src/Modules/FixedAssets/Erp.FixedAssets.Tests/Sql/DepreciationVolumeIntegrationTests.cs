@@ -48,6 +48,7 @@ public sealed class DepreciationVolumeIntegrationTests(FixedAssetsDatabase datab
     [Fact]
     [Trait("Criteriu", "02.15-M3-A9")]
     [Trait("Category", "Volume")]
+    [Trait("Category", "Performance")]
     public async Task Twenty_thousand_lines_are_generated_and_validated_in_under_ten_seconds()
     {
         Permissions.UnionWith([FixedAssetsPermissions.IntakeCreate, FixedAssetsPermissions.IntakeValidate, FixedAssetsPermissions.AssetView,
