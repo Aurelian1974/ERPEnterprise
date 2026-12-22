@@ -15,7 +15,6 @@ namespace Erp.Core.Tests.Sql;
 /// Retentia datelor tehnice (02.01, 4.9; PLAN-NUCLEU N2): duratele din setari, cu limite, si jobul zilnic care sterge in loturi numai ce a
 /// depasit durata, fara mesajele nelivrate si fara notele lor inbox.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class RetentionIntegrationTests(NotificationDatabase database) : IClassFixture<NotificationDatabase>
 {

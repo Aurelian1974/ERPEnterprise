@@ -17,7 +17,6 @@ namespace Erp.Core.Tests.Sql;
 /// Trimiterea programata a rapoartelor (02.01, 3.5; A4.3), pe baza ERP_IT_NOTIF_*: Ana (AUDITOR, fara dreptul Core.Item.Manage), Admin (ADMIN, toate drepturile),
 /// Bogdan (fara email). Raportul de test cere Core.Item.Manage: ruleaza doar pentru cine il are.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReportScheduleIntegrationTests(NotificationDatabase database) : IClassFixture<NotificationDatabase>
 {

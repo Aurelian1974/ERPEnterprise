@@ -14,7 +14,6 @@ namespace Erp.Core.Tests.Sql;
 /// Monitorul de integrari (02.01, 4.5 si 11.1; PLAN-NUCLEU N3.1): contoarele, lista cu filtre, detaliul cu consumatorii care au procesat mesajul
 /// si reluarea celor esuate, cu audit; vizibilitatea pe firmele pe care utilizatorul are Core.Integration.Monitor.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class OutboxMonitorIntegrationTests(NotificationDatabase database) : IClassFixture<NotificationDatabase>
 {

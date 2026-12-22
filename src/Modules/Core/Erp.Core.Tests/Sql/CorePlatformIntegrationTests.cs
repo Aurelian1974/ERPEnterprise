@@ -8,20 +8,17 @@ using MediatR;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
+[assembly: AssemblyFixture(typeof(Erp.Core.Tests.Sql.SqlServerFixture))]
+
 namespace Erp.Core.Tests.Sql;
 
-/// <summary>Containerul SQL comun (Erp.Testing.Sql), ca fixture de colectie al acestui assembly.</summary>
-public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
+/// <summary>
+/// Containerul SQL comun (Erp.Testing.Sql), ca fixture de asamblare: clasele de teste nu mai impart o colectie, deci ruleaza in paralel
+/// (fiecare are baza ei), cate permite --max-threads. Containerul porneste la prima baza ceruta, nu la testele unitare.
+/// </summary>
+public sealed class SqlServerFixture : SqlServerTestServer, IAsyncDisposable
 {
-    public ValueTask InitializeAsync() => new(StartAsync());
-
     public ValueTask DisposeAsync() => StopAsync();
-}
-
-[CollectionDefinition(Name)]
-public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
-{
-    public const string Name = "CoreSqlServer";
 }
 
 /// <summary>O baza ERP_IT_CORE_<id> pentru fiecare clasa de teste care o foloseste, cu utilizatorii de test: administrator la nivel de instalare, standard pe firma 5, inactiv, extern expirat.</summary>
@@ -90,7 +87,6 @@ public sealed class CoreDatabase(SqlServerFixture sql) : IAsyncLifetime
 }
 
 /// <summary>Pipeline-ul pe SQL Server real (02.01, 4.1): idempotenta (A16), atomicitatea document-outbox-audit (P8), permisiunile efective.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class CorePlatformIntegrationTests(CoreDatabase database) : IClassFixture<CoreDatabase>
 {

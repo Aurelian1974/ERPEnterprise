@@ -16,7 +16,7 @@
     Erp.Sales.Tests si Erp.Core.Tests in cate doua jumatati egale ca durata.
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
-    In proiectele cu serverul ca fixture de asamblare (Finance, Inventory, Purchasing, FixedAssets) clasele de teste ruleaza in paralel in
+    In proiectele cu serverul ca fixture de asamblare (Core, Finance, Inventory, Purchasing, Sales, FixedAssets) clasele de teste ruleaza in paralel in
     containerul partii, cate -ClassThreads deodata (fiecare clasa are baza ei); in celelalte, pe rand.
     Solutia se compileaza o data, apoi testele ruleaza cu --no-build. Jurnalul fiecarei parti: artifacts/test-sql/<server>/<parte>.log. Durata fiecarui test, cele mai lente intai: durate-teste.csv, in acelasi folder.
     Partile pornesc de la cea mai lunga la ultima rulare (artifacts/test-sql/<server>/durate.json; o parte noua, prima), ca o parte lunga sa nu
@@ -107,8 +107,7 @@ $fixedAssetsFirst = @('AnalyticAllocationIntegrationTests', 'AssetCountResolutio
     'RevaluationIntegrationTests', 'StatementIntegrationTests', 'ThirdPartyHandoverIntegrationTests', 'UsageReadingIntegrationTests') |
     ForEach-Object { "Erp.FixedAssets.Tests.Sql.$_" }
 
-# Vanzarile si Nucleul raman cu clasele pe rand (stare statica in dublurile Vanzarilor, baze cu nume fix in Nucleu): cate doua jumatati egale
-# ca durata (durate-teste.csv, 22.12.2026); clasele noi merg in a doua.
+# Vanzarile si Nucleul: cate doua jumatati egale ca durata (durate-teste.csv, 22.12.2026); clasele noi merg in a doua.
 $salesFirst = @('SalesAnalysisIntegrationTests', 'ReturnCreditIntegrationTests', 'SalesDiscountIntegrationTests', 'DeliveryLogisticsIntegrationTests',
     'DeliveryNoteIntegrationTests') | ForEach-Object { "Erp.Sales.Tests.Sql.$_" }
 $coreFirst = @('TradeNomenclatureIntegrationTests', 'OrganizationIntegrationTests', 'OutboxDispatcherIntegrationTests', 'TransactionTypeAdminIntegrationTests') |
@@ -255,9 +254,9 @@ $batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel {
     # Doua --filter-trait s-ar combina cu SAU: partea de performanta filtreaza numai pe Performance (toate sunt si Integration).
     $arguments += $part.Performance ? @('--filter-trait', 'Category=Performance') : @('--filter-trait', 'Category=Integration', '--filter-not-trait', 'Category=Performance')
     # Partile de performanta masoara timpi: o singura clasa odata. La fel pe serverul real, unde totul ruleaza pe rand.
-    # Celelalte proiecte (Setup, Nucleu, Vanzari, Auth, Integrari) raman cu setarea runner-ului: clasele lor impart colectia.
+    # Celelalte proiecte (Setup, Auth, Integrari) raman cu setarea runner-ului: clasele lor impart colectia.
     if ($part.Performance -or $using:Server -eq 'valeria') { $arguments += @('--max-threads', 1) }
-    elseif ($part.Project -match 'Erp\.(Finance|Inventory|Purchasing|FixedAssets)\.Tests') { $arguments += @('--max-threads', $using:ClassThreads) }
+    elseif ($part.Project -match 'Erp\.(Core|Finance|Inventory|Purchasing|Sales|FixedAssets)\.Tests') { $arguments += @('--max-threads', $using:ClassThreads) }
     if ($using:NoVolume) { $arguments += @('--filter-not-trait', 'Category=Volume') }
     & dotnet @arguments *> $log
     $code = $LASTEXITCODE

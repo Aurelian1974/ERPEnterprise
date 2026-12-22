@@ -9,7 +9,6 @@ namespace Erp.Sales.Tests.Sql;
 /// Vanzari V5.5 pe baza reala: regulile de aplicare e-Factura (cele livrate se pot doar dezactiva, regula firmei e vizibila doar in firma ei) si sabloanele
 /// de scadente (transele, cele livrate doar de citit, alegerea pe conditiile clientului doar dintre sabloanele vizibile firmei).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InvoicingNomenclatureIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

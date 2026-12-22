@@ -101,7 +101,6 @@ public sealed class DocumentLinkDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// Tranzactii si legaturi intre documente pe SQL Server real (02.01, 3.6; partea din Nucleu a criteriilor A1-A3…A6 din 02.04 A1), cu datele
 /// demo ale comenzii CF 2280 (3.840 buc APA05). Documentele sursa vin dintr-o sursa in memorie, in locul modulului Achizitii.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) : IClassFixture<DocumentLinkDatabase>
 {

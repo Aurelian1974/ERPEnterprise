@@ -10,20 +10,17 @@ using MediatR;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
+[assembly: AssemblyFixture(typeof(Erp.Sales.Tests.Sql.SqlServerFixture))]
+
 namespace Erp.Sales.Tests.Sql;
 
-/// <summary>Containerul SQL comun (Erp.Testing.Sql), ca fixture de colectie al acestui assembly.</summary>
-public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
+/// <summary>
+/// Containerul SQL comun (Erp.Testing.Sql), ca fixture de asamblare: clasele de teste nu mai impart o colectie, deci ruleaza in paralel
+/// (fiecare are baza ei), cate permite --max-threads. Containerul porneste la prima baza ceruta, nu la testele unitare.
+/// </summary>
+public sealed class SqlServerFixture : SqlServerTestServer, IAsyncDisposable
 {
-    public ValueTask InitializeAsync() => new(StartAsync());
-
     public ValueTask DisposeAsync() => StopAsync();
-}
-
-[CollectionDefinition(Name)]
-public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>
-{
-    public const string Name = "SalesSqlServer";
 }
 
 /// <summary>
@@ -53,6 +50,8 @@ public sealed class SalesDatabase(SqlServerFixture sql) : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         databaseName = "ERP_IT_SALES_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        // Licenta QuestPDF e stare de proces: fiecare clasa o are, in orice ordine ar rula.
+        Erp.Pdf.PdfSetup.Configure(null);
         ConnectionString = await sql.CreateErpDatabaseAsync(databaseName, CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         CompanyId = await NewCompany(connection, "EXDIST", "Exemplu Distribuție SRL", "18547290");
@@ -138,8 +137,8 @@ public sealed class SalesDatabase(SqlServerFixture sql) : IAsyncLifetime
 public abstract class SalesTestBase
 {
     /// <summary>
-    /// Fiecare clasa are baza ei, deci Id-urile liniilor se repeta intre clase; starea statica a registrului simulat (rezervari, consum, miscari) se
-    /// goleste la fiecare test (testele SQL ruleaza secvential, in aceeasi colectie), ca un consum ramas din alta baza sa nu schimbe rezervarea.
+    /// Fiecare clasa are baza ei, deci Id-urile liniilor se repeta intre clase; starea registrului simulat (rezervari, consum, miscari) e tinuta pe
+    /// clasa de teste (PerTestClass: clasele ruleaza in paralel) si se goleste la fiecare test, ca un consum ramas sa nu schimbe rezervarea.
     /// </summary>
     protected SalesTestBase(SalesDatabase database)
     {

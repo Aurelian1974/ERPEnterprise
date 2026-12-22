@@ -20,7 +20,7 @@ public sealed class LicenseDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_LICENSE", CancellationToken.None);
+        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_LICENSE_{Guid.NewGuid():N}"[..23].ToUpperInvariant(), CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         var ids = (await connection.QueryAsync<int>("""
             INSERT INTO core.Company (Code, Name, FiscalCode, VatPayer, TradeRegisterNo, ShareCapital, Address, City, CountyCode,
@@ -40,7 +40,6 @@ public sealed class LicenseDatabase(SqlServerFixture sql) : IAsyncLifetime
 }
 
 /// <summary>Licenta in baza (08, 4.1), reincarcarea ei (08, 4.3) si data de referinta (08, 4.4) pe SQL Server real.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class LicenseIntegrationTests(LicenseDatabase database) : IClassFixture<LicenseDatabase>, IDisposable
 {

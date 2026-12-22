@@ -12,7 +12,6 @@ namespace Erp.Core.Tests.Sql;
 /// Nomenclatoarele e-Factura ale Nucleului pe SQL Server real (V5.5): sarbatorile legale livrate si cele adaugate (calendarul zilelor lucratoare),
 /// unitatile UN/ECE (o UM cu cod necunoscut e refuzata) si codul CPV al articolului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EInvoiceNomenclatureIntegrationTests(TradeNomenclatureDatabase database) : IClassFixture<TradeNomenclatureDatabase>
 {

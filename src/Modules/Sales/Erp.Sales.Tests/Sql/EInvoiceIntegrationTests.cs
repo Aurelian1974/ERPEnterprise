@@ -13,7 +13,6 @@ namespace Erp.Sales.Tests.Sql;
 /// pastreaza mesajele; corectia adresei si a datelor nefiscale si retrimiterea pastreaza numarul; corectia cantitatii e refuzata (52550); dupa validarea ANAF
 /// factura nu se mai retrimite (52551).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EInvoiceIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

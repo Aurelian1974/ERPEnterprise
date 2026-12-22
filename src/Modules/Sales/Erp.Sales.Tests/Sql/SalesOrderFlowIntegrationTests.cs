@@ -17,7 +17,6 @@ namespace Erp.Sales.Tests.Sql;
 /// Comanda dupa confirmare (02.03, V3.3) pe baza reala: aprobarea pe valoare, confirmarea trimisa clientului, proforma de avans legata de incasare,
 /// importul comenzilor si prognoza incasarilor.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SalesOrderFlowIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

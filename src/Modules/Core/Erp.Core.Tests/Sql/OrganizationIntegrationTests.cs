@@ -24,7 +24,7 @@ public sealed class OrgDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_ORG", CancellationToken.None);
+        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_ORG_{Guid.NewGuid():N}"[..19].ToUpperInvariant(), CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         var ids = (await connection.QueryAsync<int>("""
             DECLARE @Ids TABLE (Id int, UserName nvarchar(50));
@@ -45,7 +45,6 @@ public sealed class OrgDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// Structura organizatorica si seriile pe SQL Server real (02.01, 3.1, 4.2): numerotare concurenta fara goluri (A2),
 /// rollback fara gol (A3), coduri unice fara diferenta de majuscule (A21), concurenta optimista si accesul pe firma.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed partial class OrganizationIntegrationTests(OrgDatabase database) : IClassFixture<OrgDatabase>
 {

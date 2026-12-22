@@ -47,7 +47,7 @@ public sealed class EmailDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_EMAIL", CancellationToken.None);
+        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_EMAIL_{Guid.NewGuid():N}"[..21].ToUpperInvariant(), CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         AdminId = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.[User] (SubjectId, UserName, DisplayName, IsActive, IsSystem, CreatedBy)
@@ -70,7 +70,6 @@ public sealed class EmailDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// Emailul din aplicatie (02.01, 4.7): setarile SMTP cu parola criptata (NET-17, nu se intoarce niciodata), mesajul pus in outbox in tranzactia
 /// operatiei si trimis de consumatorul EmailCerut cu atasamentele lui, o singura data; o eroare SMTP ramane pe mesaj si se reincearca.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EmailIntegrationTests(EmailDatabase database) : IClassFixture<EmailDatabase>
 {

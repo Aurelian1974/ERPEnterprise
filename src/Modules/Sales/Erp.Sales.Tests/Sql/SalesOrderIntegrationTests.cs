@@ -16,29 +16,29 @@ namespace Erp.Sales.Tests.Sql;
 /// </summary>
 public sealed class FakeStockLedger : IStockLedger
 {
-    public static readonly ConcurrentDictionary<(string Module, long LineId), ReservationRequest> Reservations = new();
+    public static ConcurrentDictionary<(string Module, long LineId), ReservationRequest> Reservations => PerTestClass.Get<ConcurrentDictionary<(string Module, long LineId), ReservationRequest>>(typeof(FakeStockLedger));
 
-    public static readonly ConcurrentDictionary<int, decimal[]> Projections = new();
+    public static ConcurrentDictionary<int, decimal[]> Projections => PerTestClass.Get<ConcurrentDictionary<int, decimal[]>>(typeof(FakeStockLedger));
 
     /// <summary>Consumul rezervarii pe linia sursa, din iesirile cu ConsumesReservationOfSourceLineId (ca S5: nu revine la stornare).</summary>
-    public static readonly ConcurrentDictionary<long, decimal> Consumed = new();
+    public static ConcurrentDictionary<long, decimal> Consumed => PerTestClass.Get<ConcurrentDictionary<long, decimal>>(typeof(FakeStockLedger));
 
     /// <summary>Miscarile scrise, pe documentul sursa.</summary>
-    public static readonly ConcurrentDictionary<long, StockPostingRequest> Postings = new();
+    public static ConcurrentDictionary<long, StockPostingRequest> Postings => PerTestClass.Get<ConcurrentDictionary<long, StockPostingRequest>>(typeof(FakeStockLedger));
 
     /// <summary>Toate miscarile scrise, in ordine (returul scrie de mai multe ori pe acelasi document).</summary>
-    public static readonly ConcurrentQueue<StockPostingRequest> Log = new();
+    public static ConcurrentQueue<StockPostingRequest> Log => PerTestClass.Get<ConcurrentQueue<StockPostingRequest>>(typeof(FakeStockLedger));
 
     /// <summary>Loturile propuse FEFO pe varianta si costul unitar pe varianta (implicit 2,5).</summary>
-    public static readonly ConcurrentDictionary<int, LotAllocationDto[]> Lots = new();
+    public static ConcurrentDictionary<int, LotAllocationDto[]> Lots => PerTestClass.Get<ConcurrentDictionary<int, LotAllocationDto[]>>(typeof(FakeStockLedger));
 
-    public static readonly ConcurrentDictionary<int, decimal> Costs = new();
+    public static ConcurrentDictionary<int, decimal> Costs => PerTestClass.Get<ConcurrentDictionary<int, decimal>>(typeof(FakeStockLedger));
 
     /// <summary>Stocul faptic pe gestiune si varianta (de exemplu, marfa in consignatie la client).</summary>
-    public static readonly ConcurrentDictionary<(int WarehouseId, int ItemVariantId), decimal> OnHand = new();
+    public static ConcurrentDictionary<(int WarehouseId, int ItemVariantId), decimal> OnHand => PerTestClass.Get<ConcurrentDictionary<(int WarehouseId, int ItemVariantId), decimal>>(typeof(FakeStockLedger));
 
     /// <summary>Variantele a caror iesire esueaza (stoc insuficient), pentru tranzactia facturii cu livrare (V1-A6).</summary>
-    public static readonly ConcurrentDictionary<int, bool> Failing = new();
+    public static ConcurrentDictionary<int, bool> Failing => PerTestClass.Get<ConcurrentDictionary<int, bool>>(typeof(FakeStockLedger));
 
     private static long movementId;
 
@@ -129,7 +129,6 @@ public sealed class FakeStockLedger : IStockLedger
 /// Comanda pe baza reala (02.03, V3.2): manuala si din oferta, confirmarea cu referinta, creditul si avansul, data promisa, rezervarea ferma pe orizont,
 /// revizia, inchiderea liniilor, anularea si cererea deschisa citita de alte module.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

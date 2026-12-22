@@ -13,7 +13,6 @@ namespace Erp.Sales.Tests.Sql;
 /// Vanzari V5.7 pe baza reala (V5 3.6, 5.1, 6): indexarea planurilor dupa IPC (cu indicele lipsa planul ramane de indexat) si dupa cursul unei valute,
 /// prorata liniilor si a perioadei taiate de sfarsitul planului, PlanFacturareModificat la activare, suspendare, indexare si incheiere, prognoza.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BillingPlanV57IntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

@@ -62,7 +62,7 @@ public sealed class FakeLicense : ILicenseInfo
 /// </summary>
 public sealed class FakeWarehouseLookup : IWarehouseLookup
 {
-    private static readonly ConcurrentDictionary<int, WarehouseDto> Warehouses = new();
+    private static ConcurrentDictionary<int, WarehouseDto> Warehouses => PerTestClass.Get<ConcurrentDictionary<int, WarehouseDto>>(typeof(FakeWarehouseLookup));
     private static int next = 9000;
 
     public static int Add(int companyId, bool isBlocked = false, bool isActive = true)
@@ -117,7 +117,7 @@ public sealed class FakeWarehouseLookup : IWarehouseLookup
 /// <summary>Soldurile clientilor din F3, fixate de teste (Finantele nu sunt in containerul testelor vanzarilor).</summary>
 public sealed class FakePartnerBalances : Erp.Finance.Contracts.Settlement.IPartnerBalanceQueries
 {
-    private static readonly ConcurrentDictionary<(int CompanyId, int PartnerId), (decimal Balance, decimal Overdue, int Days)> Balances = new();
+    private static ConcurrentDictionary<(int CompanyId, int PartnerId), (decimal Balance, decimal Overdue, int Days)> Balances => PerTestClass.Get<ConcurrentDictionary<(int CompanyId, int PartnerId), (decimal Balance, decimal Overdue, int Days)>>(typeof(FakePartnerBalances));
 
     public static void Set(int companyId, int partnerId, decimal balanceRon, decimal overdueRon = 0m, int maxOverdueDays = 0) =>
         Balances[(companyId, partnerId)] = (balanceRon, overdueRon, maxOverdueDays);
@@ -133,4 +133,22 @@ public sealed class FakePartnerBalances : Erp.Finance.Contracts.Settlement.IPart
 
     public Task<IReadOnlyList<Erp.Finance.Contracts.Settlement.OpenItemDto>> GetOpenItemsAsync(int companyId, int partnerId,
         Erp.Finance.Contracts.Settlement.PartnerRole role, CancellationToken ct) => Task.FromResult<IReadOnlyList<Erp.Finance.Contracts.Settlement.OpenItemDto>>([]);
+}
+
+/// <summary>
+/// Starea dublurilor statice, cate una pe clasa de teste: clasele ruleaza in paralel, fiecare pe baza ei, iar Id-urile (linii, parteneri,
+/// variante) se repeta intre baze. Clasa curenta vine din TestContext, care curge si in codul apelat din test (handler-e, consumatori).
+/// </summary>
+internal static class PerTestClass
+{
+    private static readonly ConcurrentDictionary<(string TestClass, Type Owner, string Member, Type Type), object> Values = new();
+
+    /// <summary>Starea membrului apelant al dublurii date, pentru clasa de teste curenta.</summary>
+    public static T Get<T>(Type owner, [System.Runtime.CompilerServices.CallerMemberName] string member = "")
+        where T : class, new()
+    {
+        var testClass = TestContext.Current.TestClass?.TestClassName
+            ?? throw new InvalidOperationException("Dublurile statice se folosesc numai dintr-un test: in afara lui nu se stie a carei clase e starea.");
+        return (T)Values.GetOrAdd((testClass, owner, member, typeof(T)), _ => new T());
+    }
 }

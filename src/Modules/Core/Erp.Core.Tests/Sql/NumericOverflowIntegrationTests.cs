@@ -5,7 +5,6 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Core.Tests.Sql;
 
 /// <summary>Erorile SQL Server care inseamna „valoare prea mare” (R109, NET-10), deosebite de cele care raman neprevazute, pe server real.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class NumericOverflowIntegrationTests(CoreDatabase database) : IClassFixture<CoreDatabase>
 {

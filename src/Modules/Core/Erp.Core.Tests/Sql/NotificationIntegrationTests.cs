@@ -98,7 +98,6 @@ public sealed class NotificationDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// Notificarile (02.01, 4.7): scrise pentru utilizatorii dati sau pentru un rol, dupa preferintele fiecaruia (aplicatie, email imediat prin outbox sau
 /// in rezumat), fara utilizatorii dezactivati sau straini rolului, idempotente pe cheia de deduplicare, vizibile doar proprietarului si in firma lui.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class NotificationIntegrationTests(NotificationDatabase database) : IClassFixture<NotificationDatabase>
 {

@@ -18,7 +18,6 @@ namespace Erp.Sales.Tests.Sql;
 /// credit din retur cu cota facturii initiale, storno integral cu refacturarea, limita creditarii, diferenta de pret pe 709, aprobarea notelor si returul
 /// marfii nefacturate.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

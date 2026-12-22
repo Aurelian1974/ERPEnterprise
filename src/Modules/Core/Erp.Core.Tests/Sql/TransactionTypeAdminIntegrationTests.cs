@@ -24,7 +24,6 @@ public sealed class GenerateTestReceiptHandler : ICommandHandler<GenerateTestRec
 /// Ecranul Tranzactii si asistentul de generare pe SQL Server real (02.01, 3.6; pasul A0.2 din planul Achizitiilor): copierea, drepturile pe
 /// roluri, implicita rolului (50048), comportamentul blocat dupa folosire (50047) si validarea comuna a comenzilor de generare (50041–50045).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase database) : IClassFixture<DocumentLinkDatabase>
 {

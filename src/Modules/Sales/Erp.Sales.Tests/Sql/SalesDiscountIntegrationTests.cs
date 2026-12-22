@@ -16,9 +16,18 @@ namespace Erp.Sales.Tests.Sql;
 /// <summary>Costurile Stocurilor in testele de pret: pe varianta, in orice gestiune. Static: fiecare cerere isi face containerul ei.</summary>
 public sealed class FakeStockValuation : IStockValuationQuery
 {
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<int, decimal> Costs = new();
+    public static System.Collections.Concurrent.ConcurrentDictionary<int, decimal> Costs => PerTestClass.Get<System.Collections.Concurrent.ConcurrentDictionary<int, decimal>>(typeof(FakeStockValuation));
 
-    public static int Calls { get; set; }
+    public static int Calls
+    {
+        get => PerTestClass.Get<Counter>(typeof(FakeStockValuation)).Value;
+        set => PerTestClass.Get<Counter>(typeof(FakeStockValuation)).Value = value;
+    }
+
+    private sealed class Counter
+    {
+        public int Value { get; set; }
+    }
 
     public Task<IReadOnlyList<StockUnitCostDto>> GetUnitCostsAsync(int companyId, IReadOnlyCollection<(int WarehouseId, int ItemVariantId)> keys, DateOnly onDate,
         CancellationToken ct)
@@ -33,7 +42,6 @@ public sealed class FakeStockValuation : IStockValuationQuery
 /// Discounturile si exceptiile de pret pe baza reala (02.03, V2.2): regulile de discount cu conditii, discountul regulii pe linia comenzii, plafonul
 /// discountului manual cu aprobarea si reaprobarea, pretul sub cost cu motiv sau blocat si setarile de pret.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {
@@ -240,8 +248,11 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal((byte)SalesOrderStatus.Confirmed, decided.Status);
         var approved = await Send(new GetOrderPricing(saved.Id));
         Assert.Equal(((byte?)null, (decimal?)9m), (approved.State.PriceApprovalLevel, approved.State.ApprovedManualPct));
-        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND Payload LIKE @P",
-            new { P = $"%\"documentId\":{saved.Id}%" }));
+        // Si tipul documentului: oferta, comanda si proforma au numerotari separate, deci acelasi Id apare la alt tip, dupa ordinea testelor.
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND JSON_VALUE(Payload, '$.documentId') = @Id
+                AND JSON_VALUE(Payload, '$.documentType') IN (N'2', N'SalesOrder')
+            """, new { Id = saved.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
 
         // Revizia cu 12 % cere din nou aprobare (comanda ramane confirmata, oprita); dupa aprobare, scaderea la 10 % nu mai cere.
         async Task<SalesOrderConfirmation> Revise(decimal manual)
@@ -362,8 +373,11 @@ public sealed class SalesDiscountIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal((byte)QuoteStatus.Approved, decided.Status);
         var approved = await Send(new GetQuotePricing(saved.Id));
         Assert.Equal(((byte?)null, (decimal?)9m), (approved.State.PriceApprovalLevel, approved.State.ApprovedManualPct));
-        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND Payload LIKE @P",
-            new { P = $"%\"documentId\":{saved.Id}%" }));
+        // Si tipul documentului: oferta, comanda si proforma au numerotari separate, deci acelasi Id apare la alt tip, dupa ordinea testelor.
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%ExceptiePretAprobata%' AND JSON_VALUE(Payload, '$.documentId') = @Id
+                AND JSON_VALUE(Payload, '$.documentType') IN (N'1', N'SalesQuote')
+            """, new { Id = saved.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
 
         // Pretul sub cost pe oferta: fara motiv nu se trimite (52114); cu motiv asteapta directorul.
         var below = await Send(Quote(partner, c.ListId, warehouse, QuoteLine(c.Variants[1], 100m, unitPrice: 1.00m)), keyAccount);

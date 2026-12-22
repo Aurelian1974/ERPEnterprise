@@ -21,7 +21,7 @@ namespace Erp.Sales.Tests.Sql;
 /// <summary>Partea incasata a unei facturi, ca in Finante F3 (fals): suma data pe identificatorul documentului.</summary>
 public sealed class FakeAllocations : IOpenItemAllocationQuery
 {
-    public static readonly System.Collections.Concurrent.ConcurrentDictionary<long, decimal> Allocated = new();
+    public static System.Collections.Concurrent.ConcurrentDictionary<long, decimal> Allocated => PerTestClass.Get<System.Collections.Concurrent.ConcurrentDictionary<long, decimal>>(typeof(FakeAllocations));
 
     public Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
         Task.FromResult(Allocated.GetValueOrDefault(sourceDocumentId));
@@ -31,7 +31,6 @@ public sealed class FakeAllocations : IOpenItemAllocationQuery
 /// Rapoartele si comisioanele pe baza reala (02.03, V7.1): faptul de vanzare scris la validare, corectia de cost si marja definitiva, reatribuirea, tintele,
 /// extrasul de comision pe incasari, nivelul de servire, drumul documentului, vizibilitatea si ascunderea marjei.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

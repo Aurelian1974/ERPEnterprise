@@ -60,7 +60,6 @@ public sealed class FinanceConsumer(Deliveries deliveries) : IIntegrationEventHa
 /// si dupa o oprire intre livrare si marcarea mesajului; esecurile se reiau dupa 1 min, 5 min, 30 min, 2 h, apoi mesajul ramane Failed;
 /// doua procesoare in paralel nu livreaza acelasi mesaj de doua ori.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class OutboxDispatcherIntegrationTests(CoreDatabase database) : IClassFixture<CoreDatabase>
 {

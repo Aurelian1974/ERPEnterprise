@@ -15,7 +15,6 @@ namespace Erp.Sales.Tests.Sql;
 /// inchisa la livrarea integrala, stornarea avizului nefacturat (AV-STO) cu intrarea la costul iesirii, oprirea comenzilor cu credit sau avans si avizul
 /// fara comanda (AV-MAN).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DeliveryNoteIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

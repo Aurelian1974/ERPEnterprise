@@ -8,7 +8,6 @@ namespace Erp.Core.Tests.Sql;
 /// in volumul comun, de unde o restaureaza apoi toate containerele rularii (TST-03). Intr-o rulare obisnuita e un test ca oricare altul:
 /// baza ERP restaurata din sablon are schemele modulelor.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TemplateWarmupTests(SqlServerFixture sql)
 {

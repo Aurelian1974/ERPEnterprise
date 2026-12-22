@@ -18,7 +18,6 @@ namespace Erp.Sales.Tests.Sql;
 /// Livrarea pe baza reala (02.03, V4.2): dispozitia de livrare (DL-CV) cu rezervarea pe loturi, diferentele cu motiv si avizul AV-DL, gestiunile cu sau
 /// fara dispozitie, consignatia (AV-CSG si raportul de consum), plecarea si confirmarea cu refuzul, avizele nefacturate si vehiculele.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

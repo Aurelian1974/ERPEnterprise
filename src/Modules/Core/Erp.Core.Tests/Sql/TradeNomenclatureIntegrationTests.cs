@@ -47,7 +47,6 @@ public sealed class TradeNomenclatureDatabase(SqlServerFixture sql) : IAsyncLife
 }
 
 /// <summary>Importul nomenclatoarelor INS pe SQL Server real (02.04 A6 3.7): analiza, deciziile, aplicarea si codurile de revizuit.</summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase database) : IClassFixture<TradeNomenclatureDatabase>
 {

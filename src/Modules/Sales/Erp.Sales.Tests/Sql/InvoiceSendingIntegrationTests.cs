@@ -14,7 +14,6 @@ namespace Erp.Sales.Tests.Sql;
 /// Trimiterea facturii pe baza reala (02.03, V5.6): emailul la validare (setarea firmei, InvoiceEmail sau emailul partenerului, oprit pe client), PDF-ul
 /// atasat facturii, jurnalul trimiterilor cu EmailedAt/EmailTo, FacturaTrimisaEmail, trimiterea la cerere si manuala, PDF-ul in UBL (EInvoiceAttachPdf).
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InvoiceSendingIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

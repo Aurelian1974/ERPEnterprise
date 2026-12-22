@@ -14,7 +14,16 @@ namespace Erp.Sales.Tests.Sql;
 /// <summary>Raspunsul VIES simulat al testelor (V5-A9): valid, invalid sau fara raspuns.</summary>
 public sealed class FakeVies : IViesClient
 {
-    public static bool? Valid { get; set; } = true;
+    public static bool? Valid
+    {
+        get => PerTestClass.Get<State>(typeof(FakeVies)).Valid;
+        set => PerTestClass.Get<State>(typeof(FakeVies)).Valid = value;
+    }
+
+    private sealed class State
+    {
+        public bool? Valid { get; set; } = true;
+    }
 
     public Task<ViesResult> CheckAsync(string countryCode, string vatNumber, CancellationToken ct) =>
         Task.FromResult(new ViesResult(Valid, RomaniaTime.Today(TimeProvider.System), "Kunde GmbH", null, Valid is null ? null : "WAPIAAAA", null));
@@ -25,7 +34,6 @@ public sealed class FakeVies : IViesClient
 /// integrala, FacturaEmisa cu blocul de contare, numerotarea in ordinea datelor, factura fara sursa (FV-MAN), factura cu livrare (FV-LIV) cu avizul intern si
 /// tranzactia ei, categoriile de TVA cu VIES, plafonul de numerar si cautarea dupa numar fara majuscule.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

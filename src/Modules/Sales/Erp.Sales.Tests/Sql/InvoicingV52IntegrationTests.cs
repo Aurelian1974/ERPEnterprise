@@ -18,7 +18,6 @@ namespace Erp.Sales.Tests.Sql;
 /// Vanzari V5.2 pe baza reala: avansul pe cote si regularizarea lui (V5-A5), factura recurenta o singura data pe perioada (V5-A7), facturarea in masa in care
 /// o factura cu eroare nu opreste restul (V5-A3) si factura de consignatie cu iesirea din gestiunea clientului.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

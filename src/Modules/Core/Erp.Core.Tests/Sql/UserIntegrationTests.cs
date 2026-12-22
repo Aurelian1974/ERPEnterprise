@@ -31,7 +31,7 @@ public sealed class UserDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_USERS", CancellationToken.None);
+        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_USERS_{Guid.NewGuid():N}"[..21].ToUpperInvariant(), CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         AdminId = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.[User] (SubjectId, UserName, DisplayName, IsActive, IsSystem, CreatedBy)
@@ -66,7 +66,6 @@ public sealed class UserDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// firma, contul de autentificare (ids) creat si actualizat in aceeasi tranzactie, actiunile de securitate, ultimul administrator
 /// (A22), licenta si jobul zilnic de dezactivare.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed partial class UserIntegrationTests(UserDatabase database) : IClassFixture<UserDatabase>
 {

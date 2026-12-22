@@ -32,7 +32,7 @@ public sealed class PartnerDatabase(SqlServerFixture sql) : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        ConnectionString = await sql.CreateErpDatabaseAsync("ERP_IT_PARTNER", CancellationToken.None);
+        ConnectionString = await sql.CreateErpDatabaseAsync($"ERP_IT_PARTNER_{Guid.NewGuid():N}"[..23].ToUpperInvariant(), CancellationToken.None);
         await using var connection = new SqlConnection(ConnectionString);
         AdminId = await connection.ExecuteScalarAsync<int>("""
             INSERT INTO core.[User] (SubjectId, UserName, DisplayName, IsActive, IsSystem, CreatedBy)
@@ -58,7 +58,6 @@ public sealed class PartnerDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// Partenerii pe SQL Server real (02.01, 3.2): CUI invalid sau duplicat refuzat (A9), cod unic fara majuscule (A21) sau alocat din
 /// serie, CNP criptat si citit doar cu permisiune, jurnalizat (A13), proprietati configurabile, cautare fara diacritice, istoric.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : IClassFixture<PartnerDatabase>
 {

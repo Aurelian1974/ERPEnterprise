@@ -18,7 +18,6 @@ namespace Erp.Sales.Tests.Sql;
 /// e-Factura prin portul Integrarilor (02.14 4.3, decizia 3): cu portul pornit, validarea pune factura in coada in tranzactia ei; raspunsurile vin prin
 /// EFacturaTrimisa/Validata/Respinsa/EroareTransmitere, pe incercarea care le-a cerut, idempotent.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class EInvoiceGatewayIntegrationTests(SalesDatabase database) : SalesTestBase(database), IClassFixture<SalesDatabase>
 {

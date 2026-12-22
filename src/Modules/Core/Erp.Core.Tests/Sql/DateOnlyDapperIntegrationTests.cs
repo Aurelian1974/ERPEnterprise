@@ -15,6 +15,8 @@ public sealed class DateOnlyDatabase(SqlServerFixture sql) : IAsyncLifetime
     {
         DapperTypes.Register();
         databaseName = $"ERP_IT_DATE_{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        // Baza goala nu trece prin CreateErpDatabaseAsync, care porneste serverul la prima cerere.
+        await sql.StartAsync();
         await sql.ExecuteAsync($"CREATE DATABASE [{databaseName}];");
         ConnectionString = sql.ConnectionString(databaseName);
         await sql.ExecuteAsync("CREATE TYPE dbo.DateProbeList AS TABLE (Id int NOT NULL PRIMARY KEY, Day date NULL);", databaseName);
@@ -27,7 +29,6 @@ public sealed class DateOnlyDatabase(SqlServerFixture sql) : IAsyncLifetime
 /// DateOnly fara conversii manuale (pasul DA6): parametrul pleaca drept date, coloanele date se citesc direct in DateOnly (record cu
 /// constructor, proprietati, tuple, scalar, NULL), iar tabelul trimis ca parametru primeste DateOnly prin Tvp.
 /// </summary>
-[Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class DateOnlyDapperIntegrationTests(DateOnlyDatabase database) : IClassFixture<DateOnlyDatabase>
 {
