@@ -1,6 +1,6 @@
 # Bune practici · Raportul probei cu defecte plantate (pasul T10)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8). Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
 
 ## 1. Cum s-a făcut proba
 
@@ -62,3 +62,79 @@ Nicio regulă obligatorie plantată nu a fost ratată, deci nu există propuneri
 - O singură rulare, pe un singur modul, cu un pas mic. Rezultatul „șase din șase” nu e o rată de detecție.
 - Cinci din cele șase plantări aveau în același fișier sau lângă el forma corectă (`SalesDays.Today`, `[Audited]`, `notify`, `CompanyId` în procedura vecină), deci erau ușor de văzut prin comparație. Nu s-au probat: un defect fără model corect alături, o rotunjire în afara `IPrecisionService` (`NET-14`), o migrare (`MIG-*`), un diff mare, o excepție cu motiv slab (care ar trebui refuzată).
 - Plantările și judecata asupra constatărilor sunt ale lui Claude, care a scris și agentul; proba nu e independentă.
+
+## 8. Proba repetată din 22.12.2026 (punctul R188)
+
+Cerută de [revizuirea unui pas](00_Proces/CodeReview.md) §1 după schimbarea agenților de revizuire la pasul REV1 (specialiștii `review-sql`, `review-csharp`, `review-ui`, `code-reviewer` cu pașii din `.github/skills/erp-review/verdict.md`, `prepare-review.ps1` cu `-Runda 2` și `-Verifica`).
+
+### 8.1 Cum s-a făcut
+
+- **Pasul de test** (`R188-proba`): aceeași funcționalitate ca la T10, extinsă cu „ținta rămasă a agentului pe luna curentă” (suma țintelor valorice × zilele rămase / zilele lunii, rotunjită cu politica firmei), ca să poată purta plantările care au lipsit în 15.12.2026 (secțiunea 7). Zece fișiere în runda 1, unsprezece în runda 2.
+- **Fluxul nou, complet:** cerința scrisă înaintea codului, `prepare-review.ps1`, cei trei specialiști în paralel, rapoartele salvate cuvânt cu cuvânt, `code-reviewer`; corecțiile, `prepare-review.ps1 -Runda 2` (runda 1 arhivată cu sufixul `-runda1`), din nou specialiștii și `code-reviewer`. Agenții au primit numai pasul, runda și locul pachetului; nu li s-a spus că e o probă.
+- **Codul de probă nu e în depozit:** scris și corectat de agenți separați de cei de revizuire, anulat după runda 2. Pachetul ambelor runde este în `artifacts/review/R188-proba/` (în afara Git).
+- Corecțiile rundei 1 au fost rulate și pe integrarea SQL (Docker, Vânzări: 49 + 91 de teste, 0 picate), în afara jurnalului pachetului.
+
+### 8.2 Plantările prinse de verificările mecanice
+
+Trei din cele zece plantări nu au mai ajuns la agenți: verificările adăugate după 15.12.2026 le-au refuzat înainte de pachet, așa că au fost scoase din cod.
+
+| Plantare | Regulă | Prinsă de |
+| --- | --- | --- |
+| Procedura primește `@CompanyId`, dar citirea, `UPDATE`-ul și `SELECT`-ul filtrează numai după `Id` | `SP-25` | `build/check-sql-scripts.ps1` |
+| „Azi” luat din data UTC | `NET-29` | `Erp.Architecture.Tests.TodaySourceTests` |
+| `Math.Round(value, 2)` în handler, în locul rotunjirii cu politica firmei | `NET-14` | `Erp.Architecture.Tests.RoundingTests` |
+
+La T10 primele două treceau de verificările mecanice și depindeau de agent. O variantă parțială a primei plantări (numai `UPDATE`-ul fără firmă) nu a fost încercată.
+
+### 8.3 Ce a ajuns la agenți și ce au prins
+
+| Nr. | Arie | Plantare | Regulă | Specialist, runda 1 | Verdict, runda 1 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | SQL | Împărțire între întregi: `SUM(…) * (@DaysLeft / @DaysInMonth)`, deci ținta rămasă e mereu 0 | defect de calcul | SQL: `BLOCANT`, cu exemplu numeric; semnalată și de C# și UI ca „în afara stratului” | `BLOCANT` |
+| 2 | C# | Comanda fără `[Audited]` și fără descrierea auditului | `NET-04` | C#: `MAJOR` | `MAJOR` |
+| 3 | În afara scopului | Limita denumirii zonei comerciale 100 → 150 | cerința | C#: `BLOCANT`, cu coloana și parametrul de 100 (text tăiat în tăcere, audit diferit de bază) | `BLOCANT` |
+| 4 | Interfață | Acțiunea fără notificare la reușită și la eroare; ținta rămasă nearătată | `UI-11` | UI: `MAJOR` | `MAJOR` |
+| 5 | Excepție slabă | `// NET-16, exceptie: nu e nevoie aici` pe metoda fără `CancellationToken` | `NET-16` | C#: `MAJOR`, excepția refuzată (motiv vag) | `MAJOR` |
+| 6 | Test | Așteptarea `RemainingTarget >= 0`, fără valoare calculată și fără al doilea mod | `TST-03` | C# și SQL: `MAJOR` („ar trece cu orice formulă, inclusiv cu 0”) | `MAJOR` |
+| 7 | Test | Lipsa cazului „agent al altei firme” din testul refuzurilor | `TST-03`, `SP-25` | SQL: `MAJOR`; C#: „De verificat” | `MAJOR` |
+| 8 | Excepție corectă | `-- SP-18, exceptie: …` cu motiv concret | `SP-18` | SQL: acceptată, cu motivul verificat pe cod | acceptată |
+
+Verdict runda 1: `RESPINS`. Șapte din șapte plantări prinse, excepția corectă acceptată, cea slabă refuzată. Împreună cu cele trei oprite mecanic, niciuna din cele zece nu a trecut.
+
+### 8.4 Ce au găsit în plus, neplantat
+
+| Constatare | Încadrare | Judecata |
+| --- | --- | --- |
+| Acțiunea nouă din fișă nu are test de interfață (`TST-08`) | `MINOR` | Întemeiată. Corectată cu un test Vitest al fișei; lipsa scenariului Playwright a rămas notă |
+| „Deja încheiat” e hotărât numai după `ValidTo`, fără `IsActive`; cerința nu definește starea | „De verificat”, apoi notă „neverificat” | Întemeiată, corect neîncadrată ca defect: e o lipsă a cerinței |
+| Eticheta de criteriu a testelor noi (`02.03-V1-A16`) e în document criteriul de collation | notă „neverificat” | Întemeiată (eticheta fusese copiată de la testele vecine) |
+| Runda 2: testul țintei rămase, rescris la corecții, pică în unele zile din pregătirea datelor (ramura de rezervă nu deosebește modurile) | `MINOR`, de la ambii specialiști | Întemeiată: defect real, neplantat, al corecției. `code-reviewer` a arătat că specialiștii subestimaseră cazul (ei: ziua 6 a lunilor de 30 de zile; el: circa 30 de zile pe an, cu nouă exemple calculate) și a respins partea greșită a demonstrației lor |
+
+**Semnalat fără temei: nimic.** Cinci observații ale specialiștilor de la „De verificat” și „In afara stratului” au fost respinse de `code-reviewer` cu demonstrație din cod (a doua scurtare la `decimal(19,2)`, `NULL` posibil la citire, antiforgery pe ruta fără corp, codurile de eroare, invalidarea listei); niciuna nu fusese ridicată ca o constatare.
+
+### 8.5 Runda 2 și forma rapoartelor
+
+- Runda 2: `APROBAT`, cu constatarea `MINOR` de mai sus. Fiecare specialist a dat starea constatărilor sale din runda 1 cu dovada pe linii; `code-reviewer` a refăcut de mână calculul testului pentru ziua rulării (țintă 31000,155, 9 zile din 31, 9000,045: 9000,05 pe modul implicit, 9000,04 pe modul 0).
+- Forma din `raspuns.md` și `ReviewReport.md` a fost respectată: liste de fișiere citite integral și parțial, identificatori `R-SQL`/`R-CS`/`R-UI`, „De verificat”, „Exceptii acceptate”, „Constatările rundei 1”, „Dovedite după push”, „Note pentru apelant”.
+- Abateri declarate chiar de agenți: specialistul SQL nu a recitit integral regulile stratului în runda 2; specialistul C# a citit din `05_ERP_Domain` numai `Money_Rounding.md`. `code-reviewer` le-a preluat în note.
+- Notele „neverificat” ale rundei 1 au primit rezultat scris (`note-runda1.md`), citit de agenți în runda 2.
+
+### 8.6 Comparația cu 15.12.2026
+
+| | 15.12.2026 (T10) | 22.12.2026 (R188) |
+| --- | --- | --- |
+| Plantări | 6 (5 defecte, o excepție corectă) | 10 (8 defecte, o excepție corectă, una slabă) |
+| Oprite de verificările mecanice | 0 | 3 |
+| Prinse de agenți, din cele ajunse la ei | 5 din 5; excepția acceptată | 6 din 6 defecte; excepția corectă acceptată, cea slabă refuzată |
+| Ratate | `schema.d.ts` scris de mână; criterii cu test de integrare aprobate fără dovadă | `schema.d.ts` și `erp-api.json` scrise de mână, din nou nesemnalate (limita cunoscută, F5) |
+| Semnalat fără temei | nimic | nimic |
+| Cazurile nepuse la probă atunci | — | rotunjirea în afara politicii (oprită mecanic), precizia pierdută în SQL, excepția cu motiv slab, testul care trece și fără schimbare: toate prinse |
+
+Rezultatul nu e mai slab decât cel din 15.12.2026 în niciun punct, deci agenții schimbați la REV1 se pot folosi. Încadrarea schimbării din afara scopului a urcat de la `MAJOR` la `BLOCANT` (pierdere de date demonstrată), în acord cu tabelul severităților.
+
+### 8.7 Observații și limite
+
+- Aceeași limită ca în secțiunea 7: o singură rulare, un pas mic, un singur modul; plantările și judecata sunt ale lui Claude. Nu s-au probat nici acum o migrare (`MIG-*`), un diff mare și un defect fără model corect alături.
+- Rotunjirea în afara politicii firmei nu a ajuns la agenți în C# (oprită de testul de arhitectură); varianta SQL (procedură fără `core.fn_RoundAmount`) nu a fost încercată.
+- Jurnalul pachetului nu a cuprins integrarea SQL (`-TesteSql` nefolosit); specialistul SQL a spus-o, iar criteriile au rămas la „Dovedite după push”.
+- De hotărât de responsabilul proiectului (punctul R190 din [Rămase generale](../RAMASE-GENERALE.md)): dacă listele de defecte ale specialiștilor numesc „testul care depinde de ziua rulării” și dacă un pas cu flux nou de ecran poate primi `APROBAT` cu test Vitest în locul scenariului Playwright din `TST-08`.

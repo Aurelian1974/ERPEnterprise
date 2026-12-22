@@ -4,7 +4,7 @@ Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă,
 
 ## Precizările revizuirii unui pas din 22.12.2026
 
-Aplicate de Claude pe 22.12.2026, cu textele date de Aurelian (fișierele `CodeReview.md`, `ReviewReport.md`, agentul `code-reviewer`, fișierele skill-ului `erp-review` și `build/prepare-review.ps1`), care a deblocat `00_Proces` pentru această modificare. Nicio regulă nouă. Proba cu defecte plantate, cerută de noul `CodeReview.md` §1 la schimbarea agenților de revizuire, nu a fost încă repetată: se face înaintea următorului pas cu cod (R188 din [Rămase generale](../RAMASE-GENERALE.md)).
+Aplicate de Claude pe 22.12.2026, cu textele date de Aurelian (fișierele `CodeReview.md`, `ReviewReport.md`, agentul `code-reviewer`, fișierele skill-ului `erp-review` și `build/prepare-review.ps1`), care a deblocat `00_Proces` pentru această modificare. Nicio regulă nouă. Proba cu defecte plantate, cerută de noul `CodeReview.md` §1 la schimbarea agenților de revizuire, a fost repetată în aceeași zi, cu rezultatul în [raportul probei](RAPORT-PROBA-REVIZUIRE.md), secțiunea 8 (R188 din [Rămase generale](../RAMASE-GENERALE.md)).
 
 | Ce | Schimbare | Motiv |
 | --- | --- | --- |
