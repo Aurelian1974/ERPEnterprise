@@ -13,6 +13,13 @@ public static class TextDecimal
     /// <summary>Textul invariant scris de server (un raspuns, un total, o tiparitura), recitit; arunca la un text care nu e numar.</summary>
     public static decimal Parse(string value) => decimal.Parse(value, NumberStyles.Number, CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Perechea lui <see cref="Parse"/> care nu arunca: aceeasi forma larga (spatii la capete, separator de mii), pentru un text invariant care poate
+    /// sa nu fie numar. O valoare primita pentru o coloana se citeste cu forma stricta de mai jos.
+    /// </summary>
+    public static bool TryParseNumber(string? value, out decimal result) =>
+        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out result);
+
     /// <summary>Forma stricta a unei valori primite: semn optional, cifre, punct zecimal; fara spatii si fara separator de mii.</summary>
     public static bool TryParse(string? value, out decimal result) => decimal.TryParse(value, Strict, CultureInfo.InvariantCulture, out result);
 

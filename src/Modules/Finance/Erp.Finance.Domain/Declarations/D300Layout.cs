@@ -1,3 +1,5 @@
+using Erp.Core.Contracts;
+
 namespace Erp.Finance.Domain.Declarations;
 
 /// <summary>Un rand al maparii formularului (fin.TaxFormRowMapping, C4.3b): randul calculat si coloana lui, randul formularului si campul (1 baza, 2 taxa).</summary>
@@ -39,7 +41,7 @@ public static class D300Layout
 
     /// <summary>Ordinea numerica a randurilor (5, 5.1, 10), nu cea alfabetica.</summary>
     private static decimal RowKey(string row) =>
-        decimal.TryParse(row, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : decimal.MaxValue;
+        TextDecimal.TryParseNumber(row, out var n) ? n : decimal.MaxValue;
 }
 
 /// <summary>Un rand al comparatiei cu decontul precompletat P300 (RO e-TVA, C4 3.4).</summary>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Erp.Core.Contracts;
 
 namespace Erp.FixedAssets.Domain;
@@ -95,9 +94,9 @@ public static class DepreciationPlanCalculator
             var pieces = part.Split(':');
             var bounds = pieces[0].Split('-');
             if (pieces.Length != 2 || bounds.Length != 2
-                || !decimal.TryParse(bounds[0], NumberStyles.Number, CultureInfo.InvariantCulture, out var from)
-                || (bounds[1].Length > 0 && (!decimal.TryParse(bounds[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var to) || to <= from))
-                || !decimal.TryParse(pieces[1], NumberStyles.Number, CultureInfo.InvariantCulture, out var coefficient) || coefficient <= 0m || from < 0m)
+                || !TextDecimal.TryParseNumber(bounds[0], out var from)
+                || (bounds[1].Length > 0 && (!TextDecimal.TryParseNumber(bounds[1], out var to) || to <= from))
+                || !TextDecimal.TryParseNumber(pieces[1], out var coefficient) || coefficient <= 0m || from < 0m)
             {
                 return false;
             }

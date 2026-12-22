@@ -26,6 +26,22 @@ public sealed class TextDecimalTests
 
     [Theory]
     [Trait("Regula", "NET-25")]
+    [InlineData("12.50", true, "12.50")]
+    [InlineData(" 7 ", true, "7")]
+    [InlineData("1,234.5", true, "1234.5")]
+    [InlineData("-0.5", true, "-0.5")]
+    [InlineData("abc", false, "0")]
+    [InlineData("12,50 lei", false, "0")]
+    [InlineData("", false, "0")]
+    [InlineData(null, false, "0")]
+    public void TryParseNumber_reads_what_Parse_reads_and_refuses_without_throwing(string? text, bool accepted, string expected)
+    {
+        Assert.Equal(accepted, TextDecimal.TryParseNumber(text, out var value));
+        Assert.Equal(TextDecimal.Parse(expected), value);
+    }
+
+    [Theory]
+    [Trait("Regula", "NET-25")]
     [InlineData("12.5", true)]
     [InlineData("-12.5", true)]
     [InlineData("+3", true)]

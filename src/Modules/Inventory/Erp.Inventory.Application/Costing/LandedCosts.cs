@@ -164,7 +164,7 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
 
     public static bool TryParse(string? value, out decimal amount) =>
         TextDecimal.TryParse(value, out amount)
-        && decimal.Round(amount, 2) == amount;
+        && DecimalScale.Fits(amount, 2);
 }
 
 public sealed record LandedCostLineInput(long MovementId, string? ManualAmount);

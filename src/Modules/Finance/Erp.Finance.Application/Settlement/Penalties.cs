@@ -153,7 +153,7 @@ internal sealed class SaveReferenceRateValidator : AbstractValidator<SaveReferen
 {
     public SaveReferenceRateValidator()
     {
-        RuleFor(x => x.Rate).Must(r => decimal.TryParse(r, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)
+        RuleFor(x => x.Rate).Must(r => TextDecimal.TryParseNumber(r, out var v)
             && v >= 0 && v < 100 && decimal.Round(v, 4) == v).When(x => !x.Delete).WithMessage("Rata este un procent anual între 0 și 100, cu cel mult 4 zecimale.");
     }
 }
