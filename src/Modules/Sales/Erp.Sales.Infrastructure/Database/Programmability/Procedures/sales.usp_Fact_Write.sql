@@ -8,6 +8,9 @@ BEGIN
     -- canalul comenzii, altfel conditiile clientului). A doua scriere pentru aceeasi factura e refuzata (52800).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     IF EXISTS (SELECT 1 FROM sales.SalesFactLine WITH (UPDLOCK, HOLDLOCK) WHERE InvoiceId = @InvoiceId)
         THROW 52800, N'Faptul de vânzare al facturii a fost deja scris.', 1;
@@ -29,7 +32,7 @@ BEGIN
     LEFT JOIN sales.SalesDeliveryNote AS dn ON dn.Id = dl.DeliveryNoteId
     LEFT JOIN sales.SalesOrderLine AS ol ON ol.Id = ISNULL(l.SalesOrderLineId, dl.SalesOrderLineId)
     LEFT JOIN sales.SalesOrder AS o ON o.Id = ol.SalesOrderId
-    CROSS APPLY (SELECT CASE WHEN l.ListPrice IS NULL THEN l.NetAmountRon ELSE CONVERT(decimal(19,4), ROUND(l.Qty * l.ListPrice * i.ExchangeRate, 2)) END AS ListRon) AS x
+    CROSS APPLY (SELECT CASE WHEN l.ListPrice IS NULL THEN l.NetAmountRon ELSE CONVERT(decimal(19,4), (SELECT CASE WHEN l.Qty < 0 THEN -rnd.Amount ELSE rnd.Amount END FROM core.fn_RoundAmount(CAST(ABS(l.Qty) AS decimal(15,6)) * CAST(l.ListPrice AS decimal(15,6)) * CAST(i.ExchangeRate AS decimal(13,8)), @AmountDecimals, @RoundingMode) AS rnd)) END AS ListRon) AS x
     WHERE i.Id = @InvoiceId AND i.CompanyId = @CompanyId;
 END;
 GO

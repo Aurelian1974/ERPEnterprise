@@ -10,6 +10,9 @@ BEGIN
     -- nelivrata e vanzare pierduta, cu motivul inchiderii, la pretul net al liniei in lei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Tolerance decimal(9,4) = 0, @Late int = 0;
     SELECT @Tolerance = ServiceCompleteTolerancePct, @Late = ServiceOnTimeLateDays FROM sales.SalesSettings WHERE CompanyId = @CompanyId;
@@ -21,7 +24,7 @@ BEGIN
     INSERT INTO @Rows
     SELECT l.Id, o.Id, o.PartnerId, o.SalesAgentId, l.ItemVariantId, ISNULL(l.WarehouseId, o.WarehouseId), s.RequestedDate, s.PromisedDate, l.QtyBase,
            ISNULL(d.Delivered, 0), d.LastDate, l.ClosedQtyBase, CASE WHEN l.ClosedQtyBase > 0 THEN l.ClosedReasonId END,
-           CONVERT(decimal(19,4), ROUND(l.ClosedQtyBase * l.NetAmount / l.QtyBase * o.ExchangeRate, 2))
+           CONVERT(decimal(19,4), (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(l.ClosedQtyBase * l.NetAmount / l.QtyBase * o.ExchangeRate, @AmountDecimals, @RoundingMode) AS rnd))
     FROM sales.SalesOrder AS o
     JOIN sales.SalesOrderLine AS l ON l.SalesOrderId = o.Id AND l.ItemVariantId IS NOT NULL AND l.QtyBase > 0
     CROSS APPLY (SELECT MAX(x.RequestedDate) AS RequestedDate, ISNULL(MAX(x.PromisedDate), ISNULL(MAX(x.RequestedDate), ISNULL(o.RequestedDate, o.DocDate))) AS PromisedDate

@@ -14,6 +14,9 @@ BEGIN
     -- versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     IF NULLIF(LTRIM(RTRIM(@Reason)), N'') IS NULL
         THROW 52223, N'Revizia cere un motiv.', 1;
@@ -53,7 +56,7 @@ BEGIN
     VALUES (@CompanyId, 2, @Id, @Revision + 1, @UserId, LTRIM(RTRIM(@Reason)), @Snapshot, @NetBefore, @NetAfter);
 
     -- Avansul ramane procentul comenzii; suma lui urmeaza totalul nou.
-    UPDATE sales.SalesOrder SET Revision = @Revision + 1, AdvanceAmount = ROUND(TotalAmount * AdvancePct / 100, 2)
+    UPDATE sales.SalesOrder SET Revision = @Revision + 1, AdvanceAmount = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(TotalAmount * AdvancePct / 100, @AmountDecimals, @RoundingMode) AS rnd)
     WHERE Id = @Id;
     COMMIT;
     SELECT Id, Number, [Status], Revision, RowVersion FROM sales.SalesOrder WHERE Id = @Id;

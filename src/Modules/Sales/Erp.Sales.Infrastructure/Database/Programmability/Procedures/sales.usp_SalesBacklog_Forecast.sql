@@ -10,6 +10,9 @@ BEGIN
     -- trecute (restante) apasa pe @From. Cele dupa @To nu intra.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     WITH Covered AS (
         SELECT SalesOrderId, SUM(TotalAmount) AS Amount
@@ -29,15 +32,15 @@ BEGIN
         CROSS APPLY (SELECT DATEADD(DAY, o.PaymentTermDays, ISNULL(x.PromisedDate, x.RequestedDate)) AS [Date]) AS d
         WHERE x.OpenQtyBase > 0 AND d.[Date] <= @To
     )
-    SELECT Id AS DocumentId, CAST(2 AS tinyint) AS DocumentType, Number, PartnerId, CurrencyCode, CAST(ROUND(SUM(Amount), 2) AS decimal(19,4)) AS AmountWithVat,
-           CAST(ROUND(SUM(Amount) * MAX(ExchangeRate), 2) AS decimal(19,4)) AS AmountWithVatRon, ExpectedDate AS ExpectedReceiptDate,
+    SELECT Id AS DocumentId, CAST(2 AS tinyint) AS DocumentType, Number, PartnerId, CurrencyCode, CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SUM(Amount), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,4)) AS AmountWithVat,
+           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(SUM(Amount) AS decimal(19,6)) * CAST(MAX(ExchangeRate) AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,4)) AS AmountWithVatRon, ExpectedDate AS ExpectedReceiptDate,
            CAST(0 AS bit) AS IsAdvance, CreditHold AS IsOnHold
     FROM Orders
     GROUP BY Id, Number, PartnerId, CurrencyCode, CreditHold, ExpectedDate
-    HAVING ROUND(SUM(Amount), 2) > 0
+    HAVING (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SUM(Amount), @AmountDecimals, @RoundingMode) AS rnd) > 0
     UNION ALL
     SELECT p.Id, CAST(3 AS tinyint), p.Number, p.PartnerId, p.CurrencyCode, p.TotalAmount - p.PaidAmount,
-           CAST(ROUND((p.TotalAmount - p.PaidAmount) * p.ExchangeRate, 2) AS decimal(19,4)), CASE WHEN p.DueDate < @From THEN @From ELSE p.DueDate END,
+           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(p.TotalAmount - p.PaidAmount AS decimal(19,4)) * CAST(p.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,4)), CASE WHEN p.DueDate < @From THEN @From ELSE p.DueDate END,
            CAST(CASE WHEN p.Kind = 2 THEN 1 ELSE 0 END AS bit), CAST(0 AS bit)
     FROM sales.SalesProforma AS p
     WHERE p.CompanyId = @CompanyId AND p.[Status] = 3 AND p.TotalAmount > p.PaidAmount AND p.DueDate <= @To

@@ -13,6 +13,9 @@ BEGIN
     -- exceptii de aprobat sau dupa ciorna (52201).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
     BEGIN TRANSACTION;
 
     DECLARE @Revision smallint, @Net decimal(19,4);
@@ -29,7 +32,7 @@ BEGIN
         DECLARE @DraftStatus tinyint, @PriceLevel tinyint;
         IF @DocumentType = 3
             SELECT @DraftStatus = [Status], @PriceLevel = PriceApprovalLevel,
-                   @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE ROUND(NetAmount * TotalAmountRon / TotalAmount, 2) END
+                   @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(NetAmount * TotalAmountRon / TotalAmount, @AmountDecimals, @RoundingMode) AS rnd) END
             FROM sales.SalesProforma WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
         ELSE
             SELECT @DraftStatus = [Status], @PriceLevel = PriceApprovalLevel, @Net = NetAmountRon

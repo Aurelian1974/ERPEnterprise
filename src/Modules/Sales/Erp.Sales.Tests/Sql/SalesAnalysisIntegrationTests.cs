@@ -156,6 +156,44 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
             amountRon, amountRon, amountRon, on, 1, false) { CompanyId = Database.CompanyId }, Ct));
 
     [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_list_value_of_a_credit_note_cancels_the_one_of_the_invoice_on_a_directional_rounding_mode()
+    {
+        // 0,5 bucati la pretul de lista 0,25 = 0,125. Pe modul 3 (in jos) sales.usp_Fact_Write rotunjeste marimea si pune semnul dupa: factura
+        // scrie 0,12, iar nota de credit a returului intreg -0,12; rotunjirea valorii cu semn ar da -0,13 si un rest de -0,01 (R112).
+        await Ensure();
+        const string SetMode = """
+            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @C;
+            SELECT 1;
+            """;
+        const string ListValue = """
+            SELECT f.ListAmountRon FROM sales.SalesFactLine AS f JOIN sales.SalesInvoiceLine AS l ON l.Id = f.InvoiceLineId
+            WHERE f.InvoiceId = @Id AND l.ListPrice IS NOT NULL
+            """;
+        await Query<int>(SetMode, new { Mode = 3, C = Database.CompanyId });
+        try
+        {
+            var d = await Delivered(0.5m, 0.25m, 0.10m);
+            var invoice = await Invoiced(d, 0.5m);
+            Assert.Equal(0.12m, await Query<decimal>(ListValue, new { invoice.Header.Id }));
+
+            var saved = await Send(new SaveReturn(null, Today, d.Partner, d.Note.Header.Id, await Reason("DETERIORAT"), null, null, null, null, false, null, null,
+                [new ReturnLineInput(d.Note.Lines[0].Id, null, 0.5m)], null));
+            var received = await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+            var creditId = received.CreditNoteId ?? (await Send(new CreateCreditFromReturn(saved.Id))).Id;
+            var credit = await Send(new GetInvoice(creditId));
+            await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+            Assert.Equal(-0.12m, await Query<decimal>(ListValue, new { Id = creditId }));
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await Query<int>(SetMode, new { Mode = 1, C = Database.CompanyId });
+        }
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V7-A1")]
     [Trait("Criteriu", "02.03-V7-A2")]
     [Trait("Criteriu", "02.03-V7-A13")]

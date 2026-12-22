@@ -9,6 +9,9 @@ BEGIN
     -- @AgentId restrange la comenzile agentului, cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     WITH x AS (
         SELECT s.SalesOrderId, s.LineId, s.OpenQtyBase, ISNULL(s.PromisedDate, s.RequestedDate) AS DueDate
@@ -16,7 +19,7 @@ BEGIN
         WHERE s.OpenQtyBase > 0
     )
     SELECT o.Id AS OrderId, o.Number, o.DocDate, o.PartnerId, p.Name AS PartnerName, a.Name AS AgentName, COUNT(DISTINCT x.LineId) AS OpenLines,
-           CAST(ROUND(SUM(l.NetAmount * x.OpenQtyBase / l.QtyBase) * o.ExchangeRate, 2) AS decimal(19,2)) AS OpenAmountRon, MIN(x.DueDate) AS NextDate,
+           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(SUM(l.NetAmount * x.OpenQtyBase / l.QtyBase) AS decimal(19,6)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS OpenAmountRon, MIN(x.DueDate) AS NextDate,
            o.CreditHold, o.AdvanceHold
     FROM x
     JOIN sales.SalesOrder AS o ON o.Id = x.SalesOrderId

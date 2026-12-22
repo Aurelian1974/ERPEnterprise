@@ -395,6 +395,45 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_advance_of_a_revised_order_follows_the_rounding_mode_of_the_company_like_the_one_set_at_confirmation()
+    {
+        // Avansul de 50% dintr-un total cu numar impar de bani cade la jumatatea unui ban: la confirmare il calculeaza aplicatia (OrderConfirmer),
+        // la revizie procedura sales.usp_SalesOrder_Revise (core.fn_RoundAmount); amandoua cu modul firmei (R112).
+        await Ensure();
+        var partner = await Database.CreatePartner("Cafe Avans Par SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(1m);
+        const string SetMode = """
+            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @C;
+            SELECT 1;
+            """;
+        await Query<int>(SetMode, new { Mode = 0, C = Database.CompanyId });
+        try
+        {
+            var (id, _) = await Confirmed(Order(partner, c.ListId, warehouse, [Line(c.Variants[0], 1m)], advancePct: 50m));
+            var before = await Send(new GetSalesOrder(id));
+            var half = before.Header.TotalAmount / 2m;
+            Assert.NotEqual(Math.Round(half, 2, MidpointRounding.AwayFromZero), Math.Round(half, 2, MidpointRounding.ToEven));
+            Assert.Equal(PrecisionRounding.Amount(half, Erp.Testing.Sql.TestPrecision.ToEven), before.Header.AdvanceAmount);
+
+            var change = Order(partner, c.ListId, warehouse, [Line(c.Variants[0], 5m) with { LineNo = 1 }], advancePct: 50m) with { RowVersion = before.Header.RowVersion };
+            await Send(new ReviseSalesOrder(id, "Clientul mareste cantitatea", change));
+            var after = await Send(new GetSalesOrder(id));
+            half = after.Header.TotalAmount / 2m;
+            Assert.NotEqual(before.Header.TotalAmount, after.Header.TotalAmount);
+            Assert.NotEqual(Math.Round(half, 2, MidpointRounding.AwayFromZero), Math.Round(half, 2, MidpointRounding.ToEven));
+            Assert.Equal(PrecisionRounding.Amount(half, Erp.Testing.Sql.TestPrecision.ToEven), after.Header.AdvanceAmount);
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await Query<int>(SetMode, new { Mode = 1, C = Database.CompanyId });
+        }
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V3-A12")]
     public async Task A_revision_keeps_prices_snapshots_the_old_version_and_locks_the_key_fields()
     {

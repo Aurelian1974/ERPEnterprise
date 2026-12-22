@@ -16,6 +16,9 @@ BEGIN
     -- pragurile aprobate; respinsa, ramane in ciorna cu exceptiile (se schimba preturile sau se cere din nou). Lipsa (52020); versiune diferita (52017).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @Plan TABLE (RequiredLevel tinyint NULL, OrderValueApproval bit, ReapprovalTolerancePct decimal(9,4), ApproverLevel tinyint NULL, PriceApproverLevel tinyint NULL);
     -- Regulile aprobarii se definesc pentru oferte si comenzi; proforma si factura folosesc regulile comenzilor.
@@ -32,7 +35,7 @@ BEGIN
         FROM sales.SalesQuote WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     ELSE IF @DocumentType = 3
         SELECT @Status = [Status], @Current = RowVersion, @Revision = 0, @PriceLevel = PriceApprovalLevel,
-               @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE ROUND(NetAmount * TotalAmountRon / TotalAmount, 2) END
+               @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(NetAmount * TotalAmountRon / TotalAmount, @AmountDecimals, @RoundingMode) AS rnd) END
         FROM sales.SalesProforma WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     ELSE IF @DocumentType = 6
         SELECT @Status = [Status], @Current = RowVersion, @Revision = 0, @PriceLevel = PriceApprovalLevel, @Net = NetAmountRon

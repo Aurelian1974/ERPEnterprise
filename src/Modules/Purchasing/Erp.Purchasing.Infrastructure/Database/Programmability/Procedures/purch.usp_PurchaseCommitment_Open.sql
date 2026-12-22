@@ -11,6 +11,9 @@ BEGIN
     -- Restantele (data < @From) se intorc ca atare; se taie doar ce depaseste @To. Suma in lei foloseste cursul comenzii (NetAmountRon / NetAmount).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     WITH Sched AS (
         SELECT o.Id AS OrderId, o.Number, o.PartnerId, o.CurrencyCode, o.DocDate, o.PaymentTermDays, o.AdvancePct, o.[Status],
@@ -44,12 +47,12 @@ BEGIN
                a.Amount * (100 - a.AdvancePct) / 100
         FROM Amounts AS a WHERE a.AdvancePct < 100
     )
-    SELECT p.OrderId, p.Number, p.PartnerId, p.CurrencyCode, CAST(ROUND(SUM(p.Amount), 2) AS decimal(19,2)) AS AmountWithVat,
-           CAST(ROUND(SUM(p.Amount) * MAX(p.Rate), 2) AS decimal(19,2)) AS AmountWithVatRon, p.PayDate AS ExpectedPaymentDate, p.IsAdvance,
+    SELECT p.OrderId, p.Number, p.PartnerId, p.CurrencyCode, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SUM(p.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS AmountWithVat,
+           (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(SUM(p.Amount) AS decimal(19,6)) * CAST(MAX(p.Rate) AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS AmountWithVatRon, p.PayDate AS ExpectedPaymentDate, p.IsAdvance,
            CAST(CASE WHEN p.[Status] = 3 THEN 1 ELSE 0 END AS bit) AS IsConfirmed
     FROM Pay AS p
     WHERE p.PayDate <= @To
     GROUP BY p.OrderId, p.Number, p.PartnerId, p.CurrencyCode, p.PayDate, p.IsAdvance, p.[Status]
-    HAVING ROUND(SUM(p.Amount), 2) > 0
+    HAVING (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SUM(p.Amount), @AmountDecimals, @RoundingMode) AS rnd) > 0
     ORDER BY p.PayDate, p.OrderId;
 END;

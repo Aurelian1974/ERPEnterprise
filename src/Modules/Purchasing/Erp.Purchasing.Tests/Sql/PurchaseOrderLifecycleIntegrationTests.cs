@@ -527,4 +527,40 @@ public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase da
         await Query<int>("UPDATE purch.PurchaseOrder SET [Status] = 9 WHERE Id = @id; SELECT 1", new { id });
         Assert.Empty(await Commitments(id));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task Commitments_round_the_amounts_with_the_rounding_mode_of_the_company()
+    {
+        // Avansul de 50% dintr-un total cu numar impar de bani cade la jumatatea unui ban; purch.usp_PurchaseCommitment_Open il rotunjeste cu
+        // core.fn_RoundAmount si modul firmei (R112): pe modul 0 la banul par, pe cel implicit departe de zero.
+        var (variant, uom) = await NewVariant();
+        var id = await SentOrder(await NewSupplier(confirmationRequired: true), Line(variant, uom, 1m, 1m));
+        await Query<int>("UPDATE purch.PurchaseOrder SET AdvancePct = 50 WHERE Id = @id; SELECT 1", new { id });
+        var half = (await Get(id)).Header.TotalAmount / 2m;
+        var (away, even) = (Math.Round(half, 2, MidpointRounding.AwayFromZero), Math.Round(half, 2, MidpointRounding.ToEven));
+        Assert.NotEqual(away, even);
+        var standard = await Commitments(id);
+        Assert.Equal(2, standard.Count);
+        Assert.All(standard, r => Assert.Equal((away, away), (r.AmountWithVat, r.AmountWithVatRon)));
+
+        const string SetMode = """
+            UPDATE p SET RoundingMode = @Mode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @C;
+            SELECT 1;
+            """;
+        await Query<int>(SetMode, new { Mode = 0, C = Database.CompanyId });
+        try
+        {
+            var rows = await Commitments(id);
+            Assert.Equal(2, rows.Count);
+            Assert.All(rows, r => Assert.Equal((even, even), (r.AmountWithVat, r.AmountWithVatRon)));
+            Assert.Equal(even, PrecisionRounding.Amount(half, Erp.Testing.Sql.TestPrecision.ToEven));
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await Query<int>(SetMode, new { Mode = 1, C = Database.CompanyId });
+        }
+    }
 }

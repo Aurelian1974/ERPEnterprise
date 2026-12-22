@@ -12,6 +12,9 @@ BEGIN
     -- Codul fiscal art. 319 alin. (16)); 1 dupa UninvoicedDeliveryAlertDays zile; altfel 0. @UserId 0 = fara filtrul de portofoliu (V5).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     DECLARE @AlertDays smallint = ISNULL((SELECT UninvoicedDeliveryAlertDays FROM sales.SalesSettings WHERE CompanyId = @CompanyId), 5);
     DECLARE @Scope tinyint = CASE WHEN @UserId = 0 THEN 1 ELSE (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId)) END;
@@ -29,11 +32,13 @@ BEGIN
     ),
     Notes AS (
         SELECT d.Id, d.Number, d.DocDate, d.PartnerId, d.[Status], d.DeliveredAt,
-               SUM(CASE WHEN x.OpenQty > 0 THEN ROUND(x.NetAmountRon * x.OpenQty / x.QtyBase, 2) ELSE 0 END) AS NetAmountRon,
-               SUM(CASE WHEN x.OpenQty > 0 THEN ROUND(x.VatAmountRon * x.OpenQty / x.QtyBase, 2) ELSE 0 END) AS VatAmountRon,
+               SUM(CASE WHEN x.OpenQty > 0 THEN v.NetOpen ELSE 0 END) AS NetAmountRon,
+               SUM(CASE WHEN x.OpenQty > 0 THEN v.VatOpen ELSE 0 END) AS VatAmountRon,
                SUM(CASE WHEN x.OpenQty > 0 THEN 1 ELSE 0 END) AS OpenLines
         FROM sales.SalesDeliveryNote AS d
         JOIN Lines AS x ON x.DeliveryNoteId = d.Id
+        CROSS APPLY (SELECT (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(x.NetAmountRon * x.OpenQty / NULLIF(x.QtyBase, 0), @AmountDecimals, @RoundingMode) AS rnd) AS NetOpen,
+                            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(x.VatAmountRon * x.OpenQty / NULLIF(x.QtyBase, 0), @AmountDecimals, @RoundingMode) AS rnd) AS VatOpen) AS v
         WHERE d.CompanyId = @CompanyId AND d.IsReversal = 0 AND d.IsInvoiceDelivery = 0 AND d.ConsignmentWarehouseId IS NULL
           AND d.[Status] IN (3, 6, 7) AND d.DocDate <= @UpToDate AND (@PartnerId IS NULL OR d.PartnerId = @PartnerId)
           AND (@Scope = 1 OR d.PartnerId IN (SELECT PartnerId FROM sales.fn_VisibleCustomers(@CompanyId, @UserId, @Today)))

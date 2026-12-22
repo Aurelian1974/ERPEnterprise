@@ -12,17 +12,20 @@ BEGIN
     -- cu @Team si la ale echipei lui.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
+    DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
+    SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
 
     CREATE TABLE #G (DiscountRuleId int NOT NULL, DocumentType tinyint NOT NULL, DocumentId bigint NOT NULL, LineId bigint NULL, AmountRon decimal(19,2) NOT NULL);
 
     INSERT INTO #G (DiscountRuleId, DocumentType, DocumentId, LineId, AmountRon)
-    SELECT d.DiscountRuleId, 2, o.Id, d.LineId, ROUND(d.Amount * o.ExchangeRate, 2)
+    SELECT d.DiscountRuleId, 2, o.Id, d.LineId, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(d.Amount AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd)
     FROM sales.DocumentLineDiscount AS d
     JOIN sales.SalesOrder AS o ON o.Id = d.DocumentId
     WHERE d.CompanyId = @CompanyId AND d.DocumentType = 2 AND d.DiscountRuleId IS NOT NULL AND d.BonusVariantId IS NULL AND o.[Status] IN (3, 4)
       AND o.DocDate BETWEEN @From AND @To AND (@AgentId IS NULL OR o.SalesAgentId = @AgentId OR (@Team = 1 AND o.SalesAgentId IN (SELECT ta.Id FROM sales.SalesAgent AS ta WHERE ta.ManagerAgentId = @AgentId)))
     UNION ALL
-    SELECT d.DiscountRuleId, 6, i.Id, d.LineId, ROUND(d.Amount * i.ExchangeRate, 2)
+    SELECT d.DiscountRuleId, 6, i.Id, d.LineId, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(d.Amount AS decimal(19,2)) * CAST(i.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd)
     FROM sales.DocumentLineDiscount AS d
     JOIN sales.SalesInvoice AS i ON i.Id = d.DocumentId
     WHERE d.CompanyId = @CompanyId AND d.DocumentType = 6 AND d.DiscountRuleId IS NOT NULL AND d.BonusVariantId IS NULL AND i.[Status] IN (3, 4, 8)
