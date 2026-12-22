@@ -16,6 +16,9 @@ BEGIN
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
     -- Cantitate x cost sau pret: operanzii adusi la decimal(19,6) si decimal(18,6), ca produsul (12 zecimale) sa nu fie scurtat inaintea functiei, care il primeste la 10.
+    -- Costul miscarilor (SUM, decimal(38,2)) adunat cu corectia de lot (decimal(38,6)) ar da decimal(38,2): suma ar ajunge la functie deja rotunjita la doua
+    -- zecimale, cu jumatatea in sus, indiferent de modul firmei. Costul e adus la decimal(19,2), iar corectia de lot e produsul decimal(19,6) x decimal(18,6),
+    -- cu 12 zecimale; suma e decimal(38,11), deci functia o primeste intreaga la cele 10 zecimale ale ei (G94).
 
     IF NOT EXISTS (SELECT 1 FROM inv.InventoryCount WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id AND CompanyId = @CompanyId AND Status = 4)
         THROW 54653, N'Se finalizează doar un inventar cu diferențele stabilite.', 1;
@@ -23,7 +26,7 @@ BEGIN
     UPDATE d
     SET MovementId = x.FirstMovementId,
         UnitCost = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN ROUND(x.Amount / x.Qty, 6) ELSE d.UnitCost END,
-        DiffValue = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN -(SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(x.Amount + d.LotCorrectionQty * ROUND(x.Amount / x.Qty, 6), @AmountDecimals, @RoundingMode) AS rnd) ELSE d.DiffValue END,
+        DiffValue = CASE WHEN d.DiffQty < 0 AND x.Qty > 0 THEN -(SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(x.Amount AS decimal(19,2)) + CAST(d.LotCorrectionQty AS decimal(19,6)) * CAST(ROUND(x.Amount / x.Qty, 6) AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) ELSE d.DiffValue END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM inv.InventoryDifference AS d
     JOIN (

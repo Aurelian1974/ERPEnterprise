@@ -203,4 +203,181 @@ public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClas
         await Send(new CompleteHandover(handover.Id, (await Send(new GetWarehouseKeepers(warehouse))).Handovers.Single().RowVersion));
         Assert.False((await Send(new GetWarehouse(warehouse))).IsBlocked);
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S6-A1")]
+    [Trait("Criteriu", "02.05-S6-A8")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_value_of_a_minus_with_a_lot_correction_follows_the_rounding_mode_of_the_company_at_finalization()
+    {
+        // inv.usp_InventoryCount_FinalizeEnd, valoarea minusului (R112): costul real al iesirii plus partea corectata pe lot la costul unitar real,
+        // core.fn_RoundAmount(CAST(x.Amount AS decimal(19,2)) + CAST(d.LotCorrectionQty AS decimal(19,6)) * CAST(ROUND(x.Amount / x.Qty, 6) AS decimal(18,6))).
+        // Date: doua loturi a cate 10 bucati la 0,015 (valoare 0,15 fiecare, exacta); lotul LA numarat 7 (minus 3), lotul LB numarat 11 (plus 1).
+        // Propunerea face corectia de lot de 1 bucata; restul de 2 bucati e lipsa neimputabila, deci miscarea COUNT_MINUS are 2 bucati si costul
+        // 2 x 0,015 = 0,03 (fara rotunjire in aplicatie, oricare ar fi modul). Valoarea: 0,03 + 1 x ROUND(0,03 / 2, 6) = 0,03 + 0,015 = 0,045,
+        // jumatate exacta de ban cu cifra dinainte para (4): 0,05 pe modul implicit, 0,04 pe modul 0 (la par).
+        // Tipuri: costul miscarilor adus la decimal(19,2); corectia de lot = decimal(19,6) x decimal(18,6) = decimal(38,12); suma decimal(38,11),
+        // deci 0,045 ajunge intreg in @Value decimal(28,10). Defectul gasit de acest test (G94): fara conversii, suma dintre x.Amount (SUM,
+        // decimal(38,2)) si produs (decimal(38,6)) era decimal(38,2) si ajungea la functie deja rotunjita (0,05), oricare ar fi fost modul firmei.
+        // Doua inventare identice, pe doua gestiuni: finalizarea schimba starea. Pregatirea (pana la procesul-verbal) e pe modul implicit.
+        async Task<(long Count, byte[] RowVersion, long Minus)> Prepared()
+        {
+            var warehouse = await NewDepot();
+            var (item, ids) = await NewItem(Unique("IFR"), true, "U");
+            await Send(new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.LotAndExpiry, null, null, null, false, null));
+            var variant = ids[0];
+            await Post(false, Move("LOAD", warehouse, variant, 10, 0.015m, "LA"), Move("LOAD", warehouse, variant, 10, 0.015m, "LB"));
+            var first = await Query<int>("SELECT Id FROM inv.Lot WHERE ItemVariantId = @V AND LotCode = N'LA'", new { V = variant });
+            var second = await Query<int>("SELECT Id FROM inv.Lot WHERE ItemVariantId = @V AND LotCode = N'LB'", new { V = variant });
+            var count = await Start(warehouse, CountFreezeMode.Warehouse);
+            await CountAndClose(count, (variant, first, "7"), (variant, second, "11"));
+            Assert.Equal(1, (await Send(new ProposeSettlement(count.Id))).LotCorrections);
+            // Presupunerile calculului, din baza: minusul de 3 la costul 0,015 (0,045 = 0,05 la inchiderea numararii, pe modul implicit), 1 corectat pe lot.
+            var minus = (await Send(new GetInventoryDifferences(count.Id))).Single(d => d.LotId == first);
+            Assert.Equal(("-3", "0.015", "-0.05", "1", "2"), (minus.DiffQty, minus.UnitCost, minus.DiffValue, minus.LotCorrectionQty, minus.UnsettledQty));
+            await Send(new SettleDifference(count.Id, minus.Id, "0", "0", "2", "Furt, dosar penal 123/P/2026", null, [], minus.RowVersion));
+            return (count.Id, await Settled(count.Id), minus.Id);
+        }
+
+        async Task<(decimal Qty, decimal Amount, string UnitCost, string DiffValue)> Finalized((long Count, byte[] RowVersion, long Minus) prepared)
+        {
+            await Send(new FinalizeInventoryCount(prepared.Count, prepared.RowVersion));
+            // Miscarile documentului DI: numai lipsa neimputabila (corectiile de lot merg pe documentul SL).
+            var moved = await Query<(decimal Qty, decimal Amount)>("""
+                SELECT SUM(ABS(m.QtyBase)), SUM(ABS(m.CostAmount)) FROM inv.StockMovement AS m WHERE m.SourceDocumentType = 'DI' AND m.SourceDocumentId = @Id
+                """, new { Id = prepared.Count });
+            var minus = (await Send(new GetInventoryDifferences(prepared.Count))).Single(d => d.Id == prepared.Minus);
+            return (moved.Qty, moved.Amount, minus.UnitCost, minus.DiffValue);
+        }
+
+        var standard = await Prepared();
+        var other = await Prepared();
+        Assert.Equal((2m, 0.03m, "0.015", "-0.05"), await Finalized(standard));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            // Costul miscarii (2 x 0,015 = 0,03) si costul unitar real raman aceleasi: diferenta vine numai din rotunjirea procedurii.
+            Assert.Equal((2m, 0.03m, "0.015", "-0.04"), await Finalized(other));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S6-A1")]
+    [Trait("Criteriu", "02.05-S6-A8")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_lot_correction_part_of_a_minus_reaches_the_rounding_with_all_its_decimals()
+    {
+        // inv.usp_InventoryCount_FinalizeEnd, valoarea minusului (R112): produsul corectiei de lot (cantitate x cost unitar real) are 12 zecimale si
+        // nu e scurtat la 6 inaintea core.fn_RoundAmount.
+        // Date: doua loturi a cate 30 de bucati la 0,003333 (valoare 0,09999 = 0,10 fiecare); lotul LA numarat 22,499849 (minus 7,500151), lotul LB
+        // numarat 31,500151 (plus 1,500151). Propunerea face corectia de lot de 1,500151; restul de 6 bucati e lipsa neimputabila, deci miscarea
+        // COUNT_MINUS are 6 bucati si costul 0,02 (din stratul ramas: 0,09 x 6 / 28,499849 = 0,0189; la cost unitar: 6 x 0,003333 = 0,019998; in
+        // ambele feluri 0,02, departe de jumatatea unui ban, deci la fel pe orice mod). Costul unitar real: ROUND(0,02 / 6, 6) = 0,003333.
+        // Valoarea: 0,02 + 1,500151 x 0,003333 = 0,02 + 0,005000003283 = 0,025000003283, peste jumatatea de ban: 0,03 pe modul implicit si tot
+        // 0,03 pe modul 0. Cu produsul scurtat la 6 zecimale (0,005000) suma ar fi 0,025000 exact si modul 0 ar da 0,02 (jumatatea la par).
+        // Tipuri: decimal(19,2) + decimal(19,6) x decimal(18,6) (= decimal(38,12)) = decimal(38,11); @Value decimal(28,10) primeste 0,0250000033.
+        // Doua inventare identice, pe doua gestiuni (finalizarea schimba starea); pregatirea e pe modul implicit.
+        async Task<(long Count, byte[] RowVersion, long Minus)> Prepared()
+        {
+            var warehouse = await NewDepot();
+            var (item, ids) = await NewItem(Unique("IFP"), true, "U");
+            await Send(new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.LotAndExpiry, null, null, null, false, null));
+            var variant = ids[0];
+            await Post(false, Move("LOAD", warehouse, variant, 30, 0.003333m, "LA"), Move("LOAD", warehouse, variant, 30, 0.003333m, "LB"));
+            var first = await Query<int>("SELECT Id FROM inv.Lot WHERE ItemVariantId = @V AND LotCode = N'LA'", new { V = variant });
+            var second = await Query<int>("SELECT Id FROM inv.Lot WHERE ItemVariantId = @V AND LotCode = N'LB'", new { V = variant });
+            var count = await Start(warehouse, CountFreezeMode.Warehouse);
+            await CountAndClose(count, (variant, first, "22.499849"), (variant, second, "31.500151"));
+            Assert.Equal(1, (await Send(new ProposeSettlement(count.Id))).LotCorrections);
+            // Presupunerile calculului, din baza: minusul, partea corectata pe lot si restul de stabilit.
+            var minus = (await Send(new GetInventoryDifferences(count.Id))).Single(d => d.LotId == first);
+            Assert.Equal(("-7.500151", "1.500151", "6"), (minus.DiffQty, minus.LotCorrectionQty, minus.UnsettledQty));
+            await Send(new SettleDifference(count.Id, minus.Id, "0", "0", "6", "Furt, dosar penal 124/P/2026", null, [], minus.RowVersion));
+            return (count.Id, await Settled(count.Id), minus.Id);
+        }
+
+        async Task<(decimal Qty, decimal Amount, string LotCorrectionQty, string UnitCost, string DiffValue)> Finalized(
+            (long Count, byte[] RowVersion, long Minus) prepared)
+        {
+            await Send(new FinalizeInventoryCount(prepared.Count, prepared.RowVersion));
+            var moved = await Query<(decimal Qty, decimal Amount)>("""
+                SELECT SUM(ABS(m.QtyBase)), SUM(ABS(m.CostAmount)) FROM inv.StockMovement AS m WHERE m.SourceDocumentType = 'DI' AND m.SourceDocumentId = @Id
+                """, new { Id = prepared.Count });
+            var minus = (await Send(new GetInventoryDifferences(prepared.Count))).Single(d => d.Id == prepared.Minus);
+            return (moved.Qty, moved.Amount, minus.LotCorrectionQty, minus.UnitCost, minus.DiffValue);
+        }
+
+        var standard = await Prepared();
+        var other = await Prepared();
+        Assert.Equal((6m, 0.02m, "1.500151", "0.003333", "-0.03"), await Finalized(standard));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            // Aceleasi presupuneri pe modul 0 (costul miscarii, cantitatea corectata, costul unitar real); produsul scurtat ar da -0,02.
+            Assert.Equal((6m, 0.02m, "1.500151", "0.003333", "-0.03"), await Finalized(other));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S6-A1")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_value_of_a_depreciation_proposal_follows_the_rounding_mode_of_the_company_at_finalization()
+    {
+        // inv.usp_InventoryCount_FinalizeEnd, valoarea liniei propuse la depreciere (R112), trimisa la C2 prin PropunereDepreciere:
+        // core.fn_RoundAmount(CAST(d.CountedQty AS decimal(19,6)) * CAST(d.UnitCost AS decimal(18,6))).
+        // Date: 2 bucati la 0,05 (valoare 0,10, exacta), numarate 2,5: plus de 0,5, costul unitar al liniei ramane 0,05 (la un plus finalizarea nu il
+        // schimba). Valoarea numarata: 2,5 x 0,05 = 0,125, jumatate exacta de ban cu cifra dinainte para (2): 0,13 pe modul implicit, 0,12 pe modul 0.
+        // Tipuri: decimal(19,6) x decimal(18,6) = decimal(38,12); 0,125 intra intreg in @Value decimal(28,10).
+        // Miscarea COUNT_PLUS a finalizarii (0,5 x 0,05, rotunjita de aplicatie) nu intra in aceasta valoare: ea vine din cantitatea numarata si
+        // costul unitar scrise la inchiderea numararii, pe modul implicit. Doua inventare identice, pe doua gestiuni: finalizarea schimba starea.
+        async Task<(long Count, byte[] RowVersion)> Prepared()
+        {
+            var warehouse = await NewDepot();
+            var (item, ids) = await NewItem(Unique("IFD"), true, "U");
+            await Send(new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.None, null, null, null, false, null));
+            var variant = ids[0];
+            await Post(false, Move("LOAD", warehouse, variant, 2, 0.05m));
+            var count = await Start(warehouse, CountFreezeMode.ScopeItems, scope: variant);
+            await CountAndClose(count, (variant, null, "2.5"));
+            // Presupunerile calculului, din baza: cantitatea numarata si costul unitar al liniei.
+            var plus = (await Send(new GetInventoryDifferences(count.Id))).Single();
+            Assert.Equal(("2.5", "0.05"), (plus.CountedQty, plus.UnitCost));
+            await Send(new SetDepreciationProposal(count.Id, plus.Id, true, "10", "Ambalaj deteriorat"));
+            return (count.Id, await Settled(count.Id));
+        }
+
+        async Task<(decimal Qty, decimal Value, string UnitCost)> Finalized((long Count, byte[] RowVersion) prepared)
+        {
+            await Send(new FinalizeInventoryCount(prepared.Count, prepared.RowVersion));
+            var line = await Query<(decimal Qty, decimal Value)>("""
+                SELECT CAST(JSON_VALUE(Payload, '$.lines[0].qty') AS decimal(19,6)), CAST(JSON_VALUE(Payload, '$.lines[0].value') AS decimal(19,6))
+                FROM core.Outbox WHERE EventType LIKE N'%.PropunereDepreciere' AND Payload LIKE @P AND Payload LIKE N'%"sourceKind":1,%'
+                """, new { P = $"%\"sourceId\":{prepared.Count},%" });
+            return (line.Qty, line.Value, (await Send(new GetInventoryDifferences(prepared.Count))).Single().UnitCost);
+        }
+
+        var standard = await Prepared();
+        var other = await Prepared();
+        Assert.Equal((2.5m, 0.13m, "0.05"), await Finalized(standard));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal((2.5m, 0.12m, "0.05"), await Finalized(other));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }

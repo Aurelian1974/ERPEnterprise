@@ -217,4 +217,64 @@ public sealed class ImpairmentIntegrationTests(FixedAssetsDatabase database) : F
         await Send(new ValidateAssetValueChange(reversal.Id, reversal.RowVersion));
         Assert.Equal(3_600m, await Impairment(van));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A3")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_cap_of_a_reversal_follows_the_rounding_mode_of_the_company()
+    {
+        // fa.usp_AssetValueChange_Validate, plafonul reluarii (R112): core.fn_RoundAmount(ISNULL(c.Cap, 0)), o data in comparatia cu suma reluata si
+        // o data in valoarea din mesajul 65422.
+        // Date: fisa de 96.000,01 cu amortizarea 33.600 (valoare neta 62.400,01); valoarea recuperabila 48.000 da deprecierea 14.400,01; apoi o
+        // amortizare de 24.000, jumatate din valoarea neta de 48.000. Plafonul: 14.400,01 x (48.000 - 24.000) / 48.000 = 7.200,005, jumatate exacta
+        // de ban cu cifra dinainte para (0): 7.200,01 pe modul implicit, 7.200,00 pe modul 0.
+        // Tipuri: @Cap decimal(19,4) x (decimal(19,4) - decimal(19,4)) = decimal(38,6), impartit la decimal(19,4) = decimal(38,6): 345.600.240,000000
+        // / 48.000 = 7.200,005000, exact; @Cap si coloana Cap sunt decimal(19,4), deci functia primeste 7.200,0050 intreg in @Value decimal(28,10).
+        // Implicit: reluarea de 7.200,02 e refuzata cu „cel mult 7.200,01”, cea de 7.200,01 trece. Pe modul 0, pe o fisa identica, aceeasi reluare de
+        // 7.200,01 e refuzata cu „cel mult 7.200,00”. Ciornele se fac pe modul implicit; amortizarea e pusa direct in jurnal, ca la testul vecin.
+        Allow();
+
+        async Task<(long Van, long Impairment)> Prepared(string name)
+        {
+            var van = await Asset(name, 96_000.01m, 33_600m);
+            var impairment = await Draft("MVM-DEP", [new AssetValueChangeLineInput(van, RecoverableValue: 48_000m)]);
+            await Send(new ValidateAssetValueChange(impairment.Id, impairment.RowVersion));
+            // Presupunerea calculului, din baza: deprecierea sursa.
+            Assert.Equal(14_400.01m, await Impairment(van));
+            await Execute("""
+                INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DepreciationDelta, MonthsDelta, DocumentType, DocumentId, CreatedBy)
+                VALUES (@Id, 'BOOK', '20261101', 'DEPRECIATION', 24000, 0, 'FixedAssets.DepreciationRun', 2, 1)
+                """, new { Id = van });
+            Assert.Equal(24_000m, await Query<decimal>("""
+                SELECT GrossValue - AccumulatedDepreciation - Impairment FROM fa.vw_AssetBookBalance WITH (NOEXPAND) WHERE AssetId = @Id AND BookCode = 'BOOK'
+                """, new { Id = van }));
+            return (van, impairment.Id);
+        }
+
+        var standard = await Prepared("Autoutilitară Iveco Daily (plafon, rotunjire A)");
+        var other = await Prepared("Autoutilitară Iveco Daily (plafon, rotunjire B)");
+
+        var over = await Draft("MVM-DEPR", [new AssetValueChangeLineInput(standard.Van, 7_200.02m)], standard.Impairment);
+        var refused = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetValueChange(over.Id, over.RowVersion)));
+        Assert.Equal("FA_REVERSAL_EXCEEDS_UNIMPAIRED_NET", refused.Code);
+        Assert.Contains("200,01", refused.Message, StringComparison.Ordinal);
+        await Send(new CancelAssetValueChange(over.Id, over.RowVersion));
+        var atCap = await Draft("MVM-DEPR", [new AssetValueChangeLineInput(standard.Van, 7_200.01m)], standard.Impairment);
+        await Send(new ValidateAssetValueChange(atCap.Id, atCap.RowVersion));
+        Assert.Equal(7_200.00m, await Impairment(standard.Van));
+
+        var same = await Draft("MVM-DEPR", [new AssetValueChangeLineInput(other.Van, 7_200.01m)], other.Impairment);
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            var capped = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateAssetValueChange(same.Id, same.RowVersion)));
+            Assert.Equal("FA_REVERSAL_EXCEEDS_UNIMPAIRED_NET", capped.Code);
+            Assert.Contains("200,00", capped.Message, StringComparison.Ordinal);
+            Assert.Equal(14_400.01m, await Impairment(other.Van));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }

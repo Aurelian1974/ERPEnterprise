@@ -212,4 +212,61 @@ public sealed class EstimateReclassIntegrationTests(FixedAssetsDatabase database
         await Send(new ReverseAssetValueChange(fix.Id, new DateOnly(2026, 11, 30), "Greșeală", fix.RowVersion));
         Assert.Equal(taxBefore, await Book(gauge, "TAX"));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-4.9")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_prior_years_tax_difference_follows_the_rounding_mode_of_the_company()
+    {
+        // fa.usp_AssetValueChange_Validate, corectarea incadrarii (cauza 2), amortizarea fiscala a anilor anteriori cu durata noua (R112):
+        // core.fn_RoundAmount(f.Base * f.PriorMonths / f.NewLife), din care se scade amortizarea realizata atunci.
+        // Date: fisa de 24.000,05 (fara valoare reziduala), cu 12 luni si 2.000 amortizate fiscal in 2025; durata ramasa noua 97 de luni, deci durata
+        // totala 12 + 11 (ianuarie-noiembrie 2026) + 97 = 120 de luni, in intervalul clasei (96-144). 24.000,05 x 12 / 120 = 2.400,005, jumatate
+        // exacta de ban cu cifra dinainte para (0): 2.400,01 pe modul implicit (diferenta 400,01), 2.400,00 pe modul 0 (diferenta 400,00).
+        // Tipuri: Base decimal(19,4) x PriorMonths int = decimal(30,4); impartit la NewLife int = decimal(38,12): 288.000,6000 / 120 = 2.400,005,
+        // exact, ajunge intreg in @Value decimal(28,10).
+        // Doua fise identice, cate un document (validarea schimba starea); ciornele se fac pe modul implicit, amortizarea anului trecut e pusa
+        // direct in jurnal, ca la testul vecin.
+        Allow();
+        var echip = await Group("ECHIP");
+
+        async Task<(long Gauge, AssetValueChangeDto Draft)> Prepared(string name)
+        {
+            var gauge = await Asset(name, "MASUR", 24_000.05m);
+            await Execute("""
+                INSERT INTO fa.AssetLedger (AssetId, BookCode, PeriodDate, MovementType, DepreciationDelta, MonthsDelta, DocumentType, DocumentId, CreatedBy)
+                VALUES (@Id, 'TAX', '20251201', 'DEPRECIATION', 2000, 12, 'FixedAssets.DepreciationRun', 3, 1)
+                """, new { Id = gauge });
+            // Presupunerea calculului, din baza: baza de amortizare fiscala (brut minus valoarea reziduala).
+            Assert.Equal(24_000.05m, await Query<decimal>("""
+                SELECT v.GrossValue - b.SalvageValue
+                FROM fa.AssetBook AS b JOIN fa.vw_AssetBookBalance AS v WITH (NOEXPAND) ON v.AssetId = b.AssetId AND v.BookCode = b.BookCode
+                WHERE b.AssetId = @Id AND b.BookCode = 'TAX'
+                """, new { Id = gauge }));
+            var saved = await Send(new CreateAssetValueChange(await Transaction("MVM-RCL"), new DateOnly(2026, 11, 30), null, null, null, null,
+                [new AssetValueChangeLineInput(gauge, RemainingLifeMonths: 97, NewAssetGroupId: echip, ReclassCause: 2)]));
+            return (gauge, await Send(new GetAssetValueChange(saved.Id)));
+        }
+
+        async Task<(short Life, string? Difference)> Fixed((long Gauge, AssetValueChangeDto Draft) prepared)
+        {
+            await Send(new ValidateAssetValueChange(prepared.Draft.Id, prepared.Draft.RowVersion));
+            var fix = await Send(new GetAssetValueChange(prepared.Draft.Id));
+            return ((await Book(prepared.Gauge, "TAX")).Life, fix.Lines.Single().TaxPriorYearsDifference);
+        }
+
+        var standard = await Prepared("Stand de calibrare (rotunjire A)");
+        var other = await Prepared("Stand de calibrare (rotunjire B)");
+        Assert.Equal(((short)120, "400.01"), await Fixed(standard));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal(((short)120, "400.00"), await Fixed(other));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }

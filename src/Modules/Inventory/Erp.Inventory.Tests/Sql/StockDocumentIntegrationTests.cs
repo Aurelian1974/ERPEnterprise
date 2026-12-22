@@ -354,4 +354,49 @@ public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : 
 
         await Send(document with { CostCenterId = ownCenter, ProjectId = ownProject, Lines = [line with { CostCenterId = ownCenter, ProjectId = ownProject }] });
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S2-A7")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_estimated_value_of_a_scrap_follows_the_rounding_mode_of_the_company_at_the_approval_threshold()
+    {
+        // inv.usp_StockDocument_Save, valoarea estimata a descarcarii (R112), comparata cu pragul motivului:
+        // suma pe linii a core.fn_RoundAmount(l.Qty * l.UomFactor * ISNULL(c.UnitCost, 0)), costul = CostOnHand / QtyOnHand al gestiunii.
+        // Date: articolul ieftin 100 bucati la 1,25 (valoare 125,00, cost mediu 1,25) si articolul scump 1 bucata la 4.999,87. Casarea: 0,1 bucati
+        // din cel ieftin (0,1 x 1 x 1,25 = 0,125, jumatate exacta de ban cu cifra dinainte para: 0,13 implicit, 0,12 pe modul 0) si 1 bucata din cel
+        // scump (4.999,87, fara rotunjire). Estimarea: 5.000,00 pe modul implicit = pragul SCRAP de 5.000 (cere aprobare), 4.999,99 pe modul 0
+        // (sub prag). Pe o singura linie modul 0 nu se vede la prag: 4.999,995 da 5.000,00 pe ambele moduri (cifra dinainte e 9), de aceea doua linii.
+        // Tipuri: Qty decimal(19,6) x UomFactor decimal(19,6) = decimal(38,11) (precizie 39, scala 12, redusa la 11); costul SUM(decimal(19,2)) / SUM(decimal(19,6))
+        // = decimal(38,6); expresia finala (x costul) e decimal(38,6): 0,1 x 1 x 1,250000 = 0,125000, exact, ajunge intreg in @Value decimal(28,10).
+        // Doua ciorne identice (salvarea scrie documentul): prima pe modul implicit, a doua pe modul 0; stocul nu se schimba intre ele.
+        var (warehouse, _) = await NewDepot();
+        var (_, cheap) = await NewItem(Unique("SCR"), true, "U");
+        var (_, dear) = await NewItem(Unique("SCR"), true, "U");
+        await Load(warehouse, cheap[0], "100", "1.25");
+        await Load(warehouse, dear[0], "1", "4999.87");
+        // Presupunerile calculului, din baza: stocul si valoarea fiecarui articol, pragul motivului.
+        Assert.Equal((100m, 125m), await Stock(warehouse, cheap[0]));
+        Assert.Equal((1m, 4999.87m), await Stock(warehouse, dear[0]));
+        var scrap = (await Send(new GetMovementReasons())).Single(r => r.Code == "SCRAP");
+        Assert.Equal(5000m, TextDecimal.Parse(scrap.ApprovalThreshold!));
+
+        async Task<byte> Approval()
+        {
+            var draft = await Send(new SaveStockDocument(null, StockDocumentTypes.Unload, Today, null, null, warehouse, null, null, scrap.Id, null, null, null,
+                null, "Degradate la descărcare", [Line(cheap[0], "0.1"), Line(dear[0], "1")], null));
+            return (await Send(new GetStockDocument(draft.Id))).ApprovalStatus;
+        }
+
+        Assert.Equal((byte)1, await Approval());
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToEven);
+        try
+        {
+            Assert.Equal((byte)0, await Approval());
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }
