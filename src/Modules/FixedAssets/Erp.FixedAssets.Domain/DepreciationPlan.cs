@@ -1,4 +1,5 @@
 using System.Globalization;
+using Erp.Core.Contracts;
 
 namespace Erp.FixedAssets.Domain;
 
@@ -70,11 +71,11 @@ public static class DepreciationPlanCalculator
         {
             var (range, value) = (part.Split(':')[0], part.Split(':')[1]);
             var bounds = range.Split('-');
-            var from = decimal.Parse(bounds[0], CultureInfo.InvariantCulture);
-            var to = bounds.Length > 1 && bounds[1].Length > 0 ? decimal.Parse(bounds[1], CultureInfo.InvariantCulture) : (decimal?)null;
+            var from = TextDecimal.Parse(bounds[0]);
+            var to = bounds.Length > 1 && bounds[1].Length > 0 ? TextDecimal.Parse(bounds[1]) : (decimal?)null;
             if (lifeYears >= from && (to is null || lifeYears < to))
             {
-                return decimal.Parse(value, CultureInfo.InvariantCulture);
+                return TextDecimal.Parse(value);
             }
         }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Erp.Core.Contracts;
 
 namespace Erp.Inventory.Domain;
 
@@ -8,15 +9,7 @@ namespace Erp.Inventory.Domain;
 /// </summary>
 public static class Quantity
 {
-    public static bool TryParse(string? value, out decimal quantity)
-    {
-        quantity = 0;
-        var text = value?.Trim();
-        return !string.IsNullOrEmpty(text)
-            && decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out quantity)
-            && decimal.Round(quantity, 6) == quantity
-            && Math.Abs(quantity) < 10_000_000_000_000m;
-    }
+    public static bool TryParse(string? value, out decimal quantity) => TextDecimal.TryParse(value, 6, 10_000_000_000_000m, out quantity);
 
     /// <summary>Gol = fara valoare; altfel o cantitate valida, nenegativa.</summary>
     public static bool IsValidOptional(string? value) => string.IsNullOrWhiteSpace(value) || (TryParse(value, out var q) && q >= 0);

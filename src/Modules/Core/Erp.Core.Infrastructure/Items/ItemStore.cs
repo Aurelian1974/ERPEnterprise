@@ -230,7 +230,7 @@ public sealed class ItemStore(IDbSession session) : IItemStore
         foreach (var v in values)
         {
             table.AddRow(v.PropertyDefinitionId, v.ValueText?.Trim(),
-                v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
+                v.ValueNumber is null ? null : TextDecimal.Parse(v.ValueNumber),
                 v.ValueDate,
                 v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }

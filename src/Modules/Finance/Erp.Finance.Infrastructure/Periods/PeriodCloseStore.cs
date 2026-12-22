@@ -190,11 +190,11 @@ public sealed class ReconciliationCheck(IPeriodCloseStore store, IEnumerable<ISu
         // Diferentele explicate in modulul evidentei (de exemplu concordanta Stocurilor, S7 3.3) nu mai blocheaza, cat timp sunt exact cele explicate.
         var rows = (await store.ReconciliationAsync(companyId, periodEnd, ct).ConfigureAwait(false))
             .Where(r => !(explained.TryGetValue(r.Area, out var keys) && keys.TryGetValue(r.KeyId, out var amount)
-                && amount == decimal.Parse(r.Difference, System.Globalization.CultureInfo.InvariantCulture)))
+                && amount == TextDecimal.Parse(r.Difference)))
             .ToList();
         var issues = rows.Select(r => new CloseCheckIssue(
             $"{(r.Area switch { 1 => "Clienți", 2 => "Furnizori", 3 => "Casa", 6 => "Bănci", 7 => "Avansuri spre decontare", 8 => "TVA neexigibilă", _ => areas.GetValueOrDefault(r.Area, "Evidență") })} · {r.KeyName ?? "—"}: contabil {r.Ledger}, evidență {r.Subledger}",
-            r.KeyId.ToString(System.Globalization.CultureInfo.InvariantCulture), decimal.Parse(r.Difference, System.Globalization.CultureInfo.InvariantCulture))).ToList();
+            r.KeyId.ToString(System.Globalization.CultureInfo.InvariantCulture), TextDecimal.Parse(r.Difference))).ToList();
         return issues.Count == 0
             ? new CloseCheckResult(CloseCheckOutcome.Ok, "Concordanțele nu au diferențe.", [])
             : new CloseCheckResult(CloseCheckOutcome.Failed, $"{issues.Count} diferențe de concordanță.", issues);

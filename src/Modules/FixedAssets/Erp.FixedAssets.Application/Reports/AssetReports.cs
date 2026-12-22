@@ -99,7 +99,7 @@ internal static class ReportText
     public static string Money(decimal v) => decimal.Round(v, 2, MidpointRounding.AwayFromZero).ToString("#,##0.00", CultureInfo.GetCultureInfo("ro-RO"));
 
     /// <summary>Suma ca text invariant (din DTO) in formatul exportului.</summary>
-    public static string? Money(string? invariant) => invariant is null ? null : Money(decimal.Parse(invariant, CultureInfo.InvariantCulture));
+    public static string? Money(string? invariant) => invariant is null ? null : Money(TextDecimal.Parse(invariant));
 
     public static (DateOnly From, DateOnly To) Period(DateOnly? from, DateOnly? to, DateOnly today) =>
         (from ?? new DateOnly(today.Year, today.Month, 1), to ?? today);

@@ -30,7 +30,7 @@ public sealed class EntityPropertyStore(IDbSession session) : IEntityPropertySto
         foreach (var v in values)
         {
             table.AddRow(v.PropertyDefinitionId, v.ValueText,
-                v.ValueNumber is null ? null : decimal.Parse(v.ValueNumber, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
+                v.ValueNumber is null ? null : TextDecimal.Parse(v.ValueNumber),
                 v.ValueDate,
                 v.ValueBool, v.ValueOptionId, v.ValueUserId);
         }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
 using Erp.Core.Domain;
@@ -307,7 +306,7 @@ internal static class PartnerPropertyRules
 
     private static bool IsNumber(string value) =>
         System.Text.RegularExpressions.Regex.IsMatch(value, "^-?[0-9]{1,13}(\\.[0-9]{1,6})?$")
-        && decimal.TryParse(value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _);
+        && TextDecimal.TryParse(value, out _);
 }
 
 internal sealed class SavePartnerAddressValidator : AbstractValidator<SavePartnerAddress>

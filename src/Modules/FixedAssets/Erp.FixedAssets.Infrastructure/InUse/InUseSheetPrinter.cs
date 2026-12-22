@@ -261,9 +261,9 @@ public sealed class InUseSheetPrinter : IInUseSheetPrinter
 
     private static string Day(DateOnly d) => d.ToString("dd.MM.yyyy", Romanian);
 
-    private static string Qty(string invariant) => decimal.Parse(invariant, CultureInfo.InvariantCulture).ToString("0.######", Romanian);
+    private static string Qty(string invariant) => TextDecimal.Parse(invariant).ToString("0.######", Romanian);
 
     private static string Money(string? invariant) => invariant is null
         ? string.Empty
-        : decimal.Round(decimal.Parse(invariant, CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero).ToString("N2", Romanian);
+        : decimal.Round(TextDecimal.Parse(invariant), 2, MidpointRounding.AwayFromZero).ToString("N2", Romanian);
 }

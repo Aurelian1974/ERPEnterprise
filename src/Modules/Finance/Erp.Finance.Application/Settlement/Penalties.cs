@@ -75,7 +75,7 @@ internal static class PenaltyCalculator
 
     public static ErpException NotFound() => ErpException.NotFound("FIN_PENALTY_CALCULATION_NOT_FOUND", "Calculul de penalități nu există.");
 
-    public static decimal? Rate(string? value) => value is null ? null : decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+    public static decimal? Rate(string? value) => value is null ? null : TextDecimal.Parse(value);
 
     /// <summary>
     /// Liniile calculului (F3 3.10): intervalele fiecarei partide, in ordinea partenerilor si a scadentelor, apoi suma fixa de 40 EUR pe factura
@@ -162,7 +162,7 @@ internal sealed class SaveReferenceRateHandler(IPenaltyStore store, ICurrentCont
 {
     public async Task<bool> Handle(SaveReferenceRate request, CancellationToken cancellationToken)
     {
-        var rate = request.Delete ? 0m : decimal.Parse(request.Rate, System.Globalization.CultureInfo.InvariantCulture);
+        var rate = request.Delete ? 0m : TextDecimal.Parse(request.Rate);
         await store.SaveReferenceRateAsync(request.ValidFrom, rate, request.Delete, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.ReferenceRate", request.ValidFrom.DayNumber, new { request.ValidFrom, Rate = rate, request.Delete });
         return true;

@@ -18,7 +18,7 @@ public sealed class InventoryCountPrinter : IInventoryCountPrinter
     private static readonly string[] Types = ["", "anual", "periodic", "la predarea gestiunii", "inopinat", "la un eveniment"];
 
     private static string Number(string? value, string format = "N2") =>
-        value is null ? "" : decimal.Parse(value, CultureInfo.InvariantCulture).ToString(format, Romanian);
+        value is null ? "" : TextDecimal.Parse(value).ToString(format, Romanian);
 
     private static string Qty(string? value) => Number(value, "#,##0.######");
 
@@ -93,7 +93,7 @@ public sealed class InventoryCountPrinter : IInventoryCountPrinter
                     {
                         var counted = l.FinalQty ?? l.Round3 ?? l.Round2 ?? l.Round1;
                         var value = counted is not null && l.UnitCost is not null
-                            ? (decimal.Parse(counted, CultureInfo.InvariantCulture) * decimal.Parse(l.UnitCost, CultureInfo.InvariantCulture)).ToString("N2", Romanian)
+                            ? (TextDecimal.Parse(counted) * TextDecimal.Parse(l.UnitCost)).ToString("N2", Romanian)
                             : "";
                         table.Cell().Padding(2).Text((++row).ToString(Romanian));
                         table.Cell().Padding(2).Text(l.VariantCode);
@@ -106,7 +106,7 @@ public sealed class InventoryCountPrinter : IInventoryCountPrinter
                         if (withBook)
                         {
                             var diff = counted is not null && l.BookQty is not null
-                                ? (decimal.Parse(counted, CultureInfo.InvariantCulture) - decimal.Parse(l.BookQty, CultureInfo.InvariantCulture))
+                                ? (TextDecimal.Parse(counted) - TextDecimal.Parse(l.BookQty))
                                     .ToString("#,##0.######", Romanian)
                                 : "";
                             table.Cell().Padding(2).AlignRight().Text(Qty(l.BookQty));
@@ -217,8 +217,8 @@ public sealed class InventoryCountPrinter : IInventoryCountPrinter
                     c.Item().Text("Imputări").Bold();
                     foreach (var person in settlement.Imputations.GroupBy(i => i.PersonName))
                     {
-                        var amount = person.Sum(i => decimal.Parse(i.Amount, CultureInfo.InvariantCulture));
-                        var vat = person.Sum(i => decimal.Parse(i.VatAmount, CultureInfo.InvariantCulture));
+                        var amount = person.Sum(i => TextDecimal.Parse(i.Amount));
+                        var vat = person.Sum(i => TextDecimal.Parse(i.VatAmount));
                         c.Item().Text($"{person.Key}: {amount.ToString("N2", Romanian)} lei + TVA {vat.ToString("N2", Romanian)} lei");
                     }
                 }

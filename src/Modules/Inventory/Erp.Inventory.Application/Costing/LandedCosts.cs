@@ -1,4 +1,3 @@
-using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Inventory.Application.Movements;
 using Erp.Inventory.Contracts;
@@ -161,10 +160,10 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
 
     public static ErpException NotFound() => ErpException.NotFound("INV_LANDED_COST_NOT_FOUND", "Documentul de costuri adăugate nu există în firma curentă.");
 
-    public static decimal Parse(string? value) => decimal.Parse(value ?? "0", NumberStyles.Number, CultureInfo.InvariantCulture);
+    public static decimal Parse(string? value) => TextDecimal.Parse(value ?? "0");
 
     public static bool TryParse(string? value, out decimal amount) =>
-        decimal.TryParse(value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount)
+        TextDecimal.TryParse(value, out amount)
         && decimal.Round(amount, 2) == amount;
 }
 

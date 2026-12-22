@@ -82,5 +82,5 @@ internal static class Shareholding
     public static bool IsPercent(string? value) =>
         value is not null
         && System.Text.RegularExpressions.Regex.IsMatch(value, "^[0-9]{1,3}(\\.[0-9]{1,2})?$")
-        && decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture) is > 0m and <= 100m;
+        && TextDecimal.Parse(value) is > 0m and <= 100m;
 }

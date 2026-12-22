@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Erp.Core.Contracts;
 
 namespace Erp.FixedAssets.Application;
 
@@ -20,5 +21,5 @@ public static class FaAmounts
     public static string? Qty(decimal? value) => value is { } v ? Qty(v) : null;
 
     /// <summary>Textul unui raspuns FA inapoi in decimal (exporturile care refolosesc interogarile ecranului).</summary>
-    public static decimal Parse(string value) => decimal.Parse(value, NumberStyles.Number, CultureInfo.InvariantCulture);
+    public static decimal Parse(string value) => TextDecimal.Parse(value);
 }

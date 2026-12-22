@@ -115,7 +115,7 @@ internal static class ProposalRules
             throw ErpException.Conflict("FIN_PROPOSAL_NO_APPROVAL_RULE", "Firma nu are reguli de aprobare a plăților; configurați-le în Configurare › Finanțe.");
         }
 
-        var reached = rules.Where(r => (r.Basis == 2 ? maxLineRon : totalRon) >= decimal.Parse(r.ThresholdRon, System.Globalization.CultureInfo.InvariantCulture))
+        var reached = rules.Where(r => (r.Basis == 2 ? maxLineRon : totalRon) >= TextDecimal.Parse(r.ThresholdRon))
             .Select(r => r.Level).DefaultIfEmpty(1).Max();
         return Math.Max(1, reached);
     }

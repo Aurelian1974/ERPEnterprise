@@ -22,7 +22,7 @@ public sealed class CashRegisterPrinter : ICashRegisterPrinter
         ArgumentNullException.ThrowIfNull(register);
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(company);
-        static string Amount(string? value) => value is null ? string.Empty : decimal.Parse(value, CultureInfo.InvariantCulture).ToString("N2", Romanian);
+        static string Amount(string? value) => value is null ? string.Empty : TextDecimal.Parse(value).ToString("N2", Romanian);
         static string Date(DateOnly day) => day.ToString("dd.MM.yyyy", Romanian);
         var days = register.Days.OrderBy(d => d.Day).ToList();
 

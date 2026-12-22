@@ -20,7 +20,7 @@ public sealed class PaperDepositSlipPrinter : IPaperDepositSlipPrinter
         ArgumentNullException.ThrowIfNull(papers);
         ArgumentNullException.ThrowIfNull(company);
         static string Amount(decimal value) => value.ToString("N2", Romanian);
-        static decimal Parse(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
+        static decimal Parse(string value) => TextDecimal.Parse(value);
         var account = papers.Select(p => p.TreasuryAccountCode).FirstOrDefault(c => c is not null) ?? string.Empty;
         var totals = papers.GroupBy(p => p.CurrencyCode, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => (Currency: g.Key, Total: g.Sum(p => Parse(p.Amount)))).ToList();

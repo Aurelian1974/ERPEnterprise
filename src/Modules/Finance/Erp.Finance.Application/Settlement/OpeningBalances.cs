@@ -88,7 +88,7 @@ public static class OpeningSheet
             text = text.Replace(".", string.Empty, StringComparison.Ordinal).Replace(',', '.');
         }
 
-        return decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
+        return TextDecimal.TryParse(text, out var n) ? n : null;
     }
 
     /// <summary>Cheia de idempotenta a partidei: firma, tipul si numarul (partenerul si rolul sunt in documentul sursa si in rol).</summary>

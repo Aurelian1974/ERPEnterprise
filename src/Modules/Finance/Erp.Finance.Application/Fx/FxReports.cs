@@ -110,7 +110,7 @@ internal sealed class GetFxExposureHandler(IFxReportStore store, IExchangeRatePr
         }
 
         return new FxExposureDto(asOf, includeAdvances, total is { } t ? Money.Format(t) : null,
-            total is { } ti ? Money.Format(Math.Round(currencies.Sum(c => decimal.Parse(c.ImpactOnePercentRon ?? "0", System.Globalization.CultureInfo.InvariantCulture)),
+            total is { } ti ? Money.Format(Math.Round(currencies.Sum(c => TextDecimal.Parse(c.ImpactOnePercentRon ?? "0")),
                 2)) : null, currencies);
     }
 }

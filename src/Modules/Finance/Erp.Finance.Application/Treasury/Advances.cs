@@ -396,7 +396,7 @@ internal sealed class SaveExpenseReportHandler(IAdvanceStore store, IPrecisionSe
             var vat = Money.ParseOptional(line.VatAmount) ?? 0;
             if (type.IsPerDiem)
             {
-                var days = decimal.Parse(line.Days!, System.Globalization.CultureInfo.InvariantCulture);
+                var days = TextDecimal.Parse(line.Days!);
                 var perDiem = AdvanceRules.PerDiem(days, type.DailyAmount ?? 0, type.NonTaxableDailyLimit ?? 0, v => precision.RoundAmount(v, policy));
                 lines.Add(new ExpenseReportLineRecord((short)(index + 1), type.Id, line.JustificationKind, Clean(line.DocumentNo), line.DocumentDate, null, null,
                     perDiem.Amount, 0, line.CostCenterId, line.ProjectId, days, type.DailyAmount, perDiem.NonTaxable, perDiem.Taxable, Clean(line.Note)));

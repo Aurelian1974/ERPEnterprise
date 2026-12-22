@@ -68,7 +68,7 @@ public static class OpeningAssetSheet
             text = text.Replace(".", string.Empty, StringComparison.Ordinal).Replace(',', '.');
         }
 
-        return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
+        return TextDecimal.TryParse(text, out var amount)
             ? amount : null;
     }
 

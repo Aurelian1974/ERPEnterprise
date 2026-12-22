@@ -73,7 +73,7 @@ public sealed class PenaltyStore(IDbSession session) : IPenaltyStore
                 l.DueDate, l.FromDate, l.ToDate, l.Days,
                 Money.Format(l.BaseAmount), l.CurrencyCode, Rate(l.RatePerDay), Rate(l.AnnualRate), Money.Format(l.PenaltyAmount))).ToList();
         var totals = lines.GroupBy(l => l.CurrencyCode).OrderBy(g => g.Key == "RON" ? 0 : 1).ThenBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g => new CurrencyTotalDto(g.Key, Money.Format(g.Sum(l => decimal.Parse(l.PenaltyAmount, CultureInfo.InvariantCulture))))).ToList();
+            .Select(g => new CurrencyTotalDto(g.Key, Money.Format(g.Sum(l => TextDecimal.Parse(l.PenaltyAmount))))).ToList();
         return new PenaltyCalculationDto(h.Id, h.Number, h.CalculationDate, h.PeriodFrom, h.PeriodTo,
             h.PartnerId, h.PartnerName, (PenaltyStatus)h.Status, h.DisputedCount, h.ApprovedAt, h.ApprovedByName, h.CreatedAt, h.CreatedByName, totals, lines,
             h.RowVersion);

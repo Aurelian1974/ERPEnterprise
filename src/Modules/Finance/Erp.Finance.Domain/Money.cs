@@ -1,4 +1,5 @@
 using System.Globalization;
+using Erp.Core.Contracts;
 
 namespace Erp.Finance.Domain;
 
@@ -8,15 +9,7 @@ namespace Erp.Finance.Domain;
 /// </summary>
 public static class Money
 {
-    public static bool TryParse(string? value, out decimal amount)
-    {
-        amount = 0;
-        var text = value?.Trim();
-        return !string.IsNullOrEmpty(text)
-            && decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out amount)
-            && decimal.Round(amount, 2) == amount
-            && Math.Abs(amount) < 100_000_000_000_000_000m;
-    }
+    public static bool TryParse(string? value, out decimal amount) => TextDecimal.TryParse(value, 2, 100_000_000_000_000_000m, out amount);
 
     public static decimal? ParseOptional(string? value) => TryParse(value, out var amount) ? amount : null;
 

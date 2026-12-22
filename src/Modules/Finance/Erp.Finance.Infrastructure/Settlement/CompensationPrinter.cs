@@ -20,7 +20,7 @@ public sealed class CompensationPrinter : ICompensationPrinter
     {
         ArgumentNullException.ThrowIfNull(compensation);
         ArgumentNullException.ThrowIfNull(company);
-        static string Amount(string value) => decimal.Parse(value, CultureInfo.InvariantCulture).ToString("N2", Romanian);
+        static string Amount(string value) => TextDecimal.Parse(value).ToString("N2", Romanian);
         var partners = compensation.Lines.Select(l => l.PartnerName).Distinct(StringComparer.Ordinal).ToList();
         var receivables = compensation.Lines.Where(l => l.Role == PartnerRole.Customer).ToList();
         var payables = compensation.Lines.Where(l => l.Role == PartnerRole.Supplier).ToList();

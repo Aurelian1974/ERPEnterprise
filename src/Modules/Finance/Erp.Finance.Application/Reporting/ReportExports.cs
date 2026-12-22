@@ -179,7 +179,7 @@ public static class ReportTables
 
     private static string Day(DateOnly day) => day.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string? Nonzero(string amount) => decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture) == 0 ? null : amount;
+    private static string? Nonzero(string amount) => TextDecimal.Parse(amount) == 0 ? null : amount;
 
     private static List<string?> Values(TrialBalanceRowDto r, bool withDimension)
     {

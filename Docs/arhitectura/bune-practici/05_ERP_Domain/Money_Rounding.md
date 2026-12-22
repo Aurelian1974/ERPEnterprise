@@ -27,12 +27,12 @@ Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): principiu
 
 ## NET-25 — Sumele, prețurile, cantitățile și cursurile circulă în API ca text zecimal, nu ca număr JSON
 - Nivel: O
-- Detalii: Sumele, prețurile, cantitățile și cursurile circulă în contractele API, în cereri și în răspunsuri, ca text zecimal cu punct, nu ca număr JSON (perechea lui `UI-05`); în cod sunt `decimal` (`NET-14`), convertite cu cultura invariantă. Serializarea numerelor e strictă (`JsonNumberHandling.Strict`), ca un număr trimis ca text greșit să fie refuzat cu 400, nu ghicit.
+- Detalii: Sumele, prețurile, cantitățile și cursurile circulă în contractele API, în cereri și în răspunsuri, ca text zecimal cu punct, nu ca număr JSON (perechea lui `UI-05`); în cod sunt `decimal` (`NET-14`), convertite cu cultura invariantă. Acolo unde un câmp e declarat text în contract, citirea lui înapoi în `decimal` se face cu ajutorul comun `TextDecimal` din `Erp.Core.Contracts`, nu cu `decimal.Parse`/`TryParse` scris de mână: `Parse` pentru textul scris de server, `TryParse` pentru forma strictă a unei valori primite (semn, cifre, punct) și `TryParse` cu zecimale și limită pentru valoarea unei coloane (`Money` în Finanțe și `Quantity` în Stocuri deleagă la el). Rămân scrise local numai citirile cu altă semantică: fără semn, cu virgula acceptată, cu cultura `ro-RO` sau din fișiere externe. Serializarea numerelor e strictă (`JsonNumberHandling.Strict`), ca un număr trimis ca text greșit să fie refuzat cu 400, nu ghicit.
 - Motiv: Un număr JSON trece în browser printr-un tip binar și poate pierde zecimale.
-- Sursă: DECIZIE-PROPRIE: regulă validată de Aurelian pe 15.12.2026 (DR5, DR8)
-- Corect: `"netAmount": "1234.56"`
-- Greșit: `"netAmount": 1234.56`
-- Verificare: `DecimalText` din `Erp.Core.Api` (convertorul JSON și regula din schema OpenAPI, pentru orice tip `Erp.*`); în interfață `npm run check:decimal`
+- Sursă: DECIZIE-PROPRIE: regulă validată de Aurelian pe 15.12.2026 (DR5, DR8); ajutorul comun `TextDecimal` cerut de Aurelian pe 22.12.2026
+- Corect: `"netAmount": "1234.56"`; `TextDecimal.Parse(row.Amount)`; `Money.TryParse(command.Amount, out var amount)`
+- Greșit: `"netAmount": 1234.56`; `decimal.Parse(row.Amount, CultureInfo.InvariantCulture)` scris în fiecare clasă
+- Verificare: `DecimalText` din `Erp.Core.Api` (convertorul JSON și regula din schema OpenAPI, pentru orice tip `Erp.*`); `TextDecimalTests` (Nucleu) pentru ajutorul comun, folosirea lui manual la revizuire; în interfață `npm run check:decimal`
 
 ## UI-05 — Sume, prețuri, cantități: nu se calculează în JavaScript cu `number`
 - Nivel: O

@@ -396,7 +396,7 @@ internal sealed class ValidateCashDocumentHandler(ICashDocumentStore store, ICas
         if (doc.Kind != CashDocumentKind.OpeningBalance && doc.PartnerId is { } partnerId)
         {
             await settlement.RegisterAsync(new Settlement.TreasurySettlementDocument(context.CompanyId, CashDocumentRules.SettlementSource, doc.Id, number ?? "",
-                doc.DocumentDate, doc.CurrencyCode, decimal.Parse(doc.ExchangeRate, System.Globalization.CultureInfo.InvariantCulture),
+                doc.DocumentDate, doc.CurrencyCode, TextDecimal.Parse(doc.ExchangeRate),
                 state.Lines.Select(l => new Settlement.TreasurySettlementLine(l.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), l.OperationTypeCode,
                     partnerId, l.Amount, l.AmountRon, l.SettlementRef)).ToList(), request.ConfirmWarnings), cancellationToken).ConfigureAwait(false);
         }
@@ -468,7 +468,7 @@ internal sealed class ValidateCashDocumentHandler(ICashDocumentStore store, ICas
             l.CounterTreasuryAccountId, l.CostCenterId, l.ProjectId, l.GlAccountCode)).ToList();
         var total = Money.ParseOptional(doc.TotalAmount) ?? 0;
         var totalRon = Money.ParseOptional(doc.TotalAmountRon) ?? 0;
-        var rate = decimal.Parse(doc.ExchangeRate, System.Globalization.CultureInfo.InvariantCulture);
+        var rate = TextDecimal.Parse(doc.ExchangeRate);
         return CashDocumentRules.DirectionOf(doc.Kind) == CashDirection.In
             ? new IncasareInregistrata(doc.TreasuryAccountId, TreasuryAccountKind.Cash, documentType, doc.Id, number, doc.DocumentDate, doc.PartnerId,
                 doc.EmployeeId, doc.CurrencyCode, rate, total, totalRon, lines) { CompanyId = context.CompanyId }

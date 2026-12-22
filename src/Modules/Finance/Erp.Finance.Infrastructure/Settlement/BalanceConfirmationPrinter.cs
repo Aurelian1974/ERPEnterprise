@@ -22,7 +22,7 @@ public sealed class BalanceConfirmationPrinter : IBalanceConfirmationPrinter
         ArgumentNullException.ThrowIfNull(company);
         static string Amount(decimal value) => value.ToString("N2", Romanian);
         var date = confirmation.AsOfDate.ToString("dd.MM.yyyy", Romanian);
-        var balance = decimal.Parse(confirmation.OurBalance, CultureInfo.InvariantCulture);
+        var balance = TextDecimal.Parse(confirmation.OurBalance);
 
         // Conventia de semn: la client debitul e creanta noastra, la furnizor creditul e datoria noastra.
         var direction = (confirmation.Role, balance > 0) switch
