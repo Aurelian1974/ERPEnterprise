@@ -13,7 +13,7 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
-    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount. Cursul pe unitate (Rate / Multiplier) e exact la 8 zecimale pana la multiplicatorul 100 (R112).
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundMagnitude. Cursul pe unitate (Rate / Multiplier) e exact la 8 zecimale pana la multiplicatorul 100 (R112).
 
     DECLARE @Pairs TABLE (PartId bigint PRIMARY KEY, PairPartId bigint);
     INSERT INTO @Pairs (PartId, PairPartId)
@@ -34,7 +34,7 @@ BEGIN
 
     DECLARE @Values TABLE (PartId bigint PRIMARY KEY, CurrencyCode char(3), Amount decimal(19,2), Ron decimal(19,2), BookingDate date);
     INSERT INTO @Values (PartId, CurrencyCode, Amount, Ron, BookingDate)
-    SELECT p.Id, a.CurrencyCode, p.Amount, CASE WHEN a.CurrencyCode = 'RON' THEN p.Amount ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(p.Amount AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) END, l.BookingDate
+    SELECT p.Id, a.CurrencyCode, p.Amount, CASE WHEN a.CurrencyCode = 'RON' THEN p.Amount ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST(p.Amount AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) END, l.BookingDate
     FROM fin.BankStatementLinePart AS p
     JOIN fin.BankStatementLine AS l ON l.Id = p.BankStatementLineId
     JOIN fin.TreasuryAccount AS a ON a.Id = l.TreasuryAccountId

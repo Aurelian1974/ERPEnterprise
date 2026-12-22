@@ -47,7 +47,7 @@ BEGIN
 
     UPDATE o
     SET OpenAmount = o.OpenAmount + x.Delta, OpenAmountRon = o.OpenAmountRon + x.DeltaRon, ClosedAt = NULL, ModifiedAt = SYSUTCDATETIME(),
-        IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(o.IndexedAmount * (o.OpenAmount + x.Delta) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END,
+        IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(o.IndexedAmount * (o.OpenAmount + x.Delta) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END,
         ModifiedBy = @UserId
     FROM fin.OpenItem AS o
     JOIN (SELECT ItemId, SUM(Delta) AS Delta, SUM(DeltaRon) AS DeltaRon

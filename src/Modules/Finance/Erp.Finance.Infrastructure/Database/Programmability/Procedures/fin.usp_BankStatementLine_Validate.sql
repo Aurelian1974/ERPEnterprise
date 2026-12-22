@@ -50,7 +50,7 @@ BEGIN
     -- Decontarile de card explicate: Decontata, sau Decontata cu diferenta cand comisionul depaseste toleranta (F2 4.6 pasul 3).
     UPDATE c
     SET SettledAmount = l.Amount, FeeAmount = c.GrossAmount - l.Amount, BankStatementLineId = l.Id,
-        Status = CASE WHEN c.GrossAmount - l.Amount BETWEEN 0 AND (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(c.GrossAmount * @CardFeeTolerancePercent / 100, @AmountDecimals, @RoundingMode) AS rnd) THEN 2 ELSE 3 END,
+        Status = CASE WHEN c.GrossAmount - l.Amount BETWEEN 0 AND (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(c.GrossAmount * @CardFeeTolerancePercent / 100, @AmountDecimals, @RoundingMode) AS rnd) THEN 2 ELSE 3 END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fin.CardSettlementExpected AS c
     JOIN fin.BankStatementLinePart AS p ON p.CardSettlementExpectedId = c.Id

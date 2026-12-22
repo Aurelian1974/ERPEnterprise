@@ -51,7 +51,8 @@ internal sealed class GetTreasuryFxValuesHandler(IFxTreasuryStore store, IExchan
             {
             }
 
-            var current = perUnit is { } p ? PrecisionRounding.Amount(v.Balance * p, amounts) : (decimal?)null;
+            // Marimea rotunjita, semnul dupa, ca reevaluarea contului (core.fn_RoundMagnitude): soldul poate fi negativ (R112).
+            var current = perUnit is { } p ? PrecisionRounding.Magnitude(v.Balance * p, amounts) : (decimal?)null;
             result.Add(new TreasuryRonValueDto(v.TreasuryAccountId, v.Code, v.CurrencyCode, asOf, Money.Format(v.Balance), Money.Format(v.CarryingAmountRon),
                 perUnit?.ToString(System.Globalization.CultureInfo.InvariantCulture), current is { } c ? Money.Format(c) : null,
                 current is { } d ? Money.Format(d - v.CarryingAmountRon) : null));

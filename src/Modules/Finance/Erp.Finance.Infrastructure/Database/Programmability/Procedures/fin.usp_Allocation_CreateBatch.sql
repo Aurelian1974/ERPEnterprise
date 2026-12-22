@@ -86,7 +86,7 @@ BEGIN
     UPDATE o
     SET OpenAmount    = o.OpenAmount - x.Delta,
         OpenAmountRon = CASE WHEN o.OpenAmount - x.Delta = 0 THEN 0 ELSE o.OpenAmountRon - x.DeltaRon END,
-        IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(o.IndexedAmount * (o.OpenAmount - x.Delta) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END,
+        IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(o.IndexedAmount * (o.OpenAmount - x.Delta) / o.Amount, @AmountDecimals, @RoundingMode) AS rnd) END,
         ClosedAt      = CASE WHEN o.OpenAmount - x.Delta = 0 THEN x.LastDate END,
         ModifiedAt    = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM fin.OpenItem AS o
@@ -137,8 +137,8 @@ BEGIN
     WITH Calc AS (
         SELECT v.RowNo, v.ItemId, i.CompanyId, i.Role, r.AllocationDate, ins.AllocationId,
             ABS(i.OpenAmount) - SUM(v.Amount) OVER (PARTITION BY v.ItemId ORDER BY v.RowNo ROWS UNBOUNDED PRECEDING) AS OpenAfter,
-            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(v.Amount * i.VatOnCollectionRon / ABS(i.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS PropVat,
-            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS PropBase,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(v.Amount * i.VatOnCollectionRon / ABS(i.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS PropVat,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount), @AmountDecimals, @RoundingMode) AS rnd) AS PropBase,
             i.VatOnCollectionRon - cr.VatRon AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) - cr.BaseRon AS TotalBase
         FROM @Vat AS v
         JOIN @Items AS i ON i.Id = v.ItemId

@@ -36,6 +36,12 @@ public static class PrecisionRounding
 
     public static decimal Amount(decimal value, PrecisionInfo p) => decimal.Round(value, p.AmountDecimals, p.Rounding);
 
+    /// <summary>
+    /// Marimea sumei rotunjita, cu semnul pus dupa (core.fn_RoundMagnitude in SQL): pentru valorile cu semn care au o pereche de semn opus cu
+    /// care trebuie sa se anuleze. Pe modurile cu directie (in jos, in sus) rotunjirea valorii cu semn ar da un ban diferenta intre cele doua.
+    /// </summary>
+    public static decimal Magnitude(decimal value, PrecisionInfo p) => value < 0 ? -Amount(-value, p) : Amount(value, p);
+
     /// <summary>Valoarea unei linii: pretul si cantitatea rotunjite intai, apoi produsul la zecimalele valorii (macheta 07d).</summary>
     public static decimal LineAmount(decimal quantity, decimal price, PrecisionInfo p) => Amount(Quantity(quantity, p) * Price(price, p), p);
 

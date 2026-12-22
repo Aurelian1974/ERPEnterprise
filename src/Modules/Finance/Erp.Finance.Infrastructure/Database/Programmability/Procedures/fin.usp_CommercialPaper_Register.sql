@@ -24,7 +24,7 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
-    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundMagnitude.
 
     IF NOT EXISTS (SELECT 1 FROM core.Partner WHERE Id = @PartnerId)
         THROW 51021, N'Partenerul nu există.', 1;
@@ -40,7 +40,7 @@ BEGIN
     DECLARE @Id int = SCOPE_IDENTITY();
 
     DECLARE @Signed decimal(19,2) = CASE WHEN @Direction = 1 THEN -@Amount ELSE @Amount END;
-    DECLARE @SignedRon decimal(19,2) = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(@Signed AS decimal(19,2)) * CAST(@ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd);
+    DECLARE @SignedRon decimal(19,2) = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST(@Signed AS decimal(19,2)) * CAST(@ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd);
     INSERT INTO fin.OpenItem (CompanyId, PartnerId, Role, Kind, SourceModule, SourceDocumentType, SourceDocumentId, SourceLineKey, DocumentNo, DocumentDate,
         AccountingDate, DueDate, CurrencyCode, ExchangeRate, Amount, AmountRon, OpenAmount, OpenAmountRon, CarryingRate, GlAccountCode, CreatedBy)
     VALUES (@CompanyId, @PartnerId, @Direction, 8, 'Finance', 'Finance.CommercialPaper', @Id, N'',

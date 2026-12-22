@@ -18,6 +18,6 @@ BEGIN
 
     UPDATE fin.OpenItem
     SET IndexCurrencyCode = @IndexCurrencyCode, IndexedAmount = SIGN(Amount) * @IndexedAmount,
-        IndexedOpenAmount = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SIGN(Amount) * @IndexedAmount * OpenAmount / Amount, @AmountDecimals, @RoundingMode) AS rnd)
+        IndexedOpenAmount = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(SIGN(Amount) * @IndexedAmount * OpenAmount / Amount, @AmountDecimals, @RoundingMode) AS rnd)
     WHERE Id = @Id AND CompanyId = @CompanyId AND CurrencyCode = 'RON';
 END;

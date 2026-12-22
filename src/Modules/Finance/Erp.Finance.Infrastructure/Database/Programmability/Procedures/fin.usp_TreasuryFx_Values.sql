@@ -12,7 +12,7 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
-    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount. Cursul pe unitate (Rate / Multiplier) e exact la 8 zecimale pana la multiplicatorul 100 (R112).
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundMagnitude. Cursul pe unitate (Rate / Multiplier) e exact la 8 zecimale pana la multiplicatorul 100 (R112).
 
     SELECT a.Id AS TreasuryAccountId, a.Code, a.Kind, a.CurrencyCode,
         ISNULL(a.GlAccountCode, CASE WHEN a.Kind = 2 THEN N'5314' ELSE N'5124' END) AS GlAccountCode,
@@ -22,7 +22,7 @@ BEGIN
             + CASE WHEN co.Opening <> 0 AND co.OpeningRon IS NULL THEN 1 ELSE 0 END AS MissingRates
     FROM fin.TreasuryAccount AS a
     -- Soldul de deschidere al primului extras, la cursul zilei dinaintea lui.
-    OUTER APPLY (SELECT TOP (1) s.OpeningBalance AS Opening, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(s.OpeningBalance AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpeningRon
+    OUTER APPLY (SELECT TOP (1) s.OpeningBalance AS Opening, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST(s.OpeningBalance AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpeningRon
                  FROM fin.BankStatement AS s
                  OUTER APPLY (SELECT TOP (1) x.Rate / x.Multiplier AS PerUnit FROM core.ExchangeRate AS x
                               WHERE x.CurrencyCode = a.CurrencyCode AND x.RateDate < s.PeriodFrom ORDER BY x.RateDate DESC) AS r
@@ -32,9 +32,9 @@ BEGIN
                  FROM fin.BankStatementLine AS l
                  OUTER APPLY (SELECT TOP (1) x.Rate / x.Multiplier AS PerUnit FROM core.ExchangeRate AS x
                               WHERE x.CurrencyCode = a.CurrencyCode AND x.RateDate < l.BookingDate ORDER BY x.RateDate DESC) AS r
-                 CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS AmountRon FROM core.fn_RoundAmount(CAST(l.Amount AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
+                 CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS AmountRon FROM core.fn_RoundMagnitude(CAST(l.Amount AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
                  WHERE l.TreasuryAccountId = a.Id AND l.BookingDate <= @AsOf) AS bl
-    OUTER APPLY (SELECT TOP (1) d.OpeningBalance AS Opening, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(d.OpeningBalance AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpeningRon
+    OUTER APPLY (SELECT TOP (1) d.OpeningBalance AS Opening, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST(d.OpeningBalance AS decimal(19,2)) * CAST(r.PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpeningRon
                  FROM fin.CashRegisterDay AS d
                  OUTER APPLY (SELECT TOP (1) x.Rate / x.Multiplier AS PerUnit FROM core.ExchangeRate AS x
                               WHERE x.CurrencyCode = a.CurrencyCode AND x.RateDate < d.[Day] ORDER BY x.RateDate DESC) AS r

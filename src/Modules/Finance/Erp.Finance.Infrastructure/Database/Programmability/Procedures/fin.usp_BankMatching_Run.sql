@@ -119,7 +119,7 @@ BEGIN
           JOIN fin.CardAcquirer AS a ON a.CompanyId = @CompanyId AND a.IsActive = 1 AND a.CounterpartyIban = k.Iban
           JOIN fin.CardSettlementExpected AS e ON e.CompanyId = @CompanyId AND e.AcquirerKey = a.CodeKey AND e.Status = 1
           WHERE k.Amount > 0 AND k.Id NOT IN (SELECT LineId FROM @Matched) AND k.BookingDate >= e.SalesDate AND k.Amount <= e.GrossAmount
-            AND e.GrossAmount - k.Amount <= (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(e.GrossAmount * @FeeTolerancePercent / 100, @AmountDecimals, @RoundingMode) AS rnd)
+            AND e.GrossAmount - k.Amount <= (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(e.GrossAmount * @FeeTolerancePercent / 100, @AmountDecimals, @RoundingMode) AS rnd)
             AND NOT EXISTS (SELECT 1 FROM fin.BankStatementLinePart AS x WHERE x.CardSettlementExpectedId = e.Id)) AS c
     WHERE c.ForLine = 1 AND c.ForSettlement = 1;
     INSERT INTO @Parts (LineId, PartNumber, TypeId, Amount, CardId)

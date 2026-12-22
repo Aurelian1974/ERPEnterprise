@@ -93,7 +93,7 @@ BEGIN
              ELSE s.Rounded END
     FROM (
         SELECT x.LineId, x.ChartId, x.CompanyId, x.PeriodYear, x.PeriodMonth, x.Side, x.AmountRon, k.RuleId, t.TargetAccountId, t.PercentShare,
-            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(x.AmountRon * ISNULL(t.PercentShare, 100) / 100, @AmountDecimals, @RoundingMode) AS rnd) AS Rounded,
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(x.AmountRon * ISNULL(t.PercentShare, 100) / 100, @AmountDecimals, @RoundingMode) AS rnd) AS Rounded,
             ROW_NUMBER() OVER (PARTITION BY x.LineId, x.ChartId ORDER BY t.SortOrder DESC) AS LastTarget
         FROM #AltLines AS x
         JOIN #AltKeys AS k ON k.KeyId = x.KeyId

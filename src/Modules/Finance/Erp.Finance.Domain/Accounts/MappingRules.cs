@@ -31,7 +31,7 @@ public static class MappingRules
             && accountCode.StartsWith(sourceCode, StringComparison.OrdinalIgnoreCase) && char.IsAsciiDigit(accountCode[sourceCode.Length]));
 
     /// <summary>
-    /// Imparte o suma pe tinte dupa procent (C1 3.5, P7, NET-14): fiecare parte cu precizia firmei, ca fin.usp_AltMapping_Apply, ultima ia restul, deci suma partilor e exact
+    /// Imparte o suma pe tinte dupa procent (C1 3.5, P7, NET-14): fiecare parte cu precizia firmei (marimea rotunjita, semnul dupa), ca fin.usp_AltMapping_Apply, ultima ia restul, deci suma partilor e exact
     /// suma liniei (C1-A6: 1.000,01 la 60/40 da 600,01 si 400,00).
     /// </summary>
     public static IReadOnlyList<decimal> Split(decimal amount, IReadOnlyList<decimal> percents, PrecisionInfo amounts)
@@ -41,7 +41,7 @@ public static class MappingRules
         var left = amount;
         for (var i = 0; i < percents.Count; i++)
         {
-            parts[i] = i == percents.Count - 1 ? left : PrecisionRounding.Amount(amount * percents[i] / 100m, amounts);
+            parts[i] = i == percents.Count - 1 ? left : PrecisionRounding.Magnitude(amount * percents[i] / 100m, amounts);
             left -= parts[i];
         }
 

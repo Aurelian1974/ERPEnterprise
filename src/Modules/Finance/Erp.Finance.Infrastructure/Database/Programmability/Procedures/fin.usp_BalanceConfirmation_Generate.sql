@@ -16,14 +16,14 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
-    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundMagnitude.
 
     INSERT INTO fin.BalanceConfirmationBatch (CompanyId, Number, AsOfDate, Role, MinBalance, CreatedBy)
     VALUES (@CompanyId, @Number, @AsOf, @Role, @MinBalance, @UserId);
     DECLARE @BatchId int = SCOPE_IDENTITY();
 
     WITH Items AS (
-        SELECT COALESCE(e.EffectivePartnerId, o.PartnerId) AS PartnerId, o.Role, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpenRon
+        SELECT COALESCE(e.EffectivePartnerId, o.PartnerId) AS PartnerId, o.Role, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpenRon
         FROM fin.OpenItem AS o
         LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
         OUTER APPLY (SELECT SUM(a.DebitAmount) AS Allocated FROM fin.Allocation AS a

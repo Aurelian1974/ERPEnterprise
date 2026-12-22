@@ -16,6 +16,11 @@ public sealed class MappingRulesTests
         // Jumatatea urmeaza modul firmei (NET-14, R112), ca fin.usp_AltMapping_Apply.
         Assert.Equal([500.13m, 500.12m], MappingRules.Split(1_000.25m, [50m, 50m], TestPrecision.Default));
         Assert.Equal([500.12m, 500.13m], MappingRules.Split(1_000.25m, [50m, 50m], TestPrecision.ToEven));
+
+        // Mod cu directie (in jos): se rotunjeste marimea, deci impartirea sumei negative (stornarea) e oglinda celei pozitive.
+        var down = TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity };
+        Assert.Equal([500.12m, 500.13m], MappingRules.Split(1_000.25m, [50m, 50m], down));
+        Assert.Equal([-500.12m, -500.13m], MappingRules.Split(-1_000.25m, [50m, 50m], down));
     }
 
     [Fact]

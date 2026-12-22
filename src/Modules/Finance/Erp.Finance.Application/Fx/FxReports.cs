@@ -102,13 +102,14 @@ internal sealed class GetFxExposureHandler(IFxReportStore store, IExchangeRatePr
 
             decimal Sum(byte category) => group.Where(r => r.Category == category).Sum(r => r.Amount);
             var net = group.Sum(r => r.Amount);
-            decimal? netRon = perUnit is { } p ? PrecisionRounding.Amount(net * p, amounts) : null;
+            // Marimea rotunjita, semnul dupa, ca reevaluarea (fin.usp_FxRevaluation_Generate, core.fn_RoundMagnitude): pasivele sunt negative (R112).
+            decimal? netRon = perUnit is { } p ? PrecisionRounding.Magnitude(net * p, amounts) : null;
             total = total is null || netRon is null ? null : total + netRon;
             currencies.Add(new FxExposureCurrencyDto(group.Key, Money.Format(Sum(1)), Money.Format(Sum(2)), Money.Format(Sum(3)), Money.Format(Sum(4)),
                 Money.Format(net), perUnit?.ToString(System.Globalization.CultureInfo.InvariantCulture), netRon is { } n ? Money.Format(n) : null,
-                netRon is { } i ? Money.Format(PrecisionRounding.Amount(i / 100m, amounts)) : null,
+                netRon is { } i ? Money.Format(PrecisionRounding.Magnitude(i / 100m, amounts)) : null,
                 group.Select(r => new FxExposureItemDto(r.Category, r.Name, r.Description, r.DueDate, Money.Format(r.Amount),
-                    perUnit is { } u ? Money.Format(PrecisionRounding.Amount(r.Amount * u, amounts)) : null)).ToList()));
+                    perUnit is { } u ? Money.Format(PrecisionRounding.Magnitude(r.Amount * u, amounts)) : null)).ToList()));
         }
 
         return new FxExposureDto(asOf, includeAdvances, total is { } t ? Money.Format(t) : null,

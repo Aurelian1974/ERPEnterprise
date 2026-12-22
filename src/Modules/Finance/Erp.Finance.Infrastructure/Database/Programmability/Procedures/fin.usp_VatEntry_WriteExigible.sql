@@ -27,7 +27,7 @@ BEGIN
         RETURN;
 
     DECLARE @Rows TABLE (ParentId bigint, Rn int, BaseRon decimal(19,2), VatRon decimal(19,2));
-    INSERT INTO @Rows SELECT Id, Rn, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ROUND(@BaseRon * Share, 10, 1), @AmountDecimals, @RoundingMode) AS rnd), (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ROUND(@VatRon * Share, 10, 1), @AmountDecimals, @RoundingMode) AS rnd) FROM @Parents;
+    INSERT INTO @Rows SELECT Id, Rn, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ROUND(@BaseRon * Share, 10, 1), @AmountDecimals, @RoundingMode) AS rnd), (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ROUND(@VatRon * Share, 10, 1), @AmountDecimals, @RoundingMode) AS rnd) FROM @Parents;
     UPDATE @Rows SET BaseRon = BaseRon + (@BaseRon - (SELECT SUM(BaseRon) FROM @Rows)), VatRon = VatRon + (@VatRon - (SELECT SUM(VatRon) FROM @Rows)) WHERE Rn = 1;
 
     INSERT INTO fin.VatEntry (CompanyId, EntryId, SourceDocumentType, SourceDocumentId, DocumentNumber, DocumentDate, Direction, PartnerId, PartnerFiscalCode,

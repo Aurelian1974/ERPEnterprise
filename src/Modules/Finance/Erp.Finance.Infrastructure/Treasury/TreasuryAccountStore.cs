@@ -97,7 +97,7 @@ public sealed class TreasuryAccountQueries(IDbSession session, IExchangeRateProv
         var currency = row.CurrencyCode.Trim();
         var rate = await rates.GetClosingRateAsync(currency, day, ct).ConfigureAwait(false);
         var policy = await precision.ResolveAsync(row.CompanyId, null, null, ct).ConfigureAwait(false);
-        return new TreasuryBalanceDto(row.TreasuryAccountId, day, currency, row.Balance, precision.RoundAmount(row.Balance * rate.PerUnit, policy),
+        return new TreasuryBalanceDto(row.TreasuryAccountId, day, currency, row.Balance, PrecisionRounding.Magnitude(row.Balance * rate.PerUnit, policy),
             row.IsDayClosed);
     }
 

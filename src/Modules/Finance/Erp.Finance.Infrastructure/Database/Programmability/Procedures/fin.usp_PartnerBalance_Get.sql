@@ -15,7 +15,7 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
-    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundAmount.
+    -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundMagnitude.
 
     WITH Items AS (
         SELECT o.Id, o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.DueDate,
@@ -35,7 +35,7 @@ BEGIN
             AS MaxOverdueDays,
         SUM(CASE WHEN i.Kind IN (5, 10) THEN v.OpenRon ELSE 0 END) AS UnallocatedPaymentsRon
     FROM Items AS i
-    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS OpenRon FROM core.fn_RoundAmount(CAST(i.OpenAsOf AS decimal(19,2)) * CAST(i.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
+    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS OpenRon FROM core.fn_RoundMagnitude(CAST(i.OpenAsOf AS decimal(19,2)) * CAST(i.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
     GROUP BY i.Role, i.CurrencyCode
     HAVING SUM(CASE WHEN i.OpenAsOf <> 0 THEN 1 ELSE 0 END) > 0
     ORDER BY i.Role, i.CurrencyCode;

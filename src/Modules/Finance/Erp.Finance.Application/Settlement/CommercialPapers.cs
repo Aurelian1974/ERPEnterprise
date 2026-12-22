@@ -161,10 +161,9 @@ internal sealed class RegisterCommercialPaperHandler(ICommercialPaperStore store
         }
 
         // Suma in lei contata e cea a partidei scrise de fin.usp_CommercialPaper_Register: amandoua cu precizia firmei (NET-14, R112). Procedura
-        // rotunjeste valoarea cu semnul partidei (efectul primit e credit, negativ), deci la fel si aici: modurile cu directie depind de semn.
-        var signed = request.Direction == PaperDirection.Received ? -amount : amount;
-        var amountRon = Math.Abs(PrecisionRounding.Amount(signed * rate,
-            await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false)));
+        // rotunjeste marimea si pune semnul partidei dupa (core.fn_RoundMagnitude), deci aici se rotunjeste valoarea pozitiva.
+        var amountRon = PrecisionRounding.Amount(amount * rate,
+            await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false));
         await outbox.EnqueueAsync(new EfectComercialModificat(id, (byte)request.Direction, (byte)request.Kind, (byte)PaperStatus.InPortfolio, amount, request.PartnerId,
             request.IssueDate) { CompanyId = context.CompanyId, AmountRon = amountRon }, cancellationToken)
             .ConfigureAwait(false);

@@ -9,7 +9,7 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Finance.Tests.Sql;
 
 /// <summary>
-/// Procedurile Finantelor rotunjesc sumele cu modul din politica firmei, prin core.fn_RoundAmount (NET-14, R112), la fel ca aplicatia.
+/// Procedurile Finantelor rotunjesc sumele cu modul din politica firmei, prin core.fn_RoundMagnitude (marimea rotunjita, semnul dupa; NET-14, R112), la fel ca aplicatia.
 /// Clasa are baza ei, deci schimbarea politicii nu atinge alte teste.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -36,15 +36,16 @@ public sealed class RoundingModeIntegrationTests(FinanceDatabase database) : Fin
         // 10,01 USD la 5,499001 = 55,04500001: peste jumatate abia la a opta zecimala; un produs scurtat in SQL ar da 55,04.
         await Check("10.01", "USD", 5.499001m, TestPrecision.ToEven, 55.05m);
 
-        // Mod cu directie (in jos): partida e negativa, deci -50,225 coboara la -50,23; rotunjirea valorii pozitive ar da 50,22.
+        // Mod cu directie (in jos): se rotunjeste marimea (50,225 coboara la 50,22) si semnul partidei se pune dupa, in procedura
+        // (core.fn_RoundMagnitude) si in aplicatie; rotunjirea valorii cu semn ar da -50,23 si un ban diferenta fata de eveniment.
         await Mode(MidpointRounding.ToNegativeInfinity);
-        await Check("10.25", "EUR", 4.9m, TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity }, 50.23m);
+        await Check("10.25", "EUR", 4.9m, TestPrecision.Default with { Rounding = MidpointRounding.ToNegativeInfinity }, 50.22m);
     }
 
     /// <summary>Partida efectului primit (negativa), valoarea din evenimentul contat (pozitiva) si soldul in lei al partenerului, fata de aplicatie.</summary>
     private async Task Check(string amount, string currency, decimal rate, PrecisionInfo precision, decimal expected)
     {
-        Assert.Equal(-expected, PrecisionRounding.Amount(-TextDecimal.Parse(amount) * rate, precision));
+        Assert.Equal(-expected, PrecisionRounding.Magnitude(-TextDecimal.Parse(amount) * rate, precision));
         var partner = await Query<int>("""
             INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
             VALUES (@Code, N'Partener Rotunjire SRL', 1, @FiscalCode, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
@@ -69,7 +70,14 @@ public sealed class RoundingModeIntegrationTests(FinanceDatabase database) : Fin
             INSERT INTO @Rows EXEC fin.usp_PartnerBalance_Get @CompanyId = @CompanyId, @PartnerId = @PartnerId, @Role = 1, @AsOf = @AsOf;
             SELECT BalanceRon FROM @Rows;
             """, new { Database.CompanyId, PartnerId = partner, AsOf = Day.ToDateTime(TimeOnly.MinValue) });
-        Assert.Equal((-expected, expected, -expected), (item, fromEvent, balance));
+        // Restul in lei al partidei la o data (fin.usp_OpenItem_AsOf), recalculat din restul in valuta × curs.
+        var asOf = await Query<decimal>("""
+            DECLARE @Items TABLE (OpenItemId bigint, Kind tinyint, DocumentNo nvarchar(50), DocumentDate date, DueDate date, CurrencyCode char(3),
+                Amount decimal(19,2), OpenAsOf decimal(19,2), OpenRon decimal(19,2));
+            INSERT INTO @Items EXEC fin.usp_OpenItem_AsOf @CompanyId = @CompanyId, @PartnerId = @PartnerId, @Role = 1, @AsOf = @AsOf;
+            SELECT OpenRon FROM @Items;
+            """, new { Database.CompanyId, PartnerId = partner, AsOf = Day.ToDateTime(TimeOnly.MinValue) });
+        Assert.Equal((-expected, expected, -expected, -expected), (item, fromEvent, balance, asOf));
     }
 
     private Task Mode(MidpointRounding mode) => Execute("""

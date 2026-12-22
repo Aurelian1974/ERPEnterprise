@@ -59,15 +59,29 @@ public sealed partial class UserIntegrationTests
         {
             I = i, V = c.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), D = c.Decimals, M = (byte)c.Mode,
         }));
-        var rounded = (await connection.QueryAsync<(int I, decimal Amount)>("""
-            SELECT c.I, r.Amount
+        var rounded = (await connection.QueryAsync<(int I, decimal Amount, decimal Magnitude)>("""
+            SELECT c.I, r.Amount, m.Amount
             FROM OPENJSON(@Json) WITH (I int, V decimal(28,10), D tinyint, M tinyint) AS c
             CROSS APPLY core.fn_RoundAmount(c.V, c.D, c.M) AS r
-            """, new { Json = json })).ToDictionary(r => r.I, r => r.Amount);
+            CROSS APPLY core.fn_RoundMagnitude(c.V, c.D, c.M) AS m
+            """, new { Json = json })).ToDictionary(r => r.I, r => (r.Amount, r.Magnitude));
         Assert.Equal(cases.Count, rounded.Count);
         Assert.All(cases.Select((c, i) => (Case: c, Sql: rounded[i])), x =>
-            Assert.True(PrecisionRounding.Round(x.Case.Value, x.Case.Decimals, x.Case.Mode) == x.Sql,
-                $"{x.Case.Value} la {x.Case.Decimals} zecimale, {x.Case.Mode}: SQL {x.Sql}"));
+            Assert.True(PrecisionRounding.Round(x.Case.Value, x.Case.Decimals, x.Case.Mode) == x.Sql.Amount,
+                $"{x.Case.Value} la {x.Case.Decimals} zecimale, {x.Case.Mode}: SQL {x.Sql.Amount}"));
+
+        // core.fn_RoundMagnitude: marimea rotunjita, cu semnul dupa, ca PrecisionRounding.Magnitude; pe modurile fara directie, ca fn_RoundAmount.
+        Assert.All(cases.Select((c, i) => (Case: c, Sql: rounded[i])), x =>
+        {
+            var p = new PrecisionInfo(x.Case.Decimals, x.Case.Decimals, x.Case.Decimals, x.Case.Mode);
+            Assert.True(PrecisionRounding.Magnitude(x.Case.Value, p) == x.Sql.Magnitude,
+                $"{x.Case.Value} la {x.Case.Decimals} zecimale, {x.Case.Mode}: marimea in SQL {x.Sql.Magnitude}");
+            Assert.True(x.Case.Mode is MidpointRounding.ToNegativeInfinity or MidpointRounding.ToPositiveInfinity || x.Sql.Magnitude == x.Sql.Amount,
+                $"{x.Case.Value} la {x.Case.Decimals} zecimale, {x.Case.Mode}: {x.Sql.Magnitude} fata de {x.Sql.Amount}");
+        });
+        Assert.Equal((-0.12m, -0.13m), await connection.QuerySingleAsync<(decimal, decimal)>(
+            "SELECT m.Amount, r.Amount FROM core.fn_RoundMagnitude(-0.125, 2, 3) AS m CROSS JOIN core.fn_RoundAmount(-0.125, 2, 3) AS r"));
+        Assert.Null(await connection.QuerySingleAsync<decimal?>("SELECT Amount FROM core.fn_RoundMagnitude(NULL, 2, 3)"));
 
         // Mod necunoscut sau lipsa: jumatatea departe de zero, ca politica implicita.
         Assert.Equal(0.13m, await connection.QuerySingleAsync<decimal>("SELECT Amount FROM core.fn_RoundAmount(0.125, 2, NULL)"));
