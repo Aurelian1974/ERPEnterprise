@@ -1,12 +1,12 @@
 {
   "permissions": {
     "deny": [
-      //"Edit(/Docs/arhitectura/bune-practici/00_Proces/**)",
-      //"Edit(/Docs/arhitectura/bune-practici/01_SQLServer/**)",
-      //"Edit(/Docs/arhitectura/bune-practici/02_CSharp/**)",
-      //"Edit(/Docs/arhitectura/bune-practici/03_React/**)",
-      //"Edit(/Docs/arhitectura/bune-practici/04_TypeScript/**)",
-      //"Edit(/Docs/arhitectura/bune-practici/05_ERP_Domain/**)"
+      "Edit(/Docs/arhitectura/bune-practici/00_Proces/**)",
+      "Edit(/Docs/arhitectura/bune-practici/01_SQLServer/**)",
+      "Edit(/Docs/arhitectura/bune-practici/02_CSharp/**)",
+      "Edit(/Docs/arhitectura/bune-practici/03_React/**)",
+      "Edit(/Docs/arhitectura/bune-practici/04_TypeScript/**)",
+      "Edit(/Docs/arhitectura/bune-practici/05_ERP_Domain/**)"
     ]
   },
   "hooks": {

@@ -194,7 +194,7 @@ Fiecare pas se livrează separat (`build/eod.ps1`). Pașii de bibliografie și c
 
 ## 7. Rămase de făcut
 
-- Din DS28: refuzul scrierii în folderele de reguli e suspendat (rândurile comentate în `.claude/settings.json`); îl repune Aurelian la sfârșitul sesiunii autonome (R77); starea „suspendat” nu expiră singură. Punctele de mai jos sunt urmărite și în [Rămase generale](../RAMASE-GENERALE.md), secțiunile 1.1 și 3.
+- Din DS28: refuzul scrierii în folderele de reguli a fost suspendat (rândurile comentate în `.claude/settings.json`) și repus de Aurelian pe 22.12.2026 (R77, închis; livrat odată cu pasul TS4). Punctele de mai jos sunt urmărite și în [Rămase generale](../RAMASE-GENERALE.md), secțiunile 1.1 și 3.
 - Din G6 (15.12.2026): suita E2E completă a rulat de două ori după T11 (30 din 31, apoi 31 din 31), deci conversiile scoase la T11 sunt acoperite și de E2E (R12 închis); `fixed-assets-m7.spec.ts` a picat o dată la notificarea scanării și e urmărit ca test instabil (R88 din Rămase generale).
 - Din T11 (DS27): 41 de conversii `String(...)` pe valori pe care tipurile generate le dau deja ca text au fost scoase (`no-unnecessary-type-conversion`); dacă un câmp vine de la server ca număr, deși `schema.d.ts` spune text, locul nu mai e apărat. Acoperit numai de testele Vitest existente și de tipuri, nu de o rulare E2E.
 - **Închis, 16.12.2026 (G10, R83)**: erorile de client (400–499) nu se mai reîncearcă în interogări, deci tabloul de bord al vânzărilor (și orice alt ecran) arată imediat mesajul serverului, nu „Se încarcă…”.

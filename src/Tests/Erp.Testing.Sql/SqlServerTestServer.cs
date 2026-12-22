@@ -83,6 +83,8 @@ public class SqlServerTestServer
     private readonly Lock startGate = new();
     private Task? start;
 
+    private const int StartAttempts = 3;
+
     /// <summary>
     /// Porneste serverul o singura data, oricate apeluri ar veni si pe orice drum: fixture-ul de colectie il porneste la inceput, iar cel de
     /// asamblare la prima baza ceruta (un fixture de asamblare se creeaza si la rularea testelor unitare, care nu au nevoie de Docker).
@@ -125,8 +127,25 @@ public class SqlServerTestServer
             sharedTemplates = true;
         }
 
-        container = containerBuilder.Build();
-        await container.StartAsync();
+        // Containerul cade uneori chiar la pornire (sqlservr oprit in primele secunde, SQL Server 2025, 22.12.2026): pornirea se reincearca
+        // cu un container nou, ca o cadere trecatoare sa nu pice toate clasele partii. Asteptarea colatiei, de mai jos, nu se reia.
+        for (var attempt = 1; ; attempt++)
+        {
+            container = containerBuilder.Build();
+            try
+            {
+                await container.StartAsync();
+                break;
+            }
+            catch (Exception error) when (attempt < StartAttempts)
+            {
+                await Console.Error.WriteLineAsync($"Containerul SQL nu a pornit (incercarea {attempt} din {StartAttempts}): {error.Message}");
+                await container.DisposeAsync();
+                container = null;
+                await Task.Delay(TimeSpan.FromSeconds(5 * attempt));
+            }
+        }
+
         var builder = new SqlConnectionStringBuilder(container.GetConnectionString());
         Server = builder.DataSource;
         SaPassword = builder.Password;
