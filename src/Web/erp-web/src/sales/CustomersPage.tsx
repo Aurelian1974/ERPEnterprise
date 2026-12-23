@@ -18,7 +18,14 @@ export function CustomersPage() {
   const customers = useCustomers(onlyBlocked);
   const term = fold(search.trim());
   const rows = (customers.data ?? []).filter((c) => term === '' || fold(`${c.partnerName} ${c.partnerCode} ${c.fiscalCode ?? ''}`).includes(term));
-  const current = picked ?? (rows[0] === undefined ? undefined : { id: rows[0].partnerId, name: rows[0].partnerName });
+  // Clientul deschis implicit e primul din listă. Se ține minte și urmează lista numai cât fișa nu are modificări nesalvate:
+  // altfel o reîncărcare în fundal care aduce alt client pe primul rând ar schimba fișa fără întrebare (UI-18).
+  const first = rows[0] === undefined ? undefined : { id: rows[0].partnerId, name: rows[0].partnerName };
+  const [implicit, setImplicit] = useState<{ id: number; name: string } | undefined>();
+  if (picked === undefined && (first?.id !== implicit?.id || first?.name !== implicit?.name) && !unsavedChanges.any()) {
+    setImplicit(first);
+  }
+  const current = picked ?? implicit;
 
   /** UI-18: alt client înlocuiește fișa deschisă, deci condițiile nesalvate se pierd numai cu acordul utilizatorului. */
   const pick = async (next: { id: number; name: string }) => {

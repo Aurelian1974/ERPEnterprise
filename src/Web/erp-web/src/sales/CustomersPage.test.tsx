@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
@@ -95,6 +95,48 @@ describe('Vânzări › Clienți: alegerea altui client cu modificări nesalvate
     expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
     fireEvent.click(screen.getByRole('checkbox'));
     expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
+  });
+
+  it('reîncărcarea listei cu alt client pe primul rând nu schimbă fișa deschisă implicit cât are modificări nesalvate', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <CustomersPage />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('heading', { level: 2, name: 'Alfa SRL' });
+    const reload = async (names: [number, string][]) => {
+      get.mockImplementation((path: string) =>
+        Promise.resolve({
+          response: new Response(null, { status: 200 }),
+          data: path.endsWith('former-credit-limits') ? [] : names.map(([id, name]) => customer(id, name)),
+        }),
+      );
+      await act(async () => {
+        await client.refetchQueries();
+      });
+    };
+
+    fireEvent.change(screen.getByLabelText('limita'), { target: { value: '7500' } });
+    // Alt client ajunge primul, apoi clientul deschis dispare din listă: fișa și textul rămân.
+    await reload([
+      [5, 'Aaa Nou SRL'],
+      [1, 'Alfa SRL'],
+    ]);
+    await screen.findByText('Aaa Nou SRL', { selector: 'button' });
+    expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
+    await reload([[5, 'Aaa Nou SRL']]);
+    await waitFor(() => expect(screen.queryByText('Alfa SRL', { selector: 'button' })).toBeNull());
+    expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
+
+    // Fără modificări nesalvate, fișa urmează din nou primul rând al listei.
+    fireEvent.change(screen.getByLabelText('limita'), { target: { value: '' } });
+    await reload([
+      [5, 'Aaa Nou SRL'],
+      [1, 'Alfa SRL'],
+    ]);
+    await screen.findByRole('heading', { level: 2, name: 'Aaa Nou SRL' });
+    expect(limit()).toBe('');
   });
 
   it('fără dreptul de a modifica condițiile, limitele vechi nu se cer și nu apar', async () => {

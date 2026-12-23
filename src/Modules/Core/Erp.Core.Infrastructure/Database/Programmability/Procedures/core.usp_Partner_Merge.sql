@@ -10,8 +10,10 @@ BEGIN
     -- s-ar dubla) si utilizatorii externi legati trec pe partenerul pastrat. Codul fiscal ramane al fiecaruia: o persoana fizica nu se uneste
     -- cu o persoana juridica (hotararea lui Aurelian, 18.12.2026, R156), persoana fizica nu are cod fiscal, iar doua firme au coduri diferite
     -- (UX_Partner_FiscalCode). Implicitele adreselor si
-    -- conturilor celui unit se scot, ca sa ramana cele ale pastratului. Blocarea, limita de credit si dimensiunile implicite raman
-    -- ale pastratului. Partenerul unit se dezactiveaza cu MergedIntoId. Modulele isi muta documentele la evenimentul PartenerUnificat.
+    -- conturilor celui unit se scot, ca sa ramana cele ale pastratului. Blocarea si dimensiunile implicite raman
+    -- ale pastratului. Partenerul unit se dezactiveaza cu MergedIntoId. Modulele isi muta documentele si datele proprii (de exemplu
+    -- conditiile de vanzare, cu limita de credit: sales.usp_Partner_Merge) la evenimentul PartenerUnificat.
+    -- Cifrele (SP-29): PartnerType = 4 persoana fizica (1 juridica RO, 2 juridica UE, 3 juridica non-UE).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
