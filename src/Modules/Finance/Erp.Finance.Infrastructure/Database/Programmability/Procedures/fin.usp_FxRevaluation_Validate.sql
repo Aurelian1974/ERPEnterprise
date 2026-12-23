@@ -16,6 +16,8 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Impartirile (proportii): deimpartitul e adus la decimal(15,2) x decimal(14,2), ca raportul sa ajunga la functia de rotunjire cu 10 zecimale,
+    -- nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca inainte, fara eroarea 8115.
 
     DECLARE @Status tinyint, @Year smallint, @Month tinyint, @Version binary(8), @RevaluationDate date;
     SELECT @Status = Status, @Year = PeriodYear, @Month = PeriodMonth, @Version = RowVersion, @RevaluationDate = RevaluationDate
@@ -58,7 +60,7 @@ BEGIN
     INSERT INTO @After (LineId, OpenItemId, AllocationId, AllocationDate, Amount)
     SELECT l.Id, l.OpenItemId, a.Id, a.AllocationDate,
         -- La o factura indexata suma se masoara in valuta de referinta (proportional cu suma in lei).
-        CASE WHEN l.IsIndexed = 1 THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END * ABS(o.IndexedAmount) / ABS(o.Amount), @AmountDecimals, @RoundingMode) AS rnd)
+        CASE WHEN l.IsIndexed = 1 THEN (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END AS decimal(15,2)) * TRY_CAST(ABS(o.IndexedAmount) AS decimal(14,2)) / ABS(o.Amount), CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END * ABS(o.IndexedAmount) / ABS(o.Amount)), @AmountDecimals, @RoundingMode) AS rnd)
              ELSE CASE WHEN a.DebitOpenItemId = l.OpenItemId THEN a.DebitAmount ELSE a.CreditAmount END END
     FROM fin.FxRevaluationLine AS l
     JOIN fin.OpenItem AS o ON o.Id = l.OpenItemId
@@ -81,8 +83,8 @@ BEGIN
         FROM @After AS x JOIN fin.FxRevaluationLine AS l ON l.Id = x.LineId)
     INSERT INTO @Corrections (LineId, OpenItemId, AllocationId, AllocationDate, Amount, Share)
     SELECT LineId, OpenItemId, AllocationId, AllocationDate, Amount,
-        CASE WHEN Running = ForeignAbs THEN DifferenceRon - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(DifferenceRon * (Running - Amount) / ForeignAbs, @AmountDecimals, @RoundingMode) AS rnd)
-             ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(DifferenceRon * Running / ForeignAbs, @AmountDecimals, @RoundingMode) AS rnd) - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(DifferenceRon * (Running - Amount) / ForeignAbs, @AmountDecimals, @RoundingMode) AS rnd) END
+        CASE WHEN Running = ForeignAbs THEN DifferenceRon - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(DifferenceRon AS decimal(15,2)) * TRY_CAST(Running - Amount AS decimal(14,2)) / ForeignAbs, DifferenceRon * (Running - Amount) / ForeignAbs), @AmountDecimals, @RoundingMode) AS rnd)
+             ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(DifferenceRon AS decimal(15,2)) * TRY_CAST(Running AS decimal(14,2)) / ForeignAbs, DifferenceRon * Running / ForeignAbs), @AmountDecimals, @RoundingMode) AS rnd) - (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(DifferenceRon AS decimal(15,2)) * TRY_CAST(Running - Amount AS decimal(14,2)) / ForeignAbs, DifferenceRon * (Running - Amount) / ForeignAbs), @AmountDecimals, @RoundingMode) AS rnd) END
     FROM Ordered;
 
     UPDATE l

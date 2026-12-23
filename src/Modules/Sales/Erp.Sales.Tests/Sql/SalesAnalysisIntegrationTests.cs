@@ -827,4 +827,144 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
             """, new { Database.CompanyId, Day = Today.ToDateTime(TimeOnly.MinValue), Kept = kept.Partner, Merged = merged.Partner });
         Assert.Equal(500m, abc); // un rand al partenerului unit ar adauga 1000
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_open_part_of_orders_and_notes_reaches_the_rounding_with_the_decimals_after_the_sixth()
+    {
+        // Impartirile valoare × rest / cantitate (R112, G98). Expresia veche, decimal(19,4) × decimal(38,6) / decimal(19,6), avea tipul decimal(38,6):
+        // catul era taiat la 6 zecimale, deci o valoare aflata cu mai putin de o milionime peste un ban intreg ajungea la functie ca ban intreg si
+        // modul 4 (in sus) nu o mai urca. Expresia trimisa acum: ISNULL(TRY_CAST(valoare AS decimal(15,4)) * TRY_CAST(rest AS decimal(16,6)) /
+        // cantitate [decimal(19,6)], ...) = decimal(38,10), care incape intreaga in @Value decimal(28,10).
+        // sales.usp_Report_OrderBook: comanda de 300 buc × 0,0001 lei (valoarea liniei 0,03), livrata 199,999: restul e
+        //   0,03 × 100,001 / 300 = 0,0100001 lei (taiat la 6 zecimale: 0,010000). Modul 1: 0,01; modul 4 (rest sub jumatate de ban): 0,02.
+        // sales.usp_DeliveryNote_Uninvoiced: avizul de 300 buc × 0,0005 (valoare 0,15, TVA 21 % = 0,0315 -> 0,03), facturat 199,999: raman
+        //   0,15 × 100,001 / 300 = 0,0500005 si TVA 0,03 × 100,001 / 300 = 0,0100001 (taiate la 6 zecimale: 0,050000 si 0,010000).
+        //   Modul 1: 0,05 + 0,01; modul 4: 0,06 + 0,02.
+        // sales.usp_MassInvoicing_Candidates: avizul de 500 buc × 0,0001 (valoare 0,05, TVA 0,0105 -> 0,01, cu TVA 0,06), cu 249,999 buc pe o factura
+        //   in ciorna: restul cu TVA e 0,06 × 250,001 / 500 = 0,03000012 (taiat: 0,030000). Modul 1: 0,03; modul 4: 0,04.
+        // Documentele se fac pe modul implicit; rapoartele nu schimba starea, deci se citesc aceleasi documente pe ambele moduri.
+        await Ensure();
+        var open = await Delivered(300m, 0.0001m, 0.00005m, 199.999m);
+        var note = await Delivered(300m, 0.0005m, 0.00005m);
+        await Invoiced(note, 199.999m);
+        var mass = await Delivered(500m, 0.0001m, 0.00005m);
+        await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, mass.Note.Header.Id, mass.Note.Lines[0].Id, 249.999m, null, null)], null));
+        Assert.Equal((0.03m, 300m, 1m), await Query<(decimal NetAmount, decimal QtyBase, decimal ExchangeRate)>("""
+            SELECT l.NetAmount, l.QtyBase, o.ExchangeRate FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId WHERE l.Id = @Id
+            """, new { Id = open.OrderLineId }));
+        Assert.Equal((0.15m, 0.03m, 300m), await Query<(decimal NetAmountRon, decimal VatAmountRon, decimal QtyBase)>(
+            "SELECT NetAmountRon, VatAmountRon, QtyBase FROM sales.SalesDeliveryNoteLine WHERE Id = @Id", new { note.Note.Lines[0].Id }));
+        Assert.Equal((0.05m, 0.01m, 500m), await Query<(decimal NetAmount, decimal VatAmount, decimal QtyBase)>(
+            "SELECT NetAmount, VatAmount, QtyBase FROM sales.SalesDeliveryNoteLine WHERE Id = @Id", new { mass.Note.Lines[0].Id }));
+
+        var filter = new MassInvoicingFilter(Today, mass.Warehouse, null, null, mass.Partner);
+        async Task<(decimal OpenAmountRon, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal MassAmount)> Read()
+        {
+            var row = Assert.Single((await Send(new GetOrderBook())).Rows, r => r.OrderId == open.OrderId);
+            var left = Assert.Single((await Send(new GetDeliveredNotInvoiced())).Rows, r => r.DeliveryNoteId == note.Note.Header.Id);
+            var proposal = Assert.Single((await Send(new PreviewMassInvoicing(filter))).Proposals, p => p.PartnerId == mass.Partner);
+            return (row.OpenAmountRon, left.NetAmountRon, left.VatAmountRon, left.TotalAmountRon, proposal.Amount);
+        }
+
+        Assert.Equal((0.01m, 0.05m, 0.01m, 0.06m, 0.03m), await Read());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToPositiveInfinity);
+        try
+        {
+            Assert.Equal((0.02m, 0.06m, 0.02m, 0.08m, 0.04m), await Read());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A8")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_lost_sale_of_a_closed_rest_reaches_the_rounding_with_the_decimals_after_the_sixth()
+    {
+        // sales.usp_Service_Update (R112, G98): comanda de 300 buc × 0,0001 lei (valoarea liniei 0,03), livrata 199,999 si inchisa cu restul de 100,001:
+        // vanzarea pierduta e 0,03 × 100,001 / 300 × curs 1 = 0,0100001 lei. Expresia veche (decimal(38,6)) o taia la 0,010000; cea noua,
+        // ISNULL(TRY_CAST(TRY_CAST(valoare AS decimal(15,4)) * TRY_CAST(rest AS decimal(16,6)) / cantitate AS decimal(27,10)) * TRY_CAST(curs AS
+        // decimal(18,8)), ...) = decimal(38,10), o trimite intreaga. Modul 1: 0,01; modul 4 (in sus, rest sub jumatate de ban): 0,02.
+        // Doua comenzi identice, facute si inchise pe modul implicit; procedura sterge si rescrie randurile intervalului la fiecare rulare.
+        await Ensure();
+        async Task<long> ClosedRest()
+        {
+            var partial = await Delivered(300m, 0.0001m, 0.00005m, 199.999m);
+            var order = await Send(new GetSalesOrder(partial.OrderId));
+            await Send(new CloseSalesOrderLines(partial.OrderId, [partial.OrderLineId], await Reason("STOCLIPSA"), order.Header.RowVersion));
+            // Presupunerea calculului, citita din baza.
+            Assert.Equal((100.001m, 0.03m, 300m, 1m), await Query<(decimal ClosedQtyBase, decimal NetAmount, decimal QtyBase, decimal ExchangeRate)>("""
+                SELECT l.ClosedQtyBase, l.NetAmount, l.QtyBase, o.ExchangeRate FROM sales.SalesOrderLine AS l JOIN sales.SalesOrder AS o ON o.Id = l.SalesOrderId
+                WHERE l.Id = @Id
+                """, new { Id = partial.OrderLineId }));
+            return partial.OrderLineId;
+        }
+
+        var (first, second) = (await ClosedRest(), await ClosedRest());
+
+        async Task<IReadOnlyList<(decimal LostQty, decimal LostAmountRon)>> Read()
+        {
+            await Send(new GetServiceLevel(Today.AddDays(-1), Today.AddDays(30)));
+            return await QueryList<(decimal LostQty, decimal LostAmountRon)>(
+                "SELECT LostQty, LostAmountRon FROM sales.OrderLineService WHERE OrderLineId IN (@first, @second) ORDER BY OrderLineId", new { first, second });
+        }
+
+        Assert.Equal([(100.001m, 0.01m), (100.001m, 0.01m)], await Read());
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToPositiveInfinity);
+        try
+        {
+            Assert.Equal([(100.001m, 0.02m), (100.001m, 0.02m)], await Read());
+        }
+        finally
+        {
+            // Celelalte teste ale clasei lucreaza pe politica implicita.
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
+
+    [Fact]
+    [Trait("Regula", "NET-14")]
+    public async Task A_negative_list_price_is_refused_on_the_lines_of_quotes_orders_notes_and_invoices()
+    {
+        // Migrarea 2026.12.283 (R112, G98): pretul de lista nu e negativ pe nicio linie; sales.usp_Fact_Write ia semnul valorii de lista numai din
+        // cantitate. O scriere directa cu pret de lista negativ e refuzata de constrangerea tabelului (eroarea 547), iar linia ramane neschimbata.
+        await Ensure();
+        var d = await Delivered(1m, 2m, 1m);
+        var invoice = await Invoiced(d, 1m);
+        var c = await Catalog(2m);
+        var quote = await Send(new SaveQuote(Id: null, TransactionTypeId: null, Kind: QuoteKind.Standard, DocDate: Today, PartnerId: d.Partner, ContactId: null,
+            QuoteEmail: null, DeliveryPointId: null, SalesAgentId: null, SalesChannelId: null, CustomerRfqRef: "RFQ-LP", CustomerRfqDate: Today, RfqSource: RfqSource.Email,
+            CurrencyCode: "RON", PriceListId: c.ListId, PaymentTermDays: 30, PaymentMethodId: null, ShippingMethodId: null, Incoterm: null, IncotermPlace: null,
+            WarehouseId: null, RequestedDate: null, ValidUntil: null, TentativeReserve: false, NextFollowUpDate: null, NoteToCustomer: null, InternalNote: null,
+            Lines: [new QuoteLineInput(null, QuoteLineKind.Item, c.Variant, null, 1m, null, null, true, false, null, 0m, null, null)], RowVersion: null));
+
+        foreach (var (table, key, id, constraint) in new[]
+        {
+            ("sales.SalesQuoteLine", "QuoteId", quote.Id, "CK_SalesQuoteLine_ListPrice"),
+            ("sales.SalesOrderLine", "SalesOrderId", d.OrderId, "CK_SalesOrderLine_ListPrice"),
+            ("sales.SalesDeliveryNoteLine", "DeliveryNoteId", d.Note.Header.Id, "CK_SalesDeliveryNoteLine_ListPrice"),
+            ("sales.SalesInvoiceLine", "InvoiceId", invoice.Header.Id, "CK_SalesInvoiceLine_ListPrice"),
+        })
+        {
+            // Linia exista si are pretul de lista scris de aplicatie (2 lei).
+            Assert.Equal(2m, await Query<decimal>($"SELECT ListPrice FROM {table} WHERE {key} = @id", new { id }));
+            var refused = await Assert.ThrowsAsync<SqlException>(() => Query<int>($"UPDATE {table} SET ListPrice = -0.000001 WHERE {key} = @id; SELECT @@ROWCOUNT", new { id }));
+            Assert.Equal(547, refused.Number);
+            Assert.Contains(constraint, refused.Message, StringComparison.Ordinal);
+            Assert.Equal(2m, await Query<decimal>($"SELECT ListPrice FROM {table} WHERE {key} = @id", new { id }));
+            // Zero si lipsa pretului de lista raman permise (linie fara pret in lista, V2 3.9).
+            foreach (var allowed in new[] { "0", "NULL", "2" })
+            {
+                Assert.Equal(1, await Query<int>($"UPDATE {table} SET ListPrice = {allowed} WHERE {key} = @id; SELECT @@ROWCOUNT", new { id }));
+            }
+
+            Assert.Equal(2m, await Query<decimal>($"SELECT ListPrice FROM {table} WHERE {key} = @id", new { id }));
+        }
+    }
 }

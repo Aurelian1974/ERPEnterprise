@@ -16,6 +16,9 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Valoarea unei bucati la CMP (valoare x cantitate / stoc): deimpartitul e adus la decimal(13,2) x decimal(16,6), ca raportul sa ajunga la functia
+    -- de rotunjire cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca inainte, fara
+    -- eroarea 8115.
 
     DECLARE @Days smallint = ISNULL(@NoMovementDays, ISNULL((SELECT NoMovementDays FROM inv.StockSettings WHERE CompanyId = @CompanyId), 180));
     DECLARE @DefaultMethod tinyint = ISNULL((SELECT DefaultValuationMethod FROM inv.StockSettings WHERE CompanyId = @CompanyId), 2);
@@ -60,7 +63,7 @@ BEGIN
         FROM r
     )
     INSERT INTO #p
-    SELECT WarehouseId, ItemVariantId, LotKey, MovementDate, Qty, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(OnHandValue * Qty / OnHand, @AmountDecimals, @RoundingMode) AS rnd)
+    SELECT WarehouseId, ItemVariantId, LotKey, MovementDate, Qty, (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ISNULL(TRY_CAST(OnHandValue AS decimal(13,2)) * TRY_CAST(Qty AS decimal(16,6)) / OnHand, OnHandValue * Qty / OnHand), @AmountDecimals, @RoundingMode) AS rnd)
     FROM pieces
     WHERE Qty > 0;
 

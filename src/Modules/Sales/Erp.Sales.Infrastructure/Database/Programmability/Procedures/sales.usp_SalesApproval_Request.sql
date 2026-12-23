@@ -16,6 +16,8 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Impartirea (valoarea neta x totalul in lei / total): deimpartitul e adus la decimal(16,4) x decimal(15,4), ca raportul sa ajunga la functia de
+    -- rotunjire cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca inainte, fara eroarea 8115.
     BEGIN TRANSACTION;
 
     DECLARE @Revision smallint, @Net decimal(19,4);
@@ -32,7 +34,7 @@ BEGIN
         DECLARE @DraftStatus tinyint, @PriceLevel tinyint;
         IF @DocumentType = 3
             SELECT @DraftStatus = [Status], @PriceLevel = PriceApprovalLevel,
-                   @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(NetAmount * TotalAmountRon / TotalAmount, @AmountDecimals, @RoundingMode) AS rnd) END
+                   @Net = CASE WHEN TotalAmount = 0 THEN 0 ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ISNULL(TRY_CAST(NetAmount AS decimal(16,4)) * TRY_CAST(TotalAmountRon AS decimal(15,4)) / TotalAmount, NetAmount * TotalAmountRon / TotalAmount), @AmountDecimals, @RoundingMode) AS rnd) END
             FROM sales.SalesProforma WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
         ELSE
             SELECT @DraftStatus = [Status], @PriceLevel = PriceApprovalLevel, @Net = NetAmountRon

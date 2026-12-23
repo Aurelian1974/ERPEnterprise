@@ -219,4 +219,45 @@ public sealed class StockAnalysisIntegrationTests : InventoryTestBase, IClassFix
             await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-A10")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_value_of_a_weighted_average_piece_reaches_the_rounding_with_the_decimals_after_the_sixth()
+    {
+        // inv.usp_StockAging_Report, valoarea unei bucati la CMP (R112, G98). Expresia veche, OnHandValue decimal(19,2) x Qty decimal(38,6) / OnHand
+        // decimal(19,6), avea tipul decimal(38,6): catul era taiat la 6 zecimale. Cea noua, ISNULL(TRY_CAST(OnHandValue AS decimal(13,2)) *
+        // TRY_CAST(Qty AS decimal(16,6)) / OnHand, ...), e decimal(38,10) si ajunge intreaga in @Value decimal(28,10).
+        // Date: 100,001 bucati la 0,0001 acum 400 de zile (0,0100001 -> 0,01) si 199,999 bucati la 0,0001 acum 10 zile (0,0199999 -> 0,02), fara
+        // iesiri: stoc 300, valoare 0,03. Bucata veche: 0,03 x 100,001 / 300 = 0,0100001 (taiat la 6 zecimale: 0,010000); bucata noua:
+        // 0,03 x 199,999 / 300 = 0,0199999. Modul 1: 0,01 si 0,02, fara rest. Modul 4 (in sus, rest sub jumatate de ban la bucata veche): 0,02 si
+        // 0,02, iar ce depaseste valoarea cheii (0,03 - 0,04 = -0,01) merge la cea mai noua: intervalul 366 are 0,02, intervalul 0 are 0,01.
+        // Cu catul taiat, modul 4 ar da 0,01 si 0,02, ca modul implicit. Raportul nu schimba starea: aceleasi date, citite pe ambele moduri.
+        var depot = await NewDepot();
+        var (_, variant) = await Variant(ValuationMethod.WeightedAverage);
+        await Move(Today.AddDays(-400), depot, variant, 100.001m, 0.0001m);
+        await Move(Today.AddDays(-10), depot, variant, 199.999m, 0.0001m);
+        // Presupunerile calculului, din baza: stocul si valoarea cheii.
+        Assert.Equal((300m, 0.03m), await Query<(decimal, decimal)>(
+            "SELECT SUM(QtyOnHand), SUM(CostOnHand) FROM inv.Stock WHERE WarehouseId = @W AND ItemVariantId = @V", new { W = depot, V = variant }));
+
+        async Task<List<(short FromDays, string Qty, string Value)>> Buckets()
+        {
+            var row = Assert.Single((await Send(new GetStockAging(depot))).Rows);
+            Assert.Equal(("300", "0.03"), (row.Qty, row.Value));
+            return [.. row.Buckets.OrderBy(b => b.FromDays).Select(b => (b.FromDays, b.Qty, b.Value!))];
+        }
+
+        Assert.Equal([((short)0, "199.999", "0.02"), ((short)366, "100.001", "0.01")], await Buckets());
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToPositiveInfinity);
+        try
+        {
+            Assert.Equal([((short)0, "199.999", "0.01"), ((short)366, "100.001", "0.02")], await Buckets());
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }

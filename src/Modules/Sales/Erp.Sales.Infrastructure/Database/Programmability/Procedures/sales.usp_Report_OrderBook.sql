@@ -12,6 +12,9 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Impartirile (valoare x rest / cantitate): deimpartitul e adus la decimal(15,4) x decimal(16,6), ca raportul sa ajunga la functia de rotunjire
+    -- cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca inainte, fara eroarea 8115.
+    -- Suma rapoartelor e adusa la decimal(27,10) inaintea inmultirii cu cursul (decimal(18,8)): produsul ajunge la functie cu 10 zecimale.
 
     WITH x AS (
         SELECT s.SalesOrderId, s.LineId, s.OpenQtyBase, ISNULL(s.PromisedDate, s.RequestedDate) AS DueDate
@@ -19,7 +22,7 @@ BEGIN
         WHERE s.OpenQtyBase > 0
     )
     SELECT o.Id AS OrderId, o.Number, o.DocDate, o.PartnerId, p.Name AS PartnerName, a.Name AS AgentName, COUNT(DISTINCT x.LineId) AS OpenLines,
-           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(SUM(l.NetAmount * x.OpenQtyBase / l.QtyBase) AS decimal(19,6)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS OpenAmountRon, MIN(x.DueDate) AS NextDate,
+           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(SUM(ISNULL(TRY_CAST(l.NetAmount AS decimal(15,4)) * TRY_CAST(x.OpenQtyBase AS decimal(16,6)) / l.QtyBase, l.NetAmount * x.OpenQtyBase / l.QtyBase)) AS decimal(27,10)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS OpenAmountRon, MIN(x.DueDate) AS NextDate,
            o.CreditHold, o.AdvanceHold
     FROM x
     JOIN sales.SalesOrder AS o ON o.Id = x.SalesOrderId

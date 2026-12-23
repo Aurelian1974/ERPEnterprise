@@ -18,6 +18,8 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Impartirile (valoare x rest / cantitate): deimpartitul e adus la decimal(15,4) x decimal(16,6), ca raportul sa ajunga la functia de rotunjire
+    -- cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca inainte, fara eroarea 8115.
     DECLARE @Scope tinyint = (SELECT Scope FROM sales.fn_UserDataScope(@CompanyId, @UserId));
     DECLARE @Grouping tinyint = (SELECT DefaultInvoiceGrouping FROM sales.SalesSettings WHERE CompanyId = @CompanyId);
     DECLARE @Pod bit = ISNULL((SELECT PodRequiredForInvoice FROM sales.SalesSettings WHERE CompanyId = @CompanyId), 0);
@@ -41,7 +43,7 @@ BEGIN
            MIN(o.SalesOrderId) AS SalesOrderId, ISNULL(ct.InvoiceGrouping, ISNULL(@Grouping, 1)) AS Grouping, ct.InvoiceSplitDays AS SplitDays,
            p.FiscalCode, p.PartnerType, CAST(CASE WHEN d.DeliveredAt IS NULL THEN 0 ELSE 1 END AS bit) AS Delivered, @Pod AS PodRequired,
            CAST(CASE WHEN NULLIF(LTRIM(ct.InvoiceEmail), N'') IS NULL THEN 0 ELSE 1 END AS bit) AS HasInvoiceEmail,
-           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SUM(CASE WHEN o.QtyBase = 0 THEN 0 ELSE o.Gross * o.OpenQtyBase / o.QtyBase END), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,4)) AS OpenAmount
+           CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(SUM(CASE WHEN o.QtyBase = 0 THEN 0 ELSE ISNULL(TRY_CAST(o.Gross AS decimal(15,4)) * TRY_CAST(o.OpenQtyBase AS decimal(16,6)) / o.QtyBase, o.Gross * o.OpenQtyBase / o.QtyBase) END), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,4)) AS OpenAmount
     FROM Open_ AS o
     JOIN sales.SalesDeliveryNote AS d ON d.Id = o.DeliveryNoteId
     JOIN core.Partner AS p ON p.Id = d.PartnerId

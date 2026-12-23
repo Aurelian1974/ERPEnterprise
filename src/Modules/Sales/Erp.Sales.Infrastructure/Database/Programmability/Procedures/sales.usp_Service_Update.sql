@@ -13,6 +13,9 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Impartirile (valoare x rest / cantitate): deimpartitul e adus la decimal(15,4) x decimal(16,6), ca raportul sa ajunga la functia de rotunjire
+    -- cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca inainte, fara eroarea 8115.
+    -- Raportul e adus la decimal(27,10) inaintea inmultirii cu cursul (decimal(18,8)): produsul ajunge la functie cu 10 zecimale.
 
     DECLARE @Tolerance decimal(9,4) = 0, @Late int = 0;
     SELECT @Tolerance = ServiceCompleteTolerancePct, @Late = ServiceOnTimeLateDays FROM sales.SalesSettings WHERE CompanyId = @CompanyId;
@@ -24,7 +27,7 @@ BEGIN
     INSERT INTO @Rows
     SELECT l.Id, o.Id, o.PartnerId, o.SalesAgentId, l.ItemVariantId, ISNULL(l.WarehouseId, o.WarehouseId), s.RequestedDate, s.PromisedDate, l.QtyBase,
            ISNULL(d.Delivered, 0), d.LastDate, l.ClosedQtyBase, CASE WHEN l.ClosedQtyBase > 0 THEN l.ClosedReasonId END,
-           CONVERT(decimal(19,4), (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(l.ClosedQtyBase * l.NetAmount / l.QtyBase * o.ExchangeRate, @AmountDecimals, @RoundingMode) AS rnd))
+           CONVERT(decimal(19,4), (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ISNULL(TRY_CAST(TRY_CAST(l.NetAmount AS decimal(15,4)) * TRY_CAST(l.ClosedQtyBase AS decimal(16,6)) / l.QtyBase AS decimal(27,10)) * TRY_CAST(o.ExchangeRate AS decimal(18,8)), l.ClosedQtyBase * l.NetAmount / l.QtyBase * o.ExchangeRate), @AmountDecimals, @RoundingMode) AS rnd))
     FROM sales.SalesOrder AS o
     JOIN sales.SalesOrderLine AS l ON l.SalesOrderId = o.Id AND l.ItemVariantId IS NOT NULL AND l.QtyBase > 0
     CROSS APPLY (SELECT MAX(x.RequestedDate) AS RequestedDate, ISNULL(MAX(x.PromisedDate), ISNULL(MAX(x.RequestedDate), ISNULL(o.RequestedDate, o.DocDate))) AS PromisedDate

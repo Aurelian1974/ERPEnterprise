@@ -377,4 +377,59 @@ public sealed class RestructureIntegrationTests(FixedAssetsDatabase database) : 
             await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A8")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_share_of_a_subsidy_moved_at_a_split_reaches_the_rounding_with_the_decimals_after_the_sixth()
+    {
+        // fa.usp_AssetRestructure_Validate, partea din restul de reluat care urmeaza valoarea bruta mutata (R112, G98). Expresia veche,
+        // g.Remaining decimal(38,2) x m.Gross decimal(38,4) / v.GrossValue decimal(38,4), avea tipul decimal(38,6): catul era taiat la 6 zecimale.
+        // Cea noua, ISNULL(TRY_CAST(g.Remaining AS decimal(13,2)) * TRY_CAST(m.Gross AS decimal(16,4)) / TRY_CAST(v.GrossValue AS decimal(19,4)), ...),
+        // e decimal(38,10) si ajunge intreaga in @Value decimal(28,10).
+        // Date: fisa de 300.000 cu o subventie 4751 de 3,00 lei (restul de reluat), descompusa cu sursa pastrata: pe fisa noua pleaca brutul de
+        // 100.000,01, deci 3,00 x 100.000,01 / 300.000 = 1,0000001 lei (taiat la 6 zecimale: 1,000000). Modul 1: 1,00 pe fisa noua (sursa ramane
+        // cu 2,00); modul 4 (in sus, rest sub jumatate de ban): 1,01 (sursa ramane cu 1,99).
+        // Doua descompuneri identice, pe doua fise (validarea schimba starea); ciornele se fac pe modul implicit.
+        Allow();
+
+        async Task<(long Source, long Id, byte[] RowVersion)> Prepared(string name)
+        {
+            var source = (await Assets((name, 300_000m))).Single();
+            await Send(new Erp.FixedAssets.Application.Register.AddAssetSubsidy(source, "4751", 3.00m, new DateOnly(2026, 11, 25), "Contract finanțare 98/2026"));
+            // Presupunerile calculului, din baza: restul de reluat si valoarea bruta BOOK a sursei.
+            Assert.Equal(3.00m, await Remaining(source));
+            Assert.Equal(300_000m, (await Totals([source]))["BOOK"].Gross);
+            var saved = await Send(new CreateAssetRestructure(await Transaction("CDM-DSC"), new DateOnly(2026, 11, 30), null, null, [source],
+            [
+                new RestructureTargetInput(true, null, null, 199_999.99m, null, null, null, null),
+                new RestructureTargetInput(false, name + " (parte)", null, 100_000.01m, null, null, null, null),
+            ]));
+            var draft = await Send(new GetAssetRestructure(saved.Id));
+            return (source, draft.Id, draft.RowVersion);
+        }
+
+        async Task<(decimal Source, decimal Created)> Split((long Source, long Id, byte[] RowVersion) prepared)
+        {
+            await Send(new ValidateAssetRestructure(prepared.Id, prepared.RowVersion));
+            var created = (await Send(new GetAssetRestructure(prepared.Id))).Targets.Single(t => !t.KeepsSource).AssetId!.Value;
+            // Brutul mutat pe fisa noua: 100.000,01 pe ambele moduri.
+            Assert.Equal(100_000.01m, (await Totals([created]))["BOOK"].Gross);
+            return (await Remaining(prepared.Source) ?? 0m, await Remaining(created) ?? 0m);
+        }
+
+        var standard = await Prepared("Linie de îmbuteliere subvenționată A");
+        var other = await Prepared("Linie de îmbuteliere subvenționată B");
+        Assert.Equal((2.00m, 1.00m), await Split(standard));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToPositiveInfinity);
+        try
+        {
+            Assert.Equal((1.99m, 1.01m), await Split(other));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }

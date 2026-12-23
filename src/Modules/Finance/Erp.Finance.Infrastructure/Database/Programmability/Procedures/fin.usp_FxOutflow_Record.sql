@@ -16,10 +16,14 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Cursul pe unitate (Rate / Multiplier) se tine cu 8 zecimale (decimal(21,8)), exact pana la multiplicatorul 100, ca in fin.usp_TreasuryFx_Values
+    -- (inainte decimal(19,6), exact numai la multiplicatorul 1; R112, G98). Partea din valoarea contabila (impartire): deimpartitul adus la
+    -- decimal(15,2) x decimal(14,2), ca raportul sa ajunga la functie cu 10 zecimale, nu cu 6; o valoare care nu incape in tipul ingust (TRY_CAST da
+    -- NULL) se calculeaza ca inainte, fara eroarea 8115.
     -- Suma x curs: operanzii adusi la decimal(19,2) si decimal(18,8), ca produsul sa ajunga intreg (10 zecimale) la core.fn_RoundMagnitude.
 
     DECLARE @Parts TABLE (Seq int IDENTITY(1,1) PRIMARY KEY, PartId bigint, AccountId int, CurrencyCode char(3), BookingDate date, PartAmount decimal(19,2),
-                          LineAmount decimal(19,2), PerUnit decimal(19,6));
+                          LineAmount decimal(19,2), PerUnit decimal(21,8));
     INSERT INTO @Parts (PartId, AccountId, CurrencyCode, BookingDate, PartAmount, LineAmount, PerUnit)
     SELECT p.Id, a.Id, a.CurrencyCode, l.BookingDate, p.Amount, l.Amount, r.PerUnit
     FROM fin.BankStatementLinePart AS p
@@ -39,7 +43,7 @@ BEGIN
     DECLARE @Values TABLE (TreasuryAccountId int PRIMARY KEY, Code nvarchar(30), Kind tinyint, CurrencyCode char(3), GlAccountCode nvarchar(20),
                            Balance decimal(19,2), CarryingAmountRon decimal(19,2), MissingRates int);
     DECLARE @i int = 1, @n int = (SELECT COUNT(*) FROM @Parts);
-    DECLARE @PartId bigint, @AccountId int, @Currency char(3), @Date date, @PartAmount decimal(19,2), @LineAmount decimal(19,2), @PerUnit decimal(19,6);
+    DECLARE @PartId bigint, @AccountId int, @Currency char(3), @Date date, @PartAmount decimal(19,2), @LineAmount decimal(19,2), @PerUnit decimal(21,8);
     DECLARE @BalanceBefore decimal(19,2), @CarryingBefore decimal(19,2), @CarryingOut decimal(19,2), @DayValue decimal(19,2);
 
     WHILE @i <= @n
@@ -56,7 +60,7 @@ BEGIN
 
             IF @BalanceBefore >= -@PartAmount AND @BalanceBefore > 0 AND @CarryingBefore > 0
             BEGIN
-                SET @CarryingOut = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(-@PartAmount * @CarryingBefore / @BalanceBefore, @AmountDecimals, @RoundingMode) AS rnd);
+                SET @CarryingOut = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(-@PartAmount AS decimal(15,2)) * TRY_CAST(@CarryingBefore AS decimal(14,2)) / @BalanceBefore, -@PartAmount * @CarryingBefore / @BalanceBefore), @AmountDecimals, @RoundingMode) AS rnd);
                 SET @DayValue = (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST(-@PartAmount AS decimal(19,2)) * CAST(@PerUnit AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd);
                 IF @DayValue <> @CarryingOut
                     INSERT INTO fin.FxDifference (CompanyId, DifferenceDate, Source, BankStatementLinePartId, CurrencyCode, ForeignAmount, CarryingAmountRon,

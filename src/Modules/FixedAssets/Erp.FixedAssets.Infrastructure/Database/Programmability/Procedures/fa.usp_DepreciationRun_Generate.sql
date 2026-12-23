@@ -26,6 +26,9 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Reluarea subventiei (rata x rest / valoare neta): operanzii sunt adusi la decimal(14,2) x decimal(13,2) / decimal(19,4), ca raportul sa ajunga
+    -- la functia de rotunjire cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca
+    -- inainte, fara eroarea 8115.
 
     DECLARE @MonthEnd date = EOMONTH(@PeriodMonth), @RunId bigint, @Status tinyint;
     SELECT @RunId = Id, @Status = Status
@@ -206,7 +209,7 @@ BEGIN
         WHERE l.BookCode = 'BOOK' AND l.LineKind IN ('REGULAR', 'CATCH_UP') AND g.Remaining > 0
         GROUP BY l.AssetId, l.AssetBookId, l.AssetGroupId
     ) AS t
-    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS Proposed FROM core.fn_RoundAmount(t.Amount * t.Remaining / t.NetValue, @AmountDecimals, @RoundingMode) AS rnd) AS p
+    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS Proposed FROM core.fn_RoundAmount(ISNULL(TRY_CAST(t.Amount AS decimal(14,2)) * TRY_CAST(t.Remaining AS decimal(13,2)) / TRY_CAST(t.NetValue AS decimal(19,4)), t.Amount * t.Remaining / t.NetValue), @AmountDecimals, @RoundingMode) AS rnd) AS p
     WHERE p.Proposed > 0 OR t.IsLast = 1;
 
     DECLARE @Book decimal(19,2), @Tax decimal(19,2), @Ifrs decimal(19,2), @Surplus decimal(19,2), @Assets int;

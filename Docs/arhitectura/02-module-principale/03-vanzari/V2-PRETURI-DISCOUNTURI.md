@@ -42,7 +42,8 @@ Modulul 02.03 Vânzări are schema SQL `sales`, prefixul de cod `Erp.Sales` și 
    │                          variantă, model, familie, grupă de valori, grupă de articole; incluse sau excluse)
    └─ DiscountRuleTier × N (praguri de cantitate sau de valoare → procent sau sumă)
 
- Linia oricărui document de vânzare (V3–V6): ListPrice, sursa prețului, UnitPrice, NetAmount, cost, marjă
+ Linia oricărui document de vânzare (V3–V6): ListPrice (gol sau ≥ 0, CK_<Tabel>_ListPrice), sursa prețului, UnitPrice,
+   │                                           NetAmount, cost, marjă
    └─ DocumentLineDiscount × N (discounturile aplicate, în ordine, cu regula sursă sau „manual”)
 
  SalesApprovalRule (nivel, rol, plafon de discount, marjă minimă) ─► SalesApproval (jurnal, doar adăugare)

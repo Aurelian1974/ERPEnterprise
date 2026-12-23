@@ -98,4 +98,53 @@ public sealed class GrantReleaseRoundingIntegrationTests(FixedAssetsDatabase dat
             await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
         }
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.15-M7-A3")]
+    [Trait("Regula", "NET-14")]
+    public async Task The_proportional_release_of_a_subsidy_reaches_the_rounding_with_the_decimals_after_the_sixth()
+    {
+        // fa.usp_DepreciationRun_Generate, linia GRANT_RELEASE (R112, G98). Expresia veche, t.Amount decimal(38,2) x t.Remaining decimal(38,2) /
+        // t.NetValue decimal(38,4), avea tipul decimal(38,6): catul era taiat la 6 zecimale. Cea noua, ISNULL(TRY_CAST(t.Amount AS decimal(14,2)) *
+        // TRY_CAST(t.Remaining AS decimal(13,2)) / TRY_CAST(t.NetValue AS decimal(19,4)), ...), e decimal(38,10) si ajunge intreaga in @Value.
+        // Date: n = lunile planului BOOK al grupei (citit din planul unei fise de proba). Fisa de n x 5.000 - 0,01 lei are rata lunara 5.000,00 si o
+        // subventie 4751 de n x 1,00 leu. Reluarea lunii: 5.000 x n / (n x 5.000 - 0,01) = 1 + 0,01 / (n x 5.000 - 0,01), adica 1,0000000333 la
+        // n = 60: cu putin peste un leu, sub o milionime pentru orice n de la 3 in sus (taiat la 6 zecimale: 1,000000). Modul 1: 1,00; modul 4
+        // (in sus, rest sub jumatate de ban): 1,01.
+        // Generarea rescrie toata ciorna lunii, deci aceeasi ciorna, regenerata, e documentul identic pe al doilea mod; nimic nu se valideaza.
+        // Fisele si subventia se pregatesc pe modul implicit.
+        Allow();
+        var probe = await Contributed("Strung de probă pentru zecimale", 12_000m);
+        var months = (await Send(new GetAssetDepreciationPlan(probe))).Rows
+            .Count(r => r.BookCode == "BOOK" && TextDecimal.Parse(r.Amount ?? "0") > 0m);
+        Assert.InRange(months, 3, 20_000);
+        var asset = await Contributed("Presă cu subvenție mică", (months * 5_000m) - 0.01m);
+        await Send(new AddAssetSubsidy(asset, "4751", months * 1.00m, new DateOnly(2026, 11, 25), "Contract finanțare 98/2026"));
+        // Presupunerile calculului, din baza: rata lunii, restul de reluat si valoarea neta a fisei.
+        Assert.Equal(5_000.00m, (await Send(new GetAssetDepreciationPlan(asset))).Rows.Where(r => r.BookCode == "BOOK" && r.PeriodMonth == December)
+            .Sum(r => TextDecimal.Parse(r.Amount!)));
+        Assert.Equal(months * 1.00m, await Query<decimal>("SELECT Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @Id",
+            new { Database.CompanyId, Id = asset }));
+        Assert.Equal((months * 5_000m) - 0.01m, await Query<decimal>("""
+            SELECT GrossValue - AccumulatedDepreciation - Impairment FROM fa.vw_AssetBookBalance WITH (NOEXPAND) WHERE AssetId = @Id AND BookCode = 'BOOK'
+            """, new { Id = asset }));
+
+        Task<decimal> Release(long runId) => Query<decimal>(
+            "SELECT Amount FROM fa.DepreciationRunLine WHERE DepreciationRunId = @Id AND AssetId = @Asset AND LineKind = 'GRANT_RELEASE'",
+            new { Id = runId, Asset = asset });
+
+        var run = await Send(new GenerateDepreciationRun(December));
+        Assert.Equal(1.00m, await Release(run));
+
+        await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.ToPositiveInfinity);
+        try
+        {
+            Assert.Equal(run, await Send(new GenerateDepreciationRun(December)));
+            Assert.Equal(1.01m, await Release(run));
+        }
+        finally
+        {
+            await CompanyRoundingMode.SetAsync(Database.ConnectionString, Database.CompanyId, MidpointRounding.AwayFromZero);
+        }
+    }
 }

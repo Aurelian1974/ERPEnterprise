@@ -17,6 +17,9 @@ BEGIN
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
     DECLARE @AmountDecimals tinyint = 2, @RoundingMode tinyint = 1;
     SELECT @AmountDecimals = AmountDecimals, @RoundingMode = RoundingMode FROM core.fn_CompanyRounding(@CompanyId);
+    -- Partea din restul de reluat (rest x brut mutat / brut): operanzii sunt adusi la decimal(13,2) x decimal(16,4) / decimal(19,4), ca raportul sa
+    -- ajunga la functia de rotunjire cu 10 zecimale, nu cu 6 (R112, G98); o valoare care nu incape in tipul ingust (TRY_CAST da NULL) se calculeaza ca
+    -- inainte, fara eroarea 8115.
 
     DECLARE @Status tinyint, @Current binary(8), @Kind varchar(5), @Date date, @Month date, @TargetAssetId bigint;
     SELECT @Status = Status, @Current = RowVersion, @Kind = RestructureKind, @Date = DocumentDate, @Month = EffectiveMonth, @TargetAssetId = TargetAssetId
@@ -222,7 +225,7 @@ BEGIN
         HAVING SUM(x.GrossDelta) > 0
     ), s AS (
         SELECT m.SourceAssetId, m.AssetId, g.Operation, g.Remaining,
-               CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(g.Remaining * m.Gross / v.GrossValue, @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS Share,
+               CAST((SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundAmount(ISNULL(TRY_CAST(g.Remaining AS decimal(13,2)) * TRY_CAST(m.Gross AS decimal(16,4)) / TRY_CAST(v.GrossValue AS decimal(19,4)), g.Remaining * m.Gross / v.GrossValue), @AmountDecimals, @RoundingMode) AS rnd) AS decimal(19,2)) AS Share,
                ROW_NUMBER() OVER (PARTITION BY m.SourceAssetId ORDER BY m.AssetId DESC) AS FromLast,
                CASE WHEN SUM(m.Gross) OVER (PARTITION BY m.SourceAssetId) >= v.GrossValue THEN 1 ELSE 0 END AS MovesAll
         FROM m
