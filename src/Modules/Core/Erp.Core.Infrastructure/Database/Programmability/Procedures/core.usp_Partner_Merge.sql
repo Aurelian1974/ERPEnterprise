@@ -13,7 +13,7 @@ BEGIN
     -- conturilor celui unit se scot, ca sa ramana cele ale pastratului. Dimensiunile implicite raman ale pastratului.
     -- Blocarea de pe fisa (core.PartnerBlock) trece pe pastrat (hotararea lui Aurelian, 23.12.2026, R149): masca pastratului devine
     -- reuniunea celor doua; pastratul neblocat ia motivul si data blocarii celui unit, iar cand amandoi sunt blocati si cel unit aduce
-    -- un scop nou cu alt motiv, motivele se alatura (cel mult 300 de caractere). Daca cel unit nu aduce niciun scop nou, randul
+    -- un scop nou cu alt motiv, motivele se alatura (core.fn_BlockReasonJoin, cel mult 300 de unitati UTF-16). Daca cel unit nu aduce niciun scop nou, randul
     -- pastratului ramane neatins. Blocarea celui unit ramane pe randul lui (e inactiv; citirile urmeaza MergedIntoId).
     -- Partenerul unit se dezactiveaza cu MergedIntoId. Modulele isi muta documentele si datele proprii (de exemplu
     -- conditiile de vanzare, cu limita de credit: sales.usp_Partner_Merge) la evenimentul PartenerUnificat.
@@ -24,6 +24,12 @@ BEGIN
 
     IF @KeepId = @RemoveId
         THROW 50021, N'Alegeți doi parteneri diferiți.', 1;
+    -- Cele doua randuri se blocheaza in doua citiri, intai cel cu Id-ul mai mic, ca ordinea sa nu depinda de planul de executie:
+    -- doua uniri simultane in sens invers nu se asteapta una pe alta (R204).
+    DECLARE @FirstId int = IIF(@KeepId < @RemoveId, @KeepId, @RemoveId), @SecondId int = IIF(@KeepId < @RemoveId, @RemoveId, @KeepId),
+            @Locked int;
+    SELECT @Locked = Id FROM core.Partner WITH (UPDLOCK, HOLDLOCK) WHERE Id = @FirstId;
+    SELECT @Locked = Id FROM core.Partner WITH (UPDLOCK, HOLDLOCK) WHERE Id = @SecondId;
     IF NOT EXISTS (SELECT 1 FROM core.Partner WITH (UPDLOCK, HOLDLOCK) WHERE Id = @KeepId AND IsActive = 1 AND MergedIntoId IS NULL)
        OR NOT EXISTS (SELECT 1 FROM core.Partner WITH (UPDLOCK, HOLDLOCK) WHERE Id = @RemoveId AND MergedIntoId IS NULL)
         THROW 50021, N'Unul dintre parteneri nu există, e inactiv sau a fost deja unit cu altul.', 1;
@@ -54,7 +60,7 @@ BEGIN
 
     -- @NewFor si @NewReason raman NULL cand unirea nu schimba blocarea pastratului; altfel ajung in rezultat, pentru audit.
     DECLARE @Now datetime2(3) = SYSUTCDATETIME(), @MergedFor tinyint = 0, @MergedReason nvarchar(300), @MergedAt datetime2(3),
-            @KeptFor tinyint, @KeptReason nvarchar(300), @Joined nvarchar(610), @NewFor tinyint, @NewReason nvarchar(300);
+            @KeptFor tinyint, @KeptReason nvarchar(300), @NewFor tinyint, @NewReason nvarchar(300);
     SELECT @MergedFor = BlockedFor, @MergedReason = Reason, @MergedAt = BlockedAt
     FROM core.PartnerBlock WITH (UPDLOCK, HOLDLOCK) WHERE PartnerId = @RemoveId;
     SELECT @KeptFor = BlockedFor, @KeptReason = Reason FROM core.PartnerBlock WITH (UPDLOCK, HOLDLOCK) WHERE PartnerId = @KeepId;
@@ -63,17 +69,8 @@ BEGIN
         SET @NewFor = ISNULL(@KeptFor, 0) | @MergedFor;
         IF ISNULL(@KeptFor, 0) = 0
             SET @NewReason = @MergedReason;
-        ELSE IF @KeptReason = @MergedReason
-            SET @NewReason = @KeptReason;
         ELSE
-        BEGIN
-            -- LEFT si LEN numara caractere, iar coloana unitati UTF-16: o pereche surogat (de exemplu un emoji) e un caracter si doua
-            -- unitati. Daca primele 300 de caractere trec de 300 de unitati, se scot de la coada atatea caractere cate unitati sunt in
-            -- plus (fiecare caracter scos scade cel putin o unitate), ca rezultatul sa incapa sigur in nvarchar(300).
-            SET @Joined = LEFT(CONCAT(@KeptReason, N'; ', @MergedReason), 300);
-            SET @NewReason = CASE WHEN DATALENGTH(@Joined) <= 600 THEN @Joined
-                                  ELSE LEFT(@Joined, LEN(@Joined + N'x') - 1 - (DATALENGTH(@Joined) / 2 - 300)) END;
-        END;
+            SET @NewReason = core.fn_BlockReasonJoin(@KeptReason, @MergedReason);
 
         IF @KeptFor IS NULL
             INSERT INTO core.PartnerBlock (PartnerId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)

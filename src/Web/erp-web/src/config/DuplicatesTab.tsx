@@ -13,11 +13,11 @@ type Entity = 1 | 2;
 /** Ce se muta si ce ramane la unire (02.01, 3.6 punctul 7; N5.4-N5.7), dupa tipul inregistrarii. */
 export const MERGE_EFFECTS: Readonly<Record<Entity, { readonly moves: readonly TextKey[]; readonly stays: readonly TextKey[] }>> = {
   1: {
-    moves: ['dup.moves.partners.1', 'dup.moves.partners.2', 'dup.moves.partners.3', 'dup.moves.partners.4'],
+    moves: ['dup.moves.partners.1', 'dup.moves.partners.2', 'dup.moves.partners.3', 'dup.moves.partners.4', 'dup.moves.partners.5'],
     stays: ['dup.stays.partners.1', 'dup.stays.partners.2'],
   },
   2: {
-    moves: ['dup.moves.items.1', 'dup.moves.items.2', 'dup.moves.items.3'],
+    moves: ['dup.moves.items.1', 'dup.moves.items.2', 'dup.moves.items.3', 'dup.moves.items.4'],
     stays: ['dup.stays.items.1', 'dup.stays.items.2'],
   },
 };

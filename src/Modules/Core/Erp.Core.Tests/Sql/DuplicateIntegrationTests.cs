@@ -125,6 +125,20 @@ public sealed partial class PartnerIntegrationTests
         state = await Send(new GetPartnerBlock(keep));
         Assert.Equal($"{keepReason}; {removeReason}"[..300], state.Reason);
 
+        // 3c. Emoji la coada motivului alaturat: se taie numai cat trebuie (99 de emoji intregi, exact 300 de unitati), fara jumatate de pereche.
+        (keep, remove) = (await New(), await New());
+        (keepReason, removeReason) = (new string('p', 100), string.Concat(Enumerable.Repeat("\U0001F512", 120)));
+        await Send(new SetPartnerBlock(keep, BlockFlags.Payments, keepReason, null));
+        await Send(new SetPartnerBlock(remove, BlockFlags.Sales, removeReason, null));
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal($"{keepReason}; " + string.Concat(Enumerable.Repeat("\U0001F512", 99)), state.Reason);
+        Assert.Equal(300, state.Reason!.Length);
+
+        // Blocarea nu se mai salveaza pe partenerul unit: n-ar avea efect, citirile urmeaza partenerul pastrat (R204).
+        var onMerged = await Assert.ThrowsAsync<ErpException>(() => Send(new SetPartnerBlock(remove, 0, null, null)));
+        Assert.Equal("CORE_INVALID_REFERENCE", onMerged.Code);
+
         // 4. Cel unit nu aduce niciun scop nou: randul pastratului ramane neatins, iar auditul unirii nu pomeneste blocarea.
         (keep, remove) = (await New(), await New());
         await Send(new SetPartnerBlock(keep, (byte)(BlockFlags.Sales | BlockFlags.Purchases), "Al păstratului", null));

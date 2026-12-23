@@ -18,7 +18,7 @@ public interface IDuplicateStore
     Task<MergeResult> MergeAsync(byte entityType, int keepId, int removeId, int userId, CancellationToken ct);
 }
 
-/// <summary>Rezultatul unirii: inregistrarea pastrata si, la parteneri, blocarea ei noua cand unirea a schimbat-o (altfel null).</summary>
+/// <summary>Rezultatul unirii: inregistrarea pastrata si, la parteneri si la articole, blocarea ei noua cand unirea a schimbat-o (altfel null).</summary>
 public sealed record MergeResult(int Id, byte[] RowVersion, byte? BlockedFor, string? BlockReason);
 
 /// <summary>Tipul inregistrarilor: 1 parteneri (Core.Partner.Manage), 2 articole (Core.Item.Manage).</summary>
@@ -128,7 +128,8 @@ internal sealed class DuplicateActions(IDuplicateStore store, ICurrentContext co
             ? new ArticolUnificat(keepId, removeId) { CompanyId = context.CompanyId, MergedBy = context.UserId }
             : new PartenerUnificat(keepId, removeId) { CompanyId = context.CompanyId, MergedBy = context.UserId };
         await outbox.EnqueueAsync(evt, ct).ConfigureAwait(false);
-        // Blocarea de pe fisa partenerului unit trece pe cel pastrat (R149); istoricul blocarii e in audit, deci schimbarea se scrie acolo.
+        // Blocarea de pe fisa partenerului sau a articolului unit trece pe cel pastrat (R149, R204); istoricul blocarii e in audit, deci
+        // schimbarea se scrie acolo.
         if (merged.BlockedFor is { } blockedFor)
         {
             audit.Describe(auditType, keepId, new { MergedFrom = removeId, BlockedFor = blockedFor, merged.BlockReason });

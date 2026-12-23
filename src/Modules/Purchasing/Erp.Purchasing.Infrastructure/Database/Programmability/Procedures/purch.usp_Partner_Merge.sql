@@ -7,7 +7,7 @@ BEGIN
     -- SP-25, exceptie: unificarea unui nomenclator comun muta randurile din toate firmele.
     -- Consumatorul PartenerUnificat in Achizitii (02.01, 3.6 punctul 7, decizia D6; N5.4): ciornele si documentele deschise ale furnizorului unit
     -- trec pe cel pastrat, la fel datele proprii (conditii, catalog, reguli, UM-uri, liste de preturi, achizitori); la conflict raman cele ale
-    -- pastratului, iar ale celui unit raman pe el (inactiv). Documentele validate si istoricul (VIES, abateri, performanta) nu se ating.
+    -- pastratului (in afara blocarii pe firma, care trece pe pastrat, R204), iar ale celui unit raman pe el (inactiv). Documentele validate si istoricul (VIES, abateri, performanta) nu se ating.
     -- Idempotent: a doua rulare nu mai gaseste nimic de mutat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -49,6 +49,13 @@ BEGIN
     FROM purch.PurchaseNeedLine AS l
     JOIN purch.PurchaseNeed AS n ON n.Id = l.NeedId
     WHERE l.PartnerId = @M AND n.[Status] IN (1, 3);
+
+    -- Blocarea pe firma (hotararea lui Aurelian, 23.12.2026, R204): unde amandoi au conditii, pastratul neblocat devine blocat cu motivul
+    -- celui unit; pastratul deja blocat isi pastreaza motivul. Unde pastratul nu are conditii, blocarea vine odata cu randul mutat mai jos.
+    UPDATE k SET IsBlocked = 1, BlockReason = m.BlockReason, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.SupplierTerms AS k
+    JOIN purch.SupplierTerms AS m ON m.CompanyId = k.CompanyId AND m.PartnerId = @M
+    WHERE k.CompanyId IN (SELECT Id FROM core.Company) AND k.PartnerId = @K AND k.IsBlocked = 0 AND m.IsBlocked = 1;
 
     -- Conditiile furnizorului: ale celui unit trec numai in firmele in care pastratul nu are.
     UPDATE t SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId

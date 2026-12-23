@@ -51,6 +51,39 @@ public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : Sale
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R204")]
+    public async Task Merging_customers_moves_the_company_block_of_the_merged_one_onto_the_unblocked_kept_one()
+    {
+        // R204: blocarea pe firma a celui unit trece pe pastratul neblocat, cu motivul ei; celelalte conditii raman ale pastratului.
+        var group = await GroupId("RETAIL");
+        var kept = await Database.CreatePartner("Pastrat Neblocat SRL");
+        await Send(Terms(kept, group) with { PaymentTermDays = 40 });
+        Task<byte[]> Version() =>
+            Query<byte[]>("SELECT RowVersion FROM sales.CustomerTerms WHERE CompanyId = @C AND PartnerId = @P", new { C = Database.CompanyId, P = kept });
+        Task<(bool Blocked, string? Reason)> Block(int partner) =>
+            Query<(bool, string?)>("SELECT IsBlocked, BlockReason FROM sales.CustomerTerms WHERE CompanyId = @C AND PartnerId = @P", new { C = Database.CompanyId, P = partner });
+        Assert.Equal((false, (string?)null), await Block(kept));
+        var blocked = await Database.CreatePartner("Unit Blocat SRL");
+        await Send(Terms(blocked, group) with { PaymentTermDays = 15 });
+        await Query<int>("UPDATE sales.CustomerTerms SET IsBlocked = 1, BlockReason = N'Rău platnic' WHERE PartnerId = @P; SELECT 1;", new { P = blocked });
+        await MergePartners(kept, blocked);
+        var afterFirst = await Version();
+        // A doua rulare (consumator idempotent) nu mai atinge randul pastratului.
+        await MergePartners(kept, blocked);
+        Assert.Equal(afterFirst, await Version());
+        Assert.Equal((true, "Rău platnic"), await Block(kept));
+        Assert.Equal((short?)40, (await Send(new GetCustomerTerms(kept))).PaymentTermDays);
+
+        // Pastratul deja blocat isi pastreaza motivul.
+        var second = await Database.CreatePartner("Alt Blocat SRL");
+        await Send(Terms(second, group));
+        await Query<int>("UPDATE sales.CustomerTerms SET IsBlocked = 1, BlockReason = N'Alt motiv' WHERE PartnerId = @P; SELECT 1;", new { P = second });
+        await MergePartners(kept, second);
+        Assert.Equal((true, "Rău platnic"), await Block(kept));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V1-A10")]
     public async Task A_customer_without_terms_gets_the_company_defaults_and_the_first_save_creates_the_row()
     {

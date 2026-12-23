@@ -1782,9 +1782,9 @@ export const ro = {
   'dup.partners': 'Parteneri',
   'dup.items': 'Articole',
   'dup.hint.partners':
-    'Perechi de parteneri activi cu aceeași denumire (fără diacritice, punctuație și formă juridică), același e-mail, telefon sau IBAN. CUI-ul e oricum unic. La unire, adresele, conturile, contactele, proprietățile și codurile articolelor trec pe partenerul păstrat, iar celălalt se dezactivează; documentele modulelor se mută automat.',
+    'Perechi de parteneri activi cu aceeași denumire (fără diacritice, punctuație și formă juridică), același e-mail, telefon sau IBAN. CUI-ul e oricum unic. La unire, adresele, conturile, contactele, proprietățile și codurile articolelor trec pe partenerul păstrat, iar celălalt se dezactivează; documentele modulelor se mută automat. Blocările partenerului eliminat (de pe fișă și din firme) trec și ele pe cel păstrat.',
   'dup.hint.items':
-    'Perechi de articole active cu aceeași denumire (fără diacritice și punctuație). La unire, codurile de bare, UM, codurile la parteneri, traducerile și proprietățile trec pe articolul păstrat, iar celălalt se dezactivează.',
+    'Perechi de articole active cu aceeași denumire (fără diacritice și punctuație). La unire, codurile de bare, UM, codurile la parteneri, traducerile și proprietățile trec pe articolul păstrat, iar celălalt se dezactivează. Blocarea articolului eliminat trece și ea pe cel păstrat.',
   'dup.none': 'Nu am găsit dubluri.',
   'dup.first': 'Prima înregistrare',
   'dup.second': 'A doua înregistrare',
@@ -1804,13 +1804,16 @@ export const ro = {
     'ciornele și documentele deschise din Vânzări, Achiziții, Stocuri, Finanțe și Mijloace fixe (comenzi, rezervări, bunurile terților încă deținute);',
   'dup.moves.partners.3':
     'condițiile comerciale, listele de prețuri, catalogul furnizorului, regulile și profilul financiar, numai unde partenerul păstrat nu are deja unele;',
-  'dup.moves.partners.4': 'soldul, partidele deschise, decontările și rapoartele se văd pe partenerul păstrat.',
+  'dup.moves.partners.4': 'soldul, partidele deschise, decontările și rapoartele se văd pe partenerul păstrat;',
+  'dup.moves.partners.5':
+    'blocările partenerului eliminat (de pe fișă și din firme): partenerul păstrat devine blocat pentru aceleași scopuri, cu motivul lor.',
   'dup.stays.partners.1': 'documentele validate rămân pe partenerul inițial (sunt imutabile), dar se adună la cel păstrat;',
-  'dup.stays.partners.2': 'condițiile și codurile pe care partenerul păstrat le are deja.',
+  'dup.stays.partners.2': 'condițiile și codurile pe care partenerul păstrat le are deja, în afara blocării.',
   'dup.moves.items.1': 'codurile de bare, UM, codurile la parteneri, traducerile și proprietățile;',
   'dup.moves.items.2':
     'ciornele, catalogul furnizorilor, codurile clienților, listele de prețuri și regulile, pentru varianta fără axe și în UM cu același factor;',
-  'dup.moves.items.3': 'rapoartele de vânzări și achiziții se văd pe articolul păstrat.',
+  'dup.moves.items.3': 'rapoartele de vânzări și achiziții se văd pe articolul păstrat;',
+  'dup.moves.items.4': 'blocarea articolului eliminat: articolul păstrat devine blocat pentru aceleași scopuri, cu motivul ei.',
   'dup.stays.items.1': 'documentele validate, variantele cu axe, liniile în alte UM și liniile cu loturi;',
   'dup.stays.items.2': 'rapoartele de stoc rămân pe variantă (un articol cu stoc nu se poate uni).',
   'dup.merged': 'Înregistrările au fost unite.',

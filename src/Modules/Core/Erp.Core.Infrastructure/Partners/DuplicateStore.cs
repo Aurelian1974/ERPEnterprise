@@ -23,7 +23,8 @@ public sealed class DuplicateStore(IDbSession session) : IDuplicateStore
         return new MergeResult(row.Id, row.RowVersion, row.BlockedFor, row.BlockReason);
     }
 
-    // core.usp_Item_Merge intoarce numai Id si RowVersion; coloanele blocarii vin numai de la core.usp_Partner_Merge.
+    // Ambele proceduri (core.usp_Partner_Merge, core.usp_Item_Merge) intorc si coloanele blocarii; sunt NULL cand unirea nu schimba
+    // blocarea inregistrarii pastrate (R149, R204).
     private sealed class MergeRow
     {
         public int Id { get; init; }

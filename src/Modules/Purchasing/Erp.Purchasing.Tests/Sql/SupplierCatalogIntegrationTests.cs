@@ -128,6 +128,39 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
     }
 
     [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R204")]
+    public async Task Merging_suppliers_moves_the_company_block_of_the_merged_one_onto_the_unblocked_kept_one()
+    {
+        // R204: unde amandoi au conditii, pastratul neblocat devine blocat cu motivul celui unit; pastratul deja blocat isi pastreaza motivul.
+        var (kept, merged, second) = (await NewSupplier(), await NewSupplier(), await NewSupplier());
+        Task<(bool Blocked, string? Reason)> Block(int partner) =>
+            Query<(bool, string?)>("SELECT IsBlocked, BlockReason FROM purch.SupplierTerms WHERE CompanyId = @C AND PartnerId = @P", new { C = Database.CompanyId, P = partner });
+        Task Merge(int removed) => InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergePartnerPurchasing>(services)
+            .HandleAsync(new PartenerUnificat(kept, removed) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+        foreach (var partner in new[] { kept, merged, second })
+        {
+            await Query<int>("""
+                INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, LeadTimeDays, OrderEmail, ConfirmationRequired, CreatedBy)
+                VALUES (@C, @P, 'RON', 0, NULL, 0, 1);
+                SELECT 1;
+                """, new { C = Database.CompanyId, P = partner });
+        }
+
+        await Query<int>("UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = N'Calitate slabă' WHERE PartnerId = @P; SELECT 1;", new { P = merged });
+        await Query<int>("UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = N'Alt motiv' WHERE PartnerId = @P; SELECT 1;", new { P = second });
+        Assert.Equal((false, (string?)null), await Block(kept));
+
+        await Merge(merged);
+        await Merge(merged);
+        Assert.Equal((true, "Calitate slabă"), await Block(kept));
+        Assert.Equal((true, "Calitate slabă"), await Block(merged));
+
+        await Merge(second);
+        Assert.Equal((true, "Calitate slabă"), await Block(kept));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A1-A9")]
     public async Task The_same_active_supplier_code_in_the_same_uom_is_refused_until_the_first_row_is_deactivated()
     {
