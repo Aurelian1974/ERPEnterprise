@@ -12,11 +12,17 @@ public sealed class SupplierBlockGuard(IMasterDataBlockCheck blocks)
     public Task<IReadOnlyDictionary<int, string>> BlockedAsync(IEnumerable<int> partnerIds, CancellationToken ct) =>
         blocks.GetBlockedPartnersAsync([.. partnerIds.Distinct()], BlockPurpose.Purchases, ct);
 
+    /// <summary>Motivul blocarii la achizitie de pe fisa partenerului; null daca furnizorul nu e blocat.</summary>
+    public Task<string?> GetBlockReasonAsync(int partnerId, CancellationToken ct) => blocks.GetPartnerBlockAsync(partnerId, BlockPurpose.Purchases, ct);
+
+    /// <summary>Refuzul 53010 pentru furnizorul blocat pe fisa partenerului, cu motivul dat.</summary>
+    public static ErpException SupplierBlocked(string reason) => Blocked($"Furnizorul este blocat: {reason}.");
+
     public async Task EnsureNotBlockedAsync(int partnerId, CancellationToken ct)
     {
-        if (await blocks.GetPartnerBlockAsync(partnerId, BlockPurpose.Purchases, ct).ConfigureAwait(false) is { } reason)
+        if (await GetBlockReasonAsync(partnerId, ct).ConfigureAwait(false) is { } reason)
         {
-            throw Blocked($"Furnizorul este blocat: {reason}.");
+            throw SupplierBlocked(reason);
         }
     }
 

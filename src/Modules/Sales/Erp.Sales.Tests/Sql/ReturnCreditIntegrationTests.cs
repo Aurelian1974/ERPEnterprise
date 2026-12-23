@@ -380,7 +380,8 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
             """, new { L = invoice.Lines[0].Id }));
     }
 
-    /// <summary>R98 (hotărât 17.12.2026): blocarea la vânzare de pe fișa partenerului oprește documentele noi în orice firmă; returul și nota de credit rămân.</summary>
+    /// <summary>R98 (hotărât 17.12.2026): blocarea la vânzare de pe fișa partenerului oprește documentele noi în orice firmă; returul și nota de credit rămân.
+    /// Factura din avizul validat se validează (R148, hotărât 23.12.2026).</summary>
     [Fact]
     [Trait("Criteriu", "02.01-3.6")]
     public async Task A_customer_blocked_on_the_partner_card_gets_no_new_documents_but_returns_and_credit_notes_go_on()
@@ -429,13 +430,14 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         {
             await Assert.ThrowsAsync<ErpException>(() => Send(new ConfirmSalesOrder(draftOrder.Id, draftOrder.RowVersion))),
             await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateDeliveryNote(draftNote.Id, draftNote.RowVersion))),
-            await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateInvoice(draftInvoice.Id, draftInvoice.RowVersion))),
         };
         Assert.All(refusals, e =>
         {
             Assert.Equal("SALES_CUSTOMER_BLOCKED", e.Code);
             Assert.Contains("Insolvență (blocat pentru vânzare pe fișa partenerului)", e.Message, StringComparison.Ordinal);
         });
+        // Factura restului livrat are toate liniile din avizul validat: se validează și pentru clientul blocat (trasabilitate, hotărât la R148, 23.12.2026).
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(draftInvoice.Id, draftInvoice.RowVersion))).Status);
         Assert.Contains((await Order()).Warnings, w => w.Contains("Insolvență", StringComparison.Ordinal));
         var exposure = await Send(new Erp.Sales.Application.Credit.GetCustomerExposure(partner));
         Assert.True(exposure.IsBlocked);

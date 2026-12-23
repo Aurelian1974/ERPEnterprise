@@ -187,6 +187,9 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         session.Connection.QuerySingleAsync<decimal>(session.Proc("sales.usp_Invoice_OrderAdvanced",
             new { CompanyId = companyId, SalesOrderId = salesOrderId, ExcludeInvoiceId = excludeInvoiceId }, ct));
 
+    public Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<bool>(session.Proc("sales.usp_Invoice_SourcesValidated", new { CompanyId = companyId, InvoiceId = invoiceId }, ct));
+
     public async Task<IReadOnlyList<InvoiceConsignmentSource>> GetConsignmentSourceAsync(int companyId, long reportId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<InvoiceConsignmentSource>(session.Proc("sales.usp_Invoice_ConsignmentSource",
             new { CompanyId = companyId, ReportId = reportId }, ct)).ConfigureAwait(false))];

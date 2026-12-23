@@ -261,6 +261,185 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
             [NotePick(first, 40m), NotePick(second, 60m)]))));
     }
 
+    /// <summary>Blocarea clientului la vanzare: in conditiile firmei (sales.CustomerTerms) sau pe fisa partenerului (core.PartnerBlock, comuna firmelor).</summary>
+    private Task<int> BlockCustomer(int partner, bool onPartnerCard) => onPartnerCard
+        ? Query<int>("""
+            DELETE FROM core.PartnerBlock WHERE PartnerId = @P;
+            INSERT INTO core.PartnerBlock (PartnerId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)
+            VALUES (@P, 1, N'Insolvență', SYSUTCDATETIME(), SYSUTCDATETIME(), 1); SELECT 1;
+            """, new { P = partner })
+        : Query<int>("""
+            UPDATE sales.CustomerTerms SET IsBlocked = 1, BlockReason = N'Litigiu' WHERE CompanyId = @C AND PartnerId = @P;
+            IF @@ROWCOUNT = 0
+                INSERT INTO sales.CustomerTerms (CompanyId, PartnerId, CustomerGroupId, CurrencyCode, IsBlocked, BlockReason, CreatedBy)
+                SELECT @C, @P, (SELECT TOP (1) Id FROM sales.CustomerGroup ORDER BY Id), 'RON', 1, N'Litigiu', 1;
+            SELECT 1;
+            """, new { C = Database.CompanyId, P = partner });
+
+    private Task<bool> SourcesValidated(long invoiceId, int? companyId = null) =>
+        Query<bool>("EXEC sales.usp_Invoice_SourcesValidated @CompanyId = @C, @InvoiceId = @I", new { C = companyId ?? Database.CompanyId, I = invoiceId });
+
+    /// <summary>
+    /// R148 (hotarat 23.12.2026), criteriile 1, 2 si 4: cu clientul blocat (in firma sau pe fisa partenerului), factura cu toate liniile dintr-un aviz
+    /// validat se valideaza; factura fara sursa si cea cu o linie fara sursa langa linia de aviz raman refuzate; avizul stornat intre timp nu da exceptia.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "R148")]
+    public async Task A_blocked_customer_is_invoiced_only_from_a_validated_delivery_note(bool onPartnerCard)
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client Blocat Trasabil SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(10m);
+        FakeStockLedger.Costs[c.Variant] = 6m;
+        var order = await ConfirmedOrder(partner, c.ListId, warehouse, c.Variant, 300m);
+        var note = await Delivered(order, 120m);
+
+        // Ciornele de dinainte de blocare: doua facturi din aviz, una amestecata (linie de aviz + linie fara sursa) si una fara sursa.
+        var fromNote = await InvoiceFrom(note, 50m);
+        var afterReversal = await InvoiceFrom(note, 30m);
+        var mixed = await InvoiceFrom(note, 20m);
+        await Query<int>("""
+            INSERT INTO sales.SalesInvoiceLine (InvoiceId, [LineNo], SourceKind, ServiceText, UomId, Qty, QtyBase, UnitPrice, VatRateId, VatPercent, VatCategoryCode,
+                NetAmount, VatAmount, NetAmountRon, VatAmountRon)
+            SELECT InvoiceId, [LineNo] + 1, 5, N'Transport fără sursă', UomId, 1, 1, 10, VatRateId, VatPercent, VatCategoryCode, 10, 2.10, 10, 2.10
+            FROM sales.SalesInvoiceLine WHERE InvoiceId = @I; SELECT 1;
+            """, new { I = mixed.Id });
+        var uom = await Query<int>("SELECT TOP (1) Id FROM core.UnitOfMeasure ORDER BY Id");
+        var vat = await Query<int>("SELECT TOP (1) Id FROM core.VatRate WHERE Code = N'S21' ORDER BY ValidFrom DESC");
+        var manual = await Send(new SaveInvoice(null, null, Today, partner, "RON", null, null, null, null, null, null, null, null, null,
+            [new SalesInvoiceLineInput(null, null, "Servicii de consultanță", uom, 1m, 1000m, null, vat, null, null)], null, null));
+
+        Assert.True(await SourcesValidated(fromNote.Id));
+        Assert.False(await SourcesValidated(mixed.Id));
+        Assert.False(await SourcesValidated(manual.Id));
+        // Factura altei firme si factura inexistenta nu au surse validate (SP-25).
+        Assert.False(await SourcesValidated(fromNote.Id, Database.OtherCompanyId));
+        Assert.False(await SourcesValidated(long.MaxValue));
+
+        await BlockCustomer(partner, onPartnerCard);
+
+        // Criteriul 2: fara sursa si amestecata, refuzate ca pana acum.
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(manual.Id, manual.RowVersion))));
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(mixed.Id, mixed.RowVersion))));
+
+        // Criteriul 4: avizul care nu mai e validat in momentul validarii (stornat, starea 8) nu da exceptia.
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET [Status] = 8 WHERE Id = @Id; SELECT 1;", new { note.Header.Id });
+        Assert.False(await SourcesValidated(afterReversal.Id));
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(afterReversal.Id, afterReversal.RowVersion))));
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET [Status] = @S WHERE Id = @Id; SELECT 1;", new { note.Header.Id, S = (byte)note.Header.Status });
+
+        // Criteriul 1: toate liniile dintr-un aviz validat.
+        var state = await Send(new ValidateInvoice(fromNote.Id, fromNote.RowVersion));
+        Assert.Equal(SalesInvoiceStatus.Validated, state.Status);
+        Assert.NotNull(state.Number);
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(afterReversal.Id, afterReversal.RowVersion))).Status);
+    }
+
+    /// <summary>
+    /// R148, criteriile 2 si 4: factura cu livrare a unui client blocat ramane refuzata (livrarea ei e noua); pe procedura de citire, linia de comanda
+    /// conteaza numai cat comanda e confirmata sau inchisa, linia de raport de consum cat raportul e validat, regularizarea cat avansul e validat sau
+    /// incasat, iar sursa altei firme nu conteaza (SP-25).
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R148")]
+    public async Task A_blocked_customer_gets_no_invoice_with_delivery_and_an_order_line_counts_only_while_the_order_is_confirmed()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client Blocat Livrare SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var c = await Catalog(9m);
+        await Query<int>("UPDATE sales.PriceList SET IsDefault = 0 WHERE CompanyId = @C AND Id <> @L; UPDATE sales.PriceList SET IsDefault = 1 WHERE Id = @L; SELECT 1;",
+            new { C = Database.CompanyId, L = c.ListId });
+        FakeStockLedger.Costs[c.Variant] = 5m;
+        var withDelivery = await Send(new SaveInvoice(null, await Transaction("FV-LIV"), Today, partner, "RON", null, null, null, null, null, null, null, warehouse,
+            null, [new SalesInvoiceLineInput(null, c.Variant, null, null, 10m, null, null, null, null, null)], null, null));
+        // Avizul intern e in ciorna: nu e document anterior validat.
+        Assert.False(await SourcesValidated(withDelivery.Id));
+
+        var order = await ConfirmedOrder(partner, c.ListId, warehouse, c.Variant, 40m);
+        var note = await Delivered(order, 40m);
+        var fromNote = await InvoiceFrom(note, 40m);
+        // O factura validata inaintea blocarii, folosita mai jos ca factura de avans regularizata.
+        var uom = await Query<int>("SELECT TOP (1) Id FROM core.UnitOfMeasure ORDER BY Id");
+        var vat = await Query<int>("SELECT TOP (1) Id FROM core.VatRate WHERE Code = N'S21' ORDER BY ValidFrom DESC");
+        var advance = await Send(new SaveInvoice(null, null, Today, partner, "RON", null, null, null, null, null, null, null, null, null,
+            [new SalesInvoiceLineInput(null, null, "Avans servicii", uom, 1m, 100m, null, vat, null, null)], null, null));
+        await Send(new ValidateInvoice(advance.Id, advance.RowVersion));
+
+        await BlockCustomer(partner, onPartnerCard: false);
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(withDelivery.Id, withDelivery.RowVersion))));
+        // Chiar cu avizul intern trecut fortat in Validat, factura cu livrare ramane refuzata.
+        var internalNote = (await Send(new GetInvoice(withDelivery.Id))).Header.InternalDeliveryNoteId!.Value;
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET [Status] = 3, Number = N'INTERN-R148' WHERE Id = @Id; SELECT 1;", new { Id = internalNote });
+        Assert.False(await SourcesValidated(withDelivery.Id));
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(withDelivery.Id, withDelivery.RowVersion))));
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET [Status] = 1, Number = NULL WHERE Id = @Id; SELECT 1;", new { Id = internalNote });
+
+        // Linia de comanda (sursa 2): comanda confirmata (3) sau inchisa (4) e document validat; anulata (9), nu.
+        await Query<int>("UPDATE sales.SalesInvoiceLine SET SourceKind = 2, SalesOrderLineId = @L WHERE InvoiceId = @I; SELECT 1;",
+            new { I = fromNote.Id, L = order.Lines[0].Id });
+        Assert.True(await SourcesValidated(fromNote.Id));
+        await Query<int>("UPDATE sales.SalesOrder SET [Status] = 4 WHERE Id = @Id; SELECT 1;", new { order.Header.Id });
+        Assert.True(await SourcesValidated(fromNote.Id));
+        await Query<int>("UPDATE sales.SalesOrder SET [Status] = 9 WHERE Id = @Id; SELECT 1;", new { order.Header.Id });
+        Assert.False(await SourcesValidated(fromNote.Id));
+        // Comanda confirmata a altei firme nu e sursa validata (SP-25).
+        await Query<int>("UPDATE sales.SalesOrder SET [Status] = 3, CompanyId = @O WHERE Id = @Id; SELECT 1;", new { order.Header.Id, O = Database.OtherCompanyId });
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Query<int>("UPDATE sales.SalesOrder SET CompanyId = @C WHERE Id = @Id; SELECT 1;", new { order.Header.Id, C = Database.CompanyId });
+        Assert.True(await SourcesValidated(fromNote.Id));
+
+        // Linia de raport de consum (sursa 4): raportul validat (3) e document validat; facturat (4) sau al altei firme, nu.
+        var reportLine = await Query<long>("""
+            INSERT INTO sales.ConsignmentReport (CompanyId, Number, DocDate, PartnerId, ConsignmentWarehouseId, PeriodFrom, PeriodTo, [Status], CreatedBy)
+            VALUES (@C, @N, CAST(SYSDATETIME() AS date), @P, @W, CAST(SYSDATETIME() AS date), CAST(SYSDATETIME() AS date), 3, 1);
+            INSERT INTO sales.ConsignmentReportLine (ReportId, [LineNo], ItemVariantId, QtyBase) VALUES (SCOPE_IDENTITY(), 1, @V, 40);
+            SELECT CAST(SCOPE_IDENTITY() AS bigint);
+            """, new { C = Database.CompanyId, N = Unique("RC-"), P = partner, W = warehouse, V = c.Variant });
+        Task<int> Report(byte status, int companyId) => Query<int>("""
+            UPDATE r SET [Status] = @S, CompanyId = @C FROM sales.ConsignmentReport AS r JOIN sales.ConsignmentReportLine AS l ON l.ReportId = r.Id WHERE l.Id = @L;
+            SELECT 1;
+            """, new { S = status, C = companyId, L = reportLine });
+        await Query<int>("UPDATE sales.SalesInvoiceLine SET SourceKind = 4, ConsignmentReportLineId = @L WHERE InvoiceId = @I; SELECT 1;",
+            new { I = fromNote.Id, L = reportLine });
+        Assert.True(await SourcesValidated(fromNote.Id));
+        await Report(4, Database.CompanyId);
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Report(3, Database.OtherCompanyId);
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Report(3, Database.CompanyId);
+        Assert.True(await SourcesValidated(fromNote.Id));
+
+        // Regularizarea avansului (sursa 6): factura de avans (InvoiceKind = 2) validata (3) sau incasata (4) e document validat; stornata (8), alt fel
+        // de factura sau a altei firme, nu.
+        Task<int> Advance(byte kind, byte status, int companyId) =>
+            Query<int>("UPDATE sales.SalesInvoice SET InvoiceKind = @K, [Status] = @S, CompanyId = @C WHERE Id = @Id; SELECT 1;",
+                new { K = kind, S = status, C = companyId, advance.Id });
+        await Advance(2, 3, Database.CompanyId);
+        await Query<int>("UPDATE sales.SalesInvoiceLine SET SourceKind = 6, AdvanceInvoiceId = @A WHERE InvoiceId = @I; SELECT 1;",
+            new { I = fromNote.Id, A = advance.Id });
+        Assert.True(await SourcesValidated(fromNote.Id));
+        await Advance(2, 4, Database.CompanyId);
+        Assert.True(await SourcesValidated(fromNote.Id));
+        await Advance(2, 8, Database.CompanyId);
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Advance(1, 3, Database.CompanyId);
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Advance(2, 3, Database.OtherCompanyId);
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Advance(1, 3, Database.CompanyId);
+
+        // Linia de aviz (sursa 1): avizul validat al altei firme nu e sursa validata (SP-25).
+        await Query<int>("UPDATE sales.SalesInvoiceLine SET SourceKind = 1 WHERE InvoiceId = @I; SELECT 1;", new { I = fromNote.Id });
+        Assert.True(await SourcesValidated(fromNote.Id));
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET CompanyId = @O WHERE Id = @Id; SELECT 1;", new { note.Header.Id, O = Database.OtherCompanyId });
+        Assert.False(await SourcesValidated(fromNote.Id));
+        await Query<int>("UPDATE sales.SalesDeliveryNote SET CompanyId = @C WHERE Id = @Id; SELECT 1;", new { note.Header.Id, C = Database.CompanyId });
+    }
+
     [Fact]
     [Trait("Criteriu", "02.03-V5-A4")]
     public async Task Invoice_numbers_follow_the_dates_of_the_series()

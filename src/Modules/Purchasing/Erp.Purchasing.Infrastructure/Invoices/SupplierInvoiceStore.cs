@@ -77,6 +77,9 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             r.UomFactor, r.UnitPrice, r.DiscountPct, r.VatRateId, r.CostCenterId, r.ProjectId, r.PartnerId, r.CurrencyCode.Trim(), r.ExchangeRate, r.IsStockable, r.SourceNumber,
             r.ReceiptVatPerBaseRon, r.AlreadyInvoicedAtReceipt == 1, r.VatOperationType, r.DeductiblePct, r.LineKind, r.NonStockAssetKind, r.ReceiptNetPerBaseRon))];
 
+    public Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<bool>(session.Proc("purch.usp_SupplierInvoice_SourcesValidated", new { CompanyId = companyId, InvoiceId = invoiceId }, ct));
+
     public async Task<InvoicePartnerData?> GetPartnerAsync(int companyId, int partnerId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<PartnerRow>(session.Proc("purch.usp_SupplierInvoice_PartnerData", new { CompanyId = companyId, PartnerId = partnerId }, ct))
             .ConfigureAwait(false) is { } p

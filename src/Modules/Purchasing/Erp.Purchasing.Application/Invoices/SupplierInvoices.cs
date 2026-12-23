@@ -119,6 +119,12 @@ public interface ISupplierInvoiceStore
 
     Task<InvoicePartnerData?> GetPartnerAsync(int companyId, int partnerId, CancellationToken ct);
 
+    /// <summary>
+    /// Trasabilitatea (purch.usp_SupplierInvoice_SourcesValidated; R148, 23.12.2026): factura are linii și fiecare are ca sursă un document anterior validat acum
+    /// (NIR validat, comandă trimisă, confirmată sau închisă, avans validat).
+    /// </summary>
+    Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct);
+
     /// <summary>Procentele cotelor de TVA (Nucleu), după Id.</summary>
     Task<IReadOnlyDictionary<int, decimal>> GetVatPercentsAsync(IReadOnlyCollection<int> vatRateIds, CancellationToken ct);
 

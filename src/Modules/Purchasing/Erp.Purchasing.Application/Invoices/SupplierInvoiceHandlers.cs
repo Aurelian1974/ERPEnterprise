@@ -339,14 +339,21 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         var partner = await builder.PartnerAsync(h.PartnerId, cancellationToken).ConfigureAwait(false);
         // Nota de credit corectează facturi vechi: se validează și de la un furnizor blocat (hotărât la R98, 17.12.2026).
         var blocksApply = h.DocKind != SupplierInvoiceKind.CreditNote;
-        if (!partner.IsActive || !partner.IsSupplier || (partner.IsBlocked && blocksApply))
+        // Trasabilitatea (hotărât la R148, 23.12.2026): factura cu toate liniile dintr-un document anterior validat (NIR, comandă trimisă, avans) se validează
+        // și de la un furnizor blocat, în firmă sau pe fișa partenerului. Furnizorul inactiv sau fără rol rămâne refuzat.
+        // Starea surselor se citește o singură dată și numai când o blocare ar opri validarea.
+        bool? traced = null;
+        async Task<bool> TracedAsync() => traced ??= await store.AreSourcesValidatedAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
+
+        if (!partner.IsActive || !partner.IsSupplier || (partner.IsBlocked && blocksApply && !await TracedAsync().ConfigureAwait(false)))
         {
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.SupplierInvalid, "Furnizorul este inactiv, nu mai are rolul de furnizor sau e blocat în firmă.");
         }
 
-        if (blocksApply)
+        if (blocksApply && await blocks.GetBlockReasonAsync(h.PartnerId, cancellationToken).ConfigureAwait(false) is { } partnerBlock
+            && !await TracedAsync().ConfigureAwait(false))
         {
-            await blocks.EnsureNotBlockedAsync(h.PartnerId, cancellationToken).ConfigureAwait(false);
+            throw Suppliers.SupplierBlockGuard.SupplierBlocked(partnerBlock);
         }
 
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.AccountingDate, cancellationToken).ConfigureAwait(false);

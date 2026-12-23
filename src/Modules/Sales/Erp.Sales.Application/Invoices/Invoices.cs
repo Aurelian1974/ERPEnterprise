@@ -180,6 +180,12 @@ public interface IInvoiceStore
     /// <summary>Liniile raportului de consum al firmei.</summary>
     Task<IReadOnlyList<InvoiceConsignmentSource>> GetConsignmentSourceAsync(int companyId, long reportId, CancellationToken ct);
 
+    /// <summary>
+    /// Trasabilitatea (sales.usp_Invoice_SourcesValidated; R148, 23.12.2026): factura are linii si fiecare are ca sursa un document anterior validat acum
+    /// (aviz validat, plecat sau livrat, comanda confirmata sau inchisa, raport de consum validat, avans validat sau incasat).
+    /// </summary>
+    Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct);
+
     Task<(byte[] RowVersion, IReadOnlyList<long> ClosedNoteIds)> ValidateAsync(int companyId, long id, DocumentNumber number, IReadOnlyList<InvoiceLineCost> costs,
         SalesEInvoiceStatus eInvoiceStatus, DateOnly? eInvoiceDeadline, byte[] rowVersion, int userId, CancellationToken ct);
 }
