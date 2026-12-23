@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="NetArchTest.eNhancedEdition" />
+    <!-- Pornirea Erp.Host in proces, fara baza (HostStartupTests, R193). -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,6 +20,8 @@
   <!-- Toate assembly-urile modulelor si gazdele care le compun; modulele noi se adauga aici. -->
   <ItemGroup>
     <ProjectReference Include="..\..\Host\Erp.Host\Erp.Host.csproj" />
+    <!-- Sub alias: si Erp.Worker are o clasa Program; testul lui de pornire il incarca dupa nume (WorkerStartupTests). -->
+    <ProjectReference Include="..\..\Worker\Erp.Worker\Erp.Worker.csproj" Aliases="worker" />
     <ProjectReference Include="..\..\Modules\Core\Erp.Core.Api\Erp.Core.Api.csproj" />
     <ProjectReference Include="..\..\Modules\Core\Erp.Core.Infrastructure\Erp.Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Finance\Erp.Finance.Api\Erp.Finance.Api.csproj" />
