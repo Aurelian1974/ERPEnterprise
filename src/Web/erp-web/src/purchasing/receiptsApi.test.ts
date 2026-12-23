@@ -11,8 +11,9 @@ import {
   hasDifference,
   isCounting,
   isEditable,
-  netByCurrency,
   todayRows,
+  validatedTotals,
+  workingOverflow,
   type DeliveryNoteRow,
   type ReceiptRow,
 } from './receiptsApi';
@@ -165,17 +166,26 @@ describe('reguli ale NIR-ului', () => {
     expect(totals.gross).toBe('13605.03');
   });
 
-  it('valorile se aduna pe monede, nu intre monede', () => {
+  it('valorile validate azi raman pe monede, asa cum le-a adunat serverul', () => {
     expect(
-      netByCurrency([
-        { currencyCode: 'RON', netAmount: '10' },
-        { currencyCode: 'EUR', netAmount: '5' },
-        { currencyCode: 'RON', netAmount: '2.5' },
-      ]),
+      validatedTotals({
+        validatedTotals: [
+          { currencyCode: 'EUR', receiptCount: 1, netAmount: '5.00' },
+          { currencyCode: 'RON', receiptCount: 2, netAmount: '12.50' },
+        ],
+      }),
     ).toEqual([
       { currency: 'EUR', amount: '5.00' },
       { currency: 'RON', amount: '12.50' },
     ]);
+    expect(validatedTotals({ validatedTotals: [] })).toEqual([]);
+  });
+
+  it('spune cate NIR-uri in lucru sunt numai cand serverul a adus mai putine decat exista', () => {
+    const working = [receipt({ id: 1 }), receipt({ id: 2 })];
+    expect(workingOverflow({ working, workingTotal: 2 })).toBeNull();
+    expect(workingOverflow({ working, workingTotal: 640 })).toEqual({ shown: 2, total: 640 });
+    expect(workingOverflow({ working: [], workingTotal: 0 })).toBeNull();
   });
 });
 

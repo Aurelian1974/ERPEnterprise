@@ -21,6 +21,28 @@ internal sealed class ListGoodsReceiptsHandler(IGoodsReceiptStore store, Receipt
     }
 }
 
+internal sealed class GetGoodsReceiptsTodayHandler(IGoodsReceiptStore store, ReceiptWarehouseAccess access, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetGoodsReceiptsToday, GoodsReceiptToday>
+{
+    public async Task<GoodsReceiptToday> Handle(GetGoodsReceiptsToday request, CancellationToken cancellationToken)
+    {
+        // Gestiunile nepermise se scot înaintea numărării (A4 8), ca indicatorii și „ultimele 10” să fie numai ale NIR-urilor pe care le vede utilizatorul.
+        var warehouses = await access.FilterAsync(await store.GetWarehousesAsync(context.CompanyId, cancellationToken).ConfigureAwait(false), id => id,
+            cancellationToken).ConfigureAwait(false);
+        if (warehouses.Count == 0)
+        {
+            return GoodsReceiptToday.Empty;
+        }
+
+        // „Azi” e ziua României de pe server (NET-29), nu ziua trimisă de browser.
+        var today = await store.GetTodayAsync(context.CompanyId, warehouses, RomaniaTime.Today(time), cancellationToken).ConfigureAwait(false);
+        // Recepția oarbă: cât NIR-ul e „În numărare”, valorile nu se văd fără dreptul de prețuri (A4 4.3 pasul 1).
+        return context.HasPermission(PurchasingPermissions.PriceListView)
+            ? today
+            : today with { Working = [.. today.Working.Select(r => r.Status == GoodsReceiptStatus.Counting ? r with { NetAmount = 0m, NetAmountRon = 0m, VatAmountRon = 0m } : r)] };
+    }
+}
+
 internal sealed class GetGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptWarehouseAccess access, ICurrentContext context) : IQueryHandler<GetGoodsReceipt, GoodsReceiptDetail>
 {
     public async Task<GoodsReceiptDetail> Handle(GetGoodsReceipt request, CancellationToken cancellationToken)

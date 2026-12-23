@@ -18,6 +18,25 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         }, ct)).ConfigureAwait(false)).Select(r => new GoodsReceiptRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReceiptDate,
             (GoodsReceiptStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.SupplierDocNo, r.InvoicedPct, r.RowVersion))];
 
+    public async Task<IReadOnlyList<int>> GetWarehousesAsync(int companyId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<int>(session.Proc("purch.usp_GoodsReceipt_Warehouses", new { CompanyId = companyId }, ct)).ConfigureAwait(false)];
+
+    public async Task<GoodsReceiptToday> GetTodayAsync(int companyId, IReadOnlyCollection<int> warehouseIds, DateOnly today, CancellationToken ct)
+    {
+        var parameters = new DynamicParameters(new { CompanyId = companyId, Today = today });
+        parameters.Add("WarehouseIds", Tvp.Ids(warehouseIds, "core.IdList"));
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Today", parameters, ct)).ConfigureAwait(false);
+        var working = (await sets.ReadAsync<WorkingRow>().ConfigureAwait(false)).ToList();
+        var totals = (await sets.ReadAsync<ReceiptCurrencyTotal>().ConfigureAwait(false)).Select(t => t with { CurrencyCode = t.CurrencyCode.Trim() }).ToList();
+        var recent = (await sets.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
+        return new GoodsReceiptToday(
+            [.. working.Select(r => new GoodsReceiptRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReceiptDate, (GoodsReceiptStatus)r.Status,
+                r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.SupplierDocNo, r.InvoicedPct, r.RowVersion))],
+            working.Count == 0 ? 0 : working[0].Total, working.Count == 0 ? 0 : working[0].CountingTotal, totals.Sum(t => t.ReceiptCount), totals,
+            [.. recent.Select(r => new GoodsReceiptRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReceiptDate, (GoodsReceiptStatus)r.Status,
+                r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.SupplierDocNo, r.InvoicedPct, r.RowVersion))]);
+    }
+
     public async Task<GoodsReceiptDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
@@ -133,6 +152,9 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
 
     private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReceiptDate, byte Status, string CurrencyCode, decimal NetAmount,
         decimal NetAmountRon, decimal VatAmountRon, string? SupplierDocNo, decimal InvoicedPct, byte[] RowVersion);
+
+    private sealed record WorkingRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReceiptDate, byte Status, string CurrencyCode,
+        decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, string? SupplierDocNo, decimal InvoicedPct, byte[] RowVersion, int Total, int CountingTotal);
 
     private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, string TransactionCode, byte TransactionMode, string Behavior, int PartnerId, string PartnerName,
         int? DepotId, int WarehouseId, DateOnly ReceiptDate, DateOnly AccountingDate, string CurrencyCode, decimal ExchangeRate, DateOnly? ExchangeRateDate, byte SupplierDocKind,

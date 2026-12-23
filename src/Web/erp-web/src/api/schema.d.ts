@@ -10565,16 +10565,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/purchasing/receipts": {
+    "/api/purchasing/receipts/today": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ListGoodsReceipts"];
+        get: operations["GetGoodsReceiptsToday"];
         put?: never;
-        post: operations["CreateGoodsReceipt"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10623,6 +10623,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PreviewReceiptAmounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateGoodsReceipt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10693,16 +10709,16 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/purchasing/invoices": {
+    "/api/purchasing/invoices/register": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ListSupplierInvoices"];
+        get: operations["SearchSupplierInvoices"];
         put?: never;
-        post: operations["CreateSupplierInvoice"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10719,6 +10735,22 @@ export interface paths {
         get: operations["GetSupplierInvoice"];
         put: operations["UpdateSupplierInvoice"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateSupplierInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11973,14 +12005,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/purchasing/customs-declarations": {
+    "/api/purchasing/customs-declarations/register": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ListCustomsDeclarations"];
+        get: operations["SearchCustomsDeclarations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -25357,6 +25389,16 @@ export interface components {
             total: number;
             rows: components["schemas"]["CostSourceReceipt"][];
         };
+        CostSourcePageOfCustomsDeclarationRow: {
+            /** Format: int32 */
+            total: number;
+            rows: components["schemas"]["CustomsDeclarationRow"][];
+        };
+        CostSourcePageOfSupplierInvoiceRow: {
+            /** Format: int32 */
+            total: number;
+            rows: components["schemas"]["SupplierInvoiceRow"][];
+        };
         CostSourceReceipt: {
             /** Format: int64 */
             id: number;
@@ -30069,6 +30111,17 @@ export interface components {
             warnings: string[];
         };
         GoodsReceiptStatus: number;
+        GoodsReceiptToday: {
+            working: components["schemas"]["GoodsReceiptRow"][];
+            /** Format: int32 */
+            workingTotal: number;
+            /** Format: int32 */
+            countingTotal: number;
+            /** Format: int32 */
+            validatedCount: number;
+            validatedTotals: components["schemas"]["ReceiptCurrencyTotal"][];
+            recent: components["schemas"]["GoodsReceiptRow"][];
+        };
         GoodsReceiptValidated: {
             /** Format: int64 */
             id: number;
@@ -37615,6 +37668,13 @@ export interface components {
             rowVersion: string;
             /** Format: int32 */
             pendingCount: number;
+        };
+        ReceiptCurrencyTotal: {
+            currencyCode: string;
+            /** Format: int32 */
+            receiptCount: number;
+            /** Format: decimal */
+            netAmount: string;
         };
         ReceiptDiscrepancyDto: {
             /** Format: int64 */
@@ -91530,15 +91590,9 @@ export interface operations {
             };
         };
     };
-    ListGoodsReceipts: {
+    GetGoodsReceiptsToday: {
         parameters: {
-            query?: {
-                Status?: components["schemas"]["GoodsReceiptStatus"];
-                PartnerId?: number;
-                WarehouseId?: number;
-                From?: string;
-                To?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -91551,71 +91605,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GoodsReceiptRow"][];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    "application/json": components["schemas"]["GoodsReceiptToday"];
                 };
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    CreateGoodsReceipt: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveGoodsReceipt"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GoodsReceiptSaved"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -91809,6 +91803,57 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveGoodsReceipt"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92036,13 +92081,14 @@ export interface operations {
             };
         };
     };
-    ListSupplierInvoices: {
+    SearchSupplierInvoices: {
         parameters: {
             query?: {
                 Status?: components["schemas"]["SupplierInvoiceStatus"];
-                PartnerId?: number;
-                From?: string;
-                To?: string;
+                BlockedOnly?: boolean;
+                Search?: string;
+                Skip?: number;
+                Take?: number;
             };
             header?: never;
             path?: never;
@@ -92056,7 +92102,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupplierInvoiceRow"][];
+                    "application/json": components["schemas"]["CostSourcePageOfSupplierInvoiceRow"];
                 };
             };
             /** @description Bad Request */
@@ -92070,57 +92116,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    CreateSupplierInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveSupplierInvoice"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SupplierInvoiceSaved"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -92223,6 +92218,57 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CreateSupplierInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierInvoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoiceSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96156,12 +96202,12 @@ export interface operations {
             };
         };
     };
-    ListCustomsDeclarations: {
+    SearchCustomsDeclarations: {
         parameters: {
             query?: {
-                From?: string;
-                To?: string;
-                Status?: components["schemas"]["CustomsDeclarationStatus"];
+                Search?: string;
+                Skip?: number;
+                Take?: number;
             };
             header?: never;
             path?: never;
@@ -96175,7 +96221,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomsDeclarationRow"][];
+                    "application/json": components["schemas"]["CostSourcePageOfCustomsDeclarationRow"];
                 };
             };
             /** @description Bad Request */

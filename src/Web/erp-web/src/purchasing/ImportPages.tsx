@@ -8,14 +8,16 @@ import { ErrorBanner, SelectField, type Option } from '../components/Field';
 import { applyServerErrors } from '../components/forms';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useDebounced } from '../components/useDebounced';
 import { sumAmounts } from '../format/money';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { Pager } from '../partners/PartnersPage';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { moneyText } from './ordersApi';
 import { fileToBase64, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
-import { invoiceKeys } from './invoicesApi';
+import { invoiceKeys, lastPage } from './invoicesApi';
 import {
   COST_COMPONENTS,
   DEFAULT_COMPONENT,
@@ -89,9 +91,18 @@ function useAction() {
   return { error, busy, run };
 }
 
-/** a6-01: registrul DVI. */
+/** a6-01: registrul DVI, pe pagini, citit de pe server, cu căutare după număr, MRN sau furnizor. */
 export function CustomsDeclarationsPage() {
-  const list = useCustomsDeclarations();
+  const [search, setSearch] = useState('');
+  const debounced = useDebounced(search);
+  // Schimbarea căutării readuce prima pagină (pagina ține minte căutarea pentru care a fost aleasă).
+  const [paging, setPaging] = useState({ key: debounced, page: 1 });
+  const page = paging.key === debounced ? paging.page : 1;
+  const list = useCustomsDeclarations(debounced, page);
+  const rows = list.data?.rows ?? [];
+  // Pagina cerută a rămas dincolo de capăt (DVI-uri ieșite din căutare între timp): se revine la ultima care există, cu rândurile vechi pe ecran până vine ea.
+  const total = list.isPlaceholderData ? undefined : list.data?.total;
+  if (total !== undefined && page > lastPage(total)) setPaging({ key: debounced, page: lastPage(total) });
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -101,23 +112,45 @@ export function CustomsDeclarationsPage() {
         <h1>{t('menu.customs')}</h1>
       </div>
       <section className="card">
+        <div className="toolbar-row">
+          <input
+            className="cell-input search"
+            type="search"
+            value={search}
+            maxLength={100}
+            placeholder={t('purch.customs.search')}
+            aria-label={t('purch.customs.search')}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
-        <table className="grid">
+        {list.data === undefined && !list.isError && (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )}
+        <table className="simple" aria-busy={list.isFetching}>
           <thead>
             <tr>
-              <th>{t('purch.customs.number')}</th>
-              <th>MRN</th>
-              <th>{t('purch.customs.date')}</th>
-              <th>{t('purch.customs.partner')}</th>
-              <th className="num">{t('purch.customs.value')}</th>
-              <th className="num">{t('purch.customs.duty')}</th>
-              <th className="num">{t('purch.customs.vat')}</th>
-              <th>{t('purch.customs.vatMode')}</th>
-              <th>{t('purch.customs.status')}</th>
+              <th scope="col">{t('purch.customs.number')}</th>
+              <th scope="col">MRN</th>
+              <th scope="col">{t('purch.customs.date')}</th>
+              <th scope="col">{t('purch.customs.partner')}</th>
+              <th scope="col" className="num">
+                {t('purch.customs.value')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.customs.duty')}
+              </th>
+              <th scope="col" className="num">
+                {t('purch.customs.vat')}
+              </th>
+              <th scope="col">{t('purch.customs.vatMode')}</th>
+              <th scope="col">{t('purch.customs.status')}</th>
             </tr>
           </thead>
           <tbody>
-            {(list.data ?? []).map((r) => (
+            {rows.map((r) => (
               <tr key={r.id}>
                 <td>
                   <Link to={`/achizitii/dvi/${r.id}`}>{r.number ?? t('purch.customs.draft')}</Link>
@@ -134,15 +167,18 @@ export function CustomsDeclarationsPage() {
                 </td>
               </tr>
             ))}
-            {list.data?.length === 0 && (
+            {list.data?.total === 0 && (
               <tr>
                 <td colSpan={9} className="muted">
-                  {t('purch.customs.empty')}
+                  {t(debounced.trim() === '' ? 'purch.customs.empty' : 'purch.customs.none')}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        {list.data !== undefined && list.data.total > 0 && (
+          <Pager page={page} total={list.data.total} onPage={(next) => setPaging({ key: debounced, page: next })} />
+        )}
       </section>
     </div>
   );

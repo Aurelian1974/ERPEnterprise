@@ -9,6 +9,23 @@ namespace Erp.Purchasing.Application.Receipts;
 public sealed record GoodsReceiptRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReceiptDate, GoodsReceiptStatus Status, string CurrencyCode,
     decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, string? SupplierDocNo, decimal InvoicedPct, byte[] RowVersion);
 
+/// <summary>Valoarea fără TVA a NIR-urilor validate într-o zi, într-o monedă (o sumă între monede diferite nu are sens).</summary>
+public sealed record ReceiptCurrencyTotal(string CurrencyCode, int ReceiptCount, decimal NetAmount);
+
+/// <summary>
+/// „Recepții de azi” (A4 4.1, a4-01), numai din gestiunile utilizatorului: NIR-urile în lucru (cel mult <see cref="MaxWorking"/>, cu numărul lor total
+/// și câte din toate sunt „În numărare”),
+/// NIR-urile validate azi, numărate și adunate pe monede, și ultimele 10 validate sau stornate.
+/// </summary>
+public sealed record GoodsReceiptToday(IReadOnlyList<GoodsReceiptRow> Working, int WorkingTotal, int CountingTotal, int ValidatedCount,
+    IReadOnlyList<ReceiptCurrencyTotal> ValidatedTotals, IReadOnlyList<GoodsReceiptRow> Recent)
+{
+    /// <summary>Câte NIR-uri în lucru aduce cel mult ecranul (TOP din usp_GoodsReceipt_Today, SP-10).</summary>
+    public const int MaxWorking = 500;
+
+    public static GoodsReceiptToday Empty { get; } = new([], 0, 0, 0, [], []);
+}
+
 public sealed record GoodsReceiptHeaderDto(long Id, string? Number, int TransactionTypeId, string TransactionCode, TransactionMode TransactionMode, string Behavior, int PartnerId,
     string PartnerName, int? DepotId, int WarehouseId, DateOnly ReceiptDate, DateOnly AccountingDate, string CurrencyCode, decimal ExchangeRate, DateOnly? ExchangeRateDate,
     SupplierDocKind SupplierDocKind, string? SupplierDocNo, DateOnly? SupplierDocDate, GoodsReceiptStatus Status, bool IsReversal, long? ReversalOfId, long? ReversedById,
@@ -91,6 +108,12 @@ public interface IGoodsReceiptStore
 {
     Task<IReadOnlyList<GoodsReceiptRow>> ListAsync(int companyId, GoodsReceiptStatus? status, int? partnerId, int? warehouseId, DateOnly? from, DateOnly? to, CancellationToken ct);
 
+    /// <summary>Gestiunile în care firma are NIR-uri, pentru restrângerea pe gestiunile utilizatorului (usp_GoodsReceipt_Warehouses).</summary>
+    Task<IReadOnlyList<int>> GetWarehousesAsync(int companyId, CancellationToken ct);
+
+    /// <summary>„Recepții de azi” din gestiunile date, cu „azi” = ziua României (usp_GoodsReceipt_Today).</summary>
+    Task<GoodsReceiptToday> GetTodayAsync(int companyId, IReadOnlyCollection<int> warehouseIds, DateOnly today, CancellationToken ct);
+
     Task<GoodsReceiptDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<IReadOnlyList<ReceiptSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct);
@@ -135,6 +158,11 @@ public sealed record ReceiptDiscrepancyDto(long Id, long LineId, DiscrepancyKind
 [RequiresPermission(PurchasingPermissions.ReceiptView)]
 public sealed record ListGoodsReceipts(GoodsReceiptStatus? Status = null, int? PartnerId = null, int? WarehouseId = null, DateOnly? From = null, DateOnly? To = null)
     : IQuery<IReadOnlyList<GoodsReceiptRow>>;
+
+/// <summary>Ecranul „Recepții de azi” (A4 4.1): ce e în lucru, ce s-a validat azi și ultimele NIR-uri, din gestiunile utilizatorului.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.ReceiptView)]
+public sealed record GetGoodsReceiptsToday : IQuery<GoodsReceiptToday>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReceiptView)]

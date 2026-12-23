@@ -4,11 +4,12 @@ import { usePreview } from '../components/usePreview';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
-import { compareDecimals, decimalOf, positiveDecimal, subtractDecimals, sumAmounts } from '../format/money';
+import { compareDecimals, decimalOf, positiveDecimal, subtractDecimals } from '../format/money';
 import type { OrderRow } from './ordersApi';
 import { decimalText, parseDecimal } from './purchasingApi';
 
 export type ReceiptRow = components['schemas']['GoodsReceiptRow'];
+export type ReceiptsToday = components['schemas']['GoodsReceiptToday'];
 export type ReceiptDetail = components['schemas']['GoodsReceiptDetail'];
 export type ReceiptHeader = components['schemas']['GoodsReceiptHeaderDto'];
 export type ReceiptLine = components['schemas']['GoodsReceiptLineDto'];
@@ -65,7 +66,7 @@ export const ROLE_LABEL: Record<number, TextKey> = { 1: 'purch.receipt.role.1', 
 export const receiptKeys = {
   all: ['purchasing', 'receipts'] as const,
   amounts: ['purchasing', 'receipt-amounts'] as const,
-  list: (key: string) => ['purchasing', 'receipts', 'list', key] as const,
+  today: ['purchasing', 'receipts', 'today'] as const,
   detail: (id: number) => ['purchasing', 'receipts', 'detail', id] as const,
   report: (id: number) => ['purchasing', 'receipts', 'report', id] as const,
   committee: (warehouseId: number) => ['purchasing', 'receipts', 'committee', warehouseId] as const,
@@ -73,11 +74,11 @@ export const receiptKeys = {
   note: (id: number) => ['purchasing', 'delivery-notes', 'detail', id] as const,
 };
 
-export function useReceipts(status?: number) {
+/** „Recepții de azi” (a4-01): NIR-urile în lucru, cele validate azi (ziua serverului) pe monede și ultimele 10, din gestiunile utilizatorului. */
+export function useReceiptsToday() {
   return useQuery({
-    queryKey: receiptKeys.list(status === undefined ? 'all' : `status-${status}`),
-    queryFn: async ({ signal }) =>
-      unwrap(await api.GET('/api/purchasing/receipts', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
+    queryKey: receiptKeys.today,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/receipts/today', { signal })),
   });
 }
 
@@ -376,9 +377,12 @@ export function qtyPatch<T extends { counted: string; refused: string; tracking:
   return { ...patch, tracking: [{ ...only, qty: decimalText(after) }] } as unknown as Partial<T>;
 }
 
-/** Suma pe monede a valorilor NIR-urilor (o suma intre monede diferite nu are sens). */
-export function netByCurrency(rows: readonly Pick<ReceiptRow, 'currencyCode' | 'netAmount'>[]): { currency: string; amount: string }[] {
-  const totals = new Map<string, string>();
-  for (const r of rows) totals.set(r.currencyCode, sumAmounts([totals.get(r.currencyCode), r.netAmount]));
-  return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
+/** Valoarea NIR-urilor validate azi, pe monede, asa cum o aduna serverul (o suma intre monede diferite nu are sens); gol cand nu e niciunul. */
+export function validatedTotals(today: Pick<ReceiptsToday, 'validatedTotals'>): { currency: string; amount: string }[] {
+  return today.validatedTotals.map((x) => ({ currency: x.currencyCode, amount: x.netAmount }));
+}
+
+/** Serverul aduce cel mult 500 de NIR-uri in lucru: cand sunt mai multe, cate se arata si cate sunt in total; altfel null. */
+export function workingOverflow(today: Pick<ReceiptsToday, 'working' | 'workingTotal'>): { shown: number; total: number } | null {
+  return today.workingTotal > today.working.length ? { shown: today.working.length, total: today.workingTotal } : null;
 }

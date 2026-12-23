@@ -74,6 +74,16 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
                 CompanyId = companyId, From = from, To = to, Status = (byte?)status,
             }, ct)).ConfigureAwait(false))];
 
+    public async Task<CostSourcePage<CustomsDeclarationRow>> RegisterAsync(int companyId, CostSourceSearch search, CancellationToken ct)
+    {
+        // Două seturi: rândurile paginii și totalul pe căutare, numărat separat (o pagină de dincolo de capăt e goală, dar își păstrează totalul).
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsDeclaration_Register",
+            new { CompanyId = companyId, Search = search.Text, search.Skip, search.Take }, ct)).ConfigureAwait(false);
+        var rows = (await sets.ReadAsync<RegisterRow>().ConfigureAwait(false)).ToList();
+        return new(await sets.ReadSingleAsync<int>().ConfigureAwait(false), [.. rows.Select(r => new CustomsDeclarationRow(r.Id, r.Number, r.Mrn, r.DeclarationDate, r.PartnerId, r.PartnerName,
+            (ImportVatPaymentMode)r.VatPaymentMode, r.CustomsValueRon, r.DutyRon, r.VatRon, (CustomsDeclarationStatus)r.Status))]);
+    }
+
     public Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_CustomsDeclaration_SetStatus",
             new { Id = id, Status = (byte)status, Number = number, UserId = userId, RowVersion = rowVersion }, ct));
@@ -107,6 +117,9 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     }
 
     private sealed record InvoiceRow(long InvoiceId, int PartnerId, string CurrencyCode, decimal ExchangeRate, byte Status, string VatOperationType, string? DispatchCountryCode);
+
+    private sealed record RegisterRow(long Id, string? Number, string Mrn, DateOnly DeclarationDate, int PartnerId, string PartnerName, byte VatPaymentMode, decimal CustomsValueRon,
+        decimal DutyRon, decimal VatRon, byte Status);
 
     private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, int PartnerId, string PartnerName, string Mrn, DateOnly DeclarationDate,
         string? CustomsOfficeCode, int? BrokerPartnerId, string? DispatchCountryCode, string? OriginCountryCode, string PreferenceCode, string? ProofOfOriginType,

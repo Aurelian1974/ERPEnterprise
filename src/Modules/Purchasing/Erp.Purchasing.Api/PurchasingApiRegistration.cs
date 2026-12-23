@@ -259,8 +259,9 @@ public static class PurchasingApiRegistration
             .WithName("CancelSupplierDeliveryNote").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        purchasing.MapGet("/receipts", ([AsParameters] ListGoodsReceipts query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
-            .WithName("ListGoodsReceipts").Produces<IReadOnlyList<GoodsReceiptRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        // „Recepții de azi” (a4-01): NIR-urile în lucru, cele validate azi pe monede și ultimele 10, din gestiunile utilizatorului.
+        purchasing.MapGet("/receipts/today", (ISender sender, CancellationToken ct) => sender.Send(new GetGoodsReceiptsToday(), ct))
+            .WithName("GetGoodsReceiptsToday").Produces<GoodsReceiptToday>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/receipts/not-invoiced", (DateOnly asOf, ISender sender, CancellationToken ct) => sender.Send(new GetReceivedNotInvoiced(asOf), ct))
             .WithName("GetReceivedNotInvoiced").Produces<IReadOnlyList<ReceivedNotInvoicedRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/receipts/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetGoodsReceipt(id), ct))
@@ -287,8 +288,9 @@ public static class PurchasingApiRegistration
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Facturile de furnizor (A5.1): din NIR-uri sau din comanda (asistentul de generare) ori fara sursa, validate cu partida in F3 si contarea.
-        purchasing.MapGet("/invoices", ([AsParameters] ListSupplierInvoices query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
-            .WithName("ListSupplierInvoices").Produces<IReadOnlyList<SupplierInvoiceRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        // Registrul de pe ecran (a5-05): pe pagini, cu căutare.
+        purchasing.MapGet("/invoices/register", ([AsParameters] SearchSupplierInvoices query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchSupplierInvoices").Produces<CostSourcePage<SupplierInvoiceRow>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/invoices/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetSupplierInvoice(id), ct))
             .WithName("GetSupplierInvoice").Produces<SupplierInvoiceDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/invoices", (SaveSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null, RowVersion = null }, ct))
@@ -533,8 +535,8 @@ public static class PurchasingApiRegistration
             .WithName("ClosePurchaseRequestLine").Produces<PurchaseRequestStatus>().ProducesProblem(StatusCodes.Status409Conflict);
 
         // Importul (A6 4.2–4.6): DVI-ul, ratele vamale, costurile NIR-ului de import, CA-NIR, dosarele.
-        purchasing.MapGet("/customs-declarations", ([AsParameters] ListCustomsDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
-            .WithName("ListCustomsDeclarations").Produces<IReadOnlyList<CustomsDeclarationRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/customs-declarations/register", ([AsParameters] SearchCustomsDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchCustomsDeclarations").Produces<CostSourcePage<CustomsDeclarationRow>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/customs-declarations/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetCustomsDeclaration(id), ct))
             .WithName("GetCustomsDeclaration").Produces<CustomsDeclarationDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/customs-declarations/generate", (GenerateCustomsDeclaration body, ISender sender, CancellationToken ct) => sender.Send(body, ct))

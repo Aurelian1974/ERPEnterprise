@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
+import { PAGE_SIZE } from '../partners/partnerApi';
 
 export type InvoiceRow = components['schemas']['SupplierInvoiceRow'];
 export type InvoiceDetail = components['schemas']['SupplierInvoiceDetail'];
@@ -74,17 +75,38 @@ export function invoiceLabel(number: string | null | undefined, supplierDocNo: s
 
 export const invoiceKeys = {
   all: ['purchasing', 'invoices'] as const,
-  list: (status: number | undefined) => ['purchasing', 'invoices', 'list', status ?? 0] as const,
+  list: (criteria: InvoiceCriteria) =>
+    ['purchasing', 'invoices', 'list', criteria.status ?? 0, criteria.blockedOnly, criteria.search.trim(), criteria.page] as const,
   detail: (id: number) => ['purchasing', 'invoices', 'detail', id] as const,
   inbox: (status: number | undefined) => ['purchasing', 'invoices', 'inbox', status ?? 0] as const,
   inboxItem: (id: number) => ['purchasing', 'invoices', 'inbox-item', id] as const,
 };
 
-export function useInvoices(status?: number) {
+/** Registrul facturilor (a5-05): starea, „blocate la plată”, textul căutat și pagina (de la 1), toate aplicate pe server. */
+export interface InvoiceCriteria {
+  readonly status: number | undefined;
+  readonly blockedOnly: boolean;
+  readonly search: string;
+  readonly page: number;
+}
+
+export const invoiceQuery = (criteria: InvoiceCriteria) => ({
+  ...(criteria.status === undefined ? {} : { Status: criteria.status }),
+  ...(criteria.blockedOnly ? { BlockedOnly: true } : {}),
+  ...(criteria.search.trim() === '' ? {} : { Search: criteria.search.trim() }),
+  Skip: (criteria.page - 1) * PAGE_SIZE,
+  Take: PAGE_SIZE,
+});
+
+/** Ultima pagină care mai are rânduri pentru un total dat (cel puțin prima). */
+export const lastPage = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+export function useInvoices(criteria: InvoiceCriteria) {
   return useQuery({
-    queryKey: invoiceKeys.list(status),
-    queryFn: async ({ signal }) =>
-      unwrap(await api.GET('/api/purchasing/invoices', { params: { query: status === undefined ? {} : { Status: status } }, signal })),
+    queryKey: invoiceKeys.list(criteria),
+    // Pagina anterioară rămâne afișată cât se încarcă următoarea (UI-12).
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/invoices/register', { params: { query: invoiceQuery(criteria) }, signal })),
   });
 }
 

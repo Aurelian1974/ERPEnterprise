@@ -50,9 +50,12 @@ public sealed record BillingPlanInvoiceDto(long InvoiceId, string? Number, DateO
 public sealed record BillingPlanDetail(BillingPlanHeaderDto Header, IReadOnlyList<BillingPlanLineDto> Lines, IReadOnlyList<BillingPlanIndexationDto> Indexations,
     IReadOnlyList<BillingPlanInvoiceDto> Invoices)
 {
-    /// <summary>Precizia firmei, pusa de store la citire: cu ea se rotunjesc sumele planului (NET-14). Nu face parte din raspuns.</summary>
+    /// <summary>
+    /// Precizia firmei, pusa de store la citire: cu ea se rotunjesc sumele planului (NET-14). Nu face parte din raspuns, deci nu poate fi „required”:
+    /// System.Text.Json refuza un membru cerut si ignorat, iar Host-ul nu mai porneste (R193). Un plan construit fara ea da eroare la primul calcul.
+    /// </summary>
     [JsonIgnore]
-    public required PrecisionInfo Amounts { get; init; }
+    public PrecisionInfo Amounts { get; init; } = null!;
 
     /// <summary>Valoarea fara TVA a unei perioade intregi, cu liniile valabile la inceputul perioadei urmatoare, fiecare rotunjita ca pe factura.</summary>
     public decimal PeriodAmount => BillingIndexation.PeriodAmount(Header.NextPeriodStart ?? Header.StartDate,

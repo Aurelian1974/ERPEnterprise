@@ -96,6 +96,9 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   // Lista facturilor (a5-05) o conține printre cele validate.
   await page.getByRole('navigation', { name: 'Meniul principal' }).getByRole('link', { name: 'Facturi de furnizor' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Facturi de furnizor' })).toBeVisible();
+  // Registrul e paginat pe server: căutarea după numărul furnizorului o aduce singură, cu totalul căutării.
   await page.getByRole('button', { name: 'Validate' }).click();
+  await page.getByRole('searchbox', { name: 'Număr, numărul furnizorului sau furnizor…' }).fill(number);
   await expect(page.getByRole('row', { name: new RegExp(number) })).toBeVisible();
+  await expect(page.getByText('1–1 din 1')).toBeVisible();
 });

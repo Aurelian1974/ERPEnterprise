@@ -2,6 +2,7 @@ using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Settings;
@@ -14,6 +15,13 @@ internal sealed class ListSupplierInvoicesHandler(ISupplierInvoiceStore store, I
 {
     public Task<IReadOnlyList<SupplierInvoiceRow>> Handle(ListSupplierInvoices request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.Status, request.PartnerId, request.From, request.To, cancellationToken);
+}
+
+internal sealed class SearchSupplierInvoicesHandler(ISupplierInvoiceStore store, ICurrentContext context)
+    : IQueryHandler<SearchSupplierInvoices, CostSourcePage<SupplierInvoiceRow>>
+{
+    public Task<CostSourcePage<SupplierInvoiceRow>> Handle(SearchSupplierInvoices request, CancellationToken cancellationToken) =>
+        store.RegisterAsync(context.CompanyId, request.Status, request.BlockedOnly, CostSources.Of(request), cancellationToken);
 }
 
 internal sealed class GetSupplierInvoiceHandler(ISupplierInvoiceStore store, ICurrentContext context) : IQueryHandler<GetSupplierInvoice, SupplierInvoiceDetail>

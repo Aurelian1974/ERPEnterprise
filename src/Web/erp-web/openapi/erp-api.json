@@ -56483,137 +56483,25 @@
         }
       }
     },
-    "/api/purchasing/receipts": {
+    "/api/purchasing/receipts/today": {
       "get": {
         "tags": [
           "Purchasing"
         ],
-        "operationId": "ListGoodsReceipts",
-        "parameters": [
-          {
-            "name": "Status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/GoodsReceiptStatus"
-            }
-          },
-          {
-            "name": "PartnerId",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "WarehouseId",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "From",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "To",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
+        "operationId": "GetGoodsReceiptsToday",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/GoodsReceiptRow"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/GoodsReceiptToday"
                 }
               }
             }
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "operationId": "CreateGoodsReceipt",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveGoodsReceipt"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GoodsReceiptSaved"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -56861,6 +56749,66 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/receipts": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CreateGoodsReceipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGoodsReceipt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoodsReceiptSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -57145,12 +57093,12 @@
         }
       }
     },
-    "/api/purchasing/invoices": {
+    "/api/purchasing/invoices/register": {
       "get": {
         "tags": [
           "Purchasing"
         ],
-        "operationId": "ListSupplierInvoices",
+        "operationId": "SearchSupplierInvoices",
         "parameters": [
           {
             "name": "Status",
@@ -57160,27 +57108,36 @@
             }
           },
           {
-            "name": "PartnerId",
+            "name": "BlockedOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Skip",
             "in": "query",
             "schema": {
               "type": "integer",
-              "format": "int32"
+              "format": "int32",
+              "default": 0
             }
           },
           {
-            "name": "From",
+            "name": "Take",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "To",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "date"
+              "type": "integer",
+              "format": "int32",
+              "default": 50
             }
           }
         ],
@@ -57190,10 +57147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SupplierInvoiceRow"
-                  }
+                  "$ref": "#/components/schemas/CostSourcePageOfSupplierInvoiceRow"
                 }
               }
             }
@@ -57210,64 +57164,6 @@
           },
           "403": {
             "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "operationId": "CreateSupplierInvoice",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveSupplierInvoice"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SupplierInvoiceSaved"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -57398,6 +57294,66 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/invoices": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "CreateSupplierInvoice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierInvoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierInvoiceSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -62658,34 +62614,36 @@
         }
       }
     },
-    "/api/purchasing/customs-declarations": {
+    "/api/purchasing/customs-declarations/register": {
       "get": {
         "tags": [
           "Purchasing"
         ],
-        "operationId": "ListCustomsDeclarations",
+        "operationId": "SearchCustomsDeclarations",
         "parameters": [
           {
-            "name": "From",
+            "name": "Search",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "date"
+              "type": "string"
             }
           },
           {
-            "name": "To",
+            "name": "Skip",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "date"
+              "type": "integer",
+              "format": "int32",
+              "default": 0
             }
           },
           {
-            "name": "Status",
+            "name": "Take",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/CustomsDeclarationStatus"
+              "type": "integer",
+              "format": "int32",
+              "default": 50
             }
           }
         ],
@@ -62695,10 +62653,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CustomsDeclarationRow"
-                  }
+                  "$ref": "#/components/schemas/CostSourcePageOfCustomsDeclarationRow"
                 }
               }
             }
@@ -122158,6 +122113,44 @@
           }
         }
       },
+      "CostSourcePageOfCustomsDeclarationRow": {
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomsDeclarationRow"
+            }
+          }
+        }
+      },
+      "CostSourcePageOfSupplierInvoiceRow": {
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierInvoiceRow"
+            }
+          }
+        }
+      },
       "CostSourceReceipt": {
         "required": [
           "id",
@@ -139354,6 +139347,49 @@
       },
       "GoodsReceiptStatus": {
         "type": "integer"
+      },
+      "GoodsReceiptToday": {
+        "required": [
+          "working",
+          "workingTotal",
+          "countingTotal",
+          "validatedCount",
+          "validatedTotals",
+          "recent"
+        ],
+        "type": "object",
+        "properties": {
+          "working": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoodsReceiptRow"
+            }
+          },
+          "workingTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countingTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validatedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validatedTotals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptCurrencyTotal"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoodsReceiptRow"
+            }
+          }
+        }
       },
       "GoodsReceiptValidated": {
         "required": [
@@ -166614,6 +166650,27 @@
           "pendingCount": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ReceiptCurrencyTotal": {
+        "required": [
+          "currencyCode",
+          "receiptCount",
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "currencyCode": {
+            "type": "string"
+          },
+          "receiptCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
           }
         }
       },

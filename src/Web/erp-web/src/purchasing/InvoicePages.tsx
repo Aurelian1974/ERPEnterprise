@@ -3,9 +3,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { useDebounced } from '../components/useDebounced';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
+import { Pager } from '../partners/PartnersPage';
 import { GroupInvoiceMatches } from '../fixedAssets/GroupTransferPanels';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
@@ -28,6 +30,7 @@ import {
   invoiceApi,
   invoiceKeys,
   invoiceLabel,
+  lastPage,
   needsDecision,
   useInbox,
   useInboxItem,
@@ -289,13 +292,26 @@ const VIEWS = [
   { key: 'validated', label: 'purch.invoice.view.validated', status: InvoiceStatus.validated },
 ] as const;
 
-/** Facturile de furnizor (A5, ecranul a5-05): lista pe stări, cu blocarea la plată și starea potrivirii; inbox-ul e-Factura e la un clic. */
+/**
+ * Facturile de furnizor (A5, ecranul a5-05): registrul pe pagini, citit de pe server, pe stări, cu blocarea la plată și căutare după număr, numărul furnizorului
+ * sau furnizor; inbox-ul e-Factura e la un clic.
+ */
 export function InvoicesPage() {
   const [view, setView] = useState<(typeof VIEWS)[number]['key']>('all');
   const [blockedOnly, setBlockedOnly] = useState(false);
+  const [search, setSearch] = useState('');
+  const debounced = useDebounced(search);
   const status = VIEWS.find((v) => v.key === view)?.status;
-  const invoices = useInvoices(status);
-  const rows = (invoices.data ?? []).filter((r) => !blockedOnly || (r.paymentBlockReason !== null && r.paymentBlockReason !== undefined));
+  // Schimbarea filtrului sau a căutării readuce prima pagină (pagina ține minte filtrul pentru care a fost aleasă).
+  const filterKey = JSON.stringify([view, blockedOnly, debounced]);
+  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+  const page = paging.key === filterKey ? paging.page : 1;
+  const invoices = useInvoices({ status, blockedOnly, search: debounced, page });
+  const rows = invoices.data?.rows ?? [];
+  // Pagina cerută a rămas dincolo de capăt (facturi ieșite din filtru între timp): se revine la ultima care există, cu rândurile vechi pe ecran până vine ea.
+  const total = invoices.isPlaceholderData ? undefined : invoices.data?.total;
+  if (total !== undefined && page > lastPage(total)) setPaging({ key: filterKey, page: lastPage(total) });
+  const filtered = view !== 'all' || blockedOnly || debounced.trim() !== '';
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -323,6 +339,17 @@ export function InvoicesPage() {
             <input type="checkbox" checked={blockedOnly} onChange={(e) => setBlockedOnly(e.target.checked)} /> {t('purch.invoice.view.blocked')}
           </label>
         </div>
+        <div className="toolbar-row">
+          <input
+            className="cell-input search"
+            type="search"
+            value={search}
+            maxLength={100}
+            placeholder={t('purch.invoice.list.search')}
+            aria-label={t('purch.invoice.list.search')}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         {invoices.data === undefined ? (
           invoices.isError ? (
             <LoadError message={problemText(invoices.error)} onRetry={() => void invoices.refetch()} />
@@ -331,10 +358,10 @@ export function InvoicesPage() {
               {t('app.loading')}
             </p>
           )
-        ) : rows.length === 0 ? (
-          <p className="muted">{t('purch.invoice.list.empty')}</p>
+        ) : invoices.data.total === 0 ? (
+          <p className="muted">{t(filtered ? 'purch.invoice.list.none' : 'purch.invoice.list.empty')}</p>
         ) : (
-          <table className="simple">
+          <table className="simple" aria-busy={invoices.isFetching}>
             <thead>
               <tr>
                 <th scope="col">{t('purch.invoice.col.number')}</th>
@@ -375,6 +402,9 @@ export function InvoicesPage() {
               ))}
             </tbody>
           </table>
+        )}
+        {invoices.data !== undefined && invoices.data.total > 0 && (
+          <Pager page={page} total={invoices.data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />
         )}
       </section>
     </div>

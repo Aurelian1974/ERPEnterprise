@@ -4,6 +4,7 @@ using Dapper;
 using Erp.Core.Contracts;
 using Erp.Data;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Contracts;
 
@@ -21,6 +22,20 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         }, ct)).ConfigureAwait(false)).Select(r => new SupplierInvoiceRow(r.Id, (SupplierInvoiceKind)r.DocKind, r.Number, r.SupplierDocNo, r.PartnerId, r.PartnerName,
             r.DocumentDate, r.AccountingDate, (SupplierInvoiceStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount,
             r.TotalAmountRon, r.MatchStatus, r.ApprovalStatus, r.PaymentBlockReason, r.EInvoiceStatus, r.TransactionCode, r.RowVersion))];
+
+    public async Task<CostSourcePage<SupplierInvoiceRow>> RegisterAsync(int companyId, SupplierInvoiceStatus? status, bool blockedOnly, CostSourceSearch search,
+        CancellationToken ct)
+    {
+        // Două seturi: rândurile paginii și totalul pe filtru, numărat separat (o pagină de dincolo de capăt e goală, dar își păstrează totalul).
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_Register", new
+        {
+            CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, BlockedOnly = blockedOnly, Search = search.Text, search.Skip, search.Take,
+        }, ct)).ConfigureAwait(false);
+        var rows = (await sets.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
+        return new(await sets.ReadSingleAsync<int>().ConfigureAwait(false), [.. rows.Select(r => new SupplierInvoiceRow(r.Id, (SupplierInvoiceKind)r.DocKind, r.Number, r.SupplierDocNo,
+            r.PartnerId, r.PartnerName, r.DocumentDate, r.AccountingDate, (SupplierInvoiceStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount,
+            r.TotalAmountRon, r.MatchStatus, r.ApprovalStatus, r.PaymentBlockReason, r.EInvoiceStatus, r.TransactionCode, r.RowVersion))]);
+    }
 
     public async Task<SupplierInvoiceDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {

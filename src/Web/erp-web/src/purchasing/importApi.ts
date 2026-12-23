@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
+import { PAGE_SIZE } from '../partners/partnerApi';
 
 // Importul și costurile de achiziție (02.04 A6): DVI-ul, datele de comerț exterior ale facturii și VIES, costurile NIR-ului de import, repartizarea (CA-NIR),
 // dosarele de import și nomenclatoarele INS din Nucleu.
@@ -94,7 +95,7 @@ export function dutyGap(line: CustomsLine): string | null {
 
 export const importKeys = {
   all: ['purchasing', 'import'] as const,
-  customs: ['purchasing', 'import', 'customs'] as const,
+  customsPage: (search: string, page: number) => ['purchasing', 'import', 'customs', 'register', search.trim(), page] as const,
   customsDetail: (id: number) => ['purchasing', 'import', 'customs', id] as const,
   trade: (invoiceId: number) => ['purchasing', 'import', 'trade', invoiceId] as const,
   costs: (receiptId: number) => ['purchasing', 'import', 'costs', receiptId] as const,
@@ -110,10 +111,21 @@ export const importKeys = {
   batch: (id: number) => ['core', 'nomenclature-import', id] as const,
 };
 
-export function useCustomsDeclarations() {
+/** Cererea unei pagini (de la 1) a registrului DVI, cu textul căutat pe server. */
+export const customsQuery = (search: string, page: number) => ({
+  ...(search.trim() === '' ? {} : { Search: search.trim() }),
+  Skip: (page - 1) * PAGE_SIZE,
+  Take: PAGE_SIZE,
+});
+
+/** Registrul DVI (a6-01), pe pagini, căutat pe server după număr, MRN sau furnizor. */
+export function useCustomsDeclarations(search: string, page: number) {
   return useQuery({
-    queryKey: importKeys.customs,
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/customs-declarations', { params: { query: {} }, signal })),
+    queryKey: importKeys.customsPage(search, page),
+    // Pagina anterioară rămâne afișată cât se încarcă următoarea (UI-12).
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/customs-declarations/register', { params: { query: customsQuery(search, page) }, signal })),
   });
 }
 

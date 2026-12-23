@@ -77,6 +77,9 @@ public interface ICustomsStore
 
     Task<IReadOnlyList<CustomsDeclarationRow>> ListAsync(int companyId, DateOnly? from, DateOnly? to, CustomsDeclarationStatus? status, CancellationToken ct);
 
+    /// <summary>O pagină a registrului de pe ecran (usp_CustomsDeclaration_Register), cu căutarea aplicată înaintea paginării.</summary>
+    Task<CostSourcePage<CustomsDeclarationRow>> RegisterAsync(int companyId, CostSourceSearch search, CancellationToken ct);
+
     Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct);
 
     Task<bool> IsConsumedByValidatedReceiptAsync(long id, CancellationToken ct);
@@ -145,6 +148,14 @@ public sealed class CustomsCalculator(ICustomsStore store, IPrecisionService pre
 [RequiresPermission(PurchasingPermissions.CustomsView)]
 public sealed record ListCustomsDeclarations(DateOnly? From = null, DateOnly? To = null, CustomsDeclarationStatus? Status = null) : IQuery<IReadOnlyList<CustomsDeclarationRow>>;
 
+/// <summary>Registrul DVI de pe ecran (A6 10, a6-01): o pagină, cele mai noi întâi, cu totalul pe căutare (număr, MRN sau furnizor).</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.CustomsView)]
+public sealed record SearchCustomsDeclarations(string? Search = null, int Skip = 0, int Take = CostSources.DefaultTake)
+    : IQuery<CostSourcePage<CustomsDeclarationRow>>, ICostSourceQuery;
+
+internal sealed class SearchCustomsDeclarationsValidator : CostSourceValidator<SearchCustomsDeclarations>;
+
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.CustomsView)]
 public sealed record GetCustomsDeclaration(long Id) : IQuery<CustomsDeclarationDetail>;
@@ -203,6 +214,13 @@ internal sealed class ListCustomsDeclarationsHandler(ICustomsStore store, ICurre
 {
     public Task<IReadOnlyList<CustomsDeclarationRow>> Handle(ListCustomsDeclarations request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.From, request.To, request.Status, cancellationToken);
+}
+
+internal sealed class SearchCustomsDeclarationsHandler(ICustomsStore store, ICurrentContext context)
+    : IQueryHandler<SearchCustomsDeclarations, CostSourcePage<CustomsDeclarationRow>>
+{
+    public Task<CostSourcePage<CustomsDeclarationRow>> Handle(SearchCustomsDeclarations request, CancellationToken cancellationToken) =>
+        store.RegisterAsync(context.CompanyId, CostSources.Of(request), cancellationToken);
 }
 
 internal sealed class GetCustomsDeclarationHandler(ICustomsStore store, ICurrentContext context) : IQueryHandler<GetCustomsDeclaration, CustomsDeclarationDetail>

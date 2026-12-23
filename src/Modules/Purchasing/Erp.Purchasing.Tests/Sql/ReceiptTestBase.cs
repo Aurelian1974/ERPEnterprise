@@ -34,6 +34,9 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
     /// <summary>Gestiunile (valorile de dimensiune) ascunse utilizatorului din test.</summary>
     protected HashSet<int> DeniedDimensionValues { get; } = [];
 
+    /// <summary>Ceasul dat aplicației; un test îl poate fixa (de exemplu la o oră la care ziua României nu e ziua UTC, NET-29).</summary>
+    protected virtual TimeProvider Clock => TimeProvider.System;
+
     public async ValueTask InitializeAsync()
     {
         Permissions.UnionWith([
@@ -66,7 +69,7 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         services.AddInventoryInfrastructure();
         services.AddSingleton(Protection);
         Erp.Finance.Infrastructure.FinanceInfrastructureRegistration.AddFinanceInfrastructure(services, Database.ConnectionString);
-        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(Clock);
         services.AddSingleton<ILicenseInfo>(new FakeLicense());
         services.AddSingleton<Erp.Core.Contracts.IViesClient>(Vies);
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId };

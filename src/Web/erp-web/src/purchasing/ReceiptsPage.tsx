@@ -13,16 +13,16 @@ import { GenerationWizard, type GenerationPickInput } from '../transactions/Gene
 import { OrderView, moneyText, pctText, useOrders } from './ordersApi';
 import { problemText } from './purchasingApi';
 import {
-  ReceiptStatus,
   STATUS_LABEL,
   STATUS_PILL,
-  netByCurrency,
   receiptKeys,
   receiptApi,
   receiptLabel,
   todayRows,
   useDeliveryNotes,
-  useReceipts,
+  useReceiptsToday,
+  validatedTotals,
+  workingOverflow,
   type TodayRow,
 } from './receiptsApi';
 import { todayIso } from '../format/date';
@@ -64,30 +64,28 @@ export function PurchaseReceiptsPage() {
   const can = (permission: string) => user.data?.permissions.includes(permission) ?? false;
   const orders = useOrders(OrderView.all);
   const notes = useDeliveryNotes(true);
-  const receipts = useReceipts();
+  const receipts = useReceiptsToday();
   const warehouses = useWarehouses('');
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [wizard, setWizard] = useState<Wizard | undefined>();
   const day = today();
 
-  const all = useMemo(() => todayRows(orders.data ?? [], notes.data ?? [], receipts.data ?? [], day), [orders.data, notes.data, receipts.data, day]);
+  const all = useMemo(() => todayRows(orders.data ?? [], notes.data ?? [], receipts.data?.working ?? [], day), [orders.data, notes.data, receipts.data, day]);
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return all.filter((r) => matches(r, filter) && (needle === '' || r.search.includes(needle)));
   }, [all, filter, search]);
 
   const warehouseName = (id: number | null) => (id === null ? '—' : (warehouses.data?.warehouses.find((w) => w.id === id)?.code ?? `#${id}`));
-  const validatedToday = (receipts.data ?? []).filter((r) => r.status === ReceiptStatus.validated && r.receiptDate === day);
-  const working = all.filter((r) => r.state === 'counting' || r.state === 'draft');
-  const recent = useMemo(
-    () =>
-      (receipts.data ?? [])
-        .filter((r) => r.status === ReceiptStatus.validated || r.status === ReceiptStatus.reversed)
-        .sort((a, b) => b.receiptDate.localeCompare(a.receiptDate) || b.id - a.id)
-        .slice(0, 10),
-    [receipts.data],
-  );
+  // NIR-urile validate azi (ziua României, de pe server) și ultimele 10 vin numărate și alese de server, numai din gestiunile utilizatorului.
+  const validatedCount = receipts.data?.validatedCount ?? 0;
+  const validated = receipts.data === undefined ? [] : validatedTotals(receipts.data);
+  // Câte NIR-uri sunt în lucru și câte din ele în numărare spune serverul, pe toate, nu numai pe cele cel mult 500 aduse.
+  const workingTotal = receipts.data?.workingTotal ?? 0;
+  const countingTotal = receipts.data?.countingTotal ?? 0;
+  const overflow = receipts.data === undefined ? null : workingOverflow(receipts.data);
+  const recent = receipts.data?.recent ?? [];
   const expected = all.filter((r) => r.state === 'overdue' || r.state === 'expected');
   const notesRows = all.filter((r) => r.state === 'noteArrived');
   const loading = orders.data === undefined || notes.data === undefined || receipts.data === undefined;
@@ -134,18 +132,14 @@ export function PurchaseReceiptsPage() {
         </button>
         <button type="button" className="kpi link-card" onClick={() => setFilter('working')}>
           <span className="kpi-label">{t('purch.receipt.today.kpi.working')}</span>
-          <span className="kpi-value">{working.length}</span>
-          <span className="muted small">{t('purch.receipt.today.kpi.workingDetail', { counting: working.filter((r) => r.state === 'counting').length })}</span>
+          <span className="kpi-value">{workingTotal.toLocaleString('ro-RO')}</span>
+          <span className="muted small">{t('purch.receipt.today.kpi.workingDetail', { counting: countingTotal.toLocaleString('ro-RO') })}</span>
         </button>
         <div className="kpi">
           <span className="kpi-label">{t('purch.receipt.today.kpi.validated')}</span>
-          <span className="kpi-value">{validatedToday.length}</span>
+          <span className="kpi-value">{validatedCount.toLocaleString('ro-RO')}</span>
           <span className="muted small">
-            {validatedToday.length === 0
-              ? t('purch.receipt.today.kpi.none')
-              : netByCurrency(validatedToday)
-                  .map((x) => `${moneyText(x.amount)} ${x.currency}`)
-                  .join(' + ')}
+            {validatedCount === 0 ? t('purch.receipt.today.kpi.none') : validated.map((x) => `${moneyText(x.amount)} ${x.currency}`).join(' + ')}
           </span>
         </div>
       </div>
@@ -240,6 +234,11 @@ export function PurchaseReceiptsPage() {
           </table>
         )}
         <p className="muted small">{t('purch.receipt.today.count', { rows: rows.length, notes: notesRows.length, orders: expected.length })}</p>
+        {overflow !== null && (
+          <p className="muted small" role="status">
+            {t('purch.receipt.today.workingMore', { total: overflow.total.toLocaleString('ro-RO'), shown: overflow.shown.toLocaleString('ro-RO') })}
+          </p>
+        )}
         <p className="muted small">
           {t('purch.receipt.today.note')} <Link to="/stocuri/loturi">{t('purch.receipt.today.lots')}</Link>
         </p>

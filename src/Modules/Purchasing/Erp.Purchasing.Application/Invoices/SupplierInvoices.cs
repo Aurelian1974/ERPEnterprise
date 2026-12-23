@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
 
@@ -109,6 +110,9 @@ public interface ISupplierInvoiceStore
 {
     Task<IReadOnlyList<SupplierInvoiceRow>> ListAsync(int companyId, SupplierInvoiceStatus? status, int? partnerId, DateOnly? from, DateOnly? to, CancellationToken ct);
 
+    /// <summary>O pagină a registrului de pe ecran (usp_SupplierInvoice_Register): starea, „blocate la plată” și căutarea se aplică înaintea paginării.</summary>
+    Task<CostSourcePage<SupplierInvoiceRow>> RegisterAsync(int companyId, SupplierInvoiceStatus? status, bool blockedOnly, CostSourceSearch search, CancellationToken ct);
+
     Task<SupplierInvoiceDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<IReadOnlyList<InvoiceSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct);
@@ -180,6 +184,14 @@ public sealed record MatchSourceData(long LineId, long? ReceiptLineId, decimal? 
 [RequiresPermission(PurchasingPermissions.InvoiceView)]
 public sealed record ListSupplierInvoices(SupplierInvoiceStatus? Status = null, int? PartnerId = null, DateOnly? From = null, DateOnly? To = null)
     : IQuery<IReadOnlyList<SupplierInvoiceRow>>;
+
+/// <summary>Registrul facturilor de furnizor de pe ecran (A5 11, a5-05): o pagină, cele mai noi întâi, cu totalul pe filtru; căutare după număr, numărul furnizorului sau furnizor.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.InvoiceView)]
+public sealed record SearchSupplierInvoices(SupplierInvoiceStatus? Status = null, bool BlockedOnly = false, string? Search = null, int Skip = 0, int Take = CostSources.DefaultTake)
+    : IQuery<CostSourcePage<SupplierInvoiceRow>>, ICostSourceQuery;
+
+internal sealed class SearchSupplierInvoicesValidator : CostSourceValidator<SearchSupplierInvoices>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.InvoiceView)]
