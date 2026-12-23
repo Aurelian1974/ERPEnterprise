@@ -1655,7 +1655,7 @@ export const ro = {
   'block.item.legend': 'Blocat pentru',
   'block.partner.1': 'Vânzare (comenzi, avize, facturi către el)',
   'block.partner.2': 'Achiziție (cereri de ofertă, comenzi, avize, facturi de la el)',
-  'block.partner.4': 'Plăți (ordine de plată către el)',
+  'block.partner.4': 'Plăți (ordine de plată, propuneri de plată, plăți înregistrate și alocarea plăților către el)',
   'block.item.1': 'Vânzare',
   'block.item.2': 'Achiziție',
   'block.all': 'Tot',

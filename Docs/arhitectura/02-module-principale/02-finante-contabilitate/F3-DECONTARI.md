@@ -230,6 +230,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 2. Contabilul bifează partidele și sumele; ecranul arată suma alocată pe fiecare parte și diferența.
 3. Propuneri automate: perechi cu sumă egală, combinații de facturi care dau suma plății (cel mult 5 facturi), restul pe cele mai vechi.
 4. La salvare se creează alocările (`fin.usp_Allocation_CreateBatch`, TVP), cu `VatCashEntry` și evenimentele aferente. O diferență mică rămasă se poate ajusta direct (3.6).
+5. Blocările din 4.2 se verifică și aici. La furnizor, un lot care conține o plată (partidă de debit de felul Plată) e refuzat cu `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` cât furnizorul e blocat la plată, în profilul firmei sau la plăți pe fișa partenerului, cu motivul blocării (`SettlementService.AllocateManuallyAsync`, R150, 23.12.2026). Perechile fără plată (nota de credit sau factura negativă pe factură) rămân permise: nu sunt plăți.
 
 ### 4.4 Compensarea
 

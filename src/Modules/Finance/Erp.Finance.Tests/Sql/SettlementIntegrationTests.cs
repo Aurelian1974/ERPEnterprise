@@ -251,6 +251,55 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Assert.Equal("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", block.Code);
     }
 
+    /// <summary>R150: o plata existenta nu se aloca manual pe facturile unui furnizor blocat la plata (F3 4.2); nota de credit pe factura ramane permisa.</summary>
+    [Fact]
+    [Trait("Criteriu", "F3-4.2")]
+    [Trait("Criteriu", "R150")]
+    public async Task A_payment_is_not_allocated_manually_to_the_invoices_of_a_supplier_blocked_for_payment()
+    {
+        // Fara alocare automata, ca plata si facturile sa ramana deschise pana la alocarea manuala.
+        var supplier = await NewPartner();
+        var version = await Send(new SavePartnerFinanceProfile(supplier, PartnerRole.Supplier, AutoAllocationMode.None, "0", 0, false, false, false, null, null, null));
+        var payment = (await Pay(supplier, PartnerRole.Supplier, 50m, Day)).PaymentOpenItemId;
+        var invoice = await Register(Purchase(supplier, 90m, Day));
+        var negative = await Register(Purchase(supplier, -30m, Day));
+        Assert.Equal((50m, -90m, 30m), ((await Item(payment)).Open, (await Item(invoice)).Open, (await Item(negative)).Open));
+        Task<AllocationsCreatedDto> Allocate(long debit, string amount) =>
+            Send(new AllocateManually(supplier, PartnerRole.Supplier, [new AllocationPairInput(debit, invoice, amount)]));
+        async Task BlockOnCard(byte blockedFor)
+        {
+            await using var connection = new SqlConnection(Database.ConnectionString);
+            await connection.ExecuteAsync("""
+                DELETE FROM core.PartnerBlock WHERE PartnerId = @Id;
+                INSERT INTO core.PartnerBlock (PartnerId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)
+                VALUES (@Id, @BlockedFor, N'Litigiu', SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+                """, new { Id = supplier, BlockedFor = blockedFor });
+        }
+
+
+        // Blocat in profilul firmei: plata nu se aloca, cu motivul din profil; factura negativa (nu e plata) se aloca.
+        version = await Send(new SavePartnerFinanceProfile(supplier, PartnerRole.Supplier, AutoAllocationMode.None, "0", 0, false, false, true,
+            "Litigiu comercial", null, version));
+        var inCompany = await Assert.ThrowsAsync<ErpException>(() => Allocate(payment, "50"));
+        Assert.Equal("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", inCompany.Code);
+        Assert.Contains("Litigiu comercial", inCompany.Message, StringComparison.Ordinal);
+        await Allocate(negative, "30");
+        Assert.Equal((50m, -60m, 0m), ((await Item(payment)).Open, (await Item(invoice)).Open, (await Item(negative)).Open));
+
+        // Deblocat in firma, blocat la plati pe fisa partenerului (masca 4): refuzat, cu motivul de pe fisa.
+        await Send(new SavePartnerFinanceProfile(supplier, PartnerRole.Supplier, AutoAllocationMode.None, "0", 0, false, false, false, null, null, version));
+        await BlockOnCard(4);
+        var onCard = await Assert.ThrowsAsync<ErpException>(() => Allocate(payment, "50"));
+        Assert.Equal("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", onCard.Code);
+        Assert.Contains("Litigiu (blocat pentru plăți pe fișa partenerului)", onCard.Message, StringComparison.Ordinal);
+        Assert.Equal((50m, -60m), ((await Item(payment)).Open, (await Item(invoice)).Open));
+
+        // Blocat numai la vanzare si achizitie (masca 3): platile nu sunt oprite, deci alocarea trece.
+        await BlockOnCard(3);
+        await Allocate(payment, "50");
+        Assert.Equal((0m, -10m), ((await Item(payment)).Open, (await Item(invoice)).Open));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.01-N5.6")]
     public async Task A_payment_of_the_kept_partner_settles_the_invoice_of_the_merged_one_and_the_balance_is_on_the_effective_partner()

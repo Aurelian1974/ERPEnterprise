@@ -476,7 +476,7 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         return await AllocateAsync(companyId, plan, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Alocarea manuala (F3 4.3): verificarile de blocare, SPV si litigiu pe fiecare partida, apoi lotul.</summary>
+    /// <summary>Alocarea manuala (F3 4.3): blocarea furnizorului la plata, apoi verificarile de blocare, SPV si litigiu pe fiecare partida, apoi lotul.</summary>
     public async Task<AllocationOutcome> AllocateManuallyAsync(int companyId, int partnerId, PartnerRole role, IReadOnlyList<AllocationRequest> pairs,
         bool confirmWarnings, CancellationToken ct)
     {
@@ -485,6 +485,22 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         if (items.Count != ids.Length)
         {
             throw SettlementErrors.Invalid("pairs", "O partidă nu este a partenerului și rolului ales.");
+        }
+
+        // O plata existenta catre furnizor nu se aloca pe facturile lui cat e blocat la plata, in profilul firmei sau pe fisa partenerului
+        // (F3 4.2, R150). Perechile fara plata (nota de credit pe factura) nu sunt plati si raman permise, ca stornarile.
+        if (role == PartnerRole.Supplier && items.Any(i => i.Amount > 0 && i.Kind is OpenItemKind.Payment or OpenItemKind.EmployeePayment))
+        {
+            var profile = await store.GetProfileAsync(companyId, partnerId, role, ct).ConfigureAwait(false);
+            if (profile.IsPaymentBlocked)
+            {
+                throw SettlementErrors.PartnerBlocked(profile.BlockReason);
+            }
+
+            if (await blocks.ReasonAsync(partnerId, ct).ConfigureAwait(false) is { } blockReason)
+            {
+                throw SettlementErrors.PartnerBlocked(blockReason);
+            }
         }
 
         // La furnizor, partida de debit e plata: verificarile se fac pe facturile (credit) pe care le stinge.
