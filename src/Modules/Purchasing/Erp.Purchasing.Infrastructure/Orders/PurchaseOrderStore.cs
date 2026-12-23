@@ -111,7 +111,7 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
     public async Task<IReadOnlyList<PurchaseSupplyRow>> GetOpenSupplyAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, int? warehouseId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<PurchaseSupplyRow>(session.Proc("purch.usp_PurchaseOrderSupply_Open", new
         {
-            CompanyId = companyId, Variants = itemVariantIds.Count == 0 ? null : JsonSerializer.Serialize(itemVariantIds), WarehouseId = warehouseId,
+            CompanyId = companyId, Variants = Tvp.Ids(itemVariantIds, "core.IdList"), WarehouseId = warehouseId,
         }, ct)).ConfigureAwait(false))];
 
     public async Task<IReadOnlyList<PurchaseCommitmentRow>> GetOpenCommitmentsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>

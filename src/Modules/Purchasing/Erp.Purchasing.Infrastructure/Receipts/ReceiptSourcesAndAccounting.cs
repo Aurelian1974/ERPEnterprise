@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Data;
@@ -23,7 +22,7 @@ public sealed class DeliveryNoteLinkSource(IDbSession session) : ILinkableDocume
         ArgumentNullException.ThrowIfNull(query);
         var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_DeliveryNote_Source", new
         {
-            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId,
+            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = Tvp.Ids(query.Statuses.Select(s => (int)s), "core.IdList"), query.PartnerId, query.WarehouseId,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode?.Trim()))];
     }
@@ -31,7 +30,7 @@ public sealed class DeliveryNoteLinkSource(IDbSession session) : ILinkableDocume
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_DeliveryNote_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_DeliveryNote_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
 
@@ -52,7 +51,7 @@ public sealed class GoodsReceiptLinkSource(IDbSession session) : ILinkableDocume
         ArgumentNullException.ThrowIfNull(query);
         var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_GoodsReceipt_Source", new
         {
-            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
+            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = Tvp.Ids(query.Statuses.Select(s => (int)s), "core.IdList"), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
     }
@@ -60,7 +59,7 @@ public sealed class GoodsReceiptLinkSource(IDbSession session) : ILinkableDocume
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_GoodsReceipt_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct)).ConfigureAwait(false);
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_GoodsReceipt_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
 
@@ -73,14 +72,14 @@ public sealed class GoodsReceiptLinkSource(IDbSession session) : ILinkableDocume
 public sealed class DeliveryNoteUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_DeliveryNote_Source", new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_DeliveryNote_Source", new { CompanyId = 0, Mode = (byte)3, TransactionTypeId = transactionTypeId }, ct));
 }
 
 /// <summary>Cate NIR-uri au fost create cu o tranzactie (Nucleu 3.6.1, 50047).</summary>
 public sealed class GoodsReceiptUsageProbe(IDbSession session) : ITransactionUsageProbe
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_GoodsReceipt_Source", new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(System.Globalization.CultureInfo.InvariantCulture) }, ct));
+        session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_GoodsReceipt_Source", new { CompanyId = 0, Mode = (byte)3, TransactionTypeId = transactionTypeId }, ct));
 }
 
 /// <summary>Citirea NIR-urilor de catre A5 si A6 (A4 6): rezumatul si liniile pentru factura.</summary>

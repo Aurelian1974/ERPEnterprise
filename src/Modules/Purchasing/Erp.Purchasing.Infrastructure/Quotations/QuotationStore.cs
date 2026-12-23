@@ -215,6 +215,6 @@ internal static class RfqSources
 {
     public static async Task<IReadOnlyList<SourceLineRow>> LinesAsync(IDbSession session, int companyId, byte kind, IReadOnlyCollection<long> ids, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string? Label, string Unit)>(session.Proc(
-                "purch.usp_Rfq_Source", new { CompanyId = companyId, Kind = kind, Ids = JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false))
+                "purch.usp_Rfq_Source", new { CompanyId = companyId, Kind = kind, Ids = Tvp.Ids(ids, "core.BigIdList") }, ct)).ConfigureAwait(false))
             .Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label ?? string.Empty, r.Unit))];
 }

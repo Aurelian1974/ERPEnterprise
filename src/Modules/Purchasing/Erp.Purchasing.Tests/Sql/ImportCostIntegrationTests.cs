@@ -637,6 +637,29 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
             (await Line(freight.Header.Id)).ConsumerNumber));
     }
 
+    [Fact]
+    [Trait("Criteriu", "R146")]
+    public async Task The_same_cost_line_picked_twice_is_refused_as_an_invalid_line_and_writes_nothing()
+    {
+        await NoApproval();
+        var supplier = await NewSupplier();
+        var warehouse = await NewWarehouse();
+        var freight = await AuxiliaryInvoice(70m);
+        var draft = await CountedImportDraft(supplier, warehouse);
+        var pick = new LandedCostPick(freight.Lines[0].Id, LandedCostComponent.FreightDomestic);
+
+        // Lista de linii ajunge la procedură fără dubluri (core.BigIdList), deci cererea cu aceeași linie de două ori e refuzată ca linie nevalidă, nu cade neprevăzut.
+        var refused = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ApplyImportCosts(draft, null, [pick, pick])));
+        Assert.Equal("PURCH_INVALID_REFERENCE", refused.Code);
+        Assert.Contains("linie de cost", refused.Message, StringComparison.Ordinal);
+        Assert.Empty(await WithService<IImportCostReader, IReadOnlyList<ReceiptLineCostDto>>(r => r.GetReceiptLineCostsAsync(Database.CompanyId, draft, Ct)));
+        Assert.Equal(((CostLineConsumerKind?)null, (long?)null, (string?)null, (DateOnly?)null), Consumer(await Line(freight.Header.Id)));
+
+        // Aceeași linie, o singură dată, se aplică.
+        Assert.NotEmpty(await Send(new ApplyImportCosts(draft, null, [pick])));
+        Assert.Equal((CostLineConsumerKind.Receipt, (long?)draft), (Consumer(await Line(freight.Header.Id)).Kind, Consumer(await Line(freight.Header.Id)).Id));
+    }
+
     private async Task<CostInvoiceLine> Line(long invoiceId) => Assert.Single(await Send(new ListCostInvoiceLines(invoiceId)));
 
     private static (CostLineConsumerKind? Kind, long? Id, string? Number, DateOnly? Date) Consumer(CostInvoiceLine line) =>

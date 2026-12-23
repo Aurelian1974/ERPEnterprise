@@ -1,16 +1,20 @@
 CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Source
     @CompanyId    int,
     @Mode         tinyint,
-    @Ids          nvarchar(max) = NULL,
-    @Statuses     nvarchar(max) = NULL,
+    @Ids          core.BigIdList READONLY,
+    @Statuses     core.IdList READONLY,
     @PartnerId    int = NULL,
     @WarehouseId  int = NULL,
-    @CurrencyCode char(3) = NULL
+    @CurrencyCode char(3) = NULL,
+    @TransactionTypeId int = NULL
 AS
 BEGIN
     -- Factura ca document sursa (02.04, A5; Nucleu 3.6.2): nota de credit FS-FF (grupul CREDIT), NIR-ul din factura NIR-FF (RECEIVE, doar liniile de marfa), DVI-ul si
-    -- NIR-ul de import (A6). @Mode 1: facturile validate (nu notele de credit); 2: liniile facturilor din @Ids (JSON), in cantitate de baza, doar din firma data;
-    -- 3: cate facturi folosesc o tranzactie (@Ids = identificatorul ei).
+    -- NIR-ul de import (A6). @Mode 1: facturile validate (nu notele de credit); 2: liniile facturilor din @Ids (core.BigIdList), in cantitate de baza, doar din firma data;
+    -- 3: cate facturi folosesc tranzactia @TransactionTypeId.
+    -- @Statuses (core.IdList, valorile starii) e mereu filtru: lista goala = niciun document (apelantul trimite starile permise de tranzactie, niciodata „fara filtru”).
+    -- Cifrele (SP-29): SupplierInvoice.DocKind 1 Factura, 2 Avans (3 Nota de credit, exclusa); starile facturii (Status) din @Statuses: 1 Ciorna, 2 In aprobare,
+    -- 3 Validata, 4 Stornata, 9 Anulata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -18,7 +22,7 @@ BEGIN
         SELECT i.Id AS DocumentId, ISNULL(i.Number, i.SupplierDocNo) AS Number, i.DocumentDate AS DocDate, i.[Status], i.PartnerId, p.Name AS PartnerName, i.CurrencyCode
         FROM purch.SupplierInvoice AS i JOIN core.Partner AS p ON p.Id = i.PartnerId
         WHERE i.CompanyId = @CompanyId AND i.DocKind IN (1, 2) AND i.Number IS NOT NULL AND i.IsInternalReversal = 0
-          AND (@Statuses IS NULL OR i.[Status] IN (SELECT TRY_CAST([value] AS tinyint) FROM OPENJSON(@Statuses)))
+          AND i.[Status] IN (SELECT CONVERT(tinyint, s.Id) FROM @Statuses AS s)
           AND (@PartnerId IS NULL OR i.PartnerId = @PartnerId) AND (@WarehouseId IS NULL OR i.WarehouseId = @WarehouseId)
           AND (@CurrencyCode IS NULL OR i.CurrencyCode = @CurrencyCode)
         ORDER BY i.DocumentDate DESC, i.Id DESC;
@@ -28,8 +32,8 @@ BEGIN
         JOIN purch.SupplierInvoiceLine AS l ON l.InvoiceId = i.Id
         JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
         JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
-        WHERE i.CompanyId = @CompanyId AND i.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids))
+        WHERE i.CompanyId = @CompanyId AND i.Id IN (SELECT x.Id FROM @Ids AS x)
         ORDER BY i.Id, l.LineNumber;
     ELSE
-        SELECT COUNT(*) AS Total FROM purch.SupplierInvoice WHERE TransactionTypeId = TRY_CAST(@Ids AS int);
+        SELECT COUNT(*) AS Total FROM purch.SupplierInvoice WHERE TransactionTypeId = @TransactionTypeId;
 END;

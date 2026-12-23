@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
@@ -41,7 +40,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
         receiptLineIds.Count == 0
             ? []
             : [.. (await session.Connection.QueryAsync<ReceiptLineRow>(session.Proc("purch.usp_SupplierReturn_ReceiptLines",
-                new { CompanyId = companyId, LineIds = JsonSerializer.Serialize(receiptLineIds) }, ct)).ConfigureAwait(false))
+                new { CompanyId = companyId, LineIds = Tvp.Ids(receiptLineIds, "core.BigIdList") }, ct)).ConfigureAwait(false))
                 .Select(r => new ReturnReceiptLine(r.ReceiptId, r.ReceiptNumber, r.PartnerId, r.DepotId, r.WarehouseId, r.CurrencyCode.Trim(), r.ExchangeRate, r.LineId,
                     r.ItemVariantId, r.UomId, r.UomFactor, r.AcceptedQtyBase, r.UnitPrice, r.DiscountPct, r.VatRateId, r.VatPercent, r.UnitCostRon, r.CostCenterId, r.ProjectId,
                     r.TrackingId, r.Seq, r.TrackingQtyBase, r.LotId, r.LotCode, r.SerialId, r.SerialNo, r.ReturnedBase, r.LineReturnedValidatedBase, r.InvoicedBase))];
@@ -110,7 +109,7 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
         ArgumentNullException.ThrowIfNull(query);
         var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_SupplierReturn_Source", new
         {
-            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
+            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = Tvp.Ids(query.Statuses.Select(s => (int)s), "core.IdList"), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
     }
@@ -118,7 +117,7 @@ public sealed class SupplierReturnLinkSource(IDbSession session) : ILinkableDocu
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierReturn_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierReturn_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
@@ -133,7 +132,7 @@ public sealed class SupplierReturnUsageProbe(IDbSession session) : ITransactionU
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_SupplierReturn_Source",
-            new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture) }, ct));
+            new { CompanyId = 0, Mode = (byte)3, TransactionTypeId = transactionTypeId }, ct));
 }
 
 /// <summary>Contarea returului (A4 4.7): TVA-ul nefacturat (și, fără Stocuri, marfa) prin modelul ReturFurnizorValidat din C2; ieșirea din stoc o contează mișcarea.</summary>

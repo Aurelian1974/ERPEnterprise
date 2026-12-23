@@ -1,18 +1,17 @@
 CREATE OR ALTER PROCEDURE purch.usp_PurchaseNeed_Inputs
     @CompanyId    int,
-    @WarehouseIds nvarchar(max),
+    @WarehouseIds core.IdList READONLY,
     @ExcludeNeedId bigint = NULL
 AS
 BEGIN
     -- Datele calculului de necesar (02.04 A2 4.2), pe gestiunile date: 1 liniile referatelor aprobate cu rest pe NEED; 2 variantele stocabile active (candidatii
     -- stocului minim si ai MRP); 3 ce e pe drum si nu e in proiectatul Stocurilor (regula 5): ciornele, comenzile in aprobare si cele aprobate netrimise, plus liniile
     -- deschise ale altor necesare; 4 furnizorul propus al variantei (preferat in catalog, altfel cel al ultimei achizitii) cu termenul, minimul, multiplul si UM-ul
-    -- lui de cumparare; 5 randurile MRP active.
+    -- lui de cumparare; 5 randurile MRP active. @WarehouseIds = gestiunile calculului (core.IdList).
+    -- Cifrele (SP-29): PurchaseRequest.Status 3 Aprobat; PurchaseRequestLine.LineStatus 1 linie activa (2 respinsa); PurchaseOrder.Status 1 Ciorna, 2 In aprobare,
+    -- 5 Aprobata (netrimisa); PurchaseNeed.Status 1 Ciorna, 3 Validat; PurchaseNeedLine.Action 1 De comandat; MrpDemand.State 1 activa; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
-
-    DECLARE @W TABLE (Id int PRIMARY KEY);
-    INSERT INTO @W SELECT DISTINCT CAST([value] AS int) FROM OPENJSON(@WarehouseIds);
 
     SELECT r.Id AS RequestId, l.Id AS RequestLineId, l.ItemVariantId, l.Description, ISNULL(l.WarehouseId, r.WarehouseId) AS WarehouseId, l.NeededBy,
            CONVERT(decimal(19,6), ISNULL(l.ApprovedQty, l.Qty) * l.UomFactor
@@ -25,7 +24,7 @@ BEGIN
     FROM purch.PurchaseRequest AS r
     JOIN purch.PurchaseRequestLine AS l ON l.RequestId = r.Id AND l.LineStatus = 1
     WHERE r.CompanyId = @CompanyId AND r.[Status] = 3
-      AND (ISNULL(l.WarehouseId, r.WarehouseId) IS NULL OR EXISTS (SELECT 1 FROM @W AS w WHERE w.Id = ISNULL(l.WarehouseId, r.WarehouseId)))
+      AND (ISNULL(l.WarehouseId, r.WarehouseId) IS NULL OR EXISTS (SELECT 1 FROM @WarehouseIds AS w WHERE w.Id = ISNULL(l.WarehouseId, r.WarehouseId)))
     ORDER BY l.NeededBy, r.Id, l.LineNumber;
 
     SELECT TOP (5000) v.Id FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId
@@ -42,7 +41,7 @@ BEGIN
         WHERE n.CompanyId = @CompanyId AND n.[Status] IN (1, 3) AND nl.IsOpen = 1 AND nl.[Action] = 1 AND nl.ItemVariantId IS NOT NULL
           AND (@ExcludeNeedId IS NULL OR n.Id <> @ExcludeNeedId)
     ) AS x
-    JOIN @W AS w ON w.Id = x.WarehouseId
+    JOIN @WarehouseIds AS w ON w.Id = x.WarehouseId
     GROUP BY x.ItemVariantId, x.WarehouseId;
 
     SELECT v.Id AS ItemVariantId, s.PartnerId, s.LeadTimeDays, s.MinOrderQty, s.OrderMultiple, s.PurchaseUomId,
@@ -59,6 +58,6 @@ BEGIN
     WHERE v.IsActive = 1;
 
     SELECT m.Id, m.ItemVariantId, m.WarehouseId, m.QtyBase, m.NeededBy
-    FROM purch.MrpDemand AS m JOIN @W AS w ON w.Id = m.WarehouseId
+    FROM purch.MrpDemand AS m JOIN @WarehouseIds AS w ON w.Id = m.WarehouseId
     WHERE m.CompanyId = @CompanyId AND m.[State] = 1;
 END;

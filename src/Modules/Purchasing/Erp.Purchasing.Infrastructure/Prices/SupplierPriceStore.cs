@@ -52,7 +52,7 @@ public sealed class SupplierPriceStore(IDbSession session) : ISupplierPriceStore
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierPrice_Load", new
         {
-            CompanyId = companyId, PartnerId = partnerId, Date = date, Variants = JsonSerializer.Serialize(itemVariantIds),
+            CompanyId = companyId, PartnerId = partnerId, Date = date, Variants = Tvp.Ids(itemVariantIds, "core.IdList"),
         }, ct)).ConfigureAwait(false);
         var lines = (await sets.ReadAsync<PriceLineRow>().ConfigureAwait(false)).Select(r => new PriceListLineData(r.PriceListId, r.CurrencyCode.Trim(), r.PricesIncludeVat,
             r.ListValidFrom, r.ItemVariantId, r.UomId, r.MinQty, r.UnitPrice, r.DiscountPct, r.LineValidFrom)).ToList();

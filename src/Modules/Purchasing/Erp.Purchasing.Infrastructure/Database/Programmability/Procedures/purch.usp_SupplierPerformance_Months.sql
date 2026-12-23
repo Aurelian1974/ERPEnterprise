@@ -2,12 +2,14 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierPerformance_Months
     @CompanyId  int,
     @From       date,
     @To         date,
-    @PartnerIds nvarchar(max) = NULL,
+    @AllPartners bit,
+    @PartnerIds core.IdList READONLY,
     @BuyerId    int = NULL
 AS
 BEGIN
     -- Instantaneele lunare pe perioada (02.04 A7 3.2), pentru scorul pe orice perioada (din sume, nu din medii). @BuyerId: doar furnizorii atribuiti achizitorului
-    -- (BuyerDataScope = 1, A7 3.1).
+    -- (BuyerDataScope = 1, A7 3.1). @AllPartners = 1: toti furnizorii (lista se ignora); @AllPartners = 0: numai furnizorii din @PartnerIds (core.IdList; lista
+    -- goala = niciun furnizor). Cifrele (SP-29): procedura nu compara stari sau feluri cu cifre.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -17,7 +19,7 @@ BEGIN
     FROM purch.SupplierPerformanceMonth AS m
     JOIN core.Partner AS p ON p.Id = m.PartnerId
     WHERE m.CompanyId = @CompanyId AND m.[Month] BETWEEN DATEFROMPARTS(YEAR(@From), MONTH(@From), 1) AND @To
-      AND (@PartnerIds IS NULL OR m.PartnerId IN (SELECT CAST([value] AS int) FROM OPENJSON(@PartnerIds)))
+      AND (@AllPartners = 1 OR m.PartnerId IN (SELECT x.Id FROM @PartnerIds AS x))
       AND (@BuyerId IS NULL OR EXISTS (SELECT 1 FROM purch.BuyerAssignment AS b WHERE b.CompanyId = @CompanyId AND b.UserId = @BuyerId AND b.PartnerId = m.PartnerId))
     ORDER BY m.PartnerId, m.[Month];
 END;

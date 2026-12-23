@@ -1,11 +1,12 @@
 CREATE OR ALTER PROCEDURE purch.usp_SupplierReturn_ReceiptLines
     @CompanyId int,
-    @LineIds   nvarchar(max)
+    @LineIds   core.BigIdList READONLY
 AS
 BEGIN
     -- Liniile de NIR de returnat (02.04, A4 4.11), cu randurile lor de urmarire: pretul, costul si TVA-ul liniei, lotul si seria randului, cantitatea deja returnata din rand
     -- (ciorne si validate), cea returnata validat din linie si cea facturata a liniei (legaturile INVOICE active), ca handlerul sa imparta cantitatea pe loturi si sa
-    -- calculeze TVA-ul nefacturat. Doar NIR-urile validate, nestornate, ale firmei.
+    -- calculeze TVA-ul nefacturat. Doar NIR-urile validate, nestornate, ale firmei. @LineIds = liniile de NIR cerute (core.BigIdList).
+    -- Cifrele (SP-29): GoodsReceipt.Status 3 Validat; SupplierReturn.Status 1 Ciorna, 3 Validat; core.DocumentLink.State 2 legatura activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -24,7 +25,7 @@ BEGIN
     JOIN core.VatRate AS vr ON vr.Id = l.VatRateId
     JOIN purch.GoodsReceiptLineTracking AS t ON t.LineId = l.Id
     WHERE r.CompanyId = @CompanyId AND r.[Status] = 3 AND r.IsReversal = 0
-      AND l.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@LineIds))
+      AND l.Id IN (SELECT i.Id FROM @LineIds AS i)
       AND NOT EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS x WHERE x.ReversalOfLineId = l.Id)
     ORDER BY l.Id, t.Seq;
 END;

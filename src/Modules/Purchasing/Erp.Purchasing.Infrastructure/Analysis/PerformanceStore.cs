@@ -22,7 +22,7 @@ public sealed class SupplierPerformanceStore(IDbSession session) : ISupplierPerf
         CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<MonthRow>(session.Proc("purch.usp_SupplierPerformance_Months", new
             {
-                CompanyId = companyId, From = from, To = to, PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds), BuyerId = buyerId,
+                CompanyId = companyId, From = from, To = to, AllPartners = partnerIds is null, PartnerIds = Tvp.Ids(partnerIds ?? [], "core.IdList"), BuyerId = buyerId,
             }, ct)).ConfigureAwait(false))
             .Select(r => new PerformanceMonthRow(r.PartnerId, r.PartnerName, r.Month, new PerformanceSums(r.Deliveries, r.OnTimeDeliveries,
                 r.InFullDeliveries, r.OtifDeliveries, r.ReceivedQtyBase, r.IssueQtyBase, r.DiscrepancyReports, r.RejectedLots, r.Recalls, r.InvoicedNetRon, r.PriceDeviationRon,

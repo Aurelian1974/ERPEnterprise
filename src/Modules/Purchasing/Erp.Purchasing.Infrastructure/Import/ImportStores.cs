@@ -134,7 +134,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_ImportReceipt_CostData", new
         {
-            CompanyId = companyId, ReceiptId = receiptId, DeclarationId = declarationId, CostLineIds = JsonSerializer.Serialize(costLineIds),
+            CompanyId = companyId, ReceiptId = receiptId, DeclarationId = declarationId, CostLineIds = Tvp.Ids(costLineIds, "core.BigIdList"),
         }, ct)).ConfigureAwait(false);
         var h = await grid.ReadSingleOrDefaultAsync<(long ReceiptId, byte ReceiptStatus, byte? DeclarationStatus, decimal? CustomsExchangeRate)>().ConfigureAwait(false);
         var lines = (await grid.ReadAsync<ImportReceiptLine>().ConfigureAwait(false)).ToList();
@@ -165,7 +165,7 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     public async Task<IReadOnlyList<LandedCostTargetData>> GetTargetsAsync(int companyId, IReadOnlyCollection<long> receiptIds, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_LandedCost_Targets",
-            new { CompanyId = companyId, ReceiptIds = JsonSerializer.Serialize(receiptIds) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, ReceiptIds = Tvp.Ids(receiptIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
         var lines = (await grid.ReadAsync<TargetRow>().ConfigureAwait(false)).ToList();
         var tracking = (await grid.ReadAsync<(long LineId, long TrackingId)>().ConfigureAwait(false)).ToLookup(t => t.LineId, t => t.TrackingId);
         return [.. lines.Select(l => new LandedCostTargetData(l.ReceiptId, l.ReceiptLineId, l.ReceiptStatus, l.IsReversed, l.ItemVariantId, l.AcceptedQtyBase, l.NetAmountRon,

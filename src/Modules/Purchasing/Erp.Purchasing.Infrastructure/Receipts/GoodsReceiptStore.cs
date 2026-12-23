@@ -119,7 +119,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_SetCounting", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
     public Task<byte[]> RecountAsync(int companyId, long id, IReadOnlyList<long> lineIds, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_Recount", new { CompanyId = companyId, Id = id, LineIds = JsonSerializer.Serialize(lineIds), ActorId = userId }, ct));
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_GoodsReceipt_Recount", new { CompanyId = companyId, Id = id, LineIds = Tvp.Ids(lineIds, "core.BigIdList"), ActorId = userId }, ct));
 
     public Task SaveDiscrepanciesAsync(int companyId, long id, IReadOnlyList<ReceiptDiscrepancyDto> rows, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_GoodsReceipt_SaveDiscrepancies", new
@@ -133,7 +133,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_GoodsReceipt_Reverse", new
         {
-            CompanyId = companyId, Id = id, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds), Number = number,
+            CompanyId = companyId, Id = id, AllLines = lineIds is null, LineIds = Tvp.Ids(lineIds ?? [], "core.BigIdList"), Number = number,
             ReversalDate = reversalDate, Today = today, Reason = reason, ActorId = userId,
         }, ct)).ConfigureAwait(false);
         var head = await sets.ReadSingleAsync<ReversalRow>().ConfigureAwait(false);

@@ -2,11 +2,12 @@ CREATE OR ALTER PROCEDURE purch.usp_ImportReceipt_CostData
     @CompanyId     int,
     @ReceiptId     bigint,
     @DeclarationId bigint = NULL,
-    @CostLineIds   nvarchar(max)
+    @CostLineIds   core.BigIdList READONLY
 AS
 BEGIN
     -- Datele costului NIR-ului de import (02.04 A6 4.4): NIR-ul si DVI-ul ales; liniile NIR-ului cu linia facturii de import din spatele lor, greutatea si volumul
-    -- articolului; taxele liniilor DVI-ului pe liniile facturii; liniile de cost alese (facturi auxiliare).
+    -- articolului; taxele liniilor DVI-ului pe liniile facturii; liniile de cost alese (facturi auxiliare), din @CostLineIds (core.BigIdList), doar ale firmei.
+    -- Cifrele (SP-29): procedura nu compara stari sau feluri cu cifre; starile si felul liniei (LineKind) le intoarce, iar regulile le aplica handlerul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -38,7 +39,7 @@ BEGIN
     WHERE dl.DeclarationId = @DeclarationId;
 
     SELECT il.Id AS InvoiceLineId, il.InvoiceId, il.LineKind, i.[Status] AS InvoiceStatus, il.NetAmountRon
-    FROM OPENJSON(@CostLineIds) AS j
-    JOIN purch.SupplierInvoiceLine AS il ON il.Id = CAST(j.[value] AS bigint)
+    FROM @CostLineIds AS j
+    JOIN purch.SupplierInvoiceLine AS il ON il.Id = j.Id
     JOIN purch.SupplierInvoice AS i ON i.Id = il.InvoiceId AND i.CompanyId = @CompanyId;
 END;

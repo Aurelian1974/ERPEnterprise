@@ -14,7 +14,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
     public async Task<NeedInputs> GetInputsAsync(int companyId, IReadOnlyCollection<int> warehouseIds, long? excludeNeedId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseNeed_Inputs",
-            new { CompanyId = companyId, WarehouseIds = JsonSerializer.Serialize(warehouseIds), ExcludeNeedId = excludeNeedId }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, WarehouseIds = Tvp.Ids(warehouseIds, "core.IdList"), ExcludeNeedId = excludeNeedId }, ct)).ConfigureAwait(false);
         var requests = (await grid.ReadAsync<NeedRequestInput>().ConfigureAwait(false)).ToList();
         var variants = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         var onOrder = (await grid.ReadAsync<NeedOnOrder>().ConfigureAwait(false)).ToList();
@@ -100,7 +100,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
 
     public async Task<IReadOnlyList<OpenNeedRow>> GetOpenNeedAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<OpenNeedRow>(session.Proc("purch.usp_PurchaseNeed_OpenLines",
-                new { CompanyId = companyId, Variants = JsonSerializer.Serialize(itemVariantIds) }, ct)).ConfigureAwait(false))
+                new { CompanyId = companyId, Variants = Tvp.Ids(itemVariantIds, "core.IdList") }, ct)).ConfigureAwait(false))
             .Where(r => r.OpenQtyBase > 0m)];
 
     private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, DateOnly HorizonDate, string? ParamsJson, DateTime CalculatedAt,
@@ -142,6 +142,6 @@ internal static class NeedSources
 {
     public static async Task<IReadOnlyList<SourceLineRow>> LinesAsync(IDbSession session, int companyId, byte kind, IReadOnlyCollection<long> ids, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string? Label, string Unit)>(session.Proc(
-                "purch.usp_PurchaseNeed_Source", new { CompanyId = companyId, Kind = kind, Ids = JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false))
+                "purch.usp_PurchaseNeed_Source", new { CompanyId = companyId, Kind = kind, Ids = Tvp.Ids(ids, "core.BigIdList") }, ct)).ConfigureAwait(false))
             .Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label ?? string.Empty, r.Unit))];
 }

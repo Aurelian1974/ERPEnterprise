@@ -234,7 +234,7 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
         ArgumentNullException.ThrowIfNull(query);
         var rows = await session.Connection.QueryAsync<FindRow>(session.Proc("purch.usp_SupplierInvoice_Source", new
         {
-            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = JsonSerializer.Serialize(query.Statuses), query.PartnerId, query.WarehouseId, query.CurrencyCode,
+            CompanyId = query.CompanyId, Mode = (byte)1, Statuses = Tvp.Ids(query.Statuses.Select(s => (int)s), "core.IdList"), query.PartnerId, query.WarehouseId, query.CurrencyCode,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new SourceDocumentRow(r.DocumentId, r.Number, r.DocDate, r.Status, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim()))];
     }
@@ -242,7 +242,7 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
     public async Task<IReadOnlyList<SourceLineRow>> GetLinesAsync(int companyId, IReadOnlyCollection<long> documentIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
-        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierInvoice_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = JsonSerializer.Serialize(documentIds) }, ct))
+        var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierInvoice_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct))
             .ConfigureAwait(false);
         return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
     }
@@ -257,7 +257,7 @@ public sealed class SupplierInvoiceUsageProbe(IDbSession session) : ITransaction
 {
     public Task<int> CountDocumentsAsync(int transactionTypeId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("purch.usp_SupplierInvoice_Source",
-            new { CompanyId = 0, Mode = (byte)3, Ids = transactionTypeId.ToString(CultureInfo.InvariantCulture) }, ct));
+            new { CompanyId = 0, Mode = (byte)3, TransactionTypeId = transactionTypeId }, ct));
 }
 
 /// <summary>Contarea diferențelor acceptate pe factura de furnizor (A5 4.4): cantitatea în plus pe cheltuială, diferența de preț fără Stocuri pe marfă.</summary>
@@ -278,7 +278,7 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<Row>(session.Proc("purch.usp_SupplierInvoice_AssetLines",
-            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, AllLines = lineIds is null, LineIds = Tvp.Ids(lineIds ?? [], "core.BigIdList") }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPurchaseLineDto(r.InvoiceId, r.Number, r.DocumentDate, r.AccountingDate,
             r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
             Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus, SupplierDocNo: r.SupplierDocNo))];
@@ -287,7 +287,7 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListReceiptLinesAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
     {
         var rows = await session.Connection.QueryAsync<ReceiptRow>(session.Proc("purch.usp_GoodsReceipt_AssetLines",
-            new { CompanyId = companyId, LineIds = lineIds is null ? null : JsonSerializer.Serialize(lineIds) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, AllLines = lineIds is null, LineIds = Tvp.Ids(lineIds ?? [], "core.BigIdList") }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetPurchaseLineDto(r.ReceiptId, r.Number, r.ReceiptDate, r.AccountingDate,
             r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
             r.ValueRon, r.CostCenterId, r.ProjectId, r.ReceiptStatus, PurchaseDocumentTypes.GoodsReceipt))];

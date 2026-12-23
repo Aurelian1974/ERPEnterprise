@@ -148,6 +148,8 @@ public sealed class RegisterReportIntegrationTests(FixedAssetsDatabase database)
         Assert.StartsWith("MFI-APT", row.IntakeDocument, StringComparison.Ordinal);
         Assert.True(register.Numbers >= 1);
         Assert.Equal(1, (await Send(new GetInventoryNumberRegister("Stivuitor rap"))).TotalCount);
+        // A doua fisa e a testului, ca pagina de doua randuri sa nu depinda de fisele create de alte teste ale clasei (R146).
+        await Asset("Transpalet raport", 12_300m, location);
         Assert.Equal(2, (await Send(new GetInventoryNumberRegister(Take: 2))).Rows.Count);
 
         // Plan 5.1 (sesiunea 6, E7): numarul se da la validare, deci data alocarii e ziua de azi; formularul 14-2-1 se tipareste.

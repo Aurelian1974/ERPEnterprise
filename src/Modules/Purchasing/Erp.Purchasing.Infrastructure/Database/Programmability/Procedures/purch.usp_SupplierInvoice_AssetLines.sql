@@ -1,11 +1,14 @@
 CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_AssetLines
     @CompanyId int,
-    @LineIds   nvarchar(max) = NULL
+    @AllLines  bit,
+    @LineIds   core.BigIdList READONLY
 AS
 BEGIN
     -- Liniile de imobilizare ale facturilor de furnizor (02.15 M2 3.3, pasul M2.4; IAssetPurchaseLineReader): NonStockAssetKind 1 (mijloc fix) sau 2 (investitie in curs)
-    -- ale facturilor validate (Status 3), fara stornarile interne, ale firmei. @LineIds (JSON) restrange la liniile date. Ramasul pe grupul de consum il calculeaza
+    -- ale facturilor validate (Status 3), fara stornarile interne, ale firmei. @AllLines = 1: toate liniile (lista se ignora); @AllLines = 0: numai liniile din @LineIds (core.BigIdList; lista goala = nicio linie). Ramasul pe grupul de consum il calculeaza
     -- apelantul din core.DocumentLink; SupplierDocNo = numarul furnizorului, pentru legarea facturii de grup de MFI-GRP (M5.8); valoarea capitalizata (netul plus TVA-ul nedeductibil) o calculeaza C#, cu aceleasi reguli ca la contare.
+    -- Cifrele (SP-29): NonStockAssetKind 1 mijloc fix, 2 investitie in curs (0 linie obisnuita); SupplierInvoice.Status 3 Validata; DocKind 1 Factura (2 Avans,
+    -- 3 Nota de credit).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -19,6 +22,6 @@ BEGIN
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     WHERE i.CompanyId = @CompanyId AND l.NonStockAssetKind > 0 AND i.[Status] = 3 AND i.DocKind = 1 AND i.IsInternalReversal = 0
       AND (l.SourceDocumentType IS NULL OR l.SourceDocumentType <> 'Purchasing.GoodsReceipt')
-      AND (@LineIds IS NULL OR l.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@LineIds)))
+      AND (@AllLines = 1 OR l.Id IN (SELECT x.Id FROM @LineIds AS x))
     ORDER BY i.DocumentDate, i.Id, l.LineNumber;
 END;

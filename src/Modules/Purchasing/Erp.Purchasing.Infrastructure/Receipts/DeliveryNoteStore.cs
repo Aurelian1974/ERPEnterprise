@@ -52,7 +52,7 @@ public sealed class SupplierDeliveryNoteStore(IDbSession session) : ISupplierDel
         [.. await session.Connection.QueryAsync<long>(session.Proc("purch.usp_DeliveryNote_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct)).ConfigureAwait(false)];
 
     public Task RefreshStatesAsync(int companyId, IReadOnlyCollection<long> ids, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("purch.usp_DeliveryNote_RefreshState", new { CompanyId = companyId, Ids = JsonSerializer.Serialize(ids), ActorId = userId }, ct));
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_DeliveryNote_RefreshState", new { CompanyId = companyId, Ids = Tvp.Ids(ids, "core.BigIdList"), ActorId = userId }, ct));
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

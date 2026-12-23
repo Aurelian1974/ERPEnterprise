@@ -1,7 +1,8 @@
 CREATE OR ALTER PROCEDURE purch.usp_GoodsReceipt_Reverse
     @CompanyId    int,
     @Id           bigint,
-    @LineIds      nvarchar(max) = NULL,
+    @AllLines     bit,
+    @LineIds      core.BigIdList READONLY,
     @Number       nvarchar(30),
     @ReversalDate date,
     @Today        date,
@@ -10,9 +11,10 @@ CREATE OR ALTER PROCEDURE purch.usp_GoodsReceipt_Reverse
 AS
 BEGIN
     -- Stornarea NIR-ului (02.04, A4 4.10): creeaza NIR-ul de stornare (numar nou, IsReversal = 1, aceleasi linii si randuri de urmarire, cantitati pozitive) pentru toate
-    -- liniile cu cantitate acceptata nestornata (@LineIds gol) sau doar pentru cele alese (lista JSON de id-uri). Stocul, legaturile si evenimentul sunt ale handlerului,
+    -- liniile cu cantitate acceptata nestornata (@AllLines = 1; lista se ignora) sau doar pentru cele alese (@AllLines = 0, liniile din @LineIds, core.BigIdList). Stocul, legaturile si evenimentul sunt ale handlerului,
     -- in aceeasi tranzactie (NET-07). Originalul trece in „Stornat” cand nu mai are nicio linie nestornata; altfel ramane „Validat”.
     -- NIR lipsa: 53017; nu e validat, e el insusi de stornare sau o linie aleasa nu poate fi stornata: 53301; data in viitor: 53315; factura legata: 53310; retur legat: 53311.
+    -- Cifrele (SP-29): GoodsReceipt.Status 3 Validat, 4 Stornat; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva).
     -- Intoarce seturile: (Id nou, versiunea, originalul complet stornat), (linie veche, linie noua), (rand de urmarire vechi, nou, miscarea de stoc veche).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -32,10 +34,10 @@ BEGIN
     SELECT l.Id FROM purch.GoodsReceiptLine AS l
     WHERE l.ReceiptId = @Id AND l.AcceptedQty > 0
       AND NOT EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS r WHERE r.ReversalOfLineId = l.Id)
-      AND (@LineIds IS NULL OR l.Id IN (SELECT CAST(j.[value] AS bigint) FROM OPENJSON(@LineIds) AS j));
+      AND (@AllLines = 1 OR l.Id IN (SELECT i.Id FROM @LineIds AS i));
     IF NOT EXISTS (SELECT 1 FROM @Pick)
         THROW 53301, N'NIR-ul nu are linii de stornat: toate sunt deja stornate sau fără cantitate acceptată.', 1;
-    IF @LineIds IS NOT NULL AND (SELECT COUNT(*) FROM @Pick) <> (SELECT COUNT(DISTINCT CAST(j.[value] AS bigint)) FROM OPENJSON(@LineIds) AS j)
+    IF ISNULL(@AllLines, 0) = 0 AND (SELECT COUNT(*) FROM @Pick) <> (SELECT COUNT(*) FROM @LineIds)
         THROW 53301, N'O linie aleasă nu aparține NIR-ului, nu are cantitate acceptată sau e deja stornată.', 1;
 
     IF EXISTS (SELECT 1 FROM core.DocumentLink AS d JOIN @Pick AS p ON p.LineId = d.SourceLineId

@@ -1,11 +1,12 @@
 CREATE OR ALTER PROCEDURE purch.usp_DeliveryNote_RefreshState
     @CompanyId int,
-    @Ids       nvarchar(max),
+    @Ids       core.BigIdList READONLY,
     @ActorId   int
 AS
 BEGIN
-    -- Starea avizelor din @Ids (tablou JSON) dupa schimbarea legaturilor RECEIVE (02.04, A4 3.1): 3 Receptionat cand toate liniile au restul consumat sau inchis, 2 In
+    -- Starea avizelor din @Ids (lista de identificatori, core.BigIdList) dupa schimbarea legaturilor RECEIVE (02.04, A4 3.1): 3 Receptionat cand toate liniile au restul consumat sau inchis, 2 In
     -- receptie cand exista legaturi (ciorna sau active) si ramane rest, 1 Sosit fara legaturi. Avizul anulat nu se atinge. Se apeleaza in tranzactia care schimba legaturile.
+    -- Cifrele (SP-29): SupplierDeliveryNote.Status 1 Sosit, 2 In receptie, 3 Receptionat, 9 Anulat; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -24,7 +25,7 @@ BEGIN
                             ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.SupplierDeliveryNote' AND d.SourceLineId = l.Id
                                       AND d.ConsumptionGroup = 'RECEIVE' AND d.State IN (1, 2)), 0) AS Linked) AS c
         WHERE l.NoteId = n.Id) AS x
-    WHERE n.CompanyId = @CompanyId AND n.[Status] <> 9 AND n.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@Ids));
+    WHERE n.CompanyId = @CompanyId AND n.[Status] <> 9 AND n.Id IN (SELECT i.Id FROM @Ids AS i);
 
     UPDATE n SET [Status] = c.NewStatus, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
     FROM purch.SupplierDeliveryNote AS n JOIN @Changes AS c ON c.Id = n.Id WHERE c.NewStatus <> c.OldStatus;
