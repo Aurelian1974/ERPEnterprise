@@ -122,7 +122,7 @@ export function PurchaseRequestsPage() {
       </div>
       <section className="card">
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.req.number')}</th>
@@ -264,7 +264,7 @@ export function PurchaseRequestPage() {
       </section>
       <section className="card">
         <h2>{t('purch.req.lines')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>#</th>
@@ -355,7 +355,7 @@ export function PurchaseRequestPage() {
       )}
       <section className="card">
         <h2>{t('purch.req.history')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.req.level')}</th>
@@ -424,7 +424,7 @@ export function PurchaseNeedsPage() {
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.need.number')}</th>
@@ -514,7 +514,7 @@ export function PurchaseNeedPage() {
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>#</th>
@@ -660,7 +660,7 @@ export function RfqsPage() {
       </div>
       <section className="card">
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.rfq.number')}</th>
@@ -760,7 +760,7 @@ export function RfqPage() {
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
         <h2>{t('purch.rfq.lines')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>#</th>
@@ -789,7 +789,7 @@ export function RfqPage() {
       </section>
       <section className="card">
         <h2>{t('purch.rfq.suppliers')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.rfq.supplier')}</th>
@@ -897,7 +897,7 @@ function QuotationTable({
   }[];
 }) {
   return (
-    <table className="grid">
+    <table className="simple">
       <thead>
         <tr>
           <th>{t('purch.quote.number')}</th>
@@ -1102,7 +1102,7 @@ export function QuotationPage() {
         </p>
       </section>
       <section className="card">
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>#</th>
@@ -1220,7 +1220,7 @@ export function QuotationComparisonPage() {
             <span className="kpi-value">{t(data.basis === 2 ? 'purch.cmp.basis.2' : 'purch.cmp.basis.1')}</span>
           </div>
         </div>
-        <table className="grid compare">
+        <table className="simple compare">
           <thead>
             <tr>
               <th>{t('purch.cmp.line')}</th>
@@ -1350,7 +1350,7 @@ export function ApprovalRulesPage() {
       {error !== undefined && <ErrorBanner message={error} />}
       {options.isError && <LoadError message={problemText(options.error)} onRetry={() => void options.refetch()} />}
       <section className="card">
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.rules.level')}</th>

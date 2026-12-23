@@ -146,7 +146,7 @@ export function PurchasingDashboardPage() {
       </section>
       <section className="card">
         <h2>{t('purch.dash.alerts')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.dash.alert')}</th>
@@ -202,7 +202,7 @@ function RankingTable({
   }[];
 }) {
   return (
-    <table className="grid">
+    <table className="simple">
       <thead>
         <tr>
           <th>{t('purch.perf.supplier')}</th>
@@ -375,7 +375,7 @@ export function SupplierPerformancePage() {
       </section>
       <section className="card">
         <h2>{t('purch.perf.months')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.perf.month')}</th>
@@ -443,7 +443,7 @@ export function SupplierEvaluationsPage() {
     >
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.eval.number')}</th>
@@ -626,7 +626,7 @@ export function SupplierEvaluationPage() {
       </section>
       <section className="card">
         <h2>{t('purch.eval.criteria')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.eval.criterion')}</th>
@@ -699,7 +699,7 @@ export function SupplierEvaluationPage() {
           </p>
         )}
         <h3>{t('purch.eval.actions')}</h3>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.eval.action')}</th>
@@ -782,7 +782,7 @@ export function DocumentTracePage() {
       {trace.isError && <LoadError message={problemText(trace.error)} onRetry={() => void trace.refetch()} />}
       {trace.data !== undefined && (
         <section className="card">
-          <table className="grid">
+          <table className="simple">
             <thead>
               <tr>
                 <th>{t('purch.trace.level')}</th>
@@ -870,7 +870,7 @@ export function PurchaseAnalysisPage() {
       <SavedViews reportCode="purch.Spend" state={viewState} onApply={applyView} isState={isAnalysisState} />
       <section className="card">
         {spend.isError && <LoadError message={problemText(spend.error)} onRetry={() => void spend.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t(groupBy === 1 ? 'purch.perf.supplier' : 'purch.need.item')}</th>
@@ -933,7 +933,7 @@ export function PurchaseAnalysisPage() {
         {variant !== undefined && (history.data?.references.length ?? 0) > 0 && (
           <>
             <h3>{t('purch.analysis.references')}</h3>
-            <table className="grid">
+            <table className="simple">
               <thead>
                 <tr>
                   <th>{t('purch.analysis.refSource')}</th>
@@ -960,7 +960,7 @@ export function PurchaseAnalysisPage() {
           </>
         )}
         {variant !== undefined && (history.data?.points.length ?? 0) > 0 && (
-          <table className="grid">
+          <table className="simple">
             <thead>
               <tr>
                 <th>{t('purch.trace.date')}</th>
@@ -991,7 +991,7 @@ export function PurchaseAnalysisPage() {
       </section>
       <section className="card">
         <h2>{t('purch.analysis.dependency')}</h2>
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.need.item')}</th>
@@ -1039,7 +1039,7 @@ export function PurchaseAnalysisPage() {
           </p>
         )}
         {comparison.isError && <LoadError message={problemText(comparison.error)} onRetry={() => void comparison.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t(groupBy === 1 ? 'purch.perf.supplier' : 'purch.need.item')}</th>
@@ -1080,7 +1080,7 @@ export function PurchaseAnalysisPage() {
         </div>
         <p className="muted small">{t('purch.analysis.paymentTermsHint')}</p>
         {terms.isError && <LoadError message={problemText(terms.error)} onRetry={() => void terms.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.perf.supplier')}</th>
@@ -1144,7 +1144,7 @@ export function ExceptionLogPage() {
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
         {rows.isError && <LoadError message={problemText(rows.error)} onRetry={() => void rows.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.trace.date')}</th>
@@ -1200,7 +1200,7 @@ export function ExceptionLogPage() {
           />
         </div>
         {byApprover.isError && <LoadError message={problemText(byApprover.error)} onRetry={() => void byApprover.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.exc.approved')}</th>
@@ -1244,7 +1244,7 @@ export function ExceptionLogPage() {
           />
         </div>
         {repeated.isError && <LoadError message={problemText(repeated.error)} onRetry={() => void repeated.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.perf.supplier')}</th>
@@ -1303,7 +1303,7 @@ export function PurchaseReportsPage() {
       {error !== undefined && <ErrorBanner message={error} />}
       <p className="muted small">{t('purch.reports.periodHint')}</p>
       <section className="card">
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.reports.group')}</th>

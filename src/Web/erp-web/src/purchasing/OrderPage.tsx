@@ -634,7 +634,7 @@ function AwardSnapshot({ orderId }: { readonly orderId: number }) {
   return (
     <section className="card" aria-labelledby="award-title">
       <h2 id="award-title">{t('purch.order.award', { rfq: rows[0]?.rfqNumber ?? '' })}</h2>
-      <table className="grid">
+      <table className="simple">
         <thead>
           <tr>
             <th>#</th>

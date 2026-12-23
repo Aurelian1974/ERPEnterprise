@@ -262,7 +262,7 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
       </div>
       <p className="muted small">{t('purch.imp.customsHint')}</p>
       <div className="table-scroll">
-        <table className="grid compact">
+        <table className="simple compact">
           <thead>
             <tr>
               <th>#</th>
@@ -408,7 +408,7 @@ export function InvoiceTradeForm({ invoiceId, trade, onClose }: { readonly invoi
         />
         <LabeledInput label={t('purch.imp.supplyDate')} type="date" value={draft.supplyDate} onChange={(supplyDate) => set({ supplyDate })} />
       </div>
-      <table className="grid compact">
+      <table className="simple compact">
         <thead>
           <tr>
             <th>#</th>
@@ -675,7 +675,7 @@ export function CustomsTariffPage() {
           />
         )}
         {rates.isError && <LoadError message={problemText(rates.error)} onRetry={() => void rates.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.customs.cn')}</th>
@@ -741,7 +741,7 @@ export function CustomsTariffPage() {
           />
         )}
         {groups.isError && <LoadError message={problemText(groups.error)} onRetry={() => void groups.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.imp.groupCode')}</th>
@@ -874,7 +874,7 @@ function ShipmentForm({ initial }: { readonly initial: ShipmentDraft }) {
       </section>
       <section className="card">
         <h2>{t('purch.shipment.expected')}</h2>
-        <table className="grid compact">
+        <table className="simple compact">
           <thead>
             <tr>
               <th>{t('purch.imp.component')}</th>

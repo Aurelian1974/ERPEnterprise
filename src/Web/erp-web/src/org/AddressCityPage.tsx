@@ -37,7 +37,7 @@ function AddressSection({ area, title }: { readonly area: AddressArea; readonly 
     <section className="card">
       <h2>{title}</h2>
       {list.isError && <LoadError message={problemMessage(list.error)} onRetry={() => void list.refetch()} />}
-      <table className="grid compact">
+      <table className="simple compact">
         <thead>
           <tr>
             <th scope="col">{t('addressCity.owner')}</th>

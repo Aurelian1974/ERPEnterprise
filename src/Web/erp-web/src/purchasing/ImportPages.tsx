@@ -297,7 +297,7 @@ export function CustomsDeclarationPage() {
       {!editing && (
         <section className="card">
           <h2>{t('purch.customs.lines')}</h2>
-          <table className="grid">
+          <table className="simple">
             <thead>
               <tr>
                 <th>#</th>
@@ -403,7 +403,7 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
               )}
             </p>
           )}
-          <table className="grid compact">
+          <table className="simple compact">
             <thead>
               <tr>
                 <th>#</th>
@@ -740,7 +740,7 @@ export function ImportShipmentsPage() {
       </div>
       <section className="card">
         {list.isError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('purch.shipment.number')}</th>
@@ -825,7 +825,7 @@ export function CnCodesPage() {
           )}
         </div>
         {codes.isError && <LoadError message={problemText(codes.error)} onRetry={() => void codes.refetch()} />}
-        <table className="grid compact">
+        <table className="simple compact">
           <thead>
             <tr>
               <th scope="col">{t('nomen.cn.code')}</th>
@@ -865,7 +865,7 @@ export function CnCodesPage() {
         <section className="card">
           <h2>{t('nomen.cn.history')}</h2>
           {history.isError && <LoadError message={problemText(history.error)} onRetry={() => void history.refetch()} />}
-          <table className="grid compact">
+          <table className="simple compact">
             <thead>
               <tr>
                 <th scope="col">{t('nomen.cn.validFrom')}</th>
@@ -894,7 +894,7 @@ export function CnCodesPage() {
       <section className="card">
         <h2>{t('nomen.cn.review')}</h2>
         {review.isError && <LoadError message={problemText(review.error)} onRetry={() => void review.refetch()} />}
-        <table className="grid compact">
+        <table className="simple compact">
           <thead>
             <tr>
               <th scope="col">{t('nomen.cn.item')}</th>
@@ -983,7 +983,7 @@ export function NomenclatureImportPage() {
       {batch.data !== undefined && (
         <section className="card">
           <h2>{t('nomen.ins.batch', { file: batch.data.fileName, year: String(batch.data.year) })}</h2>
-          <table className="grid compact">
+          <table className="simple compact">
             <thead>
               <tr>
                 <th>{t('nomen.ins.nomenclature')}</th>
@@ -1023,7 +1023,7 @@ export function NomenclatureImportPage() {
               ))}
             </tbody>
           </table>
-          <table className="grid compact">
+          <table className="simple compact">
             <thead>
               <tr>
                 <th>{t('nomen.cn.code')}</th>
@@ -1121,7 +1121,7 @@ export function TradeNomenclaturesPage() {
       )}
       <section className="card">
         <h2>{t('nomen.trade.deliveryTerms')}</h2>
-        <table className="grid compact">
+        <table className="simple compact">
           <thead>
             <tr>
               <th scope="col">{t('nomen.cn.code')}</th>
@@ -1167,7 +1167,7 @@ export function TradeNomenclaturesPage() {
       </section>
       <section className="card">
         <h2>{t('nomen.trade.natures')}</h2>
-        <table className="grid compact">
+        <table className="simple compact">
           <tbody>
             {(data.data?.transactionNatures ?? []).map((n) => (
               <tr key={n.code}>
@@ -1180,7 +1180,7 @@ export function TradeNomenclaturesPage() {
       </section>
       <section className="card">
         <h2>{t('nomen.trade.transport')}</h2>
-        <table className="grid compact">
+        <table className="simple compact">
           <tbody>
             {(data.data?.transportModes ?? []).map((m) => (
               <tr key={m.code}>

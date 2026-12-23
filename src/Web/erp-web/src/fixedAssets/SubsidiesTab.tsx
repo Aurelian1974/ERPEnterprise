@@ -131,7 +131,7 @@ export function SubsidiesTab({ asset }: { readonly asset: AssetDetail }) {
       {data.items.length === 0 ? (
         <p className="muted">{t('fa.subsidy.empty')}</p>
       ) : (
-        <table className="grid">
+        <table className="simple">
           <thead>
             <tr>
               <th>{t('fa.subsidy.account')}</th>

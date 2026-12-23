@@ -223,7 +223,7 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
     <section className="card purchase-settings">
       <h2>{t('purch.perfcfg.criteria')}</h2>
       <p className="muted small">{t('purch.perfcfg.criteriaHelp')}</p>
-      <table className="grid compact">
+      <table className="simple compact">
         <thead>
           <tr>
             <th>{t('purch.perfcfg.col.code')}</th>
