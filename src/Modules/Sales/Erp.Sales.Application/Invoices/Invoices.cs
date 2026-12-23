@@ -167,10 +167,6 @@ public interface IInvoiceStore
     /// <summary>Sterge ciorna si avizul ei intern in ciorna.</summary>
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 
-    /// <summary>
-    /// Validarea (sales.usp_Invoice_Validate): seria din numar, data nu inaintea ultimei facturi validate din serie (52503), costurile liniilor, starea
-    /// Validata, starea si termenul e-Factura; avizele facturate integral trec in Inchis. Intoarce versiunea noua si avizele inchise.
-    /// </summary>
     /// <summary>Avansurile validate ale clientului cu rest pe cota (regularizarile altor facturi, fara factura data, scad restul), cele mai vechi primele.</summary>
     Task<IReadOnlyList<InvoiceAdvanceOpen>> GetOpenAdvancesAsync(int companyId, int partnerId, long? excludeInvoiceId, CancellationToken ct);
 
@@ -186,6 +182,11 @@ public interface IInvoiceStore
     /// </summary>
     Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct);
 
+    /// <summary>
+    /// Validarea (sales.usp_Invoice_Validate): seria din numar, data nu inaintea ultimei facturi validate din serie (52503), costurile liniilor, starea
+    /// Validata, starea si termenul e-Factura; avizele facturate integral trec in Inchis; avansul regularizat e inca validat sau incasat (52520).
+    /// Intoarce versiunea noua si avizele inchise.
+    /// </summary>
     Task<(byte[] RowVersion, IReadOnlyList<long> ClosedNoteIds)> ValidateAsync(int companyId, long id, DocumentNumber number, IReadOnlyList<InvoiceLineCost> costs,
         SalesEInvoiceStatus eInvoiceStatus, DateOnly? eInvoiceDeadline, byte[] rowVersion, int userId, CancellationToken ct);
 }

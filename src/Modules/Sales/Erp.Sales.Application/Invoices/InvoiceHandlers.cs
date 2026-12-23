@@ -549,7 +549,8 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
 
     /// <summary>
     /// Sursele la validare (V5 3.2 pasul 2): avizele validate, nefacturate peste rest, ale aceluiasi client si din aceeasi luna (52500–52502), livrarea
-    /// confirmata cand setarea o cere (52513); liniile din comanda cu pretul nemodificat (52510). Intoarce liniile de aviz, pentru cost si contare.
+    /// confirmata cand setarea o cere (52513); liniile din comanda cu pretul nemodificat (52510) si cu comanda inca confirmata sau inchisa, ca la
+    /// generare. Intoarce liniile de aviz, pentru cost si contare.
     /// </summary>
     private async Task<IReadOnlyDictionary<long, InvoiceDeliverySource>> CheckSourcesAsync(SalesInvoiceDetail invoice, InvoiceContext ctx, CancellationToken ct)
     {
@@ -603,6 +604,11 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
                 {
                     throw new ErpException(ErpErrorKind.Conflict, "SALES_INV_SOURCE_INVOICED",
                         $"Linia {line.LineNo}: comanda {line.SalesOrderNumber} nu mai are cantitate de facturat.");
+                }
+
+                if (o.OrderStatus is not (SalesOrderStatus.Confirmed or SalesOrderStatus.Closed))
+                {
+                    throw new ErpException(ErpErrorKind.Conflict, "SALES_ORDER_LOCKED", $"Linia {line.LineNo}: comanda {o.Number} nu mai este confirmată.");
                 }
 
                 if (o.UnitPrice != line.UnitPrice)

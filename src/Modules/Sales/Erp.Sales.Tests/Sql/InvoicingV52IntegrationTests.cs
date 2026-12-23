@@ -345,4 +345,78 @@ public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : Sales
         Assert.Equal(4, await Query<int>("SELECT CAST([Status] AS int) FROM sales.ConsignmentReport WHERE Id = @Id", new { report.Id }));
         Assert.Equal("SALES_INV_SOURCE_INVOICED", await Error(() => Send(new GenerateConsignmentInvoice(report.Id))));
     }
+
+    /// <summary>
+    /// R203 (f), (j), (l), cap-coada prin validarea facturii. Clientul blocat in firma: factura din raportul de consum validat si factura din aviz cu
+    /// regularizarea unui avans validat se valideaza (toate liniile au sursa validata); factura de avans si factura din comanda (FV-CV) sunt refuzate.
+    /// Fara blocare: regularizarea unui avans stornat intre timp (starea 8) e refuzata la validare (52520), iar linia din comanda cere comanda inca
+    /// confirmata (anulata, starea 9: refuzata).
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R203")]
+    public async Task A_blocked_customer_is_invoiced_from_a_consignment_report_or_with_a_settled_advance_but_not_in_advance_or_from_an_order()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client Blocat Surse SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var atCustomer = FakeWarehouseLookup.Add(Database.CompanyId, WarehouseKind.AtThirdParty, partner);
+        var list = await PriceList(asDefault: true);
+        var goods = await Item(list, 10m);
+        var service = await Item(list, 50m, stockable: false);
+        FakeStockLedger.Costs[goods] = 6m;
+        FakeStockLedger.OnHand[(atCustomer, goods)] = 100m;
+
+        // Ciornele de dinainte de blocare. Raportul de consum validat si factura lui (FV-CSG).
+        var report = await Send(new SaveConsignmentReport(null, Today, partner, atCustomer, Today.AddDays(-30), Today, 1, null,
+            [new ConsignmentReportLineInput(goods, 20m)], null));
+        await Send(new ValidateConsignmentReport(report.Id, report.RowVersion));
+        var consignment = await Send(new GenerateConsignmentInvoice(report.Id));
+
+        // Comanda de 1.210,00 cu avans validat de 605,00, livrata si facturata din aviz, cu regularizarea avansului.
+        var order = await ConfirmedOrder(partner, list, warehouse, (goods, 100m));
+        var advance = await Send(new IssueAdvanceInvoice(null, null, order.Header.Id, null, 605m, Today, Today, null, null, null, null));
+        await Send(new ValidateInvoice(advance.Id, advance.RowVersion));
+        var final = await InvoiceAll(await DeliveredAll(order));
+        var settled = await Send(new SettleAdvances(final.Id, null, final.RowVersion));
+
+        // O factura de avans ramasa in ciorna si o factura din comanda de servicii (FV-CV).
+        var second = await ConfirmedOrder(partner, list, warehouse, (goods, 10m));
+        var advanceDraft = await Send(new IssueAdvanceInvoice(null, null, second.Header.Id, null, 50m, Today, Today, null, null, null, null));
+        var serviceOrder = await ConfirmedOrder(partner, list, warehouse, (service, 2m));
+        var fromOrder = await Send(new GenerateInvoice(await Transaction("FV-CV"),
+            [new GenerationPick(SalesDocumentTypes.Order, serviceOrder.Header.Id, serviceOrder.Lines[0].Id, 2m, null, null)]));
+
+        Task<int> AdvanceStatus(byte status) =>
+            Query<int>("UPDATE sales.SalesInvoice SET [Status] = @S WHERE Id = @Id; SELECT 1;", new { S = status, advance.Id });
+        Task<int> OrderStatus(byte status) =>
+            Query<int>("UPDATE sales.SalesOrder SET [Status] = @S WHERE Id = @Id; SELECT 1;", new { S = status, serviceOrder.Header.Id });
+
+        // Fara blocare (j): avansul stornat (8) dupa salvarea regularizarii nu se mai regularizeaza la validare.
+        await AdvanceStatus(8);
+        Assert.Equal("SALES_ADVANCE_OVER_BALANCE", await Error(() => Send(new ValidateInvoice(final.Id, settled.RowVersion))));
+        await AdvanceStatus(3);
+        // Fara blocare (l): linia din comanda anulata (9) intre timp e refuzata la validare.
+        await OrderStatus(9);
+        Assert.Equal("SALES_ORDER_LOCKED", await Error(() => Send(new ValidateInvoice(fromOrder.Id, fromOrder.RowVersion))));
+        await OrderStatus((byte)serviceOrder.Header.Status);
+
+        await Query<int>("""
+            UPDATE sales.CustomerTerms SET IsBlocked = 1, BlockReason = N'Litigiu' WHERE CompanyId = @C AND PartnerId = @P;
+            IF @@ROWCOUNT = 0
+                INSERT INTO sales.CustomerTerms (CompanyId, PartnerId, CustomerGroupId, CurrencyCode, IsBlocked, BlockReason, CreatedBy)
+                SELECT @C, @P, (SELECT TOP (1) Id FROM sales.CustomerGroup ORDER BY Id), 'RON', 1, N'Litigiu', 1;
+            SELECT 1;
+            """, new { C = Database.CompanyId, P = partner });
+
+        // Refuzate: factura de avans (nu are document anterior), factura din comanda (comanda nu e document de livrare) si regularizarea unui avans stornat.
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(advanceDraft.Id, advanceDraft.RowVersion))));
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(fromOrder.Id, fromOrder.RowVersion))));
+        await AdvanceStatus(8);
+        Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(final.Id, settled.RowVersion))));
+        await AdvanceStatus(3);
+
+        // Validate: toate liniile au ca sursa un document validat inaintea blocarii.
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(consignment.Id, consignment.RowVersion))).Status);
+        Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(final.Id, settled.RowVersion))).Status);
+    }
 }

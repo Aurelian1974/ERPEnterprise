@@ -16,6 +16,10 @@ BEGIN
     -- e-Factura; avizele facturate integral (fara rest dupa stornari si legaturile INVOICE active) trec in Inchis. Doar ciorna (52504). Lipsa (52020);
     -- versiune diferita (52017). V5.2: regularizarea nu depaseste restul avansului pe cota nici baza pozitiva a facturii pe cota (52520, verificat sub blocarea
     -- facturilor de avans); raportul de consum facturat trece in Facturat (4). Intoarce versiunea noua si avizele inchise.
+    -- Tot sub blocarea lor, facturile de avans regularizate se recitesc: se regularizeaza numai avansul validat (3) sau incasat (4); cel stornat intre
+    -- salvarea ciornei si validare (8) ori ajuns in alta stare e refuzat (52520). Starile facturii: 1 ciorna, 3 validata, 4 incasata, 8 stornata.
+    -- Starile avizului: 3 validat, 6 plecat, 7 livrat, 4 inchis.
+    -- Starile raportului de consum (sales.ConsignmentReport): 3 validat, 4 facturat. Starea legaturii (core.DocumentLink.State): 2 activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
@@ -43,6 +47,9 @@ BEGIN
         INSERT INTO @Advances (Id)
         SELECT a.Id FROM sales.SalesInvoice AS a WITH (UPDLOCK, HOLDLOCK)
         WHERE a.Id IN (SELECT AdvanceInvoiceId FROM sales.SalesInvoiceLine WHERE InvoiceId = @Id AND AdvanceInvoiceId IS NOT NULL);
+
+        IF EXISTS (SELECT 1 FROM sales.SalesInvoice AS a JOIN @Advances AS x ON x.Id = a.Id WHERE a.[Status] NOT IN (3, 4))
+            THROW 52520, N'Se regularizează doar facturile de avans validate ale clientului.', 1;
 
         IF EXISTS (
             SELECT 1

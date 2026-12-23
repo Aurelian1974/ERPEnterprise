@@ -109,8 +109,8 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
     /// <summary>
     /// R148 (hotărât 23.12.2026), criteriile 3 și 4: de la furnizorul blocat (în firmă, 53407, sau pe fișa partenerului, 53010), factura cu toate liniile dintr-un NIR
     /// validat se validează; factura fără sursă și cea amestecată rămân refuzate cu același cod; NIR-ul stornat între timp nu dă excepția. R203 (hotărât 23.12.2026):
-    /// comanda nu e document de livrare, deci factura din comanda trimisă (FF-CF) e refuzată ca factura fără sursă, oricare ar fi starea comenzii. Pe procedura de
-    /// citire: regularizarea avansului contează numai cât avansul e validat, iar sursa altei firme nu contează (SP-25).
+    /// comanda nu e document de livrare, deci factura din comanda trimisă (FF-CF) și factura cu recepție (FF-REC) sunt refuzate ca factura fără sursă, oricare ar fi
+    /// starea comenzii. Regularizarea avansului contează numai cât avansul e validat (pe procedura de citire și cap-coadă), iar sursa altei firme nu contează (SP-25).
     /// </summary>
     [Theory]
     [InlineData(false, InvoiceErrorCodes.SupplierInvalid)]
@@ -148,9 +148,16 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         var fromOrder = (await Send(new GenerateSupplierInvoice(await TransactionId("FF-CF"), [OrderPick(ordered.Header.Id, ordered.Lines[0].Id, 6m)], Header(Unique("F "))))).Id;
         var manual = (await Send(new SaveSupplierInvoice(null, await TransactionId("FF-MAN"), supplier, "RON", Header(Unique("F ")),
             [new SupplierInvoiceLineInput(null, service, serviceUom, 1m, 500m, null, null, null, null, null, null, "Serviciu")], null, null))).Id;
+        // Factura cu recepție (FF-REC) are liniile din comandă: NIR-ul ei se naște abia la validare, deci nu e document anterior validat (R203 f).
+        var toReceive = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 5m, 2m));
+        var withReceipt = (await Send(new GenerateSupplierInvoice(await TransactionId("FF-REC"), [OrderPick(toReceive.Header.Id, toReceive.Lines[0].Id, 5m)],
+            Header(Unique("F "))))).Id;
+        Assert.False(await SourcesValidated(withReceipt));
 
         Assert.True(await SourcesValidated(fromReceipt));
         // Linia din comandă nu e sursă validată, oricare ar fi starea comenzii: trimisă (6), confirmată (3) sau închisă (4) (R203).
+        Assert.False(await SourcesValidated(fromOrder));
+        await Execute("UPDATE purch.PurchaseOrder SET [Status] = 6 WHERE Id = @Id", new { ordered.Header.Id });
         Assert.False(await SourcesValidated(fromOrder));
         await Execute("UPDATE purch.PurchaseOrder SET [Status] = 3 WHERE Id = @Id", new { ordered.Header.Id });
         Assert.False(await SourcesValidated(fromOrder));
@@ -207,6 +214,13 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         await AssertRefused(manual);
         await AssertRefused(mixed);
         await AssertRefused(fromOrder);
+        await AssertRefused(withReceipt);
+
+        // Cap-coadă (R203 f): factura din NIR cu regularizarea avansului se validează cât avansul e validat; cu avansul stornat intern (4) e refuzată.
+        await Advance(4, Database.CompanyId);
+        await AssertRefused(settled);
+        await Advance(3, Database.CompanyId);
+        Assert.StartsWith("FF", (await Send(new ValidateSupplierInvoice(settled))).Number, StringComparison.Ordinal);
 
         // Criteriul 4: NIR-ul stornat (4) nu mai e document validat în momentul validării.
         await Execute("UPDATE purch.GoodsReceipt SET [Status] = 4 WHERE Id = @receiptId", new { receiptId });
