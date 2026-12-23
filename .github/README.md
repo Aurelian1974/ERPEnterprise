@@ -66,7 +66,7 @@ Schita este context istoric, nu inlocuitorul specificatiilor detaliate. Paginile
 
 Obiectiv: **consum cat mai mic de tokeni fara pierderea corectitudinii**. Limite de mentenanta, nu estimari de tokeni:
 
-- Nucleu global (`AGENTS.md`) + `copilot-instructions.md`: maximum 650 de cuvinte. `CLAUDE.md`: maximum 650 de cuvinte, fara reguli copiate.
+- Nucleu global (`AGENTS.md`) + `copilot-instructions.md`: maximum 800 de cuvinte (ridicat de la 650 pe 23.12.2026, la regula „Ce se gaseste pe langa un pas”). `CLAUDE.md`: maximum 650 de cuvinte, fara reguli copiate.
 - Fiecare punte din `.claude/rules` si `.claude/skills`: o singura trimitere, fara continut propriu.
 - Fiecare instructiune pe domeniu: maximum 400 de cuvinte.
 - Fiecare agent: maximum 200 de cuvinte (agentii din `.claude/agents`: 300); fiecare skill: maximum 500 (fisierele lui de lucru, ca listele specialistilor, nu au limita: cat mai scurte, cu ID-uri, fara reguli copiate).

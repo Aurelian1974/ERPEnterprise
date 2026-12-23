@@ -69,7 +69,7 @@ function Test-Limit([string] $Label, [int] $Count, [int] $Limit) {
     if ($Count -gt $Limit) { $problems.Add("${Label}: $Count cuvinte, limita e $Limit.") }
 }
 $github = Join-Path $root '.github'
-Test-Limit 'AGENTS.md + copilot-instructions.md' ((Get-WordCount (Join-Path $root 'AGENTS.md')) + (Get-WordCount (Join-Path $github 'copilot-instructions.md'))) 650
+Test-Limit 'AGENTS.md + copilot-instructions.md' ((Get-WordCount (Join-Path $root 'AGENTS.md')) + (Get-WordCount (Join-Path $github 'copilot-instructions.md'))) 800
 Test-Limit 'CLAUDE.md' (Get-WordCount (Join-Path $root 'CLAUDE.md')) 650
 foreach ($file in Get-ChildItem (Join-Path $github 'instructions') -Filter *.md) { Test-Limit (Get-Relative $file.FullName) (Get-WordCount $file.FullName) 400 }
 foreach ($file in Get-ChildItem (Join-Path $github 'agents') -Filter *.md) { Test-Limit (Get-Relative $file.FullName) (Get-WordCount $file.FullName) 200 }
