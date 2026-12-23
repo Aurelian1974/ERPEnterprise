@@ -1,4 +1,5 @@
 import { useMemo, useState, useRef } from 'react';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
@@ -62,7 +63,6 @@ export function PricesPage() {
   const opened = Number(useSearchParams()[0].get('lista'));
   const [filter, setFilter] = useState<Filter>(opened > 0 ? 'draft' : 'active');
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<number | 'new' | undefined>(opened > 0 ? opened : undefined);
   const [draftSource, setDraftSource] = useState<ListDraft | undefined>();
   const lists = usePriceLists(FILTER_STATUS[filter]);
   const rows = useMemo(() => {
@@ -71,8 +71,15 @@ export function PricesPage() {
       (r) => needle === '' || r.code.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle) || r.partnerName.toLowerCase().includes(needle),
     );
   }, [lists.data, search]);
-  const current = selected === 'new' ? undefined : (selected ?? rows[0]?.id);
+  const { selected, current, select, set } = useGuardedSelection<number, 'new'>(
+    rows.map((r) => r.id),
+    NEW_MODE,
+    opened > 0 ? opened : undefined,
+  );
   const partners = new Set(rows.map((r) => r.partnerId)).size;
+  /** UI-18: altă listă sau o listă nouă înlocuiește fișa deschisă numai cu acordul utilizatorului, dacă are modificări nesalvate. */
+  const open = (id: number) => void select(id, () => setDraftSource(undefined));
+  const openDraft = (source: () => ListDraft) => void select('new', () => setDraftSource(source()));
 
   return (
     <div className="page wide purchasing-page">
@@ -89,8 +96,10 @@ export function PricesPage() {
             type="button"
             className="btn primary"
             onClick={() => {
-              setDraftSource(newDraft(today()));
-              setSelected('new');
+              // Lista nouă deja deschisă rămâne cum e.
+              if (selected !== 'new') {
+                openDraft(() => newDraft(today()));
+              }
             }}
           >
             <Plus size={16} aria-hidden="true" /> {t('purch.price.new')}
@@ -135,15 +144,7 @@ export function PricesPage() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <ListRow
-                    key={r.id}
-                    row={r}
-                    current={selected !== 'new' && r.id === current}
-                    onOpen={() => {
-                      setDraftSource(undefined);
-                      setSelected(r.id);
-                    }}
-                  />
+                  <ListRow key={r.id} row={r} current={selected !== 'new' && r.id === current} onOpen={() => open(r.id)} />
                 ))}
               </tbody>
             </table>
@@ -156,23 +157,16 @@ export function PricesPage() {
             initial={draftSource}
             onSaved={(id) => {
               setDraftSource(undefined);
-              setSelected(id);
+              set(id);
               setFilter('all');
             }}
             onCancel={() => {
               setDraftSource(undefined);
-              setSelected(undefined);
+              set(undefined);
             }}
           />
         ) : (
-          <OpenedList
-            id={current}
-            onCopy={(d) => {
-              setDraftSource(copyOfList(d, today()));
-              setSelected('new');
-            }}
-            onGone={() => setSelected(undefined)}
-          />
+          <OpenedList id={current} onCopy={(d) => openDraft(() => copyOfList(d, today()))} onGone={() => set(undefined)} />
         )}
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { addDecimals, decimalOf, negateDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import { useState } from 'react';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
@@ -42,9 +43,17 @@ export function RebatesPage() {
   const agreements = useRebateAgreements(status);
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Sales.Rebate.Manage') ?? false;
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const rows = agreements.data ?? [];
-  const currentId = selected === 'new' ? undefined : (selected ?? rows[0]?.id);
+  const {
+    selected,
+    current: currentId,
+    select,
+    reset,
+    set,
+  } = useGuardedSelection<number, 'new'>(
+    rows.map((a) => a.id),
+    NEW_MODE,
+  );
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -69,7 +78,7 @@ export function RebatesPage() {
                   aria-pressed={status === s}
                   onClick={() => {
                     setStatus(s);
-                    setSelected(undefined);
+                    reset();
                   }}
                 >
                   {t(`sales.rb.view.${s}` as TextKey)}
@@ -77,7 +86,7 @@ export function RebatesPage() {
               ))}
             </div>
             {canManage && (
-              <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+              <button type="button" className="btn ghost" onClick={() => void select('new')}>
                 {t('sales.rb.add')}
               </button>
             )}
@@ -102,9 +111,9 @@ export function RebatesPage() {
               </thead>
               <tbody>
                 {rows.map((a) => (
-                  <tr key={a.id} className={a.id === currentId ? 'current' : ''} onClick={() => setSelected(a.id)}>
+                  <tr key={a.id} className={a.id === currentId ? 'current' : ''} onClick={() => void select(a.id)}>
                     <td>
-                      <button type="button" className="link-button" aria-current={a.id === currentId} onClick={() => setSelected(a.id)}>
+                      <button type="button" className="link-button" aria-current={a.id === currentId} onClick={() => void select(a.id)}>
                         {a.code}
                       </button>
                       <div className="muted small">
@@ -123,11 +132,11 @@ export function RebatesPage() {
         </section>
         <section className="card">
           {selected === 'new' ? (
-            <AgreementEditor key="new" agreement={undefined} canManage={canManage} onSaved={(id) => setSelected(id)} />
+            <AgreementEditor key="new" agreement={undefined} canManage={canManage} onSaved={set} />
           ) : currentId === undefined ? (
             <p className="muted">{t('sales.rb.pick')}</p>
           ) : (
-            <AgreementLoader key={currentId} id={currentId} canManage={canManage} onSaved={(id) => setSelected(id)} />
+            <AgreementLoader key={currentId} id={currentId} canManage={canManage} onSaved={set} />
           )}
         </section>
       </div>

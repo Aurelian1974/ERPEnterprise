@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useBlocker, type Location } from 'react-router';
 import { t } from '../i18n';
 
@@ -7,8 +7,10 @@ import { t } from '../i18n';
  *
  * Fiecare formular isi anunta starea prin useUnsavedChanges(isDirty). Un singur UnsavedChangesGuard, in cadrul
  * aplicatiei, opreste navigarile (React Router permite un singur blocker activ), reimprospatarea paginii si, la cerere,
- * schimbarea firmei curente din antet. Starea e sincrona, nu trece printr-un efect: dupa o salvare reusita formularul
- * se marcheaza curat inainte sa navigheze spre inregistrarea salvata, altfel garda si-ar bloca propria salvare.
+ * schimbarea firmei curente din antet. Formularul isi anunta starea intr-un efect de asezare, deci garda o afla dupa
+ * randarea lui: cine o citeste o face intr-un handler sau intr-un efect de asezare al sau (efectele copiilor ruleaza
+ * inaintea parintelui), nu la randare. markClean e sincron: dupa o salvare reusita formularul se marcheaza curat inainte sa navigheze spre
+ * inregistrarea salvata, altfel garda si-ar bloca propria salvare.
  */
 
 type Listener = () => void;
@@ -85,10 +87,12 @@ export function shouldBlock(hasChanges: boolean, current: Pick<Location, 'pathna
  */
 export function useUnsavedChanges(isDirty: boolean): { markClean: () => void } {
   const id = useId();
-  useEffect(() => {
+  // Efecte de asezare: garda afla starea inaintea desenarii, iar ecranul care muta fisa dupa ea (useGuardedSelection) o
+  // face in acelasi cadru.
+  useLayoutEffect(() => {
     unsavedChanges.set(id, isDirty);
   }, [id, isDirty]);
-  useEffect(() => () => unsavedChanges.set(id, false), [id]);
+  useLayoutEffect(() => () => unsavedChanges.set(id, false), [id]);
   const markClean = useCallback(() => unsavedChanges.set(id, false), [id]);
   return { markClean };
 }

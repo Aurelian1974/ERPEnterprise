@@ -675,7 +675,15 @@ function ReleasesSection({
   );
 }
 
-function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number; readonly onDone: () => void; readonly onSaved: () => Promise<unknown> }) {
+export function GrantForm({
+  partnerId,
+  onDone,
+  onSaved,
+}: {
+  readonly partnerId: number;
+  readonly onDone: () => void;
+  readonly onSaved: () => Promise<unknown>;
+}) {
   const { notify } = useNotifier();
   const exclusive = useExclusive();
   const reasons = useSalesNomenclature(NomenclatureKind.reasonCode);
@@ -686,6 +694,8 @@ function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number;
   const [error, setError] = useState<string | undefined>();
   const value = optionalNumber(amount);
   const invalid = value === null || Number.isNaN(value) || value <= 0 || reasonId === null;
+  // Deblocarea în curs de completare e o modificare nesalvată (UI-18); la închiderea formularului garda o uită singură.
+  useUnsavedChanges(amount.trim() !== '' || reasonId !== null || note.trim() !== '');
   const reason = options.find((r) => r.id === reasonId);
 
   const save = exclusive(async () => {
@@ -756,7 +766,7 @@ function GrantForm({ partnerId, onDone, onSaved }: { readonly partnerId: number;
 }
 
 /** Lista de prețuri a clientului (V2 3.1, precedența 3.5): lista atribuită în condiții și listele proprii ale clientului. */
-function PriceListSection({
+export function PriceListSection({
   partnerId,
   currentId,
   currency,
@@ -772,7 +782,12 @@ function PriceListSection({
   const exclusive = useExclusive();
   const lists = usePriceLists();
   const own = usePriceLists(partnerId);
-  const [listId, setListId] = useState<number | null>(currentId);
+  // Alegerea ține de lista curentă de la momentul ei: dacă lista se atribuie pe altă cale (alt utilizator, alt tab), selectorul
+  // o arată pe cea nouă, în loc ca diferența să pară o modificare nesalvată.
+  const [choice, setChoice] = useState<{ readonly base: number | null; readonly listId: number | null } | undefined>();
+  const listId = choice !== undefined && choice.base === currentId ? choice.listId : currentId;
+  // Lista aleasă și încă neatribuită e o modificare nesalvată (UI-18); după atribuire condițiile recitite o fac egală cu cea curentă.
+  useUnsavedChanges(listId !== currentId);
   const choices = (lists.data ?? []).filter((l) => (l.isActive && l.partnerId == null && l.currencyCode === currency) || l.id === currentId);
   const ownLists = (own.data ?? []).filter((l) => l.partnerId === partnerId);
   const save = exclusive(async () => {
@@ -800,7 +815,7 @@ function PriceListSection({
             className="cell-input"
             value={listId ?? ''}
             disabled={!canAssign}
-            onChange={(e) => setListId(e.target.value === '' ? null : Number(e.target.value))}
+            onChange={(e) => setChoice({ base: currentId, listId: e.target.value === '' ? null : Number(e.target.value) })}
           >
             <option value="">{t('sales.terms.priceListDefault')}</option>
             {choices.map((l) => (

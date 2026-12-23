@@ -2,6 +2,7 @@ import { decimalOf, decimalOrNull } from '../format/money';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -64,11 +65,18 @@ export function DiscountRulesPage() {
   const rules = useDiscountRules(search.trim());
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Sales.Discount.Manage') ?? false;
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const rows = (rules.data ?? []).filter((r) =>
     view === 'expired' ? r.status === RuleStatus.expired : r.status !== RuleStatus.expired && (view === 'current' || r.isPromotion),
   );
-  const currentId = selected === 'new' ? undefined : (selected ?? rows[0]?.id);
+  const {
+    selected,
+    current: currentId,
+    select,
+    set,
+  } = useGuardedSelection<number, 'new'>(
+    rows.map((r) => r.id),
+    NEW_MODE,
+  );
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -93,7 +101,7 @@ export function DiscountRulesPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
             {canManage && (
-              <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+              <button type="button" className="btn ghost" onClick={() => void select('new')}>
                 {t('sales.dr.add')}
               </button>
             )}
@@ -111,9 +119,9 @@ export function DiscountRulesPage() {
             <table className="simple pick-list">
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className={r.id === currentId ? 'current' : ''} onClick={() => setSelected(r.id)}>
+                  <tr key={r.id} className={r.id === currentId ? 'current' : ''} onClick={() => void select(r.id)}>
                     <td>
-                      <button type="button" className="link-button" aria-current={r.id === currentId} onClick={() => setSelected(r.id)}>
+                      <button type="button" className="link-button" aria-current={r.id === currentId} onClick={() => void select(r.id)}>
                         {r.code}
                       </button>
                       <span className={statusPill[r.status] ?? 'pill'}>{t(`sales.dr.status.${r.status}` as TextKey)}</span>
@@ -131,11 +139,11 @@ export function DiscountRulesPage() {
         </section>
         <section className="card">
           {selected === 'new' ? (
-            <RuleEditor key="new" rule={undefined} canManage={canManage} onSaved={(id) => setSelected(id)} />
+            <RuleEditor key="new" rule={undefined} canManage={canManage} onSaved={set} />
           ) : currentId === undefined ? (
             <p className="muted">{t('sales.dr.pick')}</p>
           ) : (
-            <RuleLoader key={currentId} id={currentId} canManage={canManage} onSaved={(id) => setSelected(id)} />
+            <RuleLoader key={currentId} id={currentId} canManage={canManage} onSaved={set} />
           )}
         </section>
       </div>

@@ -1,5 +1,6 @@
 import { decimalOf, decimalOrNull } from '../format/money';
 import { useState } from 'react';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -37,9 +38,16 @@ export function PriceChangesPage() {
   const changes = usePriceChanges(undefined, status);
   const user = useCurrentUser();
   const canPrepare = user.data?.permissions.includes('Sales.PriceChange.Prepare') ?? false;
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const rows = changes.data ?? [];
-  const currentId = selected === 'new' ? undefined : (selected ?? rows[0]?.id);
+  const {
+    selected,
+    current: currentId,
+    select,
+    set,
+  } = useGuardedSelection<number, 'new'>(
+    rows.map((c) => c.id),
+    NEW_MODE,
+  );
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -69,7 +77,7 @@ export function PriceChangesPage() {
               ))}
             </select>
             {canPrepare && (
-              <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+              <button type="button" className="btn ghost" onClick={() => void select('new')}>
                 {t('sales.pc.add')}
               </button>
             )}
@@ -80,9 +88,9 @@ export function PriceChangesPage() {
             <table className="simple pick-list">
               <tbody>
                 {rows.map((c) => (
-                  <tr key={c.id} className={c.id === currentId ? 'current' : ''} onClick={() => setSelected(c.id)}>
+                  <tr key={c.id} className={c.id === currentId ? 'current' : ''} onClick={() => void select(c.id)}>
                     <td>
-                      <button type="button" className="link-button" aria-current={c.id === currentId} onClick={() => setSelected(c.id)}>
+                      <button type="button" className="link-button" aria-current={c.id === currentId} onClick={() => void select(c.id)}>
                         {c.number}
                       </button>
                       <span className={statusPill[c.status] ?? 'pill'}>{t(`sales.pc.status.${c.status}` as TextKey)}</span>
@@ -100,11 +108,11 @@ export function PriceChangesPage() {
         </section>
         <section className="card">
           {selected === 'new' ? (
-            <ChangeEditor key="new" change={undefined} onSaved={(id) => setSelected(id)} />
+            <ChangeEditor key="new" change={undefined} onSaved={set} />
           ) : currentId === undefined ? (
             <p className="muted">{t('sales.pc.pick')}</p>
           ) : (
-            <ChangeLoader key={currentId} id={currentId} onSaved={(id) => setSelected(id)} />
+            <ChangeLoader key={currentId} id={currentId} onSaved={set} />
           )}
         </section>
       </div>

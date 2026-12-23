@@ -1,5 +1,6 @@
 import { decimalOrNull } from '../format/money';
 import { useState } from 'react';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -67,10 +68,18 @@ export function AgentsPage() {
 function AgentsTab({ canManage }: { readonly canManage: boolean }) {
   const agents = useSalesAgents();
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const term = fold(search.trim());
   const rows = (agents.data ?? []).filter((a) => term === '' || fold(`${a.name} ${a.code} ${a.managerName ?? ''}`).includes(term));
-  const current = selected === 'new' ? undefined : agents.data?.find((a) => a.id === (selected ?? rows[0]?.id));
+  const {
+    selected,
+    current: currentId,
+    select,
+    set,
+  } = useGuardedSelection<number, 'new'>(
+    rows.map((a) => a.id),
+    NEW_MODE,
+  );
+  const current = agents.data?.find((a) => a.id === currentId);
 
   return (
     <div className="split">
@@ -85,7 +94,7 @@ function AgentsTab({ canManage }: { readonly canManage: boolean }) {
             onChange={(e) => setSearch(e.target.value)}
           />
           {canManage && (
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => void select('new')}>
               {t('sales.ag.add')}
             </button>
           )}
@@ -96,9 +105,9 @@ function AgentsTab({ canManage }: { readonly canManage: boolean }) {
           <table className="simple pick-list">
             <tbody>
               {rows.map((a) => (
-                <tr key={a.id} className={a.id === current?.id ? 'current' : ''} onClick={() => setSelected(a.id)}>
+                <tr key={a.id} className={a.id === current?.id ? 'current' : ''} onClick={() => void select(a.id)}>
                   <td>
-                    <button type="button" className="link-button" aria-current={a.id === current?.id} onClick={() => setSelected(a.id)}>
+                    <button type="button" className="link-button" aria-current={a.id === current?.id} onClick={() => void select(a.id)}>
                       {a.name}
                     </button>
                     {!a.isActive && <span className="pill off">{t('common.inactive')}</span>}
@@ -118,18 +127,12 @@ function AgentsTab({ canManage }: { readonly canManage: boolean }) {
       </section>
       <section className="card">
         {selected === 'new' ? (
-          <AgentForm key="new" agent={undefined} agents={agents.data ?? []} canManage={canManage} onSaved={(id) => setSelected(id)} />
+          <AgentForm key="new" agent={undefined} agents={agents.data ?? []} canManage={canManage} onSaved={set} />
         ) : current === undefined ? (
           <p className="muted">{t('sales.ag.pick')}</p>
         ) : (
           <>
-            <AgentForm
-              key={`${current.id}-${current.rowVersion}`}
-              agent={current}
-              agents={agents.data ?? []}
-              canManage={canManage}
-              onSaved={(id) => setSelected(id)}
-            />
+            <AgentForm key={`${current.id}-${current.rowVersion}`} agent={current} agents={agents.data ?? []} canManage={canManage} onSaved={set} />
             <PortfolioSection key={`p-${current.id}`} agent={current} agents={agents.data ?? []} canManage={canManage} />
           </>
         )}
@@ -640,12 +643,22 @@ function PortfolioForm({
   );
 }
 
-function MovePortfolioForm({ agent, agents, onDone }: { readonly agent: SalesAgent; readonly agents: readonly SalesAgent[]; readonly onDone: () => void }) {
+export function MovePortfolioForm({
+  agent,
+  agents,
+  onDone,
+}: {
+  readonly agent: SalesAgent;
+  readonly agents: readonly SalesAgent[];
+  readonly onDone: () => void;
+}) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
   const [toAgentId, setToAgentId] = useState<number | null>(null);
   const [onDate, setOnDate] = useState(todayIso());
+  // Mutarea în curs de completare e o modificare nesalvată (UI-18); la închiderea formularului garda o uită singură.
+  useUnsavedChanges(toAgentId !== null);
   const [error, setError] = useState<string | undefined>();
   const save = exclusive(async () => {
     if (toAgentId === null) return;

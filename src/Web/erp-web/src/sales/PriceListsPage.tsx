@@ -1,5 +1,6 @@
 import { decimalOf, decimalOrNull } from '../format/money';
 import { useState } from 'react';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
@@ -36,7 +37,6 @@ export function PriceListsPage() {
   const lists = usePriceLists();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const term = fold(search.trim());
   const rows = (lists.data ?? []).filter(
     (l) =>
@@ -44,7 +44,16 @@ export function PriceListsPage() {
       (filter === 'all' ||
         (filter === 'partner' ? l.partnerId != null : filter === 'retail' ? l.kind === ListKind.retail : l.kind === ListKind.sales && l.partnerId == null)),
   );
-  const current = selected === 'new' ? undefined : lists.data?.find((l) => l.id === (selected ?? rows[0]?.id));
+  const {
+    selected,
+    current: currentId,
+    select,
+    set,
+  } = useGuardedSelection<number, 'new'>(
+    rows.map((l) => l.id),
+    NEW_MODE,
+  );
+  const current = lists.data?.find((l) => l.id === currentId);
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -69,7 +78,7 @@ export function PriceListsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
             {canManage && (
-              <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+              <button type="button" className="btn ghost" onClick={() => void select('new')}>
                 {t('sales.pl.add')}
               </button>
             )}
@@ -87,9 +96,9 @@ export function PriceListsPage() {
             <table className="simple pick-list">
               <tbody>
                 {rows.map((l) => (
-                  <tr key={l.id} className={l.id === current?.id ? 'current' : ''} onClick={() => setSelected(l.id)}>
+                  <tr key={l.id} className={l.id === current?.id ? 'current' : ''} onClick={() => void select(l.id)}>
                     <td>
-                      <button type="button" className="link-button" aria-current={l.id === current?.id} onClick={() => setSelected(l.id)}>
+                      <button type="button" className="link-button" aria-current={l.id === current?.id} onClick={() => void select(l.id)}>
                         {l.code}
                       </button>
                       {l.isDefault && <span className="pill ok">{t('sales.pl.default')}</span>}
@@ -105,18 +114,12 @@ export function PriceListsPage() {
         </section>
         <section className="card">
           {selected === 'new' ? (
-            <PriceListForm key="new" list={undefined} lists={lists.data ?? []} canManage={canManage} onSaved={(id) => setSelected(id)} />
+            <PriceListForm key="new" list={undefined} lists={lists.data ?? []} canManage={canManage} onSaved={set} />
           ) : current === undefined ? (
             <p className="muted">{t('sales.pl.pick')}</p>
           ) : (
             <>
-              <PriceListForm
-                key={`${current.id}-${current.rowVersion}`}
-                list={current}
-                lists={lists.data ?? []}
-                canManage={canManage}
-                onSaved={(id) => setSelected(id)}
-              />
+              <PriceListForm key={`${current.id}-${current.rowVersion}`} list={current} lists={lists.data ?? []} canManage={canManage} onSaved={set} />
               <LinesSection key={`l-${current.id}`} list={current} canManage={canManage} />
               {canManage && current.partnerId == null && current.kind === ListKind.sales && <AssignGroup list={current} />}
             </>
@@ -506,7 +509,7 @@ function LinesSection({ list, canManage }: { readonly list: PriceList; readonly 
   );
 }
 
-function LineForm({ list, onDone }: { readonly list: PriceList; readonly onDone: () => void }) {
+export function LineForm({ list, onDone }: { readonly list: PriceList; readonly onDone: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
@@ -524,6 +527,8 @@ function LineForm({ list, onDone }: { readonly list: PriceList; readonly onDone:
     notes: '',
   });
   const [error, setError] = useState<string | undefined>();
+  // Linia în curs de completare e o modificare nesalvată (UI-18); la închiderea formularului garda o uită singură.
+  useUnsavedChanges(variant !== undefined || d.price.trim() !== '' || d.minPrice.trim() !== '' || d.notes.trim() !== '');
   const set = (patch: Partial<typeof d>) => setD({ ...d, ...patch });
   const price = parseNumber(d.price);
   const minQty = parseNumber(d.minQty);
@@ -654,12 +659,14 @@ function LineForm({ list, onDone }: { readonly list: PriceList; readonly onDone:
 }
 
 /** Atribuirea listei unei grupe comerciale (regula 1); clientii primesc lista in fisa lor (Vânzări › Prețuri). */
-function AssignGroup({ list }: { readonly list: PriceList }) {
+export function AssignGroup({ list }: { readonly list: PriceList }) {
   const groups = useSalesNomenclature(NomenclatureKind.customerGroup);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
-  const [groupId, setGroupId] = useState<number | undefined>();
+  // Grupa aleasă ține de lista pe care s-a ales: la altă listă selectorul e gol, ca atribuirea să nu ajungă pe lista greșită.
+  const [choice, setChoice] = useState<{ readonly listId: number; readonly groupId: number } | undefined>();
+  const groupId = choice?.listId === list.id ? choice.groupId : undefined;
   const assign = exclusive(async (priceListId: number | null) => {
     if (groupId === undefined) return;
     try {
@@ -678,7 +685,7 @@ function AssignGroup({ list }: { readonly list: PriceList }) {
           className="cell-input"
           aria-label={t('sales.pl.group')}
           value={groupId ?? ''}
-          onChange={(e) => setGroupId(e.target.value === '' ? undefined : Number(e.target.value))}
+          onChange={(e) => setChoice(e.target.value === '' ? undefined : { listId: list.id, groupId: Number(e.target.value) })}
         >
           <option value="">{t('sales.pl.group')}</option>
           {(groups.data ?? [])

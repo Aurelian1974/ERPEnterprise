@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useCurrentUser } from '../api/session';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -18,20 +18,44 @@ export function CustomersPage() {
   const customers = useCustomers(onlyBlocked);
   const term = fold(search.trim());
   const rows = (customers.data ?? []).filter((c) => term === '' || fold(`${c.partnerName} ${c.partnerCode} ${c.fiscalCode ?? ''}`).includes(term));
-  // Clientul deschis implicit e primul din listă. Se ține minte și urmează lista numai cât fișa nu are modificări nesalvate:
-  // altfel o reîncărcare în fundal care aduce alt client pe primul rând ar schimba fișa fără întrebare (UI-18).
-  const first = rows[0] === undefined ? undefined : { id: rows[0].partnerId, name: rows[0].partnerName };
+  // Clientul deschis implicit e primul din listă, ținut minte: rămâne deschis cât e în listă (o salvare sau o reîncărcare care
+  // aduce alt client pe primul rând nu mută fișa, UI-12) și, cât fișa are modificări nesalvate, chiar dacă iese din listă (UI-18).
+  const hasChanges = useSyncExternalStore(unsavedChanges.subscribe, unsavedChanges.any);
+  const firstId = rows[0]?.partnerId;
+  const firstName = rows[0]?.partnerName;
+  const first = firstId === undefined || firstName === undefined ? undefined : { id: firstId, name: firstName };
   const [implicit, setImplicit] = useState<{ id: number; name: string } | undefined>();
-  if (picked === undefined && (first?.id !== implicit?.id || first?.name !== implicit?.name) && !unsavedChanges.any()) {
-    setImplicit(first);
-  }
-  const current = picked ?? implicit;
+  const implicitRow = implicit === undefined ? undefined : rows.find((c) => c.partnerId === implicit.id);
+  const noneOpen = implicit === undefined;
+  const follow = picked === undefined && implicitRow === undefined && firstId !== implicit?.id;
+  // Într-un efect de așezare (mutarea se vede în același cadru, UI-12), nu la randare: efectul formularului (care își anunță modificările) rulează înaintea acestuia, deci prima tastă
+  // sosită în aceeași randare cu lista reîncărcată e văzută aici. Garda e citită direct, nu din randare, din același motiv.
+  // UI-19, excepție: starea se schimbă într-un efect fiindcă garda e un depozit din afara React, scris de formulare în efectele lor.
+  const asking = useRef<object | undefined>(undefined);
+  useLayoutEffect(() => {
+    // Fără fișă deschisă nu e nimic de pierdut; altfel fișa se mută numai fără modificări nesalvate.
+    if (follow && asking.current === undefined && (noneOpen || !unsavedChanges.any())) {
+      setImplicit(firstId === undefined || firstName === undefined ? undefined : { id: firstId, name: firstName });
+    }
+  }, [follow, noneOpen, hasChanges, firstId, firstName]);
+  // Cât nu e nimic deschis, primul client se arată din prima randare, fără un cadru gol (UI-12).
+  const current = picked ?? (implicit === undefined ? first : implicitRow === undefined ? implicit : { id: implicit.id, name: implicitRow.partnerName });
 
   /** UI-18: alt client înlocuiește fișa deschisă, deci condițiile nesalvate se pierd numai cu acordul utilizatorului. */
   const pick = async (next: { id: number; name: string }) => {
-    if (next.id !== current?.id && !(await unsavedChanges.confirmDiscard())) {
-      setPickerRevision((r) => r + 1);
-      return;
+    if (next.id !== current?.id) {
+      // Cât întrebarea așteaptă răspuns, fișa nu se mută: la „Renunț” se deschide direct clientul ales.
+      const question = {};
+      asking.current = question;
+      const discard = await unsavedChanges.confirmDiscard();
+      // O întrebare mai nouă rămâne în așteptare: numai cea de aici se închide.
+      if (asking.current === question) {
+        asking.current = undefined;
+      }
+      if (!discard) {
+        setPickerRevision((r) => r + 1);
+        return;
+      }
     }
     setPicked(next);
   };

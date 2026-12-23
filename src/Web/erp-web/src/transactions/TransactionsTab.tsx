@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useGuardedSelection } from '../components/useGuardedSelection';
 import { Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
@@ -26,6 +27,9 @@ import {
   type TransactionsPage,
 } from './transactionsApi';
 
+/** Modul „copie” al selecției: formularul pornește de la o tranzacție existentă. */
+const COPY_MODE = ['copy'] as const;
+
 function problem(error: unknown): string {
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : t('app.loadError');
@@ -45,7 +49,6 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
   const [search, setSearch] = useState('');
   const [documentType, setDocumentType] = useState('');
   const [onlyActive, setOnlyActive] = useState(true);
-  const [selected, setSelected] = useState<number | 'copy' | undefined>();
   const [copyFrom, setCopyFrom] = useState<TransactionAdmin | undefined>();
   const page = query.data;
 
@@ -58,6 +61,15 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
         (needle === '' || x.code.toLowerCase().includes(needle) || x.name.toLowerCase().includes(needle)),
     );
   }, [page, search, documentType, onlyActive]);
+  const {
+    selected,
+    current: currentId,
+    select,
+    set,
+  } = useGuardedSelection<number, 'copy'>(
+    rows.map((x) => x.id),
+    COPY_MODE,
+  );
 
   if (page === undefined) {
     return query.isError ? (
@@ -69,7 +81,9 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
     );
   }
   const documentTypes = [...new Set(page.transactions.map((x) => x.documentType))].sort();
-  const current = selected === 'copy' ? undefined : page.transactions.find((x) => x.id === (selected ?? rows[0]?.id));
+  const current = page.transactions.find((x) => x.id === currentId);
+  /** UI-18: copia înlocuiește fișa deschisă numai cu acordul utilizatorului, dacă are modificări nesalvate. */
+  const copy = (source: TransactionAdmin | undefined) => void select('copy', () => setCopyFrom(source));
   const draft = selected === 'copy' && copyFrom !== undefined ? copyOf(copyFrom) : current === undefined ? undefined : draftOf(current);
 
   return (
@@ -114,7 +128,7 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
             {rows.map((x) => (
               <tr key={x.id} className={x.id === current?.id && selected !== 'copy' ? 'current' : ''}>
                 <td>
-                  <button type="button" className="link-button" onClick={() => setSelected(x.id)}>
+                  <button type="button" className="link-button" onClick={() => void select(x.id)}>
                     <strong>{x.code}</strong> <span className="muted">{x.name}</span>
                   </button>
                 </td>
@@ -145,12 +159,9 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
           user={user}
           source={current ?? copyFrom}
           initial={draft}
-          onCopy={() => {
-            setCopyFrom(current);
-            setSelected('copy');
-          }}
+          onCopy={() => copy(current)}
           onSaved={(id) => {
-            setSelected(id);
+            set(id);
             setCopyFrom(undefined);
           }}
         />

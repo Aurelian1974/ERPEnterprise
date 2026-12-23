@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { Lock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/problem';
@@ -35,8 +36,8 @@ const EXAMPLE = { quantity: 3.25, price: 12.345678 };
  */
 export function PrecisionTab() {
   const query = usePrecisionPolicies();
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const data = query.data;
+  const { selected, current: currentId, select, set } = useGuardedSelection<number, 'new'>(data?.policies.map((p) => p.id) ?? [], NEW_MODE);
   if (data === undefined) {
     return query.isError ? (
       <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
@@ -46,21 +47,21 @@ export function PrecisionTab() {
       </p>
     );
   }
-  const policy = selected === 'new' ? undefined : data.policies.find((p) => p.id === (selected ?? data.policies[0]?.id));
+  const policy = data.policies.find((p) => p.id === currentId);
 
   return (
     <div className="dimensions-layout precision-layout">
       <section className="card dimension-types" aria-labelledby="precision-list-title">
         <div className="card-head">
           <h2 id="precision-list-title">{t('precision.policies')}</h2>
-          <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost small" onClick={() => void select('new')}>
             {t('precision.new')}
           </button>
         </div>
         <ul>
           {data.policies.map((p) => (
             <li key={p.id}>
-              <button type="button" className={p.id === policy?.id && selected !== 'new' ? 'current' : ''} onClick={() => setSelected(p.id)}>
+              <button type="button" className={p.id === policy?.id && selected !== 'new' ? 'current' : ''} onClick={() => void select(p.id)}>
                 <span>
                   {p.code}
                   {p.isActive ? '' : ` · ${t('dim.inactiveOne')}`}
@@ -74,7 +75,7 @@ export function PrecisionTab() {
         </ul>
         <p className="muted small">{t('precision.legend')}</p>
       </section>
-      <PolicyForm key={selected === 'new' ? 'new' : `${policy?.id}-${policy?.rowVersion}`} page={data} policy={policy} onSaved={setSelected} />
+      <PolicyForm key={selected === 'new' ? 'new' : `${policy?.id}-${policy?.rowVersion}`} page={data} policy={policy} onSaved={set} />
     </div>
   );
 }
