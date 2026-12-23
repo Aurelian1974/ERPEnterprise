@@ -9,7 +9,7 @@ Surse (citeste numai fisierul atins, inclusiv nivelul O/R), in [01_SQLServer](..
 - Schema modulului obligatorie; nimic propriu in `dbo`. Tabele singular/PascalCase, coloane PascalCase, PK `Id`, FK `<Entitate>Id`; constrangeri/indecsi numiti explicit.
 - Preturi/cantitati/cursuri `decimal(19,6)`, valori/TVA `decimal(19,2)`; zile `date`, momente `datetime2(3)` UTC; „azi” = `CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)` (`NET-29`). Audit si `RowVersion` pe tabelele aplicabile.
 - Index pe fiecare coloana filtrata de proceduri, inclusiv coloanele de rol si cele spre `core`, cu `CompanyId` in fata (`SQL-16`); procedurile pe tabele pe firma filtreaza dupa `@CompanyId`, iar fiecare alt identificator primit (parametru, JSON, TVP) se verifica separat pe firma (`SP-25`).
-- Mutarile in masa exclud conflictele cu indecsii unici; CTE-urile recursive au garda de adancime; rapoartele citesc inregistrarea efectiva (`SP-22`-`SP-24`).
+- Mutarile masive exclud conflictele indecsilor unici; CTE-urile recursive au garda; rapoartele citesc inregistrarea efectiva (`SP-22`-`SP-24`); cifrele de stare/fel explicate in antet (`SP-29`).
 - PK clustered `int`/`bigint IDENTITY` dupa volum; GUID extern ca identificator unic separat, nu clustered. FK declarate/indexate; fara cascada pe date business, exceptia ciornelor conform `SQL-15`.
 - Baza: `Latin1_General_100_CS_AS_SC_UTF8`, neschimbabil dupa creare; `READ_COMMITTED_SNAPSHOT ON`. Respecta exact majusculele, inclusiv `core.[User]` si parametrii.
 - Text in `#temp`: `COLLATE DATABASE_DEFAULT`. Coduri utilizator: `CodeKey AS UPPER(Code) PERSISTED` cu index unic; nume utilizator lowercase; coduri tehnice comparate exact.

@@ -22,6 +22,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 - [ ] Fiecare coloană filtrată de o procedură are index, inclusiv coloanele de rol și cele spre `core`, cu `CompanyId` în față (`SQL-16`).
 - [ ] Mutările în masă exclud conflictele cu indecșii unici; CTE-urile recursive au gardă; rapoartele pe partener sau articol citesc înregistrarea efectivă (`SP-22`–`SP-24`).
 - [ ] Procedurile pe tabele pe firmă primesc `@CompanyId` și filtrează după el (`SP-25`).
+- [ ] Procedurile, funcțiile și view-urile noi sau modificate explică în comentariul de la început cifrele de stare, fel sau tip pe care le folosesc (`SP-29`).
 - [ ] Migrația e nouă, nu modifică una livrată, și e compatibilă în urmă; obiectele programabile sunt în `Programmability`, datele livrate în `Seed` (`MIG-01`, `MIG-02`, `MIG-04`–`MIG-06`); rularea cu tranzacție pe script nu se schimbă (`MIG-08`).
 
 **Backend** ([structură](../02_CSharp/Architecture.md), [acces la date](../02_CSharp/DataAccess.md), [endpoint-uri](../02_CSharp/Api_Endpoints.md), [erori](../02_CSharp/ErrorHandling_Logging.md))

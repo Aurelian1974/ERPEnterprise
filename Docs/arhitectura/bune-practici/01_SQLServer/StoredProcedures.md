@@ -40,6 +40,15 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Greșit: `WHERE Id = @InvoiceId`
 - Verificare: `build/check-sql-scripts.ps1` refuză o procedură care folosește o tabelă cu `CompanyId` fără parametrul `@CompanyId` și fără comentariul `-- SP-25, exceptie: …` ([excepții](../00_Proces/Exceptii.md)); refuză și un parametru după care se caută într-o tabelă cu `CompanyId` (`Id = @Param`, `Id IN (@Param, …)`), dacă nicio instrucțiune a procedurii nu îi verifică firma. Identificatorii din JSON, din tipuri tabel și din coloanele cu alt nume decât `Id` se verifică manual la revizuire. Inventarul excepțiilor e în [planul revizuirii](../PLAN-REVIZUIRE.md), secțiunea 5
 
+## SP-29 — Cifrele cu înțeles dintr-o procedură, funcție sau view sunt explicate în comentariul de la început
+- Nivel: O
+- Detalii: Orice cifră care înseamnă o stare, un fel sau un tip (`[Status] = 3`, `LineKind = 3`, `ConsumerKind` 1 și 2), comparată, scrisă sau întoarsă de o procedură, funcție sau view, e explicată în comentariul de la începutul obiectului: coloana și ce reprezintă fiecare valoare folosită. Se aplică obiectelor noi și celor modificate de un pas; cele existente își primesc explicațiile când sunt atinse, fără o trecere separată peste ele. Comentariul de pe linie (`/* Draft */`) poate rămâne, dar nu ține locul celui de la început. Nu cer explicație cantitățile, limitele și plajele (`TOP (500)`, `Depth < 50`) și nici codurile `THROW`.
+- Motiv: Cine citește procedura înțelege condiția fără să caute constrângerea tabelului sau enumerarea din C#, iar o valoare schimbată din greșeală se vede la revizuire.
+- Sursă: DECIZIE-PROPRIE: cererea lui Aurelian din 23.12.2026 (R198), validată de el în aceeași zi
+- Corect: `-- Liniile de cost (LineKind = 3) ale unei facturi validate ([Status] = 3) …` la începutul procedurii care filtrează `l.LineKind = 3 AND i.[Status] = 3`
+- Greșit: `WHERE i.[Status] = 3` într-o procedură al cărei comentariu de început nu spune ce stare e 3
+- Verificare: manual la revizuire
+
 ## Șablon de procedură
 
 (Fostul „Bune practici 3.5”, referit așa din documentele de modul.)
@@ -52,6 +61,7 @@ CREATE OR ALTER PROCEDURE sales.usp_Invoice_Validate
     @UserId         int
 AS
 BEGIN
+    -- Validează factura. Status: 1 = ciornă (Draft), 2 = validată (Posted).   -- SP-29
     SET NOCOUNT ON;
     SET XACT_ABORT ON;                                          -- SP-02
 

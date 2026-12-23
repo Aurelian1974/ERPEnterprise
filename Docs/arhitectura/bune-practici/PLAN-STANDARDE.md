@@ -99,7 +99,7 @@ Repartizare de lucru; se confirmă la pasul fiecărei arii. O regulă are o sing
 | `01_SQLServer/Collation` | `SQL-21`, `SQL-23`, `SQL-24`, `SQL-25` | |
 | `01_SQLServer/IndexingStandard` | `SQL-16a` (index pe cheia străină), `SQL-16b` (coloane de rol și spre `core`), `SQL-16c` (`CompanyId` în față), `SQL-18`, `SQL-26` | |
 | `01_SQLServer/TSQLCoding` | `SP-05`, `SP-06`, `SP-08`–`SP-12`, `SP-23`, `SP-24`, `SP-28` | |
-| `01_SQLServer/StoredProcedures` | `SP-01`, `SP-02`, `SP-07`, `SP-25` | Șablonul de procedură |
+| `01_SQLServer/StoredProcedures` | `SP-01`, `SP-02`, `SP-07`, `SP-25`, `SP-29` | Șablonul de procedură |
 | `01_SQLServer/Transactions_ErrorHandling` | `SP-03`, `SP-04`, `SP-14`–`SP-18`, `SP-22`, `SP-26`, `SP-27` | Plajele de coduri de eroare |
 | `01_SQLServer/Migrations` | `MIG-01`–`MIG-08` | |
 | `01_SQLServer/Security` | `SP-19`, `SP-20`, `SP-21` | |

@@ -2,6 +2,17 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Cifrele explicate în antetul obiectelor SQL din 23.12.2026
+
+Făcută de Claude pe 23.12.2026, la cererea lui Aurelian din aceeași zi (R198 din [Rămase generale](../RAMASE-GENERALE.md)), care a hotărât nivelul regulii și că obiectele existente nu se rescriu; fișierele de reguli au fost deblocate pentru această modificare.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SP-29` | Nouă (O): cifrele care înseamnă o stare, un fel sau un tip dintr-o procedură, funcție sau view sunt explicate în comentariul de la începutul obiectului; se aplică obiectelor noi și celor modificate de un pas. Verificare: manual la revizuire | Condiții ca `i.[Status] = 3` nu se înțeleg fără căutarea constrângerii sau a enumerării din C# |
+| Șablonul de procedură | Comentariu de început cu stările folosite | Exemplul regulii noi |
+| `00_Proces/DefinitionOfDone.md` | Punct nou pentru `SP-29` la SQL | Regulă obligatorie fără punct de verificare |
+| `.github/instructions/sql.instructions.md` | Regula citată pe rândul `SP-22`–`SP-24`, scurtat cu trei cuvinte ca fișierul să rămână în limita de 400 | Instrucțiunea de domeniu o citează |
+
 ## Precizările revizuirii unui pas din 22.12.2026
 
 Aplicate de Claude pe 22.12.2026, cu textele date de Aurelian (fișierele `CodeReview.md`, `ReviewReport.md`, agentul `code-reviewer`, fișierele skill-ului `erp-review` și `build/prepare-review.ps1`), care a deblocat `00_Proces` pentru această modificare. Nicio regulă nouă. Proba cu defecte plantate, cerută de noul `CodeReview.md` §1 la schimbarea agenților de revizuire, a fost repetată în aceeași zi, cu rezultatul în [raportul probei](RAPORT-PROBA-REVIZUIRE.md), secțiunea 8 (R188 din [Rămase generale](../RAMASE-GENERALE.md)).
