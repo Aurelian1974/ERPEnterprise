@@ -60,3 +60,33 @@ test('Precizie: schimbarea fișei cu modificări nesalvate întreabă; „Rămâ
   await expect(title).toHaveText('Politică nouă');
   await expect(unsaved).toBeHidden();
 });
+
+// R202, partea 2: același mecanism în Finanțe. Modelele de contare livrate sunt în orice bază, deci lista are rânduri.
+test('Modele de contare: modelul nou în curs de completare nu se pierde la alegerea altui model fără confirmare', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.goto('/finante/contabilitate/modele-contare');
+
+  const list = page.getByRole('region', { name: 'Modele de contare' }).first();
+  const rows = page.locator('section.card table.partner-list tbody tr');
+  const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
+  const eventType = page.getByLabel('Tipul de eveniment (numele tehnic)');
+  await expect(rows.first()).toBeVisible();
+  await expect(list).toBeVisible();
+
+  // Fără modificări, modelul nou se deschide direct.
+  await page.getByRole('button', { name: 'Model nou' }).click();
+  await expect(unsaved).toBeHidden();
+  await eventType.fill('E2eEveniment');
+
+  // Alt model: întrebare; „Rămân” păstrează formularul și textul.
+  await rows.first().click();
+  await expect(unsaved).toBeVisible();
+  await unsaved.getByRole('button', { name: 'Rămân' }).click();
+  await expect(eventType).toHaveValue('E2eEveniment');
+
+  // „Renunț” deschide modelul ales.
+  await rows.first().click();
+  await unsaved.getByRole('button', { name: 'Renunț la modificări' }).click();
+  await expect(unsaved).toBeHidden();
+  await expect(eventType).toBeHidden();
+});

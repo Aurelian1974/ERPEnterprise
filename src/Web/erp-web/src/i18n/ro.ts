@@ -2682,6 +2682,7 @@ export const ro = {
   'pp.act.reject': 'Respinge',
   'pp.act.save': 'Salvează',
   'pp.act.submit': 'Trimite la aprobare',
+  'pp.saveFirst': 'Salvați întâi sumele și bifele modificate.',
   'pp.act.delete': 'Șterge',
   'pp.act.withdraw': 'Retrage la ciornă',
   'pp.act.generate': 'Generează OP-uri',

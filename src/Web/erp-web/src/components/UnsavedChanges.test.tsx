@@ -35,6 +35,18 @@ describe('starea modificărilor nesalvate', () => {
     expect(unsavedChanges.any()).toBe(false);
   });
 
+  it('confirmReplace pune aceeași întrebare, dar nu uită nimic: formularele rămase pe ecran rămân păzite', async () => {
+    await expect(unsavedChanges.confirmReplace()).resolves.toBe(true);
+    expect(unsavedChanges.isAsking()).toBe(false);
+
+    unsavedChanges.set('a', true);
+    const replace = unsavedChanges.confirmReplace();
+    expect(unsavedChanges.isAsking()).toBe(true);
+    unsavedChanges.answer(true);
+    await expect(replace).resolves.toBe(true);
+    expect(unsavedChanges.any()).toBe(true);
+  });
+
   it('oprește numai schimbarea ecranului sau a înregistrării, și numai cu modificări', () => {
     const here = { pathname: '/admin/firme', search: '?nod=c-1' };
     expect(shouldBlock(true, here, { pathname: '/admin/firme', search: '?nod=c-2' })).toBe(true);

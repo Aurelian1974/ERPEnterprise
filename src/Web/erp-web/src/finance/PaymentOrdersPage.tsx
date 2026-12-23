@@ -1,5 +1,6 @@
 import { sumAmounts } from '../format/money';
 import { useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Download } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -10,6 +11,8 @@ import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { InvoicePicker } from './InvoicePicker';
 import { Role } from './settlementApi';
@@ -67,9 +70,17 @@ export function PaymentOrdersPage() {
   const list = usePaymentOrders(account);
   const batches = usePaymentBatches(account);
   const [filter, setFilter] = useState<OrderFilter>('all');
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const orders = filterOrders(list.data ?? [], filter);
-  const current = selected ?? orders[0]?.id;
+  // UI-12, UI-18: ordinul deschis implicit se tine minte, iar alta alegere intreaba inainte sa piarda modificarile nesalvate.
+  const {
+    selected,
+    current,
+    select,
+    set: setSelected,
+  } = useGuardedSelection<number, 'new'>(
+    orders.map((o) => o.id),
+    NEW_MODE,
+  );
   const openBatch = (batches.data ?? []).find((b) => b.status === BatchStatus.Open);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -104,7 +115,7 @@ export function PaymentOrdersPage() {
             </button>
           )}
           {can('Fin.PaymentOrder.Create') && (
-            <button type="button" className="btn primary" disabled={account === undefined} onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" disabled={account === undefined} onClick={() => void select('new')}>
               {t('order.new')}
             </button>
           )}
@@ -124,8 +135,14 @@ export function PaymentOrdersPage() {
               value={account ?? ''}
               aria-label={t('bank.account')}
               onChange={(e) => {
-                setChosen(Number(e.target.value));
-                setSelected(undefined);
+                // Alt cont inseamna alta lista: fisa cu modificari nesalvate se pierde numai cu acordul utilizatorului (UI-18).
+                const next = Number(e.target.value);
+                void unsavedChanges.confirmDiscard().then((discard) => {
+                  if (discard) {
+                    setChosen(next);
+                    setSelected(undefined);
+                  }
+                });
               }}
             >
               {bankAccounts.map((a) => (
@@ -166,7 +183,7 @@ export function PaymentOrdersPage() {
                   const doc = documentLabel(o);
                   const confirmation = confirmationLabel(o.confirmationStatus);
                   return (
-                    <tr key={o.id} className={o.id === current ? 'selected' : undefined} onClick={() => setSelected(o.id)} aria-selected={o.id === current}>
+                    <tr key={o.id} className={o.id === current ? 'selected' : undefined} onClick={() => void select(o.id)} aria-selected={o.id === current}>
                       <td>
                         <strong>{o.number ?? t('order.noNumber')}</strong>
                         <div className="muted small">
@@ -203,9 +220,9 @@ export function PaymentOrdersPage() {
         </section>
         <aside className="card cash-side">
           {selected === 'new' && account !== undefined ? (
-            <OrderForm accountId={account} onSaved={(id) => setSelected(id)} onCancel={() => setSelected(undefined)} />
+            <OrderForm accountId={account} onSaved={setSelected} onCancel={() => setSelected(undefined)} />
           ) : typeof current === 'number' ? (
-            <OrderPanel key={current} id={current} accountId={account ?? 0} openBatch={openBatch} can={can} />
+            <OrderPanel key={current} id={current} accountId={account ?? 0} openBatch={openBatch} can={can} onDeleted={() => setSelected(undefined)} />
           ) : (
             <p className="muted">{t('order.pick')}</p>
           )}
@@ -220,14 +237,18 @@ function OrderPanel({
   accountId,
   openBatch,
   can,
+  onDeleted,
 }: {
   readonly id: number;
   readonly accountId: number;
   readonly openBatch: { readonly id: number; readonly rowVersion: string } | undefined;
   readonly can: (permission: string) => boolean;
+  /** Documentul sters nu ramane ales: fisa trece pe primul rand al listei. */
+  readonly onDeleted: () => void;
 }) {
   const exclusive = useExclusive();
-  const query = usePaymentOrder(id);
+  const [gone, setGone] = useState(false);
+  const query = usePaymentOrder(id, !gone);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [editing, setEditing] = useState(false);
@@ -352,7 +373,15 @@ function OrderPanel({
             type="button"
             className="btn ghost"
             onClick={() => {
-              if (window.confirm(t('order.confirmDelete'))) void run(() => orderApi.remove(order.id, order.rowVersion), 'order.deleted');
+              if (window.confirm(t('order.confirmDelete')))
+                void run(async () => {
+                  await orderApi.remove(order.id, order.rowVersion);
+                  // Dupa stergere fisa nu-si mai cere documentul (reincarcarea listei ar cere unul care nu mai exista) si paraseste selectia.
+                  flushSync(() => {
+                    setGone(true);
+                    onDeleted();
+                  });
+                }, 'order.deleted');
             }}
           >
             {t('order.delete')}
@@ -474,7 +503,7 @@ function orderDefaults(order: PaymentOrderDetail | undefined): NewOrderForm {
  * OP nou sau ciorna modificată (F2 3.4). Formularul editează beneficiarul-partener și prima linie; la modificare, celelalte linii, beneficiarul
  * cu IBAN liber (fără partener), angajatul și informațiile de plată rămân cum erau.
  */
-function OrderForm({
+export function OrderForm({
   accountId,
   order,
   onSaved,
@@ -490,6 +519,7 @@ function OrderForm({
   const lookups = useBankReconciliation(accountId);
   const types = (lookups.data?.operationTypes ?? []).filter((ty) => ty.direction === 2 || ty.direction === 3);
   const form = useForm<NewOrderForm>({ defaultValues: orderDefaults(order) });
+  const guard = useUnsavedChanges(form.formState.isDirty);
   const partnerCurrent = useMemo<Option | undefined>(
     () => (order?.partnerId == null ? undefined : { value: String(order.partnerId), text: order.partnerName ?? order.beneficiaryName }),
     [order],
@@ -557,6 +587,7 @@ function OrderForm({
         ],
         rowVersion: order?.rowVersion ?? null,
       });
+      guard.markClean();
       notify(t('order.saved'));
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });
       onSaved(saved.id);
@@ -576,7 +607,7 @@ function OrderForm({
           className="cell-input"
           value={values.partnerBankAccountId ?? ''}
           disabled={bankAccounts.length === 0}
-          onChange={(e) => form.setValue('partnerBankAccountId', e.target.value === '' ? null : Number(e.target.value))}
+          onChange={(e) => form.setValue('partnerBankAccountId', e.target.value === '' ? null : Number(e.target.value), { shouldDirty: true })}
         >
           {bankAccounts.length === 0 && <option value="">{t('order.noPartnerAccounts')}</option>}
           {bankAccounts.map((b) => (
@@ -599,7 +630,7 @@ function OrderForm({
         <select
           className="cell-input"
           value={values.operationTypeId === 0 ? (firstType?.id ?? '') : values.operationTypeId}
-          onChange={(e) => form.setValue('operationTypeId', Number(e.target.value))}
+          onChange={(e) => form.setValue('operationTypeId', Number(e.target.value), { shouldDirty: true })}
         >
           {types.map((ty) => (
             <option key={ty.id} value={ty.id}>

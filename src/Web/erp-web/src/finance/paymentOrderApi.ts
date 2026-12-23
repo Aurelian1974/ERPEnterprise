@@ -97,11 +97,11 @@ export function usePaymentOrders(accountId: number | undefined) {
   });
 }
 
-export function usePaymentOrder(id: number | undefined) {
+export function usePaymentOrder(id: number | undefined, enabled = true) {
   return useQuery({
     queryKey: orderKeys.detail(id ?? 0),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/payment-orders/{id}', { params: { path: { id: id ?? 0 } }, signal })),
-    enabled: id !== undefined,
+    enabled: enabled && id !== undefined,
   });
 }
 

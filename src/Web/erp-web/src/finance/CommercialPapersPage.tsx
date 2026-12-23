@@ -8,6 +8,8 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useGuardedSelection } from '../components/useGuardedSelection';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -66,10 +68,12 @@ async function searchPartners(text: string): Promise<Option[]> {
  * totalurile, filtrele, fișa efectului (facturile stinse la primire, istoricul stărilor) și acțiunile: depunere la bancă, încasat / plătit,
  * refuzat (facturile redevin deschise), gir către un furnizor; înregistrarea unui efect primit sau emis.
  */
+/** Modurile „efect nou”: primit (1) si emis (2). */
+const NEW_PAPER = ['new-1', 'new-2'] as const;
+
 export function CommercialPapersPage() {
   const user = useOutletContext<CurrentUser>();
   const [filter, setFilter] = useState<Filter>('active');
-  const [selected, setSelected] = useState<number | 'new-1' | 'new-2' | undefined>();
   const list = useQuery({
     queryKey: [...keys.all, 'list', filter],
     queryFn: async () =>
@@ -89,7 +93,16 @@ export function CommercialPapersPage() {
   });
   const totals = list.data?.totals;
   const items = list.data?.items ?? [];
-  const current = selected ?? items[0]?.id;
+  // UI-12, UI-18: efectul deschis implicit se tine minte, iar alta alegere intreaba inainte sa piarda modificarile nesalvate.
+  const {
+    selected,
+    current,
+    select,
+    set: setSelected,
+  } = useGuardedSelection<number, 'new-1' | 'new-2'>(
+    items.map((p) => p.id),
+    NEW_PAPER,
+  );
   const canManage = user.permissions.includes('Fin.CommercialPaper.Manage');
 
   return (
@@ -104,10 +117,10 @@ export function CommercialPapersPage() {
         </div>
         {canManage && (
           <div className="actions">
-            <button type="button" className="btn primary" onClick={() => setSelected('new-1')}>
+            <button type="button" className="btn primary" onClick={() => void select('new-1')}>
               {t('paper.newReceived')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => setSelected('new-2')}>
+            <button type="button" className="btn ghost" onClick={() => void select('new-2')}>
               {t('paper.newIssued')}
             </button>
           </div>
@@ -177,7 +190,7 @@ export function CommercialPapersPage() {
               </thead>
               <tbody>
                 {items.map((p) => (
-                  <Row key={p.id} paper={p} selected={p.id === current} onSelect={() => setSelected(p.id)} />
+                  <Row key={p.id} paper={p} selected={p.id === current} onSelect={() => void select(p.id)} />
                 ))}
               </tbody>
             </table>
@@ -185,12 +198,12 @@ export function CommercialPapersPage() {
           <p className="muted small">{t('paper.legal')}</p>
         </section>
         <aside className="card cash-side">
-          {current === 'new-1' || current === 'new-2' ? (
-            <RegisterForm key={current} direction={current === 'new-1' ? 1 : 2} onSaved={(id) => setSelected(id)} />
+          {selected === 'new-1' || selected === 'new-2' ? (
+            <RegisterForm key={selected} direction={selected === 'new-1' ? 1 : 2} onSaved={setSelected} />
           ) : current === undefined ? (
             <p className="muted">{t('paper.pick')}</p>
           ) : (
-            <Detail key={current} id={current} canManage={canManage} />
+            <PaperDetail key={current} id={current} canManage={canManage} />
           )}
         </aside>
       </div>
@@ -221,7 +234,7 @@ function Row({ paper: p, selected, onSelect }: { readonly paper: PaperItem; read
   );
 }
 
-function Detail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
+export function PaperDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const accounts = useBankAccounts();
@@ -232,6 +245,8 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
   const supplierId = useWatch({ control: form.control, name: 'supplierId' }) ?? undefined;
   const supplierItems = useOpenItems(supplierId, true, Role.Supplier);
   const [invoices, setInvoices] = useState<readonly number[]>([]);
+  // UI-18: girul inceput (furnizorul sau facturile alese) e o modificare nesalvata; dupa schimbarea starii panoul se inchide.
+  useUnsavedChanges(action === 'endorse' && (supplierId !== undefined || invoices.length > 0));
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/commercial-papers/{id}', { params: { path: { id } } })),
@@ -422,7 +437,7 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
   );
 }
 
-function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; readonly onSaved: (id: number) => void }) {
+export function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; readonly onSaved: (id: number) => void }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -436,6 +451,17 @@ function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; reado
   const [error, setError] = useState<string | undefined>();
   const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   const amount = parseAmount(draft.amount);
+  const guard = useUnsavedChanges(
+    partnerId !== undefined ||
+      invoices.length > 0 ||
+      draft.kind !== 1 ||
+      draft.series !== '' ||
+      draft.number !== '' ||
+      draft.issuerBank !== '' ||
+      draft.amount !== '' ||
+      draft.issueDate !== today ||
+      draft.maturityDate !== today,
+  );
 
   const save = exclusive(async () => {
     setError(undefined);
@@ -463,6 +489,7 @@ function RegisterForm({ direction, onSaved }: { readonly direction: 1 | 2; reado
           },
         }),
       );
+      guard.markClean();
       notify(t('paper.registered'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
       await queryClient.invalidateQueries({ queryKey: ['finance', 'settlement'] });

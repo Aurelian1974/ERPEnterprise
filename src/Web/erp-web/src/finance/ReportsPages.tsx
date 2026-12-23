@@ -13,6 +13,8 @@ import { downloadFile } from './paymentOrderApi';
 import { monthRange, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { ReportExport } from './reportExport';
 import { isoToRo } from '../partners/partnerModel';
 import { useExclusive } from '../components/useExclusive';
@@ -495,9 +497,17 @@ export function DefinedReportsPage() {
   const can = useCan();
   const { act, error } = useAct();
   const list = useQuery({ queryKey: ['finance', 'report-definitions'], queryFn: async () => unwrap(await api.GET('/api/finance/report-definitions')) });
-  const [picked, setPicked] = useState<number | 'new' | undefined>();
   const items = list.data ?? [];
-  const current = picked ?? items[0]?.id;
+  // UI-12, UI-18: raportul deschis implicit se tine minte, iar alta alegere intreaba inainte sa piarda editarea nesalvata.
+  const {
+    selected,
+    current,
+    select,
+    set: setPicked,
+  } = useGuardedSelection<number, 'new'>(
+    items.map((i) => i.id),
+    NEW_MODE,
+  );
   return (
     <div className="page wide">
       <div className="crumb">
@@ -509,7 +519,7 @@ export function DefinedReportsPage() {
           <div className="sub2">{t('rep.subtitle')}</div>
         </div>
         {can('Fin.Report.Define') && (
-          <button type="button" className="btn primary" onClick={() => setPicked('new')}>
+          <button type="button" className="btn primary" onClick={() => void select('new')}>
             {t('rep.new')}
           </button>
         )}
@@ -526,7 +536,7 @@ export function DefinedReportsPage() {
                   {items
                     .filter((i) => i.kind === kind)
                     .map((i) => (
-                      <tr key={i.id} className={i.id === current ? 'picked' : undefined} onClick={() => setPicked(i.id)}>
+                      <tr key={i.id} className={i.id === current ? 'picked' : undefined} onClick={() => void select(i.id)}>
                         <td>
                           <span className="strong">{i.name}</span>
                           <div className="muted small">
@@ -540,8 +550,8 @@ export function DefinedReportsPage() {
             </div>
           ))}
         </section>
-        {current === 'new' ? (
-          <ReportEditor key="new" act={act} onSaved={(id) => setPicked(id)} />
+        {selected === 'new' ? (
+          <ReportEditor key="new" act={act} onSaved={setPicked} />
         ) : (
           current !== undefined && <ReportDetail key={current} id={current} act={act} canDefine={can('Fin.Report.Define')} />
         )}
@@ -646,7 +656,7 @@ function ReportDetail({ id, act, canDefine }: { readonly id: number; readonly ac
   );
 }
 
-function ReportEditor({
+export function ReportEditor({
   initial,
   act,
   onSaved,
@@ -659,6 +669,9 @@ function ReportEditor({
   const [name, setName] = useState(initial?.name ?? '');
   const [rows, setRows] = useState<ReportRow[]>(initial?.rows.map((r) => ({ ...r })) ?? [emptyRow(1)]);
   const [columns, setColumns] = useState<ReportColumnDef[]>(initial?.columns?.map((c) => ({ ...c })) ?? []);
+  const [start] = useState(() => JSON.stringify({ code, name, rows, columns }));
+  // UI-18: codul, denumirea, randurile si coloanele schimbate sunt modificari nesalvate pana la salvare.
+  const guard = useUnsavedChanges(JSON.stringify({ code, name, rows, columns }) !== start);
   const companies = useOutletContext<CurrentUser>().companies;
   const update = (i: number, patch: Partial<ReportRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const updateColumn = (i: number, patch: Partial<ReportColumnDef>) => setColumns(columns.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -685,6 +698,7 @@ function ReportEditor({
         initial === undefined
           ? unwrap(await api.POST('/api/finance/report-definitions', { body }))
           : unwrap(await api.PUT('/api/finance/report-definitions/{id}', { params: { path: { id: initial.id } }, body }));
+      guard.markClean();
       onSaved(id);
     }, 'rep.saved');
   return (

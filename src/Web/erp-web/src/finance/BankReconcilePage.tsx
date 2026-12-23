@@ -7,6 +7,8 @@ import { unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { useGuardedSelection } from '../components/useGuardedSelection';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -62,13 +64,14 @@ export function BankReconcilePage() {
   const account = Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : bankAccounts[0]?.id;
   const screen = useBankReconciliation(account);
   const [filter, setFilter] = useState<LineFilter>('all');
-  const [selected, setSelected] = useState<number | undefined>();
   const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const data = screen.data;
   const lines = useMemo(() => (data === undefined ? [] : filterLines(data.lines, filter)), [data, filter]);
-  const current = selected ?? lines[0]?.id;
+  const lineIds = useMemo(() => lines.map((l) => l.id), [lines]);
+  // UI-12, UI-18: linia deschisa implicit se tine minte, iar alta alegere intreaba inainte sa piarda explicatia nesalvata.
+  const { current, select, set: setSelected, reset } = useGuardedSelection<number>(lineIds);
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: bankKeys.all });
@@ -78,6 +81,8 @@ export function BankReconcilePage() {
     if (data === undefined) return;
     const chosen = data.lines.filter((l) => checked.has(l.id));
     if (chosen.length === 0) return;
+    // Validarea liniei deschise ii reface editorul: explicatia nesalvata se pierde numai cu acordul utilizatorului (UI-18).
+    if (current !== undefined && checked.has(current) && !(await unsavedChanges.confirmReplace())) return;
     try {
       const results = await bankApi.validate(chosen.map((l) => ({ id: l.id, rowVersion: l.rowVersion })));
       const refused = results.filter((r) => !r.validated);
@@ -94,7 +99,7 @@ export function BankReconcilePage() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  }, [checked, data, notify, refresh]);
+  }, [checked, current, data, notify, refresh]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -109,7 +114,7 @@ export function BankReconcilePage() {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const next = lines[Math.min(Math.max(index + (e.key === 'ArrowDown' ? 1 : -1), 0), lines.length - 1)];
-        if (next !== undefined) setSelected(next.id);
+        if (next !== undefined) void select(next.id);
       } else if (e.key === ' ' && current !== undefined) {
         e.preventDefault();
         setChecked((set) => toggle(set, current));
@@ -117,10 +122,12 @@ export function BankReconcilePage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [current, lines, validate]);
+  }, [current, lines, validate, select]);
 
   const match = async () => {
     if (account === undefined) return;
+    // Potrivirea poate schimba linia deschisa si ii reface editorul: explicatia nesalvata se pierde numai cu acord (UI-18).
+    if (!(await unsavedChanges.confirmReplace())) return;
     try {
       const result = await bankApi.autoMatch(account);
       notify(t('bank.matched', { explained: result.explained, validated: result.autoValidated }));
@@ -159,9 +166,15 @@ export function BankReconcilePage() {
                 className="cell-input"
                 value={account ?? ''}
                 onChange={(e) => {
-                  setParams({ cont: e.target.value });
-                  setSelected(undefined);
-                  setChecked(new Set());
+                  // Alt cont inseamna alta lista: explicatia nesalvata se pierde numai cu acordul utilizatorului (UI-18).
+                  const next = e.target.value;
+                  void unsavedChanges.confirmDiscard().then((discard) => {
+                    if (discard) {
+                      setParams({ cont: next });
+                      setSelected(undefined);
+                      setChecked(new Set());
+                    }
+                  });
                 }}
               >
                 {bankAccounts.map((a) => (
@@ -182,7 +195,11 @@ export function BankReconcilePage() {
                       type="button"
                       className={filter === f.value ? 'chip on' : 'chip'}
                       aria-pressed={filter === f.value}
-                      onClick={() => setFilter(f.value)}
+                      onClick={() => {
+                        setFilter(f.value);
+                        // Alt filtru readuce editorul pe prima linie, daca nu are modificari nesalvate.
+                        reset();
+                      }}
                     >
                       {t(f.label)}
                     </button>
@@ -207,7 +224,7 @@ export function BankReconcilePage() {
                     </thead>
                     <tbody>
                       {lines.map((l) => (
-                        <tr key={l.id} className={l.id === current ? 'selected' : undefined} onClick={() => setSelected(l.id)} aria-selected={l.id === current}>
+                        <tr key={l.id} className={l.id === current ? 'selected' : undefined} onClick={() => void select(l.id)} aria-selected={l.id === current}>
                           <td>
                             <input
                               type="checkbox"
@@ -268,6 +285,7 @@ export function BankReconcilePage() {
                     data={data}
                     canReconcile={user.permissions.includes('Fin.BankStatement.Reconcile')}
                     onChanged={refresh}
+                    onSaved={setSelected}
                   />
                 )}
                 <div className="actions">
@@ -325,11 +343,13 @@ function LinePanel({
   data,
   canReconcile,
   onChanged,
+  onSaved,
 }: {
   readonly id: number;
   readonly data: BankReconciliation;
   readonly canReconcile: boolean;
   readonly onChanged: () => Promise<void>;
+  readonly onSaved: (id: number) => void;
 }) {
   const line = useBankLine(id);
   const detail = line.data;
@@ -342,19 +362,22 @@ function LinePanel({
       </p>
     );
   }
-  return <LineEditor key={detail.rowVersion} line={detail} data={data} canReconcile={canReconcile} onChanged={onChanged} />;
+  return <LineEditor key={detail.rowVersion} line={detail} data={data} canReconcile={canReconcile} onChanged={onChanged} onSaved={onSaved} />;
 }
 
-function LineEditor({
+export function LineEditor({
   line,
   data,
   canReconcile,
   onChanged,
+  onSaved,
 }: {
   readonly line: BankLineDetail;
   readonly data: BankReconciliation;
   readonly canReconcile: boolean;
   readonly onChanged: () => Promise<void>;
+  /** Linia salvata devine alegere explicita inaintea reincarcarii listei: ramane deschisa si daca explicatia o scoate din filtru. */
+  readonly onSaved: (id: number) => void;
 }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
@@ -369,8 +392,14 @@ function LineEditor({
       settlementRef: p.settlementRef ?? null,
     })),
   );
+  const [initialParts] = useState(parts);
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  // UI-18: partile schimbate fata de cele salvate (tip, suma, cont, nota, impartire) sunt modificari nesalvate; dupa salvare
+  // editorul reporneste pe versiunea noua a liniei.
+  const guard = useUnsavedChanges(
+    canReconcile && line.matchStatus !== LineStatus.Validated && (remember || JSON.stringify(parts) !== JSON.stringify(initialParts)),
+  );
   const incoming = !line.amount.startsWith('-');
   const types = data.operationTypes.filter((ty) => ty.direction === 3 || ty.direction === (incoming ? 1 : 2));
   const typeById = new Map(data.operationTypes.map((ty) => [ty.id, ty]));
@@ -402,6 +431,8 @@ function LineEditor({
       if (remember && draft.length === 1) {
         await bankApi.remember(line.id);
       }
+      guard.markClean();
+      onSaved(line.id);
       notify(t('common.saved'));
       await queryClient.invalidateQueries({ queryKey: bankKeys.line(line.id) });
       await onChanged();
@@ -632,6 +663,8 @@ function LineEditor({
 function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetail; readonly typeId: number; readonly onDone: () => Promise<void> }) {
   const { notify } = useNotifier();
   const create = async () => {
+    // OP-ul nou schimba linia si ii reface editorul: explicatia nesalvata se pierde numai cu acordul utilizatorului (UI-18).
+    if (!(await unsavedChanges.confirmReplace())) return;
     const invoice = window.prompt(t('bank.newOrder.invoice'));
     if (invoice === null || invoice.trim() === '') return;
     try {

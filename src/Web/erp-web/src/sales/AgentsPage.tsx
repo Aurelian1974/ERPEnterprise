@@ -1,5 +1,5 @@
 import { decimalOrNull } from '../format/money';
-import { useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
@@ -7,7 +7,7 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { useFirstResults } from '../components/useFirstResults';
 import { todayIso } from '../format/date';
@@ -42,6 +42,13 @@ export function AgentsPage() {
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Sales.Agent.Manage') ?? false;
   const [tab, setTab] = useState<Tab>('agents');
+  /** Alt tab inlocuieste fisa deschisa: modificarile nesalvate se pierd numai cu acordul utilizatorului (UI-18). */
+  const open = (next: Tab) => {
+    if (next === tab) return;
+    void unsavedChanges.confirmReplace().then((discard) => {
+      if (discard) setTab(next);
+    });
+  };
   return (
     <div className="page wide purchasing-page sales-panel">
       <div className="crumb">
@@ -55,7 +62,7 @@ export function AgentsPage() {
       </div>
       <div className="tabs" role="tablist" aria-label={t('menu.salesAgents')}>
         {(['agents', 'zones'] as const).map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}>
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => open(key)}>
             {t(key === 'agents' ? 'sales.ag.tab.agents' : 'sales.ag.tab.zones')}
           </button>
         ))}
@@ -380,6 +387,24 @@ function portfolioTarget(row: AgentPortfolioRow): [TextKey, string] {
 function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesAgent; readonly agents: readonly SalesAgent[]; readonly canManage: boolean }) {
   const portfolio = useAgentPortfolio(agent.id);
   const [selected, setSelected] = useState<AgentPortfolioRow | 'new' | undefined>();
+  const formDirty = useRef(false);
+  const noteDirty = useCallback((dirty: boolean) => {
+    formDirty.current = dirty;
+  }, []);
+  /**
+   * UI-18: alt rand inlocuieste formularul de portofoliu deschis; modificarile lui nesalvate se pierd numai cu acordul
+   * utilizatorului. Intrebarea priveste numai acest formular: fisa agentului si mutarea portofoliului raman pe ecran, pazite.
+   */
+  const choose = (next: AgentPortfolioRow | 'new') => {
+    if (next === selected || (next !== 'new' && selected !== 'new' && next.id === selected?.id)) return;
+    if (!formDirty.current) {
+      setSelected(next);
+      return;
+    }
+    void unsavedChanges.confirmReplace().then((discard) => {
+      if (discard) setSelected(next);
+    });
+  };
   const [moving, setMoving] = useState(false);
   const rows = portfolio.data ?? [];
   const today = todayIso();
@@ -394,7 +419,7 @@ function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesA
             <button type="button" className="btn ghost" onClick={() => setMoving(true)}>
               {t('sales.pf.move')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => choose('new')}>
               {t('sales.pf.add')}
             </button>
           </span>
@@ -407,6 +432,7 @@ function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesA
           agentId={agent.id}
           row={selected === 'new' ? undefined : selected}
           agents={agents}
+          onDirty={noteDirty}
           onDone={() => setSelected(undefined)}
         />
       )}
@@ -428,7 +454,7 @@ function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesA
               const [kind, target] = portfolioTarget(r);
               const closed = r.validTo != null && r.validTo < today;
               return (
-                <tr key={r.id} className={closed ? 'muted' : ''} onClick={() => canManage && !closed && setSelected(r)}>
+                <tr key={r.id} className={closed ? 'muted' : ''} onClick={() => canManage && !closed && choose(r)}>
                   <td>{t(kind)}</td>
                   <td>{target}</td>
                   <td>{t(r.isPrimary ? 'sales.pf.primary' : 'sales.pf.secondary')}</td>
@@ -452,11 +478,14 @@ function PortfolioForm({
   agentId,
   row,
   agents,
+  onDirty,
   onDone,
 }: {
   readonly agentId: number;
   readonly row: AgentPortfolioRow | undefined;
   readonly agents: readonly SalesAgent[];
+  /** Sectiunea afla daca formularul are modificari, ca alt rand sa intrebe numai atunci. */
+  readonly onDirty: (dirty: boolean) => void;
   readonly onDone: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -483,6 +512,10 @@ function PortfolioForm({
   const [error, setError] = useState<string | undefined>();
   const dirty = JSON.stringify(d) !== JSON.stringify(initial);
   const guard = useUnsavedChanges(dirty);
+  useLayoutEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
   const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
   const target = d.kind === 'customer' ? d.partnerId : d.kind === 'zone' ? d.salesZoneId : d.customerGroupId;
   const substituteInvalid = d.substituteAgentId !== null && (d.substituteFrom === null || d.substituteTo === null);
@@ -723,6 +756,13 @@ export function MovePortfolioForm({
 function ZonesTab({ canManage }: { readonly canManage: boolean }) {
   const zones = useSalesZones();
   const [selected, setSelected] = useState<SalesZone | 'new' | undefined>();
+  /** UI-18: alta zona inlocuieste formularul deschis; modificarile nesalvate se pierd numai cu acordul utilizatorului. */
+  const choose = (next: SalesZone | 'new') => {
+    if (next === selected || (next !== 'new' && selected !== 'new' && next.id === selected?.id)) return;
+    void unsavedChanges.confirmReplace().then((discard) => {
+      if (discard) setSelected(next);
+    });
+  };
   const tree = zoneTree(zones.data ?? []);
   return (
     <div className="split">
@@ -730,7 +770,7 @@ function ZonesTab({ canManage }: { readonly canManage: boolean }) {
         <div className="toolbar">
           <span className="muted">{t('sales.zone.hint')}</span>
           {canManage && (
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => choose('new')}>
               {t('sales.zone.add')}
             </button>
           )}
@@ -741,7 +781,7 @@ function ZonesTab({ canManage }: { readonly canManage: boolean }) {
           <table className="simple pick-list">
             <tbody>
               {tree.map(({ zone, depth }) => (
-                <tr key={zone.id} className={selected !== 'new' && selected?.id === zone.id ? 'current' : ''} onClick={() => canManage && setSelected(zone)}>
+                <tr key={zone.id} className={selected !== 'new' && selected?.id === zone.id ? 'current' : ''} onClick={() => canManage && choose(zone)}>
                   <td style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}>
                     <code>{zone.code}</code> {zone.name}
                     {!zone.isActive && <span className="pill off">{t('common.inactive')}</span>}
