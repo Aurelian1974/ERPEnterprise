@@ -102,12 +102,14 @@ public sealed class FinanceDatabase(SqlServerFixture sql) : IAsyncLifetime
         PlanningCompanyId = await NewCompany(connection, "EXPLAN", "Exemplu Planificare SRL", "17320508");
         CashFlowCompanyId = await NewCompany(connection, "EXCF", "Exemplu Cash-Flow SRL", "22360679");
         LimitBranchId = await NewBranch(connection, LimitCompanyId, "SEDIU", "Sediu Iași", "Iași", "IS");
+        // Seriile sunt pe 2026, anul datelor fixe din teste, cu reinnoire anuala: documentele cu data zilei curente isi primesc seria
+        // anului lor la prima validare (core.usp_NumberSeries_Next), in orice an urmator (R187).
         foreach (var company in new[] { CompanyId, LimitCompanyId, PlanningCompanyId, CashFlowCompanyId })
         {
             await connection.ExecuteAsync("""
                 INSERT INTO core.NumberSeries (CompanyId, BranchId, DocumentTypeId, Prefix, [Year], NextNumber, Padding, IsFiscal, IsDefault, FirstNumber,
-                    CreatedBy)
-                SELECT @CompanyId, NULL, t.Id, v.Prefix, 2026, 1, 6, v.IsFiscal, 1, 1, 1
+                    AutoRollover, CreatedBy)
+                SELECT @CompanyId, NULL, t.Id, v.Prefix, 2026, 1, 6, v.IsFiscal, 1, 1, 1, 1
                 FROM (VALUES (N'Finance.Receipt', N'CH', 1), (N'Finance.CashIn', N'DI', 0), (N'Finance.Payment', N'DP', 0), (N'Finance.ExpenseReport', N'DC', 0), (N'Finance.PaymentOrder', N'OP', 0), (N'Finance.Compensation', N'PVC', 0), (N'Finance.BalanceConfirmation', N'CS', 0), (N'Finance.PenaltyCalculation', N'PEN', 0)) AS v (Code, Prefix, IsFiscal)
                 JOIN core.DocumentType AS t ON t.Code = v.Code;
                 """, new { CompanyId = company });

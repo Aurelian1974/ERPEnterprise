@@ -62,6 +62,8 @@ public sealed class FixedAssetsDatabase(SqlServerFixture sql) : IAsyncLifetime
         {
             await connection.ExecuteAsync("fa.usp_FixedAssetCompany_Ensure", new { CompanyId = company, UserId = 1 },
                 commandType: System.Data.CommandType.StoredProcedure);
+            // Initializarea creeaza seriile pe anul curent; testele valideaza si documente din 2026 ori din anul trecut (R187).
+            await TestNumberSeries.CoverEarlierYearsAsync(ConnectionString, company);
         }
     }
 

@@ -53,6 +53,8 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
             WHERE t.ModuleCode = N'Inventory'
               AND NOT EXISTS (SELECT 1 FROM core.NumberSeries AS s WHERE s.CompanyId = @CompanyId AND s.DocumentTypeId = t.Id AND s.[Year] = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)));
             """, new { Database.CompanyId });
+        // Seriile de mai sus sunt pe anul curent; testele valideaza si documente din 2026 ori din anul trecut (R187).
+        await TestNumberSeries.CoverEarlierYearsAsync(Database.ConnectionString, Database.CompanyId);
         var roles = (await QueryList<(string Code, int Id)>("SELECT Code, Id FROM core.Role")).ToDictionary(r => r.Code, r => r.Id);
         await Send(new SavePurchaseApprovalRules(ApprovalDocumentTypes.PurchaseOrder, [new PurchaseApprovalRuleInput(1, 0, 1, null, ApproverKind.Role, roles["SEF_ACHIZITII"], 1, null)]));
     }

@@ -8,6 +8,31 @@ namespace Erp.Core.Tests.Sql;
 public sealed partial class OrganizationIntegrationTests
 {
     [Fact]
+    [Trait("Criteriu", "R187")]
+    public async Task Test_series_of_the_current_year_are_copied_to_the_earlier_years_the_tests_use()
+    {
+        // Firma are serii numai pe 2028, ca o firma de test initializata in 2028: seria cu reinnoire anuala si una alternativa.
+        var (companyId, _) = await SeriesAsync(year: 2028, autoRollover: true);
+        await Send(new SaveNumberSeries(null, companyId, null, "Sales.Invoice", "EXP", 2028, 1, 6, true, false, false, null), companyId);
+        var fixedDate = new DateOnly(2026, 11, 10);
+        var lastYear = new DateOnly(2027, 12, 31);
+
+        // Reinnoirea anuala nu creeaza serii inapoi: documentul din 2026 e refuzat.
+        var refused = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => NextInTransactionAsync(companyId, fixedDate));
+        Assert.Equal(50001, refused.Number);
+
+        // Doua serii pe fiecare dintre cei doi ani dinainte: 2026 (datele fixe) si 2027 (anul trecut).
+        Assert.Equal(4, await TestNumberSeries.CoverEarlierYearsAsync(database.ConnectionString, companyId, currentYear: 2028));
+        Assert.Equal("EXD-2026-000001", (await NextInTransactionAsync(companyId, fixedDate)).Formatted);
+        Assert.Equal("EXD-2027-000001", (await NextInTransactionAsync(companyId, lastYear)).Formatted);
+        Assert.Equal("EXD-2028-000001", (await NextInTransactionAsync(companyId, new DateOnly(2028, 1, 5))).Formatted);
+
+        // A doua chemare nu adauga nimic, iar in primul an al datelor fixe nu e nimic de acoperit.
+        Assert.Equal(0, await TestNumberSeries.CoverEarlierYearsAsync(database.ConnectionString, companyId, currentYear: 2028));
+        Assert.Equal(0, await TestNumberSeries.CoverEarlierYearsAsync(database.ConnectionString, companyId, currentYear: TestNumberSeries.FirstYear));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-3.6")]
     public async Task Series_comes_from_the_user_choice_then_the_matching_rule_then_the_default()
     {

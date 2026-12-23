@@ -102,10 +102,11 @@ public sealed class FixedAssetsSetupIntegrationTests(FixedAssetsDatabase databas
             WHERE CompanyId = @CompanyId
             """, new { Database.CompanyId });
         Assert.Equal(((byte)1, true, false, "DISPOSAL,REVALUATION,IMPAIRMENT,RESTRUCTURE"), settings);
-        // 14 serii din M1 3.1 si seria PLP a predarii la plecare (M6.6).
+        // 14 serii din M1 3.1 si seria PLP a predarii la plecare (M6.6), pe anul curent: fixture-ul le are si pe anii dinainte (R187).
         Assert.Equal(15, await Query<int>("""
             SELECT COUNT(*) FROM core.NumberSeries AS n JOIN core.DocumentType AS t ON t.Id = n.DocumentTypeId
             WHERE n.CompanyId = @CompanyId AND t.ModuleCode = N'FixedAssets' AND n.IsFiscal = 0
+              AND n.[Year] = YEAR(CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date))
             """, new { Database.CompanyId }));
 
         // A doua activare (seed-ul rulat din nou, apoi FirmaModificata) nu dubleaza si nu schimba nimic din ce a ajustat contabilul.
