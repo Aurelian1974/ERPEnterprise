@@ -35,6 +35,11 @@ public sealed class CostSourceReader(IDbSession session) : ICostSourceReader
             [.. rows.Select(r => new CostSourceReceipt(r.Id, r.Number, r.PartnerName, r.ReceiptDate, r.SupplierDocNo, r.NetAmountRon))]);
     }
 
+    public async Task<IReadOnlyList<CostInvoiceLineData>> InvoiceLinesAsync(int companyId, long invoiceId, CancellationToken ct) =>
+        [.. (await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_CostSource_InvoiceLines", new { CompanyId = companyId, InvoiceId = invoiceId }, ct))
+            .ConfigureAwait(false)).Select(r => new CostInvoiceLineData(new CostInvoiceLine(r.Id, r.LineNumber, r.VariantName, r.NetAmountRon,
+                (CostLineConsumerKind?)r.ConsumerKind, r.ConsumerId, r.ConsumerNumber, r.ConsumerDate), r.ConsumerWarehouseId))];
+
     private static DynamicParameters Page(int companyId, CostSourceSearch search) =>
         new(new { CompanyId = companyId, Search = search.Text, search.Skip, search.Take });
 
@@ -43,4 +48,7 @@ public sealed class CostSourceReader(IDbSession session) : ICostSourceReader
     private sealed record DeclarationRow(long Id, string? Number, string Mrn, string PartnerName, DateOnly DeclarationDate, int Total);
 
     private sealed record ReceiptRow(long Id, string? Number, string PartnerName, DateOnly ReceiptDate, string? SupplierDocNo, decimal NetAmountRon, int Total);
+
+    private sealed record LineRow(long Id, short LineNumber, string VariantName, decimal NetAmountRon, byte? ConsumerKind, long? ConsumerId, string? ConsumerNumber,
+        DateOnly? ConsumerDate, int? ConsumerWarehouseId);
 }

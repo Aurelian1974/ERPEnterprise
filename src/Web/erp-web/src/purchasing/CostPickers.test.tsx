@@ -67,7 +67,23 @@ vi.mock('../api/client', () => ({
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
 
 const invoiceRow = { id: 41, number: 'FF 0041', supplierDocNo: 'TR-9', partnerName: 'TRANS CARGO', documentDate: '2026-12-02' };
-const line = (id: number, lineNumber: number, lineKind: number, variantName: string) => ({ id, lineNumber, lineKind, variantName, netAmountRon: '1200.00' });
+interface Consumer {
+  consumerKind: number | null;
+  consumerId: number | null;
+  consumerNumber: string | null;
+  consumerDate: string | null;
+}
+const free: Consumer = { consumerKind: null, consumerId: null, consumerNumber: null, consumerDate: null };
+/** O linie de cost de achiziție, cum o întoarce serverul: liberă sau cu documentul care a consumat-o (1 NIR, 2 CA). */
+const line = (id: number, lineNumber: number, variantName: string, consumer: Partial<Consumer> = {}) => ({
+  id,
+  lineNumber,
+  variantName,
+  netAmountRon: '1200.00',
+  ...free,
+  ...consumer,
+});
+const LINES = '/api/purchasing/cost-sources/invoices/{id}/lines';
 const receipt = (id: number, number: string, partnerName: string) => ({
   id,
   number,
@@ -81,9 +97,8 @@ const page = <T,>(rows: T[], total = rows.length) => ({ total, rows });
 const data: Record<string, unknown> = {
   '/api/core/me': { companyId: 1, permissions: ['Purch.Receipt.Edit'], modules: ['Purchasing'] },
   '/api/purchasing/cost-sources/invoices': page([invoiceRow, { ...invoiceRow, id: 42, number: 'FF 0042' }]),
-  '/api/purchasing/invoices/{id}': {
-    lines: [line(501, 1, 1, 'Marfă paletizată'), line(502, 2, 3, 'Transport extern'), line(503, 3, 3, 'Manipulare'), line(504, 4, 2, 'Consultanță')],
-  },
+  // Serverul întoarce numai liniile de cost de achiziție (felul 3) ale facturii.
+  [LINES]: [line(502, 2, 'Transport extern'), line(503, 3, 'Manipulare')],
   '/api/purchasing/cost-sources/customs-declarations': page([
     { id: 3, number: 'DVI 0003', mrn: '26ROBU1', partnerName: 'COS 2000', declarationDate: '2026-12-01' },
   ]),
@@ -111,6 +126,8 @@ const searchReceipts = (all: typeof receipts, { Search, Skip, Take }: Query) => 
   return page(found.slice(Skip, Skip + Take), found.length);
 };
 let offered = receipts;
+/** Liniile de cost ale unei facturi anume; celelalte facturi le au pe cele comune. */
+let linesOf: Record<number, ReturnType<typeof line>[]> = {};
 const lastQuery = (path: string) => (get.mock.calls.filter(([p]) => p === path).at(-1)?.[1] as { params: { query: Query } } | undefined)?.params.query;
 
 describe('costurile de import: alegerea din liste', () => {
@@ -118,12 +135,15 @@ describe('costurile de import: alegerea din liste', () => {
     get.mockReset();
     post.mockReset();
     offered = receipts;
-    get.mockImplementation((path: string, init: { params?: { query?: Query } } | undefined) =>
+    linesOf = {};
+    get.mockImplementation((path: string, init: { params?: { query?: Query; path?: { id: number } } } | undefined) =>
       Promise.resolve(
         ok(
           path === '/api/purchasing/cost-sources/receipts' && init?.params?.query !== undefined
             ? searchReceipts(offered, init.params.query)
-            : (data[path] ?? []),
+            : path === LINES
+              ? (linesOf[init?.params?.path?.id ?? 0] ?? data[path])
+              : (data[path] ?? []),
         ),
       ),
     );
@@ -161,7 +181,9 @@ describe('costurile de import: alegerea din liste', () => {
     await userEvent.selectOptions(screen.getByLabelText('Factura de cost'), '42');
     await waitFor(() => expect(screen.getByLabelText(/2\. Transport extern/)).not.toBeChecked());
     await userEvent.selectOptions(screen.getByLabelText('Factura de cost'), '41');
-    await userEvent.click(await screen.findByLabelText(/2\. Transport extern/));
+    // Cât se așteaptă liniile facturii alese, bifele stau dezactivate.
+    await waitFor(() => expect(screen.getByLabelText(/2\. Transport extern/)).toBeEnabled());
+    await userEvent.click(screen.getByLabelText(/2\. Transport extern/));
 
     const search = screen.getByRole('searchbox', { name: 'NIR-urile' });
     await userEvent.type(search, 'delta{Enter}');
@@ -233,5 +255,128 @@ describe('costurile de import: alegerea din liste', () => {
         ],
       },
     });
+  });
+
+  it('a6-03: linia deja repartizată apare marcată cu documentul ei, cu bifa dezactivată, și nu ajunge în cerere', async () => {
+    linesOf[41] = [
+      line(502, 2, 'Transport extern'),
+      line(503, 3, 'Manipulare', { consumerKind: 1, consumerId: 7, consumerNumber: 'NIR 0007', consumerDate: '2026-12-01' }),
+      line(504, 4, 'Comision vamal', { consumerKind: 2, consumerId: 15, consumerDate: '2026-12-23' }),
+      line(505, 5, 'Asigurare', { consumerKind: 1, consumerId: 9, consumerDate: '2026-12-20' }),
+      line(506, 6, 'Depozitare', { consumerKind: 1 }),
+      line(507, 7, 'Taxe portuare', { consumerKind: 2 }),
+    ];
+    renderAt(<LandedCostPage />);
+    await userEvent.selectOptions(screen.getByLabelText('Factura de cost'), await screen.findByRole('option', { name: /FF 0041/ }));
+    const lines = within(await screen.findByRole('table', { name: 'Liniile de cost' }));
+    await waitFor(() => expect(lines.getByLabelText(/2\. Transport extern/)).toBeEnabled());
+    expect(get).toHaveBeenCalledWith(LINES, expect.objectContaining({ params: { path: { id: 41 } } }));
+
+    // Fiecare fel de document: NIR-ul cu număr, repartizarea CA după dată, NIR-ul în ciornă, NIR-ul din altă gestiune și CA-ul cu NIR-uri din altă gestiune
+    // (ultimele două vin fără identificator și fără dată: documentul nu se numește).
+    const marks: [RegExp, string][] = [
+      [/3\. Manipulare/, 'repartizată pe NIR-ul NIR 0007'],
+      [/4\. Comision vamal/, 'repartizată pe CA din 23.12.2026'],
+      [/5\. Asigurare/, 'repartizată pe un NIR în ciornă'],
+      [/6\. Depozitare/, 'repartizată pe un NIR din altă gestiune'],
+      [/7\. Taxe portuare/, 'repartizată pe un CA cu NIR-uri din altă gestiune'],
+    ];
+    for (const [label, mark] of marks) {
+      const box = lines.getByLabelText(label);
+      expect(box).toBeDisabled();
+      // Motivul stă scris lângă căsuță și e legat de ea.
+      expect(lines.getByText(mark)).toBeVisible();
+      expect(box).toHaveAccessibleDescription(mark);
+      await userEvent.click(box);
+      expect(box).not.toBeChecked();
+    }
+    expect(lines.getByLabelText(/2\. Transport extern/)).not.toHaveAccessibleDescription();
+    // Valoarea liniei, în format românesc.
+    expect(lines.getAllByText('1.200,00')).toHaveLength(6);
+
+    await userEvent.click(lines.getByLabelText(/2\. Transport extern/));
+    await userEvent.click(await screen.findByLabelText('NIR 0008'));
+    await userEvent.click(screen.getByRole('button', { name: 'Repartizează' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledWith('/api/purchasing/landed-costs', {
+      body: { invoiceId: 41, invoiceLineIds: [502], receiptIds: [8], component: 4, basis: null, manualAmounts: null, allocationDate: null },
+    });
+  });
+
+  it('a6-02: linia folosită de NIR-ul deschis rămâne de ales și e marcată; cea de pe alt NIR e dezactivată', async () => {
+    linesOf[41] = [
+      line(502, 2, 'Transport extern', { consumerKind: 1, consumerId: 7, consumerDate: '2026-12-01' }),
+      line(503, 3, 'Manipulare', { consumerKind: 1, consumerId: 8, consumerNumber: 'NIR 0008', consumerDate: '2026-12-01' }),
+    ];
+    renderAt(<ReceiptCostsPanel receiptId={7} draft />);
+    await userEvent.selectOptions(await screen.findByLabelText('Factura de cost'), await screen.findByRole('option', { name: /FF 0041/ }));
+    const lines = within(await screen.findByRole('table', { name: 'Liniile de cost' }));
+    const own = lines.getByLabelText(/2\. Transport extern/);
+    await waitFor(() => expect(own).toBeEnabled());
+    expect(own).toHaveAccessibleDescription('folosită de acest NIR');
+    expect(lines.getByText('folosită de acest NIR')).toBeVisible();
+    expect(lines.getByLabelText(/3\. Manipulare/)).toBeDisabled();
+    expect(lines.getByLabelText(/3\. Manipulare/)).toHaveAccessibleDescription('repartizată pe NIR-ul NIR 0008');
+
+    await userEvent.click(own);
+    await userEvent.click(lines.getByLabelText(/3\. Manipulare/));
+    expect(screen.getByText('Linii de cost alese: 1')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Aplică costurile de import' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledWith('/api/purchasing/receipts/{id}/import-costs', {
+      params: { path: { id: 7 } },
+      body: { receiptId: 7, declarationId: null, costLines: [{ invoiceLineId: 502, component: 9, basis: null }] },
+    });
+  });
+
+  it('a6-02: o linie bifată și repartizată între timp pe alt document iese din alegere', async () => {
+    linesOf[42] = [line(601, 1, 'Asigurare')];
+    renderAt(<ReceiptCostsPanel receiptId={7} draft />);
+    await userEvent.selectOptions(await screen.findByLabelText('Factura de cost'), await screen.findByRole('option', { name: /FF 0041/ }));
+    const transport = await screen.findByLabelText(/2\. Transport extern/);
+    await waitFor(() => expect(transport).toBeEnabled());
+    await userEvent.click(transport);
+    expect(screen.getByText('Linii de cost alese: 1')).toBeInTheDocument();
+
+    // Altcineva repartizează linia într-un CA; factura aleasă din nou își citește liniile de pe server.
+    linesOf[41] = [line(502, 2, 'Transport extern', { consumerKind: 2, consumerId: 15, consumerDate: '2026-12-23' }), line(503, 3, 'Manipulare')];
+    await userEvent.selectOptions(screen.getByLabelText('Factura de cost'), '42');
+    expect(await screen.findByLabelText(/1\. Asigurare/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Factura de cost'), '41');
+    expect(await screen.findByText('repartizată pe CA din 23.12.2026')).toBeVisible();
+    await waitFor(() => expect(screen.queryByText(/Linii de cost alese/)).toBeNull());
+    expect(screen.getByLabelText(/2\. Transport extern/)).not.toBeChecked();
+    expect(screen.getByLabelText(/2\. Transport extern/)).toBeDisabled();
+
+    // Nici la trimitere nu ajunge în cerere: fără altă alegere, formularul cere o linie și nu trimite nimic.
+    await userEvent.click(screen.getByRole('button', { name: 'Aplică costurile de import' }));
+    expect(await screen.findByText('Alege DVI-ul sau cel puțin o linie de cost.')).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a6-03: după o salvare refuzată liniile facturii se recitesc: linia repartizată între timp apare marcată și nu se mai trimite', async () => {
+    renderAt(<LandedCostPage />);
+    await userEvent.selectOptions(screen.getByLabelText('Factura de cost'), await screen.findByRole('option', { name: /FF 0041/ }));
+    const transport = await screen.findByLabelText(/2\. Transport extern/);
+    await waitFor(() => expect(transport).toBeEnabled());
+    await userEvent.click(transport);
+    await userEvent.click(await screen.findByLabelText('NIR 0008'));
+
+    // Altcineva repartizează linia între citirea listei și salvare: serverul refuză (53655).
+    linesOf[41] = [line(502, 2, 'Transport extern', { consumerKind: 2, consumerId: 15, consumerDate: '2026-12-23' }), line(503, 3, 'Manipulare')];
+    post.mockResolvedValue({ error: { detail: 'O linie de cost aleasă este deja repartizată.' }, response: new Response(null, { status: 409 }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Repartizează' }));
+    expect(await screen.findByText('O linie de cost aleasă este deja repartizată.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // Fără altă alegere a facturii, linia apare marcată, nebifată și dezactivată.
+    expect(await screen.findByText('repartizată pe CA din 23.12.2026')).toBeVisible();
+    expect(screen.getByLabelText(/2\. Transport extern/)).toBeDisabled();
+    expect(screen.getByLabelText(/2\. Transport extern/)).not.toBeChecked();
+
+    // O nouă apăsare nu o mai trimite: formularul cere o linie liberă.
+    await userEvent.click(screen.getByRole('button', { name: 'Repartizează' }));
+    expect(await screen.findByText('Alege cel puțin o linie de cost.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });

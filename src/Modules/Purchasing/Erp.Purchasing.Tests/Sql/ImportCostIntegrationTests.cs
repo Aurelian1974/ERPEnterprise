@@ -69,7 +69,7 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
     }
 
     /// <summary>O factură de serviciu de cost (transport, comision) de la un furnizor român, cu linia de tip cost de achiziție.</summary>
-    private async Task<SupplierInvoiceDetail> AuxiliaryInvoice(decimal amount)
+    private async Task<SupplierInvoiceDetail> AuxiliaryInvoice(decimal amount, bool validate = true)
     {
         var supplier = await NewSupplier();
         var (service, uom) = await NewStockItem();
@@ -79,7 +79,11 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
             [new SupplierInvoiceLineInput(null, service, uom, 1m, amount, null, null, null, null, null, null, null)], null, null));
         var line = Assert.Single((await Send(new GetSupplierInvoice(saved.Id))).Lines);
         Assert.Equal(InvoiceLineKind.LandedCost, await Send(new SetSupplierInvoiceLineKind(saved.Id, line.Id, InvoiceLineKind.LandedCost)));
-        await Send(new ValidateSupplierInvoice(saved.Id));
+        if (validate)
+        {
+            await Send(new ValidateSupplierInvoice(saved.Id));
+        }
+
         return await Send(new GetSupplierInvoice(saved.Id));
     }
 
@@ -525,6 +529,118 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
             null))).Targets.Sum(t => t.AmountRon));
         Assert.Equal(1, await Query<int>(written, new { line = late.Lines[0].Id }));
     }
+
+    /// <summary>O ciornă de NIR de import numărată, din factura de marfă a furnizorului: costurile de import se aplică pe liniile venite din factură.</summary>
+    private async Task<long> CountedImportDraft(int supplier, int warehouse)
+    {
+        var (variant, uom) = await NewStockItem();
+        var invoice = await ValidatedInvoice(supplier, "RON", InvoiceDate, new SupplierInvoiceLineInput(null, variant, uom, 10m, 2m, null, null, null, null, null, null, null));
+        var draft = (await Send(new GenerateGoodsReceipt(await TransactionId("NIR-IMP"),
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Header.Id, invoice.Lines[0].Id, 10m, null, null)], InvoiceDate.AddDays(3), warehouse))).Single().Id;
+        await SaveCounted(await Send(new GetGoodsReceipt(draft)), 10m);
+        return draft;
+    }
+
+    [Fact]
+    [Trait("Criteriu", "R144")]
+    public async Task Cost_lines_of_an_invoice_come_with_the_document_that_consumed_them()
+    {
+        await NoApproval();
+        var supplier = await NewSupplier();
+        var warehouse = await NewWarehouse();
+        var target = await ValidatedReceipt(supplier, warehouse);
+
+        // Linia liberă: numai liniile de cost de achiziție ale unei facturi validate, cu valoarea în lei și fără document consumator.
+        var late = await AuxiliaryInvoice(120.5m);
+        var lateLine = late.Lines[0];
+        Assert.Equal(new CostInvoiceLine(lateLine.Id, lateLine.LineNumber, lateLine.VariantName, 120.5m, null, null, null, null),
+            Assert.Single(await Send(new ListCostInvoiceLines(late.Header.Id))));
+        var (variant, uom) = await NewStockItem();
+        var goods = await ValidatedInvoice(supplier, "RON", InvoiceDate, new SupplierInvoiceLineInput(null, variant, uom, 1m, 10m, null, null, null, null, null, null, null));
+        Assert.Empty(await Send(new ListCostInvoiceLines(goods.Header.Id)));
+        Assert.Empty(await Send(new ListCostInvoiceLines((await AuxiliaryInvoice(10m, validate: false)).Header.Id)));
+
+        // Linia consumată de un CA: repartizarea nu are număr, deci vine cu identificatorul și data ei.
+        var hiddenWarehouse = await NewWarehouse();
+        var elsewhere = await ValidatedReceipt(supplier, hiddenWarehouse);
+        var allocation = await Send(new AllocateLandedCost(late.Header.Id, [lateLine.Id], [target.Header.Id, elsewhere.Header.Id], LandedCostComponent.Other, null, null, null));
+        Assert.Equal((CostLineConsumerKind.LandedCost, allocation.Id, null, allocation.AllocationDate), Consumer(await Line(late.Header.Id)));
+
+        // Linia consumată de un NIR în ciornă: fără număr, cu data NIR-ului.
+        var freight = await AuxiliaryInvoice(70m);
+        LandedCostPick[] picks = [new(freight.Lines[0].Id, LandedCostComponent.FreightDomestic)];
+        var draft = await CountedImportDraft(supplier, warehouse);
+        await Send(new ApplyImportCosts(draft, null, picks));
+        var draftDate = (await Send(new GetGoodsReceipt(draft))).Header.ReceiptDate;
+        Assert.Equal((CostLineConsumerKind.Receipt, draft, null, draftDate), Consumer(await Line(freight.Header.Id)));
+
+        // A4 8: documentul pe care utilizatorul nu l-ar putea deschide nu se numește; linia rămâne marcată, cu felul documentului. CA-ul se ascunde când un singur NIR
+        // țintă e într-o gestiune nepermisă (ca la GetLandedCostAllocation), NIR-ul când gestiunea lui e nepermisă.
+        (CostLineConsumerKind?, long?, string?, DateOnly?) unnamedAllocation = (CostLineConsumerKind.LandedCost, null, null, null);
+        (CostLineConsumerKind?, long?, string?, DateOnly?) unnamedReceipt = (CostLineConsumerKind.Receipt, null, null, null);
+        DeniedDimensionValues.Add(await Query<int>("SELECT DimensionValueId FROM inv.Warehouse WHERE Id = @hiddenWarehouse", new { hiddenWarehouse }));
+        Assert.Equal(unnamedAllocation, Consumer(await Line(late.Header.Id)));
+        Assert.Equal("PURCH_NOT_FOUND", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new GetLandedCostAllocation(allocation.Id)))).Code);
+        Assert.Equal(draft, (await Line(freight.Header.Id)).ConsumerId);
+        DeniedDimensionValues.Clear();
+        DeniedDimensionValues.Add(await Query<int>("SELECT DimensionValueId FROM inv.Warehouse WHERE Id = @warehouse", new { warehouse }));
+        Assert.Equal(unnamedReceipt, Consumer(await Line(freight.Header.Id)));
+        Assert.Equal(unnamedAllocation, Consumer(await Line(late.Header.Id)));
+        DeniedDimensionValues.Clear();
+
+        // Interogarea cere numai dreptul pe facturi: fără Purch.Receipt.View niciun document nu se numește.
+        Permissions.Remove(PurchasingPermissions.ReceiptView);
+        Assert.Equal(unnamedReceipt, Consumer(await Line(freight.Header.Id)));
+        Assert.Equal(unnamedAllocation, Consumer(await Line(late.Header.Id)));
+        Permissions.Add(PurchasingPermissions.ReceiptView);
+        Assert.Equal(allocation.Id, (await Line(late.Header.Id)).ConsumerId);
+
+        // SP-25: a doua firmă (reală) nu primește liniile facturii.
+        Assert.Empty(await Send(new ListCostInvoiceLines(freight.Header.Id), companyId: Database.OtherCompanyId));
+        Assert.Empty(await WithService<ICostSourceReader, IReadOnlyList<CostInvoiceLineData>>(r => r.InvoiceLinesAsync(Database.OtherCompanyId, freight.Header.Id, Ct)));
+
+        // SP-25, documentul consumator: prin cod, consumul unei linii nu poate arăta spre NIR-ul sau CA-ul altei firme (aplicarea și repartizarea citesc factura și NIR-urile
+        // pe firma curentă), deci testul mută direct în bază NIR-ul în ciornă și CA-ul la a doua firmă, cât ține verificarea. Procedura nu mai dă atunci nimic din document.
+        const string move = "UPDATE purch.GoodsReceipt SET CompanyId = @company WHERE Id = @draft; UPDATE purch.LandedCostAllocation SET CompanyId = @company WHERE Id = @allocation;";
+        await Execute(move, new { company = Database.OtherCompanyId, draft, allocation = allocation.Id });
+        try
+        {
+            foreach (var (invoiceId, kind) in new[] { (freight.Header.Id, CostLineConsumerKind.Receipt), (late.Header.Id, CostLineConsumerKind.LandedCost) })
+            {
+                var foreign = Assert.Single(await WithService<ICostSourceReader, IReadOnlyList<CostInvoiceLineData>>(r => r.InvoiceLinesAsync(Database.CompanyId, invoiceId, Ct)));
+                Assert.Equal(((CostLineConsumerKind?)kind, null, null, null), Consumer(foreign.Line));
+                Assert.Null(foreign.ConsumerWarehouseId);
+                Assert.Equal(((CostLineConsumerKind?)kind, null, null, null), Consumer(await Line(invoiceId)));
+            }
+        }
+        finally
+        {
+            await Execute(move, new { company = Database.CompanyId, draft, allocation = allocation.Id });
+        }
+
+        // Anularea ciornei eliberează linia.
+        await Send(new CancelGoodsReceipt(draft));
+        Assert.Null((await Line(freight.Header.Id)).ConsumerKind);
+
+        // Linia eliberată intră pe alt NIR; după validare vine cu numărul lui (purch.usp_GoodsReceipt_Validate îl scrie odată cu starea).
+        var second = await CountedImportDraft(supplier, warehouse);
+        await Send(new ApplyImportCosts(second, null, picks));
+        var number = (await Send(new ValidateGoodsReceipt(second))).Number;
+        Assert.NotNull(number);
+        Assert.Equal((CostLineConsumerKind.Receipt, second, number), ((await Line(freight.Header.Id)).ConsumerKind, (await Line(freight.Header.Id)).ConsumerId,
+            (await Line(freight.Header.Id)).ConsumerNumber));
+
+        // NIR-ul stornat își păstrează numărul și consumul (purch.usp_GoodsReceipt_Reverse nu le atinge): linia rămâne repartizată pe el, cu numărul lui.
+        Assert.True((await Send(new ReverseGoodsReceipt(second, null, null, "Recepție greșită"))).FullyReversed);
+        Assert.Equal(GoodsReceiptStatus.Reversed, (await Send(new GetGoodsReceipt(second))).Header.Status);
+        Assert.Equal((CostLineConsumerKind.Receipt, second, number), ((await Line(freight.Header.Id)).ConsumerKind, (await Line(freight.Header.Id)).ConsumerId,
+            (await Line(freight.Header.Id)).ConsumerNumber));
+    }
+
+    private async Task<CostInvoiceLine> Line(long invoiceId) => Assert.Single(await Send(new ListCostInvoiceLines(invoiceId)));
+
+    private static (CostLineConsumerKind? Kind, long? Id, string? Number, DateOnly? Date) Consumer(CostInvoiceLine line) =>
+        (line.ConsumerKind, line.ConsumerId, line.ConsumerNumber, line.ConsumerDate);
 
     [Fact]
     public async Task Cost_documents_of_a_merged_supplier_are_found_under_the_kept_supplier()

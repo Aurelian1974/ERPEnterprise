@@ -567,6 +567,8 @@ public static class PurchasingApiRegistration
         // Documentele din care se aleg costurile (a6-02, a6-03): cautate pe server, pe pagini.
         purchasing.MapGet("/cost-sources/invoices", ([AsParameters] SearchCostInvoices query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("SearchCostInvoices").Produces<CostSourcePage<CostSourceInvoice>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/cost-sources/invoices/{id:long}/lines", (long id, ISender sender, CancellationToken ct) => sender.Send(new ListCostInvoiceLines(id), ct))
+            .WithName("ListCostInvoiceLines").Produces<IReadOnlyList<CostInvoiceLine>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/cost-sources/customs-declarations", ([AsParameters] SearchCostDeclarations query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("SearchCostDeclarations").Produces<CostSourcePage<CostSourceDeclaration>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/cost-sources/receipts", ([AsParameters] SearchCostReceipts query, ISender sender, CancellationToken ct) => sender.Send(query, ct))

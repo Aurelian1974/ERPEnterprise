@@ -1,20 +1,15 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { ErrorBanner, type Option } from '../components/Field';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useDebounced } from '../components/useDebounced';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
-import { costSources, useCostReceipts, type CostReceipt } from './importApi';
-import { invoiceLabel, useInvoice, type InvoiceLine } from './invoicesApi';
+import { CostConsumer, costSources, useCostLines, useCostReceipts, type CostLine, type CostReceipt } from './importApi';
+import { invoiceLabel } from './invoicesApi';
 import { moneyText } from './ordersApi';
 import { problemText } from './purchasingApi';
 import { receiptLabel } from './receiptsApi';
-
-/** Felul liniei „Cost de achiziție”: singurul pe care serverul îl repartizează pe NIR-uri (A6 §3.3). */
-const COST_LINE_KIND = 3;
-
-const isCostLine = (line: InvoiceLine) => line.lineKind === COST_LINE_KIND;
 
 async function searchInvoices(text: string): Promise<Option[]> {
   const page = await costSources.invoices(text);
@@ -92,39 +87,103 @@ export function CostInvoiceField<T extends FieldValues>({ control, name, onPicke
   );
 }
 
-/** Liniile de cost de achiziție ale facturii alese, cu bifă; `extra` adaugă o celulă pe linia bifată. */
+/**
+ * Documentul care a consumat linia, cum se arată în marcaj: numărul NIR-ului, „un NIR în ciornă” sau data repartizării (documentul CA nu are număr). Documentul pe
+ * care utilizatorul nu îl poate deschide (o gestiune nepermisă) vine fără identificator și nu se numește.
+ */
+function consumerText(line: CostLine): string {
+  const hidden = line.consumerId === null || line.consumerId === undefined;
+  if (line.consumerKind === CostConsumer.landedCost) {
+    return hidden || line.consumerDate === null || line.consumerDate === undefined
+      ? t('purch.cost.consumer.allocationHidden')
+      : t('purch.cost.consumer.allocation', { date: isoToRo(line.consumerDate) });
+  }
+  if (hidden) return t('purch.cost.consumer.receiptHidden');
+  return line.consumerNumber === null || line.consumerNumber === undefined
+    ? t('purch.cost.consumer.receiptDraft')
+    : t('purch.cost.consumer.receipt', { number: line.consumerNumber });
+}
+
+/** Linia e folosită de chiar NIR-ul deschis: rămâne de ales, fiindcă salvarea lui o rescrie. */
+const usedBy = (line: CostLine, receiptId: number | undefined) =>
+  receiptId !== undefined && line.consumerKind === CostConsumer.receipt && line.consumerId === receiptId;
+
+/** Linia e deja repartizată pe alt document: nu se poate alege. */
+const takenBy = (line: CostLine, receiptId: number | undefined) => line.consumerKind !== null && line.consumerKind !== undefined && !usedBy(line, receiptId);
+
+/**
+ * Liniile facturii afișate care nu se pot alege (deja repartizate pe alt document decât NIR-ul deschis). Formularul le scoate din alegere la afișare și la trimitere,
+ * deci o linie bifată și repartizată între timp de altcineva nu ajunge în cerere cât timp factura ei e cea afișată. Liniile bifate dintr-o factură care nu mai e
+ * afișată (a6-02 ține alegerile din mai multe facturi) nu se pot verifica aici: pe ele le refuză serverul la salvare (`53655`).
+ */
+export function useTakenCostLines(invoiceId: number | null, receiptId?: number): ReadonlySet<number> {
+  const query = useCostLines(invoiceId);
+  // Liniile facturii dinainte, ținute la vedere până vin cele noi, nu spun nimic despre factura aleasă.
+  const lines = invoiceId === null || query.isPlaceholderData ? undefined : query.data;
+  return useMemo(() => new Set((lines ?? []).filter((l) => takenBy(l, receiptId)).map((l) => l.id)), [lines, receiptId]);
+}
+
+/**
+ * Liniile de cost de achiziție ale facturii alese, cu bifă; `extra` adaugă o celulă pe linia bifată. Linia deja repartizată apare marcată, cu documentul ei, nu se
+ * poate bifa și se arată nebifată chiar dacă era aleasă; pe NIR-ul deschis (`receiptId`), liniile folosite de el rămân de ales.
+ */
 export function CostLinesPicker({
   invoiceId,
+  receiptId,
   picked,
   onToggle,
   extra,
   error,
 }: {
   invoiceId: number | null;
+  receiptId?: number;
   picked: readonly number[];
   onToggle: (lineId: number) => void;
-  extra?: (line: InvoiceLine) => ReactNode;
+  extra?: (line: CostLine) => ReactNode;
   error: string | undefined;
 }) {
-  const invoice = useInvoice(invoiceId ?? undefined);
-  const lines = invoiceId === null ? [] : (invoice.data?.lines ?? []).filter(isCostLine);
+  const query = useCostLines(invoiceId);
+  const lines = invoiceId === null ? [] : (query.data ?? []);
+  // Cât sunt la vedere liniile facturii dinainte, nu se bifează nimic.
+  const waiting = query.isPlaceholderData;
   return (
     <div className="cost-picker">
-      {invoice.isError && <ErrorBanner message={problemText(invoice.error)} />}
+      {query.isError && <ErrorBanner message={problemText(query.error)} />}
       {lines.length > 0 && (
-        <table className="simple compact" aria-label={t('purch.cost.invoiceLines')}>
+        <table className="simple compact" aria-label={t('purch.cost.invoiceLines')} aria-busy={waiting}>
           <tbody>
-            {lines.map((l) => (
-              <tr key={l.id}>
-                <td>
-                  <label>
-                    <input type="checkbox" checked={picked.includes(l.id)} onChange={() => onToggle(l.id)} /> {`${l.lineNumber}. ${l.variantName}`}
-                  </label>
-                </td>
-                <td className="num">{moneyText(l.netAmountRon)}</td>
-                {extra !== undefined && <td className="cost-extra">{picked.includes(l.id) ? extra(l) : null}</td>}
-              </tr>
-            ))}
+            {lines.map((l) => {
+              const taken = takenBy(l, receiptId);
+              const mark = taken ? t('purch.cost.consumed', { document: consumerText(l) }) : usedBy(l, receiptId) ? t('purch.cost.consumedHere') : undefined;
+              // Linia repartizată între timp de altcineva se arată nebifată; formularul o scoate din alegere (useTakenCostLines).
+              const checked = picked.includes(l.id) && !(taken && !waiting);
+              const markId = `cost-line-${l.id}-mark`;
+              return (
+                <tr key={l.id}>
+                  <td>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={waiting || taken}
+                        {...(mark === undefined ? {} : { 'aria-describedby': markId })}
+                        onChange={() => onToggle(l.id)}
+                      />{' '}
+                      {`${l.lineNumber}. ${l.variantName}`}
+                    </label>
+                  </td>
+                  <td>
+                    {mark !== undefined && (
+                      <span id={markId} className={taken ? 'pill off' : 'pill info'}>
+                        {mark}
+                      </span>
+                    )}
+                  </td>
+                  <td className="num">{moneyText(l.netAmountRon)}</td>
+                  {extra !== undefined && <td className="cost-extra">{checked ? extra(l) : null}</td>}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

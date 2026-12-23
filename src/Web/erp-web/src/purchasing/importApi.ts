@@ -100,6 +100,8 @@ export const importKeys = {
   trade: (invoiceId: number) => ['purchasing', 'import', 'trade', invoiceId] as const,
   costs: (receiptId: number) => ['purchasing', 'import', 'costs', receiptId] as const,
   costReceipts: (text: string) => ['purchasing', 'import', 'cost-receipts', text] as const,
+  costLinesAll: ['purchasing', 'import', 'cost-lines'] as const,
+  costLines: (invoiceId: number) => ['purchasing', 'import', 'cost-lines', invoiceId] as const,
   shipments: ['purchasing', 'import', 'shipments'] as const,
   shipment: (id: number) => ['purchasing', 'import', 'shipments', 'detail', id] as const,
   rates: (cn: string) => ['purchasing', 'import', 'rates', cn] as const,
@@ -157,6 +159,25 @@ export function useCostReceipts(text: string) {
     },
     // La altă căutare rămân la vedere rândurile dinainte până vin cele noi (UI-12).
     placeholderData: keepPreviousData,
+  });
+}
+
+export type CostLine = components['schemas']['CostInvoiceLine'];
+
+/** Documentul care a consumat o linie de cost: NIR-ul de import sau repartizarea CA. */
+export const CostConsumer = { receipt: 1, landedCost: 2 } as const;
+
+/** Liniile de cost de achiziție ale facturii alese (a6-02, a6-03), cu documentul care a consumat fiecare linie. */
+export function useCostLines(invoiceId: number | null) {
+  return useQuery({
+    queryKey: importKeys.costLines(invoiceId ?? 0),
+    enabled: invoiceId !== null,
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/cost-sources/invoices/{id}/lines', { params: { path: { id: invoiceId ?? 0 } }, signal })),
+    // La altă factură rămân la vedere liniile dinainte până vin cele noi (UI-12); cât sunt cele vechi, nu se pot bifa.
+    placeholderData: keepPreviousData,
+    // Ce e repartizat se schimbă la fiecare salvare: o factură aleasă din nou își citește liniile de pe server, nu din memorie.
+    gcTime: 0,
   });
 }
 

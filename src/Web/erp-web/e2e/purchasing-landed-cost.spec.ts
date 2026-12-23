@@ -71,13 +71,27 @@ test('costul de transport se repartizează pe NIR-ul căutat pe server, iar pe c
   await expect(page.getByRole('table', { name: 'Liniile de cost' })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('a6-03-rezultat.png'), fullPage: true });
 
+  // Linia abia repartizată apare marcată cu documentul care a consumat-o (repartizarea CA, după dată) și nu se mai poate bifa.
+  await chooseInvoice(page, transport.supplierDocNo);
+  const consumed = page.getByRole('table', { name: 'Liniile de cost' });
+  await expect(consumed.getByText(/^repartizată pe CA din \d{2}\.\d{2}\.\d{4}$/)).toBeVisible();
+  await expect(consumed.getByLabel(/Transport E2E/)).toBeDisabled();
+  await expect(consumed.getByLabel(/Transport E2E/)).not.toBeChecked();
+  await page.screenshot({ path: info.outputPath('a6-03-linie-repartizata.png'), fullPage: true });
+
   // a6-02: pe ciorna NIR-ului, DVI-ul sau o linie de cost e obligatorie; linia aleasă își primește componenta.
   const second = await costInvoice(page, data, 50);
   const draft = await draftReceipt(page, data, 2, 10);
   await page.goto(`/achizitii/receptii/${draft}`);
   await page.getByRole('button', { name: 'Aplică costurile de import' }).click();
   await expect(page.getByText('Alege DVI-ul sau cel puțin o linie de cost.')).toBeVisible();
+  // Aceeași linie, repartizată deja în CA, e marcată și pe ciorna NIR-ului; linia liberă a altei facturi se bifează.
+  await chooseInvoice(page, transport.supplierDocNo);
+  await expect(page.getByRole('table', { name: 'Liniile de cost' }).getByText(/^repartizată pe CA din /)).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Liniile de cost' }).getByLabel(/Transport E2E/)).toBeDisabled();
+  await page.screenshot({ path: info.outputPath('a6-02-linie-repartizata.png'), fullPage: true });
   await chooseInvoice(page, second.supplierDocNo);
+  await expect(page.getByRole('table', { name: 'Liniile de cost' }).getByText(/repartizată pe/)).toHaveCount(0);
   await page
     .getByRole('table', { name: 'Liniile de cost' })
     .getByLabel(/Transport E2E/)

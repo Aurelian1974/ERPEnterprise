@@ -12165,6 +12165,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/cost-sources/invoices/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCostInvoiceLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/cost-sources/customs-declarations": {
         parameters: {
             query?: never;
@@ -25315,6 +25331,21 @@ export interface components {
             unitCost: string;
             value: string;
         };
+        CostInvoiceLine: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int16 */
+            lineNumber: number;
+            variantName: string;
+            /** Format: decimal */
+            netAmountRon: string;
+            consumerKind: null | components["schemas"]["CostLineConsumerKind"];
+            /** Format: int64 */
+            consumerId: null | number;
+            consumerNumber: null | string;
+            /** Format: date */
+            consumerDate: null | string;
+        };
         CostLayerDto: {
             /** Format: int64 */
             id: number;
@@ -25338,6 +25369,7 @@ export interface components {
             layers: components["schemas"]["CostLayerDto"][];
             consumptions: components["schemas"]["CostConsumptionDto"][];
         };
+        CostLineConsumerKind: number;
         CostRecalcQueueItemDto: {
             /** Format: int32 */
             companyId: number;
@@ -96788,6 +96820,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CostSourcePageOfCostSourceInvoice"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListCostInvoiceLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostInvoiceLine"][];
                 };
             };
             /** @description Bad Request */

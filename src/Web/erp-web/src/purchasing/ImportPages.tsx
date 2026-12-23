@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -28,7 +28,7 @@ import {
   type ImportCostsForm as ImportCostsValues,
   type LandedCostForm as LandedCostValues,
 } from './costForms';
-import { CostInvoiceField, CostLinesPicker, DeclarationField, ReceiptsPicker, toggled } from './CostPickers';
+import { CostInvoiceField, CostLinesPicker, DeclarationField, ReceiptsPicker, toggled, useTakenCostLines } from './CostPickers';
 import { CustomsEditForm, InvoiceTradeForm } from './ImportForms';
 import {
   BASIS_LABEL,
@@ -83,6 +83,8 @@ function useAction() {
       after?.(result);
     } catch (e) {
       setError(fail(e));
+      // Refuzul poate veni de la o linie de cost repartizată între timp de altcineva (53655): liniile facturii alese se recitesc, ca linia să apară marcată.
+      void queryClient.invalidateQueries({ queryKey: importKeys.costLinesAll });
     } finally {
       running.current = false;
       setBusy(false);
@@ -499,7 +501,9 @@ function ImportCostsForm({ receiptId }: { receiptId: number }) {
   const { control, trigger, formState } = form;
   const { isSubmitted } = formState;
   const invoiceId = useWatch({ control, name: 'invoiceId' });
-  const submit = form.handleSubmit((values) =>
+  // Liniile facturii afișate repartizate între timp pe alt document ies din alegere, la afișare și la trimitere.
+  const taken = useTakenCostLines(invoiceId, receiptId);
+  const send = form.handleSubmit((values) =>
     run(
       () => importApi.applyImportCosts(receiptId, values.declarationId, values.costLines),
       t('purch.cost.applied'),
@@ -507,6 +511,16 @@ function ImportCostsForm({ receiptId }: { receiptId: number }) {
       (e) => applyServerErrors(e, form.setError, ['declarationId', 'costLines']),
     ),
   );
+  const submit = (e: SyntheticEvent) => {
+    const chosen = form.getValues('costLines');
+    if (chosen.some((x) => taken.has(x.invoiceLineId))) {
+      form.setValue(
+        'costLines',
+        chosen.filter((x) => !taken.has(x.invoiceLineId)),
+      );
+    }
+    return send(e);
+  };
   return (
     <form noValidate onSubmit={(e) => void submit(e)}>
       {error !== undefined && <ErrorBanner message={error} />}
@@ -526,20 +540,22 @@ function ImportCostsForm({ receiptId }: { receiptId: number }) {
         name="costLines"
         render={({ field, fieldState }) => {
           // Linia aleasă și componenta ei rămân și la schimbarea facturii (costurile pot veni din mai multe facturi).
+          const chosen = field.value.filter((x) => !taken.has(x.invoiceLineId));
           const setPick = (lineId: number, component: number | undefined) =>
             field.onChange(
               component === undefined
-                ? field.value.filter((x) => x.invoiceLineId !== lineId)
-                : field.value.some((x) => x.invoiceLineId === lineId)
-                  ? field.value.map((x) => (x.invoiceLineId === lineId ? { ...x, component } : x))
-                  : [...field.value, { invoiceLineId: lineId, component }],
+                ? chosen.filter((x) => x.invoiceLineId !== lineId)
+                : chosen.some((x) => x.invoiceLineId === lineId)
+                  ? chosen.map((x) => (x.invoiceLineId === lineId ? { ...x, component } : x))
+                  : [...chosen, { invoiceLineId: lineId, component }],
             );
-          const componentOf = (lineId: number) => field.value.find((x) => x.invoiceLineId === lineId)?.component;
+          const componentOf = (lineId: number) => chosen.find((x) => x.invoiceLineId === lineId)?.component;
           return (
             <>
               <CostLinesPicker
                 invoiceId={invoiceId}
-                picked={field.value.map((x) => x.invoiceLineId)}
+                receiptId={receiptId}
+                picked={chosen.map((x) => x.invoiceLineId)}
                 onToggle={(lineId) => setPick(lineId, componentOf(lineId) === undefined ? DEFAULT_COMPONENT : undefined)}
                 error={fieldState.error?.message}
                 extra={(line) => (
@@ -557,7 +573,7 @@ function ImportCostsForm({ receiptId }: { receiptId: number }) {
                   </select>
                 )}
               />
-              {field.value.length > 0 && <p className="muted">{t('purch.cost.pick.count', { count: field.value.length })}</p>}
+              {chosen.length > 0 && <p className="muted">{t('purch.cost.pick.count', { count: chosen.length })}</p>}
             </>
           );
         }}
@@ -623,7 +639,9 @@ export function LandedCostPage() {
   const { control, setValue } = form;
   const invoiceId = useWatch({ control, name: 'invoiceId' });
   const [result, setResult] = useState<Awaited<ReturnType<typeof importApi.allocate>> | undefined>();
-  const submit = form.handleSubmit((values) =>
+  // Liniile repartizate între timp pe alt document ies din alegere, la afișare și la trimitere.
+  const taken = useTakenCostLines(invoiceId);
+  const send = form.handleSubmit((values) =>
     run(
       () => importApi.allocate(values.invoiceId ?? 0, values.invoiceLineIds, values.receiptIds, values.component ?? DEFAULT_COMPONENT, values.basis),
       t('purch.cost.allocated'),
@@ -635,6 +653,16 @@ export function LandedCostPage() {
       (e) => applyServerErrors(e, form.setError, LANDED_COST_FIELDS),
     ),
   );
+  const submit = (e: SyntheticEvent) => {
+    const chosen = form.getValues('invoiceLineIds');
+    if (chosen.some((id) => taken.has(id))) {
+      setValue(
+        'invoiceLineIds',
+        chosen.filter((id) => !taken.has(id)),
+      );
+    }
+    return send(e);
+  };
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -666,7 +694,14 @@ export function LandedCostPage() {
               <CostLinesPicker
                 invoiceId={invoiceId}
                 picked={field.value}
-                onToggle={(lineId) => field.onChange(toggled(field.value, lineId))}
+                onToggle={(lineId) =>
+                  field.onChange(
+                    toggled(
+                      field.value.filter((id) => !taken.has(id)),
+                      lineId,
+                    ),
+                  )
+                }
                 error={fieldState.error?.message}
               />
             )}
