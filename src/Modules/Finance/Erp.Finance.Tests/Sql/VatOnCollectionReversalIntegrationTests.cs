@@ -195,6 +195,85 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         Assert.DoesNotContain(await PendingVat(), r => r.KeyId == supplier);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task The_base_of_an_invoice_whose_vat_has_the_opposite_sign_of_its_total_is_the_total_less_the_vat()
+    {
+        // R165. Linii 200 + 18 TVA si avans regularizat -100 - 21 TVA: total 97, TVA -3, baza 100 (nu 94 = |97| - |-3|), la client si la furnizor.
+        await CenterForIncomeAndExpense();
+        var partner = await Partner("Partener cu TVA de semn opus");
+        var sale = await Sale(partner, 97m, -3m, false, null);
+        await Pay(partner, PartnerRole.Customer, 97m, sale.Item);
+        var purchase = await Purchase(partner, 97m, -3m, false, null);
+        await Pay(partner, PartnerRole.Supplier, 97m, purchase.Item);
+
+        Assert.Equal([(sale.Item, 100m, -3m), (purchase.Item, 100m, -3m)], await VatCash(sale.Item, purchase.Item));
+        // Baza ajunge cu acelasi semn si in registrul de TVA (randurile exigibile, cele din D300).
+        await PostExigible(sale.Id, purchase.Id);
+        Assert.Equal([(100m, -3m), (100m, -3m)], await DueRows(sale.Id, purchase.Id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_partial_collection_takes_the_share_of_the_base_of_an_invoice_whose_vat_has_the_opposite_sign()
+    {
+        // R165. Factura de 97 lei cu TVA -3 (baza 100), incasata in doua transe de 48,50: prima ia proportia (48,50 × 100 / 97 = 50 si
+        // 48,50 × -3 / 97 = -1,50; pe |97| - |-3| baza iesea 47), a doua restul. La client si la furnizor.
+        await CenterForIncomeAndExpense();
+        var partner = await Partner("Partener cu încasări parțiale");
+        var sale = await Sale(partner, 97m, -3m, false, null);
+        await Pay(partner, PartnerRole.Customer, 48.5m, sale.Item);
+        await Pay(partner, PartnerRole.Customer, 48.5m, sale.Item);
+        var purchase = await Purchase(partner, 97m, -3m, false, null);
+        await Pay(partner, PartnerRole.Supplier, 48.5m, purchase.Item);
+        await Pay(partner, PartnerRole.Supplier, 48.5m, purchase.Item);
+
+        Assert.Equal([(sale.Item, 50m, -1.5m), (sale.Item, 50m, -1.5m), (purchase.Item, 50m, -1.5m), (purchase.Item, 50m, -1.5m)],
+            await VatCash(sale.Item, purchase.Item));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_negative_base_keeps_its_sign_over_the_partial_collections()
+    {
+        // R165. Linii 100 + 21 TVA si avans -105 - 11,55 TVA: total 4,45, TVA 9,45, baza -5, cu semnul ei (asa iesea si pe |4,45| - |9,45|;
+        // testul apara semnul de o formula care l-ar pierde). Incasarea de 2 lei ia proportia (2 × -5 / 4,45 = -2,25 si
+        // 2 × 9,45 / 4,45 = 4,25), iar cea care inchide factura, restul.
+        await CenterForIncomeAndExpense();
+        var customer = await Partner("Client cu baza negativă");
+        var sale = await Sale(customer, 4.45m, 9.45m, false, null);
+        await Pay(customer, PartnerRole.Customer, 2m, sale.Item);
+        await Pay(customer, PartnerRole.Customer, 2.45m, sale.Item);
+
+        Assert.Equal([(sale.Item, -2.25m, 4.25m), (sale.Item, -2.75m, 5.2m)], await VatCash(sale.Item, 0));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task The_credit_notes_of_an_invoice_whose_vat_has_the_opposite_sign_take_their_base_with_its_sign()
+    {
+        // R165. Factura de 97 lei cu TVA -3 (baza 100). Neincasata, o nota partiala de -48,50 cu TVA +1,50 scade baza cu 50: incasarea care o inchide
+        // face exigibil restul (50 si -1,50; inainte baza iesea 47). Incasata integral si apoi stornata, nota anuleaza baza de 100 (inainte 94).
+        await CenterForIncomeAndExpense();
+        var customer = await Partner("Client cu note pe TVA de semn opus");
+        var unpaid = await Sale(customer, 97m, -3m, false, null);
+        var partial = await Sale(customer, -48.5m, 1.5m, true, unpaid.Id, partial: true);
+        await Pay(customer, PartnerRole.Customer, 48.5m, unpaid.Item);
+        Assert.Equal([(unpaid.Item, 50m, -1.5m)], await VatCash(unpaid.Item, partial.Item));
+
+        var paid = await Sale(customer, 97m, -3m, false, null);
+        await Pay(customer, PartnerRole.Customer, 97m, paid.Item);
+        var reversal = await Sale(customer, -97m, 3m, true, paid.Id);
+        Assert.Equal([(paid.Item, 100m, -3m), (reversal.Item, -100m, 3m)], await VatCash(paid.Item, reversal.Item));
+
+        // La furnizor, aceeasi nota partiala: partida are sumele cu semn schimbat, baza scazuta ramane 50.
+        var supplier = await Partner("Furnizor cu notă pe TVA de semn opus");
+        var purchase = await Purchase(supplier, 97m, -3m, false, null);
+        var credit = await Purchase(supplier, -48.5m, 1.5m, true, purchase.Id, partial: true);
+        await Pay(supplier, PartnerRole.Supplier, 48.5m, purchase.Item);
+        Assert.Equal([(purchase.Item, 50m, -1.5m)], await VatCash(purchase.Item, credit.Item));
+    }
+
     /// <summary>Evenimentele TvaLaIncasareExigibil scrise in outbox de decontare, contate cum le conteaza Worker-ul.</summary>
     private async Task<int> PostExigible(params long[] documents)
     {
@@ -280,6 +359,13 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         SELECT ISNULL(SUM(VatRon), 0) FROM fin.VatEntry
         WHERE CompanyId = @CompanyId AND SourceDocumentId IN (@document, @credit) AND ParentVatEntryId IS NOT NULL AND ExigibilityDate IS NOT NULL
         """, new { Database.CompanyId, document, credit });
+
+    /// <summary>Baza si TVA-ul randurilor exigibile ale documentelor din registrul de TVA, adunate pe document, in ordinea documentelor.</summary>
+    private Task<IReadOnlyList<(decimal, decimal)>> DueRows(long first, long second) => QueryList<(decimal, decimal)>("""
+        SELECT SUM(BaseRon), SUM(VatRon) FROM fin.VatEntry
+        WHERE CompanyId = @CompanyId AND SourceDocumentId IN (@first, @second) AND ParentVatEntryId IS NOT NULL AND ExigibilityDate IS NOT NULL
+        GROUP BY SourceDocumentId ORDER BY SourceDocumentId
+        """, new { Database.CompanyId, first, second });
 
     /// <summary>Soldul contului (debit minus credit) pe partener, din notele automate.</summary>
     private Task<decimal> Balance(string account, int partner) => Query<decimal>("""

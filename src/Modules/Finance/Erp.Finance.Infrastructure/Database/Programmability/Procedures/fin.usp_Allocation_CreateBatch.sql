@@ -14,7 +14,12 @@ BEGIN
     -- alocarilor de storno: proportional, iar la alocarea care inchide factura, restul, ca suma sa dea exact TVA-ul facturii (P7), fara TVA-ul
     -- scazut de notele ei de credit (Codul fiscal art. 282 alin. (10), fin.ufn_OpenItemCreditedVat; R130). TVA-ul tratat la incasare e cel trecut pe
     -- 4428 (VatOnCollectionRon: fara partea nedeductibila a facturii de furnizor, R131), cu semnul lui (negativ cand avansul regularizat depaseste
-    -- TVA-ul liniilor); baza ramane valoarea fara tot TVA-ul.
+    -- TVA-ul liniilor); baza e valoarea fara tot TVA-ul, cu semnul pastrat fata de sensul documentului (total minus TVA, in sensul rolului: pozitiva
+    -- la factura obisnuita, negativa cand avansul regularizat depaseste liniile; R165), nu diferenta marimilor.
+    -- Cifre (SP-29): fin.OpenItem.Kind 1 = factura, 3 = factura de avans, 4 = nota de debit, 6 = sold initial (partidele al caror TVA la incasare
+    -- devine exigibil aici); Role 1 = client, 2 = furnizor (partida furnizorului are sumele cu semn schimbat; rolul e si partea randului de TVA,
+    -- Side: 1 colectat, 2 deductibil); fin.Allocation.Source 3 = compensare (singura intre parteneri sau roluri diferite), 4 = storno (nu face TVA
+    -- exigibil); fin.Allocation.Status 1 = activa (2 = desfacuta); fin.FxDifference.Source 1 = alocare, 4 = indexare la plata.
     -- Corectiile F4 4.6 (alocare cu data intr-o luna deja reevaluata) se scriu in asteptare, pentru rularea urmatoare.
     -- Intoarce: 1) alocarile; 2) partidele inchise; 3) randurile de TVA la incasare; 4) diferentele de curs.
     -- Partidele unui partener unit se aloca si cu ale partenerului pastrat (N5.6): partenerul se compara pe cel efectiv (core.v_PartnerEffective).
@@ -140,8 +145,8 @@ BEGIN
         SELECT v.RowNo, v.ItemId, i.CompanyId, i.Role, r.AllocationDate, ins.AllocationId,
             ABS(i.OpenAmount) - SUM(v.Amount) OVER (PARTITION BY v.ItemId ORDER BY v.RowNo ROWS UNBOUNDED PRECEDING) AS OpenAfter,
             (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(v.Amount AS decimal(15,2)) * TRY_CAST(i.VatOnCollectionRon AS decimal(14,2)) / ABS(i.Amount), v.Amount * i.VatOnCollectionRon / ABS(i.Amount)), @AmountDecimals, @RoundingMode) AS rnd) AS PropVat,
-            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(v.Amount AS decimal(15,2)) * TRY_CAST(ABS(i.AmountRon) - ABS(i.VatAmountRon) AS decimal(14,2)) / ABS(i.Amount), v.Amount * (ABS(i.AmountRon) - ABS(i.VatAmountRon)) / ABS(i.Amount)), @AmountDecimals, @RoundingMode) AS rnd) AS PropBase,
-            i.VatOnCollectionRon - cr.VatRon AS TotalVat, ABS(i.AmountRon) - ABS(i.VatAmountRon) - cr.BaseRon AS TotalBase
+            (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(v.Amount AS decimal(15,2)) * TRY_CAST((i.AmountRon - i.VatAmountRon) * CASE WHEN i.Role = 1 THEN 1 ELSE -1 END AS decimal(14,2)) / ABS(i.Amount), v.Amount * ((i.AmountRon - i.VatAmountRon) * CASE WHEN i.Role = 1 THEN 1 ELSE -1 END) / ABS(i.Amount)), @AmountDecimals, @RoundingMode) AS rnd) AS PropBase,
+            i.VatOnCollectionRon - cr.VatRon AS TotalVat, (i.AmountRon - i.VatAmountRon) * CASE WHEN i.Role = 1 THEN 1 ELSE -1 END - cr.BaseRon AS TotalBase
         FROM @Vat AS v
         JOIN @Items AS i ON i.Id = v.ItemId
         CROSS APPLY fin.ufn_OpenItemCreditedVat(i.CompanyId, v.ItemId, '99991231') AS cr
