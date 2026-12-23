@@ -108,14 +108,16 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
 
     /// <summary>
     /// R148 (hotărât 23.12.2026), criteriile 3 și 4: de la furnizorul blocat (în firmă, 53407, sau pe fișa partenerului, 53010), factura cu toate liniile dintr-un NIR
-    /// validat și cea din comanda trimisă se validează; factura fără sursă și cea amestecată rămân refuzate cu același cod; NIR-ul stornat sau comanda anulată între timp
-    /// nu dau excepția. Pe procedura de citire: regularizarea avansului contează numai cât avansul e validat, iar sursa altei firme nu contează (SP-25).
+    /// validat se validează; factura fără sursă și cea amestecată rămân refuzate cu același cod; NIR-ul stornat între timp nu dă excepția. R203 (hotărât 23.12.2026):
+    /// comanda nu e document de livrare, deci factura din comanda trimisă (FF-CF) e refuzată ca factura fără sursă, oricare ar fi starea comenzii. Pe procedura de
+    /// citire: regularizarea avansului contează numai cât avansul e validat, iar sursa altei firme nu contează (SP-25).
     /// </summary>
     [Theory]
     [InlineData(false, InvoiceErrorCodes.SupplierInvalid)]
     [InlineData(true, "PURCH_SUPPLIER_BLOCKED")]
     [Trait("Criteriu", "R148")]
-    public async Task A_blocked_supplier_is_invoiced_only_from_a_validated_receipt_or_a_sent_order(bool onPartnerCard, string refusal)
+    [Trait("Criteriu", "R203")]
+    public async Task A_blocked_supplier_is_invoiced_only_from_a_validated_receipt(bool onPartnerCard, string refusal)
     {
         var warehouse = await NewWarehouse();
         var supplier = await NewSupplier();
@@ -123,7 +125,7 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         var (service, serviceUom) = await NewStockItem();
         await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @service", new { service });
 
-        // Înainte de blocare: NIR-ul validat al unei comenzi, o a doua comandă trimisă și ciornele facturilor.
+        // Înainte de blocare: NIR-ul validat al unei comenzi, o a doua comandă trimisă (nerecepționată) și ciornele facturilor.
         var received = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 12m, 2m));
         var receipt = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(received.Header.Id, received.Lines[0].Id, 12m)], null, null));
         var receiptId = receipt.Single().Id;
@@ -148,21 +150,23 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
             [new SupplierInvoiceLineInput(null, service, serviceUom, 1m, 500m, null, null, null, null, null, null, "Serviciu")], null, null))).Id;
 
         Assert.True(await SourcesValidated(fromReceipt));
-        Assert.True(await SourcesValidated(fromOrder));
+        // Linia din comandă nu e sursă validată, oricare ar fi starea comenzii: trimisă (6), confirmată (3) sau închisă (4) (R203).
+        Assert.False(await SourcesValidated(fromOrder));
+        await Execute("UPDATE purch.PurchaseOrder SET [Status] = 3 WHERE Id = @Id", new { ordered.Header.Id });
+        Assert.False(await SourcesValidated(fromOrder));
+        await Execute("UPDATE purch.PurchaseOrder SET [Status] = 4 WHERE Id = @Id", new { ordered.Header.Id });
+        Assert.False(await SourcesValidated(fromOrder));
+        await Execute("UPDATE purch.PurchaseOrder SET [Status] = @Status WHERE Id = @Id", new { ordered.Header.Id, Status = (byte)ordered.Header.Status });
         Assert.False(await SourcesValidated(mixed));
         Assert.False(await SourcesValidated(manual));
         // Factura altei firme și factura inexistentă nu au surse validate (SP-25).
         Assert.False(await SourcesValidated(fromReceipt, Database.OtherCompanyId));
         Assert.False(await SourcesValidated(long.MaxValue));
-        // Nici NIR-ul validat sau comanda trimisă ale altei firme nu sunt surse validate (SP-25).
+        // Nici NIR-ul validat al altei firme nu e sursă validată (SP-25).
         await Execute("UPDATE purch.GoodsReceipt SET CompanyId = @Other WHERE Id = @receiptId", new { receiptId, Other = Database.OtherCompanyId });
         Assert.False(await SourcesValidated(fromReceipt));
         await Execute("UPDATE purch.GoodsReceipt SET CompanyId = @CompanyId WHERE Id = @receiptId", new { receiptId, Database.CompanyId });
-        await Execute("UPDATE purch.PurchaseOrder SET CompanyId = @Other WHERE Id = @Id", new { ordered.Header.Id, Other = Database.OtherCompanyId });
-        Assert.False(await SourcesValidated(fromOrder));
-        await Execute("UPDATE purch.PurchaseOrder SET CompanyId = @CompanyId WHERE Id = @Id", new { ordered.Header.Id, Database.CompanyId });
         Assert.True(await SourcesValidated(fromReceipt));
-        Assert.True(await SourcesValidated(fromOrder));
 
         // Regularizarea avansului (linie fără tip de sursă, cu AdvanceInvoiceId): avansul validat (3) e document validat; stornat intern (4), anulat (9) sau al
         // altei firme, nu.
@@ -199,24 +203,20 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
 
         async Task AssertRefused(long invoice) => Assert.Equal(refusal, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(invoice)))).Code);
 
-        // Fără sursă și amestecată: refuzate cu același cod ca înainte.
+        // Fără sursă și amestecată: refuzate cu același cod ca înainte. La fel factura din comanda trimisă: comanda nu e document de livrare (R203).
         await AssertRefused(manual);
         await AssertRefused(mixed);
+        await AssertRefused(fromOrder);
 
-        // Criteriul 4: NIR-ul stornat (4) și comanda anulată (9) nu mai sunt documente validate în momentul validării.
+        // Criteriul 4: NIR-ul stornat (4) nu mai e document validat în momentul validării.
         await Execute("UPDATE purch.GoodsReceipt SET [Status] = 4 WHERE Id = @receiptId", new { receiptId });
         Assert.False(await SourcesValidated(afterReversal));
         await AssertRefused(afterReversal);
         await Execute("UPDATE purch.GoodsReceipt SET [Status] = 3 WHERE Id = @receiptId", new { receiptId });
-        await Execute("UPDATE purch.PurchaseOrder SET [Status] = 9 WHERE Id = @Id", new { ordered.Header.Id });
-        Assert.False(await SourcesValidated(fromOrder));
-        await AssertRefused(fromOrder);
-        await Execute("UPDATE purch.PurchaseOrder SET [Status] = @Status WHERE Id = @Id", new { ordered.Header.Id, Status = (byte)ordered.Header.Status });
 
-        // Criteriul 3: toate liniile din NIR-ul validat, respectiv din comanda trimisă.
+        // Criteriul 3: toate liniile din NIR-ul validat.
         Assert.StartsWith("FF", (await Send(new ValidateSupplierInvoice(fromReceipt))).Number, StringComparison.Ordinal);
         Assert.StartsWith("FF", (await Send(new ValidateSupplierInvoice(afterReversal))).Number, StringComparison.Ordinal);
-        Assert.StartsWith("FF", (await Send(new ValidateSupplierInvoice(fromOrder))).Number, StringComparison.Ordinal);
 
         // Furnizorul inactiv rămâne refuzat, cu toate sursele validate (excepția privește numai blocarea).
         var inactive = await FromReceipt(1m);

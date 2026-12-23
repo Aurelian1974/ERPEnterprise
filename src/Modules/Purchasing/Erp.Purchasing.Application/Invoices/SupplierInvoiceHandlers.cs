@@ -339,8 +339,8 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         var partner = await builder.PartnerAsync(h.PartnerId, cancellationToken).ConfigureAwait(false);
         // Nota de credit corectează facturi vechi: se validează și de la un furnizor blocat (hotărât la R98, 17.12.2026).
         var blocksApply = h.DocKind != SupplierInvoiceKind.CreditNote;
-        // Trasabilitatea (hotărât la R148, 23.12.2026): factura cu toate liniile dintr-un document anterior validat (NIR, comandă trimisă, avans) se validează
-        // și de la un furnizor blocat, în firmă sau pe fișa partenerului. Furnizorul inactiv sau fără rol rămâne refuzat.
+        // Trasabilitatea (hotărât la R148, 23.12.2026): factura cu toate liniile dintr-un document anterior validat (NIR, avans) se validează și de la un
+        // furnizor blocat, în firmă sau pe fișa partenerului; comanda nu e document de livrare (R203). Furnizorul inactiv sau fără rol rămâne refuzat.
         // Starea surselor se citește o singură dată și numai când o blocare ar opri validarea.
         bool? traced = null;
         async Task<bool> TracedAsync() => traced ??= await store.AreSourcesValidatedAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);

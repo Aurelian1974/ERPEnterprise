@@ -121,7 +121,7 @@ public interface ISupplierInvoiceStore
 
     /// <summary>
     /// Trasabilitatea (purch.usp_SupplierInvoice_SourcesValidated; R148, 23.12.2026): factura are linii și fiecare are ca sursă un document anterior validat acum
-    /// (NIR validat, comandă trimisă, confirmată sau închisă, avans validat).
+    /// (NIR validat, avans validat). Comanda nu e sursă validată (R203, 23.12.2026).
     /// </summary>
     Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct);
 

@@ -339,13 +339,14 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
     }
 
     /// <summary>
-    /// R148, criteriile 2 si 4: factura cu livrare a unui client blocat ramane refuzata (livrarea ei e noua); pe procedura de citire, linia de comanda
-    /// conteaza numai cat comanda e confirmata sau inchisa, linia de raport de consum cat raportul e validat, regularizarea cat avansul e validat sau
-    /// incasat, iar sursa altei firme nu conteaza (SP-25).
+    /// R148, criteriile 2 si 4: factura cu livrare a unui client blocat ramane refuzata (livrarea ei e noua). Pe procedura de citire: linia de comanda nu
+    /// conteaza, oricare ar fi starea comenzii (comanda nu e document de livrare; R203, 23.12.2026); linia de raport de consum conteaza cat raportul e
+    /// validat, regularizarea cat avansul e validat sau incasat, iar sursa altei firme nu conteaza (SP-25).
     /// </summary>
     [Fact]
     [Trait("Criteriu", "R148")]
-    public async Task A_blocked_customer_gets_no_invoice_with_delivery_and_an_order_line_counts_only_while_the_order_is_confirmed()
+    [Trait("Criteriu", "R203")]
+    public async Task A_blocked_customer_gets_no_invoice_with_delivery_and_an_order_line_is_never_a_validated_source()
     {
         await Ensure();
         var partner = await Database.CreatePartner("Client Blocat Livrare SRL");
@@ -378,19 +379,14 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
         Assert.Equal("SALES_CUSTOMER_BLOCKED", await Error(() => Send(new ValidateInvoice(withDelivery.Id, withDelivery.RowVersion))));
         await Query<int>("UPDATE sales.SalesDeliveryNote SET [Status] = 1, Number = NULL WHERE Id = @Id; SELECT 1;", new { Id = internalNote });
 
-        // Linia de comanda (sursa 2): comanda confirmata (3) sau inchisa (4) e document validat; anulata (9), nu.
+        // Linia de comanda (sursa 2) nu e sursa validata, oricare ar fi starea comenzii: comanda nu e document de livrare (hotarat la R203, 23.12.2026).
+        Assert.True(await SourcesValidated(fromNote.Id));
         await Query<int>("UPDATE sales.SalesInvoiceLine SET SourceKind = 2, SalesOrderLineId = @L WHERE InvoiceId = @I; SELECT 1;",
             new { I = fromNote.Id, L = order.Lines[0].Id });
-        Assert.True(await SourcesValidated(fromNote.Id));
+        await Query<int>("UPDATE sales.SalesOrder SET [Status] = 3 WHERE Id = @Id; SELECT 1;", new { order.Header.Id });
+        Assert.False(await SourcesValidated(fromNote.Id));
         await Query<int>("UPDATE sales.SalesOrder SET [Status] = 4 WHERE Id = @Id; SELECT 1;", new { order.Header.Id });
-        Assert.True(await SourcesValidated(fromNote.Id));
-        await Query<int>("UPDATE sales.SalesOrder SET [Status] = 9 WHERE Id = @Id; SELECT 1;", new { order.Header.Id });
         Assert.False(await SourcesValidated(fromNote.Id));
-        // Comanda confirmata a altei firme nu e sursa validata (SP-25).
-        await Query<int>("UPDATE sales.SalesOrder SET [Status] = 3, CompanyId = @O WHERE Id = @Id; SELECT 1;", new { order.Header.Id, O = Database.OtherCompanyId });
-        Assert.False(await SourcesValidated(fromNote.Id));
-        await Query<int>("UPDATE sales.SalesOrder SET CompanyId = @C WHERE Id = @Id; SELECT 1;", new { order.Header.Id, C = Database.CompanyId });
-        Assert.True(await SourcesValidated(fromNote.Id));
 
         // Linia de raport de consum (sursa 4): raportul validat (3) e document validat; facturat (4) sau al altei firme, nu.
         var reportLine = await Query<long>("""

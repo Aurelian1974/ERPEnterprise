@@ -182,7 +182,7 @@ public interface IInvoiceStore
 
     /// <summary>
     /// Trasabilitatea (sales.usp_Invoice_SourcesValidated; R148, 23.12.2026): factura are linii si fiecare are ca sursa un document anterior validat acum
-    /// (aviz validat, plecat sau livrat, comanda confirmata sau inchisa, raport de consum validat, avans validat sau incasat).
+    /// (aviz validat, plecat sau livrat, raport de consum validat, avans validat sau incasat). Comanda nu e sursa validata (R203, 23.12.2026).
     /// </summary>
     Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct);
 

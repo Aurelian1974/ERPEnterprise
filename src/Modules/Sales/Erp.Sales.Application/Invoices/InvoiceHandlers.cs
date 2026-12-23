@@ -442,8 +442,8 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         }
 
         var effective = await terms.GetEffectiveAsync(companyId, h.PartnerId, cancellationToken).ConfigureAwait(false);
-        // Trasabilitatea (hotarat la R148, 23.12.2026): factura cu toate liniile dintr-un document anterior validat (aviz, comanda, raport de consum, avans)
-        // se valideaza si pentru un client blocat. Factura cu livrare ramane refuzata: livrarea ei e noua.
+        // Trasabilitatea (hotarat la R148, 23.12.2026): factura cu toate liniile dintr-un document anterior validat (aviz, raport de consum, avans) se
+        // valideaza si pentru un client blocat. Comanda nu e document de livrare (R203); factura cu livrare ramane refuzata: livrarea ei e noua.
         if (effective.IsBlocked && (h.InvoiceKind == SalesInvoiceKind.WithDelivery
             || !await store.AreSourcesValidatedAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false)))
         {
