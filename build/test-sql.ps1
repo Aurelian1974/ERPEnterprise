@@ -27,6 +27,9 @@
     schimba, sablonul ramane si pentru rularile urmatoare. -NoBake revine la imaginea de baza (repornire pentru colatie, sablon pe container).
     Testele cu praguri de timp stranse (Category=Performance, de exemplu 02.02-C1-A10 < 100 ms) nu ruleaza in partile paralele: sub
     incarcarea celorlalte containere masoara contentia, nu codul. Ruleaza la final, pe rand, in partile <Proiect>-perf.
+    Picarile de infrastructura (R206): partea in care fiecare test picat are eroarea de deschidere a conexiunii la SQL Server (serverul
+    din container nu a raspuns sub incarcare) se reia o singura data, singura; jurnalul primei incercari ramane <parte>.incercarea1.log,
+    iar rezumatul spune ce s-a reluat. O asertiune, alta exceptie sau o parte picata fara teste picate nu se reiau.
     Testele de volum (Category=Volume: luna de 2 milioane de linii, importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza
     implicit; -NoVolume le sare (integrarea livrarii obisnuite din eod.ps1: ele raman pentru orice kit, -AllSql si -FullSql).
 
@@ -188,6 +191,8 @@ if (-not $NoBuild) {
 
 $logs = Join-Path $root "artifacts/test-sql/$Server"
 New-Item -ItemType Directory -Force $logs | Out-Null
+# Jurnalele primei incercari ale partilor reluate la rularea dinainte nu raman langa jurnalele acestei rulari.
+Remove-Item (Join-Path $logs '*.incercarea1.log') -ErrorAction SilentlyContinue
 
 # Cea mai lunga parte intai (durata ultimei rulari pe acest server); ordinea din rezumat ramane cea din $projects.
 $order = @($parts.Name) + @($performanceParts.Name)
@@ -237,8 +242,7 @@ if ($environment.ERP_TEST_SQL_IMAGE -or $Server -eq 'ci') {
 Write-Host "Server $Server, $($parts.Count) parti, $throttle deodata, apoi $(@($performanceParts).Count) de performanta pe rand; jurnale in $logs" -ForegroundColor Cyan
 $started = Get-Date
 
-$results = foreach ($batch in $batches) {
-$batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel {
+$runPart = {
     $part = $_
     $variables = $using:environment
     foreach ($key in $variables.Keys) {
@@ -274,7 +278,18 @@ $batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel {
     }
     Write-Host ("{0,-10} {1} ({2} min)" -f $part.Name, ($code -eq 0 ? 'trecut' : 'PICAT'), [math]::Round($clock.Elapsed.TotalMinutes, 1))
 }
+$results = @(foreach ($batch in $batches) { $batch.Parts | ForEach-Object -ThrottleLimit $batch.Limit -Parallel $runPart })
+
+# Reluarea picarilor de infrastructura (R206): partea in care fiecare test picat are eroarea de deschidere a conexiunii la SQL Server
+# (serverul din container nu a raspuns sub incarcarea celorlalte) se mai ruleaza o data, singura. Jurnalul primei incercari ramane
+# ca <parte>.incercarea1.log. Orice alt esec nu se reia, iar partea care pica si a doua oara ramane picata.
+$allParts = @($parts) + @($performanceParts)
+$retry = Invoke-ErpSqlInfrastructureRetry -Results $results -LogFolder $logs -Rerun {
+    param($name)
+    $allParts | Where-Object Name -eq $name | ForEach-Object -ThrottleLimit 1 -Parallel $runPart
 }
+$results = $retry.Results
+$retried = $retry.Retried
 
 Write-Host ''
 Write-Host ("Server {0}, {1:N1} min" -f $Server, ((Get-Date) - $started).TotalMinutes) -ForegroundColor Cyan
@@ -302,6 +317,7 @@ foreach ($r in $results | Sort-Object { [array]::IndexOf($order, $_.Name) }) {
     Write-Host ("{0,-10} {1,-7} {2,4} teste, {3} picate ({4} min)" -f $r.Name, ($ok ? 'trecut' : 'PICAT'), $r.Total, $r.Failed, $r.Minutes) -ForegroundColor ($ok ? 'Green' : 'Red')
     foreach ($f in $r.Failures) { Write-Host "    $f" -ForegroundColor Red }
     if (-not $ok -and $r.Failures.Count -eq 0) { Write-Host "    vezi $($r.Log)" -ForegroundColor Red }
+    if ($retried.Contains($r.Name)) { Write-Host "    reluata dupa erori de conexiune la SQL Server (infrastructura); prima incercare: $($retried[$r.Name])" -ForegroundColor Yellow }
 }
 
 if ($results | Where-Object Code -ne 0) {

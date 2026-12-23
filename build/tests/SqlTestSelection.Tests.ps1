@@ -48,3 +48,117 @@ Describe 'Select-ErpSqlTestProjects' {
         (Select-For @('src/Host/Erp.Host/Program.cs')).Projects | Should -BeNullOrEmpty
     }
 }
+
+Describe 'Test-ErpSqlInfrastructureFailure' {
+    BeforeAll {
+        $script:Connection = @'
+failed Erp.Inventory.Tests.Sql.StockTests.Receipt (2s 014ms)
+  Microsoft.Data.SqlClient.SqlException : A network-related or instance-specific error occurred while establishing a connection to SQL Server. The server was not found or was not accessible. (provider: TCP Provider, error: 0 - A duplicate name exists on the network.)
+    at Microsoft.Data.SqlClient.SqlConnection.OpenAsync()
+'@
+        $script:Assertion = @'
+failed Erp.Inventory.Tests.Sql.StockTests.Issue (310ms)
+  Assert.Equal() Failure: Values differ
+    Expected: 5
+    Actual:   4
+'@
+        $script:Passed = "passed Erp.Inventory.Tests.Sql.StockTests.Transfer (120ms)`n"
+        # Sfarsitul unui jurnal real: randul asamblarii si rezumatul rularii, neindentate.
+        $script:Tail = @'
+D:\x\Erp.Inventory.Tests.dll (net10.0|x64) failed with 1 error(s) (46s 248ms)
+
+Test run summary: Failed!
+  total: 3
+  failed: 1
+'@
+    }
+
+    It 'reia partea in care fiecare test picat are eroarea de deschidere a conexiunii' {
+        Test-ErpSqlInfrastructureFailure ($script:Passed + $script:Connection + "`n" + $script:Passed + $script:Connection) | Should -BeTrue
+    }
+
+    It 'nu reia o asertiune picata' {
+        Test-ErpSqlInfrastructureFailure ($script:Passed + $script:Assertion) | Should -BeFalse
+    }
+
+    It 'nu reia partea in care langa eroarea de conexiune a picat si o asertiune' {
+        Test-ErpSqlInfrastructureFailure ($script:Connection + "`n" + $script:Assertion + "`n" + $script:Passed) | Should -BeFalse
+        Test-ErpSqlInfrastructureFailure ($script:Assertion + "`n" + $script:Connection) | Should -BeFalse
+    }
+
+    It 'judeca numai randurile indentate ale testului picat, nu ce urmeaza dupa el in jurnal' {
+        $after = "Erp.Inventory.Tests.dll: A network-related or instance-specific error occurred while establishing a connection to SQL Server`n" + $script:Tail
+        Test-ErpSqlInfrastructureFailure ($script:Connection + "`n" + $script:Assertion + "`n" + $after) | Should -BeFalse
+        Test-ErpSqlInfrastructureFailure ($script:Passed + $script:Connection + "`n" + $script:Tail) | Should -BeTrue
+    }
+
+    It 'nu reia partea picata fara teste picate (curatare, timeout, proces oprit)' {
+        Test-ErpSqlInfrastructureFailure ($script:Passed + 'Execution Timeout Expired. A network-related or instance-specific error occurred while establishing a connection to SQL Server') | Should -BeFalse
+        Test-ErpSqlInfrastructureFailure '' | Should -BeFalse
+    }
+}
+
+Describe 'Invoke-ErpSqlInfrastructureRetry' {
+    BeforeAll {
+        $script:ConnectionLog = "failed Erp.X.Tests.A.B (1s 002ms)`n  SqlException : A network-related or instance-specific error occurred while establishing a connection to SQL Server. (provider: TCP Provider)`n`nTest run summary: Failed!`n  failed: 1`n"
+        $script:AssertionLog = "failed Erp.X.Tests.A.C (10ms)`n  Assert.Equal() Failure`n`nTest run summary: Failed!`n  failed: 1`n"
+        function New-Part([string] $Name, [int] $Code, [string] $LogText) {
+            $log = Join-Path $TestDrive "$Name.log"
+            if ($null -ne $LogText) { Set-Content -LiteralPath $log -Value $LogText -NoNewline }
+            [pscustomobject]@{ Name = $Name; Code = $Code; Failed = ($Code -eq 0 ? 0 : 1); Minutes = 2.0; Log = $log }
+        }
+    }
+
+    BeforeEach {
+        Get-ChildItem $TestDrive -Filter *.log | Remove-Item
+        $script:Calls = [System.Collections.Generic.List[string]]::new()
+    }
+
+    It 'reia o singura data partea picata din erori de conexiune, pastreaza jurnalul primei incercari si aduna duratele' {
+        $parts = @((New-Part 'Trecuta' 0 'passed X (1ms)'), (New-Part 'Retea' 1 $script:ConnectionLog))
+        $result = Invoke-ErpSqlInfrastructureRetry -Results $parts -LogFolder $TestDrive -WarningAction SilentlyContinue -Rerun {
+            param($name)
+            $script:Calls.Add($name)
+            New-Part $name 0 'passed Erp.X.Tests.A.B (1ms)'
+        }
+
+        $script:Calls | Should -Be @('Retea')
+        $result.Results.Name | Should -Be @('Trecuta', 'Retea')
+        $result.Results[1].Code | Should -Be 0
+        $result.Results[1].Minutes | Should -Be 4.0
+        $first = Join-Path $TestDrive 'Retea.incercarea1.log'
+        $result.Retried['Retea'] | Should -Be $first
+        Get-Content $first -Raw | Should -Be $script:ConnectionLog
+        Get-Content (Join-Path $TestDrive 'Retea.log') -Raw | Should -Be 'passed Erp.X.Tests.A.B (1ms)'
+    }
+
+    It 'lasa picata partea care pica si la reluare' {
+        $result = Invoke-ErpSqlInfrastructureRetry -Results @(New-Part 'Retea' 1 $script:ConnectionLog) -LogFolder $TestDrive -WarningAction SilentlyContinue -Rerun {
+            param($name)
+            $script:Calls.Add($name)
+            New-Part $name 1 $script:ConnectionLog
+        }
+
+        $script:Calls | Should -Be @('Retea')
+        $result.Results[0].Code | Should -Be 1
+        $result.Retried.Contains('Retea') | Should -BeTrue
+    }
+
+    It 'nu reia o asertiune picata, o parte picata fara jurnal sau una trecuta' {
+        $parts = @((New-Part 'Asertiune' 1 $script:AssertionLog), (New-Part 'FaraJurnal' 1 $null), (New-Part 'Trecuta' 0 $script:ConnectionLog))
+        $result = Invoke-ErpSqlInfrastructureRetry -Results $parts -LogFolder $TestDrive -Rerun { param($name) $script:Calls.Add($name) }
+
+        $script:Calls | Should -BeNullOrEmpty
+        $result.Results.Code | Should -Be @(1, 1, 0)
+        $result.Retried.Count | Should -Be 0
+        Test-Path (Join-Path $TestDrive 'Asertiune.incercarea1.log') | Should -BeFalse
+    }
+
+    It 'lasa partea picata, cu jurnalul primei incercari, cand reluarea nu intoarce niciun rezultat' {
+        $result = Invoke-ErpSqlInfrastructureRetry -Results @(New-Part 'Retea' 1 $script:ConnectionLog) -LogFolder $TestDrive -WarningAction SilentlyContinue -Rerun { param($name) }
+
+        $result.Results.Count | Should -Be 1
+        $result.Results[0].Code | Should -Be 1
+        $result.Results[0].Log | Should -Be (Join-Path $TestDrive 'Retea.incercarea1.log')
+    }
+}
