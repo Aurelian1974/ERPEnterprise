@@ -55,6 +55,103 @@ public sealed partial class PartnerIntegrationTests
 
     [Fact]
     [Trait("Criteriu", "02.01-3.6")]
+    [Trait("Criteriu", "R149")]
+    public async Task Merging_partners_moves_the_block_of_the_removed_one_onto_the_kept_one()
+    {
+        // Hotararea lui Aurelian (23.12.2026, R149): blocarea de pe fisa partenerului unit trece pe cel pastrat.
+        var tag = Guid.NewGuid().ToString("N")[..6];
+        var n = 0;
+        async Task<int> New() => (await Send(Person($"Blocat {tag} {++n}", $"b{tag}{n}@exemplu.ro"))).Id;
+        async Task<string> MergeAudit(int keepId) => await QueryAsync<string>(
+            "SELECT Changes FROM core.AuditEntry WHERE EntityType = N'Core.Partner' AND EntityId = @keepId AND Action = N'Core.Duplicate.Merge';", new { keepId });
+        async Task<string?> MergeAuditReason(int keepId) => await QueryAsync<string?>(
+            "SELECT JSON_VALUE(Changes, '$.blockReason') FROM core.AuditEntry WHERE EntityType = N'Core.Partner' AND EntityId = @keepId AND Action = N'Core.Duplicate.Merge';",
+            new { keepId });
+
+        // 1. Pastratul fara rand de blocare ia masca, motivul si data celui unit; blocarea celui unit ramane pe randul lui.
+        var (keep, remove) = (await New(), await New());
+        await Send(new SetPartnerBlock(remove, BlockFlags.Sales, "Rău platnic", null));
+        var source = await Send(new GetPartnerBlock(remove));
+        await Send(new MergePartners(keep, remove));
+        var state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal((BlockFlags.Sales, "Rău platnic", source.BlockedAt), (state.BlockedFor, state.Reason, state.BlockedAt));
+        Assert.Equal((BlockFlags.Sales, "Rău platnic"), ((await Send(new GetPartnerBlock(remove))).BlockedFor, (await Send(new GetPartnerBlock(remove))).Reason));
+        var audit = await MergeAudit(keep);
+        Assert.Contains($"\"mergedFrom\":{remove}", audit, StringComparison.Ordinal);
+        Assert.Contains("\"blockedFor\":1", audit, StringComparison.Ordinal);
+        Assert.Equal("Rău platnic", await MergeAuditReason(keep));
+
+        // 2. Pastratul deblocat (rand cu BlockedFor = 0) ia blocarea celui unit.
+        (keep, remove) = (await New(), await New());
+        var first = await Send(new SetPartnerBlock(keep, BlockFlags.Payments, "Vechi", null));
+        await Send(new SetPartnerBlock(keep, 0, null, first.RowVersion));
+        await Send(new SetPartnerBlock(remove, BlockFlags.Purchases, "Furnizor în litigiu", null));
+        await Sql("UPDATE core.PartnerBlock SET BlockedAt = '2026-01-15T08:30:00' WHERE PartnerId = @remove;", new { remove });
+        source = await Send(new GetPartnerBlock(remove));
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal((BlockFlags.Purchases, "Furnizor în litigiu", source.BlockedAt), (state.BlockedFor, state.Reason, state.BlockedAt));
+        Assert.Equal(new DateTime(2026, 1, 15, 8, 30, 0, DateTimeKind.Utc), state.BlockedAt);
+
+        // 3. Amandoi blocati, cel unit aduce un scop nou cu alt motiv: masca e reuniunea, motivele se alatura (cel mult 300 de caractere),
+        //    data blocarii ramane a pastratului.
+        (keep, remove) = (await New(), await New());
+        var (keepReason, removeReason) = (new string('p', 200), new string('u', 200));
+        await Send(new SetPartnerBlock(keep, BlockFlags.Payments, keepReason, null));
+        await Send(new SetPartnerBlock(remove, (byte)(BlockFlags.Sales | BlockFlags.Payments), removeReason, null));
+        var before = await Send(new GetPartnerBlock(keep));
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal(((byte)(BlockFlags.Sales | BlockFlags.Payments), $"{keepReason}; {removeReason}"[..300], before.BlockedAt), (state.BlockedFor, state.Reason, state.BlockedAt));
+        Assert.Contains("\"blockedFor\":5", await MergeAudit(keep), StringComparison.Ordinal);
+        Assert.Equal(state.Reason, await MergeAuditReason(keep));
+
+        // 3a. Amandoi blocati, scop nou, acelasi motiv: masca e reuniunea, motivul nu se dubleaza.
+        (keep, remove) = (await New(), await New());
+        await Send(new SetPartnerBlock(keep, BlockFlags.Payments, "Insolvență", null));
+        await Send(new SetPartnerBlock(remove, BlockFlags.Sales, "Insolvență", null));
+        before = await Send(new GetPartnerBlock(keep));
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal(((byte)(BlockFlags.Sales | BlockFlags.Payments), "Insolvență", before.BlockedAt), (state.BlockedFor, state.Reason, state.BlockedAt));
+
+        // 3b. Motive cu perechi surogat (emoji): un caracter, doua unitati UTF-16. Motivul alaturat se taie la 300 de unitati, cat incape
+        //     in coloana, nu la 300 de caractere (310 unitati aici), altfel unirea ar pica la scriere.
+        (keep, remove) = (await New(), await New());
+        (keepReason, removeReason) = (new string('p', 190) + string.Concat(Enumerable.Repeat("\U0001F512", 10)), new string('u', 200));
+        await Send(new SetPartnerBlock(keep, BlockFlags.Payments, keepReason, null));
+        await Send(new SetPartnerBlock(remove, BlockFlags.Sales, removeReason, null));
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal($"{keepReason}; {removeReason}"[..300], state.Reason);
+
+        // 4. Cel unit nu aduce niciun scop nou: randul pastratului ramane neatins, iar auditul unirii nu pomeneste blocarea.
+        (keep, remove) = (await New(), await New());
+        await Send(new SetPartnerBlock(keep, (byte)(BlockFlags.Sales | BlockFlags.Purchases), "Al păstratului", null));
+        await Send(new SetPartnerBlock(remove, BlockFlags.Sales, "Al eliminatului", null));
+        before = await Send(new GetPartnerBlock(keep));
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal(((byte)(BlockFlags.Sales | BlockFlags.Purchases), "Al păstratului"), (state.BlockedFor, state.Reason));
+        Assert.Equal(before.BlockRowVersion, state.BlockRowVersion);
+        Assert.DoesNotContain("blockedFor", await MergeAudit(keep), StringComparison.Ordinal);
+
+        // 5. Cel unit neblocat: pastratul ramane fara blocare.
+        (keep, remove) = (await New(), await New());
+        await Send(new MergePartners(keep, remove));
+        state = await Send(new GetPartnerBlock(keep));
+        Assert.Equal(0, state.BlockedFor);
+        Assert.Null(state.BlockRowVersion);
+    }
+
+    private async Task<T> QueryAsync<T>(string sql, object parameters)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        return await connection.QuerySingleAsync<T>(sql, parameters);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
     public async Task A_person_and_a_company_are_never_proposed_or_merged_as_duplicates_and_each_keeps_its_fiscal_code()
     {
         // Hotararea lui Aurelian (18.12.2026, R156): o persoana fizica nu se uneste cu o persoana juridica; persoana fizica nu are cod fiscal.

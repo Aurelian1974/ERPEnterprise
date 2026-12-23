@@ -15,8 +15,11 @@ public interface IDuplicateStore
 
     Task IgnoreAsync(byte entityType, int firstId, int secondId, int userId, CancellationToken ct);
 
-    Task<SavedEntity> MergeAsync(byte entityType, int keepId, int removeId, int userId, CancellationToken ct);
+    Task<MergeResult> MergeAsync(byte entityType, int keepId, int removeId, int userId, CancellationToken ct);
 }
+
+/// <summary>Rezultatul unirii: inregistrarea pastrata si, la parteneri, blocarea ei noua cand unirea a schimbat-o (altfel null).</summary>
+public sealed record MergeResult(int Id, byte[] RowVersion, byte? BlockedFor, string? BlockReason);
 
 /// <summary>Tipul inregistrarilor: 1 parteneri (Core.Partner.Manage), 2 articole (Core.Item.Manage).</summary>
 public static class DuplicateEntity
@@ -120,14 +123,23 @@ internal sealed class DuplicateActions(IDuplicateStore store, ICurrentContext co
             throw ErpException.Conflict(refusals[0].Code, string.Join(" ", refusals.Select(r => r.Message)));
         }
 
-        var saved = await store.MergeAsync(entityType, keepId, removeId, context.UserId, ct).ConfigureAwait(false);
+        var merged = await store.MergeAsync(entityType, keepId, removeId, context.UserId, ct).ConfigureAwait(false);
         IntegrationEvent evt = entityType == DuplicateEntity.Item
             ? new ArticolUnificat(keepId, removeId) { CompanyId = context.CompanyId, MergedBy = context.UserId }
             : new PartenerUnificat(keepId, removeId) { CompanyId = context.CompanyId, MergedBy = context.UserId };
         await outbox.EnqueueAsync(evt, ct).ConfigureAwait(false);
-        audit.Describe(auditType, keepId, new { MergedFrom = removeId });
+        // Blocarea de pe fisa partenerului unit trece pe cel pastrat (R149); istoricul blocarii e in audit, deci schimbarea se scrie acolo.
+        if (merged.BlockedFor is { } blockedFor)
+        {
+            audit.Describe(auditType, keepId, new { MergedFrom = removeId, BlockedFor = blockedFor, merged.BlockReason });
+        }
+        else
+        {
+            audit.Describe(auditType, keepId, new { MergedFrom = removeId });
+        }
+
         audit.Describe(auditType, removeId, new { MergedInto = keepId, IsActive = false });
-        return saved;
+        return new SavedEntity(merged.Id, merged.RowVersion);
     }
 }
 

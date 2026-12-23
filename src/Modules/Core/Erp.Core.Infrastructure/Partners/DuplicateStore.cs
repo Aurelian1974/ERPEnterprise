@@ -16,7 +16,22 @@ public sealed class DuplicateStore(IDbSession session) : IDuplicateStore
         session.Connection.ExecuteAsync(session.Proc("core.usp_DuplicateIgnore_Save",
             new { EntityType = entityType, FirstId = firstId, SecondId = secondId, UserId = userId }, ct));
 
-    public Task<SavedEntity> MergeAsync(byte entityType, int keepId, int removeId, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc(entityType == DuplicateEntity.Item ? "core.usp_Item_Merge" : "core.usp_Partner_Merge",
-            new { KeepId = keepId, RemoveId = removeId, UserId = userId }, ct));
+    public async Task<MergeResult> MergeAsync(byte entityType, int keepId, int removeId, int userId, CancellationToken ct)
+    {
+        var row = await session.Connection.QuerySingleAsync<MergeRow>(session.Proc(entityType == DuplicateEntity.Item ? "core.usp_Item_Merge" : "core.usp_Partner_Merge",
+            new { KeepId = keepId, RemoveId = removeId, UserId = userId }, ct)).ConfigureAwait(false);
+        return new MergeResult(row.Id, row.RowVersion, row.BlockedFor, row.BlockReason);
+    }
+
+    // core.usp_Item_Merge intoarce numai Id si RowVersion; coloanele blocarii vin numai de la core.usp_Partner_Merge.
+    private sealed class MergeRow
+    {
+        public int Id { get; init; }
+
+        public byte[] RowVersion { get; init; } = [];
+
+        public byte? BlockedFor { get; init; }
+
+        public string? BlockReason { get; init; }
+    }
 }
