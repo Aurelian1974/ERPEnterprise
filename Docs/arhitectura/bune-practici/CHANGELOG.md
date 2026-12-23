@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Reluarea picărilor de infrastructură în anexa de rulare din 23.12.2026
+
+Făcută de Claude pe 23.12.2026, la cererea lui Aurelian din aceeași zi, după pasul R206 din [Rămase generale](../RAMASE-GENERALE.md). Nicio regulă cu identificator nouă sau schimbată.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `00_Proces/Verificari_Rulare.md` | §3.2: punct nou, „Picările de infrastructură” (partea picată numai din erori de deschidere a conexiunii la SQL Server se reia o singură dată, singură; jurnalul primei încercări rămâne `<parte>.incercarea1.log`; ștergerea bazei unei clase are timp de 5 minute). §2: rândul hotărârii din 23.12.2026 | Secțiunea descrie ce fac scripturile acum și se actualizează la schimbarea lor |
+
 ## Defectul mic corectat pe loc și „În afara pasului” din 23.12.2026
 
 Aplicate de Claude pe 23.12.2026, cu textele date de Aurelian (fișierele `CodeReview.md`, `ReviewSeverity.md`, `ReviewReport.md`, `DefinitionOfDone.md`, `verdict.md` al skill-ului `erp-review` și skill-urile `erp-vertical-slice` și `erp-autonomous`), după schimbarea din aceeași zi a regulilor „Ce a ramas de facut” și „Ce se gaseste pe langa un pas” din `AGENTS.md`. Nicio regulă cu identificator nouă sau schimbată. Proba cu defecte plantate, cerută de `CodeReview.md` §1 la schimbarea regulilor agenților de revizuire (`verdict.md`), a fost repetată în aceeași zi, după commitul regulilor, cu rezultatul în [raportul probei](RAPORT-PROBA-REVIZUIRE.md), secțiunea 9: cele trei cazuri ale regulii noi încadrate corect, plantările din 22.12.2026 prinse din nou, nimic semnalat fără temei; forma nouă a secțiunii „În afara pasului” a rămas neprobată.
