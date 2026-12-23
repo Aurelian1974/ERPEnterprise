@@ -10,18 +10,22 @@ import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { t } from '../i18n';
+import { usePartnerBlock } from '../partners/blockApi';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { AllocationTable } from './PartnerFinancePage';
 import {
+  firstReadDone,
   kindLabel,
   pairAllocations,
+  paymentBlockNotice,
   proposeCombinations,
   proposeFifo,
   Role,
   settlementKeys,
   smallRemainders,
+  useFinanceProfile,
   useOpenItems,
   usePartnerAllocations,
   type OpenItem,
@@ -54,6 +58,14 @@ export function AllocationPage() {
   const [role, setRole] = useState<number>(Number(params.get('rol')) === Role.Supplier ? Role.Supplier : Role.Customer);
   const items = useOpenItems(partnerId, true, role);
   const allocations = usePartnerAllocations(partnerId, role);
+  // Blocarea furnizorului la plată (F3 4.2, R205) se citește numai pe rolul Furnizor. Avertismentul se așază odată cu tabelele, nu după ele,
+  // ca ecranul să nu sară (UI-12). Tabelele așteaptă numai prima încercare a fiecărei citiri, reușită sau eșuată (`firstReadDone`): o
+  // reîncărcare sau reîncercările unei citiri eșuate nu mai golesc ecranul, iar serverul refuză oricum alocarea.
+  const asSupplier = partnerId !== undefined && role === Role.Supplier;
+  const profile = useFinanceProfile(partnerId ?? 0, Role.Supplier, asSupplier);
+  const block = usePartnerBlock(partnerId ?? 0, asSupplier);
+  const blockPending = asSupplier && !(firstReadDone(profile) && firstReadDone(block));
+  const blockNotice = paymentBlockNotice(role, profile.data, block.data);
 
   const choose = (patch: { partener?: number; rol?: number }) => {
     const next = new URLSearchParams(params);
@@ -107,19 +119,26 @@ export function AllocationPage() {
           <p className="muted">{t('settle.alloc.pick')}</p>
         ) : items.isError ? (
           <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
-        ) : items.data === undefined ? (
+        ) : items.data === undefined || blockPending ? (
           <p className="muted" role="status">
             {t('app.loading')}
           </p>
         ) : (
-          <Workbench
-            key={`${partnerId}-${role}-${items.dataUpdatedAt}`}
-            partnerId={partnerId}
-            role={role}
-            items={items.data}
-            canAllocate={user.permissions.includes('Fin.Allocation.Manage')}
-            canWriteOff={user.permissions.includes('Fin.WriteOff.Create')}
-          />
+          <>
+            {blockNotice !== undefined && (
+              <div className="banner warn" role="status">
+                {blockNotice}
+              </div>
+            )}
+            <Workbench
+              key={`${partnerId}-${role}-${items.dataUpdatedAt}`}
+              partnerId={partnerId}
+              role={role}
+              items={items.data}
+              canAllocate={user.permissions.includes('Fin.Allocation.Manage')}
+              canWriteOff={user.permissions.includes('Fin.WriteOff.Create')}
+            />
+          </>
         )}
       </section>
       {partnerId !== undefined && allocations.data !== undefined && allocations.data.length > 0 && (

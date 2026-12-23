@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   agingShares,
   balanceParams,
+  firstReadDone,
   overdueDays,
   pairAllocations,
+  paymentBlockNotice,
   proposeCombinations,
   proposeFifo,
   Role,
@@ -126,5 +128,37 @@ describe('proposeCombinations', () => {
     expect(proposeCombinations([...six.slice(0, 5), item(9, '-50.00')])).toEqual([{ creditId: 9, debitIds: [1, 2, 3, 4, 5] }]);
     expect(proposeCombinations([item(1, '50.00', '2026-01-01', { isDisputed: true }), item(9, '-50.00')])).toEqual([]);
     expect(proposeCombinations([item(1, '50.00', '2026-01-01', { currencyCode: 'EUR' }), item(9, '-50.00')])).toEqual([]);
+  });
+});
+
+describe('avertismentul de blocare la plată din Alocare', () => {
+  const free = { isPaymentBlocked: false, blockReason: null };
+  const rest = 'Plățile și efectele comerciale emise nu se alocă pe facturile lui cât e blocat; notele de credit se pot aloca pe facturi.';
+
+  it('apare numai pe rolul Furnizor și numai când furnizorul e blocat la plată', () => {
+    expect(paymentBlockNotice(Role.Supplier, free, { blockedFor: 3, reason: 'Litigiu' })).toBeUndefined();
+    expect(paymentBlockNotice(Role.Supplier, free, undefined)).toBeUndefined();
+    expect(paymentBlockNotice(Role.Supplier, undefined, undefined)).toBeUndefined();
+    expect(paymentBlockNotice(Role.Customer, { isPaymentBlocked: true, blockReason: 'Litigiu' }, { blockedFor: 7, reason: 'Litigiu' })).toBeUndefined();
+  });
+
+  it('spune motivul din profilul firmei, apoi pe cel de pe fișa partenerului, cu un singur semn de sfârșit', () => {
+    expect(paymentBlockNotice(Role.Supplier, { isPaymentBlocked: true, blockReason: 'Litigiu comercial.' }, { blockedFor: 4, reason: 'Alt motiv' })).toBe(
+      `Furnizorul este blocat la plată: Litigiu comercial. ${rest}`,
+    );
+    expect(paymentBlockNotice(Role.Supplier, free, { blockedFor: 5, reason: 'Insolvență' })).toBe(`Furnizorul este blocat la plată: Insolvență. ${rest}`);
+    expect(paymentBlockNotice(Role.Supplier, free, { blockedFor: 4, reason: 'Nu plătiți!' })).toBe(`Furnizorul este blocat la plată: Nu plătiți! ${rest}`);
+    expect(paymentBlockNotice(Role.Supplier, { isPaymentBlocked: true, blockReason: null }, undefined)).toBe(`Furnizorul este blocat la plată. ${rest}`);
+  });
+});
+
+describe('așteptarea citirilor de blocare din Alocare', () => {
+  it('ține numai până la prima încercare terminată, reușită sau eșuată', () => {
+    // Prima citire, în curs: tabelele așteaptă.
+    expect(firstReadDone({ isFetched: false, failureCount: 0 })).toBe(false);
+    // Prima încercare a eșuat și se reîncearcă: nu mai așteaptă.
+    expect(firstReadDone({ isFetched: false, failureCount: 1 })).toBe(true);
+    // Adusă o dată (cu date sau cu eroare): reîncărcarea ei, care pune numărul de eșecuri la zero, nu mai golește ecranul.
+    expect(firstReadDone({ isFetched: true, failureCount: 0 })).toBe(true);
   });
 });

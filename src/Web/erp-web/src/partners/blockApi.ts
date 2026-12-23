@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { t } from '../i18n';
 
 export type PartnerBlock = components['schemas']['PartnerBlockDto'];
 export type ItemBlock = components['schemas']['ItemBlockDto'];
@@ -61,4 +62,9 @@ export function blockedText(mask: number, all: number, label: (flag: number) => 
         .filter((f) => (mask & f) !== 0)
         .map(label)
         .join(', ');
+}
+
+/** Ce e blocat la partener, pentru eticheta din lista: scopurile scurte („vânzare, plăți”), fara explicatiile din fisa. */
+export function partnerBlockedTitle(mask: number): string {
+  return blockedText(mask, 7, (f) => t(`block.partner.short.${f as 1 | 2 | 4}`), t('block.all').toLocaleLowerCase('ro-RO'));
 }

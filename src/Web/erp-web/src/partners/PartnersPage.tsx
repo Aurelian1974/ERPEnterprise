@@ -30,7 +30,7 @@ import { PartnerBlockTab } from './BlockTab';
 import { CustomerTermsPanel } from '../sales/CustomerTermsPanel';
 import { SupplierTermsPanel } from '../purchasing/SupplierTermsPanel';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
-import { blockedText } from './blockApi';
+import { partnerBlockedTitle } from './blockApi';
 import { PartnerAddressesTab, PartnerBankAccountsTab, PartnerContactsTab, PartnerHistoryTab } from './PartnerTabs';
 import { useDebounced } from '../components/useDebounced';
 
@@ -232,7 +232,7 @@ export function PartnersPage() {
                           {item.name}
                         </button>
                         {item.blockedFor > 0 && (
-                          <span className="pill bad" title={blockedTitle(item.blockedFor)}>
+                          <span className="pill bad" title={partnerBlockedTitle(item.blockedFor)}>
                             {t('block.badge')}
                           </span>
                         )}
@@ -425,11 +425,6 @@ function NewPartnerPanel({
       <p className="muted small">{t('partner.saveFirst')}</p>
     </div>
   );
-}
-
-/** Ce e blocat la partener, pentru eticheta din lista. */
-function blockedTitle(mask: number): string {
-  return blockedText(mask, 7, (f) => t(`block.partner.${f as 1 | 2 | 4}`), t('block.all')).toLocaleLowerCase('ro-RO');
 }
 
 type PartnerTab = PartnerSection | 'addresses' | 'bank' | 'contacts' | 'block' | 'sales' | 'purchasing' | 'dimensions' | 'history';

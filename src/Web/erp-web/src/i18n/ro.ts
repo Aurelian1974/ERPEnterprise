@@ -1655,7 +1655,10 @@ export const ro = {
   'block.item.legend': 'Blocat pentru',
   'block.partner.1': 'Vânzare (comenzi, avize, facturi către el)',
   'block.partner.2': 'Achiziție (cereri de ofertă, comenzi, avize, facturi de la el)',
-  'block.partner.4': 'Plăți (ordine de plată, propuneri de plată, plăți înregistrate și alocarea plăților către el)',
+  'block.partner.4': 'Plăți (ordine de plată, propuneri de plată, plăți înregistrate, efecte comerciale emise și alocarea plăților către el)',
+  'block.partner.short.1': 'vânzare',
+  'block.partner.short.2': 'achiziție',
+  'block.partner.short.4': 'plăți',
   'block.item.1': 'Vânzare',
   'block.item.2': 'Achiziție',
   'block.all': 'Tot',
@@ -3073,6 +3076,10 @@ export const ro = {
   'settle.alloc.subtitle': 'Leagă încasările și plățile de facturi',
   'settle.alloc.asCustomer': 'Ca client',
   'settle.alloc.asSupplier': 'Ca furnizor',
+  'settle.alloc.blocked':
+    'Furnizorul este blocat la plată: {reason} Plățile și efectele comerciale emise nu se alocă pe facturile lui cât e blocat; notele de credit se pot aloca pe facturi.',
+  'settle.alloc.blockedNoReason':
+    'Furnizorul este blocat la plată. Plățile și efectele comerciale emise nu se alocă pe facturile lui cât e blocat; notele de credit se pot aloca pe facturi.',
   'settle.alloc.pick': 'Alegeți partenerul.',
   'settle.alloc.history': 'Alocările partenerului',
   'settle.alloc.debitCustomer': 'Debit · facturi și alte creanțe',

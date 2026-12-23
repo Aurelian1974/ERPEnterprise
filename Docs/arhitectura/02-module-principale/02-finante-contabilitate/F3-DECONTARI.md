@@ -230,7 +230,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 2. Contabilul bifează partidele și sumele; ecranul arată suma alocată pe fiecare parte și diferența.
 3. Propuneri automate: perechi cu sumă egală, combinații de facturi care dau suma plății (cel mult 5 facturi), restul pe cele mai vechi.
 4. La salvare se creează alocările (`fin.usp_Allocation_CreateBatch`, TVP), cu `VatCashEntry` și evenimentele aferente. O diferență mică rămasă se poate ajusta direct (3.6).
-5. Blocările din 4.2 se verifică și aici. La furnizor, un lot care conține o plată (partidă de debit de felul Plată sau Plată prin angajat) e refuzat cu `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` cât furnizorul e blocat la plată, în profilul firmei sau la plăți pe fișa partenerului, cu motivul blocării (`SettlementService.AllocateManuallyAsync`, R150, 23.12.2026). Perechile fără plată (nota de credit sau factura negativă pe factură) rămân permise: nu sunt plăți.
+5. Blocările din 4.2 se verifică și aici. La furnizor, un lot care conține o plată (partidă de debit de felul Plată, Plată prin angajat sau Efect comercial emis) e refuzat cu `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` cât furnizorul e blocat la plată, în profilul firmei sau la plăți pe fișa partenerului, cu motivul blocării (`SettlementService.AllocateManuallyAsync`, R150 și R205, 23.12.2026). Hotărârea lui Aurelian (23.12.2026, R205): perechile fără plată (nota de credit sau factura negativă pe factură) rămân permise, fiindcă nu sunt plăți, iar lotul care conține o plată rămâne refuzat și când plata se pune pe o restituire primită de la furnizor. Ecranul Alocare arată dinainte, pe rolul Furnizor, că furnizorul e blocat la plată, cu motivul; refuzul rămâne al serverului.
 
 ### 4.4 Compensarea
 
@@ -238,6 +238,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 2. Tipărește PV-ul, îl trimite partenerului și atașează exemplarul semnat.
 3. Validarea creează alocările și intrările de TVA la încasare și publică `CompensareValidata`.
 4. Stornarea PV-ului desface toate alocările lui.
+5. PV-ul de compensare nu e plată: se validează și pentru un furnizor blocat la plată, ca alocarea notei de credit pe factură (4.3, R205).
 
 ### 4.5 Efectul comercial primit
 
@@ -245,7 +246,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 2. La depunere la bancă, starea devine Depus (opțional, borderou de depunere tipărit).
 3. Linia din extras care aduce banii se potrivește cu efectul (F2, pasul 3a din tabelul de potrivire automată 4.3: după sumă, partener și scadență) și efectul devine Încasat.
 4. Un efect refuzat (linie de refuz sau aviz de la bancă) trece în Refuzat: alocările lui se desfac, factura redevine deschisă și restantă, iar F3 notifică contabilul (și, opțional, marchează partenerul pentru verificare în Vânzări).
-5. Efectele emise către furnizori urmează același drum în oglindă: emiterea stinge factura furnizorului, plata la scadență vine din extras (F2).
+5. Efectele emise către furnizori urmează același drum în oglindă: emiterea stinge factura furnizorului, plata la scadență vine din extras (F2). Efectul emis e instrument de plată: înregistrarea lui către un furnizor blocat la plată (în profilul firmei sau la plăți pe fișa partenerului) e refuzată cu `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT`, ca plata nouă, iar girul către un furnizor blocat la fel (R205, 23.12.2026). Regula pentru efectul emis și cea de la 4.4 pasul 5 sunt decizii luate la pasul R205, de confirmat de responsabilul proiectului. La efectul emis și la alocarea manuală, blocarea din firmă se citește din profilul partenerului efectiv; plata nouă o citește pe toți membrii unui grup unit. Cele două diferă numai în fereastra dintre unirea a doi parteneri și mutarea profilului de către consumatorul Finanțelor (`fin.usp_Partner_Merge`), când blocarea celui unit nu a ajuns încă pe profilul păstratului.
 
 ### 4.6 Confirmări de sold
 
@@ -542,7 +543,7 @@ Coduri de eroare (plaja F3 `51400–51599`, prefix API `FIN_`):
 | 51403 | `FIN_ALLOCATION_EXCEEDS_OPEN` | 409 | Suma alocată depășește restul de plată (inclusiv după o alocare concurentă) |
 | 51404 | `FIN_ALLOCATION_UNDO_NOT_ALLOWED` | 409 | Desfacerea unei alocări din compensare, efect sau ajustare (se stornează documentul) |
 | 51405 | `FIN_OPEN_ITEM_DUPLICATE_SOURCE` | 409 | A doua partidă pentru același document sursă (eveniment repetat tratat ca idempotent în consumator) |
-| 51406 | `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` | 409 | Plată pe o factură blocată sau către un furnizor blocat la plată, în firmă sau pe fișa partenerului; încasările și restituirile nu sunt oprite |
+| 51406 | `FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT` | 409 | Plată pe o factură blocată sau către un furnizor blocat la plată, în firmă sau pe fișa partenerului (plată nouă, alocarea manuală a unei plăți, efect comercial emis sau girat), cu motivul blocării; încasările, restituirile, notele de credit și compensările nu sunt oprite |
 | 51407 | `FIN_OPEN_ITEM_NOT_IN_SPV` | 409 | Plată pe o factură de furnizor neprimită în SPV, cu regula pe Blocare |
 | 51408 | `FIN_OPEN_ITEM_NOT_IN_SPV_UNCONFIRMED` | 409 | Idem, cu regula pe Avertizare, neconfirmată |
 | 51409 | `FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED` | 409 | Alocare manuală pe o partidă în litigiu, neconfirmată |

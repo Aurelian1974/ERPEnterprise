@@ -101,6 +101,7 @@ internal sealed class GetCommercialPaperHandler(ICommercialPaperStore store, ICu
 /// <summary>
 /// Inregistreaza un CEC sau un bilet la ordin primit de la un client sau emis catre un furnizor (F3 3.5, 4.5 pasul 1): partida efectului si
 /// alocarile pe facturile alese (Source = 5), in ordinea data, pana la suma efectului; ce ramane, ramane pe efect. EfectComercialModificat.
+/// Efectul emis catre un furnizor blocat la plata e refuzat (FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT), ca plata noua.
 /// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.CommercialPaperManage)]
@@ -134,6 +135,12 @@ internal sealed class RegisterCommercialPaperHandler(ICommercialPaperStore store
     public async Task<FinanceSaved> Handle(RegisterCommercialPaper request, CancellationToken cancellationToken)
     {
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, request.IssueDate, cancellationToken).ConfigureAwait(false);
+        if (request.Direction == PaperDirection.Issued)
+        {
+            // Efectul emis e instrument de plata: nu se emite catre un furnizor blocat la plata (F3 4.2, R205).
+            await settlement.EnsureSupplierPayableAsync(context.CompanyId, request.PartnerId, cancellationToken).ConfigureAwait(false);
+        }
+
         var currency = request.CurrencyCode.ToUpperInvariant();
         var rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.IssueDate, cancellationToken).ConfigureAwait(false)).PerUnit;
         var amount = Money.ParseOptional(request.Amount) ?? 0;

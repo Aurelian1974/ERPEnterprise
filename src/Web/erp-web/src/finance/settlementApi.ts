@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
-import type { TextKey } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import { fromCents, toCents } from './paymentProposalApi';
 
 export type PartnerBalanceList = components['schemas']['PartnerBalanceListDto'];
@@ -101,10 +101,11 @@ export function usePartnerAllocations(partnerId: number | undefined, role?: numb
   });
 }
 
-export function useFinanceProfile(partnerId: number, role: number) {
+export function useFinanceProfile(partnerId: number, role: number, enabled = true) {
   return useQuery({
     queryKey: [...settlementKeys.partner(partnerId), 'profile', role],
     queryFn: async () => unwrap(await api.GET('/api/finance/partners/{partnerId}/finance-profile/{role}', { params: { path: { partnerId, role } } })),
+    enabled,
   });
 }
 
@@ -280,3 +281,29 @@ export function smallRemainders(
 }
 
 const allocatedAny = (pairs: readonly { debitId: number; creditId: number }[], id: number) => pairs.some((p) => p.debitId === id || p.creditId === id);
+
+/**
+ * Avertismentul din Alocare pentru furnizorul blocat la plată (F3 4.2, R205): întâi blocarea din profilul firmei, apoi cea la plăți (bitul 4)
+ * de pe fișa partenerului, cu motivul. `undefined` = fără avertisment (alt rol sau neblocat). Motivul care se termină deja cu un semn de
+ * sfârșit rămâne cum e, celorlalte li se adaugă punctul, ca în mesajul serverului. Serverul rămâne autoritatea.
+ */
+export function paymentBlockNotice(
+  role: number,
+  profile: Pick<FinanceProfile, 'isPaymentBlocked' | 'blockReason'> | undefined,
+  block: { readonly blockedFor: number; readonly reason?: string | null } | undefined,
+): string | undefined {
+  if (role !== Role.Supplier) return undefined;
+  const inCompany = profile?.isPaymentBlocked === true;
+  if (!inCompany && (block === undefined || (block.blockedFor & 4) === 0)) return undefined;
+  const reason = ((inCompany ? profile.blockReason : block?.reason) ?? '').trim();
+  if (reason === '') return t('settle.alloc.blockedNoReason');
+  return t('settle.alloc.blocked', { reason: /[.!?…]$/.test(reason) ? reason : `${reason}.` });
+}
+
+/**
+ * Prima încercare a unei citiri s-a terminat, reușit sau eșuat. Rămâne adevărat la reîncărcări și cât se reîncearcă o citire eșuată, spre
+ * deosebire de `isPending`, care redevine adevărat la orice reîncărcare a unei citiri fără date (UI-12).
+ */
+export function firstReadDone(query: { readonly isFetched: boolean; readonly failureCount: number }): boolean {
+  return query.isFetched || query.failureCount > 0;
+}

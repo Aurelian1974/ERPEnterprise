@@ -278,8 +278,21 @@ internal static class SettlementErrors
     public static ErpException Blocked(string documentNo) =>
         ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", $"Factura {documentNo} este blocată la plată.");
 
-    public static ErpException PartnerBlocked(string? reason = null) =>
-        ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", reason is null ? "Furnizorul este blocat la plată." : $"Furnizorul este blocat la plată: {reason}.");
+    /// <summary>
+    /// Refuzul platii catre furnizorul blocat, cu motivul cand exista. Motivul care se termina deja cu un semn de sfarsit (punct, semnul
+    /// exclamarii, al intrebarii, puncte de suspensie) ramane cum e; celorlalte li se adauga punctul.
+    /// </summary>
+    public static ErpException PartnerBlocked(string? reason = null)
+    {
+        var text = reason?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", "Furnizorul este blocat la plată.");
+        }
+
+        var end = text[^1] is '.' or '!' or '?' or '…' ? "" : ".";
+        return ErpException.Conflict("FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT", $"Furnizorul este blocat la plată: {text}{end}");
+    }
 
     public static ErpException NotInSpv(string documentNo) =>
         ErpException.Conflict("FIN_OPEN_ITEM_NOT_IN_SPV", $"Factura {documentNo} nu a fost primită în SPV; plata ei este blocată.");
@@ -323,14 +336,19 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
 
         // O plata catre furnizor (nu o restituire de la el) respecta blocarile si regula SPV.
         var isSupplierPayment = !isCustomer && !request.IsRefund;
-        if (isSupplierPayment && created.IsPartnerPaymentBlocked)
+        if (isSupplierPayment)
         {
-            throw SettlementErrors.PartnerBlocked();
-        }
+            if (created.IsPartnerPaymentBlocked)
+            {
+                // Motivul e in profilul firmei; refuzul il spune la fel ca alocarea manuala (R205).
+                var profile = await store.GetProfileAsync(request.CompanyId, request.PartnerId, request.Role, ct).ConfigureAwait(false);
+                throw SettlementErrors.PartnerBlocked(profile.IsPaymentBlocked ? profile.BlockReason : null);
+            }
 
-        if (isSupplierPayment && await blocks.ReasonAsync(request.PartnerId, ct).ConfigureAwait(false) is { } blockReason)
-        {
-            throw SettlementErrors.PartnerBlocked(blockReason);
+            if (await blocks.ReasonAsync(request.PartnerId, ct).ConfigureAwait(false) is { } blockReason)
+            {
+                throw SettlementErrors.PartnerBlocked(blockReason);
+            }
         }
 
         var side = sign > 0 ? (byte)2 : (byte)1;
@@ -476,6 +494,27 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         return await AllocateAsync(companyId, plan, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Refuza (FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT, cu motivul) cat furnizorul e blocat la plata, in profilul firmei sau la plati pe fisa
+    /// partenerului (F3 4.2). Folosita unde nu se creeaza o plata noua: alocarea manuala si efectul comercial emis.
+    /// Blocarea din firma se citeste din profilul partenerului efectiv. Plata noua (fin.usp_OpenItem_Create) o citeste pe toti membrii unui
+    /// grup unit; cele doua difera numai in fereastra dintre unirea partenerilor si mutarea profilului de catre consumatorul Finantelor
+    /// (fin.usp_Partner_Merge, la evenimentul PartenerUnificat), cand blocarea celui unit nu a ajuns inca pe profilul pastratului (F3 4.5).
+    /// </summary>
+    internal async Task EnsureSupplierPayableAsync(int companyId, int partnerId, CancellationToken ct)
+    {
+        var profile = await store.GetProfileAsync(companyId, partnerId, PartnerRole.Supplier, ct).ConfigureAwait(false);
+        if (profile.IsPaymentBlocked)
+        {
+            throw SettlementErrors.PartnerBlocked(profile.BlockReason);
+        }
+
+        if (await blocks.ReasonAsync(partnerId, ct).ConfigureAwait(false) is { } blockReason)
+        {
+            throw SettlementErrors.PartnerBlocked(blockReason);
+        }
+    }
+
     /// <summary>Alocarea manuala (F3 4.3): blocarea furnizorului la plata, apoi verificarile de blocare, SPV si litigiu pe fiecare partida, apoi lotul.</summary>
     public async Task<AllocationOutcome> AllocateManuallyAsync(int companyId, int partnerId, PartnerRole role, IReadOnlyList<AllocationRequest> pairs,
         bool confirmWarnings, CancellationToken ct)
@@ -488,19 +527,12 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         }
 
         // O plata existenta catre furnizor nu se aloca pe facturile lui cat e blocat la plata, in profilul firmei sau pe fisa partenerului
-        // (F3 4.2, R150). Perechile fara plata (nota de credit pe factura) nu sunt plati si raman permise, ca stornarile.
-        if (role == PartnerRole.Supplier && items.Any(i => i.Amount > 0 && i.Kind is OpenItemKind.Payment or OpenItemKind.EmployeePayment))
+        // (F3 4.2, R150): partida de debit de felul Plata, Plata prin angajat sau Efect comercial emis (instrument de plata, R205).
+        // Perechile fara plata (nota de credit pe factura) nu sunt plati si raman permise, ca stornarile si ca PV-ul de compensare.
+        if (role == PartnerRole.Supplier
+            && items.Any(i => i.Amount > 0 && i.Kind is OpenItemKind.Payment or OpenItemKind.EmployeePayment or OpenItemKind.CommercialPaper))
         {
-            var profile = await store.GetProfileAsync(companyId, partnerId, role, ct).ConfigureAwait(false);
-            if (profile.IsPaymentBlocked)
-            {
-                throw SettlementErrors.PartnerBlocked(profile.BlockReason);
-            }
-
-            if (await blocks.ReasonAsync(partnerId, ct).ConfigureAwait(false) is { } blockReason)
-            {
-                throw SettlementErrors.PartnerBlocked(blockReason);
-            }
+            await EnsureSupplierPayableAsync(companyId, partnerId, ct).ConfigureAwait(false);
         }
 
         // La furnizor, partida de debit e plata: verificarile se fac pe facturile (credit) pe care le stinge.
