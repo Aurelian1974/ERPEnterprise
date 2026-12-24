@@ -190,7 +190,7 @@ $logs = Join-Path $root "artifacts/test-sql/$Server"
 New-Item -ItemType Directory -Force $logs | Out-Null
 
 # Cea mai lunga parte intai (durata ultimei rulari pe acest server); ordinea din rezumat ramane cea din $projects.
-$order = @($parts.Name) + @($performanceParts.Name)
+$order = @(@($parts) + @($performanceParts) | ForEach-Object Name)
 $durationsFile = Join-Path $logs 'durate.json'
 $durations = @{}
 if (Test-Path $durationsFile) { (Get-Content $durationsFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $durations[$_.Name] = [double]$_.Value } }
