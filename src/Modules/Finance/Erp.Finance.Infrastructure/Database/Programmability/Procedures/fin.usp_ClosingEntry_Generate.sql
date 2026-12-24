@@ -13,6 +13,8 @@ BEGIN
     -- conturile cu ClosingTarget 1 lunar (in decembrie si cele anuale, 2; cu @AnnualOnly toate doar in ultima luna a anului). Cu @Preview intoarce
     -- liniile; altfel scrie nota noua (validata, numerotata) sau rescrie nota existenta a lunii (acelasi numar, istoric) si intoarce
     -- (EntryId, IsNew, OldVersion, OldTotal). Fara solduri de inchis nu scrie nimic, iar nota ramasa de la o inchidere anterioara se storneaza.
+    -- Cifrele (SP-29): nota (Status) 1 ciorna, 2 validata, 3 stornata, (SourceKind) 4 inchidere; linia (Side) 1 debit, 2 credit;
+    -- planul (ChartOfAccounts.Kind) 1 romanesc; contul (ClosingTarget) 0 nimic propriu, se ia valoarea contului sintetic, 1 lunar, 2 anual.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -54,7 +56,7 @@ BEGIN
                                         ORDER BY CASE WHEN CompanyId IS NULL THEN 1 ELSE 0 END, ValidFrom DESC);
                 IF @Account IS NULL
                 BEGIN
-                    DECLARE @NoRole nvarchar(200) = CONCAT(N'Rolul ', @Role, N' nu are cont pentru regularizarea TVA.');
+                    DECLARE @NoRole nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Rolul ', @Role, N' nu are cont pentru regularizarea TVA.'));
                     THROW 51844, @NoRole, 1;
                 END;
                 INSERT INTO @Lines (AccountId, Side, AmountRon) VALUES (@Account, CASE WHEN @Difference > 0 THEN 2 ELSE 1 END, ABS(@Difference));

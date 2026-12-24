@@ -159,6 +159,18 @@ Describe 'Test-KitScripts' {
         $errors[0] | Should -Match 'usp_A.*SP-26'
     }
 
+    It 'cere %% in mesajul fix al lui THROW (SP-04)' {
+        $head = 'AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; IF 1 = 0'
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_A.sql" "CREATE OR ALTER PROCEDURE core.usp_A $head THROW 50001,`n N'Suma ''totală'' depășește 100%.', 1; END;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_B.sql" "CREATE OR ALTER PROCEDURE core.usp_B $head THROW 50001, N'Suma depășește 100%%.', 1; SELECT 1 WHERE N'a' LIKE N'%a'; END;"
+        Add-Sql $repo "$core/Programmability/Procedures/core.usp_C.sql" "CREATE OR ALTER PROCEDURE core.usp_C $head THROW 50001, N'Între 0%% și 100%%%.', 1; END;"
+
+        $errors = Test-KitScripts -RepoRoot $repo
+        $errors.Count | Should -Be 2
+        $errors[0] | Should -Match 'usp_A.*SP-04'
+        $errors[1] | Should -Match 'usp_C.*SP-04'
+    }
+
     It 'refuza referintele la dbo. in afara msdb si master: <Sql>' -ForEach @(
         @{ Sql = 'SELECT * FROM dbo.Company;' }
         @{ Sql = 'SELECT * FROM [dbo].[Company];' }

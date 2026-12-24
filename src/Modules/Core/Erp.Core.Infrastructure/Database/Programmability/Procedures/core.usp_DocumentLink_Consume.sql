@@ -18,6 +18,8 @@ BEGIN
     -- @State: 1 ciorna (rezerva disponibilul), 2 activa (destinatia se valideaza direct). @IgnoreTolerance: comportamentul interzice toleranta.
     -- @AllowOver: apelantul a verificat dreptul de a accepta peste disponibil si toleranta (Purch.Receipt.AcceptOverTolerance, A4 4.5); fara verificarea 50045.
     -- Regula restului (D2, N1.6): pe sursele masurate in cantitate, preluarea care inchide linia ia valoarea ramasa exacta.
+    -- Cifrele (SP-29): legatura (State) 1 ciorna, 2 activa; tranzactia (Mode) 1 manuala, fara document sursa; sursa (Level) 1 pe linie, 2 pe antet,
+    -- (Measure) 1 cantitate, 2 valoare in moneda documentului, 3 valoare in lei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -45,7 +47,7 @@ BEGIN
               AND (r.Code = N'ADMIN' OR EXISTS (SELECT 1 FROM core.TransactionTypeRole AS tr
                                                WHERE tr.TransactionTypeId = @TransactionTypeId AND tr.RoleId = a.RoleId)))
     BEGIN
-        DECLARE @Forbidden nvarchar(300) = CONCAT(N'Niciun rol al dumneavoastră nu are voie să folosească tranzacția ', @Code, N'.');
+        DECLARE @Forbidden nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Niciun rol al dumneavoastră nu are voie să folosească tranzacția ', @Code, N'.'));
         THROW 50042, @Forbidden, 1;
     END;
 
@@ -59,7 +61,7 @@ BEGIN
                           WHERE s.TransactionTypeId = @TransactionTypeId AND s.SourceDocumentType = l.SourceDocumentType));
     IF @BadType IS NOT NULL
     BEGIN
-        DECLARE @TypeMessage nvarchar(300) = CONCAT(N'Tranzacția ', @Code, N' nu preia documente de tipul ', @BadType, N'.');
+        DECLARE @TypeMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Tranzacția ', @Code, N' nu preia documente de tipul ', @BadType, N'.'));
         THROW 50043, @TypeMessage, 1;
     END;
 
@@ -78,8 +80,8 @@ BEGIN
                OR NOT EXISTS (SELECT 1 FROM OPENJSON(s.AllowedStatuses) AS j WHERE TRY_CAST(j.[value] AS tinyint) = l.SourceStatus)));
     IF @BadStatus IS NOT NULL
     BEGIN
-        DECLARE @StatusMessage nvarchar(300) = CONCAT(N'Documentul sursă ', @BadStatus, N' nu e într-o stare din care tranzacția ', @Code,
-            N' poate prelua.');
+        DECLARE @StatusMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Documentul sursă ', @BadStatus, N' nu e într-o stare din care tranzacția ', @Code,
+            N' poate prelua.'));
         THROW 50044, @StatusMessage, 1;
     END;
 
@@ -144,11 +146,11 @@ BEGIN
 
         IF EXISTS (SELECT 1 FROM @Over)
         BEGIN
-            DECLARE @OverMessage nvarchar(400);
-            SELECT TOP (1) @OverMessage = CONCAT(N'Cantitatea preluată (', FORMAT(o.Requested, 'G29'), N') depășește disponibilul (',
+            DECLARE @OverMessage nvarchar(2048);
+            SELECT TOP (1) @OverMessage = core.fn_ThrowMessage(CONCAT(N'Cantitatea preluată (', FORMAT(o.Requested, 'G29'), N') depășește disponibilul (',
                 FORMAT(o.Available, 'G29'), N')', CASE WHEN @TolerancePct > 0 THEN CONCAT(N' plus toleranța de ', FORMAT(@TolerancePct, 'G29'), N' %') END,
                 N' pe linia ', ISNULL(CAST(o.SourceLineId AS nvarchar(20)), N'antet'), N' a documentului ', o.SourceDocumentType, N' ',
-                o.SourceDocumentId, N'.')
+                o.SourceDocumentId, N'.'))
             FROM @Over AS o
             ORDER BY o.SourceDocumentType, o.SourceDocumentId, o.SourceLineId;
             THROW 50045, @OverMessage, 1;

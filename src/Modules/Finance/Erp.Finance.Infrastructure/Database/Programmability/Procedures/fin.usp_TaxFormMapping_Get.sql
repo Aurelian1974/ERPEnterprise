@@ -12,7 +12,7 @@ BEGIN
                               WHERE FormCode = @FormCode AND ValidFrom <= @Date AND (ValidTo IS NULL OR ValidTo >= @Date) ORDER BY ValidFrom DESC);
     IF @VersionId IS NULL
     BEGIN
-        DECLARE @Message nvarchar(200) = CONCAT(N'Formularul ', @FormCode, N' nu are versiune în vigoare la ', CONVERT(char(10), @Date, 104), N'.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Formularul ', @FormCode, N' nu are versiune în vigoare la ', CONVERT(char(10), @Date, 104), N'.'));
         THROW 51949, @Message, 1;
     END;
 

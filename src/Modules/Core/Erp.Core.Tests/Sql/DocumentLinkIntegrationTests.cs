@@ -195,6 +195,33 @@ public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "R222")]
+    public async Task A_receipt_over_the_tolerance_is_refused_with_the_percent_sign_in_the_message()
+    {
+        var (orderId, lineId) = NewOrder();
+        var refused = await Assert.ThrowsAsync<SqlException>(() =>
+            ConsumeAsync("NIR-CF-PAL", Nir(NewId()), [new LinkRequest(OrderLine(orderId, lineId), NewId(), 3917m, null, null)]));   // 3.840 + 2 % = 3.916,8
+        Assert.Equal((50045, $"Cantitatea preluată (3917) depășește disponibilul (3840) plus toleranța de 2 % pe linia {lineId} a documentului {Order} {orderId}."),
+            (refused.Number, refused.Message));
+    }
+
+    [Theory]
+    [InlineData("Discount 15% neacordat")]
+    [InlineData("Marja 20%, rest")]
+    [InlineData("final 7%")]
+    [InlineData("%s %d %%")]
+    [InlineData("fără procent")]
+    [Trait("Criteriu", "R222")]
+    public async Task The_common_message_function_keeps_the_text_through_throw(string text)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        var thrown = await Assert.ThrowsAsync<SqlException>(() => connection.ExecuteAsync(
+            "DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(@text); THROW 50001, @Message, 1;", new { text }));
+        Assert.Equal(text, thrown.Message);
+        Assert.Null(await connection.ExecuteScalarAsync<string?>("SELECT core.fn_ThrowMessage(NULL)"));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.04-A1-A4")]
     public async Task Two_simultaneous_receipts_on_the_same_remaining_quantity_consume_it_once()
     {

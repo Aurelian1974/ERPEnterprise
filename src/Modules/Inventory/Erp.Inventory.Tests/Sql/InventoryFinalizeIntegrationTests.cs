@@ -69,6 +69,23 @@ public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClas
         return await Send(new CloseCounting(count.Id, (await Send(new GetInventoryCount(count.Id))).RowVersion));
     }
 
+    [Fact]
+    [Trait("Criteriu", "R222")]
+    public async Task A_counted_lot_with_another_expiry_is_named_exactly_even_with_a_percent_sign()
+    {
+        var warehouse = await NewDepot();
+        var (item, ids) = await NewItem(Unique("IFM"), true, "U");
+        await Send(new SaveItemStockSettings(item, null, ValuationMethod.Fifo, TrackingMode.LotAndExpiry, null, null, null, false, null));
+        await Post(false, Move("LOAD", warehouse, ids[0], 10, lot: "L 5%, A"));
+        var count = await Start(warehouse, CountFreezeMode.Warehouse);
+
+        var (known, other) = (Today.AddDays(120), Today.AddDays(121));
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new RecordCountLine(count.Id, 1, Guid.NewGuid().ToString("N"), 1, ids[0], null, "L 5%, A",
+            other, false, null, null, null, "10", false, null)));
+        Assert.Equal(("INV_COUNT_LOT_EXPIRY_CONFIRM",
+            $"Lotul L 5%, A are în evidență termenul {known:dd'.'MM'.'yyyy}; confirmați termenul {other:dd'.'MM'.'yyyy} ca lot nou."), (refused.Code, refused.Message));
+    }
+
     private async Task<byte[]> Settled(long id)
     {
         await Send(new CompleteSettlement(id, (await Send(new GetInventoryCount(id))).RowVersion));

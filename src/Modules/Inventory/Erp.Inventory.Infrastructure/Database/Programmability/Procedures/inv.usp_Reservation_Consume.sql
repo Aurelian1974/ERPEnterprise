@@ -16,6 +16,8 @@ BEGIN
     --      nu poate avea disponibilul negativ; un lot rezervat specific si o serie rezervata nu pot fi luate de alta linie (54552);
     --   3. faptele din afara ERP (POS) se accepta mereu: rezervarile ramase fara acoperire trec in Neacoperita (cantitatea trece in asteptare), in
     --      ordinea inversa prioritatii, intai pe lot, apoi pe cheie (decizia 7). Intoarce rezervarile devenite Neacoperite.
+    -- Cifrele (SP-29): rezervarea (Kind) 1 ferma, (Status) 1 activa, 2 in asteptare, 3 partial livrata, 4 livrata, 7 neacoperita; jurnalul (Action) 3 consum;
+    -- lotul (Lot.Status) 1 disponibil.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -80,7 +82,7 @@ BEGIN
     IF @IsExternalFact = 0
     BEGIN
         -- 2. Marfa rezervata pentru alta linie.
-        DECLARE @Message nvarchar(400);
+        DECLARE @Message nvarchar(2048);
         SELECT TOP (1) @Message = CONCAT(N'Marfa este rezervată pentru alte comenzi: ', v.Code, N' în gestiunea ', w.Code, N' are disponibil ',
             FORMAT(a.Available + k.Excess, N'0.######', 'ro-RO'), N'; ieșirea cere ', FORMAT(k.Excess, N'0.######', 'ro-RO'), N' peste rezervarea proprie.')
         FROM @Keys AS k
@@ -102,7 +104,10 @@ BEGIN
             JOIN inv.Serial AS s ON s.Id = m.SerialId
             WHERE m.QtyBase < 0 AND m.SerialId IS NOT NULL;
         IF @Message IS NOT NULL
+        BEGIN
+            SET @Message = core.fn_ThrowMessage(@Message);
             THROW 54552, @Message, 1;
+        END;
     END
     ELSE
     BEGIN

@@ -9,6 +9,8 @@ BEGIN
     -- Inlocuieste liniile unei variante (C2 3.2): JSON [{component, filterVatCategory, filterOperationTypeCode, side, sign, accountKey,
     -- defaultAccountCode, copyDimensions, groupBy, descriptionTemplate}], numerotate in ordine. Contul implicit e un cont frunza al planului
     -- romanesc (51844); RowVersion pe varianta (51842). Notele scrise raman cum au fost; recontarea le reface la cerere (C2 4.6).
+    -- Cifrele (SP-29): planul (ChartOfAccounts.Kind) 1 romanesc; valorile implicite ale liniei: Sign 1 semnul componentei, GroupBy 1 pe cont si dimensiuni,
+    -- CopyDimensions 63 toate dimensiunile (masca de biti).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,7 +30,7 @@ BEGIN
     DECLARE @Bad nvarchar(20) = (SELECT TOP (1) DefaultCode FROM @New WHERE DefaultCode IS NOT NULL AND DefaultAccountId IS NULL ORDER BY LineNumber);
     IF @Bad IS NOT NULL
     BEGIN
-        DECLARE @Message nvarchar(200) = CONCAT(N'Contul implicit ', @Bad, N' nu există sau are analitice.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Contul implicit ', @Bad, N' nu există sau are analitice.'));
         THROW 51844, @Message, 1;
     END;
 

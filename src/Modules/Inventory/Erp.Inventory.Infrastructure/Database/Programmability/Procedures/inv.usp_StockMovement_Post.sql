@@ -25,6 +25,10 @@ BEGIN
     --   4. stocul negativ verificat la data miscarii si la toate datele ulterioare, din soldurile pe zile (54101, S2 regula 5); politica
     --      permisiva si faptele din afara ERP trec, cu marcajul IsForcedNegative.
     -- Coduri: 54001, 54005, 54017, 54101, 54102, 54104, 54105, 54108, 54110, 54116, 54311, 54011.
+    -- Cifrele (SP-29): gestiunea (Kind) 1 depozit, 2 magazin, 3 tranzit, 4 custodie, (ValuationBasis) 2 pret cu amanuntul, (NegativeStockPolicy) 1 blocat;
+    -- miscarea (Direction) 1 intrare, -1 iesire, (RetailDischargeMethod) 1 lunar prin coeficientul K, 2 pe fiecare vanzare; urmarirea (TrackingMode) 0 fara;
+    -- seria (Serial.Status) 1 in stoc, 2 in tranzit, 3 vanduta, 4 returnata de client, 5 casata; inventarul (Status) 4 diferente stabilite, (FreezeMode) 2 articolele
+    -- din perimetru; schimbarea metodei (ValuationMethodChange.Status) 2 validata; rotunjirea implicita: 2 zecimale, modul 1 (jumatatea se departeaza de zero).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -103,8 +107,8 @@ BEGIN
         CROSS APPLY inv.ufn_InventoryFrozenKey(r.WarehouseId, r.ItemVariantId) AS f
         WHERE f.FreezeMode = 2 AND t.Code <> 'TRANSFER_IN')
     BEGIN
-        DECLARE @Frozen nvarchar(400);
-        SELECT TOP (1) @Frozen = CONCAT(N'Articolul ', v.Code, N' este înghețat de inventarul ', f.Number, N' până la închiderea numărării.')
+        DECLARE @Frozen nvarchar(2048);
+        SELECT TOP (1) @Frozen = core.fn_ThrowMessage(CONCAT(N'Articolul ', v.Code, N' este înghețat de inventarul ', f.Number, N' până la închiderea numărării.'))
         FROM @Rows AS r JOIN inv.MovementType AS t ON t.Id = r.MovementTypeId JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId
         CROSS APPLY inv.ufn_InventoryFrozenKey(r.WarehouseId, r.ItemVariantId) AS f
         WHERE f.FreezeMode = 2 AND t.Code <> 'TRANSFER_IN';
@@ -180,9 +184,9 @@ BEGIN
 
     IF EXISTS (SELECT 1 FROM @Rows WHERE RetailDischargeMethod IS NOT NULL AND RetailPrice IS NULL AND ReversalOfId IS NULL)
     BEGIN
-        DECLARE @NoPrice nvarchar(400);
-        SELECT TOP (1) @NoPrice = CONCAT(N'Varianta ', v.Code, N' nu are preț cu amănuntul în gestiunea ', w.Code, N' la ',
-            CONVERT(nvarchar(10), @MovementDate, 104), N'; stabiliți prețul cu un document de modificare de preț (MP).')
+        DECLARE @NoPrice nvarchar(2048);
+        SELECT TOP (1) @NoPrice = core.fn_ThrowMessage(CONCAT(N'Varianta ', v.Code, N' nu are preț cu amănuntul în gestiunea ', w.Code, N' la ',
+            CONVERT(nvarchar(10), @MovementDate, 104), N'; stabiliți prețul cu un document de modificare de preț (MP).'))
         FROM @Rows AS r JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId JOIN inv.Warehouse AS w ON w.Id = r.WarehouseId
         WHERE r.RetailDischargeMethod IS NOT NULL AND r.RetailPrice IS NULL AND r.ReversalOfId IS NULL;
         THROW 54311, @NoPrice, 1;
@@ -236,9 +240,9 @@ BEGIN
             AND ISNULL(r.LotId, 0) = n.LotKey
         WHERE r.Direction = -1 AND r.NegativePolicy = 1)
     BEGIN
-        DECLARE @Message nvarchar(400);
-        SELECT TOP (1) @Message = CONCAT(N'Stoc insuficient: ', v.Code, N' în gestiunea ', w.Code, N' pe ', CONVERT(nvarchar(10), n.BalanceDate, 104),
-            N' lipsesc ', FORMAT(-n.Balance, N'0.######', 'ro-RO'), N'.')
+        DECLARE @Message nvarchar(2048);
+        SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Stoc insuficient: ', v.Code, N' în gestiunea ', w.Code, N' pe ', CONVERT(nvarchar(10), n.BalanceDate, 104),
+            N' lipsesc ', FORMAT(-n.Balance, N'0.######', 'ro-RO'), N'.'))
         FROM @Negative AS n
         JOIN @Rows AS r ON r.WarehouseId = n.WarehouseId AND ISNULL(r.DepotId, 0) = n.DepotKey AND r.ItemVariantId = n.ItemVariantId
             AND ISNULL(r.LotId, 0) = n.LotKey AND r.Direction = -1 AND r.NegativePolicy = 1

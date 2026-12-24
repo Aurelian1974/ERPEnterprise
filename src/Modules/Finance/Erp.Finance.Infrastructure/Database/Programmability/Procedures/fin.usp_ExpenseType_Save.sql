@@ -24,7 +24,7 @@ BEGIN
     IF @IsPerDiem = 1 AND (@DailyAmount IS NULL OR @NonTaxableDailyLimit IS NULL)
         THROW 51021, N'Diurna cere suma pe zi și plafonul neimpozabil.', 1;
     IF @VatDeductionPercent < 0 OR @VatDeductionPercent > 100
-        THROW 51021, N'Cota de deducere a TVA este între 0 și 100%.', 1;
+        THROW 51021, N'Cota de deducere a TVA este între 0 și 100%%.', 1;
 
     IF @Id IS NOT NULL
     BEGIN

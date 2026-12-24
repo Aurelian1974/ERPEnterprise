@@ -11,6 +11,7 @@ BEGIN
     --     si diferentele de valoare ale compensarilor au persoane cu 100% (54664); inventarul trece in „diferente stabilite”;
     --   2 redeschiderea: inapoi la „numarare inchisa”, fara aprobare;
     --   3 aprobarea directorului economic, doar la diferente stabilite si doar cand minusul net depaseste CountApprovalThreshold.
+    -- Cifrele (SP-29): inventarul (Status) 3 numarare inchisa, 4 diferente stabilite; @Action are valorile 1–3 de mai sus.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -32,7 +33,7 @@ BEGIN
                                   WHERE InventoryCountId = @Id AND IsForeignSerial = 0 AND DiffQty < 0 AND SettledQty <> -DiffQty);
         IF @Unsettled > 0
         BEGIN
-            DECLARE @UnsettledMessage nvarchar(400) = CONCAT(@Unsettled, N' minusuri nu au cauzele stabilite pentru toată cantitatea.');
+            DECLARE @UnsettledMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(@Unsettled, N' minusuri nu au cauzele stabilite pentru toată cantitatea.'));
             THROW 54656, @UnsettledMessage, 1;
         END;
         IF EXISTS (SELECT 1 FROM inv.ufn_InventoryShrinkage(@Id) WHERE ShrinkageQty > AdmittedQty)
@@ -41,7 +42,7 @@ BEGIN
                    AND ISNULL((SELECT SUM(SharePct) FROM inv.InventoryImputation WHERE InventoryDifferenceId = d.Id), 0) <> 100)
            OR EXISTS (SELECT 1 FROM inv.InventoryCompensation AS x WHERE x.InventoryCountId = @Id AND x.ValueDiff > 0
                       AND ISNULL((SELECT SUM(SharePct) FROM inv.InventoryImputation WHERE InventoryCompensationId = x.Id), 0) <> 100)
-            THROW 54664, N'Imputările cer persoanele cu procente care fac 100%.', 1;
+            THROW 54664, N'Imputările cer persoanele cu procente care fac 100%%.', 1;
 
         UPDATE inv.InventoryCount SET Status = 4, SettledAt = SYSUTCDATETIME(), SettledBy = @UserId, ApprovedAt = NULL, ApprovedBy = NULL,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId

@@ -8,6 +8,8 @@ BEGIN
     -- de deschidere cu rulajele cumulate (ultima zi a lunii dinaintea startului, cand startul nu e in ianuarie); lunile anului de dinaintea
     -- startului se inchid ca importate; soldurile clientilor, furnizorilor si caselor trebuie sa fie egale cu evidenta operativa preluata
     -- (aceleasi concordante ca la inchidere, la ziua dinaintea startului; 51915). Anul financiar al startului trebuie sa existe (51901).
+    -- Cifrele (SP-29): importul (Status) 1 ciorna, 2 validat; luna (AccountingPeriod.Status) 3 inchisa; linia (Side) 1 debit, 2 credit; nota (SourceKind) 5 deschidere;
+    -- zona concordantei (Area) 1 clienti, 2 furnizori, 3 casa, 4 stocuri, 5 marfuri nefacturate, 6 banci, 7 avansuri spre decontare, 8 TVA neexigibila.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -56,10 +58,10 @@ BEGIN
     -- Zona diferentei, cu denumirile ecranului concordantelor (recon.area.1-8; R132).
     DECLARE @Differences TABLE (Area tinyint, KeyId int, KeyName nvarchar(200), Ledger decimal(19,2), Subledger decimal(19,2), Difference decimal(19,2));
     INSERT INTO @Differences EXEC fin.usp_Reconciliation_Get @CompanyId = @CompanyId, @AsOf = @Before, @Explain = 0;
-    DECLARE @Mismatch nvarchar(400) = (SELECT TOP (1) CONCAT(CASE Area WHEN 1 THEN N'Clienți' WHEN 2 THEN N'Furnizori' WHEN 3 THEN N'Casă'
+    DECLARE @Mismatch nvarchar(2048) = core.fn_ThrowMessage((SELECT TOP (1) CONCAT(CASE Area WHEN 1 THEN N'Clienți' WHEN 2 THEN N'Furnizori' WHEN 3 THEN N'Casă'
         WHEN 4 THEN N'Stocuri' WHEN 5 THEN N'Mărfuri nefacturate (408)' WHEN 6 THEN N'Bănci' WHEN 7 THEN N'Avansuri spre decontare (542)'
         WHEN 8 THEN N'TVA neexigibilă (4428)' ELSE CONCAT(N'Zona ', Area) END, N' · ', ISNULL(KeyName, N'—'),
-        N': soldul importat ', Ledger, N', evidența preluată ', Subledger, N'.') FROM @Differences ORDER BY Area, KeyName);
+        N': soldul importat ', Ledger, N', evidența preluată ', Subledger, N'.') FROM @Differences ORDER BY Area, KeyName));
     IF @Mismatch IS NOT NULL
         THROW 51915, @Mismatch, 1;
 

@@ -10,6 +10,8 @@ BEGIN
     -- de trezorerie (serializeaza validarile pe aceeasi casa, SP-16), apoi zilele. Actualizeaza registrul zilei documentului si soldul de
     -- inceput al zilelor deschise ulterioare; refuza ziua inchisa (51004), soldul negativ in orice zi de la data documentului (51005) si
     -- soldul initial dupa alte documente (51017). Numarul vine din serie (C#); soldul initial nu are numar.
+    -- Cifrele (SP-29): documentul (Kind) 1 chitanta, 2 dispozitie de incasare, 3 dispozitie de plata, 4 sold initial, (Status) 1 ciorna, 2 validat, 3 stornat;
+    -- ziua (CashRegisterDay.Status) 1 deschisa, 2 inchisa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -78,8 +80,8 @@ BEGIN
     ORDER BY [Day];
     IF @NegativeDay IS NOT NULL
     BEGIN
-        DECLARE @Message nvarchar(400) = CONCAT(N'Soldul casei ar deveni negativ în ziua ', FORMAT(@NegativeDay, 'dd.MM.yyyy'), N': ',
-            FORMAT(@NegativeBalance, 'N2', 'ro-RO'), N'.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Soldul casei ar deveni negativ în ziua ', FORMAT(@NegativeDay, 'dd.MM.yyyy'), N': ',
+            FORMAT(@NegativeBalance, 'N2', 'ro-RO'), N'.'));
         THROW 51005, @Message, 1;
     END;
 

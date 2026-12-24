@@ -30,7 +30,7 @@ BEGIN
 
     IF @CapitalPercent + ISNULL((SELECT SUM(CapitalPercent) FROM core.CompanyShareholding WITH (UPDLOCK, HOLDLOCK)
                                  WHERE HeldCompanyId = @HeldCompanyId AND (@Id IS NULL OR Id <> @Id)), 0) > 100
-        THROW 50056, N'Participațiile la capitalul firmei depășesc împreună 100%.', 1;
+        THROW 50056, N'Participațiile la capitalul firmei depășesc împreună 100%%.', 1;
 
     -- Ciclu de control: urcand de la detinator pe firmele-mama (detinere peste 50%) nu trebuie sa ajungem la firma detinuta.
     IF @HolderCompanyId IS NOT NULL AND @CapitalPercent > 50

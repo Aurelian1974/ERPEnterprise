@@ -7,6 +7,7 @@ BEGIN
     -- Inceputul finalizarii (02.05, S6 3.9 pasul 1), in tranzactia finalizarii: blocheaza inventarul si verifica diferentele stabilite (54656),
     -- perisabilitatea in norma (54657), imputarile complete (54664), aprobarea peste prag (54665) si procesul-verbal semnat atasat (54663).
     -- Intoarce antetul, diferentele de inregistrat (fara seriile din alta gestiune), corectiile de lot (documentul SL) si motivele COUNT_*.
+    -- Cifrele (SP-29): inventarul (Status) 4 diferente stabilite; compensarea (Kind) 2 corectie de lot.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -27,7 +28,7 @@ BEGIN
                AND ISNULL((SELECT SUM(SharePct) FROM inv.InventoryImputation WHERE InventoryDifferenceId = d.Id), 0) <> 100)
        OR EXISTS (SELECT 1 FROM inv.InventoryCompensation AS x WHERE x.InventoryCountId = @Id AND x.ValueDiff > 0
                   AND ISNULL((SELECT SUM(SharePct) FROM inv.InventoryImputation WHERE InventoryCompensationId = x.Id), 0) <> 100)
-        THROW 54664, N'Imputările cer persoanele cu procente care fac 100%.', 1;
+        THROW 54664, N'Imputările cer persoanele cu procente care fac 100%%.', 1;
 
     DECLARE @Threshold decimal(19,2) = (SELECT CountApprovalThreshold FROM inv.StockSettings WHERE CompanyId = @CompanyId);
     DECLARE @NetMinus decimal(19,2) = ISNULL((SELECT -SUM(DiffValue) FROM inv.InventoryDifference WHERE InventoryCountId = @Id AND IsForeignSerial = 0), 0);

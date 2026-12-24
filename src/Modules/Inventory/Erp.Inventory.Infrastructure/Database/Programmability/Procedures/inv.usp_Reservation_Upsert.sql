@@ -26,6 +26,8 @@ BEGIN
     -- asteptare (decizia 4) sau, fara @AllowWaiting, e refuzat (54551). Rezervarea provizorie nu blocheaza nimic (decizia 1). Rezervarea generica
     -- (fara lot si serie) se tine in inv.ReservationBalance; cea specifica pe randul de sold al lotului (inv.Stock.ReservedQty). Schimbarea cheii
     -- anuleaza rezervarea veche si creeaza una noua. Coduri: 54551, 54553, 54554, 54558, 54105.
+    -- Cifrele (SP-29): rezervarea (Kind) 1 ferma, 2 provizorie, (Status) 1 activa, 2 in asteptare, 3 partial livrata, 4 livrata, 6 anulata, 7 neacoperita;
+    -- jurnalul (Action) 1 creare, 2 ajustare, 6 anulare; gestiunea (Kind) 3 tranzit, 4 custodie, (Purpose) 1 obisnuita; lotul (Status) 1 disponibil; seria (Status) 1 in stoc.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -146,8 +148,8 @@ BEGIN
         END;
         IF @NewWaiting > 0 AND @AllowWaiting = 0
         BEGIN
-            DECLARE @Short nvarchar(400) = CONCAT(N'Disponibil insuficient: se pot rezerva ', FORMAT(@Open + @Delta, N'0.######', 'ro-RO'), N' din ',
-                FORMAT(@Need, N'0.######', 'ro-RO'), N'.');
+            DECLARE @Short nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Disponibil insuficient: se pot rezerva ', FORMAT(@Open + @Delta, N'0.######', 'ro-RO'), N' din ',
+                FORMAT(@Need, N'0.######', 'ro-RO'), N'.'));
             THROW 54551, @Short, 1;
         END;
     END;

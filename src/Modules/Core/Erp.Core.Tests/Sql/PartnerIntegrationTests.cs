@@ -201,6 +201,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
 
     [Fact]
     [Trait("Criteriu", "02.01-A9")]
+    [Trait("Criteriu", "R222")]
     public async Task Invalid_or_duplicate_fiscal_code_and_duplicate_code_are_refused()
     {
         var code = Code();
@@ -211,6 +212,12 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
 
         var duplicateFiscal = await Assert.ThrowsAsync<ErpException>(async () => await Send(Legal(Code(), "Alt partener", cui, properties: await Segment())));
         Assert.Equal("CORE_PARTNER_DUPLICATE_FISCAL_CODE", duplicateFiscal.Code);
+
+        // R222: numele cu „%” ajunge neschimbat in mesaj (THROW il citeste ca format).
+        var (cottonCode, cottonCui) = (Code(), NewFiscalCode());
+        await Send(Legal(cottonCode, "Bumbac 100% Natural SRL", cottonCui, properties: await Segment()));
+        var cotton = await Assert.ThrowsAsync<ErpException>(async () => await Send(Legal(Code(), "Alt partener", cottonCui, properties: await Segment())));
+        Assert.StartsWith($"Partenerul „Bumbac 100% Natural SRL” (cod {cottonCode}) cu acest CUI există deja", cotton.Message, StringComparison.Ordinal);
 
         var duplicateCode = await Assert.ThrowsAsync<ErpException>(async () =>
             await Send(Legal(code.ToLowerInvariant(), "Alt partener", NewFiscalCode(), properties: await Segment())));

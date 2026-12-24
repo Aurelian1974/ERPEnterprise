@@ -240,6 +240,7 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
     }
 
     [Fact]
+    [Trait("Criteriu", "R222")]
     public async Task Settings_are_saved_with_optimistic_concurrency_limits_and_permission()
     {
         var company = await NewCompany();
@@ -283,6 +284,13 @@ public sealed class PurchasingConfigurationIntegrationTests(PurchasingDatabase d
                 @QtyVarianceTolerancePct = 0, @EInvoiceAutoMatch = 1, @EInvoiceAutoLearn = 1, @EInvoiceAutoDraft = 0, @RowVersion = @rowVersion, @UserId = 1;
             """, new { company, rowVersion = current.RowVersion }));
         Assert.Equal(53008, error.Number);
+        // R222: mesajul fix cu „%” ajunge intreg la utilizator (nedublat in THROW, ar fi fost gol).
+        var shelfLife = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => Query<int>("""
+            EXEC purch.usp_ReceiptSettings_Save @CompanyId = @company, @BlindReceipt = 0, @BlindRecountAllowed = 0, @ReceiptCommitteeMode = 0,
+                @ReceiptMinShelfLifePct = 101, @RowVersion = @rowVersion, @UserId = 1;
+            """, new { company, rowVersion = current.RowVersion }));
+        Assert.Equal((53008, "Setările recepției nu sunt valide: modul comisiei 0, 1 sau 2, termenul minim între 0 și 100%, pragul nenegativ."),
+            (shelfLife.Number, shelfLife.Message));
 
         Permissions.Remove(PurchasingPermissions.SettingsManage);
         Assert.Equal("CORE_FORBIDDEN", (await Refused(() => Send(Edit(current), companyId: company))).Code);

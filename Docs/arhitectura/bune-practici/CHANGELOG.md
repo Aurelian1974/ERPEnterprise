@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Semnul % în mesajele THROW din 24.12.2026
+
+Făcută de Claude pe 24.12.2026 (R222 din [Rămase generale](../RAMASE-GENERALE.md)), cu fraza aprobată de Aurelian în aceeași zi.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SP-04` | În mesajul lui `THROW`, `%` se scrie `%%`; mesajul dat prin variabilă trece prin `core.fn_ThrowMessage`. Mesajele fixe sunt verificate automat în `build/check-sql-scripts.ps1` | Măsurat pe SQL Server 2022 și 2025: `THROW` citește `%` ca format, deci semnul se pierdea sau mesajul ajungea gol |
+
 ## Verificarea regulii NET-14 și starea excepțiilor din 24.12.2026
 
 Făcută de Claude pe 24.12.2026 (R155 din [Rămase generale](../RAMASE-GENERALE.md)), cu textele aprobate de Aurelian în aceeași zi. Nicio regulă nouă.

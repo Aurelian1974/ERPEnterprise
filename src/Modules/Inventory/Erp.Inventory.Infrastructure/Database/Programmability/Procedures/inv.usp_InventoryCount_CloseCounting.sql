@@ -8,6 +8,7 @@ BEGIN
     -- Inchiderea numararii (02.05, S6 3.3, 3.4): toate cheile din instantaneu au cantitate sau zero confirmat in runda 1 (54654), nicio
     -- renumarare ceruta nu lipseste (54655); diferentele (faptic − scriptic) pe fiecare cheie, cu costul unitar si valoarea; gestiunea blocata de
     -- inventar (modul 1) se deblocheaza, iar inghetarea articolelor (modul 2) se termina odata cu starea „numarare inchisa”.
+    -- Cifrele (SP-29): inventarul (Status) 2 in numarare, 3 numarare inchisa; rotunjirea implicita: 2 zecimale, modul 1 (jumatatea se departeaza de zero).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -30,13 +31,13 @@ BEGIN
     DECLARE @Missing int = (SELECT COUNT(*) FROM #Keys WHERE InSnapshot = 1 AND R1 IS NULL);
     IF @Missing > 0
     BEGIN
-        DECLARE @MissingMessage nvarchar(400) = CONCAT(@Missing, N' linii din evidență nu au cantitate numărată și nici zero confirmat.');
+        DECLARE @MissingMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(@Missing, N' linii din evidență nu au cantitate numărată și nici zero confirmat.'));
         THROW 54654, @MissingMessage, 1;
     END;
     DECLARE @Pending int = (SELECT COUNT(*) FROM #Keys WHERE FinalQty IS NULL);
     IF @Pending > 0
     BEGIN
-        DECLARE @PendingMessage nvarchar(400) = CONCAT(@Pending, N' linii cer renumărare și nu au fost renumărate.');
+        DECLARE @PendingMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(@Pending, N' linii cer renumărare și nu au fost renumărate.'));
         THROW 54655, @PendingMessage, 1;
     END;
 

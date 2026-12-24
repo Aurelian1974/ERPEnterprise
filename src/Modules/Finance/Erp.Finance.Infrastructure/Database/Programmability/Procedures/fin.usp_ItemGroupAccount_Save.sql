@@ -8,6 +8,7 @@ AS
 BEGIN
     -- Contul unei chei (Revenue, Expense, Stock, CostOfSales) pe o grupa de articole a firmei (C2 3.3, macheta c2-05); fara cont, atribuirea se
     -- sterge. Contul e o frunza a planului romanesc (51844); grupa trebuie sa existe (51863).
+    -- Cifrele (SP-29): planul (ChartOfAccounts.Kind) 1 romanesc.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -21,7 +22,7 @@ BEGIN
                           WHERE a.CodeKey = UPPER(@AccountCode) AND a.IsPostable = 1);
         IF @AccountId IS NULL
         BEGIN
-            DECLARE @Message nvarchar(200) = CONCAT(N'Contul ', @AccountCode, N' nu există sau are analitice.');
+            DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Contul ', @AccountCode, N' nu există sau are analitice.'));
             THROW 51844, @Message, 1;
         END;
     END;

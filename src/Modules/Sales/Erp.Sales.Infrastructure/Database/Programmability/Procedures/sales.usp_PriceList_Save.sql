@@ -26,6 +26,7 @@ BEGIN
     -- acelasi fel (52103); lantul fara cicluri, cel mult 3 parinti (52102). Lista folosita nu se dezactiveaza, iar lista implicita nu se dezactiveaza
     -- (52118). Codul unei liste folosite nu se schimba, nici moneda, baza de TVA sau felul (52014). Lista implicita noua o inlocuieste pe cea veche
     -- (aceeasi moneda). Cod duplicat (52021); referinta invalida (52018); date invalide (52019); lipsa (52020); versiune diferita (52017).
+    -- Cifrele (SP-29): lista (Kind) 1 de vanzare, 2 cu amanuntul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -34,7 +35,7 @@ BEGIN
 
     IF ISNULL(@Kind, 0) NOT IN (1, 2) OR @ValidFrom IS NULL OR (@ValidTo IS NOT NULL AND @ValidTo < @ValidFrom)
        OR @ParentAdjustPct NOT BETWEEN -90 AND 500 OR (@ParentPriceListId IS NULL AND @ParentAdjustPct <> 0)
-        THROW 52019, N'Lista nu e validă: felul, perioada și ajustarea față de părinte (între −90 și +500 %, doar cu părinte).', 1;
+        THROW 52019, N'Lista nu e validă: felul, perioada și ajustarea față de părinte (între −90 și +500 %%, doar cu părinte).', 1;
 
     IF @Kind = 2 AND (@CurrencyCode <> 'RON' OR @PricesIncludeVat = 0 OR @PartnerId IS NOT NULL OR @IsDefault = 1)
         THROW 52107, N'Lista cu amănuntul e în lei, cu TVA inclus, fără partener și nu e lista implicită.', 1;

@@ -45,6 +45,7 @@ BEGIN
     -- Proprietarul (21.11.2026): NULL = comun; altfel firma, cu punctul de lucru sau locatia ei. Un articol / partener nou il
     -- primeste mereu; la modificare se schimba doar cu @SaveOwner = 1 (importul il pastreaza). Accesul se verifica inainte, in
     -- core.usp_OwnerAccess_Check.
+    -- Cifrele (SP-29): PartnerType 4 persoana fizica (singura cu CNP).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -66,7 +67,7 @@ BEGIN
     IF @FiscalCode IS NOT NULL
        AND EXISTS (SELECT 1 FROM core.Partner WITH (UPDLOCK, HOLDLOCK) WHERE FiscalCode = @FiscalCode AND (@Id IS NULL OR Id <> @Id))
     BEGIN
-        DECLARE @Existing nvarchar(2000) = (
+        DECLARE @Existing nvarchar(2048) = core.fn_ThrowMessage((
             SELECT TOP (1) FORMATMESSAGE(N'Partenerul „%s” (cod %s) cu acest CUI există deja %s și poate fi folosit pe facturi, NIR și celelalte documente.',
                    p.Name, p.Code,
                    CASE WHEN p.OwnerCompanyId IS NULL THEN N'ca partener comun al grupului'
@@ -76,7 +77,7 @@ BEGIN
             LEFT JOIN core.Branch AS b ON b.Id = p.OwnerBranchId
             LEFT JOIN core.Location AS l ON l.Id = p.OwnerLocationId
             WHERE p.FiscalCode = @FiscalCode AND (@Id IS NULL OR p.Id <> @Id)
-            ORDER BY p.Id);
+            ORDER BY p.Id));
         THROW 50002, @Existing, 1;
     END;
 

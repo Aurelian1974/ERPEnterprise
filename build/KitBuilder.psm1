@@ -320,6 +320,15 @@ function Test-KitScripts {
             }
         }
 
+        # SP-04: THROW citeste % din mesaj ca inceput de format; nedublat, semnul se pierde sau mesajul ajunge gol.
+        if ($item.Kind -eq 'Programmability') {
+            foreach ($match in [regex]::Matches($code, "(?i)\bTHROW\s+@?\w+\s*,\s*N?'((?:[^']|'')*)'")) {
+                if ($match.Groups[1].Value.Replace('%%', '').Contains('%')) {
+                    $errors.Add("${relative}: mesajul «$($match.Groups[1].Value)» din THROW are % nedublat; se scrie %% (SP-04).")
+                }
+            }
+        }
+
         if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and $companyTables.Count -gt 0 -and
             $code -notmatch '@CompanyId\b' -and $text -notmatch 'SP-25, exceptie') {
             foreach ($match in [regex]::Matches($code, '\b(\w+)\.\[?(\w+)\]?')) {

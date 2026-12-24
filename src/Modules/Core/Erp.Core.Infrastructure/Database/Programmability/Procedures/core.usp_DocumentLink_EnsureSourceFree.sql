@@ -9,6 +9,7 @@ BEGIN
     -- Regula 6 din 02.01, 3.6: o linie sursa preluata (legatura in ciorna sau activa) nu se mai modifica, nu se sterge, iar documentul
     -- ei nu se anuleaza (50046). Modulul sursa o apeleaza in tranzactia modificarii; blocheaza sursa, ca o preluare simultana sa astepte.
     -- @AllLines = 1: tot documentul (anulare); altfel doar liniile din @LineIds (modificare sau stergere de linii).
+    -- Cifrele (SP-29): legatura (State) 1 ciorna, 2 activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,9 +29,9 @@ BEGIN
 
     IF @Dest IS NOT NULL
     BEGIN
-        DECLARE @Message nvarchar(400) = CONCAT(
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(
             CASE WHEN @Line IS NULL THEN N'Documentul a fost deja preluat' ELSE CONCAT(N'Linia ', @Line, N' a fost deja preluată') END,
-            N' în ', @Dest, N' ', @DestId, N'; se poate doar închide restul, cu motiv.');
+            N' în ', @Dest, N' ', @DestId, N'; se poate doar închide restul, cu motiv.'));
         THROW 50046, @Message, 1;
     END;
 END;

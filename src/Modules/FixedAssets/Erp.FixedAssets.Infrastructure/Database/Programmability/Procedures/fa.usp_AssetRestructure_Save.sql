@@ -17,6 +17,7 @@ BEGIN
     -- salvare. Compunerea: cel putin doua surse (65470) si o singura tinta noua. Descompunerea: o sursa si cel putin doua fise rezultate (65481), cu
     -- procente care fac 100 % sau valori brute explicite (65480). Sursele: fise in functiune sau amortizate complet, fara componente active (65472).
     -- 65015 inexistenta, 65016 versiunea, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna; fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune, 3 conservata, 4 amortizata complet.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -53,7 +54,7 @@ BEGIN
             OR (EXISTS (SELECT 1 FROM @Targets WHERE SharePercent IS NOT NULL) AND EXISTS (SELECT 1 FROM @Targets WHERE GrossAmount IS NOT NULL))
             OR EXISTS (SELECT 1 FROM @Targets WHERE SharePercent <= 0 OR GrossAmount <= 0)
             OR (EXISTS (SELECT 1 FROM @Targets WHERE SharePercent IS NOT NULL) AND (SELECT SUM(SharePercent) FROM @Targets) <> 100)
-            THROW 65480, N'Repartizarea folosește pe toate fișele rezultate fie procente pozitive care fac 100 %, fie valori brute pozitive.', 1;
+            THROW 65480, N'Repartizarea folosește pe toate fișele rezultate fie procente pozitive care fac 100 %%, fie valori brute pozitive.', 1;
     END;
 
     -- Compunerea fiselor nepuse in functiune (raspunsul 10, plan 5.1): toate sursele in starea 1; tinta ramane in curs, iar PIF-ul se face pe ea.

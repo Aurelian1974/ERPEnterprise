@@ -1124,6 +1124,7 @@ Proceduri stocate principale (convenție de nume `core.usp_<Entitate>_<Acțiune>
 | `core.usp_ItemVariant_Save`, `usp_ItemVariant_SetActive` | Coduri de bare ale variantei, dezactivare și reactivare | Nu |
 | `core.usp_ItemFamily_Save`, `usp_ValueList_Save` | Familii și liste de valori; refac `ValueListGroupAncestor` și `Depth`; refuză schimbarea axelor după `LockedAt` | Nu |
 | `core.fn_ItemVariant_BuildNames` | Funcție inline: SKU și denumire din șabloanele familiei | Nu |
+| `core.fn_ThrowMessage` | Mesajul unui `THROW` dat prin variabilă: dublează `%` și taie la 2.047 de caractere (`SP-04`) | Da |
 | `core.usp_User_GetPermissions` | Permisiunile efective ale unui utilizator pe o firmă | Nu (doar Nucleu) |
 | `core.usp_Outbox_FetchBatch` | Lot de mesaje cu `UPDLOCK, READPAST` | Nu |
 | `core.usp_Audit_Search` | Căutare în jurnalul de audit, paginată | Nu |

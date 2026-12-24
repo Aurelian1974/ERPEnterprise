@@ -67,7 +67,7 @@ BEGIN
                                     JOIN core.ItemVariant AS iv ON iv.ItemId = i.Id WHERE s.InventoryCountId = o.Id AND iv.Id = v.ItemVariantId)));
     IF @Overlap IS NOT NULL
     BEGIN
-        DECLARE @OverlapMessage nvarchar(400) = CONCAT(N'Inventarul ', @Overlap, N' acoperă deja aceleași articole în gestiune.');
+        DECLARE @OverlapMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Inventarul ', @Overlap, N' acoperă deja aceleași articole în gestiune.'));
         THROW 54651, @OverlapMessage, 1;
     END;
 

@@ -11,6 +11,8 @@ BEGIN
     -- Recontarea unei note automate (C2 4.6): doar notele automate validate (51850), in luni care nu sunt inchise (51854). Versiunea veche (liniile,
     -- ca JSON) trece in fin.JournalEntryHistory; liniile se rescriu cu conturile date (cod de cont, ca la fin.usp_JournalEntry_Insert), numarul si
     -- data raman; verificarile din fin.usp_JournalEntry_Check. Intoarce versiunea veche si totalurile, pentru NotaContabilaRecontata.
+    -- Cifrele (SP-29): nota (Status) 2 validata, (SourceKind) 1 din eveniment (automata); luna (AccountingPeriod.Status) 3 inchisa, 4 blocata;
+    -- linia (Side) 1 debit, 2 credit; planul (ChartOfAccounts.Kind) 1 romanesc.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -45,7 +47,7 @@ BEGIN
     DECLARE @Missing nvarchar(20) = (SELECT TOP (1) AccountCode FROM @New WHERE AccountId IS NULL ORDER BY LineNumber);
     IF @Missing IS NOT NULL
     BEGIN
-        DECLARE @Message nvarchar(200) = CONCAT(N'Contul ', @Missing, N' nu există în planul de conturi.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Contul ', @Missing, N' nu există în planul de conturi.'));
         THROW 51844, @Message, 1;
     END;
 

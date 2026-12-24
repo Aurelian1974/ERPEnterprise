@@ -9,6 +9,7 @@ BEGIN
     -- Felul unei linii de serviciu pe factura in ciorna (02.04 A5 regula 3, A6 4.3): serviciu (2), cost de achizitie (3, „408 = 401”, repartizat apoi pe NIR-uri) sau
     -- taxe vamale refacturate de comisionar (6, „446 = 401”, fara TVA). Marfa, avansul si garantia nu se schimba; o linie de cost deja consumata de un NIR sau de un
     -- CA nu se mai muta (53667). Factura iese din ciorna doar prin validare (53403).
+    -- Cifrele (SP-29): factura (Status) 1 ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -25,7 +26,7 @@ BEGIN
     IF @Kind NOT IN (2, 3, 6) OR @LineKind NOT IN (2, 3, 6)
         THROW 53667, N'Doar liniile de serviciu se pot marca drept cost de achiziție sau taxe vamale refacturate.', 1;
     IF @LineKind = 6 AND @VatRon <> 0
-        THROW 53667, N'Taxele vamale refacturate nu au TVA: alegeți o cotă de 0% pe linie înainte de marcare.', 1;
+        THROW 53667, N'Taxele vamale refacturate nu au TVA: alegeți o cotă de 0%% pe linie înainte de marcare.', 1;
     IF @Kind = 3 AND @LineKind <> 3
        AND EXISTS (SELECT 1 FROM purch.LandedCostConsumption WHERE SourceType = 'SupplierInvoiceLine' AND SourceLineId = @LineId)
         THROW 53667, N'Costul de achiziție a fost deja repartizat pe un NIR sau un CA.', 1;

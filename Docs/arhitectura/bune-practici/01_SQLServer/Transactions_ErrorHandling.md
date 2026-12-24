@@ -20,12 +20,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SP-04 — Erorile de business se semnalează cu `THROW` și un cod din plaja modulului
 - Nivel: O
-- Detalii: Erorile de business se semnalează cu `THROW 5xxxx, N'mesaj', 1;` folosind un cod din plaja modulului (tabelul de la sfârșitul fișierului; nu se deduce din ordinea modulelor). Codul e mapat în C# la o eroare cu cod stabil (`NET-09`). Fără `RAISERROR`, fără coduri de retur pentru erori.
-- Motiv: Codul e singura legătură stabilă dintre eroarea din SQL și mesajul afișat utilizatorului (`NET-09`).
+- Detalii: Erorile de business se semnalează cu `THROW 5xxxx, N'mesaj', 1;` folosind un cod din plaja modulului (tabelul de la sfârșitul fișierului; nu se deduce din ordinea modulelor). Codul e mapat în C# la o eroare cu cod stabil (`NET-09`). Fără `RAISERROR`, fără coduri de retur pentru erori. În mesajul lui `THROW`, `%` se scrie `%%`; mesajul dat prin variabilă trece prin `core.fn_ThrowMessage`, într-o variabilă `nvarchar(2048)`.
+- Motiv: Codul e singura legătură stabilă dintre eroarea din SQL și mesajul afișat utilizatorului (`NET-09`). `THROW` citește `%` ca început de format: nedublat, semnul se pierde sau mesajul ajunge gol.
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Corect: `THROW 52003, N'Doar o ciornă poate fi validată.', 1;`
 - Greșit: `RAISERROR(…)`, `RETURN -1`, un cod din plaja altui modul
-- Verificare: teste de integrare pe fiecare `THROW` (`TST-03`)
+- Verificare: teste de integrare pe fiecare `THROW` (`TST-03`); `build/check-sql-scripts.ps1` pentru `%` nedublat în mesajele fixe
 
 ## SP-14 — Baza de date rulează cu `READ_COMMITTED_SNAPSHOT ON`
 - Nivel: O

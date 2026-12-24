@@ -31,6 +31,7 @@ BEGIN
     -- JSON [accountId]); tintele JSON [{accountId, percent}] din planul alternativ, conturi frunza active, cu procente care fac 100 (51808);
     -- valoarea dimensiunii de tipul cerut (51021). Modificare cu RowVersion (51802); sursele si tintele se inlocuiesc.
     -- SP-25, exceptie: regulile tin de planurile alternative ale instalarii; @CompanyId (optional) e conditia regulii, nu firma curenta.
+    -- Cifrele (SP-29): planul (ChartOfAccounts.Kind) 1 romanesc, 2 alternativ; sursa (SourceKind) 1 un cont, 2 interval, 3 lista; DimensionCondition 1 o valoare anume.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -53,7 +54,7 @@ BEGIN
            OR EXISTS (SELECT 1 FROM @Sources AS s WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccount AS a WHERE a.Id = s.AccountId AND a.ChartId = @Statutory))))
         THROW 51021, N'Sursa regulii trebuie să fie din planul românesc.', 1;
     IF NOT EXISTS (SELECT 1 FROM @Goals) OR (SELECT SUM(PercentShare) FROM @Goals) <> 100 OR EXISTS (SELECT 1 FROM @Goals WHERE PercentShare <= 0)
-        THROW 51808, N'Țintele regulii trebuie să facă împreună 100%.', 1;
+        THROW 51808, N'Țintele regulii trebuie să facă împreună 100%%.', 1;
     IF EXISTS (SELECT 1 FROM @Goals AS g WHERE NOT EXISTS (SELECT 1 FROM fin.GlAccount AS a WHERE a.Id = g.AccountId AND a.ChartId = @ChartId
                                                            AND a.IsPostable = 1 AND a.IsActive = 1))
         THROW 51806, N'Țintele sunt conturi active, fără conturi copil, ale planului alternativ.', 1;

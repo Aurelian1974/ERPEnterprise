@@ -26,7 +26,7 @@ BEGIN
         THROW 53110, N'Toți furnizorii invitați au primit deja cererea.', 1;
     IF @Status = 1 AND (@Due < @Today OR @Due > ISNULL(@Delivery, @Due))
         THROW 53117, N'Termenul de răspuns e în trecut sau după data de livrare dorită.', 1;
-    -- Toti cei blocati in firma, in ordinea numelui; motivul poate lipsi. Lista prea lunga pentru THROW se termina cu „…” (purch.fn_ThrowMessage).
+    -- Toti cei blocati in firma, in ordinea numelui; motivul poate lipsi. Lista prea lunga pentru THROW se termina cu „…” (core.fn_ThrowMessage).
     DECLARE @Blocked nvarchar(max) = (
         SELECT STRING_AGG(CAST(CONCAT(p.Name, N': ' + NULLIF(t.BlockReason, N''), N' (blocat în firmă)') AS nvarchar(max)), N'; ') WITHIN GROUP (ORDER BY p.Name, p.Id)
         FROM purch.RfqSupplier AS s
@@ -35,7 +35,7 @@ BEGIN
         WHERE s.RfqId = @Id AND s.[Status] = 1);
     IF @Blocked IS NOT NULL
     BEGIN
-        DECLARE @BlockedMessage nvarchar(2048) = purch.fn_ThrowMessage(CONCAT(N'Furnizori invitați blocați: ', @Blocked, N'.'));
+        DECLARE @BlockedMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Furnizori invitați blocați: ', @Blocked, N'.'));
         THROW 53010, @BlockedMessage, 1;
     END;
     IF @Existing IS NULL AND @Number IS NULL

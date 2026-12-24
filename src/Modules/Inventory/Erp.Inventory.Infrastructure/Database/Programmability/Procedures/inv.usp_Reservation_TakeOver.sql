@@ -12,6 +12,7 @@ BEGIN
     -- pierduta. Aceeasi cheie (gestiune, depozit, varianta); destinatia generica sau pe acelasi lot. Jurnal in ambele, cu legatura reciproca.
     -- Fara motiv sau de la o rezervare pe serie (protejata: bucata anume a unei comenzi, posibil facturata in avans): 54556; rezervari
     -- inexistente: 54555; stari sau cantitati nepotrivite: 54557.
+    -- Cifrele (SP-29): rezervarea (Kind) 1 ferma, (Status) 1 activa, 2 in asteptare, 3 partial livrata, 7 neacoperita; jurnalul (Action) 9 preluare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -39,9 +40,9 @@ BEGIN
                                            OR (t.LotId IS NOT NULL AND ISNULL(s.LotId, 0) <> t.LotId) OR t.SerialId IS NOT NULL))
         THROW 54557, N'Rezervările trebuie să fie pe aceeași gestiune și articol; destinația, generică sau pe același lot.', 1;
 
-    DECLARE @Message nvarchar(400);
-    SELECT @Message = CASE WHEN s.OpenQty < @Qty THEN CONCAT(N'Rezervarea sursă are doar ', FORMAT(s.OpenQty, N'0.######', 'ro-RO'), N' blocate.')
-                           WHEN t.Waiting < @Qty THEN CONCAT(N'Rezervarea destinație așteaptă doar ', FORMAT(t.Waiting, N'0.######', 'ro-RO'), N'.') END
+    DECLARE @Message nvarchar(2048);
+    SELECT @Message = core.fn_ThrowMessage(CASE WHEN s.OpenQty < @Qty THEN CONCAT(N'Rezervarea sursă are doar ', FORMAT(s.OpenQty, N'0.######', 'ro-RO'), N' blocate.')
+                           WHEN t.Waiting < @Qty THEN CONCAT(N'Rezervarea destinație așteaptă doar ', FORMAT(t.Waiting, N'0.######', 'ro-RO'), N'.') END)
     FROM @S AS s JOIN @S AS t ON t.Id = @TargetId
     WHERE s.Id = @SourceId;
     IF @Message IS NOT NULL

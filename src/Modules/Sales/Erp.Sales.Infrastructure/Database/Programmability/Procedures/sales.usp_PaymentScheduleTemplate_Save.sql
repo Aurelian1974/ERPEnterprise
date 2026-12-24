@@ -25,7 +25,7 @@ BEGIN
        OR EXISTS (SELECT 1 FROM @L WHERE Pct <= 0 OR DaysAfter < 0 OR DaysAfter > 730)
        OR (SELECT SUM(Pct) FROM @L) <> 100
        OR EXISTS (SELECT DaysAfter FROM @L GROUP BY DaysAfter HAVING COUNT(*) > 1)
-        THROW 52570, N'Șablonul nu e valid: codul, denumirea și tranșele (procente pozitive cu suma 100 %, zile distincte între 0 și 730).', 1;
+        THROW 52570, N'Șablonul nu e valid: codul, denumirea și tranșele (procente pozitive cu suma 100 %%, zile distincte între 0 și 730).', 1;
 
     BEGIN TRANSACTION;
     IF @Id IS NOT NULL

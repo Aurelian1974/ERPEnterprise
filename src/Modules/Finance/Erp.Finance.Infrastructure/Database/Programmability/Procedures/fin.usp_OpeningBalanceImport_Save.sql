@@ -10,6 +10,8 @@ BEGIN
     -- openingDebit, openingCredit, turnoverDebit, turnoverCredit, closingDebit, closingCredit}]. Verificari: un singur import validat pe firma
     -- (51916), conturi frunza active ale planului romanesc (51844), partenerul cerut de cont (51846), sold initial + rulaje = sold final pe rand si
     -- total debit = total credit pe fiecare coloana (51914). Intoarce Id-ul importului.
+    -- Cifrele (SP-29): importul (Status) 1 ciorna, 2 validat, 3 anulat; contul (PartyRequirement) 1 partener obligatoriu, 3 partener sau angajat;
+    -- planul (ChartOfAccounts.Kind) 1 romanesc.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -30,16 +32,16 @@ BEGIN
     LEFT JOIN fin.GlAccount AS a ON a.ChartId = @Chart AND a.CodeKey = UPPER(j.AccountCode) AND a.IsPostable = 1 AND a.IsActive = 1
         AND (a.CompanyId IS NULL OR a.CompanyId = @CompanyId);
 
-    DECLARE @Message nvarchar(400), @Row int;
-    SELECT TOP (1) @Row = RowNumber, @Message = CONCAT(N'Rândul ', RowNumber, N': contul ', AccountCode, N' nu există, are analitice sau e inactiv.')
+    DECLARE @Message nvarchar(2048), @Row int;
+    SELECT TOP (1) @Row = RowNumber, @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', RowNumber, N': contul ', AccountCode, N' nu există, are analitice sau e inactiv.'))
     FROM @New WHERE AccountId IS NULL ORDER BY RowNumber;
     IF @Row IS NOT NULL
         THROW 51844, @Message, 1;
-    SELECT TOP (1) @Row = RowNumber, @Message = CONCAT(N'Rândul ', RowNumber, N': contul ', AccountCode, N' cere partenerul.')
+    SELECT TOP (1) @Row = RowNumber, @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', RowNumber, N': contul ', AccountCode, N' cere partenerul.'))
     FROM @New WHERE PartyRequirement IN (1, 3) AND PartnerId IS NULL ORDER BY RowNumber;
     IF @Row IS NOT NULL
         THROW 51846, @Message, 1;
-    SELECT TOP (1) @Row = RowNumber, @Message = CONCAT(N'Rândul ', RowNumber, N' (', AccountCode, N'): soldul inițial + rulajele nu dau soldul final.')
+    SELECT TOP (1) @Row = RowNumber, @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', RowNumber, N' (', AccountCode, N'): soldul inițial + rulajele nu dau soldul final.'))
     FROM @New WHERE OpeningDebit - OpeningCredit + TurnoverDebit - TurnoverCredit <> ClosingDebit - ClosingCredit ORDER BY RowNumber;
     IF @Row IS NOT NULL
         THROW 51914, @Message, 1;

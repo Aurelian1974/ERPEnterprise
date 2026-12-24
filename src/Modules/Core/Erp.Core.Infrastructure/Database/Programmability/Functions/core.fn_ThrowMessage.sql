@@ -1,4 +1,4 @@
-CREATE OR ALTER FUNCTION purch.fn_ThrowMessage(@Text nvarchar(max))
+CREATE OR ALTER FUNCTION core.fn_ThrowMessage(@Text nvarchar(max))
 RETURNS nvarchar(2048)
 AS
 BEGIN

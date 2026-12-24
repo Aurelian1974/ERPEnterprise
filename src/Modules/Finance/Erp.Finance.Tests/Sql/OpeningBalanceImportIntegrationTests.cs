@@ -61,6 +61,7 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
 
     [Fact]
     [Trait("Criteriu", "02.02-C3-A11")]
+    [Trait("Criteriu", "R222")]
     public async Task An_unbalanced_or_mismatching_import_is_refused_and_a_mid_year_start_carries_opening_balances_and_turnovers()
     {
         await Send(new CreateFiscalYear(2026));
@@ -74,6 +75,10 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
         var unbalanced = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ImportOpeningBalances(April, "balanta.xlsx",
             [Row(1, "5121", od: "100", cd: "100"), Row(2, "1012", oc: "90", cc: "90")])));
         Assert.Equal("FIN_OPENING_BALANCE_UNBALANCED", unbalanced.Code);
+
+        // R222: contul scris gresit in fisier apare intreg in mesaj, si cu „%” (THROW il citeste ca format).
+        var unknown = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ImportOpeningBalances(April, "balanta.xlsx", [Row(1, "628%", od: "1", cd: "1")])));
+        Assert.Equal("Rândul 1: contul 628% nu există, are analitice sau e inactiv.", unknown.Message);
 
         // 401 pe furnizor fara partida preluata in F3: validarea e refuzata (51915) si nimic nu ramane scris.
         var mismatch = await Send(new ImportOpeningBalances(April, "balanta.xlsx", [Row(1, "628", td: "595", cd: "595"), Row(2, "401", tc: "595", cc: "595", partner: supplier)]));

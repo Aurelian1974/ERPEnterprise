@@ -13,6 +13,7 @@ AS
 BEGIN
     -- Inchiderea manuala a restului unei linii sursa pe un grup de consum (02.01, 3.6.2 si regula 6): cantitatea inchisa nu mai apare
     -- ca disponibila (de exemplu „de primit” pe comanda). Cel mult restul liniei (50045); o linie deja inchisa se redeschide intai.
+    -- Cifrele (SP-29): legatura (State) 1 ciorna, 2 activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -38,8 +39,8 @@ BEGIN
           AND ConsumptionGroup = @ConsumptionGroup AND State IN (1, 2)), 0);
     IF @ClosedQty > @Remaining
     BEGIN
-        DECLARE @Message nvarchar(300) = CONCAT(N'Cantitatea închisă (', FORMAT(@ClosedQty, 'G29'), N') depășește restul liniei (',
-            FORMAT(@Remaining, 'G29'), N').');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Cantitatea închisă (', FORMAT(@ClosedQty, 'G29'), N') depășește restul liniei (',
+            FORMAT(@Remaining, 'G29'), N').'));
         THROW 50045, @Message, 1;
     END;
 

@@ -25,6 +25,8 @@ BEGIN
     --   serie: seria data sau gasita dupa numar, cantitatea 1; aceeasi serie de doua ori in aceeasi runda: 54660; seria in evidenta in alta
     --   gestiune a firmei se marcheaza (nu e plus, S6 3.6); seria necunoscuta sau din evidenta altei firme: 54461.
     -- Inventarul nu e in numarare sau lista e inchisa: 54653.
+    -- Cifrele (SP-29): inventarul (Status) 2 in numarare; lista (InventoryList.Status) 1 deschisa; urmarirea (TrackingMode) 0 fara, 1 lot, 2 lot si termen, 3 serie,
+    -- 4 serie si lot; seria (Serial.Status) 1 in stoc.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -104,8 +106,8 @@ BEGIN
                 SET @LotId = @KnownLot;
             ELSE IF @KnownLot IS NOT NULL AND @ConfirmNewExpiry = 0
             BEGIN
-                DECLARE @ExpiryMessage nvarchar(400) = CONCAT(N'Lotul ', @LotCode, N' are în evidență termenul ', CONVERT(nvarchar(10), @KnownExpiry, 104),
-                    N'; confirmați termenul ', CONVERT(nvarchar(10), @ExpiryDate, 104), N' ca lot nou.');
+                DECLARE @ExpiryMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Lotul ', @LotCode, N' are în evidență termenul ', CONVERT(nvarchar(10), @KnownExpiry, 104),
+                    N'; confirmați termenul ', CONVERT(nvarchar(10), @ExpiryDate, 104), N' ca lot nou.'));
                 THROW 54661, @ExpiryMessage, 1;
             END
             ELSE

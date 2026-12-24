@@ -67,12 +67,12 @@ BEGIN
         IF @@ROWCOUNT = 0
         BEGIN
             DECLARE @TypeName nvarchar(200) = ISNULL((SELECT Name FROM core.DocumentType WHERE Id = @DocumentTypeId), @DocumentTypeCode);
-            DECLARE @Message nvarchar(500) = CASE WHEN @TargetPrefix IS NOT NULL
+            DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CASE WHEN @TargetPrefix IS NOT NULL
                 THEN CONCAT(N'Regula de alegere cere seria ', @TargetPrefix, N' pentru „', @TypeName, N'” în ', @Year,
                      N', dar ea nu există sau e închisă. Adăugați seria ', @TargetPrefix, N' pentru anul ', @Year, N' în Configurare › Serii.')
                 ELSE CONCAT(N'Nu există o serie implicită pentru „', @TypeName, N'” în ', @Year,
                      N'. Adăugați în Configurare › Serii o serie implicită pentru anul ', @Year,
-                     N' (sau bifați reînnoirea anuală pe seria anului anterior).') END;
+                     N' (sau bifați reînnoirea anuală pe seria anului anterior).') END);
             THROW 50001, @Message, 1;
         END;
 

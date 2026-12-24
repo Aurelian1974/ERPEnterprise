@@ -16,6 +16,7 @@ BEGIN
     -- neimputabilul (cu motivul); compensarile si corectiile de lot se stabilesc prin perechi. Reguli: doar minusurile au cauze (pe plus 54657
     -- la perisabilitate, 54656 la celelalte); suma partilor nu depaseste minusul (54656); perisabilitatea articolului nu depaseste norma admisa
     -- (54657); imputabilul cere persoane cu procente care fac 100 (54664). Inventarul nu e cu numararea inchisa: 54653.
+    -- Cifrele (SP-29): inventarul (Status) 3 numarare inchisa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -46,15 +47,15 @@ BEGIN
     WHERE InventoryCountId = @CountId AND ItemVariantId = @VariantId AND Id <> @Id;
     IF @ShrinkageQty > 0 AND @OtherShrinkage + @ShrinkageQty > ISNULL(@Admitted, 0)
     BEGIN
-        DECLARE @ShrinkMessage nvarchar(400) = CONCAT(N'Perisabilitatea depășește norma admisă pentru articol (', FORMAT(ISNULL(@Admitted, 0), N'0.######'),
-            N'; deja aplicat pe alte linii ', FORMAT(@OtherShrinkage, N'0.######'), N').');
+        DECLARE @ShrinkMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Perisabilitatea depășește norma admisă pentru articol (', FORMAT(ISNULL(@Admitted, 0), N'0.######'),
+            N'; deja aplicat pe alte linii ', FORMAT(@OtherShrinkage, N'0.######'), N').'));
         THROW 54657, @ShrinkMessage, 1;
     END;
 
     IF @ChargeableQty > 0 AND (NOT EXISTS (SELECT 1 FROM @Imputations) OR (SELECT SUM(SharePct) FROM @Imputations) <> 100
         OR EXISTS (SELECT 1 FROM @Imputations WHERE (EmployeeId IS NULL AND PartnerId IS NULL) OR (EmployeeId IS NOT NULL AND PartnerId IS NOT NULL)
                    OR SharePct <= 0))
-        THROW 54664, N'Imputabilul cere persoanele (angajat sau partener) cu procente care fac 100%.', 1;
+        THROW 54664, N'Imputabilul cere persoanele (angajat sau partener) cu procente care fac 100%%.', 1;
     IF EXISTS (SELECT 1 FROM @Imputations AS i LEFT JOIN core.Employee AS e ON e.Id = i.EmployeeId AND e.CompanyId = @CompanyId
                WHERE i.EmployeeId IS NOT NULL AND e.Id IS NULL)
        OR EXISTS (SELECT 1 FROM @Imputations AS i LEFT JOIN core.Partner AS p ON p.Id = i.PartnerId WHERE i.PartnerId IS NOT NULL AND p.Id IS NULL)

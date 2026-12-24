@@ -54,6 +54,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 24.12.2026 | [Excepțiile regulii SQL-16c](CHANGELOG.md#excepțiile-regulii-sql-16c-din-24122026) (Claude): tabelele cu `CompanyId` NULL și indecșii care servesc numai o cheie străină; abaterile unificării partenerilor (DS16, DS19) retrase; verificare automată pentru partener și articol | Hotărât de Aurelian, 24.12.2026 |
 | 24.12.2026 | [Verificarea regulii NET-22](CHANGELOG.md#verificarea-regulii-net-22-din-24122026) (Claude): cererea tranzacției în consumatori e verificată automat de `ConsumerTransactionTests` | Validat de Aurelian, 24.12.2026 |
 | 24.12.2026 | [Verificarea regulii NET-14 și starea excepțiilor](CHANGELOG.md#verificarea-regulii-net-14-și-starea-excepțiilor-din-24122026) (Claude): rotunjirile directe sunt verificate automat de `RoundingTests`; cifrele din `Exceptii.md` aduse la zi | Validat de Aurelian, 24.12.2026 |
+| 24.12.2026 | [Semnul % în mesajele THROW](CHANGELOG.md#semnul--în-mesajele-throw-din-24122026) (Claude): `SP-04` cere `%%` în mesajele fixe și `core.fn_ThrowMessage` la cele variabile | Validat de Aurelian, 24.12.2026 |
 
 ## Cum se aplică
 
