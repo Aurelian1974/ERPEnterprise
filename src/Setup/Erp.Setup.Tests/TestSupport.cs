@@ -3,6 +3,12 @@ using Serilog.Events;
 
 namespace Erp.Setup.Tests;
 
+/// <summary>Cheama actiunea la fiecare mesaj de jurnal, sincron, pe firul care il scrie.</summary>
+internal sealed class ActionSink(Action<string> action) : ILogEventSink
+{
+    public void Emit(LogEvent logEvent) => action(logEvent.RenderMessage(System.Globalization.CultureInfo.InvariantCulture));
+}
+
 /// <summary>Colecteaza jurnalul ca text complet (mesaje, proprietati, exceptii) pentru verificari de tip „fara secrete”.</summary>
 internal sealed class CapturingSink : ILogEventSink
 {

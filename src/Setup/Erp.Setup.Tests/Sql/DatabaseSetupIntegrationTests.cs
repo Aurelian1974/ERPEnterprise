@@ -50,6 +50,47 @@ public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql)
         return name;
     }
 
+    /// <summary>
+    /// Fiecare setare ruleaza pe o sesiune cu prioritate mica la deadlock (08, 5.6). Sesiunea se gaseste dupa ultima ei comanda, nu dupa
+    /// prioritate, deci testul pica si daca prioritatea ajunge pe alta conexiune decat setarile. Conexiunile installer-ului nu au pool:
+    /// prioritatea dispare odata cu sesiunea si nu ajunge la pasii urmatori.
+    /// </summary>
+    [Fact]
+    public async Task Every_database_setting_runs_on_a_session_with_low_deadlock_priority()
+    {
+        const string sessionsRunningTheSetting = """
+            SELECT STRING_AGG(CONCAT(s.session_id, N':', s.deadlock_priority), N',')
+            FROM sys.dm_exec_sessions AS s
+            CROSS APPLY sys.dm_exec_input_buffer(s.session_id, NULL) AS b
+            WHERE s.host_process_id = @ProcessId AND s.session_id <> @@SPID AND CHARINDEX(@Statement, b.event_info) > 0;
+            """;
+        var observed = new List<string?>();
+        await using var observer = new SqlConnection(new SqlConnectionStringBuilder(sql.ConnectionString("master")) { Pooling = false }.ConnectionString);
+        await observer.OpenAsync(Ct);
+        // Jurnalul e scris sincron dupa fiecare comanda, cu conexiunea setarilor inca deschisa.
+        var settings = DatabaseScripts.Settings("ERP_IT_DEADLOCK");
+        var observing = new ActionSink(line =>
+        {
+            foreach (var (description, statement) in settings)
+            {
+                if (line.Contains($"Bază ERP_IT_DEADLOCK: {description}\"", StringComparison.Ordinal))
+                {
+                    using var command = new SqlCommand(sessionsRunningTheSetting, observer);
+                    command.Parameters.AddWithValue("@ProcessId", Environment.ProcessId);
+                    command.Parameters.AddWithValue("@Statement", statement);
+                    observed.Add(command.ExecuteScalar() as string);
+                }
+            }
+        });
+        var op = sql.Operator(new LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(observing).CreateLogger());
+
+        await new DatabaseCreator(op).CreateAsync(Options("ERP_IT_DEADLOCK"), Ct);
+
+        Assert.Equal(settings.Count, observed.Count);
+        Assert.Matches("^[0-9]+:-5$", Assert.Single(observed.Distinct()));
+        Assert.False(new SqlConnectionStringBuilder(op.ConnectionString("master")).Pooling);
+    }
+
     [Fact]
     [Trait("Criteriu", "08-IA-02")]
     public async Task New_database_is_case_sensitive_with_rcsi_full_recovery_and_compatibility_160()

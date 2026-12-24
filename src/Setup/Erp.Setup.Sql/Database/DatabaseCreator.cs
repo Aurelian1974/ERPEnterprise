@@ -72,9 +72,21 @@ public sealed class DatabaseCreator(SqlOperator sql)
                 outcome = DatabaseCreateOutcome.Created;
             }
 
+            // Serverul accepta conexiuni inainte sa-si porneasca bazele („Recovery is complete”), iar ALTER DATABASE se poate bloca reciproc cu
+            // acea pornire, pe master.sys.sysdbreg si master.sys.syspru, sau pe baza abia creata, pe care serverul o deschide si el (R191, R199).
+            // Cu prioritatea implicita, victima poate fi chiar procesul de pornire: serverul nu mai deschide atunci bazele existente ale
+            // clientului (raman nepornite pana la prima folosire), iar comanda noastra reuseste, deci nicio reincercare n-ar vedea cazul.
+            // Cu LOW, victima e sesiunea installer-ului, care reia comanda. Ramane LOW pana la inchiderea conexiunii, deci si pentru
+            // ALTER AUTHORIZATION, care nu se reia.
+            await sql.ExecuteAsync(master, $"Bază {name}: prioritate mică la deadlock", DatabaseScripts.LowDeadlockPriority, ct).ConfigureAwait(false);
             foreach (var (description, statement) in DatabaseScripts.Settings(name))
             {
-                await sql.ExecuteAsync(master, $"Bază {name}: {description}", statement, ct).ConfigureAwait(false);
+                await DeadlockRetry.RunAsync(
+                    () => sql.ExecuteAsync(master, $"Bază {name}: {description}", statement, ct),
+                    (attempt, delay) => sql.Log.Warning(
+                        "Bază {Database}: {Description}: deadlock (eroarea SQL 1205) la încercarea {Attempt} din {MaxAttempts}; se reia peste {DelaySeconds} s",
+                        name, description, attempt, DeadlockRetry.MaxAttempts, delay.TotalSeconds),
+                    TimeProvider.System, ct).ConfigureAwait(false);
             }
 
             // ALTER AUTHORIZATION: sa poate fi redenumit, deci se foloseste SUSER_SNAME(0x01).

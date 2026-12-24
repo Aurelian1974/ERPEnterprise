@@ -63,6 +63,9 @@ public static partial class DatabaseScripts
             """;
     }
 
+    /// <summary>Pe conexiunea setarilor, inaintea lor: la un deadlock cu pornirea serverului, victima e installer-ul (08, 5.6).</summary>
+    public const string LowDeadlockPriority = "SET DEADLOCK_PRIORITY LOW;";
+
     /// <summary>Setarile bazei (8.2), fiecare executata separat; idempotente.</summary>
     public static IReadOnlyList<(string Description, string Sql)> Settings(string name)
     {

@@ -443,6 +443,7 @@ Dacă fișierele `.mdf` / `.ldf` există deja pe disc (rămase de la o bază șt
 **Setările, pentru ambele cazuri:**
 
 ```sql
+SET DEADLOCK_PRIORITY LOW;                                                     -- pe aceeași conexiune, înaintea setărilor; motivul e mai jos
 ALTER DATABASE [ERP_PROD] SET RECOVERY FULL;                                   -- RPO 15 min prin backup de log
 ALTER DATABASE [ERP_PROD] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE; -- SP-14
 ALTER DATABASE [ERP_PROD] SET ALLOW_SNAPSHOT_ISOLATION OFF;
@@ -464,6 +465,12 @@ EXEC sys.sp_addextendedproperty @name = N'ErpProduct',   @value = N'ERP';
 EXEC sys.sp_addextendedproperty @name = N'ErpInstance',  @value = N'PROD';
 EXEC sys.sp_addextendedproperty @name = N'ErpInstallId', @value = N'5b8e…';   -- installId din instance.json
 ```
+
+**Deadlock cu pornirea serverului** (24.12.2026, R191 și R199). SQL Server acceptă conexiuni înainte să-și pornească bazele („Recovery is complete” apare în errorlog câteva secunde mai târziu). În acest interval, `ALTER DATABASE` se poate bloca reciproc cu procesul de pornire, pe `master.sys.sysdbreg` și `master.sys.syspru`, sau cu o sesiune a serverului care deschide și ea baza abia creată. De aceea:
+
+- setările rulează cu `SET DEADLOCK_PRIORITY LOW`, ca victima să fie installer-ul. Cu prioritatea implicită, victima poate fi procesul de pornire: comanda installer-ului reușește, deci reîncercarea nu vede cazul, dar serverul nu mai deschide la pornire bazele existente ale clientului: apar `ONLINE`, însă recuperarea lor se face abia la prima folosire, iar errorlog-ul primește 1205 și 8355;
+- o setare oprită de eroarea 1205 se reia, cu cel mult 5 încercări în total, cu pauze de 1, 2, 4 și 8 secunde, fiecare notată în jurnal. Eroarea se caută în toate erorile excepției, pentru că vine împreună cu 5069. Orice altă eroare oprește pasul imediat, iar după a cincea încercare pasul eșuează cu codul 30;
+- reluarea e numai pentru setări, care sunt idempotente; `CREATE DATABASE` și ceilalți pași nu se reiau.
 
 Proprietățile extinse se adaugă doar dacă lipsesc (`sys.fn_listextendedproperty`), ca pasul să fie idempotent; ele permit și recuperarea instalării (11.2).
 
