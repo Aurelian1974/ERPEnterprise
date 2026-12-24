@@ -4,7 +4,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 
 ## 1. Un pas e încheiat când
 
-1. S-a făcut ce cere [cerința pasului](StepDefinition.md) și nimic în plus, în afară de defectele mici corectate pe loc, în condițiile din [severități](ReviewSeverity.md).
+1. S-a făcut ce cere [cerința pasului](StepDefinition.md) și nimic în plus.
 2. Verificările au trecut: cea mai mică verificare care acoperă schimbarea, apoi cele din `build/eod.ps1` (`GIT-04`, [cum rulează](Verificari_Rulare.md)).
 3. Punctele atinse din secțiunea 2 sunt bifate; pentru un document, cele din secțiunea 3. Se bifează doar punctele atinse; textul complet al unei reguli e în partea ei.
 4. Abaterile sunt marcate ca [excepții](Exceptii.md).
@@ -60,7 +60,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 **Livrare** ([Git și livrare](Git_Livrare.md))
 
 - [ ] Mesajul de commit e în română și începe cu modulul și partea atinsă (`GIT-02`).
-- [ ] Documentația direct afectată e actualizată, iar lista „Rămase de făcut” a părții și `RAMASE-GENERALE.md` sunt la zi (`AGENTS.md`).
+- [ ] Documentația direct afectată e actualizată, iar lista „Rămase de făcut” a părții e la zi (`AGENTS.md`).
 - [ ] La un pas cu cod, raportul de revizuire are verdictul `APROBAT` ([revizuirea](CodeReview.md); de la pasul T9 din [plan](../PLAN-STANDARDE.md)), fiecare notă „neverificat” din el are un rezultat scris, iar `build/prepare-review.ps1 -Pas <identificator> -Verifica` iese cu 0 imediat înainte de commit.
 
 ## 3. Pentru fiecare document de arhitectură

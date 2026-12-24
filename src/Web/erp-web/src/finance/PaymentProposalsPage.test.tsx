@@ -5,7 +5,6 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
 import { NotifierProvider } from '../components/Notifier';
-import { unsavedChanges } from '../components/UnsavedChanges';
 import { PaymentApprovalsPage, PaymentProposalsPage } from './PaymentProposalsPage';
 import type { ProposalDetail, ProposalLine } from './paymentProposalApi';
 
@@ -127,14 +126,7 @@ describe('propuneri de plată', () => {
     expect(await screen.findByText('FF FA 3409')).toBeInTheDocument();
     expect(screen.getByText('Furnizor 1')).toBeInTheDocument();
     expect(screen.getByText('Furnizor 2')).toBeInTheDocument();
-    // UI-18: trimiterea duce numai versiunea salvată; cu o bifă mutată și nesalvată cere întâi salvarea.
-    const submit = screen.getByRole('button', { name: 'Trimite la aprobare' });
-    const firstLine = screen.getAllByRole('checkbox', { name: 'Inclusă' }).at(0) as HTMLElement;
-    await userEvent.click(firstLine);
-    expect(submit).toBeDisabled();
-    await userEvent.click(firstLine);
-    expect(submit).toBeEnabled();
-    await userEvent.click(submit);
+    await userEvent.click(screen.getByRole('button', { name: 'Trimite la aprobare' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
     expect(post.mock.calls[0]?.[0]).toBe('/api/finance/payment-proposals/{id}/submit');
     expect(post.mock.calls[0]?.[1]).toMatchObject({ body: { id: 47, rowVersion: 'AAAA' } });
@@ -145,15 +137,11 @@ describe('propuneri de plată', () => {
     await screen.findByText('FF FA 3409');
     const approve = screen.getByRole('button', { name: 'Aprobă' });
     expect(approve).toBeEnabled();
-    // UI-18: bifa mutată și comentariul sunt modificări nesalvate până la decizia reușită.
-    expect(unsavedChanges.any()).toBe(false);
     await userEvent.click(screen.getAllByRole('checkbox', { name: 'Inclusă' }).at(2) as HTMLElement);
-    expect(unsavedChanges.any()).toBe(true);
     expect(approve).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/Comentariu/), 'Furnizorul e blocat');
     await userEvent.click(approve);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(unsavedChanges.any()).toBe(false));
     expect(post.mock.calls[0]?.[1]).toMatchObject({ body: { id: 47, decision: 1, comment: 'Furnizorul e blocat', rejectedLineIds: [3] } });
   });
 

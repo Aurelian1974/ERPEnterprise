@@ -14,7 +14,6 @@ import { blocks, closeStepLink, defaultPeriod, runSummary } from './closingModel
 import { downloadFile } from '../api/download';
 import { monthName, periodStateKey } from './AccountingPeriodsPage';
 import { LoadError } from '../components/LoadError';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { checklistKey, CloseChecklistSettings } from './CloseChecklistSettings';
 
@@ -35,18 +34,7 @@ export function usePeriodPicker() {
       return all.find((p) => p.id === d?.id);
     })();
   const picker = (
-    <select
-      className="cell-input"
-      aria-label={t('close.month')}
-      value={period?.id ?? ''}
-      onChange={(e) => {
-        // Alta luna inlocuieste ecranul: ce e tastat si nesalvat se pierde numai cu acordul utilizatorului (UI-18).
-        const next = Number(e.target.value);
-        void unsavedChanges.confirmReplace().then((discard) => {
-          if (discard) setPicked(next);
-        });
-      }}
-    >
+    <select className="cell-input" aria-label={t('close.month')} value={period?.id ?? ''} onChange={(e) => setPicked(Number(e.target.value))}>
       {all.map((p) => (
         <option key={p.id} value={p.id}>
           {monthName(p.startDate)} {p.year} · {t(periodStateKey(p.status))}
@@ -99,15 +87,6 @@ export function MonthClosePage() {
       await queryClient.invalidateQueries({ queryKey: ['finance', 'close-run'] });
     }
   });
-  /**
-   * Actiunile lunii reiau rularea, deci panoul pasului se reface: nota ori motivul tastat se pierde numai cu acordul
-   * utilizatorului (UI-18). Daca actiunea esueaza, panoul ramane cum era, cu modificarile pazite.
-   */
-  const actOnMonth = (action: () => Promise<unknown>, message: TextKey) => {
-    void unsavedChanges.confirmReplace().then((discard) => {
-      if (discard) void act(action, message);
-    });
-  };
   const p = period;
 
   return (
@@ -141,7 +120,7 @@ export function MonthClosePage() {
               type="button"
               className="btn"
               onClick={() =>
-                actOnMonth(
+                void act(
                   async () =>
                     unwrap(
                       await api.POST('/api/finance/periods/{id}/soft-close', { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } }),
@@ -158,7 +137,7 @@ export function MonthClosePage() {
               type="button"
               className="btn"
               onClick={() =>
-                actOnMonth(async () => unwrap(await api.POST('/api/finance/periods/{id}/close-run', { params: { path: { id: p.id } } })), 'close.ran')
+                void act(async () => unwrap(await api.POST('/api/finance/periods/{id}/close-run', { params: { path: { id: p.id } } })), 'close.ran')
               }
             >
               {t('close.run')}
@@ -170,7 +149,7 @@ export function MonthClosePage() {
               className="btn primary"
               disabled={r != null && !r.canClose}
               onClick={() =>
-                actOnMonth(
+                void act(
                   async () =>
                     unwrap(await api.POST('/api/finance/periods/{id}/close', { params: { path: { id: p.id } }, body: { id: p.id, rowVersion: p.rowVersion } })),
                   'period.closed',
@@ -214,18 +193,7 @@ export function MonthClosePage() {
               <table className="partner-list cash-list">
                 <tbody>
                   {steps.map((s) => (
-                    <tr
-                      key={s.stepCode}
-                      className={s.stepCode === current?.stepCode ? 'picked' : undefined}
-                      onClick={() => {
-                        // Alt pas inlocuieste panoul: motivul si nota nesalvate se pierd numai cu acordul utilizatorului (UI-18).
-                        // Pasul deja deschis nu inlocuieste nimic, deci nu intreaba.
-                        if (s.stepCode === current?.stepCode) return;
-                        void unsavedChanges.confirmReplace().then((discard) => {
-                          if (discard) setSelected(s.stepCode);
-                        });
-                      }}
-                    >
+                    <tr key={s.stepCode} className={s.stepCode === current?.stepCode ? 'picked' : undefined} onClick={() => setSelected(s.stepCode)}>
                       <td className={iconClass(s)}>
                         <StepIcon step={s} />
                       </td>
@@ -289,7 +257,7 @@ export function MonthClosePage() {
   );
 }
 
-export function StepDetail({
+function StepDetail({
   step,
   link,
   canOverride,
@@ -307,20 +275,6 @@ export function StepDetail({
 }) {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
-  const noteShown = canConfirm && step.outcome !== 1;
-  const reasonShown = blocks(step) && step.allowOverride && canOverride;
-  // UI-18: nota si motivul tastate conteaza ca modificari nesalvate cat campul lor e pe ecran; dupa confirmare sau depasire campul dispare.
-  useUnsavedChanges((noteShown && note.trim() !== '') || (reasonShown && reason.trim() !== ''));
-  /** Actiunea pasului reface panoul: textul tastat in celalalt camp se pierde numai cu acordul utilizatorului (UI-18). */
-  const leaving = (other: string, go: () => void) => {
-    if (other.trim() === '') {
-      go();
-      return;
-    }
-    void unsavedChanges.confirmReplace().then((discard) => {
-      if (discard) go();
-    });
-  };
   return (
     <section className="card" aria-label={step.name}>
       <h2>
@@ -352,36 +306,27 @@ export function StepDetail({
           </button>
         </div>
       )}
-      {noteShown && (
+      {canConfirm && step.outcome !== 1 && (
         <div className="settings-form">
           <label>
             {t('close.confirmNote')}
             <input className="cell-input wide-input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="actions">
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => leaving(reasonShown ? reason : '', () => void onConfirm(true, note.trim() === '' ? null : note.trim()))}
-            >
+            <button type="button" className="btn primary" onClick={() => void onConfirm(true, note.trim() === '' ? null : note.trim())}>
               {t('close.confirmStep')}
             </button>
           </div>
         </div>
       )}
-      {reasonShown && (
+      {blocks(step) && step.allowOverride && canOverride && (
         <div className="settings-form">
           <label>
             {t('close.overrideReason')}
             <input className="cell-input wide-input" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <div className="actions">
-            <button
-              type="button"
-              className="btn"
-              disabled={reason.trim() === ''}
-              onClick={() => leaving(noteShown ? note : '', () => void onOverride(reason.trim()))}
-            >
+            <button type="button" className="btn" disabled={reason.trim() === ''} onClick={() => void onOverride(reason.trim())}>
               {t('close.override')}
             </button>
           </div>

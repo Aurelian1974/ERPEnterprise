@@ -25,22 +25,6 @@ const emit = () => {
   }
 };
 
-/** Deschide intrebarea garzii; la „Renunt”, forgetAll sterge si starea tuturor formularelor inregistrate. */
-function ask(forgetAll: boolean): Promise<boolean> {
-  pending?.(false);
-  return new Promise((resolve) => {
-    pending = (discard) => {
-      pending = undefined;
-      if (discard && forgetAll) {
-        unsavedChanges.clear();
-      }
-      resolve(discard);
-      emit();
-    };
-    emit();
-  });
-}
-
 export const unsavedChanges = {
   any(this: void): boolean {
     return dirty.size > 0;
@@ -61,22 +45,25 @@ export const unsavedChanges = {
       emit();
     }
   },
-  /**
-   * Pentru actiunile care nu sunt navigari si inlocuiesc tot ecranul (firma curenta din antet, alt rand al listei): true daca
-   * utilizatorul renunta la modificari. La „Renunt” toate formularele inregistrate sunt uitate, deci apelantul trebuie sa le
-   * si inlocuiasca pe toate; un formular ramas pe ecran cu modificari nu se mai inregistreaza singur.
-   */
+  /** Pentru actiunile care nu sunt navigari (firma curenta din antet): true daca utilizatorul renunta la modificari. */
   confirmDiscard(): Promise<boolean> {
-    return dirty.size === 0 ? Promise.resolve(true) : ask(true);
+    if (dirty.size === 0) {
+      return Promise.resolve(true);
+    }
+    pending?.(false);
+    return new Promise((resolve) => {
+      pending = (discard) => {
+        pending = undefined;
+        if (discard) {
+          unsavedChanges.clear();
+        }
+        resolve(discard);
+        emit();
+      };
+      emit();
+    });
   },
-  /**
-   * Pentru actiunile care inlocuiesc numai o parte a ecranului sau care pot esua inainte s-o inlocuiasca: aceeasi intrebare, dar
-   * fara sa uite nimic. Formularul inlocuit se scoate singur din garda la demontare; cele ramase pe ecran raman pazite.
-   */
-  confirmReplace(): Promise<boolean> {
-    return dirty.size === 0 ? Promise.resolve(true) : ask(false);
-  },
-  /** Exista o confirmare ceruta de confirmDiscard sau confirmReplace care asteapta raspuns. */
+  /** Exista o confirmare ceruta de confirmDiscard care asteapta raspuns. */
   isAsking(this: void): boolean {
     return pending !== undefined;
   },

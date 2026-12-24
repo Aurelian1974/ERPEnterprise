@@ -81,11 +81,9 @@ describe('Vânzări › Clienți: fișa deschisă implicit (R202)', () => {
     });
     expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
 
-    // Fișa ieșită din listă cu modificări rămâne aleasă și după ce modificările dispar (salvare sau ștergerea textului),
-    // ca în ecranele cu useGuardedSelection: nu sare singură pe primul rând.
+    // După renunțarea la modificări, pagina află singură și fișa trece pe primul rând al listei.
     fireEvent.change(screen.getByLabelText('limita'), { target: { value: '' } });
-    act(() => list.set([customer(2, 'Beta SRL'), customer(3, 'Gama SRL')]));
-    expect([heading(), limit()]).toEqual(['Alfa SRL', '']);
+    await screen.findByRole('heading', { level: 2, name: 'Beta SRL' });
   });
 
   it('fișa primului client apare din prima randare, fără cadrul „alegeți un client” (UI-12)', async () => {

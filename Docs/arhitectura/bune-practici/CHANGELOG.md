@@ -2,28 +2,6 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
-## Reluarea picărilor de infrastructură în anexa de rulare din 23.12.2026
-
-Făcută de Claude pe 23.12.2026, la cererea lui Aurelian din aceeași zi, după pasul R206 din [Rămase generale](../RAMASE-GENERALE.md). Nicio regulă cu identificator nouă sau schimbată.
-
-| Ce | Schimbare | Motiv |
-| --- | --- | --- |
-| `00_Proces/Verificari_Rulare.md` | §3.2: punct nou, „Picările de infrastructură” (partea picată numai din erori de deschidere a conexiunii la SQL Server se reia o singură dată, singură; jurnalul primei încercări rămâne `<parte>.incercarea1.log`; ștergerea bazei unei clase are timp de 5 minute). §2: rândul hotărârii din 23.12.2026 | Secțiunea descrie ce fac scripturile acum și se actualizează la schimbarea lor |
-
-## Defectul mic corectat pe loc și „În afara pasului” din 23.12.2026
-
-Aplicate de Claude pe 23.12.2026, cu textele date de Aurelian (fișierele `CodeReview.md`, `ReviewSeverity.md`, `ReviewReport.md`, `DefinitionOfDone.md`, `verdict.md` al skill-ului `erp-review` și skill-urile `erp-vertical-slice` și `erp-autonomous`), după schimbarea din aceeași zi a regulilor „Ce a ramas de facut” și „Ce se gaseste pe langa un pas” din `AGENTS.md`. Nicio regulă cu identificator nouă sau schimbată. Proba cu defecte plantate, cerută de `CodeReview.md` §1 la schimbarea regulilor agenților de revizuire (`verdict.md`), a fost repetată în aceeași zi, după commitul regulilor, cu rezultatul în [raportul probei](RAPORT-PROBA-REVIZUIRE.md), secțiunea 9: cele trei cazuri ale regulii noi încadrate corect, plantările din 22.12.2026 prinse din nou, nimic semnalat fără temei; forma nouă a secțiunii „În afara pasului” a rămas neprobată.
-
-| Ce | Schimbare | Motiv |
-| --- | --- | --- |
-| `00_Proces/ReviewSeverity.md` | `MAJOR`: schimbarea în afara scopului cerinței exclude defectul mic corectat pe loc. Regulă nouă sub tabel: defectul mic corectat pe loc nu e constatare dacă se poate demonstra din codul vechi, fișierul era deja modificat de pas pentru cerința lui, corecția are test care pică fără ea și nu schimbă o regulă de business; dacă lipsește o condiție, e schimbare în afara scopului (`MAJOR`); ce e numit la „În afara scopului” în cerință rămâne interzis. Codul neatins de pas se notează la „În afara pasului” și ajunge punct în „Rămase de făcut” numai dacă e defect real | `AGENTS.md` admite acum corecția pe loc și face punct numai din defectul real; vechiul text respingea orice schimbare peste cerință și făcea punct din orice observație |
-| `00_Proces/CodeReview.md` | §4, pasul 2: singura schimbare admisă peste cerință e defectul mic corectat pe loc, în condițiile din severități. §5: ce apare la „În afara pasului” se tratează după regula „Ce se gaseste pe langa un pas” din `AGENTS.md` | Aceeași regulă în ordinea verificărilor și la folosirea raportului |
-| `00_Proces/ReviewReport.md` | „În afara pasului” are două feluri de rânduri: „defect”, cu fișier, linie și exemplul concret în care apare, și „observație”, cel mult 5 rânduri. Regulă nouă: secțiunea privește codul neatins de pas și nu schimbă verdictul; numai rândurile „defect” (sumă greșită, date pierdute sau văzute de cine nu trebuie, eroare pentru utilizator) devin puncte în „Rămase de făcut” | Raportul nu deosebea defectul real de observație, deci totul ajungea punct |
-| `00_Proces/DefinitionOfDone.md` | §1, punctul 1: „nimic în plus” exclude defectele mici corectate pe loc, în condițiile din severități. Livrare: la zi sunt lista „Rămase de făcut” a părții și `RAMASE-GENERALE.md` | Checklist-ul contrazicea excepția și pomenea numai lista părții |
-| `.github/skills/erp-review/verdict.md` | Pasul 2: schimbarea fără legătură cu cerința exclude defectul mic corectat pe loc, numai cu toate condițiile din `ReviewSeverity.md`. Pasul 4 și încheierea: pentru codul neatins de pas, la „In afara pasului” intră toate defectele reale, marcate „defect”, cu exemplul concret; restul observațiilor, cel mult 5 rânduri | Agentul care dă verdictul ar fi respins ce cere `AGENTS.md` și nu deosebea defectul de observație |
-| `.github/skills/erp-vertical-slice/SKILL.md`, `.github/skills/erp-autonomous/SKILL.md` | La fiecare pas se aduc la zi lista „Rămase de făcut” a părții și `RAMASE-GENERALE.md` | Pomeneau numai lista părții |
-| `.github/README.md`, `build/check-docs.ps1` | Limita pentru `AGENTS.md` + `copilot-instructions.md` urcă de la 650 la 800 de cuvinte (hotărârea lui Aurelian, 23.12.2026); limita lui `CLAUDE.md` rămâne 650 | Cu regula „Ce se gaseste pe langa un pas”, `AGENTS.md` ajunge la 773 de cuvinte; scurtarea cu 125 ar fi pierdut conținut |
-
 ## Cifrele explicate în antetul obiectelor SQL din 23.12.2026
 
 Făcută de Claude pe 23.12.2026, la cererea lui Aurelian din aceeași zi (R198 din [Rămase generale](../RAMASE-GENERALE.md)), care a hotărât nivelul regulii și că obiectele existente nu se rescriu; fișierele de reguli au fost deblocate pentru această modificare.

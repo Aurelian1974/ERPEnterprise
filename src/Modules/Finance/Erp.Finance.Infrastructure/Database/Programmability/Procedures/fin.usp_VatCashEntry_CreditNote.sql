@@ -11,15 +11,12 @@ BEGIN
     -- Procedura numai calculeaza partea in plus, sub blocarea facturii (tinuta pana la sfarsitul tranzactiei): baza proportionala se rotunjeste in
     -- C# cu IPrecisionService (SP-13), iar randul il scrie fin.usp_VatCashEntry_CreditNoteWrite. Fara factura legata, fara TVA la incasare de scazut,
     -- cu TVA-ul notei de acelasi semn cu al facturii sau cu randul deja scris (idempotent): niciun rand. Intoarce Excess (TVA-ul in plus, cu semnul
-    -- TVA-ului scazut de nota: pozitiv pe factura obisnuita) si TVA-ul scazut si baza notei (totalul minus TVA-ul, cu semn schimbat fata de sensul
-    -- rolului, ca TVA-ul scazut: pozitiva la nota obisnuita; R165).
-    -- Cifre (SP-29): fin.OpenItem.Kind 2 = nota de credit, iar facturile cu TVA la incasare sunt 1 = factura, 3 = factura de avans, 4 = nota de
-    -- debit, 6 = sold initial; Role 1 = client, 2 = furnizor (partida furnizorului are sumele cu semn schimbat).
+    -- TVA-ului scazut de nota: pozitiv pe factura obisnuita) si TVA-ul scazut si baza notei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @InvoiceId bigint, @Vat decimal(19,2), @Base decimal(19,2);
-    SELECT @InvoiceId = c.ReversalOfId, @Vat = -c.VatOnCollectionRon, @Base = (c.VatAmountRon - c.AmountRon) * CASE WHEN c.Role = 1 THEN 1 ELSE -1 END
+    SELECT @InvoiceId = c.ReversalOfId, @Vat = -c.VatOnCollectionRon, @Base = ABS(c.AmountRon) - ABS(c.VatAmountRon)
     FROM fin.OpenItem AS c
     WHERE c.Id = @CreditNoteId AND c.CompanyId = @CompanyId AND c.Kind = 2 AND c.IsVatOnCollection = 1 AND c.VatOnCollectionRon <> 0 AND c.ReversalOfId IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM fin.VatCashEntry AS e WHERE e.OpenItemId = c.Id AND e.AllocationId IS NULL);

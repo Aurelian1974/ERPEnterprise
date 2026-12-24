@@ -8,8 +8,6 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
@@ -78,12 +76,10 @@ export function MatchingRulesPage() {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-lookups', { signal })),
   });
   const [filter, setFilter] = useState<RuleFilter>('active');
+  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const all = rules.data ?? [];
   const visible = all.filter((r) => (filter === 'inactive' ? !r.isActive : filter === 'remembered' ? r.createdFromLineId != null : r.isActive));
-  const ids = visible.map((r) => r.id);
-  // UI-12, UI-18: regula deschisa implicit se tine minte (reordonarea nu muta fisa), iar alta alegere intreaba inainte sa piarda modificarile.
-  const { selected, current: currentId, select, set: setSelected } = useGuardedSelection<number, 'new'>(ids, NEW_MODE);
-  const current = currentId === undefined ? undefined : all.find((r) => r.id === currentId);
+  const current = selected === 'new' ? undefined : all.find((r) => r.id === (selected ?? visible[0]?.id));
   const accountCode = (id: number | null | undefined) => lookups.data?.accounts.find((a) => a.id === id)?.code;
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -97,6 +93,7 @@ export function MatchingRulesPage() {
       notify(e instanceof ApiError ? e.message : t('common.notSaved'), 'error');
     }
   };
+  const ids = visible.map((r) => r.id);
   const step = (id: number, delta: number) => {
     const index = ids.indexOf(id);
     const target = index + delta;
@@ -116,7 +113,7 @@ export function MatchingRulesPage() {
         </div>
         <div className="actions">
           {canManage && (
-            <button type="button" className="btn primary" onClick={() => void select('new')}>
+            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
               {t('rules.new')}
             </button>
           )}
@@ -151,7 +148,7 @@ export function MatchingRulesPage() {
                   <tr
                     key={r.id}
                     className={[r.id === current?.id ? 'selected' : '', dragged === r.id ? 'dragging' : ''].join(' ').trim() || undefined}
-                    onClick={() => void select(r.id)}
+                    onClick={() => setSelected(r.id)}
                     aria-selected={r.id === current?.id}
                     draggable={canReorder}
                     onDragStart={() => setDragged(r.id)}
@@ -226,7 +223,7 @@ export function MatchingRulesPage() {
               {t('app.loading')}
             </p>
           ) : selected === 'new' || current !== undefined ? (
-            <RuleForm key={current?.id ?? 'new'} rule={current} lookups={lookups.data} canManage={canManage} onSaved={setSelected} />
+            <RuleForm key={current?.id ?? 'new'} rule={current} lookups={lookups.data} canManage={canManage} onSaved={(id) => setSelected(id)} />
           ) : (
             <p className="muted">{t('rules.pick')}</p>
           )}
@@ -236,7 +233,7 @@ export function MatchingRulesPage() {
   );
 }
 
-export function RuleForm({
+function RuleForm({
   rule,
   lookups,
   canManage,
@@ -250,7 +247,7 @@ export function RuleForm({
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [initial, setInitial] = useState<SaveRule>(() => ({
+  const [draft, setDraft] = useState<SaveRule>(() => ({
     id: rule?.id ?? null,
     priority: rule?.priority ?? 100,
     name: rule?.name ?? '',
@@ -271,10 +268,6 @@ export function RuleForm({
     isActive: rule?.isActive ?? true,
     rowVersion: rule?.rowVersion ?? null,
   }));
-  const [draft, setDraft] = useState(initial);
-  // UI-18: campurile se compara cu valorile de la deschidere sau de la ultima salvare; versiunea vine mereu din regula curenta.
-  // Dupa salvare formularul iese singur din garda, prin mutarea starii de pornire: ce s-a tastat cat a durat cererea ramane pazit.
-  useUnsavedChanges(canManage && (Object.keys(initial) as (keyof SaveRule)[]).some((key) => draft[key] !== initial[key]));
   const [error, setError] = useState<string | undefined>();
   const type = lookups.operationTypes.find((ty) => ty.id === draft.operationTypeId);
   const text = (value: string) => (value.trim() === '' ? null : value);
@@ -282,7 +275,7 @@ export function RuleForm({
 
   const save = exclusive(async (patch: Partial<SaveRule> = {}) => {
     setError(undefined);
-    const body = { ...draft, ...patch, rowVersion: rule?.rowVersion ?? null };
+    const body = { ...draft, ...patch };
     const from = body.amountFrom == null ? null : parseAmount(body.amountFrom);
     const to = body.amountTo == null ? null : parseAmount(body.amountTo);
     if ((body.amountFrom != null && from === null) || (body.amountTo != null && to === null)) {
@@ -294,9 +287,6 @@ export function RuleForm({
         body.id === null
           ? unwrap(await api.POST('/api/finance/matching-rules', { body: { ...body, amountFrom: from, amountTo: to } }))
           : unwrap(await api.PUT('/api/finance/matching-rules/{id}', { params: { path: { id: body.id } }, body: { ...body, amountFrom: from, amountTo: to } }));
-      // Starea de pornire ia valorile trimise; ciornei i se aplica numai patch-ul, ca ce s-a tastat cat a durat cererea sa ramana.
-      setDraft((typed) => ({ ...typed, ...patch, rowVersion: body.rowVersion }));
-      setInitial(body);
       notify(t('common.saved'));
       await queryClient.invalidateQueries({ queryKey: rulesKey });
       onSaved(saved.id);

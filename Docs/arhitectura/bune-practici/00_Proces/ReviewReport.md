@@ -22,8 +22,7 @@ Pas: <identificator>
 - <criteriul de acceptare> — <testul de integrare care îl acoperă>
 
 ## În afara pasului
-- defect — <fișier>:<linie> — <exemplul concret în care apare>
-- observație — <orice altceva; cel mult 5 rânduri>
+- <ce s-a observat în cod neatins de pas; nu schimbă verdictul>
 
 ## Note pentru apelant
 - neverificat — <ce nu s-a putut verifica din citire> — <ce ar lămuri-o sau ce trebuie urmărit la rulare>
@@ -33,7 +32,6 @@ Pas: <identificator>
 - `Verdict: RESPINS` dacă există cel puțin o constatare `BLOCANT` sau `MAJOR` ([severități](ReviewSeverity.md)).
 - Fără constatări, secțiunea spune „Nicio constatare.”; secțiunile goale se păstrează, cu „Niciuna.”. „Constatările rundei 1” apare numai în runda 2, iar „Note pentru apelant” numai când are conținut; alte secțiuni nu se adaugă.
 - „Dovedite după push” numește criteriile care cer test de integrare: testul a fost citit, nu rulat ([revizuire](CodeReview.md), secțiunea 4). Un test care ar trece și fără schimbarea verificată nu se trece aici; e constatare.
-- „În afara pasului” privește codul neatins de pas și nu schimbă verdictul. Numai rândurile „defect” (sumă greșită, date pierdute sau văzute de cine nu trebuie, eroare pentru utilizator) devin puncte în „Rămase de făcut”.
 - Notele pentru apelant nu sunt constatări și nu schimbă verdictul; ce e defect sau regulă încălcată stă la „Constatări”. Un defect demonstrat nu se coboară la note.
 - Apelantul scrie rezultatul fiecărei note „neverificat” înainte de commit sau, dacă cere test de integrare, imediat după push.
 - Fiecare constatare are fișier și linie din `diff.patch`, identificatorul regulii (`SP-25`) sau cuvântul „defect” urmat de demonstrație, și o corecție propusă. Raportul nu conține cod rescris.

@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CreditReason,
-  creditNeedsReason,
-  creditPicks,
-  creditQtyOf,
-  creditQuantitiesOnReason,
-  creditTransactionOf,
-  fileToBase64,
-  invoiceLabel,
-  needsDecision,
-  type InvoiceLine,
-  type InvoiceMatch,
-} from './invoicesApi';
-
-const invoiceLine = (id: number, qtyBase: string, fromReceipt: boolean) =>
-  ({ id, qtyBase, sourceDocumentType: fromReceipt ? 'Purchasing.GoodsReceipt' : null }) as unknown as InvoiceLine;
+import { fileToBase64, invoiceLabel, needsDecision, type InvoiceMatch } from './invoicesApi';
 
 const match = (result: number, decision: number | null): InvoiceMatch => ({
   id: 1,
@@ -47,60 +32,6 @@ describe('facturile de furnizor (a5-02, a5-06)', () => {
   it('arată numărul nostru, iar în ciornă numărul furnizorului', () => {
     expect(invoiceLabel('FF000012', 'FA 9921')).toBe('FF000012');
     expect(invoiceLabel(null, 'FA 9921')).toBe('FA 9921');
-  });
-
-  it('nota de credit trimite liniile alese în UM de bază și cere motivul numai pentru liniile din NIR (A5 4.11)', () => {
-    const lines = [invoiceLine(1, '10', true), invoiceLine(2, '3', false), invoiceLine(3, '5', true)];
-    const pick = (sourceLineId: number, qty: string) => ({
-      sourceDocumentType: 'Purchasing.SupplierInvoice',
-      sourceDocumentId: 9,
-      sourceLineId,
-      qty,
-      amount: null,
-      amountRon: null,
-    });
-
-    const services = creditPicks(9, lines, null, { 2: '1,5', 3: '0', 1: 'abc' });
-    expect(services).toEqual([pick(2, '1.5')]);
-    expect(creditNeedsReason(lines, services)).toBe(false);
-
-    const over = creditPicks(9, lines, CreditReason.overInvoiced, { 1: '4', 2: '1' });
-    expect(over).toEqual([pick(1, '4'), pick(2, '1')]);
-    expect(creditNeedsReason(lines, over)).toBe(true);
-  });
-
-  it('la „se refacturează” linia din NIR intră numai întreagă, orice s-ar fi introdus', () => {
-    const fromReceipt = invoiceLine(1, '10', true);
-    const service = invoiceLine(2, '3', false);
-    const lines = [fromReceipt, service, invoiceLine(3, '5.5', true)];
-    const typed = { 1: '4', 2: '1', 3: '' };
-    expect(creditQtyOf(fromReceipt, CreditReason.toBeReinvoiced, typed)).toBe('10');
-    expect(creditQtyOf(fromReceipt, CreditReason.overInvoiced, typed)).toBe('4');
-    expect(creditQtyOf(service, CreditReason.toBeReinvoiced, typed)).toBe('1');
-    // Zero sau un text nevalid, tastate la alt motiv, nu aleg linia întreagă.
-    expect(creditPicks(9, lines, CreditReason.toBeReinvoiced, { 1: '0', 3: 'abc' })).toEqual([]);
-    expect(creditQtyOf(fromReceipt, CreditReason.toBeReinvoiced, { 1: '0' })).toBe('0');
-    expect(creditPicks(9, lines, CreditReason.toBeReinvoiced, typed).map((p) => [p.sourceLineId, p.qty])).toEqual([
-      [1, '10'],
-      [2, '1'],
-    ]);
-  });
-
-  it('la ieșirea din „se refacturează” liniile din NIR se golesc, deci bifa de la „se refacturează” nu ajunge cantitate la „facturat în plus”', () => {
-    const lines = [invoiceLine(1, '10', true), invoiceLine(2, '3', false)];
-    const typed = { 1: '1', 2: '2' };
-    expect(creditQuantitiesOnReason(lines, typed, CreditReason.overInvoiced, CreditReason.toBeReinvoiced)).toEqual(typed);
-    const kept = creditQuantitiesOnReason(lines, typed, CreditReason.toBeReinvoiced, CreditReason.overInvoiced);
-    expect(kept).toEqual({ 2: '2' });
-    expect(creditPicks(9, lines, CreditReason.overInvoiced, kept).map((p) => [p.sourceLineId, p.qty])).toEqual([[2, '2']]);
-  });
-
-  it('alege tranzacția notei din factură: cea implicită, altfel prima; nu pe cea din retur sau manuală', () => {
-    const tx = (id: number, behavior: string, isDefault: boolean) => ({ id, behavior, isDefault });
-    const list = [tx(1, 'CreditNote.FromReturn', true), tx(2, 'CreditNote.FromInvoice', false), tx(3, 'CreditNote.FromInvoice', true)];
-    expect(creditTransactionOf(list)?.id).toBe(3);
-    expect(creditTransactionOf(list.slice(0, 2))?.id).toBe(2);
-    expect(creditTransactionOf([tx(1, 'CreditNote.Discount', true)])).toBeUndefined();
   });
 
   it('trimite fișierul încărcat în base64', async () => {

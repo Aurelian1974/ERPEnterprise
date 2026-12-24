@@ -7,8 +7,6 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
-import { useGuardedSelection } from '../components/useGuardedSelection';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
@@ -66,6 +64,7 @@ export function BalanceConfirmationsPage() {
   const { notify } = useNotifier();
   const [batchId, setBatchId] = useState<number | undefined>();
   const [filter, setFilter] = useState<ConfirmationFilter>('all');
+  const [selected, setSelected] = useState<number | undefined>();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [warning, setWarning] = useState<string | undefined>();
@@ -78,16 +77,7 @@ export function BalanceConfirmationsPage() {
   const batches = list.data?.batches ?? [];
   const batch = batches.find((b) => b.id === (batchId ?? list.data?.items[0]?.batchId)) ?? batches[0];
   const items = filterConfirmations(list.data?.items ?? [], filter);
-  // UI-12, UI-18: confirmarea deschisa implicit se tine minte, iar alta alegere intreaba inainte sa piarda raspunsul nesalvat.
-  const { current: currentId, select, set: setSelected, reset } = useGuardedSelection<number>(items.map((c) => c.id));
-  const current = currentId === undefined ? undefined : (list.data?.items ?? []).find((c) => c.id === currentId);
-  /** Alt lot inseamna alta lista: raspunsul nesalvat se pierde numai cu acordul utilizatorului (UI-18). */
-  const openBatch = async (id: number) => {
-    if (await unsavedChanges.confirmDiscard()) {
-      setBatchId(id);
-      setSelected(undefined);
-    }
-  };
+  const current = (list.data?.items ?? []).find((c) => c.id === selected) ?? items[0];
 
   const send = async (onlyUnanswered: boolean) => {
     if (batch === undefined) return;
@@ -122,7 +112,14 @@ export function BalanceConfirmationsPage() {
           {batches.length > 0 && (
             <label className="inline">
               {t('conf.batch')}{' '}
-              <select className="cell-input" value={batch?.id ?? ''} onChange={(e) => void openBatch(Number(e.target.value))}>
+              <select
+                className="cell-input"
+                value={batch?.id ?? ''}
+                onChange={(e) => {
+                  setBatchId(Number(e.target.value));
+                  setSelected(undefined);
+                }}
+              >
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {t('conf.batchText', { number: b.number, date: isoToRo(b.asOfDate) })}
@@ -142,7 +139,10 @@ export function BalanceConfirmationsPage() {
         <GenerateForm
           onDone={(id) => {
             setCreating(false);
-            if (id !== undefined) void openBatch(id);
+            if (id !== undefined) {
+              setBatchId(id);
+              setSelected(undefined);
+            }
           }}
         />
       )}
@@ -189,11 +189,7 @@ export function BalanceConfirmationsPage() {
                     type="button"
                     className={filter === f.value ? 'chip on' : 'chip'}
                     aria-pressed={filter === f.value}
-                    onClick={() => {
-                      setFilter(f.value);
-                      // Alt filtru readuce fisa pe primul rand, daca nu are modificari nesalvate.
-                      reset();
-                    }}
+                    onClick={() => setFilter(f.value)}
                   >
                     {t(f.label)}
                   </button>
@@ -235,8 +231,8 @@ export function BalanceConfirmationsPage() {
                       key={c.id}
                       className={c.id === current?.id ? 'clickable picked' : 'clickable'}
                       tabIndex={0}
-                      onClick={() => void select(c.id)}
-                      onKeyDown={(e) => e.key === 'Enter' && void select(c.id)}
+                      onClick={() => setSelected(c.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && setSelected(c.id)}
                     >
                       <td>
                         <div className="strong">{c.partnerName}</div>
@@ -258,11 +254,7 @@ export function BalanceConfirmationsPage() {
             <p className="muted small">{t('conf.legal')}</p>
           </section>
           <aside className="card cash-side">
-            {current === undefined ? (
-              <p className="muted">{t('conf.pick')}</p>
-            ) : (
-              <ConfirmationDetail key={current.id} confirmation={current} canManage={canManage} onSaved={setSelected} />
-            )}
+            {current === undefined ? <p className="muted">{t('conf.pick')}</p> : <Detail key={current.id} confirmation={current} canManage={canManage} />}
           </aside>
         </div>
       )}
@@ -329,32 +321,18 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
   );
 }
 
-export function ConfirmationDetail({
-  confirmation: c,
-  canManage,
-  onSaved,
-}: {
-  readonly confirmation: Confirmation;
-  readonly canManage: boolean;
-  /** Fisa salvata devine alegere explicita inaintea reincarcarii listei: ramane deschisa si daca raspunsul o scoate din filtru. */
-  readonly onSaved: (id: number) => void;
-}) {
+function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirmation; readonly canManage: boolean }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [initial, setInitial] = useState({
+  const [draft, setDraft] = useState({
     status: c.status >= ConfirmationStatus.Confirmed ? c.status : ConfirmationStatus.Confirmed,
     responseDate: c.responseDate ?? isoToday(),
     partnerBalance: c.partnerBalance ?? '',
     note: c.responseNote ?? '',
     isResolved: c.isResolved,
   });
-  const [draft, setDraft] = useState(initial);
-  // Fisierul ales si de cate ori s-a golit campul lui (cheia campului: golirea il remonteaza).
-  const [picked, setPicked] = useState<{ readonly file: File | undefined; readonly cleared: number }>({ file: undefined, cleared: 0 });
-  const file = picked.file;
-  // UI-18: raspunsul completat si fisierul ales sunt modificari nesalvate pana la salvare.
-  useUnsavedChanges(canManage && (file !== undefined || (Object.keys(initial) as (keyof typeof initial)[]).some((key) => draft[key] !== initial[key])));
+  const [file, setFile] = useState<File | undefined>();
   const [error, setError] = useState<string | undefined>();
   const contested = draft.status === ConfirmationStatus.Contested;
 
@@ -386,12 +364,6 @@ export function ConfirmationDetail({
           },
         }),
       );
-      // Raspunsul salvat devine starea de pornire: formularul iese singur din garda (UI-18), iar ce s-a tastat cat a durat
-      // cererea ramane pazit.
-      setInitial(draft);
-      // Campul de fisier se goleste numai daca fisierul lui e inca cel trimis; unul ales cat a durat cererea ramane ales si pazit.
-      setPicked((now) => (now.file === file ? { file: undefined, cleared: now.cleared + 1 } : now));
-      onSaved(c.id);
       notify(t('conf.saved'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
     } catch (e) {
@@ -485,15 +457,7 @@ export function ConfirmationDetail({
           </label>
           <label>
             {t('conf.file')}
-            <input
-              key={picked.cleared}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.xml"
-              onChange={(e) => {
-                const chosen = e.target.files?.[0];
-                setPicked((now) => ({ ...now, file: chosen }));
-              }}
-            />
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.xml" onChange={(e) => setFile(e.target.files?.[0])} />
           </label>
           {contested && (
             <label className="check">

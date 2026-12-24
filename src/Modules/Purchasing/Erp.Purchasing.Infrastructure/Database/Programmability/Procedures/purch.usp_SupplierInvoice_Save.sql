@@ -30,7 +30,6 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Save
     @RowVersion          binary(8) = NULL,
     @Splits              nvarchar(max) = NULL,
     @AdvanceOrderId      bigint = NULL,
-    @CreditReason        tinyint = NULL,
     @ActorId             int
 AS
 BEGIN
@@ -44,12 +43,6 @@ BEGIN
     -- @AdvanceOrderId: comanda facturii de avans (A5.3, 4.9; doar la creare); linia de regularizare poarta AdvanceInvoiceId (factura de avans a firmei, 53016).
     -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
     -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).
-    -- @CreditReason: motivul notei de credit din factura pe linii venite din NIR (A5 4.11, R210): 1 = facturat in plus, 2 = se refactureaza; NULL la celelalte
-    -- documente si la nota fara linii din NIR. Regulile motivului (cand e obligatoriu, limitele pe cantitate) sunt ale handlerului; aici numai valoarea: 53423.
-    -- Cifrele: @DocKind 1 = factura, 2 = factura de avans, 3 = nota de credit / storno; @EInvoiceStatus 0 = furnizor scutit de e-Factura, 4 = primita din SPV,
-    -- 5 = neprimita; LineKind 1 = marfa, 2 = serviciu, 3 = cost de achizitie, 4 = regularizare de avans, 5 = garantie SGR, 6 = taxe vamale refacturate;
-    -- NonStockAssetKind 0 = linie obisnuita, 1 = mijloc fix, 2 = investitie in curs; [Status] 1 = ciorna (singura care se salveaza), 4 = stornata, 9 = anulata
-    -- (ultimele doua nu intra la dublura); IsInternalReversal 0 = document primit de la furnizor (nu stornarea interna).
     -- Intoarce Id-ul si versiunea, iar pe al doilea set liniile (LineNumber, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -126,9 +119,6 @@ BEGIN
             THROW 53014, N'Factura a fost modificată de alt utilizator; reîncărcați datele.', 1;
     END;
 
-    IF @CreditReason IS NOT NULL AND (@DocKind <> 3 OR @CreditReason NOT IN (1, 2))
-        THROW 53423, N'Motivul se alege numai pe nota de credit: „facturat în plus” sau „se refacturează”.', 1;
-
     -- Dublura (regula 2): verificata aici, cu mesaj, si garantata de indexul unic; randurile cu aceeasi cheie se blocheaza (RCSI, SP-14).
     DECLARE @Key nvarchar(40) = UPPER(REPLACE(REPLACE(REPLACE(REPLACE(@SupplierDocNo, N' ', N''), N'-', N''), N'/', N''), N'.', N''));
     IF EXISTS (SELECT 1 FROM purch.SupplierInvoice WITH (UPDLOCK, HOLDLOCK)
@@ -144,10 +134,10 @@ BEGIN
     BEGIN
         INSERT INTO purch.SupplierInvoice (CompanyId, DocKind, TransactionTypeId, PartnerId, SupplierDocNo, DocumentDate, ReceivedDate, AccountingDate, CurrencyCode, ExchangeRate,
             ExchangeRateDate, IsVatOnCollection, IsReverseCharge, EInvoiceStatus, EInvoiceIndexNo, ReversedInvoiceId, NetAmount, VatAmount, TotalAmount, NetAmountRon,
-            VatAmountRon, TotalAmountRon, SupplierTotalAmount, CostCenterId, ProjectId, WarehouseId, Notes, AdvanceOrderId, CreditReason, CreatedBy)
+            VatAmountRon, TotalAmountRon, SupplierTotalAmount, CostCenterId, ProjectId, WarehouseId, Notes, AdvanceOrderId, CreatedBy)
         VALUES (@CompanyId, @DocKind, @TransactionTypeId, @PartnerId, @SupplierDocNo, @DocumentDate, @ReceivedDate, @AccountingDate, @CurrencyCode, @ExchangeRate,
             @ExchangeRateDate, @IsVatOnCollection, @ReverseCharge, @EInvoiceStatus, NULLIF(LTRIM(RTRIM(@EInvoiceIndexNo)), N''), @ReversedInvoiceId, @NetAmount, @VatAmount,
-            @Total, @NetAmountRon, @VatAmountRon, @TotalRon, @SupplierTotalAmount, @CostCenterId, @ProjectId, @WarehouseId, @Notes, @AdvanceOrderId, @CreditReason, @ActorId);
+            @Total, @NetAmountRon, @VatAmountRon, @TotalRon, @SupplierTotalAmount, @CostCenterId, @ProjectId, @WarehouseId, @Notes, @AdvanceOrderId, @ActorId);
         SET @Id = SCOPE_IDENTITY();
         EXEC core.usp_DocumentStatusLog_Write @CompanyId = @CompanyId, @Module = 'purch', @DocumentType = 'Purchasing.SupplierInvoice', @DocumentId = @Id,
             @FromStatus = NULL, @ToStatus = 1, @Reason = NULL, @UserId = @ActorId;
@@ -160,7 +150,7 @@ BEGIN
             IsReverseCharge = @ReverseCharge, EInvoiceStatus = @EInvoiceStatus, EInvoiceIndexNo = NULLIF(LTRIM(RTRIM(@EInvoiceIndexNo)), N''), NetAmount = @NetAmount,
             VatAmount = @VatAmount, TotalAmount = @Total, NetAmountRon = @NetAmountRon, VatAmountRon = @VatAmountRon, TotalAmountRon = @TotalRon,
             SupplierTotalAmount = @SupplierTotalAmount, CostCenterId = @CostCenterId, ProjectId = @ProjectId, WarehouseId = @WarehouseId, Notes = @Notes,
-            CreditReason = @CreditReason, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
+            ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id;
         DELETE s FROM purch.SupplierInvoiceLineSplit AS s JOIN purch.SupplierInvoiceLine AS l ON l.Id = s.LineId WHERE l.InvoiceId = @Id;
         DELETE m FROM purch.SupplierInvoiceMatch AS m JOIN purch.SupplierInvoiceLine AS l ON l.Id = m.LineId WHERE l.InvoiceId = @Id;

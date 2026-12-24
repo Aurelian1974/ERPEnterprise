@@ -11,16 +11,12 @@ BEGIN
     -- Legaturile, evenimentul si partida (F3) sunt ale handlerului, in aceeasi tranzactie (NET-07). Factura care nu e ciorna: 53403; dublura: 53401; totalul calculat
     -- diferit de totalul documentului furnizorului: 53405; data facturii in viitor: 53416; regularizarea peste avans: 53412; lipsa: 53017. Intoarce versiunea noua.
     -- Tot aici, ultimul pret al furnizorului din catalog (A1 3.6, SupplierItem.LastPrice), sursa a doua a pretului propus pe comanda.
-    -- Nota de credit din factura (FS-FF: DocKind 3, IsInternalReversal 0, cu linii din 'Purchasing.SupplierInvoice'; A5 4.11, R210): randurile facturilor corectate
-    -- se blocheaza aici (aceeasi blocare o ia stornarea facturii, purch.usp_SupplierInvoice_Reverse), iar o factura corectata care nu mai e validata opreste nota: 53422.
-    -- Cifrele: [Status] 1 ciorna, 2 in aprobare, 3 validata, 4 stornata, 9 anulata; DocKind 1 factura, 2 avans, 3 nota de credit; IsInternalReversal 0 = nota primita de la furnizor, 1 = stornarea interna; LineKind 1 marfa, 2 serviciu.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @PartnerId int, @Key nvarchar(40), @DocKind tinyint, @Year smallint, @DocDate date, @Total decimal(19,4), @SupplierTotal decimal(19,4),
-            @Internal bit;
+    DECLARE @Status tinyint, @PartnerId int, @Key nvarchar(40), @DocKind tinyint, @Year smallint, @DocDate date, @Total decimal(19,4), @SupplierTotal decimal(19,4);
     SELECT @Status = [Status], @PartnerId = PartnerId, @Key = SupplierDocKey, @DocKind = DocKind, @Year = FiscalYear, @DocDate = DocumentDate, @Total = TotalAmount,
-           @SupplierTotal = SupplierTotalAmount, @Internal = IsInternalReversal
+           @SupplierTotal = SupplierTotalAmount
     FROM purch.SupplierInvoice WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 53017, N'Factura nu există.', 1;
@@ -36,27 +32,6 @@ BEGIN
                WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND SupplierDocKey = @Key AND DocKind = @DocKind AND FiscalYear = @Year
                  AND [Status] NOT IN (4, 9) AND IsInternalReversal = 0 AND Id <> @Id)
         THROW 53401, N'Factura furnizorului cu acest număr este deja înregistrată în anul ei.', 1;
-
-    -- Nota de credit din factura: facturile corectate, blocate pana la sfarsitul tranzactiei, trebuie sa fie inca validate (53422).
-    IF @DocKind = 3 AND @Internal = 0
-    BEGIN
-        DECLARE @Corrected TABLE (Id bigint PRIMARY KEY, [Status] tinyint NOT NULL, SupplierDocNo nvarchar(40) NOT NULL);
-        INSERT INTO @Corrected (Id, [Status], SupplierDocNo)
-        SELECT c.Id, c.[Status], c.SupplierDocNo
-        FROM purch.SupplierInvoice AS c WITH (UPDLOCK, HOLDLOCK)
-        WHERE c.CompanyId = @CompanyId
-          AND c.Id IN (SELECT s.InvoiceId
-                       FROM purch.SupplierInvoiceLine AS n
-                       JOIN purch.SupplierInvoiceLine AS s ON s.Id = n.SourceLineId
-                       WHERE n.InvoiceId = @Id AND n.SourceDocumentType = 'Purchasing.SupplierInvoice');
-        IF EXISTS (SELECT 1 FROM @Corrected WHERE [Status] <> 3)
-        BEGIN
-            DECLARE @CorrectedMessage nvarchar(400);
-            SELECT TOP (1) @CorrectedMessage = CONCAT(N'Factura corectată ', c.SupplierDocNo, N' nu mai este validată (a fost stornată); nota de credit nu se mai poate valida.')
-            FROM @Corrected AS c WHERE c.[Status] <> 3 ORDER BY c.Id;
-            THROW 53422, @CorrectedMessage, 1;
-        END;
-    END;
 
     -- Regularizarea avansului (A5 4.9): fara depasirea avansului facturat si neregularizat inca de alte facturi validate (53412).
     IF EXISTS (SELECT 1

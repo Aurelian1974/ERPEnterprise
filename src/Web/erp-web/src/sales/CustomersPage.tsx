@@ -36,12 +36,8 @@ export function CustomersPage() {
     // Fără fișă deschisă nu e nimic de pierdut; altfel fișa se mută numai fără modificări nesalvate.
     if (follow && asking.current === undefined && (noneOpen || !unsavedChanges.any())) {
       setImplicit(firstId === undefined || firstName === undefined ? undefined : { id: firstId, name: firstName });
-    } else if (follow && implicit !== undefined && unsavedChanges.any()) {
-      // Ca in useGuardedSelection: fisa cu modificari nesalvate, iesita din lista, ramane aleasa si dupa salvare.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- UI-19, exceptie: garda se poate citi numai dupa efectele formularelor
-      setPicked(implicit);
     }
-  }, [follow, noneOpen, hasChanges, firstId, firstName, implicit]);
+  }, [follow, noneOpen, hasChanges, firstId, firstName]);
   // Cât nu e nimic deschis, primul client se arată din prima randare, fără un cadru gol (UI-12).
   const current = picked ?? (implicit === undefined ? first : implicitRow === undefined ? implicit : { id: implicit.id, name: implicitRow.partnerName });
 

@@ -15,16 +15,6 @@ public enum SupplierInvoiceKind : byte
     CreditNote = 3,
 }
 
-/// <summary>
-/// Motivul notei de credit din factură (FS-FF) pe linii venite din NIR (A5 4.11, R210): „facturat în plus” creditează cantitatea facturată peste cea recepționată și
-/// nu atinge legăturile; „se refacturează” creditează linii întregi și, la validare, eliberează NIR-ul pentru o factură nouă.
-/// </summary>
-public enum CreditNoteReason : byte
-{
-    OverInvoiced = 1,
-    ToBeReinvoiced = 2,
-}
-
 /// <summary>Starea facturii (A5 3.4).</summary>
 public enum SupplierInvoiceStatus : byte
 {
@@ -57,8 +47,7 @@ public sealed record SupplierInvoiceHeaderDto(long Id, SupplierInvoiceKind DocKi
     decimal ExchangeRate, DateOnly? ExchangeRateDate, bool IsVatOnCollection, bool IsReverseCharge, byte EInvoiceStatus, string? EInvoiceIndexNo, long? ReversedInvoiceId,
     bool IsInternalReversal, byte MatchStatus, byte ApprovalStatus, byte? PaymentBlockReason, SupplierInvoiceStatus Status, decimal NetAmount, decimal VatAmount,
     decimal TotalAmount, decimal NetAmountRon, decimal VatAmountRon, decimal TotalAmountRon, decimal? SupplierTotalAmount, int? CostCenterId, int? ProjectId,
-    int? WarehouseId, long? ReceiptId, string? Notes, DateTime? ValidatedAt, byte[] RowVersion, byte? RequiredApprovalLevel = null, byte? CurrentApprovalLevel = null, int CreatedBy = 0, int? SubmittedBy = null,
-    CreditNoteReason? CreditReason = null);
+    int? WarehouseId, long? ReceiptId, string? Notes, DateTime? ValidatedAt, byte[] RowVersion, byte? RequiredApprovalLevel = null, byte? CurrentApprovalLevel = null, int CreatedBy = 0, int? SubmittedBy = null);
 
 public sealed record SupplierInvoiceLineDto(long Id, short LineNumber, InvoiceLineKind LineKind, int ItemVariantId, string VariantCode, string VariantName, int ItemId,
     bool IsStockable, int UomId, string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount,
@@ -103,22 +92,9 @@ public sealed record InvoiceSave(long? Id, SupplierInvoiceKind DocKind, int Tran
     DateOnly AccountingDate, string CurrencyCode, decimal ExchangeRate, DateOnly? ExchangeRateDate, bool IsVatOnCollection, byte EInvoiceStatus, string? EInvoiceIndexNo,
     decimal? SupplierTotalAmount, int? CostCenterId, int? ProjectId, int? WarehouseId, long? ReversedInvoiceId, string? Notes, decimal NetAmount, decimal VatAmount,
     decimal NetAmountRon, decimal VatAmountRon, IReadOnlyList<InvoiceLineSave> Lines, IReadOnlyList<InvoiceVatSave> Vat, IReadOnlyList<InvoiceScheduleSave> Schedule,
-    byte[]? RowVersion, IReadOnlyList<InvoiceSplitSave>? Splits = null, long? AdvanceOrderId = null, CreditNoteReason? CreditReason = null);
+    byte[]? RowVersion, IReadOnlyList<InvoiceSplitSave>? Splits = null, long? AdvanceOrderId = null);
 
 public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<int, long> LineIds);
-
-/// <summary>
-/// O linie sursă a notei de credit, cu cantitățile ei în UM de bază (A5 4.11). Linia de factură: <c>QtyBase</c> facturat, <c>ReceiptLineId</c> linia de NIR din care
-/// vine (null: fără NIR), <c>LinkedQtyBase</c> cantitatea legată activ de NIR, <c>CreditedQtyBase</c> creditat de alte note FS-FF validate, <c>ReturnedQtyBase</c> marfa
-/// returnată din linia de NIR, <c>ReceivedAfterQtyBase</c> cantitatea recepționată după factură (factura sosită înaintea mărfii). Linia de retur: <c>QtyBase</c> cantitatea liniei, <c>ReceivedQtyBase</c> recepționat pe linia de NIR, <c>LinkedQtyBase</c> facturat
-/// (legăturile active dintre linia de NIR și facturi), <c>ReturnedQtyBase</c> returnat, <c>CreditedQtyBase</c> creditat de alte note FS-RT validate.
-/// </summary>
-public sealed record CreditSourceQty(string SourceDocumentType, long SourceLineId, long DocumentId, string? DocumentNumber, byte DocumentStatus, short LineNumber,
-    decimal QtyBase, long? ReceiptLineId, decimal ReceivedQtyBase, decimal LinkedQtyBase, decimal CreditedQtyBase, decimal ReturnedQtyBase, decimal ReceiptVatAmountRon,
-    decimal ReceiptNetAmountRon, decimal ReceivedAfterQtyBase);
-
-/// <summary>Factura care ține o linie de NIR: numărul intern (null la ciornă), al furnizorului, data, starea și cine a creat-o.</summary>
-public sealed record ReceiptLineInvoice(long Id, string? Number, string SupplierDocNo, DateOnly DocumentDate, SupplierInvoiceStatus Status, string? CreatedByName);
 
 /// <summary>O linie sursă aleasă în asistent: din NIR (cu TVA-ul pus de NIR pe 4428 pe unitatea de bază) sau din comandă.</summary>
 public sealed record InvoiceSourceLine(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
@@ -140,17 +116,6 @@ public interface ISupplierInvoiceStore
     Task<SupplierInvoiceDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
     Task<IReadOnlyList<InvoiceSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct);
-
-    /// <summary>
-    /// Cantitățile după care se judecă nota de credit, pe liniile ei sursă (linii de factură sau de retur; usp_SupplierInvoice_CreditContext). Cu
-    /// <paramref name="lockSources"/>, în tranzacția validării notei, blochează rândurile facturilor corectate și ale NIR-urilor retururilor.
-    /// </summary>
-    Task<IReadOnlyList<CreditSourceQty>> GetCreditContextAsync(int companyId, IReadOnlyCollection<(string SourceDocumentType, long SourceLineId)> lines, long? excludeNoteId,
-        bool lockSources, CancellationToken ct);
-
-    /// <summary>Facturile (ciorne sau validate) care țin azi liniile de NIR date, fără cele excluse (usp_SupplierInvoice_ReceiptLineInvoices).</summary>
-    Task<IReadOnlyList<ReceiptLineInvoice>> GetReceiptLineInvoicesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds, IReadOnlyCollection<long> excludeInvoiceIds,
-        CancellationToken ct);
 
     Task<InvoicePartnerData?> GetPartnerAsync(int companyId, int partnerId, CancellationToken ct);
 
@@ -243,7 +208,7 @@ public sealed record InvoiceVatInput(int VatRateId, string? VatOperationType, de
 
 /// <summary>Antetul facturii, comun generării și salvării: documentul furnizorului, datele, e-Factura, totalul de control și scadența.</summary>
 public sealed record InvoiceHeaderInput(string SupplierDocNo, DateOnly DocumentDate, DateOnly? ReceivedDate, DateOnly? AccountingDate, byte? EInvoiceStatus,
-    string? EInvoiceIndexNo, decimal? SupplierTotalAmount, DateOnly? DueDate, int? CostCenterId, int? ProjectId, string? Notes, CreditNoteReason? CreditReason = null);
+    string? EInvoiceIndexNo, decimal? SupplierTotalAmount, DateOnly? DueDate, int? CostCenterId, int? ProjectId, string? Notes);
 
 /// <summary>
 /// Factura din NIR-uri (FF-NIR) sau din comandă (FF-CF): asistentul alege liniile și cantitățile (UM de bază); varianta, UM-ul, prețul, reducerea, cota și centrul de cost vin
@@ -431,25 +396,4 @@ public static class InvoiceErrorCodes
 
     /// <summary>Linia nu mai este o linie de imobilizare de preluat a unei facturi validate (53450, M2.4).</summary>
     public const string AssetLineNotPending = "PURCH_INVOICE_ASSET_LINE_NOT_PENDING";
-
-    /// <summary>Nota de credit din factură (FS-FF) pe o linie de imobilizare a facturii (53420, R210).</summary>
-    public const string CreditAssetLine = "PURCH_INVOICE_CREDIT_ASSET_LINE";
-
-    /// <summary>Stornarea internă a unei facturi care are o notă de credit din ea validată (53421, R210).</summary>
-    public const string HasCreditNote = "PURCH_INVOICE_HAS_CREDIT_NOTE";
-
-    /// <summary>Validarea notei de credit din factură după ce factura corectată a fost stornată (53422, R210).</summary>
-    public const string CreditInvoiceNotValidated = "PURCH_INVOICE_CREDIT_INVOICE_NOT_VALIDATED";
-
-    /// <summary>Nota de credit din factură pe linii venite din NIR, fără motiv sau cu un motiv nevalid (53423, R210).</summary>
-    public const string CreditReasonRequired = "PURCH_INVOICE_CREDIT_REASON_REQUIRED";
-
-    /// <summary>Cantitatea notei peste limită: „facturat în plus” peste diferența facturată, FS-RT peste marfa returnată și facturată (53424, R210).</summary>
-    public const string CreditQtyExceeded = "PURCH_INVOICE_CREDIT_QTY_EXCEEDED";
-
-    /// <summary>„Se refacturează” pe o parte din linie sau pe o linie care are deja notă de credit ori marfă returnată (53425, R210).</summary>
-    public const string CreditWholeLine = "PURCH_INVOICE_CREDIT_WHOLE_LINE";
-
-    /// <summary>Stornarea notei „se refacturează” după ce NIR-ul eliberat de ea a fost refacturat (53426, R210).</summary>
-    public const string CreditReceiptReinvoiced = "PURCH_INVOICE_CREDIT_RECEIPT_REINVOICED";
 }

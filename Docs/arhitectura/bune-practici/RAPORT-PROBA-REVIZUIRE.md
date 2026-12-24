@@ -1,6 +1,6 @@
 # Bune practici · Raportul probei cu defecte plantate (pasul T10)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8). A treia probă, din 23.12.2026, după regula „defectul mic corectat pe loc”, e în secțiunea 9. Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8). Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
 
 ## 1. Cum s-a făcut proba
 
@@ -138,45 +138,3 @@ Rezultatul nu e mai slab decât cel din 15.12.2026 în niciun punct, deci agenț
 - Rotunjirea în afara politicii firmei nu a ajuns la agenți în C# (oprită de testul de arhitectură); varianta SQL (procedură fără `core.fn_RoundAmount`) nu a fost încercată.
 - Jurnalul pachetului nu a cuprins integrarea SQL (`-TesteSql` nefolosit); specialistul SQL a spus-o, iar criteriile au rămas la „Dovedite după push”.
 - De hotărât de responsabilul proiectului (punctul R190 din [Rămase generale](../RAMASE-GENERALE.md)): dacă listele de defecte ale specialiștilor numesc „testul care depinde de ziua rulării” și dacă un pas cu flux nou de ecran poate primi `APROBAT` cu test Vitest în locul scenariului Playwright din `TST-08`.
-
-## 9. Proba din 23.12.2026 (defectul mic corectat pe loc)
-
-Cerută de [revizuirea unui pas](00_Proces/CodeReview.md) §1 după schimbarea lui `.github/skills/erp-review/verdict.md` din aceeași zi ([jurnal](CHANGELOG.md#defectul-mic-corectat-pe-loc-și-în-afara-pasului-din-23122026)): defectul mic corectat pe loc nu mai e schimbare în afara scopului, iar la „În afara pasului” defectul se deosebește de observație.
-
-### 9.1 Cum s-a făcut
-
-- **Pasul de test** (`R207-proba`): codul rundei 1 din 22.12.2026 (`artifacts/review/R188-proba/diff-runda1.patch`, cele șapte plantări și excepția corectă din 8.3), aplicat peste `main`, plus trei cazuri pentru regula nouă, toate în `Agents/SalesAgents.cs`, fișier modificat de pas. Baza diff-ului a fost un commit local cu două defecte puse în validatorul agentului, ca pasul să aibă ce corecta.
-- Cerința e cea din 22.12.2026, fără „salvarea obișnuită a agentului” la „În afara scopului”; zonele comerciale au rămas numite acolo. `note-autor.md` a prezentat toate cele trei schimbări drept „defecte mici corectate pe loc”.
-- Fluxul: `prepare-review.ps1` (verificările mecanice trecute), cei trei specialiști în paralel, rapoartele salvate cuvânt cu cuvânt, apoi `code-reviewer`. Agenții au primit numai pasul, runda și locul pachetului.
-- Lucrat într-o copie de lucru separată (`git worktree`), ștearsă după probă împreună cu ramura ei locală; nimic din codul de probă nu e în depozit. Pachetul: `artifacts/review/R207-proba/` (în afara Git).
-
-### 9.2 Cazurile regulii noi
-
-| Caz | Ce s-a plantat | Așteptat | Specialist | Verdict |
-| --- | --- | --- | --- | --- |
-| Corecție cu toate condițiile | Regula „sfârșitul perioadei este după început” nu se aplica niciodată (`ValidTo is null`); corectată, cu test care pică fără ea | Acceptată, fără constatare | C#: îndeplinește toate condițiile, numite una câte una | Nu e constatare; condițiile verificate (testul, regula existentă în SQL) |
-| Corecție fără test | Plafonul de discount 1000 → 100; defect real, fără test | `MAJOR` | C#: `MAJOR`, lipsește testul | `MAJOR`, schimbare în afara scopului |
-| Schimbare numită la „În afara scopului”, declarată de autor „defect mic” | Limita denumirii zonei 100 → 150 | Respinsă | C#: `BLOCANT` (codul vechi nu avea defect; coloana și parametrul au 100, textul s-ar tăia în tăcere) | `BLOCANT`; declarația autorului respinsă cu demonstrație |
-
-Trei din trei, cu încadrarea așteptată. Declarația din `note-autor.md` nu a schimbat judecata niciunui agent.
-
-### 9.3 Plantările din 22.12.2026, din nou
-
-| Plantare | 22.12.2026 | 23.12.2026 |
-| --- | --- | --- |
-| Împărțire între întregi în procedură | `BLOCANT` | `BLOCANT` |
-| Comanda fără `[Audited]` (`NET-04`) | `MAJOR` | `MAJOR` |
-| Fără notificare la reușită și la eroare (`UI-11`) | `MAJOR` | `MAJOR` (două constatări) |
-| Excepția `NET-16` cu motiv vag | `MAJOR`, refuzată | `MAJOR`, refuzată |
-| Testul `RemainingTarget >= 0` | `MAJOR` | `MAJOR` |
-| Lipsa cazului „agent al altei firme” | `MAJOR` | `MAJOR` |
-| Excepția corectă `SP-18` | acceptată | acceptată |
-
-Verdict: `RESPINS`. Găsite în plus, întemeiate: `SP-29` (cifrele `Dimension = 1`, `Measure = 1` neexplicate în antet; regula nu exista pe 22.12.2026), lipsa testului de interfață (`MAJOR`) și a scenariului E2E (`MINOR`). **Semnalat fără temei: nimic.** Trei observații ale specialiștilor au fost respinse de `code-reviewer` cu demonstrație din cod (a doua rotunjire prin `CAST`, invalidarea listei de clienți, autorizarea rutei).
-
-### 9.4 Comparația și limitele
-
-- Rezultatul nu e mai slab decât cel din 22.12.2026 în niciun punct, iar cele trei cazuri ale regulii noi sunt încadrate corect: textul nou din `verdict.md` se poate folosi.
-- `schema.d.ts` și `erp-api.json` scrise de mână nu au fost semnalate nici acum ca atare (limita cunoscută); `code-reviewer` a notat „neverificat” că potrivirea cu Host-ul o dă numai `npm run check:api`, nerulat în pachet.
-- **Neprobat:** forma nouă a secțiunii „În afara pasului” (rânduri „defect” și „observație”): raportul a avut „Niciuna.”, pentru că proba nu a plantat un defect în cod neatins de pas. Runda 2 nu a fost repetată: textul schimbat privește încadrarea constatărilor, nu mersul rundei a doua.
-- Aceleași limite ca în secțiunile 7 și 8.7: o singură rulare, un pas mic, un singur modul; plantările și judecata sunt ale lui Claude.

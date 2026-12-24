@@ -1,6 +1,5 @@
 import { absDecimal, amountSign, sumAmounts } from '../format/money';
 import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -9,8 +8,6 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
-import { useGuardedSelection } from '../components/useGuardedSelection';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
@@ -85,6 +82,7 @@ export function CompensationsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(Number(isoToday().slice(0, 4)));
+  const [selected, setSelected] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
   const list = useQuery({
     queryKey: [...keys.all, 'list', filter, search, year],
@@ -109,13 +107,9 @@ export function CompensationsPage() {
   });
   const canCreate = user.permissions.includes('Fin.Compensation.Create');
   const items = list.data ?? [];
-  // UI-12, UI-18: compensarea deschisa implicit se tine minte, iar alta alegere intreaba inainte sa piarda modificarile nesalvate.
-  const { current, select, set: setSelected } = useGuardedSelection<number>(items.map((c) => c.id));
+  const current = selected ?? items[0]?.id;
 
   const fromProposal = async (partnerId: number, currencyCode: string) => {
-    // Ciorna noua inlocuieste fisa deschisa: sumele nesalvate se pierd numai cu acordul utilizatorului (UI-18).
-    // Fara uitarea modificarilor: daca crearea esueaza, fisa deschisa ramane pazita; la reusita se demonteaza singura.
-    if (!(await unsavedChanges.confirmReplace())) return;
     setError(undefined);
     try {
       const lines = unwrap(await api.GET('/api/finance/compensations/propose', { params: { query: { partnerId, currencyCode } } }));
@@ -190,7 +184,7 @@ export function CompensationsPage() {
                 </thead>
                 <tbody>
                   {items.map((c) => (
-                    <ListRow key={c.id} item={c} selected={c.id === current} onSelect={() => void select(c.id)} />
+                    <ListRow key={c.id} item={c} selected={c.id === current} onSelect={() => setSelected(c.id)} />
                   ))}
                 </tbody>
               </table>
@@ -223,11 +217,7 @@ export function CompensationsPage() {
           </section>
         </div>
         <aside className="card cash-side">
-          {current === undefined ? (
-            <p className="muted">{t('comp.pick')}</p>
-          ) : (
-            <CompensationDetail key={current} id={current} user={user} onDeleted={() => setSelected(undefined)} />
-          )}
+          {current === undefined ? <p className="muted">{t('comp.pick')}</p> : <Detail key={current} id={current} user={user} />}
         </aside>
       </div>
     </div>
@@ -257,16 +247,7 @@ function ListRow({ item: c, selected, onSelect }: { readonly item: CompensationI
   );
 }
 
-export function CompensationDetail({
-  id,
-  user,
-  onDeleted,
-}: {
-  readonly id: number;
-  readonly user: CurrentUser;
-  /** Documentul sters nu ramane ales: fisa trece pe primul rand al listei. */
-  readonly onDeleted: () => void;
-}) {
+function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -274,13 +255,8 @@ export function CompensationDetail({
   const [error, setError] = useState<string | undefined>();
   const [edits, setEdits] = useState<Readonly<Record<number, string>>>({});
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
-  const dirty = removed.size > 0 || Object.keys(edits).length > 0;
-  // UI-18: sumele schimbate si liniile scoase din ciorna sunt modificari nesalvate pana la „Salveaza liniile”.
-  useUnsavedChanges(dirty);
-  const [gone, setGone] = useState(false);
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
-    enabled: !gone,
     queryFn: async () => unwrap(await api.GET('/api/finance/compensations/{id}', { params: { path: { id } } })),
   });
   if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
@@ -293,6 +269,7 @@ export function CompensationDetail({
     );
   const can = (permission: string) => user.permissions.includes(permission);
   const editable = c.status === 1 && can('Fin.Compensation.Create');
+  const dirty = removed.size > 0 || Object.keys(edits).length > 0;
   const inputs = draftInputs(c.lines, edits, removed);
   const shown =
     editable && dirty && inputs !== undefined
@@ -303,16 +280,10 @@ export function CompensationDetail({
   const balance = balanceOf(shown);
   const vatOnCollection = c.lines.some((l) => l.isVatOnCollection);
 
-  // replaces: actiunea reia liniile de pe server sau inchide fisa (salvarea liniilor, stergerea); numai atunci editarile locale
-  // nu mai sunt modificari nesalvate (altfel o ciorna stearsa ar ramane aleasa, UI-18). Tiparirea, scanul si atasarea le pastreaza.
-  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey, replaces = false) => {
+  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
-      if (replaces) {
-        setEdits({});
-        setRemoved(new Set());
-      }
       notify(t(message));
       await queryClient.invalidateQueries({ queryKey: keys.all });
       await queryClient.invalidateQueries({ queryKey: ['finance', 'settlement'] });
@@ -323,26 +294,24 @@ export function CompensationDetail({
 
   const saveLines = async () => {
     if (inputs === undefined) return;
-    await run(
-      async () => {
-        unwrap(
-          await api.POST('/api/finance/compensations', {
-            body: {
-              id,
-              documentDate: c.documentDate,
-              kind: c.kind,
-              externalRef: c.externalRef,
-              currencyCode: c.currencyCode,
-              note: c.note,
-              lines: inputs,
-              rowVersion: c.rowVersion,
-            },
-          }),
-        );
-      },
-      'comp.linesSaved',
-      true,
-    );
+    await run(async () => {
+      unwrap(
+        await api.POST('/api/finance/compensations', {
+          body: {
+            id,
+            documentDate: c.documentDate,
+            kind: c.kind,
+            externalRef: c.externalRef,
+            currencyCode: c.currencyCode,
+            note: c.note,
+            lines: inputs,
+            rowVersion: c.rowVersion,
+          },
+        }),
+      );
+      setEdits({});
+      setRemoved(new Set());
+    }, 'comp.linesSaved');
   };
 
   const attach = async (picked: File | undefined) => {
@@ -432,16 +401,9 @@ export function CompensationDetail({
             onClick={() =>
               window.confirm(t('comp.confirmDelete')) &&
               void run(
-                async () => {
-                  unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } }));
-                  // Dupa stergere fisa nu-si mai cere documentul (reincarcarea listei ar cere unul care nu mai exista) si paraseste selectia.
-                  flushSync(() => {
-                    setGone(true);
-                    onDeleted();
-                  });
-                },
+                async () =>
+                  unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })),
                 'comp.deleted',
-                true,
               )
             }
           >

@@ -331,17 +331,11 @@ public class SqlServerTestServer
     public string ConnectionString(string database) =>
         SqlServerConnector.BuildOperatorConnectionString(Target(database), database, Credentials()).ConnectionString;
 
-    /// <param name="commandTimeout">Secunde; implicit cele 30 ale SqlClient.</param>
-    public async Task ExecuteAsync(string sql, string database = "master", int? commandTimeout = null)
+    public async Task ExecuteAsync(string sql, string database = "master")
     {
         await using var connection = new SqlConnection(ConnectionString(database));
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
-        if (commandTimeout is { } seconds)
-        {
-            command.CommandTimeout = seconds;
-        }
-
         await command.ExecuteNonQueryAsync();
     }
 
@@ -536,11 +530,6 @@ public class SqlServerTestServer
         return builder.ConnectionString;
     }
 
-    // Stergerea unei baze asteapta rollback-ul sesiunilor inchise fortat si stergerea fisierelor: cu 8 servere in containere deodata a
-    // depasit cele 30 de secunde implicite ale comenzii („Execution Timeout Expired” in DisposeAsync, R206, 23.12.2026). Cinci minute:
-    // o stergere inceata nu e un test picat; una care chiar esueaza ramane eroare.
-    private const int DropTimeoutSeconds = 300;
-
     /// <summary>Pe un server existent (ERP_TEST_SQL_SERVER) se sterg doar bazele de test ERP_IT_*; snapshot-urile lor se sterg intai.</summary>
     public async Task DropTestDatabaseAsync(string database)
     {
@@ -565,6 +554,6 @@ public class SqlServerTestServer
                 ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
                 DROP DATABASE [{database}];
             END;
-            """, commandTimeout: DropTimeoutSeconds);
+            """);
     }
 }

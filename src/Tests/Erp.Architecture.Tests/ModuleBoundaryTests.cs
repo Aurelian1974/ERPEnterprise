@@ -49,8 +49,7 @@ public sealed class ModuleBoundaryTests
     public void No_assembly_outside_a_module_and_the_host_uses_another_modules_domain_or_infrastructure()
     {
         var failures = new List<string>();
-        // Erp.Host si Erp.Worker compun modulele (Program.cs); Worker-ul e in directorul testelor de la testul lui de pornire (R193).
-        foreach (var assembly in ErpAssemblies.Where(a => a.GetName().Name is not ("Erp.Host" or "Erp.Worker")))
+        foreach (var assembly in ErpAssemblies.Where(a => a.GetName().Name != "Erp.Host"))
         {
             var owner = assembly.GetName().Name!.Split('.') is { Length: 3 } parts ? parts[1] : null;
             foreach (var module in ErpAssemblies.Select(a => a.GetName().Name!.Split('.')).Where(p => p.Length == 3).Select(p => p[1]).Distinct())

@@ -129,11 +129,14 @@ describe('Vânzări › Clienți: alegerea altui client cu modificări nesalvate
     await waitFor(() => expect(screen.queryByText('Alfa SRL', { selector: 'button' })).toBeNull());
     expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
 
-    // Fișa ieșită din listă cu modificări rămâne aleasă și după ce modificările dispar: nu sare singură pe primul rând.
+    // Fără modificări nesalvate, fișa urmează din nou primul rând al listei.
     fireEvent.change(screen.getByLabelText('limita'), { target: { value: '' } });
-    await reload([[6, 'Aab Alt SRL']]);
-    await screen.findByText('Aab Alt SRL', { selector: 'button' });
-    expect([heading(), limit()]).toEqual(['Alfa SRL', '']);
+    await reload([
+      [5, 'Aaa Nou SRL'],
+      [1, 'Alfa SRL'],
+    ]);
+    await screen.findByRole('heading', { level: 2, name: 'Aaa Nou SRL' });
+    expect(limit()).toBe('');
   });
 
   it('fără dreptul de a modifica condițiile, limitele vechi nu se cer și nu apar', async () => {

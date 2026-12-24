@@ -9,8 +9,6 @@ import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
-import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { t, type TextKey } from '../i18n';
 import { formatAmount } from './cashApi';
 import { resolvedFromKey } from './JournalEntriesPage';
@@ -51,18 +49,9 @@ export function PostingModelsPage() {
   const user = useOutletContext<CurrentUser>();
   const models = useQuery({ queryKey: modelKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/posting-models')) });
   const [search, setSearch] = useState('');
+  const [picked, setPicked] = useState<number | 'new' | undefined>();
   const list = (models.data ?? []).filter((m) => `${m.name} ${m.eventType}`.toLowerCase().includes(search.trim().toLowerCase()));
-  // UI-12, UI-18: modelul deschis implicit se tine minte, iar alta alegere intreaba inainte sa piarda modificarile nesalvate.
-  const {
-    selected,
-    current,
-    select,
-    set: setPicked,
-  } = useGuardedSelection<number, 'new'>(
-    list.map((m) => m.id),
-    NEW_MODE,
-  );
-  const modelId = selected === 'new' ? 'new' : current;
+  const modelId = picked ?? list[0]?.id;
   const canManage = user.permissions.includes('Fin.PostingModel.Manage');
   const exclusive = useExclusive();
   const [exportError, setExportError] = useState<string | undefined>();
@@ -91,7 +80,7 @@ export function PostingModelsPage() {
             {t('models.export')}
           </button>
           {canManage && (
-            <button type="button" className="btn primary" onClick={() => void select('new')}>
+            <button type="button" className="btn primary" onClick={() => setPicked('new')}>
               <Plus size={16} aria-hidden="true" />
               {t('models.newModel')}
             </button>
@@ -106,7 +95,7 @@ export function PostingModelsPage() {
           <table className="partner-list cash-list">
             <tbody>
               {list.map((m) => (
-                <tr key={m.id} className={m.id === modelId ? 'picked' : undefined} onClick={() => void select(m.id)}>
+                <tr key={m.id} className={m.id === modelId ? 'picked' : undefined} onClick={() => setPicked(m.id)}>
                   <td>
                     <span className="strong">{m.name}</span>
                     <div className="muted small mono">{m.eventType}</div>
@@ -127,22 +116,13 @@ export function PostingModelsPage() {
   );
 }
 
-export function ModelDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
+function ModelDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const model = useQuery({
     queryKey: [...modelKeys.all, id],
     queryFn: async () => unwrap(await api.GET('/api/finance/posting-models/{id}', { params: { path: { id } } })),
   });
   const [variantId, setVariantId] = useState<number | undefined>();
   const [adding, setAdding] = useState(false);
-  /**
-   * Alta varianta sau varianta noua inlocuieste editorul deschis: modificarile nesalvate se pierd numai cu acordul utilizatorului
-   * (UI-18). Fiecare schimbare trecuta pe aici demonteaza editorul intrebat (liniile variantei ori varianta noua).
-   */
-  const guarded = (change: () => void) => {
-    void unsavedChanges.confirmReplace().then((discard) => {
-      if (discard) change();
-    });
-  };
   const m = model.data;
   if (m === undefined) {
     return (
@@ -158,14 +138,6 @@ export function ModelDetail({ id, canManage }: { readonly id: number; readonly c
     );
   }
   const variant = m.variants.find((v) => v.id === variantId) ?? m.variants.find((v) => v.isActive) ?? m.variants[0];
-  /** Varianta deja deschisa nu inlocuieste nimic, deci nu intreaba; alta varianta inchide si formularul variantei noi. */
-  const show = (next: number) => {
-    if (!adding && next === variant?.id) return;
-    guarded(() => {
-      setAdding(false);
-      setVariantId(next);
-    });
-  };
   return (
     <section className="card" aria-label={m.name}>
       <h2>
@@ -174,13 +146,13 @@ export function ModelDetail({ id, canManage }: { readonly id: number; readonly c
       <p className="muted small">{t('models.journal', { journal: `${m.journalCode} · ${m.journalName}` })}</p>
       <div className="chips" role="group" aria-label={t('models.variant')}>
         {m.variants.map((v) => (
-          <button key={v.id} type="button" className={v.id === variant?.id ? 'chip on' : 'chip'} onClick={() => show(v.id)}>
+          <button key={v.id} type="button" className={v.id === variant?.id ? 'chip on' : 'chip'} onClick={() => setVariantId(v.id)}>
             {v.priority} · {v.name}
             {v.isActive ? '' : ` (${t('models.inactive')})`}
           </button>
         ))}
         {canManage && !adding && (
-          <button type="button" className="chip" onClick={() => guarded(() => setAdding(true))}>
+          <button type="button" className="chip" onClick={() => setAdding(true)}>
             <Plus size={14} aria-hidden="true" />
             {t('models.newVariant')}
           </button>
@@ -200,7 +172,7 @@ export function ModelDetail({ id, canManage }: { readonly id: number; readonly c
         variant !== undefined && (
           <>
             <VariantLines key={`${variant.id}-${variant.rowVersion}`} model={m} variant={variant} canManage={canManage} onVersion={setVariantId} />
-            <VariantHistory variants={m.variants} current={variant} onPick={show} />
+            <VariantHistory variants={m.variants} current={variant} onPick={setVariantId} />
           </>
         )
       )}
@@ -266,7 +238,7 @@ function VariantHistory({
   );
 }
 
-export function VariantLines({
+function VariantLines({
   model,
   variant,
   canManage,
@@ -283,9 +255,6 @@ export function VariantLines({
   const [editing, setEditing] = useState(false);
   const [editingConditions, setEditingConditions] = useState(false);
   const [lines, setLines] = useState<LineInput[]>(() => variant.lines.map((l) => ({ ...l })));
-  const [initialLines] = useState(() => JSON.stringify(lines));
-  // UI-18: liniile schimbate in editor sunt modificari nesalvate pana la salvare sau renuntare.
-  useUnsavedChanges(editing && JSON.stringify(lines) !== initialLines);
   const used = variant.entryCount > 0;
   const [effectiveFrom, setEffectiveFrom] = useState(todayIso);
   const [error, setError] = useState<string | undefined>();
@@ -452,7 +421,7 @@ export function VariantLines({
  * Conditiile unei variante (macheta c2-03): numele, prioritatea, tipul documentului, tipul partenerului, flagurile si sfarsitul valabilitatii.
  * Varianta folosita de note primeste o versiune noua de la data aleasa (liniile se copiaza); cea nefolosita se modifica pe loc.
  */
-export function VariantConditions({
+function VariantConditions({
   model,
   variant,
   onCancel,
@@ -476,15 +445,6 @@ export function VariantConditions({
   const [validTo, setValidTo] = useState(variant.validTo ?? '');
   const [effectiveFrom, setEffectiveFrom] = useState(todayIso);
   const [error, setError] = useState<string | undefined>();
-  const guard = useUnsavedChanges(
-    name !== variant.name ||
-      priority !== String(variant.priority) ||
-      documentType !== (variant.documentType ?? '') ||
-      partnerKind !== (variant.partnerKind == null ? '' : String(variant.partnerKind)) ||
-      required !== (variant.requiredFlags ?? '') ||
-      forbidden !== (variant.forbiddenFlags ?? '') ||
-      validTo !== (variant.validTo ?? ''),
-  );
   const save = exclusive(async () => {
     try {
       const saved = unwrap(
@@ -504,7 +464,6 @@ export function VariantConditions({
           },
         }),
       );
-      guard.markClean();
       notify(saved.id === variant.id ? t('models.saved') : t('models.versionSaved', { from: isoToRo(effectiveFrom) }));
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onSaved(saved.id);
@@ -698,7 +657,7 @@ function LinesEditor({
  * Varianta noua a unui model (C2 3.2): numele, prioritatea (mai mica = incercata prima), conditiile (tipul documentului, tipul partenerului,
  * flaguri cerute sau excluse), data de la care se aplica si liniile, copiate din varianta aleasa.
  */
-export function NewVariant({
+function NewVariant({
   model,
   from,
   onCancel,
@@ -720,17 +679,7 @@ export function NewVariant({
   const [forbidden, setForbidden] = useState('');
   const [validFrom, setValidFrom] = useState(todayIso);
   const [lines, setLines] = useState<LineInput[]>(() => startingLines(from?.lines));
-  const [initialLines] = useState(() => JSON.stringify(lines));
   const [error, setError] = useState<string | undefined>();
-  const guard = useUnsavedChanges(
-    name !== '' ||
-      priority !== '10' ||
-      documentType !== '' ||
-      partnerKind !== '' ||
-      required !== '' ||
-      forbidden !== '' ||
-      JSON.stringify(lines) !== initialLines,
-  );
   const taken = model.variants.some((v) => String(v.priority) === priority.trim() && v.validFrom === validFrom);
   const save = exclusive(async () => {
     const problem = linesProblem(lines);
@@ -754,7 +703,6 @@ export function NewVariant({
           },
         }),
       );
-      guard.markClean();
       notify(t('models.variantCreated'));
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onCreated(id);
@@ -845,7 +793,7 @@ export function NewVariant({
  * Model nou pentru un tip de eveniment fara model (C2 3.2: un model pe tip de eveniment), in unul din jurnalele livrate, cu prima varianta
  * (fara conditii) si liniile ei. Cheile de cont sunt comune; le citeste din fisa unui model existent.
  */
-export function NewModel({
+function NewModel({
   templateId,
   onCancel,
   onCreated,
@@ -869,11 +817,7 @@ export function NewModel({
   const [journalCode, setJournalCode] = useState('');
   const [variantName, setVariantName] = useState(() => t('models.standard'));
   const [lines, setLines] = useState<LineInput[]>(() => startingLines(undefined));
-  const [initialLines] = useState(() => JSON.stringify(lines));
   const [error, setError] = useState<string | undefined>();
-  const guard = useUnsavedChanges(
-    eventType !== '' || name !== '' || journalCode !== '' || variantName !== t('models.standard') || JSON.stringify(lines) !== initialLines,
-  );
   const journal = journalCode === '' ? (shipped[0]?.code ?? '') : journalCode;
   const save = exclusive(async () => {
     const problem = linesProblem(lines);
@@ -885,7 +829,6 @@ export function NewModel({
           body: { eventType: eventType.trim(), name: name.trim(), journalCode: journal, variantName: variantName.trim(), lines: cleanLines(lines) },
         }),
       );
-      guard.markClean();
       notify(t('models.modelCreated'));
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onCreated(id);

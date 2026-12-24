@@ -57,7 +57,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
                 h.CurrencyCode.Trim(), h.ExchangeRate, h.ExchangeRateDate, h.IsVatOnCollection, h.IsReverseCharge, h.EInvoiceStatus, h.EInvoiceIndexNo, h.ReversedInvoiceId,
                 h.IsInternalReversal, h.MatchStatus, h.ApprovalStatus, h.PaymentBlockReason, (SupplierInvoiceStatus)h.Status, h.NetAmount, h.VatAmount, h.TotalAmount,
                 h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon, h.SupplierTotalAmount, h.CostCenterId, h.ProjectId, h.WarehouseId, h.ReceiptId, h.Notes, h.ValidatedAt,
-                h.RowVersion, h.RequiredApprovalLevel, h.CurrentApprovalLevel, h.CreatedBy, h.SubmittedBy, h.CreditReason is { } reason ? (CreditNoteReason)reason : null),
+                h.RowVersion, h.RequiredApprovalLevel, h.CurrentApprovalLevel, h.CreatedBy, h.SubmittedBy),
             [.. lines.Select(l => new SupplierInvoiceLineDto(l.Id, l.LineNumber, (InvoiceLineKind)l.LineKind, l.ItemVariantId, l.VariantCode, l.VariantName, l.ItemId,
                 l.IsStockable, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, l.VatRateCode, l.VatPercent,
                 l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
@@ -76,23 +76,6 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         }, ct)).ConfigureAwait(false)).Select(r => new InvoiceSourceLine(r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.PickQtyBase, r.ItemVariantId, r.UomId,
             r.UomFactor, r.UnitPrice, r.DiscountPct, r.VatRateId, r.CostCenterId, r.ProjectId, r.PartnerId, r.CurrencyCode.Trim(), r.ExchangeRate, r.IsStockable, r.SourceNumber,
             r.ReceiptVatPerBaseRon, r.AlreadyInvoicedAtReceipt == 1, r.VatOperationType, r.DeductiblePct, r.LineKind, r.NonStockAssetKind, r.ReceiptNetPerBaseRon))];
-
-    public async Task<IReadOnlyList<CreditSourceQty>> GetCreditContextAsync(int companyId, IReadOnlyCollection<(string SourceDocumentType, long SourceLineId)> lines,
-        long? excludeNoteId, bool lockSources, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<CreditSourceQty>(session.Proc("purch.usp_SupplierInvoice_CreditContext", new
-        {
-            CompanyId = companyId,
-            InvoiceLineIds = Tvp.Ids(lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(l => l.SourceLineId).Distinct(), "core.BigIdList"),
-            ReturnLineIds = Tvp.Ids(lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierReturn).Select(l => l.SourceLineId).Distinct(), "core.BigIdList"),
-            ExcludeId = excludeNoteId, Lock = lockSources,
-        }, ct)).ConfigureAwait(false)];
-
-    public async Task<IReadOnlyList<ReceiptLineInvoice>> GetReceiptLineInvoicesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds,
-        IReadOnlyCollection<long> excludeInvoiceIds, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ReceiptLineInvoice>(session.Proc("purch.usp_SupplierInvoice_ReceiptLineInvoices", new
-        {
-            CompanyId = companyId, ReceiptLineIds = Tvp.Ids(receiptLineIds.Distinct(), "core.BigIdList"), ExcludeIds = Tvp.Ids(excludeInvoiceIds.Distinct(), "core.BigIdList"),
-        }, ct)).ConfigureAwait(false)];
 
     public Task<bool> AreSourcesValidatedAsync(int companyId, long invoiceId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<bool>(session.Proc("purch.usp_SupplierInvoice_SourcesValidated", new { CompanyId = companyId, InvoiceId = invoiceId }, ct));
@@ -126,7 +109,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             })),
             Vat = JsonSerializer.Serialize(s.Vat),
             Schedule = JsonSerializer.Serialize(s.Schedule.Select(x => new { x.Seq, DueDate = x.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), x.Amount })),
-            s.RowVersion, ActorId = userId, s.AdvanceOrderId, CreditReason = (byte?)s.CreditReason,
+            s.RowVersion, ActorId = userId, s.AdvanceOrderId,
             Splits = s.Splits is { Count: > 0 } ? JsonSerializer.Serialize(s.Splits) : null,
         }, ct)).ConfigureAwait(false);
         var saved = await sets.ReadSingleAsync<SavedRow>().ConfigureAwait(false);
@@ -218,7 +201,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         DateOnly? ExchangeRateDate, bool IsVatOnCollection, bool IsReverseCharge, byte EInvoiceStatus, string? EInvoiceIndexNo, long? ReversedInvoiceId, bool IsInternalReversal,
         byte MatchStatus, byte ApprovalStatus, byte? PaymentBlockReason, byte Status, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon,
         decimal VatAmountRon, decimal TotalAmountRon, decimal? SupplierTotalAmount, int? CostCenterId, int? ProjectId, int? WarehouseId, long? ReceiptId, string? Notes,
-        DateTime? ValidatedAt, int CreatedBy, byte[] RowVersion, byte? RequiredApprovalLevel, byte? CurrentApprovalLevel, int? SubmittedBy, byte? CreditReason);
+        DateTime? ValidatedAt, int CreatedBy, byte[] RowVersion, byte? RequiredApprovalLevel, byte? CurrentApprovalLevel, int? SubmittedBy);
 
     private sealed record MatchRow(long Id, long LineId, long? OrderLineId, long? ReceiptLineId, decimal MatchedQty, decimal? OrderPrice, decimal? ReceiptPrice,
         decimal InvoicePrice, decimal QtyDiff, decimal PriceDiffAmountRon, byte Result, byte? Decision, string? Reason, int? DecidedBy, DateTime? DecidedAt, int? LandedCostId);

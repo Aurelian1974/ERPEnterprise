@@ -4,7 +4,6 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Get
 AS
 BEGIN
     -- Factura de furnizor (02.04, A5 3.2–3.4): antetul, liniile (cu numarul documentului sursa), totalurile pe cota si scadentele; doar din firma data.
-    -- CreditReason (nota de credit din factura pe linii venite din NIR, A5 4.11): 1 = facturat in plus, 2 = se refactureaza.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -12,7 +11,7 @@ BEGIN
            i.SupplierDocNo, i.DocumentDate, i.ReceivedDate, i.AccountingDate, i.CurrencyCode, i.ExchangeRate, i.ExchangeRateDate, i.IsVatOnCollection, i.IsReverseCharge,
            i.EInvoiceStatus, i.EInvoiceIndexNo, i.ReversedInvoiceId, i.IsInternalReversal, i.MatchStatus, i.ApprovalStatus, i.PaymentBlockReason, i.[Status],
            i.NetAmount, i.VatAmount, i.TotalAmount, i.NetAmountRon, i.VatAmountRon, i.TotalAmountRon, i.SupplierTotalAmount, i.CostCenterId, i.ProjectId, i.WarehouseId,
-           i.ReceiptId, i.Notes, i.ValidatedAt, i.CreatedBy, i.RowVersion, i.RequiredApprovalLevel, i.CurrentApprovalLevel, i.SubmittedBy, i.CreditReason
+           i.ReceiptId, i.Notes, i.ValidatedAt, i.CreatedBy, i.RowVersion, i.RequiredApprovalLevel, i.CurrentApprovalLevel, i.SubmittedBy
     FROM purch.SupplierInvoice AS i
     JOIN core.TransactionType AS t ON t.Id = i.TransactionTypeId
     JOIN core.Partner AS p ON p.Id = i.PartnerId

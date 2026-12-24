@@ -96,63 +96,7 @@ public sealed class DocumentLinkService(
 
     public Task ActivateAsync(DocumentRef dest, CancellationToken ct) => SetStateAsync(dest, LinkState.Active, ct);
 
-    public Task DeactivateAsync(DocumentRef dest, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null, DocumentRef? deactivatedBy = null) =>
-        SetStateAsync(dest, LinkState.Inactive, ct, destLineIds, deactivatedBy);
-
-    public async Task<IReadOnlyList<ReactivationShortfall>> CheckReactivationAsync(DocumentRef deactivatedBy, CancellationToken ct)
-    {
-        RequireTransaction();
-        var (parameters, keys) = await ReactivationAsync(deactivatedBy, checkOnly: true, ct).ConfigureAwait(false);
-        var rows = await session.Connection.QueryAsync<ShortfallRow>(session.Proc(ReactivateProcedure, parameters, ct)).ConfigureAwait(false);
-        return rows.Select(r => new ReactivationShortfall(keys.First(k => string.Equals(k.DocumentType, r.SourceDocumentType, StringComparison.Ordinal)
-            && k.DocumentId == r.SourceDocumentId && k.LineId == r.SourceLineId && string.Equals(k.ConsumptionGroup, r.ConsumptionGroup, StringComparison.Ordinal)),
-            r.Requested, r.Available)).ToList();
-    }
-
-    public async Task<int> ReactivateAsync(DocumentRef deactivatedBy, CancellationToken ct)
-    {
-        RequireTransaction();
-        var (parameters, _) = await ReactivationAsync(deactivatedBy, checkOnly: false, ct).ConfigureAwait(false);
-        return await session.Connection.ExecuteScalarAsync<int>(session.Proc(ReactivateProcedure, parameters, ct)).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Parametrii core.usp_DocumentLink_Reactivate: legaturile dezactivate de document, sursele lor blocate ca la consum, cantitatile liniilor sursa citite de la
-    /// modulele lor si tranzactiile al caror comportament interzice toleranta.
-    /// </summary>
-    private async Task<(object Parameters, List<SourceLineKey> Keys)> ReactivationAsync(DocumentRef deactivatedBy, bool checkOnly, CancellationToken ct)
-    {
-        var links = (await session.Connection.QueryAsync<DeactivatedRow>(session.Proc("core.usp_DocumentLink_DeactivatedBy", new
-        {
-            context.CompanyId, DeactivatedByDocumentType = DocumentLinkSql.Ansi(deactivatedBy.DocumentType, 40), DeactivatedByDocumentId = deactivatedBy.DocumentId,
-        }, ct)).ConfigureAwait(false)).ToList();
-        var keys = links.Select(l => new SourceLineKey(l.SourceModule, l.SourceDocumentType, l.SourceDocumentId, l.SourceLineId, l.ConsumptionGroup)).Distinct().ToList();
-        await LockAsync(keys, ct).ConfigureAwait(false);
-        var lines = await ReadSourceLinesAsync(context.CompanyId, keys, ct).ConfigureAwait(false);
-        var table = DocumentLinkSql.LineTable();
-        foreach (var key in keys)
-        {
-            DocumentLinkSql.AddLine(table, key, lines[(key.DocumentType, key.DocumentId, key.LineId)], null, null, null, null, key.ConsumptionGroup);
-        }
-
-        var noTolerance = new List<int>();
-        foreach (var typeId in links.Select(l => l.TransactionTypeId).Distinct())
-        {
-            var transaction = await transactionTypes.GetAsync(typeId, ct).ConfigureAwait(false);
-            if (behaviors.Find(transaction.Behavior)?.ForbidsTolerance != false)
-            {
-                noTolerance.Add(typeId);
-            }
-        }
-
-        return (new
-        {
-            context.CompanyId, DeactivatedByDocumentType = DocumentLinkSql.Ansi(deactivatedBy.DocumentType, 40), DeactivatedByDocumentId = deactivatedBy.DocumentId,
-            CheckOnly = checkOnly, NoToleranceTypes = Tvp.Ids(noTolerance, "core.IdList"), Lines = table.AsTableValuedParameter("core.DocumentLinkLineList"),
-        }, keys);
-    }
-
-    private const string ReactivateProcedure = "core.usp_DocumentLink_Reactivate";
+    public Task DeactivateAsync(DocumentRef dest, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null) => SetStateAsync(dest, LinkState.Inactive, ct, destLineIds);
 
     public async Task<IReadOnlyList<AvailableLine>> GetAvailableAsync(IReadOnlyCollection<SourceLineKey> lines, CancellationToken ct)
     {
@@ -223,14 +167,13 @@ public sealed class DocumentLinkService(
         }, ct));
     }
 
-    private Task SetStateAsync(DocumentRef dest, LinkState state, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null, DocumentRef? deactivatedBy = null)
+    private Task SetStateAsync(DocumentRef dest, LinkState state, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null)
     {
         RequireTransaction();
         return session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLink_SetState", new
         {
             DestDocumentType = DocumentLinkSql.Ansi(dest.DocumentType, 40), DestDocumentId = dest.DocumentId, State = (byte)state, context.UserId,
             DestLineIds = destLineIds is null ? null : System.Text.Json.JsonSerializer.Serialize(destLineIds),
-            DeactivatedByDocumentType = deactivatedBy?.DocumentType, DeactivatedByDocumentId = deactivatedBy?.DocumentId,
         }, ct));
     }
 
@@ -286,11 +229,6 @@ public sealed class DocumentLinkService(
             throw new InvalidOperationException("Legăturile între documente se scriu doar în tranzacția documentului (02.01, 3.6.2).");
         }
     }
-
-    private sealed record DeactivatedRow(long Id, string SourceModule, string SourceDocumentType, long SourceDocumentId, long? SourceLineId, string DestModule,
-        string DestDocumentType, long DestDocumentId, long? DestLineId, int TransactionTypeId, string ConsumptionGroup, decimal? Qty, decimal? Amount, decimal? AmountRon);
-
-    private sealed record ShortfallRow(string SourceDocumentType, long SourceDocumentId, long? SourceLineId, string ConsumptionGroup, decimal Requested, decimal Available);
 
     private sealed record AvailableRow(string SourceModule, string SourceDocumentType, long SourceDocumentId, long? SourceLineId,
         string ConsumptionGroup, decimal Total, decimal InDraft, decimal Consumed, decimal Closed, decimal Available);

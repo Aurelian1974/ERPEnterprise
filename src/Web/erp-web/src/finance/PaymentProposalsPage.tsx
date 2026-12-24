@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { useOutletContext, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -8,8 +7,6 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { useGuardedSelection } from '../components/useGuardedSelection';
 import { useExclusive } from '../components/useExclusive';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -53,6 +50,7 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
   const user = useOutletContext<CurrentUser>();
   const routeId = Number(useParams().id);
   const [filter, setFilter] = useState<Filter>('active');
+  const [selected, setSelected] = useState<number | undefined>(Number.isFinite(routeId) && routeId > 0 ? routeId : undefined);
   const [building, setBuilding] = useState(false);
   const status = filters.find((f) => f.value === filter)?.status;
   const list = useQuery({
@@ -76,9 +74,7 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
       ),
     [list.data, mode, filter],
   );
-  const ids = useMemo(() => items.map((p) => p.id), [items]);
-  // UI-12, UI-18: propunerea deschisa implicit se tine minte, iar alta alegere intreaba inainte sa piarda modificarile nesalvate.
-  const { current, select, set } = useGuardedSelection<number>(ids, [], Number.isFinite(routeId) && routeId > 0 ? routeId : undefined);
+  const current = selected ?? items[0]?.id;
   const canCreate = user.permissions.includes('Fin.PaymentProposal.Create');
 
   return (
@@ -105,7 +101,7 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
           onBuilt={(id) => {
             setBuilding(false);
             setFilter('all');
-            void select(id);
+            setSelected(id);
           }}
         />
       )}
@@ -146,8 +142,8 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
                     key={p.id}
                     className={p.id === current ? 'clickable picked' : 'clickable'}
                     tabIndex={0}
-                    onClick={() => void select(p.id)}
-                    onKeyDown={(e) => e.key === 'Enter' && void select(p.id)}
+                    onClick={() => setSelected(p.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && setSelected(p.id)}
                   >
                     <td>
                       <div className="strong">{p.number}</div>
@@ -169,7 +165,7 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
           <p className="muted small">{t('pp.thresholdsHint')}</p>
         </section>
         <aside className="card cash-side">
-          {current === undefined ? <p className="muted">{t('pp.pick')}</p> : <Detail key={current} id={current} user={user} onDeleted={() => set(undefined)} />}
+          {current === undefined ? <p className="muted">{t('pp.pick')}</p> : <Detail key={current} id={current} user={user} />}
         </aside>
       </div>
     </div>
@@ -262,11 +258,9 @@ function BuildForm({ onClose, onBuilt }: { readonly onClose: () => void; readonl
   );
 }
 
-function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: CurrentUser; readonly onDeleted: () => void }) {
-  const [gone, setGone] = useState(false);
+function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser }) {
   const detail = useQuery({
     queryKey: [...proposalKeys.all, 'detail', id],
-    enabled: !gone,
     queryFn: async () => unwrap(await api.GET('/api/finance/payment-proposals/{id}', { params: { path: { id } } })),
   });
   if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
@@ -277,32 +271,10 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
       </p>
     );
   // Cheia include versiunea: dupa o salvare sau o decizie, starea locala (linii debifate, sume) se reia din serverul actualizat.
-  return (
-    <ProposalDetailBody
-      key={detail.data.rowVersion}
-      p={detail.data}
-      user={user}
-      onDeleted={() =>
-        // Dupa stergere fisa nu-si mai cere documentul (reincarcarea listei ar cere unul care nu mai exista) si paraseste selectia.
-        flushSync(() => {
-          setGone(true);
-          onDeleted();
-        })
-      }
-    />
-  );
+  return <DetailBody key={detail.data.rowVersion} p={detail.data} user={user} />;
 }
 
-export function ProposalDetailBody({
-  p,
-  user,
-  onDeleted,
-}: {
-  readonly p: ProposalDetail;
-  readonly user: CurrentUser;
-  /** Documentul sters nu ramane ales: fisa trece pe primul rand al listei. */
-  readonly onDeleted: () => void;
-}) {
+function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: CurrentUser }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -313,10 +285,6 @@ export function ProposalDetailBody({
     () => new Set(p.lines.filter((l) => l.lineStatus !== LineStatusValue.proposed).map((l) => l.id)),
   );
   const [amounts, setAmounts] = useState<Readonly<Record<number, string>>>({});
-  const [initialUnchecked] = useState(unchecked);
-  // UI-18: comentariul, sumele schimbate si bifele mutate fata de starea de pe server sunt modificari nesalvate.
-  const linesChanged = Object.keys(amounts).length > 0 || unchecked.size !== initialUnchecked.size || [...unchecked].some((id) => !initialUnchecked.has(id));
-  const guard = useUnsavedChanges(comment.trim() !== '' || linesChanged);
   const can = (permission: string) => user.permissions.includes(permission);
   const isDraft = p.status === ProposalStatusValue.draft;
   const inApproval = p.status === ProposalStatusValue.inApproval;
@@ -332,8 +300,6 @@ export function ProposalDetailBody({
     setError(undefined);
     try {
       await action();
-      // Fisa se reia de pe server la versiunea noua; pana atunci nu mai are modificari nesalvate (o propunere stearsa nu ramane aleasa).
-      guard.markClean();
       notify(t(message));
       await queryClient.invalidateQueries({ queryKey: proposalKeys.all });
     } catch (e) {
@@ -502,13 +468,7 @@ export function ProposalDetailBody({
             <button
               type="button"
               className="btn ghost"
-              onClick={() =>
-                window.confirm(t('pp.confirmDelete')) &&
-                void run(async () => {
-                  await post('/api/finance/payment-proposals/{id}/delete');
-                  onDeleted();
-                }, 'pp.deleted')
-              }
+              onClick={() => window.confirm(t('pp.confirmDelete')) && void run(() => post('/api/finance/payment-proposals/{id}/delete'), 'pp.deleted')}
             >
               {t('pp.act.delete')}
             </button>
@@ -543,16 +503,9 @@ export function ProposalDetailBody({
             >
               {t('pp.act.save')}
             </button>
-            {/* Trimiterea duce numai versiunea salvata: cu sume sau bife nesalvate cere intai salvarea, ca ele sa nu se piarda (UI-18). */}
-            <button
-              type="button"
-              className="btn primary"
-              disabled={linesChanged}
-              onClick={() => void run(() => post('/api/finance/payment-proposals/{id}/submit'), 'pp.submitted')}
-            >
+            <button type="button" className="btn primary" onClick={() => void run(() => post('/api/finance/payment-proposals/{id}/submit'), 'pp.submitted')}>
               {t('pp.act.submit')}
             </button>
-            {linesChanged && <span className="muted small">{t('pp.saveFirst')}</span>}
           </>
         )}
         {(inApproval || p.status === ProposalStatusValue.approved) && can('Fin.PaymentProposal.Create') && (

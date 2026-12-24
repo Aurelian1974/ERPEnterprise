@@ -15,7 +15,6 @@ import { useTreasuryAccounts } from './treasuryApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
@@ -52,7 +51,7 @@ function useAct() {
   return { act, error };
 }
 
-export function MonthInput({ value, onChange }: { readonly value: string; readonly onChange: (v: string) => void }) {
+function MonthInput({ value, onChange }: { readonly value: string; readonly onChange: (v: string) => void }) {
   return (
     <input
       type="month"
@@ -60,16 +59,7 @@ export function MonthInput({ value, onChange }: { readonly value: string; readon
       aria-label={t('tax.month')}
       value={value}
       onChange={(e) => {
-        // Alta luna inlocuieste panoul declaratiei: numarul si recipisa nesalvate se pierd numai cu acordul utilizatorului (UI-18).
-        const next = e.target.value;
-        if (next === '') return;
-        if (!unsavedChanges.any()) {
-          onChange(next);
-          return;
-        }
-        void unsavedChanges.confirmReplace().then((discard) => {
-          if (discard) onChange(next);
-        });
+        if (e.target.value !== '') onChange(e.target.value);
       }}
     />
   );
@@ -79,13 +69,11 @@ export function MonthInput({ value, onChange }: { readonly value: string; readon
  * Panoul unei declaratii (machetele c4-01, c4-02): starea, fisierele (descarcare), verificarea, generarea (doar pe lunile inchise si cu
  * datele neschimbate) si inregistrarea depunerii cu numarul din recipisa.
  */
-export function ReturnPanel({ id }: { readonly id: number }) {
+function ReturnPanel({ id }: { readonly id: number }) {
   const can = useCan();
   const { act, error } = useAct();
   const [registration, setRegistration] = useState('');
   const [receipt, setReceipt] = useState<File | undefined>();
-  // UI-18: numarul de inregistrare tastat si recipisa aleasa sunt modificari nesalvate pana la inregistrarea depunerii.
-  useUnsavedChanges(registration.trim() !== '' || receipt !== undefined);
   const [validation, setValidation] = useState<TaxReturnValidation>();
   const data = useQuery({
     queryKey: ['finance', 'tax-return', id],
@@ -334,7 +322,6 @@ export function ReturnPanel({ id }: { readonly id: number }) {
                   }),
                 );
                 setReceipt(undefined);
-                setRegistration('');
               }, 'tax.submitted')
             }
           >
@@ -473,18 +460,7 @@ export function TaxCalendarPage() {
               </thead>
               <tbody>
                 {list.map((i) => (
-                  <tr
-                    key={key(i)}
-                    className={current !== undefined && key(i) === key(current) ? 'picked' : undefined}
-                    onClick={() => {
-                      // Alta declaratie inlocuieste panoul: numarul si recipisa nesalvate se pierd numai cu acordul utilizatorului (UI-18).
-                      // Declaratia deja deschisa nu inlocuieste nimic, deci nu intreaba.
-                      if (current !== undefined && key(i) === key(current)) return;
-                      void unsavedChanges.confirmReplace().then((discard) => {
-                        if (discard) setPicked(key(i));
-                      });
-                    }}
-                  >
+                  <tr key={key(i)} className={current !== undefined && key(i) === key(current) ? 'picked' : undefined} onClick={() => setPicked(key(i))}>
                     <td>
                       <span className="strong">{i.formCode}</span>
                       <div className="muted small">{i.formName}</div>

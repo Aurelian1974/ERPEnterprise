@@ -9,7 +9,6 @@ import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
 import { GroupInvoiceMatches } from '../fixedAssets/GroupTransferPanels';
-import { CreditNotePanel } from './CreditNotePanel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
 import { moneyText } from './ordersApi';
@@ -17,7 +16,6 @@ import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import {
   BLOCK_REASON_LABEL,
-  CREDIT_REASON_LABEL,
   INBOX_STATUS_LABEL,
   INBOX_STATUS_PILL,
   INVOICE_KIND_LABEL,
@@ -427,8 +425,6 @@ export function InvoicePage() {
   const permissions = currentUser?.permissions ?? [];
   const { run, error, busy } = useRunner();
   const [reason, setReason] = useState('');
-  // Asistentul notei de credit ține minte factura pe care a fost deschis: pe alt document (nota creată, stornarea) nu mai apare.
-  const [creditingId, setCreditingId] = useState<number | null>(null);
   if (!valid)
     return (
       <div className="page">
@@ -454,9 +450,6 @@ export function InvoicePage() {
   const matches = invoice.matches ?? [];
   const label = invoiceLabel(h.number, h.supplierDocNo);
   const can = (p: string) => permissions.includes(p);
-  // Nota de credit din factură (FS-FF): numai din factura sau factura de avans validată, nu din altă notă sau din stornarea internă.
-  const canCredit = validated && h.docKind !== 3 && !h.isInternalReversal && can('Purch.Invoice.Edit');
-  const crediting = canCredit && creditingId === h.id;
 
   return (
     <div className="page wide purchasing-page">
@@ -500,9 +493,6 @@ export function InvoicePage() {
           {h.isVatOnCollection && <> · {t('purch.invoice.vatOnCollection')}</>}
           {h.approvalStatus === 1 && <> · {t('purch.invoice.inApproval')}</>}
           {h.approvalStatus === 2 && <> · {t('purch.invoice.approved')}</>}
-          {h.creditReason !== null && h.creditReason !== undefined && (
-            <> · {t('purch.invoice.credit.reasonOf', { reason: t(CREDIT_REASON_LABEL[h.creditReason] ?? 'purch.invoice.credit.reason.1') })}</>
-          )}
         </p>
         <ErrorBanner message={error} />
         <div className="actions">
@@ -584,11 +574,6 @@ export function InvoicePage() {
               {t('purch.invoice.act.reverse')}
             </button>
           )}
-          {canCredit && !crediting && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setCreditingId(h.id)}>
-              {t('purch.invoice.credit.act.open')}
-            </button>
-          )}
           {draft && can('Purch.Invoice.Edit') && (
             <button
               type="button"
@@ -613,7 +598,6 @@ export function InvoicePage() {
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
-        {crediting && <CreditNotePanel invoice={invoice} busy={busy} run={run} onClose={() => setCreditingId(null)} />}
         <table className="simple">
           <thead>
             <tr>

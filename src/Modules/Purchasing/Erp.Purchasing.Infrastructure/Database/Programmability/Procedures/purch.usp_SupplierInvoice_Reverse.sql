@@ -10,10 +10,6 @@ BEGIN
     -- Stornarea interna a facturii de furnizor (02.04, A5 4.11): un document DocKind 3, IsInternalReversal 1, validat cu numarul dat (seria FS), cu liniile, TVA-ul pe cote,
     -- scadentele si repartizarile cu minus (aceleasi surse, pentru contarea in oglinda), la data contabila data; factura sursa trece in starea 4 (stornata). Legaturile si
     -- evenimentul sunt ale handlerului (SP-03). Factura care nu e validata sau e deja o stornare: 53403; lipsa: 53017. Intoarce Id-ul stornarii.
-    -- Factura cu o nota de credit din ea (FS-FF) validata nu se storneaza: intai se storneaza nota (53421, A5 4.11, R210). Verificarea se face pe randul facturii
-    -- blocat aici; validarea notei blocheaza acelasi rand (purch.usp_SupplierInvoice_Validate), deci din cele doua trece una singura. Nota in ciorna nu opreste stornarea.
-    -- Cifrele: [Status] 1 ciorna, 2 in aprobare, 3 validata, 4 stornata, 9 anulata; DocKind 1 factura, 2 avans, 3 nota de credit; IsInternalReversal 1 = stornarea
-    -- interna (documentul creat aici), 0 = nota de credit primita de la furnizor; MatchStatus 0 = fara surse de potrivit; ApprovalStatus 0 = aprobarea nu e ceruta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -24,18 +20,6 @@ BEGIN
         THROW 53017, N'Factura nu există.', 1;
     IF @Status <> 3 OR @Internal = 1
         THROW 53403, N'Se stornează doar o factură validată, o singură dată.', 1;
-    DECLARE @CreditNote nvarchar(30) = (
-        SELECT TOP (1) n.Number
-        FROM purch.SupplierInvoiceLine AS s
-        JOIN purch.SupplierInvoiceLine AS nl ON nl.SourceDocumentType = 'Purchasing.SupplierInvoice' AND nl.SourceLineId = s.Id
-        JOIN purch.SupplierInvoice AS n ON n.Id = nl.InvoiceId AND n.CompanyId = @CompanyId AND n.DocKind = 3 AND n.IsInternalReversal = 0 AND n.[Status] = 3
-        WHERE s.InvoiceId = @Id
-        ORDER BY n.Id);
-    IF @CreditNote IS NOT NULL
-    BEGIN
-        DECLARE @CreditMessage nvarchar(400) = CONCAT(N'Factura are nota de credit ', @CreditNote, N' validată; stornați întâi nota de credit ', @CreditNote, N'.');
-        THROW 53421, @CreditMessage, 1;
-    END;
     IF @AccountingDate < @DocDate
         THROW 53416, N'Data contabilă nu poate fi înaintea datei facturii.', 1;
 
