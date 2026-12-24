@@ -10,6 +10,7 @@ BEGIN
     -- locatii comune; perimetrul complet se suprapune cu orice) il refuza (65851). 65850 nu e ciorna, 65016 versiunea. Pasul 5.1 (sesiunea 6, E5):
     -- mijloacele fixe se suprapun numai daca si grupele au ceva comun (fara grupe = toate).
     -- Intoarce RowVersion si numarul liniilor pe fel.
+    -- Cifrele (SP-29): inventarul (Status) 1 ciorna, 2 in desfasurare; linia (LineKind) 1 mijloc fix, 2 pozitie in folosinta, 3 bun al tertilor.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -42,7 +43,7 @@ BEGIN
         ORDER BY o.Id);
     IF @Overlap IS NOT NULL
     BEGIN
-        DECLARE @Message nvarchar(400) = CONCAT(N'Inventarul ', @Overlap, N' este în desfășurare cu un perimetru comun; închideți-l sau restrângeți perimetrul.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Inventarul ', @Overlap, N' este în desfășurare cu un perimetru comun; închideți-l sau restrângeți perimetrul.'));
         THROW 65851, @Message, 1;
     END;
 

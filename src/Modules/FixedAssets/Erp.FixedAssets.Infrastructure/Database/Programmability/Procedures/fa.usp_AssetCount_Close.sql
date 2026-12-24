@@ -7,6 +7,7 @@ AS
 BEGIN
     -- Inchiderea inventarului validat (02.15 M7 2 regula 5; pasul M7.3): toate documentele generate trebuie validate (65861, cu numarul celor
     -- ramase in ciorna sau renuntate), apoi starea 4. 65850 inventarul nu e validat, 65016 versiunea. Intoarce versiunea si an-ul datei.
+    -- Cifrele (SP-29): inventarul (Status) 3 validat, 4 inchis.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,7 +27,7 @@ BEGIN
         WHERE r.AssetCountId = @Id AND r.DocumentId IS NOT NULL AND ISNULL(doc.IsValidated, 0) = 0);
     IF @Pending > 0
     BEGIN
-        DECLARE @Message nvarchar(400) = CONCAT(N'Inventarul are ', @Pending, N' documente generate nevalidate; validați-le înainte de închidere.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Inventarul are ', @Pending, N' documente generate nevalidate; validați-le înainte de închidere.'));
         THROW 65861, @Message, 1;
     END;
 

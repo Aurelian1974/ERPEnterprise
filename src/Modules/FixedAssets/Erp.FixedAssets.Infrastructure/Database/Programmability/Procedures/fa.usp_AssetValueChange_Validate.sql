@@ -20,6 +20,9 @@ BEGIN
     --     parintelui (durata = durata ramasa a liniei, inceputul = luna efectului) si TAX fara amortizare (profilul NONE), cu locul curent al parintelui;
     --     valoarea intra pe BOOK si IFRS ale componentei si pe TAX al parintelui (legea fiscala nu are componente).
     -- Intoarce liniile pentru nota (fisa contata pe BOOK, grupa, centrul de cost, suma, sursa), apoi RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; fisa (Asset.Status) 2 in functiune, 3 conservata, 4 amortizata complet; profilul (Method) 1 liniara,
+    -- 4 unitati produse, 5 fara amortizare; reclasificarea (ReclassCause) 1 schimbarea grupei, 2 corectarea incadrarii; componenta noua are starea 0 numai pana
+    -- primeste numarul, in aceeasi procedura; rotunjirea implicita (RoundingMode) 1 jumatatea se departeaza de zero.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -71,7 +74,7 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @Stale IS NOT NULL
         BEGIN
-            DECLARE @StaleMessage nvarchar(400) = CONCAT(N'Valorile fișei ', @Stale, N' s-au schimbat între timp; reîncercați validarea.');
+            DECLARE @StaleMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Valorile fișei ', @Stale, N' s-au schimbat între timp; reîncercați validarea.'));
             THROW 65403, @StaleMessage, 1;
         END;
 
@@ -82,7 +85,7 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @NoLife IS NOT NULL
         BEGIN
-            DECLARE @NoLifeMessage nvarchar(400) = CONCAT(N'Fișa ', @NoLife, N' este amortizată complet; reevaluarea cere durata rămasă nouă.');
+            DECLARE @NoLifeMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @NoLife, N' este amortizată complet; reevaluarea cere durata rămasă nouă.'));
             THROW 65412, @NoLifeMessage, 1;
         END;
 
@@ -190,16 +193,16 @@ BEGIN
         DECLARE @NoEffect nvarchar(30) = (SELECT TOP (1) InventoryNumber FROM @Values WHERE Amount IS NULL OR Amount <= 0 ORDER BY InventoryNumber);
         IF @NoEffect IS NOT NULL
         BEGIN
-            DECLARE @NoEffectMessage nvarchar(400) = CASE WHEN @Kind = 'IMPAIRMENT'
+            DECLARE @NoEffectMessage nvarchar(2048) = core.fn_ThrowMessage(CASE WHEN @Kind = 'IMPAIRMENT'
                 THEN CONCAT(N'Valoarea recuperabilă a fișei ', @NoEffect, N' nu este sub valoarea netă; nu există depreciere.')
-                ELSE CONCAT(N'Valoarea recuperabilă a fișei ', @NoEffect, N' nu depășește valoarea netă; nu există reluare.') END;
+                ELSE CONCAT(N'Valoarea recuperabilă a fișei ', @NoEffect, N' nu depășește valoarea netă; nu există reluare.') END);
             THROW 65410, @NoEffectMessage, 1;
         END;
 
         DECLARE @OverNet nvarchar(30) = (SELECT TOP (1) InventoryNumber FROM @Values WHERE @Kind = 'IMPAIRMENT' AND Amount > Net ORDER BY InventoryNumber);
         IF @OverNet IS NOT NULL
         BEGIN
-            DECLARE @OverNetMessage nvarchar(400) = CONCAT(N'Deprecierea fișei ', @OverNet, N' depășește valoarea netă contabilă.');
+            DECLARE @OverNetMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Deprecierea fișei ', @OverNet, N' depășește valoarea netă contabilă.'));
             THROW 65420, @OverNetMessage, 1;
         END;
 
@@ -208,8 +211,8 @@ BEGIN
             WHERE @Kind = 'IMPAIRMENT_REVERSAL' AND (Amount > Available OR Amount > Impairment) ORDER BY InventoryNumber);
         IF @OverImpairment IS NOT NULL
         BEGIN
-            DECLARE @OverImpairmentMessage nvarchar(400) = CONCAT(N'Reluarea fișei ', @OverImpairment,
-                N' depășește deprecierea rămasă din documentul sursă.');
+            DECLARE @OverImpairmentMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Reluarea fișei ', @OverImpairment,
+                N' depășește deprecierea rămasă din documentul sursă.'));
             THROW 65421, @OverImpairmentMessage, 1;
         END;
 
@@ -266,9 +269,9 @@ BEGIN
             ORDER BY v.InventoryNumber;
             IF @OverCap IS NOT NULL
             BEGIN
-                DECLARE @OverCapMessage nvarchar(400) = CONCAT(N'Reluarea fișei ', @OverCap,
+                DECLARE @OverCapMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Reluarea fișei ', @OverCap,
                     N' ar duce valoarea netă peste valoarea pe care fișa ar fi avut-o fără depreciere; se poate relua cel mult ',
-                    FORMAT(@OverCapValue, 'N2', 'ro-RO'), N'.');
+                    FORMAT(@OverCapValue, 'N2', 'ro-RO'), N'.'));
                 THROW 65422, @OverCapMessage, 1;
             END;
         END;
@@ -357,8 +360,8 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @EstimateTaxLife IS NOT NULL
         BEGIN
-            DECLARE @EstimateTaxMessage nvarchar(400) = CONCAT(N'Durata fiscală totală nouă a fișei ', @EstimateTaxLife,
-                N' este în afara intervalului clasei din catalog (HG 2139/2004).');
+            DECLARE @EstimateTaxMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Durata fiscală totală nouă a fișei ', @EstimateTaxLife,
+                N' este în afara intervalului clasei din catalog (HG 2139/2004).'));
             THROW 65440, @EstimateTaxMessage, 1;
         END;
 
@@ -447,8 +450,8 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @FixLife IS NOT NULL
         BEGIN
-            DECLARE @FixLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală totală a fișei ', @FixLife,
-                N' este în afara intervalului clasei corecte (HG 2139/2004); la corectarea încadrării dați durata fiscală rămasă nouă.');
+            DECLARE @FixLifeMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Durata fiscală totală a fișei ', @FixLife,
+                N' este în afara intervalului clasei corecte (HG 2139/2004); la corectarea încadrării dați durata fiscală rămasă nouă.'));
             THROW 65440, @FixLifeMessage, 1;
         END;
         IF EXISTS (SELECT 1 FROM @TaxFix WHERE NewLife > 32767 OR NewLife < 1)
@@ -538,7 +541,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @FullyDepreciated IS NOT NULL
     BEGIN
-        DECLARE @LifeMessage nvarchar(400) = CONCAT(N'Fișa ', @FullyDepreciated, N' este amortizată complet; modernizarea cere durata rămasă nouă.');
+        DECLARE @LifeMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @FullyDepreciated, N' este amortizată complet; modernizarea cere durata rămasă nouă.'));
         THROW 65412, @LifeMessage, 1;
     END;
 
@@ -552,7 +555,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @TaxLife IS NOT NULL
     BEGIN
-        DECLARE @TaxLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală nouă a fișei ', @TaxLife, N' depășește durata maximă a clasei.');
+        DECLARE @TaxLifeMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Durata fiscală nouă a fișei ', @TaxLife, N' depășește durata maximă a clasei.'));
         THROW 65440, @TaxLifeMessage, 1;
     END;
 

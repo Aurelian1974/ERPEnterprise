@@ -11,6 +11,7 @@ BEGIN
     -- (65751); persoana e angajat activ la data darii (65752); articolul e obiect de inventar (65753). Pozitiile vin calculate din C# (@Records): pe bucata
     -- (setarea InUseIndividualNumbers) cate una cu cantitatea 1 si numarul individual din seria OB a firmei (cantitatea liniei intreaga, 65755), altfel una
     -- pe linie; sumele lor sunt cantitatea si valoarea liniei (65756). Fiecare pozitie primeste miscarea ISSUE in jurnal. Intoarce pozitiile si RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; articolul (ItemType) 9 obiect de inventar; seria (InventoryNumberSeries.Kind) 2 obiecte de inventar.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -25,15 +26,15 @@ BEGIN
     IF @Current <> @RowVersion
         THROW 65016, N'Darea în folosință a fost modificată între timp de alt utilizator; reîncărcați documentul.', 1;
 
-    DECLARE @Message nvarchar(400);
-    SELECT TOP (1) @Message = CONCAT(N'Linia ', l.LineNumber, N' (', i.Name, N') nu are persoana primitoare și nici locația.')
+    DECLARE @Message nvarchar(2048);
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Linia ', l.LineNumber, N' (', i.Name, N') nu are persoana primitoare și nici locația.'))
     FROM fa.InUseIssueLine AS l JOIN core.Item AS i ON i.Id = l.ItemId
     WHERE l.InUseIssueId = @Id AND l.EmployeeId IS NULL AND l.LocationId IS NULL
     ORDER BY l.LineNumber;
     IF @Message IS NOT NULL
         THROW 65751, @Message, 1;
 
-    SELECT TOP (1) @Message = CONCAT(e.LastName, N' ', e.FirstName, N' nu este angajat activ la ', CONVERT(nvarchar(10), @Date, 104), N'.')
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(e.LastName, N' ', e.FirstName, N' nu este angajat activ la ', CONVERT(nvarchar(10), @Date, 104), N'.'))
     FROM fa.InUseIssueLine AS l JOIN core.Employee AS e ON e.Id = l.EmployeeId
     WHERE l.InUseIssueId = @Id AND (e.IsActive = 0 OR (e.LeaveDate IS NOT NULL AND e.LeaveDate < @Date) OR (e.HireDate IS NOT NULL AND e.HireDate > @Date))
     ORDER BY l.LineNumber;

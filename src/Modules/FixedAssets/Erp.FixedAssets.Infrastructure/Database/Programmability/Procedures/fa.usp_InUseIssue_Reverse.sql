@@ -9,6 +9,7 @@ BEGIN
     -- Stornarea darii in folosinta validate (02.15 M6 4.4; pasul M6.2), apelata la stornarea bonului de consum, in tranzactia aplicatiei: refuzata daca o
     -- pozitie are alta miscare decat darea (transfer, restituire, casare; 65780) sau daca data stornarii e inaintea darii (65756). Fiecare pozitie primeste
     -- miscarea REVERSAL cu cantitatea si valoarea opuse, documentul trece in starea 8. Intoarce pozitiile cu valoarea stornata, apoi RowVersion.
+    -- Cifrele (SP-29): darea (Status) 3 validata, 8 stornata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -21,7 +22,7 @@ BEGIN
     IF @ReversalDate < @Date
         THROW 65756, N'Stornarea nu poate fi înaintea dării în folosință.', 1;
 
-    DECLARE @Moved nvarchar(400) = (
+    DECLARE @Moved nvarchar(2048) = core.fn_ThrowMessage((
         SELECT TOP (1) CONCAT(N'Obiectul ', i.Name, ISNULL(N' ' + r.IndividualNumber, N''), N' a fost mutat după dare (', m.MovementType,
                               N'); stornați întâi mișcarea lui.')
         FROM fa.InUseRecord AS r
@@ -32,7 +33,7 @@ BEGIN
               HAVING SUM(QuantityDelta) <> 0 OR SUM(ValueDelta) <> 0) AS m ON m.InUseRecordId = r.Id
         JOIN core.Item AS i ON i.Id = r.ItemId
         WHERE r.IssueId = @Id AND r.CompanyId = @CompanyId AND NOT (m.DocumentType = 'FixedAssets.InUseIssue' AND m.DocumentId = @Id)
-        ORDER BY m.FirstId);
+        ORDER BY m.FirstId));
     IF @Moved IS NOT NULL
         THROW 65780, @Moved, 1;
 

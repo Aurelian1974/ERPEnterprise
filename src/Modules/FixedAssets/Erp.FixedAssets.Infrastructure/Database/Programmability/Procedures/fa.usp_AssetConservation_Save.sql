@@ -17,6 +17,7 @@ BEGIN
     -- Ciorna conservarii (02.15 M4 3.3), in tranzactia aplicatiei (SP-03): antetul si fisele, inlocuite la fiecare salvare. Punerea (START): fisele
     -- firmei in functiune sau amortizate complet, fara conservare deschisa (65460). Repunerea (END): fisele inca in conservare ale punerii validate
     -- din care pleaca. 65015 inexistenta, 65016 versiunea, 65401 starea fisei, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; fisa (Asset.Status) 2 in functiune, 4 amortizata complet; motivul (AssetReason.Kind) 2 conservare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -48,7 +49,7 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @Open IS NOT NULL
         BEGIN
-            DECLARE @OpenMessage nvarchar(300) = CONCAT(N'Fișa ', @Open, N' are deja o conservare deschisă.');
+            DECLARE @OpenMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Open, N' are deja o conservare deschisă.'));
             THROW 65460, @OpenMessage, 1;
         END;
         IF EXISTS (SELECT 1 FROM @Assets AS s JOIN fa.Asset AS a ON a.Id = s.Id WHERE a.Status NOT IN (2, 4))

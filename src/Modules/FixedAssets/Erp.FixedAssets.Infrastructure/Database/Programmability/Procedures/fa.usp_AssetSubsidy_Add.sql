@@ -12,6 +12,7 @@ BEGIN
     -- Subventia pe fisa (02.15 M7.8, raspunsul 14), in tranzactia aplicatiei (SP-03): fisa firmei in functiune, in conservare sau in curs de PIF (65870),
     -- cel mult valoarea neta BOOK ramasa fara soldurile de reluat existente (65870). Luna datei trebuie sa nu aiba amortizarea validata (65871):
     -- reluarea porneste cu prima AML de dupa data. Intoarce Id.
+    -- Cifrele (SP-29): fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune, 3 conservata; amortizarea lunii (DepreciationRun.Status) 3 validata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -30,8 +31,8 @@ BEGIN
     DECLARE @Remaining decimal(19,2) = ISNULL((SELECT Remaining FROM fa.tvf_AssetGrant(@CompanyId) WHERE AssetId = @AssetId), 0);
     IF @Amount > @Net - @Remaining
     BEGIN
-        DECLARE @Message nvarchar(300) = CONCAT(N'Subvenția depășește valoarea netă a fișei neacoperită de alte surse de reluat: cel mult ',
-            FORMAT(CASE WHEN @Net - @Remaining > 0 THEN @Net - @Remaining ELSE 0 END, 'N2', 'ro-RO'), N' lei.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Subvenția depășește valoarea netă a fișei neacoperită de alte surse de reluat: cel mult ',
+            FORMAT(CASE WHEN @Net - @Remaining > 0 THEN @Net - @Remaining ELSE 0 END, 'N2', 'ro-RO'), N' lei.'));
         THROW 65870, @Message, 1;
     END;
 

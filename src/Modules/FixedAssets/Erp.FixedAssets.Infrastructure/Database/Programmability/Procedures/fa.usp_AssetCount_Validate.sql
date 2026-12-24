@@ -11,6 +11,8 @@ BEGIN
     -- starea 3 si intoarce rezolvarile care genereaza documente, cu datele bunului (locul curent al fisei pentru bonul de miscare), apoi versiunea.
     -- Locatiile cu bunuri asteptate trebuie incheiate pe telefon (plan 5.3, punctul 6; o scanare noua redeschide locatia): altfel 65862, cu numarul lor;
     -- cu @UnfinishedReason (dreptul de fortare il verifica aplicatia) validarea trece si motivul ramane pe inventar.
+    -- Cifrele (SP-29): inventarul (Status) 2 in desfasurare, 3 validat; linia (LineKind) 1 mijloc fix, 2 pozitie in folosinta; diferenta (DifferenceKind) 5 extra;
+    -- rezolvarea (ResolutionKind) 1 lipsa imputata, 2 lipsa neimputabila, 3 plus, 4 mutare, 5 depreciere, 6 casare, 7 conservare; grupa (Nature) 5 obiect de inventar.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -37,7 +39,7 @@ BEGIN
               OR (d.AssetCountScanId IS NOT NULL AND r.AssetCountScanId = d.AssetCountScanId))));
     IF @Open > 0
     BEGIN
-        DECLARE @Message nvarchar(400) = CONCAT(N'Inventarul are ', @Open, N' diferențe fără rezolvare; stabiliți rezolvarea fiecăreia înainte de validare.');
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Inventarul are ', @Open, N' diferențe fără rezolvare; stabiliți rezolvarea fiecăreia înainte de validare.'));
         THROW 65860, @Message, 1;
     END;
 
@@ -47,8 +49,8 @@ BEGIN
           AND NOT EXISTS (SELECT 1 FROM fa.AssetCountLocationFinish AS f WHERE f.AssetCountId = @Id AND f.LocationId = l.ExpectedLocationId));
     IF @Unfinished > 0 AND NULLIF(TRIM(@UnfinishedReason), N'') IS NULL
     BEGIN
-        DECLARE @UnfinishedMessage nvarchar(400) = CONCAT(N'Inventarul are ', @Unfinished,
-            N' locații neîncheiate; comisia le încheie pe telefon înainte de validare (sau validați cu motivul, dacă aveți dreptul).');
+        DECLARE @UnfinishedMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Inventarul are ', @Unfinished,
+            N' locații neîncheiate; comisia le încheie pe telefon înainte de validare (sau validați cu motivul, dacă aveți dreptul).'));
         THROW 65862, @UnfinishedMessage, 1;
     END;
 

@@ -31,6 +31,9 @@ BEGIN
     -- Lipsa (pasul M5.6): tratamentul fiselor alese (1 imputata, 2 neimputabila, 3 asigurata), numai la SHORTAGE; imputata cere exact o persoana
     -- (angajatul firmei sau un tert) si suma pozitiva (65630). Tratamentul lipsa si suma sub valoarea neta se verifica la validare.
     -- 65015 inexistenta, 65016 versiunea, 65405 nu e ciorna, 65406 date invalide. Intoarce Id si RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna; fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune, 3 conservata, 4 amortizata complet;
+    -- motivul (AssetReason.Kind) 3 iesire, 4 casare; trecerea in OB (ToInUseCause) 1 eroare din exercitiul curent,
+    -- 2 eroare din exercitiile anterioare, 3 bunul nu mai indeplineste conditiile de mijloc fix.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -89,7 +92,7 @@ BEGIN
         SELECT TOP (1) a.InventoryNumber FROM @Lines AS s JOIN fa.Asset AS a ON a.Id = s.AssetId WHERE a.Status NOT IN (1, 2, 3, 4) ORDER BY a.InventoryNumber);
     IF @NotActive IS NOT NULL
     BEGIN
-        DECLARE @NotActiveMessage nvarchar(300) = CONCAT(N'Fișa ', @NotActive, N' nu mai poate ieși: este deja ieșită, compusă sau anulată.');
+        DECLARE @NotActiveMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @NotActive, N' nu mai poate ieși: este deja ieșită, compusă sau anulată.'));
         THROW 65601, @NotActiveMessage, 1;
     END;
 
@@ -149,7 +152,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @Busy IS NOT NULL
     BEGIN
-        DECLARE @BusyMessage nvarchar(300) = CONCAT(N'Fișa ', @Busy, N' este deja pe altă ieșire în ciornă.');
+        DECLARE @BusyMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Busy, N' este deja pe altă ieșire în ciornă.'));
         THROW 65604, @BusyMessage, 1;
     END;
 
@@ -163,7 +166,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @Reserved IS NOT NULL
     BEGIN
-        DECLARE @ReservedMessage nvarchar(300) = CONCAT(N'Fișa ', @Reserved, N' este pe o factură de vânzare în ciornă.');
+        DECLARE @ReservedMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Reserved, N' este pe o factură de vânzare în ciornă.'));
         THROW 65603, @ReservedMessage, 1;
     END;
 

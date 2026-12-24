@@ -11,6 +11,8 @@ BEGIN
     -- Repunerea (END): fisele revin in starea dinainte, regimurile se reiau de la luna efectului, iar lunile suspendate raman pe linie (durata se
     -- prelungeste cu ele: planul nou numara numai lunile amortizate). Planul il refac apoi C# (DepreciationPlanService). 65401 starea fisei,
     -- 65402 luna amortizata, 65405 nu e ciorna, 65460 conservare deschisa. Intoarce fisele (regimurile suspendate, lunile), apoi RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; fisa (Asset.Status) 2 in functiune, 3 conservata, 4 amortizata complet;
+    -- regimurile suspendate (SuspendedBooks, suma) 1 BOOK, 2 TAX, 4 IFRS, 0 niciunul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -39,7 +41,7 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @Open IS NOT NULL
         BEGIN
-            DECLARE @OpenMessage nvarchar(300) = CONCAT(N'Fișa ', @Open, N' are deja o conservare deschisă.');
+            DECLARE @OpenMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Open, N' are deja o conservare deschisă.'));
             THROW 65460, @OpenMessage, 1;
         END;
         IF EXISTS (SELECT 1 FROM fa.Asset AS a WITH (UPDLOCK, HOLDLOCK) JOIN @Assets AS s ON s.Id = a.Id WHERE a.Status NOT IN (2, 4))

@@ -13,6 +13,7 @@ BEGIN
     -- Valorile liniilor vin din C# (@Values, din soldul pozitiei). Transferul si restituirea creeaza pozitia noua (ParentRecordId = sursa, cu valoarea
     -- unitara, data darii si numarul individual ale sursei) cu miscarile TRANSFER_OUT/IN sau RETURN_OUT/IN; casarea si lipsa scad pozitia (WRITE_OFF).
     -- Intoarce liniile cu pozitiile si RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat, (Kind) 1 transfer, 2 restituire, 3 casare, 4 lipsa; tratamentul lipsei (Treatment) 1 imputata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,15 +29,15 @@ BEGIN
         THROW 65016, N'Documentul a fost modificat între timp de alt utilizator; reîncărcați-l.', 1;
 
     DECLARE @DocType varchar(40) = CASE @Kind WHEN 1 THEN 'FixedAssets.InUseTransfer' WHEN 2 THEN 'FixedAssets.InUseReturn' ELSE 'FixedAssets.InUseWriteOff' END;
-    DECLARE @Message nvarchar(400);
+    DECLARE @Message nvarchar(2048);
 
     IF @Kind = 1
     BEGIN
-        SELECT TOP (1) @Message = CONCAT(N'Linia ', l.LineNumber, N' nu are persoana primitoare și nici locația.')
+        SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Linia ', l.LineNumber, N' nu are persoana primitoare și nici locația.'))
         FROM fa.InUseOperationLine AS l WHERE l.OperationId = @Id AND l.ToEmployeeId IS NULL AND l.ToLocationId IS NULL ORDER BY l.LineNumber;
         IF @Message IS NOT NULL
             THROW 65751, @Message, 1;
-        SELECT TOP (1) @Message = CONCAT(e.LastName, N' ', e.FirstName, N' nu este angajat activ la ', CONVERT(nvarchar(10), @Date, 104), N'.')
+        SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(e.LastName, N' ', e.FirstName, N' nu este angajat activ la ', CONVERT(nvarchar(10), @Date, 104), N'.'))
         FROM fa.InUseOperationLine AS l JOIN core.Employee AS e ON e.Id = l.ToEmployeeId
         WHERE l.OperationId = @Id AND (e.IsActive = 0 OR (e.LeaveDate IS NOT NULL AND e.LeaveDate < @Date) OR (e.HireDate IS NOT NULL AND e.HireDate > @Date))
         ORDER BY l.LineNumber;
@@ -69,8 +70,8 @@ BEGIN
     FROM fa.InUseRecord AS r WITH (UPDLOCK, HOLDLOCK)
     WHERE r.CompanyId = @CompanyId AND r.Id IN (SELECT InUseRecordId FROM fa.InUseOperationLine WHERE OperationId = @Id);
 
-    SELECT TOP (1) @Message = CONCAT(N'Linia ', l.LineNumber, N' (', i.Name, ISNULL(N' ' + r.IndividualNumber, N''), N') cere ', FORMAT(l.Quantity, 'G29'),
-        N', dar poziția are ', FORMAT(CASE WHEN b.AtDate < b.Total THEN b.AtDate ELSE b.Total END, 'G29'), N'.')
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Linia ', l.LineNumber, N' (', i.Name, ISNULL(N' ' + r.IndividualNumber, N''), N') cere ', FORMAT(l.Quantity, 'G29'),
+        N', dar poziția are ', FORMAT(CASE WHEN b.AtDate < b.Total THEN b.AtDate ELSE b.Total END, 'G29'), N'.'))
     FROM fa.InUseOperationLine AS l
     JOIN fa.InUseRecord AS r ON r.Id = l.InUseRecordId
     JOIN core.Item AS i ON i.Id = r.ItemId

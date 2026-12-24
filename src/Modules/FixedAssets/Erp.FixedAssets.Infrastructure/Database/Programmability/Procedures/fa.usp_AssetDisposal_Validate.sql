@@ -14,6 +14,8 @@ BEGIN
     -- DISPOSAL care aduce la zero brutul, amortizarea, deprecierea si rezerva (transferata in 1175 de nota); fisa in starea 8 cu data iesirii;
     -- conservarea deschisa se inchide; liniile fiselor din ciornele AML se scot (totalurile refacute). Intoarce liniile cu valorile pe regim, apoi
     -- RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune, 3 conservata, 4 amortizata complet,
+    -- 8 iesita; tratamentul lipsei (Treatment) 1 imputata; amortizarea lunii (DepreciationRun.Status) 1 ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -51,7 +53,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @NotActive IS NOT NULL
     BEGIN
-        DECLARE @NotActiveMessage nvarchar(300) = CONCAT(N'Fișa ', @NotActive, N' nu mai poate ieși: este deja ieșită, compusă sau anulată.');
+        DECLARE @NotActiveMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @NotActive, N' nu mai poate ieși: este deja ieșită, compusă sau anulată.'));
         THROW 65601, @NotActiveMessage, 1;
     END;
 
@@ -63,7 +65,7 @@ BEGIN
         ORDER BY c.InventoryNumber);
     IF @Component IS NOT NULL
     BEGIN
-        DECLARE @ComponentMessage nvarchar(300) = CONCAT(N'Componenta activă ', @Component, N' a unei fișe care iese lipsește din document.');
+        DECLARE @ComponentMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Componenta activă ', @Component, N' a unei fișe care iese lipsește din document.'));
         THROW 65110, @ComponentMessage, 1;
     END;
 
@@ -77,7 +79,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @Later IS NOT NULL
     BEGIN
-        DECLARE @LaterMessage nvarchar(300) = CONCAT(N'Fișa ', @Later, N' are o operație validată după data ieșirii; ieșirea are loc după ultima operație.');
+        DECLARE @LaterMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Later, N' are o operație validată după data ieșirii; ieșirea are loc după ultima operație.'));
         THROW 65602, @LaterMessage, 1;
     END;
 
@@ -125,7 +127,7 @@ BEGIN
     WHERE l.AssetDisposalId = @Id;
 
     -- Suma imputata e cel putin valoarea neta BOOK a fisei cu componentele ei (M5 3.4; 65631).
-    DECLARE @BelowNet nvarchar(400) = (
+    DECLARE @BelowNet nvarchar(2048) = core.fn_ThrowMessage((
         SELECT TOP (1) CONCAT(N'Suma imputată pentru ', a.InventoryNumber, N' (', FORMAT(c.Amount, 'N2', 'ro-RO'), N') este sub valoarea netă (',
                               FORMAT(n.NetValue, 'N2', 'ro-RO'), N').')
         FROM fa.AssetDisposalCharge AS c
@@ -135,7 +137,7 @@ BEGIN
                      FROM fa.AssetDisposalLine AS x
                      JOIN fa.AssetDisposalLineBook AS k ON k.AssetDisposalLineId = x.Id AND k.BookCode = 'BOOK'
                      WHERE x.AssetDisposalId = @Id AND (x.Id = l.Id OR x.ParentLineId = l.Id)) AS n
-        WHERE c.AssetDisposalId = @Id AND c.Treatment = 1 AND c.Amount < n.NetValue);
+        WHERE c.AssetDisposalId = @Id AND c.Treatment = 1 AND c.Amount < n.NetValue));
     IF @BelowNet IS NOT NULL
         THROW 65631, @BelowNet, 1;
 

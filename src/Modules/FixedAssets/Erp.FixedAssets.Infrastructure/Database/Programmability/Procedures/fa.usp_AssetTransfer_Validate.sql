@@ -11,6 +11,7 @@ BEGIN
     -- din fa.AssetPlacement la data bonului si deschide locul nou de la aceeasi data (amortizarea lunii ia centrul de cost de la sfarsitul lunii).
     -- Fara nota contabila. 65401 starea fisei, 65402 luna amortizata, 65404 loc identic, 65405 nu e ciorna, 65406 data inaintea locului curent.
     -- Intoarce fisele cu locul vechi si nou, apoi RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune, 3 conservata, 4 amortizata complet.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -51,7 +52,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @Early IS NOT NULL
     BEGIN
-        DECLARE @EarlyMessage nvarchar(300) = CONCAT(N'Locul curent al fișei ', @Early, N' începe la data bonului sau după ea; bonul trebuie să fie ulterior.');
+        DECLARE @EarlyMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Locul curent al fișei ', @Early, N' începe la data bonului sau după ea; bonul trebuie să fie ulterior.'));
         THROW 65406, @EarlyMessage, 1;
     END;
 
@@ -65,7 +66,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @Same IS NOT NULL
     BEGIN
-        DECLARE @SameMessage nvarchar(300) = CONCAT(N'Locul nou al fișei ', @Same, N' este identic cu cel actual pe toate câmpurile.');
+        DECLARE @SameMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Locul nou al fișei ', @Same, N' este identic cu cel actual pe toate câmpurile.'));
         THROW 65404, @SameMessage, 1;
     END;
 

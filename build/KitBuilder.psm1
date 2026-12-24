@@ -49,6 +49,77 @@ function Remove-SqlComments {
     [regex]::Replace($withoutBlocks, '--[^\r\n]*', ' ')
 }
 
+function Get-ThrowMessageProblem {
+    <#
+    SP-04: mesajul dat lui THROW prin variabila. Sunt permise numai doua forme, iar orice altceva e refuzat, ca o scriere neprevazuta sa nu treaca:
+      1. fiecare atribuire este = core.fn_ThrowMessage(...) (sau = NULL), fara alta scriere;
+      2. SET @M = core.fn_ThrowMessage(@M); chiar inainte de fiecare THROW, neconditionat, cu textul nedublat pana acolo (OUTPUT, parametru, mesaj comun).
+    Variabila e nvarchar(2048). Sirurile si comentariile sunt mascate, deci pozitiile din text raman.
+    #>
+    param([Parameter(Mandatory)][string]$Sql)
+
+    $code = [regex]::Replace($Sql, "(?s)'(?:[^']|'')*'|--[^\r\n]*|/\*.*?\*/", {
+            param($m) if ($m.Value[0] -eq "'") { "'" + ('x' * ($m.Length - 2)) + "'" } else { ' ' * $m.Length } })
+    $body = [regex]::Match($code, '(?i)\bAS\s+(?=(?:BEGIN|SET|DECLARE|IF|THROW|SELECT|EXEC(?:UTE)?)\b)')
+    $bodyStart = if ($body.Success) { $body.Index } else { 0 }
+    $call = 'core\.fn_ThrowMessage\s*'
+
+    foreach ($name in [regex]::Matches($code, '(?i)\bTHROW\s+@?\w+\s*,\s*(@\w+)').ForEach({ $_.Groups[1].Value }) | Sort-Object -Unique) {
+        $variable = [regex]::Escape($name) + '\b'
+        $type = $null; $isParameter = $false; $plain = 0; $wrapped = 0; $raw = 0
+
+        foreach ($use in [regex]::Matches($code, "(?i)(?<!\w)$variable")) {
+            $before = $code.Substring(0, $use.Index)
+            $after = $code.Substring($use.Index + $use.Length)
+
+            # Instructiunea dinaintea variabilei, fara parantezele inchise: ultimul cuvant-cheie spune daca e declaratie, argument de EXEC sau atribuire.
+            $statement = $before.Substring($before.LastIndexOf(';') + 1)
+            do { $length = $statement.Length; $statement = [regex]::Replace($statement, '\([^()]*\)', ' ') } while ($statement.Length -ne $length)
+            $keyword = [regex]::Match($statement, '(?i)\b(DECLARE|SET|SELECT|EXEC(?:UTE)?|FETCH|IF|WHERE|THROW)\b', 'RightToLeft').Value
+
+            $declaration = [regex]::Match($after, '(?i)^\s+(?:AS\s+)?(\[?\w+\]?(?:\s*\([^()]*\))?)')
+            if ($use.Index -lt $bodyStart) {
+                $isParameter = $true
+                $type = $declaration.Groups[1].Value
+                continue
+            }
+            $value = $after
+            if ($keyword -eq 'DECLARE' -and $statement -match '(?i)(?:\bDECLARE|,)\s*$' -and $declaration.Success) {
+                $type = $declaration.Groups[1].Value
+                $value = $after.Substring($declaration.Length)
+            }
+
+            if ($statement -match '(?i)\bTHROW\s+@?\w+\s*,\s*$') {
+                if ($before -notmatch "(?i)(?:;|\bBEGIN|\bEND)\s*SET\s+$variable\s*=\s*$call\(\s*$variable\s*\)\s*;\s*THROW\s+@?\w+\s*,\s*$") { $plain++ }
+                continue
+            }
+            if ($after -match '(?i)^\s+OUT(?:PUT)?\b' -or $statement -match '(?i)\bINTO\s+(?:@\w+\s*,\s*)*$') { $raw++; continue }
+
+            $assignment = [regex]::Match($value, '^\s*([-+*/%&|^]?=)\s*')
+            if (-not $assignment.Success -or $keyword -in 'EXEC', 'EXECUTE' -or $statement -match '(?i)(?:\b(?:IF|AND|OR|WHERE|WHEN|ON|NOT|HAVING|WHILE)|\()\s*$') { continue }
+            if ($assignment.Groups[1].Value -ne '=') { $raw++; continue }
+
+            $end = '\s*(?:;|,|$|\b(?:FROM|WHERE|ORDER|END|ELSE|IF|THROW)\b)'
+            $expression = $value.Substring($assignment.Length)
+            if ($expression -match "(?i)^NULL$end") { continue }
+            $function = [regex]::Match($expression, "(?i)^$call(?<arguments>\((?:[^()]|(?<open>\()|(?<-open>\)))*(?(open)(?!))\))$end")
+            if (-not $function.Success) { $raw++ }
+            elseif ($function.Groups['arguments'].Value -notmatch "(?i)$variable") { $wrapped++ }
+            elseif ($expression -notmatch "(?i)^$call\(\s*$variable\s*\)\s*;\s*THROW\s+@?\w+\s*,\s*$variable") { $raw++ }
+        }
+
+        if ($type -notmatch '(?i)^\[?nvarchar\]?\s*\(\s*2048\s*\)$') {
+            "variabila $name din THROW se declară nvarchar(2048), cât întoarce core.fn_ThrowMessage"
+        }
+        $escapedAtAssignment = $wrapped -gt 0 -and $raw -eq 0 -and -not $isParameter -and
+            $code -notmatch "(?i)\bSET\s+$variable\s*=\s*$call\(\s*$variable\s*\)"
+        $escapedAtThrow = $plain -eq 0 -and $wrapped -eq 0
+        if (-not $escapedAtAssignment -and -not $escapedAtThrow) {
+            "mesajul $name din THROW trece o singură dată prin core.fn_ThrowMessage: ori la fiecare atribuire ($name = core.fn_ThrowMessage(...)), ori cu SET $name = core.fn_ThrowMessage($name); chiar înainte de fiecare THROW, necondiționat"
+        }
+    }
+}
+
 # SP-25: expresiile analizei pe text a firmei. Firma curenta, si cu valoarea implicita: @CompanyId, @ContextCompanyId, ISNULL(@CompanyId, 0).
 $script:CurrentCompany = '(?:(?:ISNULL|NULLIF)\s*\(\s*@(?:Context)?CompanyId\s*,\s*\w+\s*\)|@(?:Context)?CompanyId\b)'
 $script:CompareOperator = '\s*(?:=|<>|!=|IS\s+(?:NOT\s+)?DISTINCT\s+FROM)\s*'
@@ -327,6 +398,8 @@ function Test-KitScripts {
                     $errors.Add("${relative}: mesajul «$($match.Groups[1].Value)» din THROW are % nedublat; se scrie %% (SP-04).")
                 }
             }
+
+            foreach ($problem in Get-ThrowMessageProblem -Sql $text) { $errors.Add("${relative}: $problem (SP-04).") }
         }
 
         if ($item.Kind -eq 'Programmability' -and $item.File.Directory.Name -ceq 'Procedures' -and $companyTables.Count -gt 0 -and

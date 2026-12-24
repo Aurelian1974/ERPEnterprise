@@ -11,6 +11,7 @@ BEGIN
     -- aplicatiei. La validare (@DocumentId NULL): luna efectului e dupa ultima luna amortizata (neta) a fiecarei fise (65402). La stornare: pe
     -- aceleasi fise nu exista, dupa validarea documentului, o alta operatie (jurnalul valorilor sau locul) sau o amortizare care sa nu fi fost
     -- stornata (65490). Starea fisei o verifica fiecare document, dupa felul lui (65401).
+    -- Cifrele (SP-29): documentele (Status) 3 validat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,8 +30,8 @@ BEGIN
             ORDER BY a.InventoryNumber);
         IF @Locked IS NOT NULL
         BEGIN
-            DECLARE @LockedMessage nvarchar(400) = CONCAT(N'Fișa ', @Locked, N' are amortizarea validată în luna operației sau după ea; ',
-                N'data efectului trebuie să fie într-o lună neamortizată.');
+            DECLARE @LockedMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Locked, N' are amortizarea validată în luna operației sau după ea; ',
+                N'data efectului trebuie să fie într-o lună neamortizată.'));
             THROW 65402, @LockedMessage, 1;
         END;
         RETURN;
@@ -77,8 +78,8 @@ BEGIN
             ORDER BY a.InventoryNumber);
     IF @Later IS NOT NULL
     BEGIN
-        DECLARE @LaterMessage nvarchar(400) = CONCAT(N'Fișa ', @Later, N' are o operație sau o amortizare validată după acest document; ',
-            N'se stornează numai ultima operație (faceți o operație inversă).');
+        DECLARE @LaterMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @Later, N' are o operație sau o amortizare validată după acest document; ',
+            N'se stornează numai ultima operație (faceți o operație inversă).'));
         THROW 65490, @LaterMessage, 1;
     END;
 END;

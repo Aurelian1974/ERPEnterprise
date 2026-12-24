@@ -11,6 +11,8 @@ BEGIN
     -- IFRS, de la luna PIF-ului), cu suprascrierea grupei numai pe IFRS (M1 3.5). Fara nota contabila. Intoarce fisele si lunile de inceput.
     -- Gestiunea de pe linie (M4.1c) completeaza locul curent al fisei care nu are gestiune; o gestiune diferita de cea a locului se schimba
     -- numai prin bonul de miscare (nota de mutare intre analitice), deci aici e eroare 65117.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 2 validat; fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune;
+    -- profilul (Method) 3 accelerata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -52,7 +54,7 @@ BEGIN
         ORDER BY a.InventoryNumber);
     IF @OtherCustody IS NOT NULL
     BEGIN
-        DECLARE @CustodyMessage nvarchar(300) = CONCAT(N'Fișa ', @OtherCustody, N' are deja altă gestiune; schimbarea gestiunii se face prin bonul de mișcare.');
+        DECLARE @CustodyMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Fișa ', @OtherCustody, N' are deja altă gestiune; schimbarea gestiunii se face prin bonul de mișcare.'));
         THROW 65117, @CustodyMessage, 1;
     END;
 

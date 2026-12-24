@@ -165,6 +165,20 @@ public sealed class InUseIntegrationTests(FixedAssetsDatabase database) : FixedA
     }
 
     [Fact]
+    [Trait("Criteriu", "R222")]
+    public async Task An_item_name_with_a_percent_sign_is_kept_in_the_refusal_message()
+    {
+        Allow();
+        var shirt = await Item("TRI-B100", "Tricou bumbac 100%", 9);
+        var draft = await Send(new GetInUseIssue((await StockDraft(900_222, shirt, 1m, 60m)).Id));
+
+        var error = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateInUseIssue(draft.Id, draft.RowVersion)));
+
+        Assert.Equal("FA_INUSE_RECEIVER_REQUIRED", error.Code);
+        Assert.Equal("Linia 1 (Tricou bumbac 100%) nu are persoana primitoare și nici locația.", error.Message);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.15-M6-A1")]
     public async Task The_opening_issue_has_no_note_gets_individual_numbers_and_refuses_other_items_and_departed_employees()
     {

@@ -12,6 +12,8 @@ BEGIN
     -- schimbat intre timp da 65403. Fisele noi primesc numarul de inventar, regimurile (durata = cea ramasa, din luna efectului) si locul; jurnalul
     -- primeste MERGE_OUT/MERGE_IN sau SPLIT_OUT/SPLIT_IN la luna efectului. Sursele inchise trec in starea 7. Fara nota (aceeasi grupa).
     -- Intoarce fisele implicate (cu rolul), apoi RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 3 validat; fisa (Asset.Status) 1 asteapta punerea in functiune, 2 in functiune, 3 conservata, 4 amortizata complet,
+    -- 7 compusa in alta fisa; fisa noua are starea 0 numai pana primeste numarul, in aceeasi procedura; rotunjirea implicita (RoundingMode) 1 jumatatea se departeaza de zero.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -209,8 +211,8 @@ BEGIN
 
     IF @TaxLife IS NOT NULL
     BEGIN
-        DECLARE @TaxLifeMessage nvarchar(400) = CONCAT(N'Durata fiscală rămasă a fișei noi ', @TaxLife,
-            N' depășește durata maximă a clasei din catalog (HG 2139/2004); alegeți altă clasă sau o durată mai scurtă.');
+        DECLARE @TaxLifeMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Durata fiscală rămasă a fișei noi ', @TaxLife,
+            N' depășește durata maximă a clasei din catalog (HG 2139/2004); alegeți altă clasă sau o durată mai scurtă.'));
         THROW 65440, @TaxLifeMessage, 1;
     END;
 

@@ -15,6 +15,7 @@ BEGIN
     -- Ciorna darii in folosinta (02.15 M6 3.1; pasul M6.1), in tranzactia aplicatiei (SP-03): antetul si liniile, inlocuite la fiecare salvare. Linia fara
     -- persoana si fara locatie e permisa in ciorna (lista „De dat in folosinta”); validarea o refuza (65751). Articolul e obiect de inventar (65753);
     -- persoana, locatia si centrul de cost sunt ale firmei (65756). 65015 inexistenta, 65016 versiunea, 65750 nu e ciorna. Intoarce Id si RowVersion.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna; articolul (ItemType) 9 obiect de inventar.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,9 +29,9 @@ BEGIN
         THROW 65756, N'Tranzacția aleasă nu este o dare în folosință.', 1;
     IF EXISTS (SELECT 1 FROM @Lines AS l WHERE NOT EXISTS (SELECT 1 FROM core.Item AS i WHERE i.Id = l.ItemId AND i.ItemType = 9))
     BEGIN
-        DECLARE @NotOb nvarchar(300) = (SELECT TOP (1) CONCAT(N'Articolul ', ISNULL(i.Code, CAST(l.ItemId AS nvarchar(20))), N' nu este de tip obiect de inventar.')
+        DECLARE @NotOb nvarchar(2048) = core.fn_ThrowMessage((SELECT TOP (1) CONCAT(N'Articolul ', ISNULL(i.Code, CAST(l.ItemId AS nvarchar(20))), N' nu este de tip obiect de inventar.')
                                         FROM @Lines AS l LEFT JOIN core.Item AS i ON i.Id = l.ItemId
-                                        WHERE ISNULL(i.ItemType, 0) <> 9 ORDER BY l.LineNumber);
+                                        WHERE ISNULL(i.ItemType, 0) <> 9 ORDER BY l.LineNumber));
         THROW 65753, @NotOb, 1;
     END;
     IF EXISTS (SELECT 1 FROM @Lines AS l WHERE l.ItemVariantId IS NOT NULL

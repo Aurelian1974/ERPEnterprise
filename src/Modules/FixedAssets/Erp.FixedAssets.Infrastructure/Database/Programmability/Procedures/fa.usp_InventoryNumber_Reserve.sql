@@ -8,6 +8,7 @@ BEGIN
     -- Un numar de inventar existent al clientului (preluarea initiala MFI-INI, 02.15 M1 3.8): unic in firma pe tot istoricul (65104), iar daca are
     -- forma unei serii a firmei (prefixul, apoi doar cifre) seria continua dupa el: MF 009999 face ca urmatorul numar alocat sa fie MF 010000 (M1-A10).
     -- In tranzactia documentului care pastreaza numarul; seria se blocheaza prin UPDATE.
+    -- Cifrele (SP-29): seria (InventoryNumberSeries.Kind) 1 mijloace fixe.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -21,7 +22,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM fa.Asset WITH (UPDLOCK, HOLDLOCK)
                WHERE CompanyId = @CompanyId AND InventoryNumberKey = UPPER(@Number) AND (@ExcludeAssetId IS NULL OR Id <> @ExcludeAssetId))
     BEGIN
-        DECLARE @Duplicate nvarchar(300) = CONCAT(N'Numărul de inventar ', @Number, N' există deja în firmă.');
+        DECLARE @Duplicate nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Numărul de inventar ', @Number, N' există deja în firmă.'));
         THROW 65104, @Duplicate, 1;
     END;
 

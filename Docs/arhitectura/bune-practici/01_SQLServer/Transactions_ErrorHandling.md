@@ -25,7 +25,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Corect: `THROW 52003, N'Doar o ciornă poate fi validată.', 1;`
 - Greșit: `RAISERROR(…)`, `RETURN -1`, un cod din plaja altui modul
-- Verificare: teste de integrare pe fiecare `THROW` (`TST-03`); `build/check-sql-scripts.ps1` pentru `%` nedublat în mesajele fixe
+- Verificare: teste de integrare pe fiecare `THROW` (`TST-03`); `build/check-sql-scripts.ps1` pentru `%` nedublat în mesajele fixe și pentru mesajele variabile care nu trec prin `core.fn_ThrowMessage`
 
 ## SP-14 — Baza de date rulează cu `READ_COMMITTED_SNAPSHOT ON`
 - Nivel: O

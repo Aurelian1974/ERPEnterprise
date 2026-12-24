@@ -24,6 +24,7 @@ BEGIN
     -- Numarul de inventar (plan 5.1, 13.12.2026): fara numar si cu @AllocateNumber = 1 se ia urmatorul din seria implicita a obiectelor de inventar
     -- (fa.InventoryNumberSeries Kind 2, 65112 fara serie); un numar scris care are forma unei serii OB o avanseaza (ca fa.usp_InventoryNumber_Reserve),
     -- ca sa nu fie dat din nou unui obiect de inventar. Numarul e unic intre bunurile tertilor si numerele individuale ale obiectelor de inventar.
+    -- Cifrele (SP-29): bunul (Status) 1 in evidenta; seria (InventoryNumberSeries.Kind) 2 obiecte de inventar.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -82,7 +83,7 @@ BEGIN
                     WHERE CompanyId = @CompanyId AND InventoryNumberKey = UPPER(@Number) AND (@Id IS NULL OR Id <> @Id))
             OR EXISTS (SELECT 1 FROM fa.InUseRecord WHERE CompanyId = @CompanyId AND IndividualNumberKey = UPPER(@Number)))
     BEGIN
-        DECLARE @Duplicate nvarchar(300) = CONCAT(N'Numărul de inventar ', @Number, N' este folosit deja.');
+        DECLARE @Duplicate nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Numărul de inventar ', @Number, N' este folosit deja.'));
         THROW 65756, @Duplicate, 1;
     END;
 

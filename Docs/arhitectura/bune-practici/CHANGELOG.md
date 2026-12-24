@@ -8,7 +8,7 @@ Făcută de Claude pe 24.12.2026 (R222 din [Rămase generale](../RAMASE-GENERALE
 
 | Ce | Schimbare | Motiv |
 | --- | --- | --- |
-| `SP-04` | În mesajul lui `THROW`, `%` se scrie `%%`; mesajul dat prin variabilă trece prin `core.fn_ThrowMessage`. Mesajele fixe sunt verificate automat în `build/check-sql-scripts.ps1` | Măsurat pe SQL Server 2022 și 2025: `THROW` citește `%` ca format, deci semnul se pierdea sau mesajul ajungea gol |
+| `SP-04` | În mesajul lui `THROW`, `%` se scrie `%%`; mesajul dat prin variabilă trece prin `core.fn_ThrowMessage`. Mesajele fixe și cele variabile sunt verificate automat în `build/check-sql-scripts.ps1` | Măsurat pe SQL Server 2022 și 2025: `THROW` citește `%` ca format, deci semnul se pierdea sau mesajul ajungea gol |
 
 ## Verificarea regulii NET-14 și starea excepțiilor din 24.12.2026
 

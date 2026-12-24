@@ -9,6 +9,7 @@ BEGIN
     -- regim pe unitati produse si e in functiune sau in conservare (65258); luna e de la inceputul amortizarii si nu e deja amortizata (65259);
     -- suma citirilor nu depaseste totalul estimat pe niciun regim pe unitati (65254). Citirea existenta a lunii se inlocuieste.
     -- Intoarce fisele atinse (planul lor pe unitati se recalculeaza in C#).
+    -- Cifrele (SP-29): fisa (Asset.Status) 2 in functiune, 3 conservata; profilul (Method) 4 unitati produse; amortizarea lunii (DepreciationRun.Status) 3 validata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -19,9 +20,9 @@ BEGIN
     FROM @Readings AS r
     LEFT JOIN fa.Asset AS a ON r.AssetId IS NULL AND a.CompanyId = @CompanyId AND a.InventoryNumber = r.InventoryNumber;
 
-    DECLARE @Message nvarchar(400);
-    SELECT TOP (1) @Message = CONCAT(N'Rândul ', r.RowNo, N': fișa ', COALESCE(r.InventoryNumber, CAST(r.AssetId AS nvarchar(20)), N'—'),
-        N' nu există în firmă, nu e în funcțiune sau nu se amortizează pe unități produse.')
+    DECLARE @Message nvarchar(2048);
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', r.RowNo, N': fișa ', COALESCE(r.InventoryNumber, CAST(r.AssetId AS nvarchar(20)), N'—'),
+        N' nu există în firmă, nu e în funcțiune sau nu se amortizează pe unități produse.'))
     FROM @Rows AS r
     WHERE NOT EXISTS (
         SELECT 1
@@ -33,14 +34,14 @@ BEGIN
     IF @Message IS NOT NULL
         THROW 65258, @Message, 1;
 
-    SELECT TOP (1) @Message = CONCAT(N'Rândul ', r.RowNo, N': fișa are două citiri pe aceeași lună sau o lună care nu e prima zi.')
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', r.RowNo, N': fișa are două citiri pe aceeași lună sau o lună care nu e prima zi.'))
     FROM @Rows AS r
     WHERE DAY(r.PeriodMonth) <> 1 OR EXISTS (SELECT 1 FROM @Rows AS x WHERE x.AssetId = r.AssetId AND x.PeriodMonth = r.PeriodMonth AND x.RowNo <> r.RowNo)
     ORDER BY r.RowNo;
     IF @Message IS NOT NULL
         THROW 65258, @Message, 1;
 
-    SELECT TOP (1) @Message = CONCAT(N'Rândul ', r.RowNo, N': luna e înaintea începutului amortizării fișei.')
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', r.RowNo, N': luna e înaintea începutului amortizării fișei.'))
     FROM @Rows AS r
     JOIN fa.AssetBook AS b ON b.AssetId = r.AssetId
     JOIN fa.DepreciationProfile AS p ON p.Id = b.DepreciationProfileId AND p.Method = 4
@@ -51,8 +52,8 @@ BEGIN
 
     -- Luna amortizata (fisa lunara a firmei validata pentru ea sau dupa ea, ori amortizare pe fisa) nu se mai schimba: unitatile lunii fara citire
     -- se cumuleaza in citirile urmatoare (M3 4.1).
-    SELECT TOP (1) @Message = CONCAT(N'Rândul ', r.RowNo, N': amortizarea lunii ', FORMAT(r.PeriodMonth, 'MM.yyyy'),
-        N' e deja validată; citirea nu se mai schimbă.')
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Rândul ', r.RowNo, N': amortizarea lunii ', FORMAT(r.PeriodMonth, 'MM.yyyy'),
+        N' e deja validată; citirea nu se mai schimbă.'))
     FROM @Rows AS r
     WHERE EXISTS (SELECT 1 FROM fa.DepreciationRun AS d WHERE d.CompanyId = @CompanyId AND d.Status = 3 AND d.PeriodMonth >= r.PeriodMonth)
        OR EXISTS (
@@ -74,8 +75,8 @@ BEGIN
         VALUES (source.AssetId, source.PeriodMonth, source.Units, source.MeterValue, @Source, @UserId);
 
     -- Totalul estimat (M3 3.3): unitatile din amortizarea deja validata (jurnal) plus citirile lunilor neamortizate.
-    SELECT TOP (1) @Message = CONCAT(N'Fișa ', a.InventoryNumber, N': citirile (', FORMAT(u.Total, 'N0', 'ro-RO'), N') depășesc totalul estimat (',
-        FORMAT(b.UnitsTotal, 'N0', 'ro-RO'), N'); schimbați estimarea printr-un document de modificare (M4).')
+    SELECT TOP (1) @Message = core.fn_ThrowMessage(CONCAT(N'Fișa ', a.InventoryNumber, N': citirile (', FORMAT(u.Total, 'N0', 'ro-RO'), N') depășesc totalul estimat (',
+        FORMAT(b.UnitsTotal, 'N0', 'ro-RO'), N'); schimbați estimarea printr-un document de modificare (M4).'))
     FROM (SELECT DISTINCT AssetId FROM @Rows) AS s
     JOIN fa.Asset AS a ON a.Id = s.AssetId
     JOIN fa.AssetBook AS b ON b.AssetId = s.AssetId
