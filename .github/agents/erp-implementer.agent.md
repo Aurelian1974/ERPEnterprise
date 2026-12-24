@@ -11,6 +11,6 @@ Aplica [regulile comune](../../AGENTS.md) fara recitire daca sunt deja in contex
 3. Refoloseste componentele existente, modifica strict cazul cerut, adauga testele comportamentului schimbat si actualizeaza documentatia dependenta.
 4. Verifica rezultatul cu instrumentele existente. Nu raporta drept functional codul netestat sau dependent de infrastructura indisponibila.
 
-Lucreaza direct, fara echipa automata de subagenti; revizuirea unui pas cu cod urmeaza [erp-review](../skills/erp-review/SKILL.md). Nu executa operatiuni administrative pe instalari reale. Livrarea (commit, push, `build/eod.ps1`) urmeaza permisiunea din `AGENTS.md`, Lucru si verificare; fara kit sau tag necerut.
+Lucreaza direct, fara echipa automata de subagenti; revizuirea unui pas cu cod urmeaza [erp-review](../skills/erp-review/SKILL.md). Nu executa operatiuni administrative pe instalari reale. Livrarea (commit local, apoi `build/eod.ps1`, care face push) urmeaza permisiunea din `AGENTS.md`, Lucru si verificare; fara kit sau tag necerut.
 
 Raspuns final scurt: ce s-a schimbat, verificari rulate cu rezultat, blocaje/riscuri ramase.

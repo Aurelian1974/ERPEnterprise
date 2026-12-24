@@ -10,7 +10,9 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 
 ### 1.1 Livrarea: `build/eod.ps1 -Message "<rezumat>"`
 
-| Fel de livrare | Înainte de commit | După push |
+Commitul se face local, înaintea scriptului; dacă au rămas modificări necomise, îl face scriptul, după verificări. Push-ul pe `main` îl face numai scriptul, după ce toate verificările au trecut. La un eșec, commitul rămâne local: se repară și se rulează din nou.
+
+| Fel de livrare | Înainte de push | După push |
 | --- | --- | --- |
 | Obișnuită (fără comutatoare) | Compilare Release, teste unitare, teste Pester ale build-ului de kit, scanarea dependențelor vulnerabile (`build/check-vulnerabilities.ps1`) | Integrarea SQL în fundal (`build/eod-sql.ps1`): SQL Server 2022, numai proiectele de teste atinse, fără testele de volum |
 | `-WaitSql` | În plus, integrarea SQL a proiectelor atinse; un eșec oprește livrarea | — |
@@ -24,7 +26,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 
 ### 1.2 Integrarea SQL de după push
 
-- **Starea** e în `artifacts/test-sql/integrare.json` (`running`, `passed`, `failed`), jurnalul în `integrare.log`. Un eșec afișează un mesaj, iar livrarea următoare rulează integrarea înainte de commit până trece. O integrare încă în curs e înlocuită de cea a livrării următoare.
+- **Starea** e în `artifacts/test-sql/integrare.json` (`running`, `passed`, `failed`), jurnalul în `integrare.log`. Un eșec afișează un mesaj, iar livrarea următoare rulează integrarea înainte de push până trece. O integrare încă în curs e înlocuită de cea a livrării următoare.
 - **Serverul:** implicit SQL Server 2022, versiunea minimă suportată (`build/test-sql.ps1 -Server ci`); cu `-FullSql` și SQL Server 2025 (`-Server dev`).
 - **Selecția proiectelor** (`build/SqlTestSelection.psm1`), față de ultima integrare trecută: o schimbare într-un modul rulează testele lui și ale modulelor care depind de el în cod; Nucleul și fișierele comune de build le rulează pe toate; un script `.sql` adaugă testele installer-ului; documentația, interfața React, configurările și scripturile de livrare nu rulează nimic.
 - **Limita selecției:** nu vede efectul unei schimbări SQL asupra testelor unui modul care nu depinde în cod de cel schimbat (aceeași bază, vederile `rpt`, evenimente). De aceea toate proiectele rulează obligatoriu la orice kit și, la cerere, cu `-AllSql` sau `-FullSql`.
@@ -37,7 +39,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 - `ci-web.yml` rulează automat la schimbările de UI (`npm audit` pentru vulnerabilități critice, lint, formatare Prettier, tipuri, folosirile greșite ale zecimalelor text (`npm run check:decimal`, `UI-05`), Vitest). O schimbare numai de documentație nu rulează CI.
 - `ci.yml` (backend, installer, integrare SQL) rulează doar la cerere (`workflow_dispatch`).
 - Dependabot (`.github/dependabot.yml`) deschide săptămânal PR-uri grupate pentru NuGet și npm și lunar pentru acțiunile GitHub (`SEC-04`). MediatR rămâne la 12.x (licența); Hangfire se actualizează manual, cu scriptul lui.
-- Scanarea dependențelor vulnerabile (`SEC-04`): `build/check-vulnerabilities.ps1` rulează din `eod.ps1` înainte de commit, pe toate pachetele NuGet (directe și tranzitive) și npm. O vulnerabilitate critică oprește livrarea; cele mai mici se afișează ca avertisment. O scanare care nu poate rula (fără rețea) oprește și ea livrarea.
+- Scanarea dependențelor vulnerabile (`SEC-04`): `build/check-vulnerabilities.ps1` rulează din `eod.ps1` înainte de push, pe toate pachetele NuGet (directe și tranzitive) și npm. O vulnerabilitate critică oprește livrarea; cele mai mici se afișează ca avertisment. O scanare care nu poate rula (fără rețea) oprește și ea livrarea.
 - `.githooks/pre-commit` rulează ESLint și Prettier pe fișierele UI din commit, verificările scripturilor SQL (`build/check-sql-scripts.ps1`: `MIG-01`, `MIG-02`) la orice `.sql` și verifică concordanța documentelor (`build/check-docs.ps1`: linkuri, intervalele de reguli din index, limitele de cuvinte și punțile din `.claude`) la orice `.md` din Bune practici, `.github`, `.claude`, `AGENTS.md` sau `CLAUDE.md`. Se activează o dată pe clonă: `git config core.hooksPath .githooks`.
 
 ## 2. Deciziile din spatele regulilor `GIT` și `TST-08`
@@ -54,6 +56,7 @@ Descrie ce fac scripturile acum; la o schimbare a lor se actualizează această 
 | 13.12.2026 | Testele de volum rulează la orice kit, cu `-AllSql` și cu `-FullSql`, nu la livrarea obișnuită (D7 din [planul Nucleului](../../02-module-principale/01-nucleu/PLAN-NUCLEU.md); înlocuiește decizia din 09.12.2026) | `GIT-04` |
 | 17.12.2026 | Test end-to-end la pașii care schimbă un flux din ecran sau creează un ecran nou; suita completă înainte de fiecare kit; testele end-to-end rămân în afara lui `prepare-review.ps1` | `TST-08` |
 | 22.12.2026 | Integrarea SQL mai scurtă: durate pe test, testele cu prag de timp numai în părțile de performanță, clasele de teste în paralel în containerul părții | `GIT-04` |
+| 24.12.2026 | Commit local, apoi `build/eod.ps1`, care verifică și face push; `prepare-review.ps1` și `eod.ps1` repetă intenționat compilarea și testele, a doua rulare fiind ultima verificare înainte de `main` (R71) | `GIT-04` |
 
 ## 3. Serverul de test și rularea integrării (`TST-03`)
 

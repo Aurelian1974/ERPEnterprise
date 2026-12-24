@@ -9,7 +9,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Se folosește la încheierea ori
 3. Punctele atinse din secțiunea 2 sunt bifate; pentru un document, cele din secțiunea 3. Se bifează doar punctele atinse; textul complet al unei reguli e în partea ei.
 4. Abaterile sunt marcate ca [excepții](Exceptii.md).
 5. La un pas cu cod, [revizuirea](CodeReview.md) a dat `APROBAT`. Un pas numai de documentație nu trece prin agentul de revizuire.
-6. S-a livrat: commit, push pe `main` și `build/eod.ps1` ([`GIT-02`, `GIT-04`](Git_Livrare.md)), iar integrarea SQL de după push a fost urmărită și raportată.
+6. S-a livrat: commit local, apoi `build/eod.ps1`, care verifică și face push pe `main` ([`GIT-02`, `GIT-04`](Git_Livrare.md)), iar integrarea SQL de după push a fost urmărită și raportată.
 
 ## 2. Pentru fiecare schimbare de cod
 

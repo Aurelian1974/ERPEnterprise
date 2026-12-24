@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Ordinea livrării din 24.12.2026
+
+Făcută de Claude pe 24.12.2026 (R71 din [Rămase generale](../RAMASE-GENERALE.md)), aprobată de Aurelian în aceeași zi. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `GIT-04`, `GIT-06` | Verificările din `build/eod.ps1` trec înainte de push, nu înainte de commit; push-ul îl face numai scriptul. La fel în [checklist](00_Proces/DefinitionOfDone.md), [limitele agentului](00_Proces/AgentBoundaries.md) și [anexa de rulare](00_Proces/Verificari_Rulare.md) | Instrucțiunile cereau commit, push și abia apoi `eod.ps1`: codul ajungea pe `main` înaintea verificărilor |
+| Repetarea compilării și a testelor în `prepare-review.ps1` și `eod.ps1` | Rămâne | Măsurat: cel mult 100 de secunde pe livrare; a doua rulare e ultima verificare înainte de `main` |
+
 ## Semnul % în mesajele THROW din 24.12.2026
 
 Făcută de Claude pe 24.12.2026 (R222 din [Rămase generale](../RAMASE-GENERALE.md)), cu fraza aprobată de Aurelian în aceeași zi.
