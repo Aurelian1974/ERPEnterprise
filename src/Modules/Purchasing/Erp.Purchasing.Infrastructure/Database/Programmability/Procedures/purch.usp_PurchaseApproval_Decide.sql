@@ -14,6 +14,8 @@ BEGIN
     -- Documentul nu e „De aprobat”: 53104 (si cand utilizatorul a decis deja nivelul); autorul (creatorul sau cel care a trimis comanda), un utilizator
     -- care a aprobat deja alt nivel sau care nu e aprobator al nivelului curent (rol din firma, lista sau responsabilul centrului de cost): 53103;
     -- documentul lipseste: 53017. Inlocuitorii pe perioada (Nucleu 3.4, A2) decid in locul aprobatorului inlocuit; decizia poarta OnBehalfOfUserId. Cu MinApprovers > 1 nivelul se incheie cand l-au aprobat destui utilizatori distincti.
+    -- Aprobarea comenzii sau a reviziei unui furnizor blocat in firma: 53010 (R154; blocarea de pe fisa partenerului o verifica handlerul); returnarea si respingerea trec.
+    -- PurchaseOrder.Status: 1 ciorna, 2 de aprobat, 5 aprobata, 9 anulata. ApproverKind: 1 rolul, 2 lista de utilizatori, 3 responsabilul centrului de cost.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -22,9 +24,9 @@ BEGIN
     IF @Decision NOT IN (1, 2, 3) OR (@Decision IN (2, 3) AND NULLIF(LTRIM(RTRIM(@Comment)), N'') IS NULL)
         THROW 53016, N'Decizia nu este validă; returnarea și respingerea cer un comentariu.', 1;
 
-    DECLARE @Status tinyint, @Level tinyint, @Required tinyint, @Author int, @Submitter int, @NetRon decimal(19,4), @SubmittedAt datetime2(3), @Number nvarchar(30), @PendingRev tinyint;
+    DECLARE @Status tinyint, @Level tinyint, @Required tinyint, @Author int, @Submitter int, @NetRon decimal(19,4), @SubmittedAt datetime2(3), @Number nvarchar(30), @PendingRev tinyint, @PartnerId int;
     SELECT @Status = [Status], @Level = CurrentLevel, @Required = RequiredLevel, @Author = CreatedBy, @Submitter = SubmittedBy, @NetRon = NetAmountRon,
-           @SubmittedAt = SubmittedAt, @Number = Number, @PendingRev = PendingRevisionStatus
+           @SubmittedAt = SubmittedAt, @Number = Number, @PendingRev = PendingRevisionStatus, @PartnerId = PartnerId
     FROM purch.PurchaseOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @DocumentId AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 53017, N'Comanda nu există.', 1;
@@ -59,6 +61,8 @@ BEGIN
         THROW 53104, N'Utilizatorul a decis deja acest nivel.', 1;
     IF @Identity IS NULL
         THROW 53103, N'Utilizatorul nu este aprobator al nivelului curent.', 1;
+    IF @Decision = 1 AND EXISTS (SELECT 1 FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND IsBlocked = 1)
+        THROW 53010, N'Furnizorul este blocat în firmă; comanda nu se aprobă, ci se returnează sau se respinge.', 1;
 
     INSERT INTO purch.PurchaseApproval (CompanyId, DocumentType, DocumentId, [Level], UserId, OnBehalfOfUserId, Decision, Comment, ChangedLinesJson)
     VALUES (@CompanyId, @DocumentType, @DocumentId, @Level, @UserId, IIF(@Identity <> @UserId, @Identity, NULL), @Decision, NULLIF(LTRIM(RTRIM(@Comment)), N''), @ChangedLines);

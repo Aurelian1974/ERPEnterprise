@@ -295,7 +295,7 @@ Exemplu (ecranul `a4-04` arată și returul legat): Mihaela Dobre (Responsabil c
 
 | Caz | Comportament |
 | --- | --- |
-| Marfa sosește fără nicio comandă | `NIR-MAN`, dacă rolul are tranzacția; prețul din lista furnizorului sau manual; achizitorul primește notificarea „recepție fără comandă”. Obligativitatea comenzii se verifică la factură (A5, `RequiresOrder`) |
+| Marfa sosește fără nicio comandă | `NIR-MAN`, dacă rolul are tranzacția; prețul din lista furnizorului sau manual; achizitorul primește notificarea „recepție fără comandă”. De la un furnizor blocat, în firmă sau pe fișa partenerului, NIR-ul nou e refuzat (`53010`), ca avizul nou; ciorna de dinainte continuă (hotărât de Aurelian, R154, 24.12.2026). Obligativitatea comenzii se verifică la factură (A5, `RequiresOrder`) |
 | Furnizorul livrează alt cod (substituție) | Linia comandată primește diferența „articol greșit” (refuzat sau rămasă deschisă), iar codul livrat se recepționează ca linie manuală, dacă tranzacția permite (A3 §4.9) |
 | Furnizorul livrează în altă UM (bax în loc de bucată) | Cantitatea se convertește prin setul de UM al articolului; dacă UM-ul livrat nu e în set, linia se recepționează în UM de bază |
 | Un aviz pentru două comenzi | `AV-CF` acceptă mai multe comenzi ale aceluiași furnizor; NIR-ul din aviz consumă fiecare linie de comandă prin legătura avizului |
@@ -329,7 +329,7 @@ Exemplu (ecranul `a4-04` arată și returul legat): Mihaela Dobre (Responsabil c
 | `ComandaFurnizorModificata` v1, `ComandaFurnizorInchisa` v1 | A3 | Avertizează NIR-urile în ciornă din comanda modificată sau închisă (cantitatea așteptată se recalculează la deschidere) |
 | `FacturaFurnizorValidata` v1 | A5 | Invalidează cache-ul listei NIR (starea „facturat”, calculată); nimic de scris |
 | `StareLotModificata` v1 | Stocuri S4 | Lista „Recepții de azi” arată loturile eliberate sau blocate din carantină |
-| `FurnizorBlocat` v1 | A1 | NIR-urile în ciornă ale furnizorului primesc avertizarea; recepția mărfii deja sosite rămâne permisă |
+| `FurnizorBlocat` v1 | A1 | NIR-urile în ciornă ale furnizorului primesc avertizarea; recepția mărfii deja sosite rămâne permisă, din comandă, din aviz sau din ciorna existentă; NIR-ul manual nou e refuzat (`53010`, R154) |
 
 ## 6. Contracte publice (`Erp.Purchasing.Contracts`, partea A4)
 

@@ -183,8 +183,8 @@ public sealed class ReceiptLineResolver(IPurchaseOrderStore orders, ISupplierPri
 }
 
 internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptLineResolver resolver, GoodsReceiptBuilder builder, ReceiptLinker linker, SourceStateRefresher refresher,
-    IPurchaseOrderStore orders, IWarehouseLookup warehouses, ReceiptDiscrepancyService discrepancies, ITransactionTypeService transactions, ICurrentContext context,
-    IAuditScope audit) : ICommandHandler<SaveGoodsReceipt, GoodsReceiptSaved>
+    IPurchaseOrderStore orders, IWarehouseLookup warehouses, ReceiptDiscrepancyService discrepancies, ITransactionTypeService transactions, Suppliers.SupplierBlockGuard blocks,
+    ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveGoodsReceipt, GoodsReceiptSaved>
 {
     public async Task<GoodsReceiptSaved> Handle(SaveGoodsReceipt request, CancellationToken cancellationToken)
     {
@@ -215,6 +215,9 @@ internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptL
             transaction = await ManualTransactions.RequireAsync(transactions, companyId, request.TransactionTypeId, PurchaseDocumentTypes.GoodsReceipt,
                 cancellationToken).ConfigureAwait(false);
             request = request with { TransactionTypeId = transaction.Id };
+            // Fara comanda sau aviz in spate, NIR-ul ar ocoli blocarea: factura din NIR validat trece si de la furnizorul blocat (R148, R154).
+            // Blocarea din firma o verifica procedura; ciorna existenta continua.
+            await blocks.EnsureNotBlockedAsync(request.PartnerId, cancellationToken).ConfigureAwait(false);
         }
 
         var partnerId = existing?.Header.PartnerId ?? request.PartnerId;

@@ -221,13 +221,19 @@ internal sealed class DeletePurchaseOrderHandler(IPurchaseOrderStore store, ICur
 }
 
 internal sealed class DecidePurchaseApprovalHandler(IPurchaseOrderStore store, IPurchaseOrderSender sender, ApprovalNotifier approvals, PurchaseOrderExceptions exceptions,
-    ICurrentContext context, IAuditScope audit)
+    Suppliers.SupplierBlockGuard blocks, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<DecidePurchaseApproval, ApprovalDecided>
 {
     public async Task<ApprovalDecided> Handle(DecidePurchaseApproval request, CancellationToken cancellationToken)
     {
         var result = await store.DecideAsync(context.CompanyId, request.DocumentType, request.DocumentId, context.UserId, request.Decision, request.Comment, cancellationToken)
             .ConfigureAwait(false);
+        if (request.Decision == ApprovalDecision.Approved)
+        {
+            // Comanda si revizia unui furnizor blocat intre timp nu se aproba (R154); refuzul anuleaza decizia. Blocarea din firma o verifica procedura.
+            await blocks.EnsureNotBlockedAsync(result.PartnerId, cancellationToken).ConfigureAwait(false);
+        }
+
         audit.Describe("Purch.PurchaseOrder", request.DocumentId, new { Decision = request.Decision.ToString(), Status = result.Status.ToString(), result.CurrentLevel });
         if (result.Status == PurchaseOrderStatus.Approved && !result.RevisionApproved)
         {

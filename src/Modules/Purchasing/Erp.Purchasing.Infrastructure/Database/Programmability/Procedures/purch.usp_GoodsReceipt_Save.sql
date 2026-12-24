@@ -28,7 +28,9 @@ BEGIN
     -- le calculeaza handlerul (SP-13). La NIR-ul generat din surse liniile se potrivesc dupa Id si nu se adauga, nu se sterg si nu-si schimba varianta si UM (Nucleu 3.6.4);
     -- la NIR-ul manual se inlocuiesc. O linie cu cantitate acceptata si fara randuri de urmarire primeste unul singur, fara lot. Randurile de urmarire se inlocuiesc integral.
     -- NIR validat, stornat sau anulat: 53301; furnizor, varianta, moneda sau dimensiune inexistente: 53015; partener fara rol de furnizor: 53002; UM in afara setului: 53005;
-    -- tranzactie lipsa: 53009; date nevalide: 53016; NIR lipsa: 53017; versiune diferita: 53014. Gestiunea (53302) o verifica handlerul prin Stocuri.
+    -- NIR nou fara document sursa, de la un furnizor blocat in firma: 53010 (R154; blocarea de pe fisa partenerului o verifica handlerul); tranzactie lipsa: 53009; date nevalide: 53016; NIR lipsa: 53017; versiune diferita: 53014. Gestiunea (53302) o verifica handlerul prin Stocuri.
+    -- GoodsReceipt.Status: 1 ciorna, 2 in numarare. TransactionType.Mode: 1 manuala, 2 din surse. SupplierDocKind: 1 aviz, 2 factura, 3 fara document.
+    -- GoodsReceiptLine.NonStockAssetKind: 0 linie obisnuita, 1 mijloc fix receptionat (articol nestocabil).
     -- Intoarce Id-ul si versiunea, iar pe al doilea set liniile (LineNumber, Id).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -97,6 +99,8 @@ BEGIN
         WHERE Id = @TransactionTypeId AND IsActive = 1 AND DocumentType = 'Purchasing.GoodsReceipt' AND (CompanyId IS NULL OR CompanyId = @CompanyId);
         IF @Mode IS NULL
             THROW 53009, N'Nu există o tranzacție activă pentru NIR.', 1;
+        IF @Mode = 1 AND EXISTS (SELECT 1 FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND IsBlocked = 1)
+            THROW 53010, N'Furnizorul este blocat în firmă; NIR-ul fără comandă sau aviz nu se înregistrează.', 1;
 
         INSERT INTO purch.GoodsReceipt (CompanyId, TransactionTypeId, PartnerId, DepotId, WarehouseId, ReceiptDate, AccountingDate, CurrencyCode, ExchangeRate, ExchangeRateDate,
             SupplierDocKind, SupplierDocNo, SupplierDocDate, [Status], IsBlind, NetAmount, NetAmountRon, VatAmountRon, Notes, CreatedBy)

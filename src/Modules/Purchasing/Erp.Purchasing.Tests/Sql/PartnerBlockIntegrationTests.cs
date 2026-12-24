@@ -80,6 +80,107 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         Assert.Equal(GoodsReceiptStatus.Validated, (await Send(new GetGoodsReceipt(receipt.Single().Id))).Header.Status);
     }
 
+    /// <summary>Blochează furnizorul la achiziție: pe fișa partenerului sau în condițiile firmei.</summary>
+    private Task BlockPurchases(int supplier, bool onPartnerCard) => onPartnerCard
+        ? Block(supplier, Purchases)
+        : Execute("UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = N'Litigiu' WHERE PartnerId = @supplier", new { supplier });
+
+    private static async Task AssertRefusedAsBlocked(Func<Task> action) =>
+        Assert.Equal("PURCH_SUPPLIER_BLOCKED", (await Assert.ThrowsAnyAsync<ErpException>(action)).Code);
+
+    /// <summary>R154 (hotărât 24.12.2026): NIR-ul nou fără document sursă e refuzat, ca să nu ocolească blocarea; ciorna de dinainte se salvează și se validează.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "R154")]
+    public async Task A_new_receipt_without_a_source_is_refused_but_the_existing_draft_goes_on(bool onPartnerCard)
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var (variant, uom) = await NewStockItem();
+        async Task<long> Save(long? id, decimal qty, byte[]? version = null) => (await Send(new SaveGoodsReceipt(id, await TransactionId("NIR-MAN"), supplier, null, warehouse, Today, null,
+            SupplierDocKind.DeliveryNote, "AV 1", Today, null, [new GoodsReceiptLineInput(null, variant, uom, qty, 0m, 4.5m, null, null, null, null, false, null, null, null)], version))).Id;
+
+        // Blocarea la vânzare și la plăți nu privește recepția.
+        await Block(supplier, 5);
+        var draft = await Save(null, 8m);
+        await BlockPurchases(supplier, onPartnerCard);
+
+        await AssertRefusedAsBlocked(() => Save(null, 1m));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.GoodsReceipt WHERE PartnerId = @supplier", new { supplier }));
+
+        await Save(draft, 6m, (await Send(new GetGoodsReceipt(draft))).Header.RowVersion);
+        await Send(new ValidateGoodsReceipt(draft));
+        Assert.Equal(GoodsReceiptStatus.Validated, (await Send(new GetGoodsReceipt(draft))).Header.Status);
+    }
+
+    /// <summary>
+    /// R154 (hotărât 24.12.2026): comanda și revizia unui furnizor blocat între timp nu se aprobă, cu trimitere manuală (1) sau automată (2); refuzul nu lasă nicio
+    /// aprobare și niciun email. Returnarea și respingerea trec.
+    /// </summary>
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [Trait("Criteriu", "R154")]
+    public async Task Orders_and_revisions_of_a_supplier_blocked_meanwhile_are_not_approved(bool onPartnerCard, int sendMode)
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var (variant, uom) = await NewStockItem();
+        async Task<long> Pending()
+        {
+            var id = (await Draft(supplier, warehouse, OrderLine(variant, uom, 1m, 2m), Database.BuyerId)).Id;
+            await Send(new SubmitPurchaseOrder(id), Database.BuyerId);
+            return id;
+        }
+
+        Task Decide(long id, ApprovalDecision decision) =>
+            Send(new DecidePurchaseApproval("PurchaseOrder", id, decision, decision == ApprovalDecision.Approved ? null : "Furnizor blocat"), Database.ChiefBuyerId);
+        async Task<PurchaseOrderStatus> Status(long id) => (await Send(new GetPurchaseOrder(id))).Header.Status;
+        Task<int> Count(string table, string column, long id) => Query<int>($"SELECT COUNT(*) FROM {table} WHERE {column} = @id", new { id });
+
+        var sent = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 2m));
+        var revised = await Send(new RevisePurchaseOrder(sent.Header.Id, "Mai multă marfă", null, null, null, null, null, null, null, null, null,
+            [OrderLine(variant, uom, 20m, 2m) with { LineNumber = sent.Lines[0].LineNumber }], sent.Header.RowVersion), Database.BuyerId);
+        Assert.True(revised.NeedsApproval);
+        var (returned, rejected) = (await Pending(), await Pending());
+
+        // Blocarea la vânzare și la plăți, ca și blocarea din altă firmă, nu opresc aprobarea.
+        var allowed = await Pending();
+        await Block(supplier, 5);
+        await Execute("INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, IsBlocked, BlockReason, CreatedBy) VALUES (@OtherCompanyId, @supplier, 'RON', 1, N'Altă firmă', 1)",
+            new { Database.OtherCompanyId, supplier });
+        await Decide(allowed, ApprovalDecision.Approved);
+        Assert.Equal(PurchaseOrderStatus.Approved, await Status(allowed));
+        var (approvals, mails) = (await Count("purch.PurchaseApproval", "DocumentId", sent.Header.Id), await Count("core.EmailMessage", "EntityId", sent.Header.Id));
+
+        await Execute("UPDATE purch.PurchaseSettings SET OrderSendMode = @sendMode WHERE CompanyId = @CompanyId", new { sendMode, Database.CompanyId });
+        try
+        {
+            await BlockPurchases(supplier, onPartnerCard);
+            foreach (var id in new[] { returned, sent.Header.Id })
+            {
+                await AssertRefusedAsBlocked(() => Decide(id, ApprovalDecision.Approved));
+                Assert.Equal(PurchaseOrderStatus.PendingApproval, await Status(id));
+            }
+
+            Assert.Equal(0, await Count("purch.PurchaseApproval", "DocumentId", returned));
+            Assert.Equal((approvals, mails), (await Count("purch.PurchaseApproval", "DocumentId", sent.Header.Id), await Count("core.EmailMessage", "EntityId", sent.Header.Id)));
+
+            await Decide(returned, ApprovalDecision.Returned);
+            Assert.Equal(PurchaseOrderStatus.Draft, await Status(returned));
+            await Decide(rejected, ApprovalDecision.Rejected);
+            Assert.Equal(PurchaseOrderStatus.Cancelled, await Status(rejected));
+            // Revizia returnată: comanda revine la versiunea trimisă.
+            await Decide(sent.Header.Id, ApprovalDecision.Returned);
+            Assert.Equal((sent.Header.Status, 10m), (await Status(sent.Header.Id), (await Send(new GetPurchaseOrder(sent.Header.Id))).Lines[0].Qty));
+        }
+        finally
+        {
+            await Execute("UPDATE purch.PurchaseSettings SET OrderSendMode = 1 WHERE CompanyId = @CompanyId", new { Database.CompanyId });
+        }
+    }
+
     [Fact]
     [Trait("Criteriu", "R153")]
     public async Task An_invoice_draft_is_not_validated_but_a_credit_note_is_whichever_block_is_active()
