@@ -10,6 +10,7 @@ Făcută de Claude pe 24.12.2026 (R155 din [Rămase generale](../RAMASE-GENERALE
 | --- | --- | --- |
 | `NET-14` | Detalii: ajutoarele comune pentru codul fără acces la serviciu. Verificare: automat, testul de arhitectură `RoundingTests`; la revizuire rămân motivul excepției, `double`/`float` și `Floor`/`Ceiling`/`Truncate` | Testul există din pasul G63, dar regula spunea „manual la revizuire” |
 | `00_Proces/Exceptii.md` | §3: cifrele la zi și marcajele `NET-14`, `SQL-19`, `UI-19`, `SQL-16c` și `NET-16` | Starea era din 15.12.2026 |
+| `00_Proces/Exceptii.md` §2, `PLAN-REVIZUIRE.md` | Comanda de regăsire a excepțiilor e `git grep` | `Select-String` nu are parametrul `-Recurse`, deci comanda veche se oprea cu eroare |
 
 ## Verificarea regulii NET-22 din 24.12.2026
 

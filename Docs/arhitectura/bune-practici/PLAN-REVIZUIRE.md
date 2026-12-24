@@ -86,4 +86,4 @@ Din 1.623 de proceduri, 157 ating cel puțin o tabelă cu `CompanyId` fără să
 
 **Adăugate pe 16.12.2026 (pasul G36), semnalate de controlul automat al identificatorilor (4):** `intg.usp_AnafRequest_ETransport` (cu `@Id` o citesc consumatorii și joburile ANAF, care iau firma din rezultat), `fin.usp_AccountMappingRule_Save` (regulile țin de planurile alternative ale instalării; firma e condiția regulii), `fin.usp_AltMappingRequest_RunNext` (pas de job; firma vine din lunile cererii), `core.usp_PropertyDefinition_Save` (administrare la nivelul instalării, ca lista proprietăților; firma e un câmp al definiției).
 
-Regăsire: `Select-String -Path src -Recurse -Include *.sql -Pattern 'SP-25, exceptie'`.
+Regăsire: `git grep -n "SP-25, exceptie" -- src`.

@@ -17,7 +17,7 @@ Parte din [Bune practici](../BUNE_PRACTICI.md). Cum se marchează o abatere de l
 - Excepția stă lângă codul care se abate, nu într-un document separat sau în mesajul de commit.
 - Agentul de revizuire acceptă o excepție cu motiv concret și o listează în raport la „Excepții acceptate”; una fără motiv sau cu motiv care nu se potrivește codului e constatare `MAJOR`.
 - O excepție care se repetă în multe locuri pentru același motiv arată că regula trebuie precizată; se propune la revizuirea regulilor.
-- Regăsire: `Select-String -Path src -Recurse -Include *.sql,*.cs,*.ts,*.tsx -Pattern ', exceptie:'`.
+- Regăsire: `git grep -n ", exceptie:" -- src`.
 
 ## 3. Starea de azi (24.12.2026)
 
