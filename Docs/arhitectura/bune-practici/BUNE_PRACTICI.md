@@ -53,6 +53,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 23.12.2026 | [Cifrele explicate în antetul obiectelor SQL](CHANGELOG.md#cifrele-explicate-în-antetul-obiectelor-sql-din-23122026) (Claude): regula nouă `SP-29` | Validat de Aurelian, 23.12.2026 |
 | 24.12.2026 | [Excepțiile regulii SQL-16c](CHANGELOG.md#excepțiile-regulii-sql-16c-din-24122026) (Claude): tabelele cu `CompanyId` NULL și indecșii care servesc numai o cheie străină; abaterile unificării partenerilor (DS16, DS19) retrase; verificare automată pentru partener și articol | Hotărât de Aurelian, 24.12.2026 |
 | 24.12.2026 | [Verificarea regulii NET-22](CHANGELOG.md#verificarea-regulii-net-22-din-24122026) (Claude): cererea tranzacției în consumatori e verificată automat de `ConsumerTransactionTests` | Validat de Aurelian, 24.12.2026 |
+| 24.12.2026 | [Verificarea regulii NET-14 și starea excepțiilor](CHANGELOG.md#verificarea-regulii-net-14-și-starea-excepțiilor-din-24122026) (Claude): rotunjirile directe sunt verificate automat de `RoundingTests`; cifrele din `Exceptii.md` aduse la zi | Validat de Aurelian, 24.12.2026 |
 
 ## Cum se aplică
 

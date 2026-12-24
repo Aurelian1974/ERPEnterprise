@@ -18,12 +18,12 @@ Trimiteri (decizia DS3: specificațiile rămân sursa pentru domeniu): principiu
 
 ## NET-14 — Bani, prețuri, cantități, cursuri: numai `decimal`, rotunjite numai prin `IPrecisionService`
 - Nivel: O
-- Detalii: Bani, prețuri, cantități, cursuri: doar `decimal`. Rotunjirea doar prin `IPrecisionService` (P7); niciun `Math.Round` împrăștiat prin cod.
+- Detalii: Bani, prețuri, cantități, cursuri: doar `decimal`. Rotunjirea doar prin `IPrecisionService` (P7); niciun `Math.Round` împrăștiat prin cod. Codul fără acces la serviciu folosește ajutoarele comune din `Erp.Core.Contracts`: `PrecisionRounding`, `DecimalScale`, `Indicator`.
 - Motiv: `double` nu reprezintă exact zecimalele, iar rotunjirile făcute în locuri diferite dau totaluri care nu se potrivesc.
 - Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
 - Corect: `precisionService.RoundAmount(value, precision)` (`IPrecisionService`)
 - Greșit: `double price`; `Math.Round(value, 2)` în handler
-- Verificare: manual la revizuire
+- Verificare: automat, testul de arhitectură `RoundingTests` (`Math.Round` și `decimal.Round` numai în ajutoarele comune sau marcate `NET-14, exceptie:`); manual la revizuire: motivul excepției, `double`/`float`, `Floor`/`Ceiling`/`Truncate` pe bani și cantități
 
 ## NET-25 — Sumele, prețurile, cantitățile și cursurile circulă în API ca text zecimal, nu ca număr JSON
 - Nivel: O

@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Verificarea regulii NET-14 și starea excepțiilor din 24.12.2026
+
+Făcută de Claude pe 24.12.2026 (R155 din [Rămase generale](../RAMASE-GENERALE.md)), cu textele aprobate de Aurelian în aceeași zi. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-14` | Detalii: ajutoarele comune pentru codul fără acces la serviciu. Verificare: automat, testul de arhitectură `RoundingTests`; la revizuire rămân motivul excepției, `double`/`float` și `Floor`/`Ceiling`/`Truncate` | Testul există din pasul G63, dar regula spunea „manual la revizuire” |
+| `00_Proces/Exceptii.md` | §3: cifrele la zi și marcajele `NET-14`, `SQL-19`, `UI-19`, `SQL-16c` și `NET-16` | Starea era din 15.12.2026 |
+
 ## Verificarea regulii NET-22 din 24.12.2026
 
 Făcută de Claude pe 24.12.2026 (R152 din [Rămase generale](../RAMASE-GENERALE.md)), cu textul aprobat de Aurelian în aceeași zi. Nicio regulă nouă.
