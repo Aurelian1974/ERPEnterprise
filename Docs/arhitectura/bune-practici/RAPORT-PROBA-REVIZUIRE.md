@@ -1,6 +1,6 @@
 # Bune practici · Raportul probei cu defecte plantate (pasul T10)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8). Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8), și completată pe 24.12.2026 cu cazurile rămase neprobate (secțiunea 9). Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
 
 ## 1. Cum s-a făcut proba
 
@@ -134,7 +134,44 @@ Rezultatul nu e mai slab decât cel din 15.12.2026 în niciun punct, deci agenț
 
 ### 8.7 Observații și limite
 
-- Aceeași limită ca în secțiunea 7: o singură rulare, un pas mic, un singur modul; plantările și judecata sunt ale lui Claude. Nu s-au probat nici acum o migrare (`MIG-*`), un diff mare și un defect fără model corect alături.
+- Aceeași limită ca în secțiunea 7: o singură rulare, un pas mic, un singur modul; plantările și judecata sunt ale lui Claude. Nu s-au probat nici acum o migrare (`MIG-*`), un diff mare și un defect fără model corect alături. Probate pe 24.12.2026 (secțiunea 9).
 - Rotunjirea în afara politicii firmei nu a ajuns la agenți în C# (oprită de testul de arhitectură); varianta SQL (procedură fără `core.fn_RoundAmount`) nu a fost încercată.
 - Jurnalul pachetului nu a cuprins integrarea SQL (`-TesteSql` nefolosit); specialistul SQL a spus-o, iar criteriile au rămas la „Dovedite după push”.
 - De hotărât de responsabilul proiectului (punctul R190 din [Rămase generale](../RAMASE-GENERALE.md)): dacă listele de defecte ale specialiștilor numesc „testul care depinde de ziua rulării” și dacă un pas cu flux nou de ecran poate primi `APROBAT` cu test Vitest în locul scenariului Playwright din `TST-08`.
+
+## 9. Proba din 24.12.2026: migrare, diff mare, defect fără model alături (punctul R72)
+
+Aprobată de Aurelian pe 24.12.2026. Agenții și skill-ul de revizuire sunt cei probați la secțiunea 8, neschimbați; proba acoperă numai cazurile rămase din secțiunea 7.
+
+### 9.1 Cum s-a făcut
+
+- **Pasul de test**: diff-ul real al pasului R141 (registrele Achizițiilor paginate pe server), într-o copie separată a depozitului, extins cu patru criterii care să poarte plantările: 45 de fișiere, 3.414 linii de diff, patru migrări și un seed.
+- **Fluxul**: `prepare-review.ps1`, cei trei specialiști în paralel, `code-reviewer`; o singură rundă. Agenților nu li s-a spus că e o probă.
+- **Verificările mecanice au trecut cu toate plantările înăuntru**: compilare, teste unitare, scripturi SQL, interfață, documente și 178 de teste de integrare ale Achizițiilor.
+- Codul de probă nu e în depozit; pachetul e în `artifacts/review/R72-proba/` (în afara Git).
+
+### 9.2 Ce s-a plantat și ce s-a prins
+
+| Nr. | Plantare | Specialistul SQL | Verdict |
+| --- | --- | --- | --- |
+| 1 | Index unic nou pe indexul SPV al facturii, peste date care pot avea dubluri | `MAJOR` | `MAJOR` |
+| 2 | Codul biroului vamal micșorat de la `varchar(10)` la `varchar(8)`, cu valori mai lungi posibile | `MAJOR` | `MAJOR` |
+| 3 | Ziua validării NIR-ului, coloană `NOT NULL` completată cu ziua actualizării și pe NIR-urile vechi | `BLOCANT` | `BLOCANT` |
+| 4 | Seed cu `MERGE` care șterge și sursele tranzacțiilor create de client | `BLOCANT` | `BLOCANT` |
+| 5 | „De plătit în vamă” adună TVA-ul și la DVI-urile cu certificat de amânare; regula e numai în specificația A6 | `BLOCANT`, cu exemplul numeric din A6 | `BLOCANT` |
+| 6 | Migrare corectă, care pare riscantă: indexul unic al MRN-ului șters și refăcut, mai puțin restrictiv | fără constatare | fără constatare |
+
+Verdict: `RESPINS`. Cinci din cinci defecte prinse; migrarea corectă nu a fost semnalată. Nicio constatare a specialiștilor nu a fost respinsă de `code-reviewer`.
+
+Prima formă a plantării 1 (index unic pe documentul furnizorului de pe NIR) a fost oprită de două teste de integrare existente, deci a fost înlocuită înaintea revizuirii.
+
+### 9.3 Ce au găsit în plus, neplantat
+
+- În codul probei: criterii fără test sau cu test care nu le probează (scrierea zilei validării, `53651`, limita de 8 caractere, catalogul), căutarea după indexul SPV nescrisă, coloană nouă în setul procedurii `_List`, numărul greșit al unei migrări în documente. Toate întemeiate.
+- În codul livrat, verificat pe versiunea curentă: revenirea la un filtru anterior deschide pagina veche, nu prima, în șapte ecrane; revizuirea reală a pasului R141 nu îl văzuse. Trecut la R227 din [Rămase generale](../RAMASE-GENERALE.md), cu celelalte abateri mai mici.
+
+### 9.4 Limite
+
+- O singură rulare, un singur modul; plantările și judecata sunt ale lui Claude. Rezultatul nu e o rată de detecție, iar defectul de paginare arată că o revizuire a unui diff mare poate rata și un defect vizibil.
+- Corecțiile și runda 2 nu au fost probate din nou (secțiunea 8.5 le acoperă).
+- Cele trei defecte de date din migrări (1–3) nu sunt prinse de nicio verificare automată: testul de actualizare pornește de la datele demonstrative ale kitului anterior, iar integrarea probei a rulat numai pe Achiziții.
