@@ -331,11 +331,23 @@ public class SqlServerTestServer
     public string ConnectionString(string database) =>
         SqlServerConnector.BuildOperatorConnectionString(Target(database), database, Credentials()).ConnectionString;
 
-    public async Task ExecuteAsync(string sql, string database = "master")
+    // Cu 8 servere in containere deodata, CreateErpDatabaseAsync si DropTestDatabaseAsync au depasit cele 30 de secunde implicite ale
+    // comenzii („Execution Timeout Expired”, R206, 23–24.12.2026); la creare nu se stie care comanda. Timpul lung e pus pe comenzile
+    // care asteapta discul: RESTORE si scrierea de dupa el, BACKUP-ul sablonului, stergerea (cu rollback-ul sesiunilor inchise fortat).
+    // Cinci minute: o operatie inceata nu e un test picat; una care chiar esueaza ramane eroare.
+    private const int DatabaseTimeoutSeconds = 300;
+
+    /// <param name="commandTimeout">Secunde; implicit cele 30 ale SqlClient.</param>
+    public async Task ExecuteAsync(string sql, string database = "master", int? commandTimeout = null)
     {
         await using var connection = new SqlConnection(ConnectionString(database));
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
+        if (commandTimeout is { } seconds)
+        {
+            command.CommandTimeout = seconds;
+        }
+
         await command.ExecuteNonQueryAsync();
     }
 
@@ -370,8 +382,8 @@ public class SqlServerTestServer
         await ExecuteAsync($"""
             RESTORE DATABASE [{database}] FROM DISK = N'{backup}'
             WITH MOVE N'{dataFile}' TO N'{dataPath}{database}.mdf', MOVE N'{logFile}' TO N'{logPath}{database}_log.ldf', RECOVERY, REPLACE;
-            """);
-        await ExecuteAsync($"EXEC sys.sp_updateextendedproperty @name = N'ErpInstallId', @value = N'{Guid.NewGuid()}';", database);
+            """, commandTimeout: DatabaseTimeoutSeconds);
+        await ExecuteAsync($"EXEC sys.sp_updateextendedproperty @name = N'ErpInstallId', @value = N'{Guid.NewGuid()}';", database, DatabaseTimeoutSeconds);
         return ConnectionString(database);
     }
 
@@ -407,7 +419,7 @@ public class SqlServerTestServer
 
             var dataFile = await ScalarAsync($"SELECT name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = 0;");
             var logFile = await ScalarAsync($"SELECT name FROM sys.master_files WHERE database_id = DB_ID(N'{name}') AND type = 1;");
-            await ExecuteAsync($"BACKUP DATABASE [{name}] TO DISK = N'{backup}' WITH COPY_ONLY, INIT, FORMAT;");
+            await ExecuteAsync($"BACKUP DATABASE [{name}] TO DISK = N'{backup}' WITH COPY_ONLY, INIT, FORMAT;", commandTimeout: DatabaseTimeoutSeconds);
             await DropTestDatabaseAsync(name);
             template = (backup, dataFile, logFile);
             return template.Value;
@@ -554,6 +566,6 @@ public class SqlServerTestServer
                 ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
                 DROP DATABASE [{database}];
             END;
-            """);
+            """, commandTimeout: DatabaseTimeoutSeconds);
     }
 }
