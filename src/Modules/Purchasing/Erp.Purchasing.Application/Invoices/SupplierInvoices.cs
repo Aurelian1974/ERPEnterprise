@@ -396,4 +396,7 @@ public static class InvoiceErrorCodes
 
     /// <summary>Linia nu mai este o linie de imobilizare de preluat a unei facturi validate (53450, M2.4).</summary>
     public const string AssetLineNotPending = "PURCH_INVOICE_ASSET_LINE_NOT_PENDING";
+
+    /// <summary>Nota de credit din factură (FS-FF) pe o linie de imobilizare a facturii (53420, R210).</summary>
+    public const string CreditAssetLine = "PURCH_INVOICE_CREDIT_ASSET_LINE";
 }

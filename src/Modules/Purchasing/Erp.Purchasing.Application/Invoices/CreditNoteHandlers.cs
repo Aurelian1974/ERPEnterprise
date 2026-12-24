@@ -13,6 +13,44 @@ namespace Erp.Purchasing.Application.Invoices;
 /// <summary>Închiderea diferențelor „notă de credit cerută” de nota de credit validată (A5 4.11) și blocarea la plată recalculată.</summary>
 internal static class CreditNoteRules
 {
+    /// <summary>
+    /// Repartizarea liniei de notă de credit, după cea a liniei de factură corectate (R210): aceleași procente, sau sumele ei în proporția valorii creditate,
+    /// ultima parte luând restul.
+    /// </summary>
+    public static IReadOnlyList<InvoiceSplitInput> SplitsOf(IReadOnlyList<InvoiceSplitDto> invoiceSplits, decimal invoiceNet, decimal creditNet, PrecisionInfo amounts)
+    {
+        if (invoiceSplits[0].Pct is not null || invoiceNet == 0m)
+        {
+            return [.. invoiceSplits.Select(x => new InvoiceSplitInput(x.CostCenterId, x.ProjectId, x.Pct, x.Amount))];
+        }
+
+        var result = new List<InvoiceSplitInput>();
+        var left = creditNet;
+        for (var i = 0; i < invoiceSplits.Count; i++)
+        {
+            var amount = i == invoiceSplits.Count - 1 ? left : PrecisionRounding.Amount(invoiceSplits[i].Amount!.Value * creditNet / invoiceNet, amounts);
+            left -= amount;
+            if (amount != 0m)
+            {
+                result.Add(new InvoiceSplitInput(invoiceSplits[i].CostCenterId, invoiceSplits[i].ProjectId, null, amount));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// FS-FF nu preia linii de imobilizare ale facturii (NonStockAssetKind 1 mijloc fix, 2 investiție în curs): nota s-ar conta pe cheltuială, nu pe 231 (R210, 53420).
+    /// Se verifică la generare și la validare, pe liniile facturilor corectate.
+    /// </summary>
+    public static void EnsureNoAssetLines(IEnumerable<SupplierInvoiceDetail> correctedInvoices, IReadOnlyCollection<long> creditedLineIds)
+    {
+        if (correctedInvoices.Any(invoice => invoice.Lines.Any(l => l.NonStockAssetKind > 0 && creditedLineIds.Contains(l.Id))))
+        {
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine, "Nota de credit pe linii de imobilizare nu e încă disponibilă.");
+        }
+    }
+
     public static async Task CloseRequestsAsync(ISupplierInvoiceStore store, PurchaseSettingsDto settings, IOutbox outbox, ICurrentContext context, long invoiceId,
         string creditNoteNumber, CancellationToken ct)
     {
@@ -50,8 +88,8 @@ internal sealed class GenerateSupplierCreditNoteValidator : AbstractValidator<Ge
 /// Nota de credit din factură (FS-FF) sau din retur (FS-RT), A5 4.11: liniile alese, cu cantitatea cu minus, prețul, reducerea, cota și tipul TVA din sursă; legăturile CREDIT
 /// rămân în ciornă până la validare. FS-FF ține minte factura corectată (ReversedInvoiceId), pentru partida F3.
 /// </summary>
-internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, ICurrentContext context,
-    IAuditScope audit) : ICommandHandler<GenerateSupplierCreditNote, SupplierInvoiceSaved>
+internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, IPrecisionService precision,
+    ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierCreditNote, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(GenerateSupplierCreditNote request, CancellationToken cancellationToken)
     {
@@ -79,11 +117,56 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
                 r.DeductiblePct ?? (type == "A-NOD" ? 0m : 100m), 0m, r.CostCenterId, r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null);
         }).ToList();
 
+        // Facturile corectate de FS-FF: nota se contează din liniile ei (R210), deci ia de pe ele cursul și repartizarea pe centre de cost.
+        var corrected = new Dictionary<long, SupplierInvoiceDetail>();
+        foreach (var invoiceId in rows.Where(r => r.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(r => r.SourceDocumentId).Distinct())
+        {
+            corrected[invoiceId] = await store.GetAsync(companyId, invoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+        }
+
+        CreditNoteRules.EnsureNoAssetLines(corrected.Values, [.. rows.Where(r => r.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(r => r.SourceLineId)]);
+
+        // Cu linii din facturi la cursuri diferite nota nu ar avea un singur curs.
+        (decimal Rate, DateOnly? RateDate)? correctedRate = null;
+        if (corrected.Count > 0 && first.CurrencyCode.Trim() != "RON")
+        {
+            if (rows.Any(r => r.ExchangeRate != first.ExchangeRate))
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CurrencyMismatch, "Nota de credit în valută corectează facturi cu același curs; alegeți liniile unei singure facturi.");
+            }
+
+            var header = corrected[first.SourceDocumentId].Header;
+            correctedRate = (header.ExchangeRate, header.ExchangeRateDate);
+        }
+
         var save = await builder.BuildAsync(null, SupplierInvoiceKind.CreditNote, request.TransactionTypeId, partner, first.CurrencyCode.Trim(), request.Header, drafts, null,
-            null, cancellationToken).ConfigureAwait(false);
+            null, cancellationToken, correctedRate).ConfigureAwait(false);
         if (first.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice)
         {
             save = save with { ReversedInvoiceId = first.SourceDocumentId };
+        }
+
+        if (corrected.Count > 0)
+        {
+            var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
+            var splits = new List<InvoiceSplitSave>();
+            for (var i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].SourceDocumentType != PurchaseDocumentTypes.SupplierInvoice)
+                {
+                    continue;
+                }
+
+                var invoice = corrected[rows[i].SourceDocumentId];
+                var own = (invoice.Splits ?? []).Where(x => x.LineId == rows[i].SourceLineId).ToList();
+                if (own.Count > 0)
+                {
+                    var given = CreditNoteRules.SplitsOf(own, invoice.Lines.First(l => l.Id == rows[i].SourceLineId).NetAmount, save.Lines[i].NetAmount, amounts);
+                    splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate, amounts));
+                }
+            }
+
+            save = save with { Splits = splits };
         }
 
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);

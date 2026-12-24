@@ -265,7 +265,7 @@ Reguli:
 
 | Caz | Tranzacție | Comportament |
 | --- | --- | --- |
-| Furnizorul corectează o factură (preț, cantitate) | `FS-FF` | Generată din factură (grupul `CREDIT`, fără depășire); liniile cu minus. Închide diferențele „notă de credit cerută” de pe factura sursă și deblochează plata dacă nu mai rămân diferențe |
+| Furnizorul corectează o factură (preț, cantitate) | `FS-FF` | Generată din factură (grupul `CREDIT`, fără depășire); liniile cu minus. Închide diferențele „notă de credit cerută” de pe factura sursă și deblochează plata dacă nu mai rămân diferențe. Se contează din liniile ei, și când acoperă toată factura (nu ca stornare a notei facturii, care rămâne validată); factura corectată merge spre F3 numai pentru partidă. În valută ia cursul facturii corectate, nu al zilei ei, citit de pe ea la fiecare salvare a ciornei; liniile din facturi la cursuri diferite se refuză (`53414`; regulă hotărâtă de Aurelian, 24.12.2026). Preia repartizarea pe centre de cost a liniei corectate, în proporția valorii creditate. Liniile de imobilizare ale facturii (`NonStockAssetKind` 1 sau 2) nu se pot credita încă: refuz la generare și la validarea notei (`53420`), celelalte linii ale aceleiași facturi se creditează (hotărât de Aurelian, 24.12.2026; regula pentru imobilizări e R214). Rotunjirea TVA-ului între mai multe note pe aceeași linie nu se corectează automat: diferența se închide prin TVA-ul de pe documentul furnizorului (R210) |
 | Furnizorul stornează un retur | `FS-RT` | Generată din retur (A4 §4.11); valoarea și costul din retur. Contare: `408` = `401` cu minus și `4426` = `401` cu minus |
 | Reducere comercială ulterioară (rabat de volum, discount) | `FS-MAN` | Cu legătură pe liniile facturilor sau NIR-urilor vizate: corecție de cost `CA` (`RebateAfterReceipt`, S3), `401` = `408` și `371` / `607` = `408`. Fără legătură pe livrări (rabat global pe perioadă): `401` = `609` (reduceri comerciale primite) |
 | Greșeala noastră de înregistrare | Stornare internă | `ReverseSupplierInvoice`: un document `DocKind = 3`, `IsInternalReversal = 1`, cu aceleași linii cu minus, aceeași dată contabilă dacă luna e deschisă; legăturile se dezactivează, deci NIR-urile redevin nefacturate. Interzisă dacă factura are plăți alocate (`53413`; se desface întâi alocarea în F3). Elementul din inbox revine în „Gata” pentru reînregistrare |
@@ -412,6 +412,7 @@ Proceduri: `purch.usp_EInvoiceInbox_Import` (idempotent pe index, liniile din TV
 | 53417 | `PURCH_INBOX_PARTNER_UNKNOWN` | 409 | Înregistrarea unui element din inbox fără partener creat |
 | 53418 | `PURCH_INVOICE_VAT_TYPE_LOCKED` | 403 | Schimbarea tipului de operațiune TVA fără `Purch.Invoice.EditVat` |
 | 53419 | `PURCH_INVOICE_APPROVER_INVALID` | 403 | Aprobarea facturii de către autor, de cel care a trimis-o sau de alt utilizator decât responsabilul centrului de cost |
+| 53420 | `PURCH_INVOICE_CREDIT_ASSET_LINE` | 409 | Nota de credit `FS-FF` pe o linie de imobilizare a facturii, la generare sau la validare (R210) |
 
 ## 8. Permisiuni și roluri
 
