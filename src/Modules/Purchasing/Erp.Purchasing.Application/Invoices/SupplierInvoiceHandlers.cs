@@ -345,9 +345,14 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         bool? traced = null;
         async Task<bool> TracedAsync() => traced ??= await store.AreSourcesValidatedAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
 
-        if (!partner.IsActive || !partner.IsSupplier || (partner.IsBlocked && blocksApply && !await TracedAsync().ConfigureAwait(false)))
+        if (!partner.IsActive || !partner.IsSupplier)
         {
-            throw InvoiceErrors.Conflict(InvoiceErrorCodes.SupplierInvalid, "Furnizorul este inactiv, nu mai are rolul de furnizor sau e blocat în firmă.");
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.SupplierInvalid, "Furnizorul este inactiv sau nu mai are rolul de furnizor.");
+        }
+
+        if (blocksApply && partner.IsBlocked && !await TracedAsync().ConfigureAwait(false))
+        {
+            throw Suppliers.SupplierBlockGuard.SupplierBlockedInCompany(partner.BlockReason);
         }
 
         if (blocksApply && await blocks.GetBlockReasonAsync(h.PartnerId, cancellationToken).ConfigureAwait(false) is { } partnerBlock

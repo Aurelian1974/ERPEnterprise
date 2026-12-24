@@ -20,6 +20,9 @@ public sealed record BlockCheckResult(BlockLevel Level, string? Code, string? Me
     public static readonly BlockCheckResult Ok = new(BlockLevel.None, null, null);
 }
 
+/// <summary>Un partener blocat, cu numele lui si motivul gata de afisat.</summary>
+public sealed record BlockedPartnerInfo(int PartnerId, string Name, string Reason);
+
 /// <summary>Intrebarea pentru un singur partener.</summary>
 public static class MasterDataBlockCheckExtensions
 {
@@ -63,6 +66,9 @@ public interface IMasterDataBlockCheck
     /// are blocarea celui pastrat. Modulul o aplica in aceleasi locuri ca blocarea lui pe firma, cu codul lui de eroare.
     /// </summary>
     Task<IReadOnlyDictionary<int, string>> GetBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct);
+
+    /// <summary>Aceiasi parteneri blocati, cu numele, in ordinea numelui: pentru mesajele care privesc mai multi parteneri.</summary>
+    Task<IReadOnlyList<BlockedPartnerInfo>> ListBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct);
 
     Task<BlockCheckResult> CheckItemAsync(int itemId, BlockPurpose purpose, CancellationToken ct);
 }

@@ -81,6 +81,7 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
     }
 
     [Fact]
+    [Trait("Criteriu", "R153")]
     public async Task An_invoice_draft_is_not_validated_but_a_credit_note_is_whichever_block_is_active()
     {
         var supplier = await NewSupplier();
@@ -96,7 +97,11 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
 
         await Execute("DELETE FROM core.PartnerBlock WHERE PartnerId = @supplier; UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = N'Firmă' WHERE PartnerId = @supplier;",
             new { supplier });
-        Assert.Equal(InvoiceErrorCodes.SupplierInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(invoice)))).Code);
+        var inCompany = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(invoice)));
+        Assert.Equal(("PURCH_SUPPLIER_BLOCKED", "Furnizorul este blocat: Firmă (blocat în firmă)."), (inCompany.Code, inCompany.Message));
+        await Execute("UPDATE purch.SupplierTerms SET BlockReason = NULL WHERE PartnerId = @supplier", new { supplier });
+        var noReason = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(invoice)));
+        Assert.Equal(("PURCH_SUPPLIER_BLOCKED", "Furnizorul este blocat în firmă."), (noReason.Code, noReason.Message));
         Assert.StartsWith("FS", (await Send(new ValidateSupplierInvoice(await Save("FS-MAN", 40m)))).Number, StringComparison.Ordinal);
 
         await Execute("UPDATE purch.SupplierTerms SET IsBlocked = 0, BlockReason = NULL WHERE PartnerId = @supplier", new { supplier });
@@ -107,17 +112,17 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         Query<bool>("EXEC purch.usp_SupplierInvoice_SourcesValidated @CompanyId = @C, @InvoiceId = @I", new { C = companyId ?? Database.CompanyId, I = invoiceId });
 
     /// <summary>
-    /// R148 (hotărât 23.12.2026), criteriile 3 și 4: de la furnizorul blocat (în firmă, 53407, sau pe fișa partenerului, 53010), factura cu toate liniile dintr-un NIR
+    /// R148 (hotărât 23.12.2026), criteriile 3 și 4: de la furnizorul blocat (în firmă sau pe fișa partenerului, 53010 pentru amândouă, R153), factura cu toate liniile dintr-un NIR
     /// validat se validează; factura fără sursă și cea amestecată rămân refuzate cu același cod; NIR-ul stornat între timp nu dă excepția. R203 (hotărât 23.12.2026):
     /// comanda nu e document de livrare, deci factura din comanda trimisă (FF-CF) și factura cu recepție (FF-REC) sunt refuzate ca factura fără sursă, oricare ar fi
     /// starea comenzii. Regularizarea avansului contează numai cât avansul e validat (pe procedura de citire și cap-coadă), iar sursa altei firme nu contează (SP-25).
     /// </summary>
     [Theory]
-    [InlineData(false, InvoiceErrorCodes.SupplierInvalid)]
-    [InlineData(true, "PURCH_SUPPLIER_BLOCKED")]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("Criteriu", "R148")]
     [Trait("Criteriu", "R203")]
-    public async Task A_blocked_supplier_is_invoiced_only_from_a_validated_receipt(bool onPartnerCard, string refusal)
+    public async Task A_blocked_supplier_is_invoiced_only_from_a_validated_receipt(bool onPartnerCard)
     {
         var warehouse = await NewWarehouse();
         var supplier = await NewSupplier();
@@ -208,7 +213,7 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
             await Execute("UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = N'Firmă' WHERE PartnerId = @supplier", new { supplier });
         }
 
-        async Task AssertRefused(long invoice) => Assert.Equal(refusal, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(invoice)))).Code);
+        async Task AssertRefused(long invoice) => Assert.Equal("PURCH_SUPPLIER_BLOCKED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(invoice)))).Code);
 
         // Fără sursă și amestecată: refuzate cu același cod ca înainte. La fel factura din comanda trimisă: comanda nu e document de livrare (R203).
         await AssertRefused(manual);
@@ -232,10 +237,79 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         Assert.StartsWith("FF", (await Send(new ValidateSupplierInvoice(fromReceipt))).Number, StringComparison.Ordinal);
         Assert.StartsWith("FF", (await Send(new ValidateSupplierInvoice(afterReversal))).Number, StringComparison.Ordinal);
 
-        // Furnizorul inactiv rămâne refuzat, cu toate sursele validate (excepția privește numai blocarea).
+        // Furnizorul fără rol sau inactiv rămâne refuzat, cu toate sursele validate (excepția privește numai blocarea).
         var inactive = await FromReceipt(1m);
+        await Execute("UPDATE core.Partner SET IsSupplier = 0, IsCustomer = 1 WHERE Id = @supplier", new { supplier });
+        Assert.Equal(InvoiceErrorCodes.SupplierInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(inactive)))).Code);
+        await Execute("UPDATE core.Partner SET IsSupplier = 1, IsCustomer = 0 WHERE Id = @supplier", new { supplier });
         await Execute("UPDATE core.Partner SET IsActive = 0 WHERE Id = @supplier", new { supplier });
         Assert.Equal(InvoiceErrorCodes.SupplierInvalid, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateSupplierInvoice(inactive)))).Code);
+    }
+
+    /// <summary>R153: refuzul cererii de ofertă numește toți furnizorii blocați, în ordinea numelui, la salvare și la trimitere, pentru fiecare fel de blocare.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "R153")]
+    public async Task A_request_for_quotation_names_every_blocked_supplier(bool onPartnerCard)
+    {
+        var warehouse = await NewWarehouse();
+        var (second, free, first) = (await NewSupplier(), await NewSupplier(), await NewSupplier());
+        var (variant, uom) = await NewStockItem();
+        var (firstName, secondName) = ($"{Unique("Alfa ")} 5%", $"{Unique("Beta 50% ")}");
+        await Execute("UPDATE core.Partner SET Name = CASE Id WHEN @first THEN @firstName ELSE @secondName END WHERE Id IN (@first, @second)",
+            new { first, second, firstName, secondName });
+        Task<long> Rfq() => Send(new SaveRfq(null, null, warehouse, null, null, null, null, null, [new(variant, null, uom, 1m, null, null, 10m)],
+            [new(second, "b@furnizor.test", "ro"), new(free, "c@furnizor.test", "ro"), new(first, "a@furnizor.test", "ro")], null));
+        var draft = await Rfq();
+
+        string expected;
+        if (onPartnerCard)
+        {
+            await Block(first, Purchases);
+            await Block(second, Purchases);
+            const string Reason = "Calitate slabă (blocat pentru achiziție pe fișa partenerului)";
+            expected = $"Furnizori invitați blocați: {firstName}: {Reason}; {secondName}: {Reason}.";
+        }
+        else
+        {
+            // Motivul e facultativ în condițiile firmei; „%” din nume și motiv ajunge neschimbat (THROW îl citește ca format).
+            const string Reason = "Marja 20%, discount 15% neacordat, final 7%";
+            await Execute("UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = CASE PartnerId WHEN @first THEN @Reason END WHERE PartnerId IN (@first, @second)",
+                new { first, second, Reason });
+            expected = $"Furnizori invitați blocați: {firstName}: {Reason} (blocat în firmă); {secondName} (blocat în firmă).";
+        }
+
+        foreach (var action in new Func<Task>[] { () => Rfq(), () => Send(new SendRfq(draft)) })
+        {
+            var refused = await Assert.ThrowsAnyAsync<ErpException>(action);
+            Assert.Equal(("PURCH_SUPPLIER_BLOCKED", expected), (refused.Code, refused.Message));
+        }
+    }
+
+    /// <summary>R153: lista mai lungă decât mesajul THROW (2047 de caractere, cu „%” dublat) se termină cu „…”, fără să despartă un „%” dublat.</summary>
+    [Theory]
+    [InlineData('x', 2046)]
+    [InlineData('%', 1023)]
+    [Trait("Criteriu", "R153")]
+    public async Task A_long_list_of_blocked_suppliers_shows_that_it_was_cut(char filler, int kept)
+    {
+        var warehouse = await NewWarehouse();
+        var (variant, uom) = await NewStockItem();
+        var reason = new string(filler, 300);
+        var suppliers = new List<(int Id, string Name)>();
+        foreach (var letter in "ABCDEFG")
+        {
+            var (id, name) = (await NewSupplier(), Unique($"{letter} "));
+            await Execute("UPDATE core.Partner SET Name = @name WHERE Id = @id; UPDATE purch.SupplierTerms SET IsBlocked = 1, BlockReason = @reason WHERE PartnerId = @id;",
+                new { id, name, reason });
+            suppliers.Add((id, name));
+        }
+
+        var full = $"Furnizori invitați blocați: {string.Join("; ", suppliers.Select(s => $"{s.Name}: {reason} (blocat în firmă)"))}.";
+        var refused = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SaveRfq(null, null, warehouse, null, null, null, null, null,
+            [new(variant, null, uom, 1m, null, null, 10m)], [.. suppliers.Select(s => new RfqSupplierInput(s.Id, null, "ro"))], null)));
+        Assert.Equal(("PURCH_SUPPLIER_BLOCKED", full[..kept] + "…"), (refused.Code, refused.Message));
     }
 
     [Fact]

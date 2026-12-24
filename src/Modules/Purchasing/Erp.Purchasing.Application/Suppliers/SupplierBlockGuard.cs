@@ -18,6 +18,10 @@ public sealed class SupplierBlockGuard(IMasterDataBlockCheck blocks)
     /// <summary>Refuzul 53010 pentru furnizorul blocat pe fisa partenerului, cu motivul dat.</summary>
     public static ErpException SupplierBlocked(string reason) => Blocked($"Furnizorul este blocat: {reason}.");
 
+    /// <summary>Refuzul 53010 pentru furnizorul blocat in conditiile firmei; motivul e facultativ in baza.</summary>
+    public static ErpException SupplierBlockedInCompany(string? reason) =>
+        string.IsNullOrWhiteSpace(reason) ? Blocked("Furnizorul este blocat în firmă.") : SupplierBlocked($"{reason} (blocat în firmă)");
+
     public async Task EnsureNotBlockedAsync(int partnerId, CancellationToken ct)
     {
         if (await GetBlockReasonAsync(partnerId, ct).ConfigureAwait(false) is { } reason)
@@ -26,13 +30,13 @@ public sealed class SupplierBlockGuard(IMasterDataBlockCheck blocks)
         }
     }
 
-    /// <summary>Furnizorii invitati la o cerere de oferta: se refuza daca unul e blocat.</summary>
+    /// <summary>Furnizorii invitati la o cerere de oferta: se refuza daca unul e blocat; mesajul ii numeste pe toti cei blocati, in ordinea numelui.</summary>
     public async Task EnsureNoneBlockedAsync(IEnumerable<int> partnerIds, CancellationToken ct)
     {
-        var blocked = await BlockedAsync(partnerIds, ct).ConfigureAwait(false);
+        var blocked = await blocks.ListBlockedPartnersAsync([.. partnerIds.Distinct()], BlockPurpose.Purchases, ct).ConfigureAwait(false);
         if (blocked.Count > 0)
         {
-            throw Blocked($"Un furnizor invitat este blocat: {blocked.Values.First()}.");
+            throw Blocked($"Furnizori invitați blocați: {string.Join("; ", blocked.Select(b => $"{b.Name}: {b.Reason}"))}.");
         }
     }
 

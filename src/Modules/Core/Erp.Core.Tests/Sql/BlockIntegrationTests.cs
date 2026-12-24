@@ -37,6 +37,12 @@ public sealed partial class PartnerIntegrationTests
         var payments = await Blocked(BlockPurpose.Payments);
         Assert.Equal(new[] { partner.Id, merged, chained }.Order(), payments.Keys.Order());
         Assert.All(payments.Values, r => Assert.Equal("Litigiu în instanță (blocat pentru plăți pe fișa partenerului)", r));
+        // Lista cu numele (R153): aceiași parteneri, în ordinea numelui, nu în ordinea cererii.
+        await Sql("UPDATE core.Partner SET Name = CASE Id WHEN @kept THEN N'C' WHEN @merged THEN N'A' ELSE N'B' END WHERE Id IN (@kept, @merged, @chained);",
+            new { kept = partner.Id, merged, chained });
+        var named = await Use<IMasterDataBlockCheck, IReadOnlyList<BlockedPartnerInfo>>(c => c.ListBlockedPartnersAsync([partner.Id, free, merged, chained], BlockPurpose.Payments, Ct));
+        Assert.Equal([(merged, "A"), (chained, "B"), (partner.Id, "C")], named.Select(b => (b.PartnerId, b.Name)));
+        Assert.All(named, b => Assert.Equal(payments[b.PartnerId], b.Reason));
         Assert.Empty(await Blocked(BlockPurpose.Sales));
         Assert.Empty(await Blocked(BlockPurpose.Purchases));
         Assert.Empty(await Use<IMasterDataBlockCheck, IReadOnlyDictionary<int, string>>(c => c.GetBlockedPartnersAsync([], BlockPurpose.Payments, Ct)));

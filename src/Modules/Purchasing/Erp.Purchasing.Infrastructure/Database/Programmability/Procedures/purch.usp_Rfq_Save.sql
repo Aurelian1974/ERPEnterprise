@@ -18,7 +18,8 @@ CREATE OR ALTER PROCEDURE purch.usp_Rfq_Save
 AS
 BEGIN
     -- Ciorna cererii de oferta (02.04 A2 3.4): antetul, liniile (pastrate pe numarul liniei, ca legaturile RFQ din necesar sa ramana valide) si furnizorii invitati.
-    -- Doar ciorna se modifica; furnizorul trebuie sa aiba rolul de furnizor si sa nu fie blocat (53002, 53010); versiune diferita: 53014.
+    -- Doar ciorna se modifica; furnizorul trebuie sa aiba rolul de furnizor si sa nu fie blocat (53002; 53010, cu numele tuturor celor blocati in firma);
+    -- versiune diferita: 53014. Rfq.Status: 1 ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -37,8 +38,17 @@ BEGIN
 
     IF EXISTS (SELECT 1 FROM @S AS s LEFT JOIN core.Partner AS p ON p.Id = s.PartnerId AND p.IsActive = 1 WHERE p.Id IS NULL OR p.IsSupplier = 0)
         THROW 53002, N'Un partener invitat nu există, e inactiv sau nu are rolul de furnizor.', 1;
-    IF EXISTS (SELECT 1 FROM @S AS s JOIN purch.SupplierTerms AS t ON t.CompanyId = @CompanyId AND t.PartnerId = s.PartnerId AND t.IsBlocked = 1)
-        THROW 53010, N'Un furnizor invitat este blocat.', 1;
+    -- Toti cei blocati in firma, in ordinea numelui; motivul poate lipsi. Lista prea lunga pentru THROW se termina cu „…” (purch.fn_ThrowMessage).
+    DECLARE @Blocked nvarchar(max) = (
+        SELECT STRING_AGG(CAST(CONCAT(p.Name, N': ' + NULLIF(t.BlockReason, N''), N' (blocat în firmă)') AS nvarchar(max)), N'; ') WITHIN GROUP (ORDER BY p.Name, p.Id)
+        FROM @S AS s
+        JOIN purch.SupplierTerms AS t ON t.CompanyId = @CompanyId AND t.PartnerId = s.PartnerId AND t.IsBlocked = 1
+        JOIN core.Partner AS p ON p.Id = s.PartnerId);
+    IF @Blocked IS NOT NULL
+    BEGIN
+        DECLARE @BlockedMessage nvarchar(2048) = purch.fn_ThrowMessage(CONCAT(N'Furnizori invitați blocați: ', @Blocked, N'.'));
+        THROW 53010, @BlockedMessage, 1;
+    END;
     IF @CurrencyCode IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.Currency WHERE Code = @CurrencyCode AND IsActive = 1)
         THROW 53015, N'Moneda nu există sau este inactivă.', 1;
 

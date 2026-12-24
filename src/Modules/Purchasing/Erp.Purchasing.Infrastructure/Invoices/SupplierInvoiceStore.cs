@@ -84,7 +84,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         await session.Connection.QuerySingleOrDefaultAsync<PartnerRow>(session.Proc("purch.usp_SupplierInvoice_PartnerData", new { CompanyId = companyId, PartnerId = partnerId }, ct))
             .ConfigureAwait(false) is { } p
             ? new InvoicePartnerData(p.PartnerId, p.CountryCode.Trim(), p.IsEu, p.VatPayer, p.VatOnCollection, p.AnafInactive, p.IsActive, p.IsSupplier, p.IsBlocked,
-                p.PaymentTermDays, p.TermsCurrencyCode?.Trim())
+                p.BlockReason, p.PaymentTermDays, p.TermsCurrencyCode?.Trim())
             : null;
 
     public async Task<IReadOnlyDictionary<int, decimal>> GetVatPercentsAsync(IReadOnlyCollection<int> vatRateIds, CancellationToken ct) =>
@@ -218,7 +218,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         byte NonStockAssetKind, decimal ReceiptNetPerBaseRon);
 
     private sealed record PartnerRow(int PartnerId, string CountryCode, bool IsEu, bool VatPayer, bool VatOnCollection, bool AnafInactive, bool IsActive, bool IsSupplier,
-        bool IsBlocked, short? PaymentTermDays, string? TermsCurrencyCode);
+        bool IsBlocked, string? BlockReason, short? PaymentTermDays, string? TermsCurrencyCode);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

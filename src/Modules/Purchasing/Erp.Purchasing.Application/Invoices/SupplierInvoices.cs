@@ -104,7 +104,7 @@ public sealed record InvoiceSourceLine(string SourceDocumentType, long SourceDoc
 
 /// <summary>Furnizorul facturii: țara și atributele fiscale din Nucleu, blocarea și termenul de plată din condițiile lui în firmă.</summary>
 public sealed record InvoicePartnerData(int PartnerId, string CountryCode, bool IsEu, bool VatPayer, bool VatOnCollection, bool AnafInactive, bool IsActive, bool IsSupplier, bool IsBlocked,
-    short? PaymentTermDays, string? TermsCurrencyCode);
+    string? BlockReason, short? PaymentTermDays, string? TermsCurrencyCode);
 
 public interface ISupplierInvoiceStore
 {

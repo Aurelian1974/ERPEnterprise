@@ -23,7 +23,7 @@ public sealed record PartnerBlockDto(byte BlockedFor, string? Reason, DateTime? 
 public sealed record ItemBlockDto(byte BlockedFor, string? Reason, DateTime? BlockedAt, string? BlockedByName, byte[]? RowVersion);
 
 /// <summary>Un partener blocat pentru scopul cerut (core.usp_PartnerBlock_ListBlocked).</summary>
-public sealed record BlockedPartner(int PartnerId, string Reason);
+public sealed record BlockedPartner(int PartnerId, string Name, string Reason);
 
 /// <summary>Articolul, pentru verificarea de pe documente (core.usp_MasterDataBlock_Check).</summary>
 public sealed record BlockState(string Name, bool IsActive, byte BlockedFor, string? Reason);
@@ -41,7 +41,7 @@ public interface IMasterDataBlockStore
 
     Task<BlockState?> GetItemStateAsync(int itemId, CancellationToken ct);
 
-    /// <summary>Partenerii blocati pentru scopul dat (bitul din BlockFlags), dintre cei ceruti; cel unit are blocarea celui pastrat.</summary>
+    /// <summary>Partenerii blocati pentru scopul dat (bitul din BlockFlags), dintre cei ceruti, in ordinea numelui; cel unit are blocarea celui pastrat.</summary>
     Task<IReadOnlyList<BlockedPartner>> ListBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, byte purpose, CancellationToken ct);
 }
 
@@ -137,16 +137,19 @@ internal sealed class SetItemBlockHandler(IMasterDataBlockStore store, IOwnerAcc
 /// <summary>IMasterDataBlockCheck (02.01, 6): partenerii blocati pentru scopul cerut; articolul inactiv sau blocat.</summary>
 public sealed class MasterDataBlockCheck(IMasterDataBlockStore store) : IMasterDataBlockCheck
 {
-    public async Task<IReadOnlyDictionary<int, string>> GetBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<int, string>> GetBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct) =>
+        (await ListBlockedPartnersAsync(partnerIds, purpose, ct).ConfigureAwait(false)).ToDictionary(b => b.PartnerId, b => b.Reason);
+
+    public async Task<IReadOnlyList<BlockedPartnerInfo>> ListBlockedPartnersAsync(IReadOnlyCollection<int> partnerIds, BlockPurpose purpose, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(partnerIds);
         if (partnerIds.Count == 0)
         {
-            return new Dictionary<int, string>();
+            return [];
         }
 
-        return (await store.ListBlockedPartnersAsync([.. partnerIds.Distinct()], (byte)purpose, ct).ConfigureAwait(false))
-            .ToDictionary(b => b.PartnerId, b => $"{b.Reason} (blocat pentru {PurposeText(purpose)} pe fișa partenerului)");
+        return [.. (await store.ListBlockedPartnersAsync([.. partnerIds.Distinct()], (byte)purpose, ct).ConfigureAwait(false))
+            .Select(b => new BlockedPartnerInfo(b.PartnerId, b.Name, $"{b.Reason} (blocat pentru {PurposeText(purpose)} pe fișa partenerului)"))];
     }
 
     public async Task<BlockCheckResult> CheckItemAsync(int itemId, BlockPurpose purpose, CancellationToken ct)
