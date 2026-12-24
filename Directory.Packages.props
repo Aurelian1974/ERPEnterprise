@@ -6,15 +6,15 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" />
   </ItemGroup>
   <ItemGroup Label="Installer (INSTALARE_ACTUALIZARE.md, sectiunea 5)">
-    <PackageVersion Include="System.CommandLine" Version="2.0.15" />
+    <PackageVersion Include="System.CommandLine" Version="2.0.16" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="dbup-sqlserver" Version="7.2.0" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <!-- Jurnalele si urmele spre Seq in dezvoltare (Erp.Hosting.Telemetry; doar cu Telemetry:OtlpEndpoint). -->
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="Microsoft.Web.Administration" Version="11.1.0" />
@@ -28,7 +28,7 @@
   <ItemGroup Label="Securitate (Erp.Security.Passwords, Erp.Auth)">
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.16" />
     <!-- Codul QR pentru activarea 2FA (MIT, SVG fara System.Drawing). -->
-    <PackageVersion Include="QRCoder" Version="1.9.0" />
+    <PackageVersion Include="QRCoder" Version="1.10.0" />
     <!-- Codul DataMatrix al etichetelor de mijloace fixe (Apache-2.0; codificarea si, in teste, decodificarea, fara System.Drawing). -->
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
   </ItemGroup>
@@ -50,7 +50,7 @@
     <!-- Citirea registrului INS .xls (BIFF, nomenclatoarele de comert exterior, 02.04 A6 3.7); ClosedXML citeste doar .xlsx. Licenta MIT. -->
     <PackageVersion Include="ExcelDataReader" Version="3.9.0" />
     <!-- Emailul prin SMTP (Nucleu 4.7), licenta MIT; inlocuitorul recomandat al System.Net.Mail.SmtpClient. -->
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
