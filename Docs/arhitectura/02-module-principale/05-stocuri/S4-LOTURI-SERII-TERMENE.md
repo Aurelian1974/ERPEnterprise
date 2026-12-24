@@ -392,8 +392,8 @@ CREATE TABLE inv.Lot (
     CONSTRAINT CK_Lot_Technical CHECK (IsTechnical = 0 OR (Status = 1 AND ExpiryDate IS NULL))
 );
 CREATE UNIQUE INDEX UX_Lot_Technical ON inv.Lot (CompanyId, ItemVariantId) WHERE IsTechnical = 1;
-CREATE INDEX IX_Lot_Pick ON inv.Lot (ItemVariantId, Status, ExpiryDate) INCLUDE (LotCode, FirstReceiptDate);
-CREATE INDEX IX_Lot_SupplierLot ON inv.Lot (SupplierPartnerId, SupplierLotCode) WHERE SupplierLotCode IS NOT NULL;
+CREATE INDEX IX_Lot_Pick ON inv.Lot (CompanyId, ItemVariantId, Status, ExpiryDate) INCLUDE (LotCode, FirstReceiptDate);
+CREATE INDEX IX_Lot_SupplierLot ON inv.Lot (CompanyId, SupplierPartnerId, SupplierLotCode) WHERE SupplierLotCode IS NOT NULL;
 CREATE INDEX IX_Lot_Search ON inv.Lot (LotCodeSearch) INCLUDE (ItemVariantId, CompanyId);
 CREATE INDEX IX_Lot_CkuSearch ON inv.Lot (CkuCodeSearch) INCLUDE (ItemVariantId, CompanyId);
 ```

@@ -2,6 +2,15 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Excepțiile regulii SQL-16c din 24.12.2026
+
+Făcută de Claude pe 24.12.2026 (R151 din [Rămase generale](../RAMASE-GENERALE.md)), cu excepțiile și retragerea abaterilor hotărâte de Aurelian în aceeași zi.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SQL-16c` | Două excepții: tabelele cu `CompanyId` NULL și indecșii care servesc numai o cheie străină, din modul sau spre `core`. Cheile spre partener, articol, variantă și grupele lor rămân sub regulă, cu verificare automată (`CompanyIndexTests`) | Citite literal, `SQL-16a` și `SQL-16c` se contraziceau, iar filtrul pe firme sare rândurile cu `CompanyId` NULL |
+| Abaterile de la `SQL-16c` din V2, V3, V4 și V5 (DS16, DS19) | Retrase: indecșii unificării partenerilor încep cu `CompanyId` în toate modulele (migrările `2026.12.287`) | Aceeași practică peste tot, ca la pasul G60 |
+
 ## Cifrele explicate în antetul obiectelor SQL din 23.12.2026
 
 Făcută de Claude pe 23.12.2026, la cererea lui Aurelian din aceeași zi (R198 din [Rămase generale](../RAMASE-GENERALE.md)), care a hotărât nivelul regulii și că obiectele existente nu se rescriu; fișierele de reguli au fost deblocate pentru această modificare.

@@ -13,6 +13,10 @@ BEGIN
     --      pe fiecare serie in stoc in gestiune; costul unitar = valoarea / cantitatea cheii (sau ultimul cost);
     --   3. listele de numarare, una pe grupa de articole (fara grupa: o lista „Alte articole”); cel putin o lista;
     --   4. blocarea: modul 1 blocheaza gestiunea (S1 4.3) daca nu e deja blocata; modul 2 ingheata articolele din perimetru (usp_StockMovement_Post).
+    -- Cifrele (SP-29): inventarul (Status) 1 ciorna, 2 in numarare, 3 numarare inchisa, 4 diferente stabilite; (CountType) 1 anual, 2 periodic, 3 predare,
+    -- 4 inopinat, 5 eveniment; (ScopeKind) 1 toata gestiunea, 2 selectie; (FreezeMode) 1 gestiunea, 2 articolele din perimetru; comisia (Role) 1 presedinte,
+    -- 2 membru; gestiunea (Kind) 3 tranzit; urmarirea (TrackingMode) 0 fara, 3 serie, 4 serie si lot; seria (Serial.Status) 1 in stoc.
+    -- Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -84,7 +88,7 @@ BEGIN
     INSERT INTO inv.InventorySnapshot (InventoryCountId, ItemVariantId, LotId, SerialId, BookQty, UnitCost)
     SELECT @Id, r.ItemVariantId, r.LotId, r.Id, 1,
         ISNULL((SELECT CASE WHEN SUM(x.QtyOnHand) > 0 THEN ROUND(SUM(x.CostOnHand) / SUM(x.QtyOnHand), 6) END FROM inv.Stock AS x
-                WHERE x.WarehouseId = @WarehouseId AND x.ItemVariantId = r.ItemVariantId AND x.LotKey = ISNULL(r.LotId, 0)), 0)
+                WHERE x.CompanyId = @CompanyId AND x.WarehouseId = @WarehouseId AND x.ItemVariantId = r.ItemVariantId AND x.LotKey = ISNULL(r.LotId, 0)), 0)
     FROM inv.Serial AS r
     JOIN core.ItemVariant AS v ON v.Id = r.ItemVariantId
     JOIN inv.ItemStockSettings AS iss ON iss.CompanyId = @CompanyId AND iss.ItemId = v.ItemId AND iss.TrackingMode IN (3, 4)

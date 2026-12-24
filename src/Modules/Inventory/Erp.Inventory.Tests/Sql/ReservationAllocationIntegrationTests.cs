@@ -120,6 +120,69 @@ public sealed class ReservationAllocationIntegrationTests(InventoryDatabase data
             new { C = Database.CompanyId, K = kept }));
     }
 
+    /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R151")]
+    public async Task Merging_partners_moves_the_drafts_and_the_rules_of_every_company()
+    {
+        var (kept, merged) = (await NewPartner(), await NewPartner());
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            await Execute("""
+                INSERT INTO inv.LandedCost (CompanyId, DocumentDate, AccountingDate, SourceKind, PartnerId, Amount, AllocationBasis, CreatedBy)
+                VALUES (@C, @Day, @Day, 1, @M, 10, 1, 1);
+                INSERT INTO inv.Recall (CompanyId, DocumentDate, SourceKind, Reason, SupplierPartnerId, CreatedBy) VALUES (@C, @Day, 1, N'R151', @M, 1);
+                INSERT INTO inv.PartnerReservationRule (CompanyId, PartnerId, ExpiryDays, Priority, CreatedBy) VALUES (@C, @M, 9, 7, 1);
+                INSERT INTO inv.PartnerShelfLifeRule (CompanyId, PartnerId, MinRemainingDays, CreatedBy) VALUES (@C, @M, 30, 1);
+                """, new { C = company, Day = Today, M = merged });
+        }
+
+        await InTransaction(async sp =>
+        {
+            await ActivatorUtilities.CreateInstance<Erp.Inventory.Infrastructure.Events.MergePartnerInventory>(sp)
+                .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct);
+            return 0;
+        });
+
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            Assert.Equal((1, 1, 1, 1), await Query<(int, int, int, int)>("""
+                SELECT (SELECT COUNT(*) FROM inv.LandedCost WHERE CompanyId = @C AND PartnerId = @K), (SELECT COUNT(*) FROM inv.Recall WHERE CompanyId = @C AND SupplierPartnerId = @K),
+                    (SELECT COUNT(*) FROM inv.PartnerReservationRule WHERE CompanyId = @C AND PartnerId = @K),
+                    (SELECT COUNT(*) FROM inv.PartnerShelfLifeRule WHERE CompanyId = @C AND PartnerId = @K);
+                """, new { C = company, K = kept }));
+        }
+    }
+
+    /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.5")]
+    [Trait("Criteriu", "R151")]
+    public async Task The_item_merge_sees_the_stock_and_moves_the_shelf_life_rule_of_another_company()
+    {
+        var ((kept, _), (merged, variant)) = (await TrackedItem(), await TrackedItem());
+        var partner = await NewPartner();
+        var code = Unique("ALTA-");
+        var warehouse = (await Send(new SaveWarehouse(null, code, "Gestiunea altei firme", Database.OtherCompanyLocationId, WarehouseKind.Depot, ValuationBasis.Cost, null, null, null, null, 1,
+            null, WarehousePurpose.Regular, null), companyId: Database.OtherCompanyId)).Id;
+        await Execute("""
+            INSERT INTO inv.Stock (CompanyId, WarehouseId, ItemVariantId, QtyOnHand) VALUES (@C, @W, @V, 5);
+            INSERT INTO inv.PartnerShelfLifeRule (CompanyId, PartnerId, ItemId, MinRemainingDays, CreatedBy) VALUES (@C, @P, @I, 20, 1);
+            """, new { C = Database.OtherCompanyId, W = warehouse, V = variant, P = partner, I = merged });
+
+        var refusal = await InTransaction(sp => ActivatorUtilities.CreateInstance<Erp.Inventory.Infrastructure.Items.ItemMergeCheck>(sp)
+            .CheckAsync(MergeEntity.Item, kept, merged, Ct));
+        Assert.Contains(code, refusal?.Message, StringComparison.Ordinal);
+
+        await InTransaction(async sp =>
+        {
+            await ActivatorUtilities.CreateInstance<Erp.Inventory.Infrastructure.Events.MergeItemInventory>(sp).HandleAsync(new ArticolUnificat(kept, merged) { MergedBy = 1 }, Ct);
+            return 0;
+        });
+        Assert.Equal(kept, await Query<int>("SELECT ItemId FROM inv.PartnerShelfLifeRule WHERE PartnerId = @P", new { P = partner }));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.05-S5-A4")]
     public async Task Releasing_the_quarantined_lot_covers_the_order_waiting_for_240_pieces()

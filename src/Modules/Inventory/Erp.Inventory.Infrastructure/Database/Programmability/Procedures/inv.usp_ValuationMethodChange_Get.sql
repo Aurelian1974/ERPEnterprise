@@ -5,6 +5,9 @@ AS
 BEGIN
     -- Documentul SM (macheta s1-04): antetul, modelele cu metoda veche (actuala in ciorna) si previzualizarea pe gestiuni: stocul fiecarei chei la
     -- cost a modelelor, straturile deschise, valoarea si costul mediu (valoarea ramane aceeasi). Gestiunile la pret cu amanuntul prin K nu intra.
+    -- Cifrele (SP-29): documentul (Status) 2 validat; metoda implicita (ValuationMethod) 2 CMP; gestiunea (Kind) 4 custodie, (ValuationBasis) 2 pret cu amanuntul,
+    -- (RetailDischargeMethod) 1 descarcare lunara prin K.
+    -- Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -33,7 +36,7 @@ BEGIN
     JOIN inv.Warehouse AS w ON w.Id = k.WarehouseId AND w.CompanyId = @CompanyId
     LEFT JOIN inv.Depot AS dp ON dp.Id = k.DepotId
     LEFT JOIN inv.StockSettings AS ss ON ss.CompanyId = w.CompanyId
-    WHERE k.QtyOnHand <> 0 AND w.Kind <> 4
+    WHERE k.CompanyId = @CompanyId AND k.QtyOnHand <> 0 AND w.Kind <> 4
       AND NOT (w.ValuationBasis = 2 AND COALESCE(w.RetailDischargeMethod, ss.RetailDischargeMethod, 1) = 1)
     ORDER BY v.Code, w.Code;
 END;

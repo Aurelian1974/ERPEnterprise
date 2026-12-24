@@ -7,6 +7,7 @@ RETURN
     --   runda 2 e ceruta cand diferenta rundei 1 fata de scriptic depaseste CountRecountPct (doar cu scriptic pozitiv) sau CountRecountValue,
     --   ori cand comisia a cerut-o; runda 3, cand runda 2 difera de prima sau la cererea comisiei;
     --   cantitatea finala: runda 3, altfel runda 2 egala cu prima, altfel runda 1 cand nu e ceruta renumararea; NULL = numarare neterminata.
+    -- Cifrele (SP-29), Round: 1–3 runda de numarare. Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     WITH Book AS (
         SELECT s.ItemVariantId, s.LotId, s.SerialId, s.BinCode, s.LotKey, s.SerialKey, s.BinKey, N'|' AS NewLotKey, CAST(NULL AS nvarchar(40)) AS NewLotCode,
             CAST(NULL AS date) AS NewExpiryDate, s.BookQty, s.UnitCost, s.InventoryListId
@@ -37,7 +38,7 @@ RETURN
     ),
     Costed AS (
         SELECT k.*, COALESCE(k.SnapshotUnitCost,
-                (SELECT TOP (1) s.LastUnitCost FROM inv.Stock AS s WHERE s.WarehouseId = ic.WarehouseId AND s.ItemVariantId = k.ItemVariantId
+                (SELECT TOP (1) s.LastUnitCost FROM inv.Stock AS s WHERE s.CompanyId = ic.CompanyId AND s.WarehouseId = ic.WarehouseId AND s.ItemVariantId = k.ItemVariantId
                  AND s.LastUnitCost IS NOT NULL ORDER BY s.LastMovementAt DESC), 0) AS UnitCost,
             CAST(ISNULL(ss.CountRecountPct, 2) AS decimal(9,4)) AS Pct, ISNULL(ss.CountRecountValue, 500) AS Threshold,
             CASE WHEN EXISTS (SELECT 1 FROM inv.InventoryRecountRequest AS q WHERE q.InventoryCountId = @InventoryCountId AND q.ItemVariantId = k.ItemVariantId

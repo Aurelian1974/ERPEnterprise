@@ -10,6 +10,8 @@ BEGIN
     -- Validarea documentului SM (02.05, S1 4.5), in tranzactia apelantului: documentul blocat, ciorna, cu versiunea vazuta; data cel mai devreme
     -- prima zi a lunii curente (54011); metoda veche pe fiecare linie, metoda noua pe model (randul de setari creat daca lipseste). Intoarce
     -- liniile (pentru eveniment) si cheile de stoc ale modelelor, de refacut de apelant cu motorul de cost (conversia straturilor la data).
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna, 2 validat; metoda noua (NewMethod) 4 identificare directa; urmarirea (TrackingMode) 0 fara.
+    -- Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -55,5 +57,6 @@ BEGIN
     FROM inv.Stock AS k
     JOIN core.ItemVariant AS v ON v.Id = k.ItemVariantId
     JOIN inv.ValuationMethodChangeLine AS l ON l.ItemId = v.ItemId AND l.ChangeId = @Id
-    JOIN inv.Warehouse AS w ON w.Id = k.WarehouseId AND w.CompanyId = @CompanyId;
+    JOIN inv.Warehouse AS w ON w.Id = k.WarehouseId AND w.CompanyId = @CompanyId
+    WHERE k.CompanyId = @CompanyId;
 END;

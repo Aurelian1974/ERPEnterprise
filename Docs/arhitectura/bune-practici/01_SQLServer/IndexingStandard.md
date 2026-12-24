@@ -26,12 +26,12 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SQL-16c — Pe tabelele pe firmă, indexul începe cu `CompanyId`
 - Nivel: O
-- Detalii: Pe tabelele pe firmă, indexul începe cu `CompanyId`; o procedură care lucrează pe toate firmele îl folosește cu `CompanyId IN (SELECT Id FROM core.Company)`, ca să caute în index, nu să parcurgă tabela.
+- Detalii: Pe tabelele pe firmă, indexul începe cu `CompanyId`; o procedură care lucrează pe toate firmele îl folosește cu `CompanyId IN (SELECT Id FROM core.Company)`, ca să caute în index, nu să parcurgă tabela. Excepții: tabelele cu `CompanyId` NULL (rândul fără firmă e al tuturor firmelor, iar filtrul pe firme l-ar sări) și indecșii care servesc numai o cheie străină (`SQL-16a`), din modul sau spre `core`. Cheile spre partener, articol, variantă și grupele lor nu intră în excepție: indexul lor e `(CompanyId, <cheia>)`, care satisface și `SQL-16a`.
 - Motiv: Procedurile filtrează după firmă (`SP-25`), deci un index fără `CompanyId` în față nu poate fi folosit pentru căutare.
-- Sursă: DECIZIE-PROPRIE: revizuirea din 15.12.2026, validată de Aurelian
+- Sursă: DECIZIE-PROPRIE: revizuirea din 15.12.2026, validată de Aurelian; excepțiile, hotărâte de Aurelian pe 24.12.2026
 - Corect: `CREATE INDEX IX_CustomerTerms_Payer ON sales.CustomerTerms (CompanyId, PayerPartnerId) WHERE PayerPartnerId IS NOT NULL`
 - Greșit: Un index numai pe `(PayerPartnerId)` pe o tabelă cu `CompanyId`
-- Verificare: manual la revizuire
+- Verificare: automat pentru cheile spre partener, articol, variantă și grupele lor (testul de integrare `CompanyIndexTests`); în rest, manual la revizuire
 
 ## SQL-18 — Indecșii acoperă căutările din ecrane, iar un index nou se justifică printr-o interogare concretă
 - Nivel: R

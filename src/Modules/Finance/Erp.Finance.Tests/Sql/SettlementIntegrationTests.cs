@@ -425,6 +425,41 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             new { Database.OtherCompanyId, Kept = kept, Merged = merged }));
     }
 
+    /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R151")]
+    public async Task Merging_partners_moves_the_draft_cash_documents_and_payment_orders_of_every_company_and_leaves_the_validated_ones()
+    {
+        var (kept, merged) = (await NewPartner(), await NewPartner());
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            await Query<int>("""
+                INSERT INTO fin.TreasuryAccount (CompanyId, Code, Name, Kind, CurrencyCode, GlAccountCode, CreatedBy)
+                VALUES (@Company, @Code, N'Casa R151', 2, 'RON', '5311', 1);
+                DECLARE @Account int = SCOPE_IDENTITY();
+                INSERT INTO fin.CashDocument (CompanyId, TreasuryAccountId, Kind, DocumentDate, PartnerId, CurrencyCode, ExchangeRate, RateDate, TotalAmount,
+                    TotalAmountRon, CreatedBy)
+                VALUES (@Company, @Account, 1, @Day, @Partner, 'RON', 1, @Day, 10, 10, 1);
+                INSERT INTO fin.PaymentOrder (CompanyId, TreasuryAccountId, Number, DocumentDate, RequestedExecutionDate, Origin, Purpose, PartnerId, BeneficiaryName,
+                    BeneficiaryIban, CurrencyCode, Amount, Status, ValidatedBy, CreatedBy)
+                VALUES (@Company, @Account, NULL, @Day, @Day, 1, 1, @Partner, N'Furnizor', 'RO49AAAA1B31007593840000', 'RON', 10, 1, NULL, 1),
+                       (@Company, @Account, 151, @Day, @Day, 1, 1, @Partner, N'Furnizor', 'RO49AAAA1B31007593840000', 'RON', 10, 2, 1, 1);
+                SELECT 1;
+                """, new { Company = company, Code = Unique("CASA-"), Day, Partner = merged });
+        }
+
+        await MergePartners(kept, merged);
+
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM fin.CashDocument WHERE CompanyId = @company AND PartnerId IN (@kept, @merged)",
+                new { company, kept, merged }));
+            Assert.Equal([(kept, (byte)1), (merged, (byte)2)], await QueryList<(int, byte)>(
+                "SELECT PartnerId, Status FROM fin.PaymentOrder WHERE CompanyId = @company AND PartnerId IN (@kept, @merged) ORDER BY Status", new { company, kept, merged }));
+        }
+    }
+
     /// <summary>R123 (N5.6, SP-24): listele si calculele pe partide dau o singura pozitie, pe partenerul pastrat, cu conditiile din profilul lui.</summary>
     [Fact]
     [Trait("Criteriu", "02.01-N5.6")]

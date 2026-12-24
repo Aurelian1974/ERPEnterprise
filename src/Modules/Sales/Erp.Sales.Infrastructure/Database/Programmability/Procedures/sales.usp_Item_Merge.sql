@@ -9,6 +9,8 @@ BEGIN
     -- retur) de pe varianta implicita a articolului unit trec pe varianta implicita a celui pastrat, daca UM-ul liniei exista la pastrat cu acelasi
     -- factor; la fel codurile clientilor, liniile listelor de preturi (fara dublura pastratului) si articolul gratuit al regulilor de discount, cand
     -- UM-ul de baza e acelasi. Pretul si TVA-ul ciornei raman cum erau (se revad la validare). Documentele validate nu se ating. Idempotent.
+    -- Cifrele (SP-29): Status = 1 ciorna.
+    -- Filtrul pe firme (core.Company) lasa cautarea pe indecsii (CompanyId, articol) (SQL-16c, migrarea 2026.12.287).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -56,7 +58,7 @@ BEGIN
               AND NOT EXISTS (SELECT 1 FROM sales.PriceListLine AS k
                               WHERE k.PriceListId = l.PriceListId AND k.ItemVariantId = @KV AND k.MinQty = l.MinQty AND k.ValidFrom = l.ValidFrom
                                 AND k.IsTemporary = l.IsTemporary);
-            UPDATE sales.DiscountRule SET FreeItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId WHERE FreeItemVariantId = @MV;
+            UPDATE sales.DiscountRule SET FreeItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND FreeItemVariantId = @MV;
         END;
     END;
 

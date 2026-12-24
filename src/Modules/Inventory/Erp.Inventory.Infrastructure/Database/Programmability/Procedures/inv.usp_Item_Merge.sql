@@ -9,6 +9,8 @@ BEGIN
     -- rezervari (inv.usp_Item_MergeCheck, N5.3); aici trec pe pastrat liniile fara lot ale documentelor de stoc ciorna, de pe varianta implicita,
     -- daca UM-ul liniei exista la pastrat cu acelasi factor, si regulile de valabilitate pe partener fara dublura pastratului. Setarile de stoc ale
     -- pastratului raman; ale celui unit raman pe el (inactiv). Idempotent.
+    -- Cifrele (SP-29): Status = 1 ciorna.
+    -- Filtrul pe firme (core.Company) lasa cautarea pe indecsii (CompanyId, articol) (SQL-16c, migrarea 2026.12.287).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -33,6 +35,6 @@ BEGIN
 
     UPDATE r SET ItemId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM inv.PartnerShelfLifeRule AS r
-    WHERE r.ItemId = @M
+    WHERE r.CompanyId IN (SELECT Id FROM core.Company) AND r.ItemId = @M
       AND NOT EXISTS (SELECT 1 FROM inv.PartnerShelfLifeRule AS k WHERE k.CompanyId = r.CompanyId AND k.PartnerId = r.PartnerId AND k.ItemId = @K);
 END;

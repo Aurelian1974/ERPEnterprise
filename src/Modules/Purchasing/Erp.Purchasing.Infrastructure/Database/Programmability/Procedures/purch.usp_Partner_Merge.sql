@@ -9,28 +9,31 @@ BEGIN
     -- trec pe cel pastrat, la fel datele proprii (conditii, catalog, reguli, UM-uri, liste de preturi, achizitori); la conflict raman cele ale
     -- pastratului (in afara blocarii pe firma, care trece pe pastrat, R204), iar ale celui unit raman pe el (inactiv). Documentele validate si istoricul (VIES, abateri, performanta) nu se ating.
     -- Idempotent: a doua rulare nu mai gaseste nimic de mutat.
+    -- Cifrele (SP-29), Status: 1 ciorna peste tot, cu exceptiile: aviz 1 sosit, 2 in receptie; transport de import < 6 = pana la costurile complete.
+    -- Comanda: 2 de aprobat, 3 confirmata, 5 aprobata, 6 trimisa. NIR: 2 in numarare. Factura: 2 in aprobare. Oferta: 3 inregistrata, 5 acceptata.
+    -- Cererea de oferta: 3 trimisa. Referat: 2 de aprobat, 3 aprobat. Necesar: 3 validat. Avizul sters e 9 (anulat).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    -- Filtrul pe firme (core.Company, cateva randuri) lasa cautarea pe indecsii (CompanyId, PartnerId, ...); coloanele fara asemenea index au
-    -- indecsi filtrati pe partener (migrarea 2026.12.267).
+    -- Filtrul pe firme (core.Company, cateva randuri) lasa cautarea pe indecsii (CompanyId, partener, ...) (SQL-16c, migrarea 2026.12.287). Nu-l
+    -- primesc liniile (n-au CompanyId) si catalogul (CompanyId NULL = toate firmele; filtrul l-ar sari).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
 
     -- Documentele: ciorne si deschise.
-    UPDATE purch.PurchaseOrder SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2, 3, 5, 6);
+    UPDATE purch.PurchaseOrder SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 2, 3, 5, 6);
     UPDATE n SET PartnerId = @K
     FROM purch.SupplierDeliveryNote AS n
     WHERE n.CompanyId IN (SELECT Id FROM core.Company) AND n.PartnerId = @M AND n.[Status] IN (1, 2)
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierDeliveryNote AS k
                       WHERE k.CompanyId = n.CompanyId AND k.PartnerId = @K AND k.SupplierDocKey = n.SupplierDocKey
                         AND k.SupplierDocYear = n.SupplierDocYear AND k.[Status] <> 9);
-    UPDATE purch.SupplierDeliveryNote SET CarrierPartnerId = @K WHERE CarrierPartnerId = @M AND [Status] IN (1, 2);
-    UPDATE purch.GoodsReceipt SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2);
-    UPDATE purch.SupplierReturn SET PartnerId = @K WHERE PartnerId = @M AND [Status] = 1;
-    UPDATE purch.SupplierInvoice SET PartnerId = @K WHERE PartnerId = @M AND [Status] IN (1, 2);
-    UPDATE purch.ImportCustomsDeclaration SET PartnerId = @K WHERE PartnerId = @M AND [Status] = 1;
-    UPDATE purch.ImportCustomsDeclaration SET BrokerPartnerId = @K WHERE BrokerPartnerId = @M AND [Status] = 1;
-    UPDATE purch.ImportShipment SET PartnerId = @K WHERE PartnerId = @M AND [Status] < 6;
+    UPDATE purch.SupplierDeliveryNote SET CarrierPartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND CarrierPartnerId = @M AND [Status] IN (1, 2);
+    UPDATE purch.GoodsReceipt SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 2);
+    UPDATE purch.SupplierReturn SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] = 1;
+    UPDATE purch.SupplierInvoice SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] IN (1, 2);
+    UPDATE purch.ImportCustomsDeclaration SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] = 1;
+    UPDATE purch.ImportCustomsDeclaration SET BrokerPartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND BrokerPartnerId = @M AND [Status] = 1;
+    UPDATE purch.ImportShipment SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] < 6;
     UPDATE q SET PartnerId = @K
     FROM purch.SupplierQuotation AS q
     WHERE q.CompanyId IN (SELECT Id FROM core.Company) AND q.PartnerId = @M AND q.[Status] IN (1, 3)
@@ -88,5 +91,5 @@ BEGIN
     WHERE a.CompanyId IN (SELECT Id FROM core.Company) AND a.PartnerId = @M
       AND NOT (a.IsPrimary = 1 AND EXISTS (SELECT 1 FROM purch.BuyerAssignment AS k WHERE k.CompanyId = a.CompanyId AND k.PartnerId = @K AND k.IsPrimary = 1));
 
-    UPDATE purch.CostSplitTemplate SET PartnerId = @K WHERE PartnerId = @M;
+    UPDATE purch.CostSplitTemplate SET PartnerId = @K WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M;
 END;

@@ -127,6 +127,41 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { keptRow.Id }));
     }
 
+    /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R151")]
+    public async Task Merging_suppliers_and_items_moves_the_open_rows_of_every_company()
+    {
+        var (kept, merged) = (await NewSupplier(), await NewSupplier());
+        var ((keptVariant, _, _), (mergedVariant, _, _)) = (await NewVariant(), await NewVariant());
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            await Query<int>("""
+                INSERT INTO purch.CostSplitTemplate (CompanyId, Code, Name, PartnerId, CreatedBy) VALUES (@C, @Code, @Code, @M, 1);
+                INSERT INTO purch.ImportShipment (CompanyId, Number, PartnerId, Status, CreatedBy) VALUES (@C, @Code, @M, 1, 1), (@C, @Code + N'F', @M, 6, 1);
+                INSERT INTO purch.SupplierItemMatchRule (CompanyId, PartnerId, Pattern, PatternSearch, ItemVariantId, CreatedBy) VALUES (@C, @M, N'apa*', N'apa*', @V, 1);
+                SELECT 1;
+                """, new { C = company, Code = Unique("R"), M = merged, V = mergedVariant });
+        }
+
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergePartnerPurchasing>(services)
+            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+        var (keptItem, mergedItem) = (await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = keptVariant }),
+            await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = mergedVariant }));
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergeItemPurchasing>(services)
+            .HandleAsync(new ArticolUnificat(keptItem, mergedItem) { MergedBy = 1 }, Ct));
+
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM purch.CostSplitTemplate WHERE CompanyId = @C AND PartnerId IN (@K, @M)", new { C = company, K = kept, M = merged }));
+            Assert.Equal([(kept, (byte)1), (merged, (byte)6)], await QueryList<(int, byte)>(
+                "SELECT PartnerId, Status FROM purch.ImportShipment WHERE CompanyId = @C AND PartnerId IN (@K, @M) ORDER BY Status", new { C = company, K = kept, M = merged }));
+            Assert.Equal((kept, keptVariant), await Query<(int, int)>("SELECT PartnerId, ItemVariantId FROM purch.SupplierItemMatchRule WHERE CompanyId = @C AND PartnerId IN (@K, @M)",
+                new { C = company, K = kept, M = merged }));
+        }
+    }
+
     [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     [Trait("Criteriu", "R204")]

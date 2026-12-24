@@ -50,6 +50,41 @@ public sealed class SalesCustomerIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal((short?)10, (await Send(new GetCustomerTerms(other))).PaymentTermDays);
     }
 
+    /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R151")]
+    public async Task Merging_partners_and_items_moves_the_open_rows_of_every_company()
+    {
+        var (kept, merged) = (await Database.CreatePartner("Pastrat R151 SRL"), await Database.CreatePartner("Unit R151 SRL"));
+        var (keptVariant, mergedVariant) = ((await NewVariant()).VariantId, (await NewVariant()).VariantId);
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            await Query<int>("""
+                INSERT INTO sales.OrderImportProfile (CompanyId, Code, Name, PartnerId, ColumnsJson, CreatedBy) VALUES (@C, @Code, @Code, @M, N'{}', 1);
+                INSERT INTO sales.RebateAgreement (CompanyId, Code, Name, PartnerId, PeriodKind, Basis, ValidFrom, ValidTo, Status, CreatedBy)
+                VALUES (@C, @Code, @Code, @M, 1, 1, @Day, @Day, 2, 1), (@C, @Code + N'F', @Code, @M, 1, 1, @Day, @Day, 3, 1);
+                INSERT INTO sales.DiscountRule (CompanyId, Code, Name, Kind, Level, Calc, BuyQty, FreeQty, FreeItemVariantId, FreeGoodsVatTreatment, DocumentTypes, ValidFrom, CreatedBy)
+                VALUES (@C, @Code, @Code, 1, 1, 4, 10, 1, @V, 1, 31, @Day, 1);
+                SELECT 1;
+                """, new { C = company, Code = Unique("R"), M = merged, V = mergedVariant, Day = Today });
+        }
+
+        await MergePartners(kept, merged);
+        var (keptItem, mergedItem) = (await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = keptVariant }),
+            await Query<int>("SELECT ItemId FROM core.ItemVariant WHERE Id = @Id", new { Id = mergedVariant }));
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Sales.Infrastructure.Events.MergeItemSales>(services)
+            .HandleAsync(new ArticolUnificat(keptItem, mergedItem) { MergedBy = 1 }, Ct));
+
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM sales.OrderImportProfile WHERE CompanyId = @C AND PartnerId IN (@K, @M)", new { C = company, K = kept, M = merged }));
+            Assert.Equal([(kept, (byte)2), (merged, (byte)3)], await QueryList<(int, byte)>(
+                "SELECT PartnerId, Status FROM sales.RebateAgreement WHERE CompanyId = @C AND PartnerId IN (@K, @M) ORDER BY Status", new { C = company, K = kept, M = merged }));
+            Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM sales.DiscountRule WHERE CompanyId = @C AND FreeItemVariantId = @V", new { C = company, V = keptVariant }));
+        }
+    }
+
     [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     [Trait("Criteriu", "R204")]

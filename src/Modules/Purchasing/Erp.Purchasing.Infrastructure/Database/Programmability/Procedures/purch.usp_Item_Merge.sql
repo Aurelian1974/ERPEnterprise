@@ -9,6 +9,8 @@ BEGIN
     -- factura ciorna sau de aprobat, cerere de oferta, oferta, referat, necesar) de pe varianta implicita a articolului unit trec pe varianta implicita
     -- a celui pastrat, daca UM-ul liniei exista la pastrat cu acelasi factor; la fel catalogul furnizorului, regulile de potrivire, UM-urile
     -- furnizorului si liniile listelor de preturi, fara dublurile pastratului. Documentele validate nu se ating. Idempotent.
+    -- Cifrele (SP-29): Status = 1 ciorna; la factura si 2 in aprobare.
+    -- Filtrul pe firme (core.Company) lasa cautarea pe indecsii (CompanyId, articol) (SQL-16c, migrarea 2026.12.287).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -51,7 +53,7 @@ BEGIN
     FROM purch.SupplierItem AS c
     WHERE c.ItemVariantId = @MV AND c.PurchaseUomId IN (SELECT UomId FROM #Uom)
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierItem AS k WHERE k.ItemVariantId = @KV AND k.PartnerId = c.PartnerId AND k.CompanyKey = c.CompanyKey);
-    UPDATE purch.SupplierItemMatchRule SET ItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId WHERE ItemVariantId = @MV;
+    UPDATE purch.SupplierItemMatchRule SET ItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND ItemVariantId = @MV;
     UPDATE m SET ItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.SupplierUomMap AS m
     WHERE m.ItemVariantId = @MV AND m.UomId IN (SELECT UomId FROM #Uom)

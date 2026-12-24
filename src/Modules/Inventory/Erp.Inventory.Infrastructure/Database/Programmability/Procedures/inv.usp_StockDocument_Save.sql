@@ -26,6 +26,10 @@ BEGIN
     -- ciornei. RC (intrarea din recuperari, 02.15 M5.2) se creeaza numai din casarea mijloacelor fixe, cu pretul de valorificare ca si cost.
     -- Pe bonul de consum, linia unui obiect de inventar poate avea persoana si locatia primitoare (02.15 M6.2), ale firmei (54018); pe celelalte
     -- documente si linii ele se ignora. Coduri: 54001, 54117 versiune, 54118 documentul nu e ciorna.
+    -- Cifrele (SP-29): documentul (Status) 1 ciorna; (ApprovalStatus) 0 nu cere aprobare, 1 de aprobat; gestiunea (Kind) 3 tranzit, 4 custodie; motivul (Direction)
+    -- 1 incarcare, -1 descarcare, (CostSource) 1 costul se introduce pe linie; urmarirea (TrackingMode) 0 fara, 1 lot, 2 lot si termen, 4 serie si lot; articolul
+    -- (ItemType) 9 obiect de inventar.
+    -- Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -112,7 +116,7 @@ BEGIN
             SELECT ISNULL(SUM(v.Value), 0)
             FROM @Lines AS l
             OUTER APPLY (SELECT CASE WHEN SUM(s.QtyOnHand) > 0 THEN SUM(s.CostOnHand) / SUM(s.QtyOnHand) ELSE MAX(s.LastUnitCost) END AS UnitCost
-                         FROM inv.Stock AS s WHERE s.WarehouseId = ISNULL(l.FromWarehouseId, @FromWarehouseId) AND s.ItemVariantId = l.ItemVariantId) AS c
+                         FROM inv.Stock AS s WHERE s.CompanyId = @CompanyId AND s.WarehouseId = ISNULL(l.FromWarehouseId, @FromWarehouseId) AND s.ItemVariantId = l.ItemVariantId) AS c
             CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS Value FROM core.fn_RoundAmount(l.Qty * l.UomFactor * ISNULL(c.UnitCost, 0), @AmountDecimals, @RoundingMode) AS rnd) AS v);
         IF @Threshold IS NOT NULL AND @Estimate >= @Threshold
             SET @Approval = 1;

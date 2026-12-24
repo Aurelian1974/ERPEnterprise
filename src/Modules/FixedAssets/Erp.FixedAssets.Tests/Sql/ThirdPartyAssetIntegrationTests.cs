@@ -5,6 +5,7 @@ using Erp.FixedAssets.Application.InUse;
 using Erp.FixedAssets.Application.Reports;
 using Erp.FixedAssets.Contracts;
 using Erp.FixedAssets.Infrastructure.Events;
+using Erp.Testing.Sql;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.FixedAssets.Tests.Sql;
@@ -74,6 +75,32 @@ public sealed class ThirdPartyAssetIntegrationTests(FixedAssetsDatabase database
         }
 
         Assert.Equal(kept, await Query<int>("SELECT OwnerPartnerId FROM fa.ThirdPartyAsset WHERE Id = @Id", new { held.Id }));
+    }
+
+    /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    [Trait("Criteriu", "R151")]
+    public async Task Merging_partners_moves_the_assets_held_in_every_company_and_leaves_the_returned_ones()
+    {
+        var (kept, merged) = (await Owner(), await Owner());
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            await Execute("""
+                INSERT INTO fa.ThirdPartyAsset (CompanyId, Kind, Name, OwnerPartnerId, DeclaredValue, LocationId, ReceivedOn, ReturnedOn, Status, CreatedBy)
+                VALUES (@Company, 2, N'In evidenta', @Partner, 100, @Location, @Day, NULL, 1, 1), (@Company, 2, N'Restituit', @Partner, 100, @Location, @Day, @Day, 2, 1);
+                """, new { Company = company, Partner = merged, Location = await CompanyRows.LocationAsync(Database.ConnectionString, company), Day = Received });
+        }
+
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<MergePartnerFixedAssets>(sp)
+            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+
+        foreach (var company in new[] { Database.CompanyId, Database.OtherCompanyId })
+        {
+            Assert.Equal([(kept, (byte)1), (merged, (byte)2)], await QueryList<(int, byte)>(
+                "SELECT OwnerPartnerId, Status FROM fa.ThirdPartyAsset WHERE CompanyId = @company AND OwnerPartnerId IN (@kept, @merged) ORDER BY Status",
+                new { company, kept, merged }));
+        }
     }
 
     [Fact]

@@ -451,8 +451,8 @@ CREATE UNIQUE INDEX UX_CashDocument_TreasuryAccountId_Kind_Number
     ON fin.CashDocument (TreasuryAccountId, Kind, Number) WHERE Number IS NOT NULL;
 CREATE UNIQUE INDEX UX_CashDocument_PublicId ON fin.CashDocument (PublicId);
 CREATE INDEX IX_CashDocument_CompanyId_DocumentDate ON fin.CashDocument (CompanyId, DocumentDate);
-CREATE INDEX IX_CashDocument_PartnerId_DocumentDate
-    ON fin.CashDocument (PartnerId, DocumentDate) INCLUDE (TotalAmountRon, Status, Kind)
+CREATE INDEX IX_CashDocument_CompanyId_PartnerId_DocumentDate
+    ON fin.CashDocument (CompanyId, PartnerId, DocumentDate) INCLUDE (TotalAmountRon, Status, Kind)
     WHERE PartnerId IS NOT NULL;
 CREATE INDEX IX_CashDocument_TreasuryAccountId_DocumentDate_Status
     ON fin.CashDocument (TreasuryAccountId, DocumentDate, Status);

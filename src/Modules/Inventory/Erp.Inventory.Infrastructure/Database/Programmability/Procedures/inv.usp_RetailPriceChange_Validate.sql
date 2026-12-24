@@ -10,6 +10,7 @@ BEGIN
     -- cheii, SP-16); data documentului nu poate fi inaintea ultimei miscari a variantelor in gestiune (54313), ca miscarile deja facute sa ramana
     -- la pretul lor. Pe fiecare cheie, valoarea cu amanuntul devine cantitatea × pretul nou; diferenta (cu TVA-ul inclus) se scrie pe linie.
     -- Pretul nou intra in vigoare de la data documentului (inv.RetailPrice).
+    -- Cifrele (SP-29), Status: 1 ciorna, 2 validat; rotunjirea implicita: 2 zecimale, modul 1. Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -30,7 +31,7 @@ BEGIN
     DECLARE @Locked TABLE (StockId bigint PRIMARY KEY);
     INSERT INTO @Locked
     SELECT s.Id FROM inv.Stock AS s WITH (UPDLOCK, ROWLOCK)
-    WHERE s.WarehouseId = @WarehouseId AND s.ItemVariantId IN (SELECT ItemVariantId FROM inv.RetailPriceChangeLine WHERE RetailPriceChangeId = @Id)
+    WHERE s.CompanyId = @CompanyId AND s.WarehouseId = @WarehouseId AND s.ItemVariantId IN (SELECT ItemVariantId FROM inv.RetailPriceChangeLine WHERE RetailPriceChangeId = @Id)
     ORDER BY s.WarehouseId, s.DepotKey, s.ItemVariantId, s.LotKey;
 
     IF EXISTS (SELECT 1 FROM inv.StockMovement AS m
@@ -44,7 +45,7 @@ BEGIN
     FROM inv.Stock AS s
     JOIN inv.RetailPriceChangeLine AS l ON l.ItemVariantId = s.ItemVariantId AND l.RetailPriceChangeId = @Id
     CROSS APPLY (SELECT CAST(CASE WHEN s.QtyOnHand < 0 THEN -rnd.Amount ELSE rnd.Amount END AS decimal(19,2)) AS NewValue FROM core.fn_RoundAmount(CAST(ABS(s.QtyOnHand) AS decimal(19,6)) * CAST(l.NewPrice AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd) AS v
-    WHERE s.WarehouseId = @WarehouseId
+    WHERE s.CompanyId = @CompanyId AND s.WarehouseId = @WarehouseId
     GROUP BY s.ItemVariantId;
 
     UPDATE l
@@ -62,7 +63,7 @@ BEGIN
     UPDATE s SET RetailValueOnHand = (SELECT CAST(CASE WHEN s.QtyOnHand < 0 THEN -rnd.Amount ELSE rnd.Amount END AS decimal(19,2)) FROM core.fn_RoundAmount(CAST(ABS(s.QtyOnHand) AS decimal(19,6)) * CAST(l.NewPrice AS decimal(18,6)), @AmountDecimals, @RoundingMode) AS rnd)
     FROM inv.Stock AS s
     JOIN inv.RetailPriceChangeLine AS l ON l.ItemVariantId = s.ItemVariantId AND l.RetailPriceChangeId = @Id
-    WHERE s.WarehouseId = @WarehouseId;
+    WHERE s.CompanyId = @CompanyId AND s.WarehouseId = @WarehouseId;
 
     MERGE inv.RetailPrice AS target
     USING (SELECT ItemVariantId, NewPrice FROM inv.RetailPriceChangeLine WHERE RetailPriceChangeId = @Id) AS source

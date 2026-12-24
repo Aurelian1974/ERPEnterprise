@@ -10,18 +10,19 @@ BEGIN
     -- partenerul pastrat. Partidele, notele contabile, registrele, confirmarile de sold, penalitatile, propunerile de plata si instrumentele de plata
     -- raman pe cel unit: soldul si fisa le citesc pe partenerul efectiv (N5.6). La conflict raman datele pastratului; blocarea platilor se pastreaza.
     -- Idempotent: a doua rulare nu mai gaseste nimic de mutat.
+    -- Cifrele (SP-29): Status = 1 ciorna (dispozitie, ordin de plata, import); MatchStatus 1 nepotrivita, 2 propusa, 3 explicata (4 validata).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     -- Coloanele de partener filtrate aici au indecsi (cei lipsa, in migrarea 2026.12.267). Profilul si regulile de potrivire au index (CompanyId,
-    -- PartnerId, ...), cautat prin filtrul pe firme (SQL-16c, migrarea 2026.12.273). Celelalte nu-l primesc: liniile de extras si randurile
-    -- importului nu au CompanyId, regulile de mapare au CompanyId NULL pentru toate firmele (filtrul le-ar sari), iar dispozitiile si ordinele de
-    -- plata au index care incepe cu PartnerId (R151).
+    -- PartnerId, ...), cautat prin filtrul pe firme (SQL-16c, migrarea 2026.12.273), la fel dispozitiile si ordinele de plata (2026.12.287).
+    -- Celelalte nu-l primesc: liniile de extras si randurile importului nu au CompanyId, iar regulile de mapare au CompanyId NULL pentru toate
+    -- firmele (filtrul le-ar sari).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
 
     -- Ciornele.
-    UPDATE fin.CashDocument SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE PartnerId = @M AND [Status] = 1;
-    UPDATE fin.PaymentOrder SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE PartnerId = @M AND [Status] = 1;
+    UPDATE fin.CashDocument SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] = 1;
+    UPDATE fin.PaymentOrder SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M AND [Status] = 1;
     UPDATE r SET PartnerId = @K
     FROM fin.OpeningBalanceImportRow AS r
     JOIN fin.OpeningBalanceImport AS i ON i.Id = r.ImportId

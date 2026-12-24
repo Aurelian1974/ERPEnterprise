@@ -8,6 +8,7 @@ BEGIN
     -- setarea pe gestiune a variantei, apoi pe gestiune a articolului (inv.ItemWarehouseSettings), apoi a articolului pe firma
     -- (inv.ItemStockSettings), aceasta din urma pe gestiunile cu stoc ale variantei si pe gestiunea implicita. Disponibilul proiectat si
     -- propunerea le calculeaza aplicatia (S5). Custodia si articolele nelistate pe gestiune nu intra; cel mult 5000 de perechi.
+    -- Cifrele (SP-29), gestiunea (Kind): 4 custodie. Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -45,7 +46,7 @@ BEGIN
     LEFT JOIN inv.ItemWarehouseSettings AS xv ON xv.WarehouseId = c.WarehouseId AND xv.ItemId = i.Id AND xv.ItemVariantId = c.ItemVariantId
     LEFT JOIN inv.ItemWarehouseSettings AS xi ON xi.WarehouseId = c.WarehouseId AND xi.ItemId = i.Id AND xi.ItemVariantId IS NULL
     LEFT JOIN inv.ItemStockSettings AS iss ON iss.CompanyId = @CompanyId AND iss.ItemId = i.Id
-    OUTER APPLY (SELECT SUM(s.QtyOnHand) AS Qty FROM inv.Stock AS s WHERE s.WarehouseId = c.WarehouseId AND s.ItemVariantId = c.ItemVariantId) AS st
+    OUTER APPLY (SELECT SUM(s.QtyOnHand) AS Qty FROM inv.Stock AS s WHERE s.CompanyId = @CompanyId AND s.WarehouseId = c.WarehouseId AND s.ItemVariantId = c.ItemVariantId) AS st
     WHERE w.Kind <> 4 AND ISNULL(xv.IsListed, ISNULL(xi.IsListed, 1)) = 1
       AND COALESCE(xv.MinQty, xi.MinQty, iss.MinQty) IS NOT NULL
       AND (@WarehouseId IS NULL OR c.WarehouseId = @WarehouseId) AND (@ItemVariantId IS NULL OR c.ItemVariantId = @ItemVariantId)

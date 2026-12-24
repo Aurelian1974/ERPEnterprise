@@ -14,6 +14,11 @@ BEGIN
     -- asteptare a rezervarilor ferme si rezervarile provizorii deschise (rezervarile ferme acoperite sunt deja scazute din disponibilul de azi).
     -- Fluxurile externe (@External: comenzile la furnizor, comenzile de vanzare nerezervate, ordinele de productie) le aduce apelantul.
     -- Fluxurile cu data inaintea primei zile intra in prima zi. Intoarce zilele, apoi fluxurile, apoi disponibilul de azi.
+    -- Cifrele (SP-29): transferul (TransitShipment.Status) 1 trimis, 2 primit partial; documentul de primire (rd.Status) 2 validat; diferenta (DifferenceResolution)
+    -- 2 retur, 3 lipsa imputabila, 4 lipsa neimputabila, 5 plus (1 = ramane in tranzit, nu intra); rezervarea (Kind) 1 ferma, 2 provizorie, (Status) 1 activa,
+    -- 2 in asteptare, 3 partial livrata, 7 neacoperita; fluxul (#Flows.Kind) 1 transfer, 2 cerere in asteptare, 3 rezervare provizorie, 4 comanda la furnizor,
+    -- 5 comanda de vanzare, 6 ordin de productie, 7 alta sursa.
+    -- Soldul se cauta cu firma in filtru, pe IX_Stock_ItemVariantId (CompanyId, ItemVariantId) (SQL-16c, R151).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -22,7 +27,7 @@ BEGIN
     -- Disponibilul de azi: cheia gestiunii (cu depozitul dat) sau suma depozitelor ei.
     DECLARE @Available decimal(19,6) = ISNULL((
         SELECT SUM(a.Available)
-        FROM (SELECT DISTINCT DepotKey FROM inv.Stock WHERE WarehouseId = @WarehouseId AND ItemVariantId = @ItemVariantId
+        FROM (SELECT DISTINCT DepotKey FROM inv.Stock WHERE CompanyId = @CompanyId AND WarehouseId = @WarehouseId AND ItemVariantId = @ItemVariantId
               UNION SELECT DepotKey FROM inv.ReservationBalance WHERE WarehouseId = @WarehouseId AND ItemVariantId = @ItemVariantId) AS k
         CROSS APPLY inv.ufn_StockKeyAvailability(@WarehouseId, k.DepotKey, @ItemVariantId, NULL) AS a
         WHERE @DepotId IS NULL OR k.DepotKey = @DepotId), 0);
