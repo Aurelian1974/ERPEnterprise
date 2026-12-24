@@ -25932,6 +25932,7 @@ export interface components {
             /** Format: decimal */
             qtyBase?: null | string;
         };
+        CreditNoteReason: number;
         CreditReleaseDto: {
             /** Format: int64 */
             id: number;
@@ -31514,6 +31515,7 @@ export interface components {
             /** Format: int32 */
             projectId: null | number;
             notes: null | string;
+            creditReason?: null | components["schemas"]["CreditNoteReason"];
         };
         InvoiceLineKind: number;
         InvoiceLineTradeDto: {
@@ -46071,6 +46073,7 @@ export interface components {
             createdBy: number;
             /** Format: int32 */
             submittedBy?: null | number;
+            creditReason?: null | components["schemas"]["CreditNoteReason"];
         };
         SupplierInvoiceKind: number;
         SupplierInvoiceLineDto: {

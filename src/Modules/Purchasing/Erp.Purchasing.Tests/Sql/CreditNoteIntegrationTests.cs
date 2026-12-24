@@ -23,7 +23,7 @@ namespace Erp.Purchasing.Tests.Sql;
 /// stornarea internă (A5-A12), FS-FF care închide nota de credit cerută și FS-MAN pe 609.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
+public sealed partial class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -265,7 +265,8 @@ public sealed class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<
         Assert.Equal((byte?)3, (await Send(new GetSupplierInvoice(generated.Id))).Header.PaymentBlockReason);
 
         var credit = await Send(new GenerateSupplierCreditNote(await TransactionId("FS-FF"),
-            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, generated.Id, invoice.Lines[0].Id, 4m, null, null)], Header(Unique("FS "))));
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, generated.Id, invoice.Lines[0].Id, 4m, null, null)],
+            Header(Unique("FS ")) with { CreditReason = CreditNoteReason.OverInvoiced }));
         var creditDraft = await Send(new GetSupplierInvoice(credit.Id));
         Assert.Equal((-4m, -154m, generated.Id), (creditDraft.Lines.Single().Qty, creditDraft.Header.NetAmountRon, creditDraft.Header.ReversedInvoiceId!.Value));
         await Send(new ValidateSupplierInvoice(credit.Id));

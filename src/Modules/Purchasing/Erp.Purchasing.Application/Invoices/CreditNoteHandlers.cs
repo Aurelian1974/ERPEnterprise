@@ -5,6 +5,7 @@ using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
+using System.Globalization;
 
 namespace Erp.Purchasing.Application.Invoices;
 
@@ -49,6 +50,152 @@ internal static class CreditNoteRules
         {
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine, "Nota de credit pe linii de imobilizare nu e încă disponibilă.");
         }
+    }
+
+    private static readonly CultureInfo Ro = CultureInfo.GetCultureInfo("ro-RO");
+
+    private static string Qty(decimal value) => value.ToString("0.######", Ro);
+
+    /// <summary>Liniile sursă ale notei (de factură sau de retur), pentru usp_SupplierInvoice_CreditContext.</summary>
+    public static IReadOnlyCollection<(string SourceDocumentType, long SourceLineId)> Sources(IEnumerable<(string? SourceDocumentType, long? SourceLineId)> lines) =>
+        [.. lines.Where(l => l.SourceLineId is not null && l.SourceDocumentType is PurchaseDocumentTypes.SupplierInvoice or PurchaseDocumentTypes.SupplierReturn)
+            .Select(l => (l.SourceDocumentType!, l.SourceLineId!.Value)).Distinct()];
+
+    /// <summary>
+    /// Regulile pe cantitate ale notei de credit (A5 4.11; R210, livrarea 2), la generare, la salvare și la validare. <paramref name="lines"/> = liniile notei, cu
+    /// cantitatea de bază; <paramref name="context"/> = cantitățile surselor lor.
+    /// FS-FF: motivul e obligatoriu numai dacă nota are cel puțin o linie de factură venită din NIR (53423); liniile fără NIR nu au reguli noi. „Facturat în plus”:
+    /// cel mult facturat − recepționat − creditat deja (53424). „Se refacturează”: toată cantitatea liniei, pe o linie fără altă notă de credit și fără marfă
+    /// returnată (53425); pe linia facturată înaintea mărfii (NIR făcut din factură) e refuzată (53425). FS-RT: pe fiecare linie de NIR, cel mult max(0, min(facturat, recepționat) + returnat − recepționat − creditat deja prin FS-RT) (53424).
+    /// Întoarce motivul de păstrat pe document: null dacă nota nu are linii venite din NIR.
+    /// </summary>
+    public static CreditNoteReason? Check(CreditNoteReason? reason, IEnumerable<(string? SourceDocumentType, long? SourceLineId, decimal QtyBase)> lines,
+        IReadOnlyList<CreditSourceQty> context)
+    {
+        var sources = context.ToDictionary(c => (c.SourceDocumentType, c.SourceLineId));
+        var credited = lines.Where(l => l.SourceLineId is not null && l.SourceDocumentType is not null && sources.ContainsKey((l.SourceDocumentType, l.SourceLineId.Value)))
+            .GroupBy(l => (l.SourceDocumentType!, l.SourceLineId!.Value))
+            .Select(g => (Source: sources[g.Key], Qty: g.Sum(l => Math.Abs(l.QtyBase)), Lines: g.Count())).ToList();
+
+        var fromReceipt = credited.Where(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && x.Source.ReceiptLineId is not null).ToList();
+        if (fromReceipt.Count > 0 && reason is not (CreditNoteReason.OverInvoiced or CreditNoteReason.ToBeReinvoiced))
+        {
+            throw new ErpException(ErpErrorKind.Validation, InvoiceErrorCodes.CreditReasonRequired,
+                "Nota de credit pe linii de factură venite din NIR cere motivul: „facturat în plus” sau „se refacturează”.");
+        }
+
+        // Factura sosită înaintea mărfii (FF-CF sau FF-REC, cu NIR-ul făcut din ea): „se refacturează” nu are un NIR de eliberat (hotărârea responsabilului, 24.12.2026).
+        if (reason == CreditNoteReason.ToBeReinvoiced
+            && credited.FirstOrDefault(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && x.Source.ReceivedAfterQtyBase != 0m) is { Source: { } before })
+        {
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                $"Linia {before.LineNumber} a facturii {before.DocumentNumber} a fost facturată înaintea mărfii (NIR-ul s-a făcut din factură); „se refacturează” se face numai "
+                + "pe liniile de factură venite din NIR. Pentru marfa returnată folosiți nota de credit din retur (FS-RT), iar pentru o reducere de preț, nota de credit "
+                + "manuală (FS-MAN).");
+        }
+
+        foreach (var (source, qty, noteLines) in fromReceipt)
+        {
+            var line = $"Linia {source.LineNumber} a facturii {source.DocumentNumber}";
+            if (reason == CreditNoteReason.OverInvoiced)
+            {
+                var limit = Math.Max(0m, source.QtyBase - source.LinkedQtyBase - source.CreditedQtyBase);
+                if (qty > limit)
+                {
+                    throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,
+                        $"{line}: ca „facturat în plus” se pot credita cel mult {Qty(limit)} (facturat {Qty(source.QtyBase)}, recepționat {Qty(source.LinkedQtyBase)}, "
+                        + $"creditat deja {Qty(source.CreditedQtyBase)}). Pentru marfa returnată folosiți nota de credit din retur (FS-RT), iar pentru o reducere de preț, "
+                        + "nota de credit manuală (FS-MAN).");
+                }
+
+                continue;
+            }
+
+            if (source.CreditedQtyBase != 0m)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} are deja o notă de credit; „se refacturează” se face numai pe o linie întreagă, necreditată.");
+            }
+
+            if (source.ReturnedQtyBase != 0m)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} are marfă returnată furnizorului; pentru marfa returnată folosiți nota de credit din retur (FS-RT).");
+            }
+
+            // O singură linie a notei pe linia de factură: TVA-ul și valoarea NIR-ului se pun întregi pe ea (WithReceiptAmounts), nu se împart.
+            if (noteLines > 1)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} apare de mai multe ori pe notă; „se refacturează” o creditează întreagă, pe o singură linie a notei.");
+            }
+
+            if (qty != source.QtyBase)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line}: „se refacturează” creditează toată cantitatea liniei ({Qty(source.QtyBase)}). Pentru o parte din cantitate folosiți „facturat în plus”, "
+                    + "nota de credit din retur (FS-RT) sau nota de credit manuală (FS-MAN).");
+            }
+        }
+
+        foreach (var receiptLine in credited.Where(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierReturn && x.Source.ReceiptLineId is not null)
+            .GroupBy(x => x.Source.ReceiptLineId!.Value))
+        {
+            var source = receiptLine.First().Source;
+            var limit = Math.Max(0m,
+                Math.Min(source.LinkedQtyBase, source.ReceivedQtyBase) + source.ReturnedQtyBase - source.ReceivedQtyBase - source.CreditedQtyBase);
+            if (receiptLine.Sum(x => x.Qty) > limit)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,
+                    $"Linia {source.LineNumber} a returului {source.DocumentNumber}: nota de credit din retur creditează numai marfa returnată care a fost și facturată, "
+                    + $"cel mult {Qty(limit)} (recepționat {Qty(source.ReceivedQtyBase)}, facturat {Qty(source.LinkedQtyBase)}, returnat {Qty(source.ReturnedQtyBase)}, "
+                    + $"creditat deja {Qty(source.CreditedQtyBase)}).");
+            }
+        }
+
+        return fromReceipt.Count > 0 ? reason : null;
+    }
+
+    /// <summary>
+    /// TVA-ul și valoarea NIR-ului de pe linia notei FS-FF: la „se refacturează”, cele ale liniei de factură, cu minus (nota readuce 408 și 4428 la starea de
+    /// dinaintea facturii); altfel 0 (nota se contează din componentele ei, fără 4428).
+    /// </summary>
+    public static InvoiceLineDraft WithReceiptAmounts(InvoiceLineDraft draft, CreditNoteReason? reason, IReadOnlyList<CreditSourceQty> context)
+    {
+        if (draft.SourceDocumentType != PurchaseDocumentTypes.SupplierInvoice || draft.SourceLineId is not { } sourceLineId)
+        {
+            return draft;
+        }
+
+        var source = context.FirstOrDefault(c => c.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && c.SourceLineId == sourceLineId);
+        return source is { ReceiptLineId: not null } && reason == CreditNoteReason.ToBeReinvoiced
+            ? draft with { ReceiptVatAmountRon = -source.ReceiptVatAmountRon, ReceiptNetAmountRon = -source.ReceiptNetAmountRon }
+            : draft with { ReceiptVatAmountRon = 0m, ReceiptNetAmountRon = 0m };
+    }
+
+    /// <summary>
+    /// Mesajul refuzului la stornarea notei „se refacturează” al cărei NIR nu mai are loc pentru legăturile ei (53426): luat între timp de altă factură sau,
+    /// când nicio factură nu îl ține, stornat ori cu linia închisă.
+    /// </summary>
+    public static ErpException ReceiptReinvoiced(IReadOnlyList<ReceiptLineInvoice> invoices)
+    {
+        if (invoices.Count == 0)
+        {
+            return InvoiceErrors.Conflict(InvoiceErrorCodes.CreditReceiptReinvoiced,
+                "Nota de credit nu se mai poate storna: NIR-ul eliberat de ea nu mai are cantitatea de facturat (a fost stornat sau linia lui a fost închisă).");
+        }
+
+        var first = invoices[0];
+        var by = first switch
+        {
+            { Status: SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.InApproval } when string.IsNullOrWhiteSpace(first.SupplierDocNo) =>
+                $"o factură în ciornă din {first.DocumentDate.ToString("dd.MM.yyyy", Ro)}, creată de {first.CreatedByName ?? "alt utilizator"}",
+            { Status: SupplierInvoiceStatus.Draft or SupplierInvoiceStatus.InApproval } =>
+                $"factura în ciornă {first.SupplierDocNo} din {first.DocumentDate.ToString("dd.MM.yyyy", Ro)}, creată de {first.CreatedByName ?? "alt utilizator"}",
+            _ => $"factura {first.SupplierDocNo}" + (first.Number is null ? string.Empty : $" ({first.Number})"),
+        };
+        return InvoiceErrors.Conflict(InvoiceErrorCodes.CreditReceiptReinvoiced,
+            $"Nota de credit nu se mai poate storna: NIR-ul eliberat de ea a fost refacturat cu {by}. Stornați sau anulați întâi acea factură.");
     }
 
     public static async Task CloseRequestsAsync(ISupplierInvoiceStore store, PurchaseSettingsDto settings, IOutbox outbox, ICurrentContext context, long invoiceId,
@@ -126,6 +273,13 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
 
         CreditNoteRules.EnsureNoAssetLines(corrected.Values, [.. rows.Where(r => r.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(r => r.SourceLineId)]);
 
+        // Motivul și limitele pe cantitate (R210, livrarea 2); la „se refacturează” linia notei poartă, cu minus, TVA-ul și valoarea NIR-ului de pe linia facturii.
+        var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(rows.Select(r => ((string?)r.SourceDocumentType, (long?)r.SourceLineId))), null,
+            false, cancellationToken).ConfigureAwait(false);
+        var reason = CreditNoteRules.Check(request.Header.CreditReason,
+            rows.Select(r => ((string?)r.SourceDocumentType, (long?)r.SourceLineId, r.PickQtyBase)), quantities);
+        drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, reason, quantities))];
+
         // Cu linii din facturi la cursuri diferite nota nu ar avea un singur curs.
         (decimal Rate, DateOnly? RateDate)? correctedRate = null;
         if (corrected.Count > 0 && first.CurrencyCode.Trim() != "RON")
@@ -145,6 +299,8 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
         {
             save = save with { ReversedInvoiceId = first.SourceDocumentId };
         }
+
+        save = save with { CreditReason = reason };
 
         if (corrected.Count > 0)
         {
@@ -252,11 +408,6 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
             throw InvoiceErrors.Conflict("PURCH_INVOICE_NOT_EDITABLE", "Se stornează doar o factură validată, o singură dată.");
         }
 
-        if (await allocations.GetAllocatedAmountAsync(companyId, FacturaFurnizorValidata.DocumentType, h.Id, cancellationToken).ConfigureAwait(false) != 0m)
-        {
-            throw InvoiceErrors.Conflict(InvoiceErrorCodes.ReversalHasPayments, "Factura are plăți alocate; desfaceți întâi alocarea în Finanțe.");
-        }
-
         // Liniile de imobilizare preluate în registru (02.15 M2.4) sau rezervate de o ciornă: întâi se stornează intrarea (50046).
         var assetLines = invoice.Lines.Where(l => l.NonStockAssetKind > 0).Select(l => l.Id).ToList();
         if (assetLines.Count > 0)
@@ -268,9 +419,32 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
         var accountingDate = await builder.AccountingDateAsync(h.AccountingDate, null, cancellationToken).ConfigureAwait(false);
         await settingsStore.EnsureAsync(companyId, context.UserId, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.SupplierCreditNote, accountingDate, cancellationToken).ConfigureAwait(false)).Formatted;
+        // Procedura blochează rândul facturii și refuză stornarea cât factura are o notă de credit din ea validată (53421): refuzul vine înaintea celui de alocare,
+        // fiindcă nota însăși e alocată pe factură și nu trebuie să depindă de alocarea din Finanțe.
         var reversalId = await store.ReverseAsync(companyId, h.Id, number, accountingDate, request.Reason?.Trim(), context.UserId, cancellationToken).ConfigureAwait(false);
+        if (await allocations.GetAllocatedAmountAsync(companyId, FacturaFurnizorValidata.DocumentType, h.Id, cancellationToken).ConfigureAwait(false) != 0m)
+        {
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.ReversalHasPayments, "Factura are plăți alocate; desfaceți întâi alocarea în Finanțe.");
+        }
 
-        await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id), cancellationToken).ConfigureAwait(false);
+        var own = new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id);
+        await links.DeactivateAsync(own, cancellationToken).ConfigureAwait(false);
+
+        // Stornarea notei „se refacturează” (R210): legăturile cu NIR-ul dezactivate de ea se reactivează, toate sau niciuna, cu disponibilul verificat sub blocarea
+        // surselor; dacă NIR-ul a fost luat între timp de altă factură (ciornă sau validată), stornarea e refuzată cu factura în mesaj (53426).
+        if (h is { DocKind: SupplierInvoiceKind.CreditNote, CreditReason: CreditNoteReason.ToBeReinvoiced })
+        {
+            var shortfalls = await links.CheckReactivationAsync(own, cancellationToken).ConfigureAwait(false);
+            if (shortfalls.Count > 0)
+            {
+                var corrected = invoice.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(l => l.SourceDocumentId!.Value).Distinct().ToList();
+                throw CreditNoteRules.ReceiptReinvoiced(await store.GetReceiptLineInvoicesAsync(companyId, [.. shortfalls.Select(s => s.Line.LineId!.Value)], corrected,
+                    cancellationToken).ConfigureAwait(false));
+            }
+
+            await links.ReactivateAsync(own, cancellationToken).ConfigureAwait(false);
+        }
+
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
         await inbox.ReopenForInvoiceAsync(companyId, h.Id, context.UserId, cancellationToken).ConfigureAwait(false);

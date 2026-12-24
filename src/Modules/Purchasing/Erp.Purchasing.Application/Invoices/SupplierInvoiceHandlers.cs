@@ -256,6 +256,17 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
             });
         }
 
+        // Motivul și limitele pe cantitate ale notei de credit (R210, livrarea 2), la fiecare salvare; motivul netrimis rămâne cel al documentului.
+        CreditNoteReason? creditReason = null;
+        if (kind == SupplierInvoiceKind.CreditNote && existing?.Header.IsInternalReversal != true)
+        {
+            var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(drafts.Select(d => (d.SourceDocumentType, d.SourceLineId))), request.Id, false,
+                cancellationToken).ConfigureAwait(false);
+            creditReason = CreditNoteRules.Check(request.Header.CreditReason ?? existing?.Header.CreditReason,
+                drafts.Select(d => (d.SourceDocumentType, d.SourceLineId, PrecisionRounding.Quantity(d.Qty * d.UomFactor, amounts))), quantities);
+            drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, creditReason, quantities))];
+        }
+
         // Nota de credit din factură ia cursul facturii corectate, citit de pe ea la fiecare salvare (R210): și ciorna generată înaintea regulii ajunge la el.
         (decimal Rate, DateOnly? RateDate)? correctedRate = null;
         if (currency != "RON" && existing?.Header is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false, ReversedInvoiceId: { } correctedId })
@@ -318,7 +329,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, Su
             splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate, amounts));
         }
 
-        save = save with { Splits = splits };
+        save = save with { Splits = splits, CreditReason = creditReason };
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         var dest = new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(kind), written.Id);
         var requests = SupplierInvoiceBuilder.Links(save, written.LineIds, await store.GetMatchDataAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false));
@@ -382,9 +393,31 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             throw Suppliers.SupplierBlockGuard.SupplierBlocked(partnerBlock);
         }
 
-        // FS-FF pe o linie de imobilizare a facturii (R210, 53420): și ciorna generată înaintea regulii se oprește aici.
+        // Nota de credit (R210): rândurile facturilor corectate și ale NIR-urilor retururilor se blochează până la sfârșitul tranzacției, apoi se verifică motivul și
+        // limitele pe cantitate; ciorna dinaintea regulii sau cu sursele schimbate între timp se oprește aici. FS-FF pe o linie de imobilizare: 53420.
+        var released = new List<(long InvoiceId, long LineId)>();
         if (h is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false })
         {
+            var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(invoice.Lines.Select(l => (l.SourceDocumentType, l.SourceLineId))), h.Id, true,
+                cancellationToken).ConfigureAwait(false);
+            if (quantities.FirstOrDefault(q => q.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && q.DocumentStatus != (byte)SupplierInvoiceStatus.Validated)
+                is { } stale)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditInvoiceNotValidated,
+                    $"Factura corectată {stale.DocumentNumber} nu mai este validată (a fost stornată); nota de credit nu se mai poate valida.");
+            }
+
+            if (CreditNoteRules.Check(h.CreditReason, invoice.Lines.Select(l => (l.SourceDocumentType, l.SourceLineId, l.QtyBase)), quantities) != h.CreditReason)
+            {
+                throw new ErpException(ErpErrorKind.Validation, InvoiceErrorCodes.CreditReasonRequired, "Motivul notei de credit nu mai corespunde liniilor ei; salvați din nou nota.");
+            }
+
+            if (h.CreditReason == CreditNoteReason.ToBeReinvoiced)
+            {
+                released.AddRange(quantities.Where(q => q.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && q.ReceiptLineId is not null)
+                    .Select(q => (q.DocumentId, q.SourceLineId)));
+            }
+
             var credited = invoice.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && l.SourceLineId is not null).ToList();
             var correctedInvoices = new List<SupplierInvoiceDetail>();
             foreach (var correctedId in credited.Select(l => l.SourceDocumentId!.Value).Distinct())
@@ -473,6 +506,15 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
 
         var dest = new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id);
         await links.ActivateAsync(dest, cancellationToken).ConfigureAwait(false);
+
+        // „Se refacturează” (R210): legăturile liniilor creditate cu NIR-ul se dezactivează ca la stornarea internă, cu nota ținută minte pe ele, ca stornarea notei
+        // să le poată reactiva; NIR-ul redevine facturabil pentru cantitatea liniei.
+        foreach (var group in released.GroupBy(r => r.InvoiceId))
+        {
+            await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, group.Key), cancellationToken,
+                [.. group.Select(r => r.LineId)], dest).ConfigureAwait(false);
+        }
+
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
 

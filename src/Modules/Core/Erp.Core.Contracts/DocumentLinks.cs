@@ -196,6 +196,9 @@ public sealed record TrailLink(int Direction, int Depth, DocumentRef Source, Doc
 
 public sealed record DocumentTrail(DocumentRef Document, IReadOnlyList<TrailLink> Links);
 
+/// <summary>O linie sursa pe care legaturile de reactivat nu mai au loc: cantitatea lor si disponibilul ramas (alt document a luat-o intre timp).</summary>
+public sealed record ReactivationShortfall(SourceLineKey Line, decimal Requested, decimal Available);
+
 public interface IDocumentLinkService
 {
     /// <summary>
@@ -214,9 +217,22 @@ public interface IDocumentLinkService
 
     /// <summary>
     /// La anularea ciornei sau stornarea destinatiei; cantitatea redevine disponibila. Cu <paramref name="destLineIds"/> se dezactiveaza doar legaturile liniilor date
-    /// (stornarea partiala a unui document), nu ale intregului document.
+    /// (stornarea partiala a unui document), nu ale intregului document. <paramref name="deactivatedBy"/> e documentul care dezactiveaza, cand nu e chiar
+    /// destinatia (nota de credit care elibereaza liniile unei facturi): numai legaturile lui se pot reactiva cu <see cref="ReactivateAsync"/>.
     /// </summary>
-    Task DeactivateAsync(DocumentRef dest, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null);
+    Task DeactivateAsync(DocumentRef dest, CancellationToken ct, IReadOnlyCollection<long>? destLineIds = null, DocumentRef? deactivatedBy = null);
+
+    /// <summary>
+    /// In tranzactia stornarii documentului care a dezactivat legaturi: blocheaza sursele lor (aceeasi blocare si ordine ca la consum) si intoarce liniile
+    /// sursa pe care legaturile nu mai au loc; lista goala = reactivarea e posibila. Nu scrie nimic.
+    /// </summary>
+    Task<IReadOnlyList<ReactivationShortfall>> CheckReactivationAsync(DocumentRef deactivatedBy, CancellationToken ct);
+
+    /// <summary>
+    /// In aceeasi tranzactie: reactiveaza toate legaturile dezactivate de document, ori niciuna (CORE_LINK_QTY_EXCEEDED daca disponibilul nu ajunge), si le
+    /// goleste datele dezactivarii. Intoarce numarul legaturilor reactivate.
+    /// </summary>
+    Task<int> ReactivateAsync(DocumentRef deactivatedBy, CancellationToken ct);
 
     Task<IReadOnlyList<AvailableLine>> GetAvailableAsync(IReadOnlyCollection<SourceLineKey> lines, CancellationToken ct);
 

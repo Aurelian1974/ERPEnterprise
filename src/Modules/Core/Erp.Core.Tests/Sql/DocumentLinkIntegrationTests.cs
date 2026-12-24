@@ -444,6 +444,112 @@ public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) 
         Assert.Equal(new byte[] { 3, 4 }, source.AllowedStatuses.ToArray());
     }
 
+    private async Task<(byte State, string? ByType, long? ById, DateTime? At, int? By)> LinkOfAsync(DocumentRef dest, long destLineId)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        return await connection.QuerySingleAsync<(byte, string?, long?, DateTime?, int?)>("""
+            SELECT State, DeactivatedByDocumentType, DeactivatedByDocumentId, DeactivatedAt, DeactivatedBy FROM core.DocumentLink
+            WHERE DestDocumentType = @type AND DestDocumentId = @id AND DestLineId = @destLineId
+            """, new { type = dest.DocumentType, id = dest.DocumentId, destLineId });
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task Links_deactivated_by_another_document_are_reactivated_only_by_it_with_the_deactivation_data_cleared()
+    {
+        // Un NIR cu două linii (60 și 40) pe o linie de comandă de 100; o notă de credit eliberează linia de 40.
+        var (orderId, lineId) = NewOrder(qty: 100m);
+        var line = OrderLine(orderId, lineId);
+        var (nir, first, second) = (Nir(NewId()), NewId(), NewId());
+        await ConsumeAsync("NIR-CF", nir, [new LinkRequest(line, first, 60m, null, null), new LinkRequest(line, second, 40m, null, null)]);
+        var note = new DocumentRef("purch", "Purchasing.SupplierCreditNote", NewId());
+        await using (var release = await BeginAsync())
+        {
+            await release.Links.DeactivateAsync(nir, Ct, [second], note);
+            await release.CommitAsync();
+        }
+
+        var released = await LinkOfAsync(nir, second);
+        Assert.Equal(((byte)0, note.DocumentType, note.DocumentId), (released.State, released.ByType, released.ById));
+        Assert.NotNull(released.At);
+        Assert.Equal(((byte)2, 40m), ((await LinkOfAsync(nir, first)).State, (await AvailableAsync(line)).Available));
+
+        // O ciornă anulată a altui document lasă o legătură inactivă fără document: nu e a notei și rămâne inactivă.
+        var (cancelled, cancelledLine) = (Nir(NewId()), NewId());
+        await ConsumeAsync("NIR-CF", cancelled, [new LinkRequest(line, cancelledLine, 10m, null, null)], LinkState.Draft);
+        await using (var cancel = await BeginAsync())
+        {
+            await cancel.Links.DeactivateAsync(cancelled, Ct);
+            await cancel.CommitAsync();
+        }
+
+        await using (var reverse = await BeginAsync())
+        {
+            Assert.Empty(await reverse.Links.CheckReactivationAsync(note, Ct));
+            Assert.Equal(1, await reverse.Links.ReactivateAsync(note, Ct));
+            await reverse.CommitAsync();
+        }
+
+        Assert.Equal(((byte)2, (string?)null, (long?)null, (DateTime?)null, (int?)null), await LinkOfAsync(nir, second));
+        Assert.Equal((byte)0, (await LinkOfAsync(cancelled, cancelledLine)).State);
+        Assert.Equal(0m, (await AvailableAsync(line)).Available);
+
+        // A doua oară nu mai are ce reactiva.
+        await using var again = await BeginAsync();
+        Assert.Equal(0, await again.Links.ReactivateAsync(note, Ct));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task Reactivation_is_refused_as_a_whole_when_another_document_took_the_source_meanwhile()
+    {
+        var (orderId, lineId) = NewOrder(qty: 100m);
+        var line = OrderLine(orderId, lineId);
+        var (nir, first, second) = (Nir(NewId()), NewId(), NewId());
+        await ConsumeAsync("NIR-CF", nir, [new LinkRequest(line, first, 60m, null, null), new LinkRequest(line, second, 40m, null, null)]);
+        var note = new DocumentRef("purch", "Purchasing.SupplierCreditNote", NewId());
+        await using (var release = await BeginAsync())
+        {
+            await release.Links.DeactivateAsync(nir, Ct, [first, second], note);
+            await release.CommitAsync();
+        }
+
+        // Fără cantitatea liniei sursă, procedura apelată direct refuză reactivarea (50021).
+        await using (var connection = new SqlConnection(database.ConnectionString))
+        {
+            Assert.Equal(50021, await SqlErrorAsync(() => connection.ExecuteAsync(
+                "DECLARE @Lines core.DocumentLinkLineList; BEGIN TRANSACTION; EXEC core.usp_DocumentLink_Reactivate @CompanyId = 5, "
+                + "@DeactivatedByDocumentType = @type, @DeactivatedByDocumentId = @id, @Lines = @Lines", new { type = note.DocumentType, id = note.DocumentId })));
+        }
+
+        // Alt NIR, numai în ciornă, rezervă 70 din cele 100: cele două legături (100) nu mai au loc, nici măcar una dintre ele.
+        await ConsumeAsync("NIR-CF", Nir(NewId()), [new LinkRequest(line, NewId(), 70m, null, null)], LinkState.Draft);
+        await using (var reverse = await BeginAsync())
+        {
+            var shortfall = Assert.Single(await reverse.Links.CheckReactivationAsync(note, Ct));
+            Assert.Equal((line, 100m, 30m), (shortfall.Line, shortfall.Requested, shortfall.Available));
+            Assert.Equal(50045, await SqlErrorAsync(() => reverse.Links.ReactivateAsync(note, Ct)));
+        }
+
+        Assert.Equal(((byte)0, (byte)0), ((await LinkOfAsync(nir, first)).State, (await LinkOfAsync(nir, second)).State));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task The_deactivating_document_is_given_whole_and_only_at_deactivation_and_reactivation_needs_the_document_transaction()
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        Assert.Equal(50021, await SqlErrorAsync(() => connection.ExecuteAsync(
+            "BEGIN TRANSACTION; EXEC core.usp_DocumentLink_SetState @DestDocumentType = 'Purchasing.GoodsReceipt', @DestDocumentId = 1, @State = 2, @UserId = 1, "
+            + "@DeactivatedByDocumentType = 'Purchasing.SupplierCreditNote', @DeactivatedByDocumentId = 1")));
+        Assert.Equal(50021, await SqlErrorAsync(() => connection.ExecuteAsync(
+            "BEGIN TRANSACTION; EXEC core.usp_DocumentLink_SetState @DestDocumentType = 'Purchasing.GoodsReceipt', @DestDocumentId = 1, @State = 0, @UserId = 1, "
+            + "@DeactivatedByDocumentId = 1")));
+        Assert.Equal(50028, await SqlErrorAsync(() => connection.ExecuteAsync(
+            "DECLARE @Lines core.DocumentLinkLineList; EXEC core.usp_DocumentLink_Reactivate @CompanyId = 5, "
+            + "@DeactivatedByDocumentType = 'Purchasing.SupplierCreditNote', @DeactivatedByDocumentId = 1, @Lines = @Lines")));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.01-3.6")]
     public async Task The_status_history_is_append_only()

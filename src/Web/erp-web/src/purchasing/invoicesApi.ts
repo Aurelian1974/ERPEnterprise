@@ -4,6 +4,8 @@ import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
 import { PAGE_SIZE } from '../partners/partnerApi';
+import { decimalOf } from '../format/money';
+import { parseDecimal } from './purchasingApi';
 
 export type InvoiceRow = components['schemas']['SupplierInvoiceRow'];
 export type InvoiceDetail = components['schemas']['SupplierInvoiceDetail'];
@@ -35,6 +37,71 @@ export const LINE_KIND_LABEL: Record<number, TextKey> = {
 export const SERVICE_LINE_KINDS = [2, 3, 6] as const;
 
 export const INVOICE_KIND_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.kind.1', 2: 'purch.invoice.kind.2', 3: 'purch.invoice.kind.3' };
+
+/** Motivul notei de credit din factură pe linii venite din NIR (A5 4.11): „facturat în plus” sau „se refacturează” (numai linii întregi). */
+export const CreditReason = { overInvoiced: 1, toBeReinvoiced: 2 } as const;
+export const CREDIT_REASON_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.credit.reason.1', 2: 'purch.invoice.credit.reason.2' };
+
+/** Linia de factură venită dintr-o linie de NIR: pe ea nota de credit cere motivul. */
+export const isReceiptLine = (line: InvoiceLine) => line.sourceDocumentType === 'Purchasing.GoodsReceipt';
+
+/** Cantitatea facturată a liniei, în UM de bază, fără semn (text zecimal, cum vine de la server). */
+export const invoicedBase = (line: InvoiceLine) => line.qtyBase.replace('-', '');
+
+/** La „se refacturează” linia venită din NIR intră numai întreagă: cantitatea ei, nemodificabilă. */
+export const creditsWholeLine = (line: InvoiceLine, reason: number | null) => reason === CreditReason.toBeReinvoiced && isReceiptLine(line);
+
+/** Linia e aleasă dacă are tastată o cantitate validă mai mare ca zero (și la „se refacturează”: zero sau un text nevalid nu aleg linia). */
+export const creditChosen = (line: InvoiceLine, quantities: Readonly<Record<number, string>>) => parseDecimal(quantities[line.id] ?? '') > 0;
+
+/** Cantitatea de creditat a unei linii în asistentul notei: toată linia la „se refacturează” pe linia din NIR aleasă, altfel textul introdus. */
+export function creditQtyOf(line: InvoiceLine, reason: number | null, quantities: Readonly<Record<number, string>>): string {
+  return creditsWholeLine(line, reason) && creditChosen(line, quantities) ? invoicedBase(line) : (quantities[line.id] ?? '');
+}
+
+/** La ieșirea din „se refacturează” liniile venite din NIR se golesc: bifa liniei întregi nu rămâne drept cantitate tastată la alt motiv. */
+export function creditQuantitiesOnReason(
+  lines: readonly InvoiceLine[],
+  quantities: Readonly<Record<number, string>>,
+  from: number | null,
+  to: number | null,
+): Readonly<Record<number, string>> {
+  if (from === to || from !== CreditReason.toBeReinvoiced) return quantities;
+  const receiptLines = new Set(lines.filter(isReceiptLine).map((l) => l.id));
+  return Object.fromEntries(Object.entries(quantities).filter(([id]) => !receiptLines.has(Number(id))));
+}
+
+/** Liniile alese pentru nota de credit (cantitatea în UM de bază); liniile goale sau zero nu se trimit. */
+export function creditPicks(invoiceId: number, lines: readonly InvoiceLine[], reason: number | null, quantities: Readonly<Record<number, string>>) {
+  return lines.flatMap((l) => {
+    const whole = creditsWholeLine(l, reason);
+    const text = creditQtyOf(l, reason, quantities);
+    const value = whole ? Number(creditChosen(l, quantities)) : parseDecimal(text);
+    return value > 0
+      ? [
+          {
+            sourceDocumentType: 'Purchasing.SupplierInvoice',
+            sourceDocumentId: invoiceId,
+            sourceLineId: l.id,
+            qty: whole ? text : decimalOf(value),
+            amount: null,
+            amountRon: null,
+          },
+        ]
+      : [];
+  });
+}
+
+/** Tranzacția notei de credit din factură (comportamentul `CreditNote.FromInvoice`, de exemplu FS-FF): cea implicită a utilizatorului, altfel prima. */
+export function creditTransactionOf<T extends { behavior: string; isDefault: boolean }>(transactions: readonly T[]): T | undefined {
+  const fromInvoice = transactions.filter((x) => x.behavior === 'CreditNote.FromInvoice');
+  return fromInvoice.find((x) => x.isDefault) ?? fromInvoice[0];
+}
+
+/** Motivul e cerut numai dacă printre liniile alese e cel puțin una venită din NIR. */
+export function creditNeedsReason(lines: readonly InvoiceLine[], picks: ReturnType<typeof creditPicks>): boolean {
+  return picks.some((p) => lines.some((l) => l.id === p.sourceLineId && isReceiptLine(l)));
+}
 /** Motivul blocării la plată (A5 3.2). */
 export const BLOCK_REASON_LABEL: Record<number, TextKey> = {
   1: 'purch.invoice.block.1',
@@ -190,6 +257,36 @@ export const invoiceApi = {
   },
   async setBlock(id: number, blocked: boolean) {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/payment-block', { params: { path: { id } }, body: { id, blocked } }));
+  },
+  async generateCreditNote(
+    transactionTypeId: number,
+    picks: ReturnType<typeof creditPicks>,
+    supplierDocNo: string,
+    documentDate: string,
+    creditReason: number | null,
+  ) {
+    return unwrap(
+      await api.POST('/api/purchasing/invoices/credit-notes/generate', {
+        body: {
+          transactionTypeId,
+          picks,
+          header: {
+            supplierDocNo: supplierDocNo.trim(),
+            documentDate,
+            receivedDate: null,
+            accountingDate: null,
+            eInvoiceStatus: null,
+            eInvoiceIndexNo: null,
+            supplierTotalAmount: null,
+            dueDate: null,
+            costCenterId: null,
+            projectId: null,
+            notes: null,
+            creditReason,
+          },
+        },
+      }),
+    );
   },
   async reverse(id: number, reason: string) {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/reverse', { params: { path: { id } }, body: { id, reason: reason.trim() } }));

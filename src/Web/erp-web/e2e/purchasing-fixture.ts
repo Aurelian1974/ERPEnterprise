@@ -62,6 +62,7 @@ async function series(page: Page, headers: Record<string, string>) {
   const needed = [
     ['Purchasing.GoodsReceipt', 'E2ENIR', false],
     ['Purchasing.SupplierInvoice', 'E2EFF', false],
+    ['Purchasing.SupplierCreditNote', 'E2EFS', false],
     ['Purchasing.SupplierReturn', 'E2ERT', true],
     ['Inventory.LandedCost', 'E2ECA', false],
   ] as const;
@@ -212,6 +213,52 @@ export async function validatedReceipt(page: Page, data: PurchasingData, qty: nu
   const detail = await page.request.get(`/api/purchasing/receipts/${id}`, { headers });
   const lines = ((await detail.json()) as { lines: { uomId: number; netAmountRon: string; vatAmountRon: string }[] }).lines;
   return { id, lines };
+}
+
+/** O factura din NIR (FF-NIR) cu aceeasi cantitate (in UM de baza) pe fiecare linie a lui, validata, prin API; intoarce Id-ul. */
+export async function invoiceFromReceipt(page: Page, receiptId: number, qty: number): Promise<number> {
+  const headers = await apiHeaders(page);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const listed = await page.request.get('/api/core/document-generation/transactions?DocumentType=Purchasing.SupplierInvoice', { headers });
+  expect(listed.ok(), await listed.text()).toBeTruthy();
+  const transactions = (await listed.json()) as { id: number; code: string }[];
+  const transaction = transactions.find((x) => x.code === 'FF-NIR');
+  expect(transaction, 'tranzacția FF-NIR').toBeDefined();
+  const receipt = await page.request.get(`/api/purchasing/receipts/${receiptId}`, { headers });
+  expect(receipt.ok(), await receipt.text()).toBeTruthy();
+  const lines = ((await receipt.json()) as { lines: { id: number }[] }).lines;
+  const generated = await page.request.post('/api/purchasing/invoices/generate', {
+    headers,
+    data: {
+      transactionTypeId: transaction?.id,
+      picks: lines.map((l) => ({
+        sourceDocumentType: 'Purchasing.GoodsReceipt',
+        sourceDocumentId: receiptId,
+        sourceLineId: l.id,
+        qty: String(qty),
+        amount: null,
+        amountRon: null,
+      })),
+      header: {
+        supplierDocNo: `FF ${Date.now().toString(36).toUpperCase()}`,
+        documentDate: today,
+        receivedDate: null,
+        accountingDate: null,
+        eInvoiceStatus: 4,
+        eInvoiceIndexNo: null,
+        supplierTotalAmount: null,
+        dueDate: null,
+        costCenterId: null,
+        projectId: null,
+        notes: null,
+      },
+    },
+  });
+  expect(generated.ok(), await generated.text()).toBeTruthy();
+  const id = ((await generated.json()) as { id: number }).id;
+  const validated = await page.request.post(`/api/purchasing/invoices/${id}/validate`, { headers, data: {} });
+  expect(validated.ok(), await validated.text()).toBeTruthy();
+  return id;
 }
 
 /** O factura validata de transport, cu o singura linie de cost de achizitie (articol de serviciu), prin API; intoarce documentul furnizorului. */
