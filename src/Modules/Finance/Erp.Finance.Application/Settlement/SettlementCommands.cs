@@ -9,7 +9,8 @@ namespace Erp.Finance.Application.Settlement;
 
 /// <summary>
 /// Factura primita prin eveniment devine partida deschisa (F3 4.1), idempotent pe document; apoi storno pe factura stornata si platile
-/// nealocate pe factura (FIFO). Apelata de consumatorii FacturaEmisa si FacturaFurnizorValidata, in tranzactia lor.
+/// nealocate pe factura (FIFO). Apelata de consumatorii FacturaEmisa si FacturaFurnizorValidata, in tranzactia lor. Factura cu total 0 nu are
+/// partida: RegisterAsync intoarce 0.
 /// </summary>
 public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, PaymentBlocks blocks, ICurrentContext context)
 {
@@ -45,6 +46,27 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         EInvoiceStatus eInvoiceStatus, string? eInvoiceIndexNo, string? indexCurrencyCode, decimal? indexedAmount, CancellationToken ct, bool isPenalty = false,
         decimal? vatOnCollectionRon = null)
     {
+        if (total == 0m)
+        {
+            // Factura cu total 0 (avansul regularizat integral, R208) nu are ce deconta, deci nu are partida; nota contabila si jurnalul de TVA le
+            // scrie consumatorul contabil. Cu TVA la incasare nenul, TVA-ul ei n-ar mai deveni exigibil niciodata (nu exista incasare): regula
+            // lipseste (R207), deci evenimentul ramane esuat, vizibil, in loc sa piarda TVA-ul in tacere. La furnizor conteaza TVA-ul trecut pe 4428
+            // (VatOnCollectionAmountRon, R131), nu TVA-ul facturii.
+            if (vatOnCollection && (vatOnCollectionRon ?? vatRon) != 0m)
+            {
+                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE",
+                    $"Factura {number} are totalul 0 și TVA la încasare diferit de 0: fără încasare, TVA-ul ei nu are când să devină exigibil.");
+            }
+
+            // Factura de penalitati isi inchide calculul prin partida ei (F3 4.7): fara partida, calculul ar ramane nefacturat in tacere.
+            if (isPenalty)
+            {
+                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE", $"Factura de penalități {number} are totalul 0.");
+            }
+
+            return 0;
+        }
+
         var isCustomer = role == PartnerRole.Customer;
         var sign = SettlementRules.InvoiceSign(isCustomer);
         long? reversalOf = null;

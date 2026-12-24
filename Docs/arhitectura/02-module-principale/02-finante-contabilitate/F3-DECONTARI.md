@@ -283,6 +283,7 @@ Blocările se verifică înainte de alocare: factură de furnizor blocată la pl
 | Partener cu același CUI ca o firmă din grup | Partidele intră în raportul de reconciliere intra-grup; compensările între firmele grupului sunt permise |
 | Plată pe o factură în litigiu | Permisă manual, cu avertizare; nu și automat |
 | Furnizor care trece la TVA la încasare în cursul lunii | Contează marcajul la data fiecărei facturi, nu la data plății |
+| Factură cu total 0 (avans regularizat integral) | Nu are partidă deschisă; nota contabilă și jurnalul de TVA se scriu ca la orice factură. Cu TVA la încasare diferit de 0 (la furnizor: TVA-ul trecut pe `4428`, `VatOnCollectionAmountRon`), consumatorul o refuză cu mesaj: fără încasare, TVA-ul nu are când să devină exigibil (regula e de stabilit, R207). Factura de penalități cu total 0 e refuzată și ea, ca să nu-și lase calculul nefacturat |
 
 ## 5. Evenimente
 
