@@ -17,6 +17,9 @@ namespace Erp.Architecture.Tests;
 /// Pornirea Erp.Worker in proces, fara baza (R193): Program.cs ruleaza pana la construirea gazdei, serviciile de fundal care nu citesc baza
 /// pornesc, iar consumatorii de evenimente, joburile Hangfire si handlerele comenzilor trimise de ele se construiesc din container.
 /// Programarea joburilor in Hangfire (HangfireProcessingFactory.Start) scrie in tabelele hangfire din baza si ramane pe testele E2E.
+/// Limita: testul ruleaza in mediul Development, deci ramurile din Program.cs care exista numai in productie (configurarea din
+/// --instance-dir, cheile Data Protection din baza cu certificatul instalarii, licenta fara regimul de dezvoltare, refuzul unei versiuni
+/// fara numar la verificarea schemei) nu sunt verificate.
 /// </summary>
 public sealed class WorkerStartupTests(WorkerStartupTests.StartedWorker worker) : IClassFixture<WorkerStartupTests.StartedWorker>
 {
