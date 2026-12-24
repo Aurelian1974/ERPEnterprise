@@ -41,4 +41,4 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Sursă: DECIZIE-PROPRIE: revizuirea din 15.12.2026, validată de Aurelian
 - Corect: `session.RequireTransaction()` înaintea primei scrieri
 - Greșit: O tranzacție nouă deschisă în consumator; `@@TRANCOUNT` și `THROW` în procedură pentru lipsa tranzacției
-- Verificare: manual la revizuire
+- Verificare: automat, testul de arhitectură `ConsumerTransactionTests` (fiecare consumator cere tranzacția); manual la revizuire: cererea stă înaintea primei scrieri, iar consumatorul nu deschide altă tranzacție

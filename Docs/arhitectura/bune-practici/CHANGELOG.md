@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Verificarea regulii NET-22 din 24.12.2026
+
+Făcută de Claude pe 24.12.2026 (R152 din [Rămase generale](../RAMASE-GENERALE.md)), cu textul aprobat de Aurelian în aceeași zi. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `NET-22` | Verificare: automat, testul de arhitectură `ConsumerTransactionTests`, pentru cererea tranzacției; la revizuire rămân poziția cererii față de prima scriere și interdicția altei tranzacții | Testul există din pasul G61, dar regula spunea „manual la revizuire” |
+
 ## Excepțiile regulii SQL-16c din 24.12.2026
 
 Făcută de Claude pe 24.12.2026 (R151 din [Rămase generale](../RAMASE-GENERALE.md)), cu excepțiile și retragerea abaterilor hotărâte de Aurelian în aceeași zi.

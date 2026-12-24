@@ -52,6 +52,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 22.12.2026 | [Precizările revizuirii unui pas](CHANGELOG.md#precizările-revizuirii-unui-pas-din-22122026) (Claude, cu textele date de Aurelian): pachetul verificat întâi, diff-ul citit integral, runda 1 păstrată, verdictul legat de fișierele revizuite (`prepare-review.ps1 -Verifica`), liste de defecte pentru specialiști | Texte date de Aurelian, 22.12.2026; proba cu defecte plantate de repetat înaintea următorului pas cu cod |
 | 23.12.2026 | [Cifrele explicate în antetul obiectelor SQL](CHANGELOG.md#cifrele-explicate-în-antetul-obiectelor-sql-din-23122026) (Claude): regula nouă `SP-29` | Validat de Aurelian, 23.12.2026 |
 | 24.12.2026 | [Excepțiile regulii SQL-16c](CHANGELOG.md#excepțiile-regulii-sql-16c-din-24122026) (Claude): tabelele cu `CompanyId` NULL și indecșii care servesc numai o cheie străină; abaterile unificării partenerilor (DS16, DS19) retrase; verificare automată pentru partener și articol | Hotărât de Aurelian, 24.12.2026 |
+| 24.12.2026 | [Verificarea regulii NET-22](CHANGELOG.md#verificarea-regulii-net-22-din-24122026) (Claude): cererea tranzacției în consumatori e verificată automat de `ConsumerTransactionTests` | Validat de Aurelian, 24.12.2026 |
 
 ## Cum se aplică
 
