@@ -5,26 +5,29 @@
     Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
     Livrarea obisnuita (fara -Kit), la fiecare task:
     1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET, testele Pester ale
-       build-ului de kit si scanarea dependentelor vulnerabile (check-vulnerabilities.ps1, SEC-04); orice esec opreste inainte de commit;
-    2. commit (daca exista modificari) si push pe branch-ul curent; fara kit si fara tag; reporneste serviciile dev;
+       build-ului de kit si scanarea dependentelor vulnerabile (check-vulnerabilities.ps1, SEC-04); orice esec opreste inainte de push;
+    2. push pe branch-ul curent al commitului facut dinainte; fara kit si fara tag; reporneste serviciile dev. Cu modificari necomise la
+       pornire comite intai tot ce e necomis in acel moment, inclusiv ce a aparut in timpul verificarilor. Cu folderul curat la pornire,
+       fisierele aparute in timpul verificarilor raman necomise si sunt numite intr-un avertisment; cu -Kit opresc livrarea, pentru ca
+       kitul se construieste din folderul de lucru (build/Delivery.psm1);
     3. porneste in fundal integrarea SQL in Docker pentru commitul livrat (build/eod-sql.ps1 -> build/test-sql.ps1 -Server ci, SQL Server
        2022, versiunea minima suportata, SQL_Latin1_General_CP1_CS_AS). Starea e in artifacts/test-sql/integrare.json
        (running/passed/failed), jurnalul in integrare.log; la esec apare un mesaj, iar livrarea urmatoare ruleaza integrarea inainte de
-       commit pana trece (un main rosu se repara intai, GIT-04). O integrare inca in curs la livrarea urmatoare e oprita si inlocuita
+       push pana trece (un main rosu se repara intai, GIT-04). O integrare inca in curs la livrarea urmatoare e oprita si inlocuita
        de cea noua. Ruleaza numai proiectele de teste atinse de ce s-a schimbat de la ultima integrare trecuta
        (build/SqlTestSelection.psm1: dupa referintele dintre proiecte; un script .sql adauga Setup; fisierele comune de build cer tot),
        deci nimic daca s-au schimbat numai Docs, *.md, interfata React, configurari sau build.
     Livrarea cu kit (-Kit), numai la cererea responsabilului proiectului, cand lucrul e gata de testare:
-    1. aceleasi verificari, apoi integrarea SQL cu toate proiectele, inainte de commit (esecul opreste livrarea);
-    2. commit si push; versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
+    1. aceleasi verificari, apoi integrarea SQL cu toate proiectele, inainte de push (esecul opreste livrarea);
+    2. push, ca la livrarea obisnuita; versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
     3. kitul (de test daca lipsesc cheile de semnare) din commitul trimis, verificat (PackagedKitTests); tagul pe commit, publicat.
        Kitul ramane in artifacts; instalarea de test se actualizeaza manual din el, cu ErpSetup.
     Toate proiectele ruleaza si cu -AllSql (in fundal) sau -FullSql; testele de volum (Category=Volume: luna de 2 milioane de linii,
     importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza la orice kit (-Kit, inclusiv kitul clientului), cu -AllSql si cu -FullSql;
     nu la livrarea obisnuita (decizia D7 din planul Nucleului, 13.12.2026).
-    -WaitSql ruleaza integrarea inainte de commit (esecul opreste livrarea). -FullSql la fel, pe ambele servere: SQL Server 2022 si
+    -WaitSql ruleaza integrarea inainte de push (esecul opreste livrarea). -FullSql la fel, pe ambele servere: SQL Server 2022 si
     SQL Server 2025 CU11, copia serverului de dezvoltare (-Server dev). Un kit pentru client (cu cheile de semnare) activeaza singur
-    -Kit si -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de commit.
+    -Kit si -FullSql si refuza -SkipTests / -SkipDockerSql. -SqlTests: si pe serverul masinii (-Server valeria), inainte de push.
     -SkipTests sare toate testele; -SkipDockerSql sare integrarea SQL din Docker si cand s-a schimbat cod (de exemplu numai scripturi de build).
     Major si Release se schimba manual cu -Major / -Release (numai cu -Kit); ServicePack creste automat.
 .EXAMPLE
@@ -59,6 +62,7 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 Set-Location $root
 Import-Module (Join-Path $PSScriptRoot 'KitBuilder.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'SqlTestSelection.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'Delivery.psm1') -Force
 
 function Invoke-Git { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') a esuat." } }
 
@@ -88,6 +92,8 @@ if (-not $Kit -and ($Major -ge 0 -or $Release -ge 0)) { throw '-Major / -Release
 
 $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -eq 'HEAD') { throw 'HEAD detasat; treceti pe un branch.' }
+# Inaintea verificarilor: cu folderul curat, ce apare de aici incolo nu intra in livrare.
+$uncommittedAtStart = @(Get-ErpUncommittedFiles -Root $root).Count -gt 0
 
 & (Join-Path $PSScriptRoot 'dev-stop-backend.ps1')
 & (Join-Path $PSScriptRoot 'dev-stop-frontend.ps1')
@@ -177,10 +183,7 @@ if ($SqlTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Testele de integrare SQL pe Valeria au esuat; nu se face commit.' }
 }
 
-if (& git status --porcelain) {
-    Invoke-Git add -A
-    Invoke-Git commit -m $Message -m 'Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>'
-}
+Save-ErpDeliveryCommit -Root $root -Message $Message -UncommittedAtStart $uncommittedAtStart -Kit:$Kit
 Invoke-Git push origin $branch
 $commit = (& git rev-parse HEAD).Trim()
 # Eticheta livrarii in starea integrarii SQL: versiunea kitului sau, fara kit, commitul.
