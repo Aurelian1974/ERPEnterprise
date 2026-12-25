@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Sursele regulilor de securitate din 25.12.2026
+
+Făcută de Claude pe 25.12.2026 (R74 din [Rămase generale](../RAMASE-GENERALE.md)), aprobată de Aurelian în aceeași zi. Nicio regulă nouă. Ce spune fiecare sursă și ce rămâne decizie proprie: [raportul](RAPORT-BIBLIOGRAFIE-SECURITATE.md).
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SEC-01`–`SEC-07` | Câmpul „Sursă”: foile OWASP, pagina Microsoft despre antiforgery și GDPR, în locul deciziei proprii | Regulile de securitate nu aveau nicio sursă citită. Deciziile înlocuite: `SEC-01`, `SEC-03`, `SEC-05` documentul inițial (14.11.2026); `SEC-02` același, precizat pe 03.12.2026; `SEC-04` revizuirea din 15.12.2026; `SEC-06`, `SEC-07` decizia DR5 (15.12.2026) |
+| `SEC-01` | XML-ul din afară se citește cu DTD-ul refuzat | `OWASP-XXE`; codul, din R228 |
+| `SEC-05` | La arhive, limita se aplică și conținutului dezarhivat | `OWASP-UPLOAD`; măsurat: un ZIP de 298 KB se desface în 300 MB; codul, din R228 |
+
 ## Ordinea livrării din 24.12.2026
 
 Făcută de Claude pe 24.12.2026 (R71 din [Rămase generale](../RAMASE-GENERALE.md)), aprobată de Aurelian în aceeași zi. Nicio regulă nouă.

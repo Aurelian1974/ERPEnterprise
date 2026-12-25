@@ -24,7 +24,7 @@ Regulile sunt împărțite pe subiecte, în fișiere de cel mult 150 de linii, �
 
 Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [jurnalul modificărilor](CHANGELOG.md); bibliografia verificată, în [surse](SURSE.md); forma unei reguli în fișierele pe subiecte, în [șablon](_SABLON.md).
 
-[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md), [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md), [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md) , [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md), [raportul probei cu defecte plantate](RAPORT-PROBA-REVIZUIRE.md) și [măsurarea regulilor ESLint cu tipuri](RAPORT-MASURARE-ESLINT.md) (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
+[Planul revizuirii din 15.12.2026](PLAN-REVIZUIRE.md) nu e o parte cu reguli: se citește numai când se lucrează la revizuire. La fel [planul restructurării standardelor](PLAN-STANDARDE.md), cu [raportul bibliografiei SQL](RAPORT-BIBLIOGRAFIE-SQL.md), [raportul bibliografiei C#](RAPORT-BIBLIOGRAFIE-CSHARP.md), [raportul bibliografiei React](RAPORT-BIBLIOGRAFIE-REACT.md), [raportul bibliografiei de securitate](RAPORT-BIBLIOGRAFIE-SECURITATE.md), [raportul domeniului ERP](RAPORT-DOMENIU-ERP.md), [raportul probei cu defecte plantate](RAPORT-PROBA-REVIZUIRE.md) și [măsurarea regulilor ESLint cu tipuri](RAPORT-MASURARE-ESLINT.md) (trecerea la fișiere pe subiecte, bibliografia și revizuirea de către agent).
 
 ## Stare și istoric
 
@@ -56,6 +56,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 24.12.2026 | [Verificarea regulii NET-14 și starea excepțiilor](CHANGELOG.md#verificarea-regulii-net-14-și-starea-excepțiilor-din-24122026) (Claude): rotunjirile directe sunt verificate automat de `RoundingTests`; cifrele din `Exceptii.md` aduse la zi | Validat de Aurelian, 24.12.2026 |
 | 24.12.2026 | [Semnul % în mesajele THROW](CHANGELOG.md#semnul--în-mesajele-throw-din-24122026) (Claude): `SP-04` cere `%%` în mesajele fixe și `core.fn_ThrowMessage` la cele variabile | Validat de Aurelian, 24.12.2026 |
 | 24.12.2026 | [Ordinea livrării](CHANGELOG.md#ordinea-livrării-din-24122026) (Claude): commit local, apoi `build/eod.ps1`, care verifică și face push pe `main` | Validat de Aurelian, 24.12.2026 |
+| 25.12.2026 | [Sursele regulilor de securitate](CHANGELOG.md#sursele-regulilor-de-securitate-din-25122026) (Claude): surse la `SEC-01`–`SEC-07`; `SEC-01` cere refuzul DTD-ului, `SEC-05` cere limita și după dezarhivare | Validat de Aurelian, 25.12.2026 |
 
 ## Cum se aplică
 
