@@ -16,8 +16,10 @@ import { t } from '../i18n';
 import { HistoryView } from '../partners/PartnerTabs';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 import { Pager } from '../partners/PartnersPage';
 import {
+  PAGE_SIZE,
   employeeApi,
   employeeKeys,
   useEmployee,
@@ -56,11 +58,10 @@ export function EmployeesPage() {
   const [showInactive, setShowInactive] = useState(false);
   const [withoutUser, setWithoutUser] = useState(false);
   const debounced = useDebounced(search);
-  const filterKey = JSON.stringify([debounced, companyId, showInactive, withoutUser]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
-  const criteria: EmployeeCriteria = { search: debounced, companyId, showInactive, withoutUser: withoutUser ? true : undefined, page };
+  const paging = useListPage(JSON.stringify([debounced, companyId, showInactive, withoutUser]));
+  const criteria: EmployeeCriteria = { search: debounced, companyId, showInactive, withoutUser: withoutUser ? true : undefined, page: paging.page };
   const list = useEmployees(criteria);
+  const empty = settleList(list, paging, PAGE_SIZE);
   const canManage = user.permissions.includes('Core.Employee.Manage');
   const canManageUsers = user.permissions.includes('Core.User.Manage');
 
@@ -132,8 +133,8 @@ export function EmployeesPage() {
             </button>
           </div>
           {list.isError && data === undefined && <LoadError onRetry={() => void list.refetch()} />}
-          {data !== undefined && data.items.length === 0 && <p className="muted">{t('employee.empty')}</p>}
-          {data !== undefined && data.items.length > 0 && (
+          {empty && <p className="muted">{t('employee.empty')}</p>}
+          {data !== undefined && !empty && (
             <table className="partner-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
@@ -181,7 +182,7 @@ export function EmployeesPage() {
               </tbody>
             </table>
           )}
-          {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />}
+          {data !== undefined && data.total > 0 && <Pager page={paging.page} total={data.total} onPage={paging.setPage} />}
         </section>
 
         <section className="card detail-card">

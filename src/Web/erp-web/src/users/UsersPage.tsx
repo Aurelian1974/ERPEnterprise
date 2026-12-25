@@ -8,8 +8,9 @@ import { useNotifier } from '../components/Notifier';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 import { Pager } from '../partners/PartnersPage';
-import { UserKind, useUser, useUserLookups, useUsers, type UserCriteria, type UserDetail, type UserListItem, type UserLookups } from './userApi';
+import { PAGE_SIZE, UserKind, useUser, useUserLookups, useUsers, type UserCriteria, type UserDetail, type UserListItem, type UserLookups } from './userApi';
 import { UserForm, type UserSection } from './UserForm';
 import { accessTypeLabel, initials, isoToday, kindLabel, kindOf, roleLines, userStatus } from './userModel';
 import { SubstitutesPanel } from './SubstitutesPanel';
@@ -50,9 +51,7 @@ export function UsersPage() {
   const [roleId, setRoleId] = useState<number | undefined>();
   const [issued, setIssued] = useState<IssuedPassword | undefined>();
   const debounced = useDebounced(search);
-  const filterKey = JSON.stringify([debounced, chip, companyId, roleId]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
+  const paging = useListPage(JSON.stringify([debounced, chip, companyId, roleId]));
   const today = isoToday();
   const criteria: UserCriteria = {
     search: debounced,
@@ -60,9 +59,10 @@ export function UsersPage() {
     filter: chip === 'inactive' ? 1 : chip === 'expiring' ? 2 : chip === 'noTwoFactor' ? 3 : undefined,
     companyId,
     roleId,
-    page,
+    page: paging.page,
   };
   const list = useUsers(criteria);
+  const empty = settleList(list, paging, PAGE_SIZE);
   const canSeeEmployees = user.permissions.includes('Core.Employee.View');
 
   if (lookups.data === undefined) {
@@ -154,8 +154,8 @@ export function UsersPage() {
           </div>
           <Filters lookups={lookups.data} companyId={companyId} roleId={roleId} onCompany={setCompanyId} onRole={setRoleId} />
           {list.isError && data === undefined && <LoadError onRetry={() => void list.refetch()} />}
-          {data !== undefined && data.items.length === 0 && <p className="muted">{t('user.empty')}</p>}
-          {data !== undefined && data.items.length > 0 && (
+          {empty && <p className="muted">{t('user.empty')}</p>}
+          {data !== undefined && !empty && (
             <table className="partner-list user-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
@@ -173,7 +173,7 @@ export function UsersPage() {
               </tbody>
             </table>
           )}
-          {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />}
+          {data !== undefined && data.total > 0 && <Pager page={paging.page} total={data.total} onPage={paging.setPage} />}
         </section>
 
         <section className="card detail-card">

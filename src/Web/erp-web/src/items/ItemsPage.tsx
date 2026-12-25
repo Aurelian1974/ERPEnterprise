@@ -49,6 +49,7 @@ import {
 } from './itemApi';
 
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 import { useFormReset } from '../components/useFormReset';
 
 type Chip = 'all' | 'stockable' | 'nonStockable';
@@ -84,9 +85,7 @@ export function ItemsPage() {
   const ownerOptions = useOwnerOptions('Item');
   const context = useContextNode(user);
   const debounced = useDebounced(search);
-  const filterKey = JSON.stringify([debounced, chip, groupId, itemType, showInactive, propertyId, propertyValue, owner, context]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
+  const paging = useListPage(JSON.stringify([debounced, chip, groupId, itemType, showInactive, propertyId, propertyValue, owner, context]));
   const canManage = user.permissions.includes('Core.Item.Manage');
   const canImport = user.permissions.includes('Core.Import.Run');
   const { notify } = useNotifier();
@@ -104,9 +103,10 @@ export function ItemsPage() {
     propertyBool: property?.dataType === DataType.Bool && propertyValue !== undefined ? propertyValue === 'true' : undefined,
     owner,
     context,
-    page,
+    page: paging.page,
   };
   const list = useItems(criteria);
+  const empty = settleList(list, paging, PAGE_SIZE);
 
   async function exportExcel() {
     setExporting(true);
@@ -269,8 +269,8 @@ export function ItemsPage() {
               </button>
             </div>
           )}
-          {data !== undefined && data.items.length === 0 && <p className="muted">{t('item.empty')}</p>}
-          {data !== undefined && data.items.length > 0 && (
+          {empty && <p className="muted">{t('item.empty')}</p>}
+          {data !== undefined && !empty && (
             <table className="partner-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
@@ -318,7 +318,7 @@ export function ItemsPage() {
               </tbody>
             </table>
           )}
-          {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />}
+          {data !== undefined && data.total > 0 && <Pager page={paging.page} total={data.total} onPage={paging.setPage} />}
         </section>
 
         <section className="card detail-card">

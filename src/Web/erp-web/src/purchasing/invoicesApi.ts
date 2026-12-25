@@ -98,9 +98,6 @@ export const invoiceQuery = (criteria: InvoiceCriteria) => ({
   Take: PAGE_SIZE,
 });
 
-/** Ultima pagină care mai are rânduri pentru un total dat (cel puțin prima). */
-export const lastPage = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
-
 export function useInvoices(criteria: InvoiceCriteria) {
   return useQuery({
     queryKey: invoiceKeys.list(criteria),

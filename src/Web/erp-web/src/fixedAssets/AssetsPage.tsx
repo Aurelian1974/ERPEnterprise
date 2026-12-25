@@ -36,6 +36,7 @@ import {
   type DescriptiveDraft,
 } from './registerApi';
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 
 const statusKey = (status: number) => `fa.asset.status.${status}` as TextKey;
 const statusPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 ? 'pill warn' : status >= 7 ? 'pill off' : 'pill violet');
@@ -60,11 +61,10 @@ export function AssetsPage() {
   const [responsibleEmployeeId, setResponsible] = useState<number | undefined>();
   const lookups = useDocumentLookups();
   const debounced = useDebounced(search);
-  const filterKey = JSON.stringify([debounced, scope, quick, assetGroupId, locationId, responsibleEmployeeId]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
-  const criteria: AssetCriteria = { search: debounced, scope, assetGroupId, locationId, responsibleEmployeeId, quick, page };
+  const paging = useListPage(JSON.stringify([debounced, scope, quick, assetGroupId, locationId, responsibleEmployeeId]));
+  const criteria: AssetCriteria = { search: debounced, scope, assetGroupId, locationId, responsibleEmployeeId, quick, page: paging.page };
   const list = useAssets(criteria);
+  const empty = settleList(list, paging, ASSET_PAGE_SIZE);
   const data = list.data;
   const scannedMatch = scanned == null || selected !== undefined ? undefined : data?.items.find((i) => i.inventoryNumber === scanned);
   useEffect(() => {
@@ -162,8 +162,8 @@ export function AssetsPage() {
             ))}
           </div>
           {list.isError && data === undefined && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-          {data !== undefined && data.items.length === 0 && <p className="muted">{t('fa.asset.empty')}</p>}
-          {data !== undefined && data.items.length > 0 && (
+          {empty && <p className="muted">{t('fa.asset.empty')}</p>}
+          {data !== undefined && !empty && (
             <table className="partner-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
@@ -212,7 +212,7 @@ export function AssetsPage() {
                   );
                 })}
               </tbody>
-              {data.valuesVisible && (
+              {data.valuesVisible && data.items.length > 0 && (
                 <tfoot>
                   <tr>
                     <th scope="row" colSpan={3}>
@@ -224,7 +224,7 @@ export function AssetsPage() {
               )}
             </table>
           )}
-          {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />}
+          {data !== undefined && data.total > 0 && <Pager page={paging.page} total={data.total} onPage={paging.setPage} />}
           {data !== undefined && <PageLabels items={data.items} />}
         </section>
 

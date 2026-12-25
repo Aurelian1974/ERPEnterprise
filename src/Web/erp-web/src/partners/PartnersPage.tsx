@@ -33,6 +33,7 @@ import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
 import { partnerBlockedTitle } from './blockApi';
 import { PartnerAddressesTab, PartnerBankAccountsTab, PartnerContactsTab, PartnerHistoryTab } from './PartnerTabs';
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 
 type Chip = 'all' | 'customers' | 'suppliers' | 'individuals' | 'anafInactive' | 'blocked';
 
@@ -61,14 +62,10 @@ export function PartnersPage() {
   const [propertyId, setPropertyId] = useState<number | undefined>();
   const [propertyValue, setPropertyValue] = useState<string | undefined>();
   const debounced = useDebounced(search);
-  // Pagina tine de filtrele cu care a fost aleasa: un filtru nou incepe de la prima pagina.
   const [owner, setOwner] = useState('');
   const ownerOptions = useOwnerOptions('Partner');
   const context = useContextNode(user);
-  const filterKey = JSON.stringify([debounced, chip, showInactive, propertyId, propertyValue, owner, context]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
-  const setPage = (next: number) => setPaging({ key: filterKey, page: next });
+  const paging = useListPage(JSON.stringify([debounced, chip, showInactive, propertyId, propertyValue, owner, context]));
   const canManage = user.permissions.includes('Core.Partner.Manage');
   const canImport = user.permissions.includes('Core.Import.Run');
   const { notify } = useNotifier();
@@ -87,9 +84,10 @@ export function PartnersPage() {
     propertyBool: property?.dataType === DataType.Bool && propertyValue !== undefined ? propertyValue === 'true' : undefined,
     owner,
     context,
-    page,
+    page: paging.page,
   };
   const list = usePartners(criteria);
+  const empty = settleList(list, paging, PAGE_SIZE);
 
   /** Exportul Excel al listei filtrate (toate paginile), cu coloanele sablonului de import. */
   async function exportExcel() {
@@ -197,8 +195,8 @@ export function PartnersPage() {
               </button>
             </div>
           )}
-          {data !== undefined && data.items.length === 0 && <p className="muted">{t('partner.empty')}</p>}
-          {data !== undefined && data.items.length > 0 && (
+          {empty && <p className="muted">{t('partner.empty')}</p>}
+          {data !== undefined && !empty && (
             <table className="partner-list" aria-busy={list.isFetching}>
               <thead>
                 <tr>
@@ -258,7 +256,7 @@ export function PartnersPage() {
               </tbody>
             </table>
           )}
-          {data !== undefined && data.total > 0 && <Pager page={page} total={data.total} onPage={setPage} />}
+          {data !== undefined && data.total > 0 && <Pager page={paging.page} total={data.total} onPage={paging.setPage} />}
         </section>
 
         <section className="card detail-card">

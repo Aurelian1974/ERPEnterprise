@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
+import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
 import { GroupInvoiceMatches } from '../fixedAssets/GroupTransferPanels';
@@ -30,7 +32,6 @@ import {
   invoiceApi,
   invoiceKeys,
   invoiceLabel,
-  lastPage,
   needsDecision,
   useInbox,
   useInboxItem,
@@ -302,15 +303,10 @@ export function InvoicesPage() {
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search);
   const status = VIEWS.find((v) => v.key === view)?.status;
-  // Schimbarea filtrului sau a căutării readuce prima pagină (pagina ține minte filtrul pentru care a fost aleasă).
-  const filterKey = JSON.stringify([view, blockedOnly, debounced]);
-  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
-  const page = paging.key === filterKey ? paging.page : 1;
-  const invoices = useInvoices({ status, blockedOnly, search: debounced, page });
+  const paging = useListPage(JSON.stringify([view, blockedOnly, debounced]));
+  const invoices = useInvoices({ status, blockedOnly, search: debounced, page: paging.page });
+  const empty = settleList(invoices, paging, PAGE_SIZE);
   const rows = invoices.data?.rows ?? [];
-  // Pagina cerută a rămas dincolo de capăt (facturi ieșite din filtru între timp): se revine la ultima care există, cu rândurile vechi pe ecran până vine ea.
-  const total = invoices.isPlaceholderData ? undefined : invoices.data?.total;
-  if (total !== undefined && page > lastPage(total)) setPaging({ key: filterKey, page: lastPage(total) });
   const filtered = view !== 'all' || blockedOnly || debounced.trim() !== '';
   return (
     <div className="page wide purchasing-page">
@@ -358,7 +354,7 @@ export function InvoicesPage() {
               {t('app.loading')}
             </p>
           )
-        ) : invoices.data.total === 0 ? (
+        ) : empty ? (
           <p className="muted">{t(filtered ? 'purch.invoice.list.none' : 'purch.invoice.list.empty')}</p>
         ) : (
           <table className="simple" aria-busy={invoices.isFetching}>
@@ -403,9 +399,7 @@ export function InvoicesPage() {
             </tbody>
           </table>
         )}
-        {invoices.data !== undefined && invoices.data.total > 0 && (
-          <Pager page={page} total={invoices.data.total} onPage={(next) => setPaging({ key: filterKey, page: next })} />
-        )}
+        {invoices.data !== undefined && invoices.data.total > 0 && <Pager page={paging.page} total={invoices.data.total} onPage={paging.setPage} />}
       </section>
     </div>
   );

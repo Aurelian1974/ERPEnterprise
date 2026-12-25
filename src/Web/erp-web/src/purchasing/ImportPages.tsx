@@ -9,15 +9,17 @@ import { applyServerErrors } from '../components/forms';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 import { sumAmounts } from '../format/money';
 import { t } from '../i18n';
+import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { moneyText } from './ordersApi';
 import { fileToBase64, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
-import { invoiceKeys, lastPage } from './invoicesApi';
+import { invoiceKeys } from './invoicesApi';
 import {
   COST_COMPONENTS,
   DEFAULT_COMPONENT,
@@ -97,14 +99,10 @@ function useAction() {
 export function CustomsDeclarationsPage() {
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search);
-  // Schimbarea căutării readuce prima pagină (pagina ține minte căutarea pentru care a fost aleasă).
-  const [paging, setPaging] = useState({ key: debounced, page: 1 });
-  const page = paging.key === debounced ? paging.page : 1;
-  const list = useCustomsDeclarations(debounced, page);
+  const paging = useListPage(debounced);
+  const list = useCustomsDeclarations(debounced, paging.page);
+  const empty = settleList(list, paging, PAGE_SIZE);
   const rows = list.data?.rows ?? [];
-  // Pagina cerută a rămas dincolo de capăt (DVI-uri ieșite din căutare între timp): se revine la ultima care există, cu rândurile vechi pe ecran până vine ea.
-  const total = list.isPlaceholderData ? undefined : list.data?.total;
-  if (total !== undefined && page > lastPage(total)) setPaging({ key: debounced, page: lastPage(total) });
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -169,7 +167,7 @@ export function CustomsDeclarationsPage() {
                 </td>
               </tr>
             ))}
-            {list.data?.total === 0 && (
+            {empty && (
               <tr>
                 <td colSpan={9} className="muted">
                   {t(debounced.trim() === '' ? 'purch.customs.empty' : 'purch.customs.none')}
@@ -178,9 +176,7 @@ export function CustomsDeclarationsPage() {
             )}
           </tbody>
         </table>
-        {list.data !== undefined && list.data.total > 0 && (
-          <Pager page={page} total={list.data.total} onPage={(next) => setPaging({ key: debounced, page: next })} />
-        )}
+        {list.data !== undefined && list.data.total > 0 && <Pager page={paging.page} total={list.data.total} onPage={paging.setPage} />}
       </section>
     </div>
   );
