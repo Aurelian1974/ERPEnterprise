@@ -46,8 +46,8 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
     public async Task<PurchaseNeedDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseNeed_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
-        var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        if (h is null)
+        var header = await grid.ReadSingleOrDefaultAsync<PurchaseNeedHeaderDto>().ConfigureAwait(false);
+        if (header is null)
         {
             return null;
         }
@@ -58,8 +58,7 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
             l.PriceSource, l.BuyerUserId, (NeedAction)l.Action, l.MrpDemandId, l.IsModified, l.IsOpen, l.Notes, l.VariantInactive)).ToList();
         var sources = (await grid.ReadAsync<(long NeedLineId, long RequestId, long RequestLineId, decimal QtyBase)>().ConfigureAwait(false))
             .Select(s => (s.NeedLineId, new NeedLineSource(s.RequestId, s.RequestLineId, s.QtyBase))).ToList();
-        return new PurchaseNeedDetail(new PurchaseNeedHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.HorizonDate,
-            h.ParamsJson, h.CalculatedAt, h.CalculatedBy, h.Status, h.RowVersion), lines, sources);
+        return new PurchaseNeedDetail(header, lines, sources);
     }
 
     public async Task<IReadOnlyList<PurchaseNeedRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
@@ -102,9 +101,6 @@ public sealed class PurchaseNeedStore(IDbSession session) : IPurchaseNeedStore, 
         [.. (await session.Connection.QueryAsync<OpenNeedRow>(session.Proc("purch.usp_PurchaseNeed_OpenLines",
                 new { CompanyId = companyId, Variants = Tvp.Ids(itemVariantIds, "core.IdList") }, ct)).ConfigureAwait(false))
             .Where(r => r.OpenQtyBase > 0m)];
-
-    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, DateOnly HorizonDate, string? ParamsJson, DateTime CalculatedAt,
-        int CalculatedBy, byte Status, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, int? ItemVariantId, string? VariantCode, string? VariantName, string? Description, int? WarehouseId,
         DateOnly NeededBy, byte Origin, decimal QtyBase, int? PurchaseUomId, decimal UomFactor, decimal? ProjectedMinQty, decimal? ProjectedAtHorizonQty, decimal? MinQty,

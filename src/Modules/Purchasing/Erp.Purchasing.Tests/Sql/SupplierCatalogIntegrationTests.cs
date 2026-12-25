@@ -334,6 +334,7 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         var defaults = await Send(new GetSupplierTerms(supplier));
         Assert.Equal(("RON", (short)30, (short)7, false), (defaults.CurrencyCode, defaults.PaymentTermDays, defaults.LeadTimeDays, defaults.IsBlocked));
         Assert.Null(defaults.RowVersion);
+        Assert.Null(defaults.RequiresOrder);
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.SupplierTerms WHERE PartnerId = @supplier", new { supplier }));
 
         static SaveSupplierTerms Save(int partner, byte[]? version, Func<SaveSupplierTerms, SaveSupplierTerms>? change = null)

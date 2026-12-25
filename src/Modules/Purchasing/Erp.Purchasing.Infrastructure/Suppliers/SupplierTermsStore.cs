@@ -11,12 +11,12 @@ namespace Erp.Purchasing.Infrastructure.Suppliers;
 public sealed class SupplierTermsStore(IDbSession session) : ISupplierTermsStore
 {
     public async Task<SupplierTermsDetail> GetAsync(int companyId, int partnerId, CancellationToken ct) =>
-        Map(await session.Connection.QuerySingleAsync<Row>(session.Proc("purch.usp_SupplierTerms_Get",
-            new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false));
+        await session.Connection.QuerySingleAsync<SupplierTermsDetail>(session.Proc("purch.usp_SupplierTerms_Get",
+            new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false);
 
     public async Task<IReadOnlyList<SupplierTermsDetail>> ListAsync(int companyId, bool onlyBlocked, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(session.Proc("purch.usp_SupplierTerms_List",
-            new { CompanyId = companyId, OnlyBlocked = onlyBlocked }, ct)).ConfigureAwait(false)).Select(Map).ToList();
+        (await session.Connection.QueryAsync<SupplierTermsDetail>(session.Proc("purch.usp_SupplierTerms_List",
+            new { CompanyId = companyId, OnlyBlocked = onlyBlocked }, ct)).ConfigureAwait(false)).ToList();
 
     public Task<PurchasingSaved> SaveAsync(int companyId, SaveSupplierTerms t, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<PurchasingSaved>(session.Proc("purch.usp_SupplierTerms_Save", new
@@ -27,16 +27,4 @@ public sealed class SupplierTermsStore(IDbSession session) : ISupplierTermsStore
             t.OrderEmail, RequiresOrder = (byte?)t.RequiresOrder, t.ReceiptTolerancePct, t.ReceiptMinShelfLifePct, t.IsBlocked, t.BlockReason,
             t.IsCritical, t.Rating, t.Notes, t.RowVersion, ActorId = userId, t.ConfirmationRequired, t.AutoEmailSupplier,
         }, ct));
-
-    private static SupplierTermsDetail Map(Row r) => new(r.PartnerId, r.PartnerName, r.CurrencyCode, r.PaymentTermDays, r.PaymentMethodId, r.LeadTimeDays,
-        r.MinOrderAmount, r.Incoterm, r.IncotermPlace, r.TransportModeCode, r.TransactionNatureCode, r.DefaultWarehouseId, r.BuyerUserId,
-        r.DefaultOrderTransactionTypeId, r.DefaultReceiptTransactionTypeId, r.DefaultInvoiceTransactionTypeId, r.OrderChannel, r.OrderEmail,
-        r.RequiresOrder is { } ro ? (RequiresOrderPolicy)ro : null, r.ReceiptTolerancePct, r.ReceiptMinShelfLifePct, r.IsBlocked, r.BlockReason,
-        r.IsCritical, r.Rating, r.Notes, r.RowVersion, r.ConfirmationRequired, r.AutoEmailSupplier, r.PartnerEmail);
-
-    private sealed record Row(int PartnerId, string PartnerName, string CurrencyCode, short PaymentTermDays, int? PaymentMethodId, short LeadTimeDays,
-        decimal? MinOrderAmount, string? Incoterm, string? IncotermPlace, string? TransportModeCode, string? TransactionNatureCode, int? DefaultWarehouseId,
-        int? BuyerUserId, int? DefaultOrderTransactionTypeId, int? DefaultReceiptTransactionTypeId, int? DefaultInvoiceTransactionTypeId, byte OrderChannel,
-        string? OrderEmail, byte? RequiresOrder, decimal? ReceiptTolerancePct, decimal? ReceiptMinShelfLifePct, bool IsBlocked, string? BlockReason,
-        bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion, bool? ConfirmationRequired, bool AutoEmailSupplier, string? PartnerEmail);
 }

@@ -74,19 +74,13 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         return (saved.Id, saved.RowVersion);
     }
 
-    public async Task<PurchaseOrderSubmitted> SubmitAsync(int companyId, long id, string? number, int userId, CancellationToken ct)
-    {
-        var r = await session.Connection.QuerySingleAsync<SubmittedRow>(session.Proc("purch.usp_PurchaseOrder_Submit",
-            new { CompanyId = companyId, Id = id, Number = number, ActorId = userId }, ct)).ConfigureAwait(false);
-        return new PurchaseOrderSubmitted(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.RequiredLevel, r.CurrentLevel, r.NetAmountRon, r.PartnerId, r.RowVersion);
-    }
+    public Task<PurchaseOrderSubmitted> SubmitAsync(int companyId, long id, string? number, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<PurchaseOrderSubmitted>(session.Proc("purch.usp_PurchaseOrder_Submit",
+            new { CompanyId = companyId, Id = id, Number = number, ActorId = userId }, ct));
 
-    public async Task<PurchaseOrderWithdrawn> WithdrawAsync(int companyId, long id, string? reason, int userId, CancellationToken ct)
-    {
-        var r = await session.Connection.QuerySingleAsync<WithdrawnRow>(session.Proc("purch.usp_PurchaseOrder_Withdraw",
-            new { CompanyId = companyId, Id = id, Reason = reason, ActorId = userId }, ct)).ConfigureAwait(false);
-        return new PurchaseOrderWithdrawn(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.RowVersion);
-    }
+    public Task<PurchaseOrderWithdrawn> WithdrawAsync(int companyId, long id, string? reason, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<PurchaseOrderWithdrawn>(session.Proc("purch.usp_PurchaseOrder_Withdraw",
+            new { CompanyId = companyId, Id = id, Reason = reason, ActorId = userId }, ct));
 
     public Task DeleteAsync(int companyId, long id, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseOrder_Delete", new { CompanyId = companyId, Id = id }, ct));
@@ -147,44 +141,38 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
         {
             CompanyId = companyId, Id = c.OrderId, c.SupplierRef, c.Source, Lines = JsonSerializer.Serialize(c.Lines), ActorId = userId,
         }, ct)).ConfigureAwait(false);
-        var head = await sets.ReadSingleAsync<BriefRow>().ConfigureAwait(false);
+        var order = await sets.ReadSingleAsync<OrderBrief>().ConfigureAwait(false);
         var actions = (await sets.ReadAsync<ConfirmLineAction>().ConfigureAwait(false)).ToList();
         var lines = (await sets.ReadAsync<ConfirmedRow>().ConfigureAwait(false))
             .Select(r => new OrderConfirmedLine(r.ItemVariantId, r.RequestedDate, r.OrderedQty, r.ConfirmedQty, r.ConfirmedDate, r.HasDifference)).ToList();
-        return new ConfirmResult(new OrderBrief(head.Id, head.Number, (PurchaseOrderStatus)head.Status, head.Revision, head.PartnerId, head.RowVersion), actions, lines);
+        return new ConfirmResult(order, actions, lines);
     }
 
-    public async Task<PurchaseOrderRevised> ReviseAsync(int companyId, long id, string reason, OrderSave o, int userId, CancellationToken ct)
+    public Task<PurchaseOrderRevised> ReviseAsync(int companyId, long id, string reason, OrderSave o, int userId, CancellationToken ct)
     {
         var header = new
         {
             RequestedDate = o.RequestedDate, o.PaymentTermDays, o.AdvancePct, o.Incoterm, o.IncotermPlace, o.TransportModeCode, o.SupplierEmail, o.Language, o.NoteToSupplier,
             o.InternalNote, o.NetAmount, o.VatAmount, o.TotalAmount, o.NetAmountRon,
         };
-        var r = await session.Connection.QuerySingleAsync<RevisedRow>(session.Proc("purch.usp_PurchaseOrder_Revise", new
+        return session.Connection.QuerySingleAsync<PurchaseOrderRevised>(session.Proc("purch.usp_PurchaseOrder_Revise", new
         {
             CompanyId = companyId, Id = id, Reason = reason, Header = JsonSerializer.Serialize(header), Lines = JsonSerializer.Serialize(o.Lines), o.NetAmountRon, o.RowVersion,
             ActorId = userId,
-        }, ct)).ConfigureAwait(false);
-        return new PurchaseOrderRevised(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.Revision, r.PartnerId, r.NeedsApproval, r.NetAmountRonBefore, r.NetAmountRonAfter, r.RowVersion);
+        }, ct));
     }
 
     public Task MarkRevisionSentAsync(int companyId, long id, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseOrder_MarkRevisionSent", new { CompanyId = companyId, Id = id }, ct));
 
-    public async Task<PurchaseOrderCancelled> CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct)
-    {
-        var r = await session.Connection.QuerySingleAsync<CancelledRow>(session.Proc("purch.usp_PurchaseOrder_Cancel",
-            new { CompanyId = companyId, Id = id, Reason = reason, ActorId = userId }, ct)).ConfigureAwait(false);
-        return new PurchaseOrderCancelled(r.Id, r.Number, (PurchaseOrderStatus)r.Status, r.PartnerId, r.WasSent, r.RowVersion);
-    }
+    public Task<PurchaseOrderCancelled> CancelAsync(int companyId, long id, string reason, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<PurchaseOrderCancelled>(session.Proc("purch.usp_PurchaseOrder_Cancel",
+            new { CompanyId = companyId, Id = id, Reason = reason, ActorId = userId }, ct));
 
-    public async Task<StateRefresh> RefreshStateAsync(int companyId, long id, int userId, CancellationToken ct)
-    {
-        var r = await session.Connection.QuerySingleOrDefaultAsync<RefreshRow>(session.Proc("purch.usp_PurchaseOrder_RefreshState",
-            new { CompanyId = companyId, Id = id, ActorId = userId }, ct)).ConfigureAwait(false);
-        return r is null ? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Comanda nu există.") : new StateRefresh((PurchaseOrderStatus)r.OldStatus, (PurchaseOrderStatus)r.NewStatus);
-    }
+    public async Task<StateRefresh> RefreshStateAsync(int companyId, long id, int userId, CancellationToken ct) =>
+        await session.Connection.QuerySingleOrDefaultAsync<StateRefresh>(session.Proc("purch.usp_PurchaseOrder_RefreshState",
+            new { CompanyId = companyId, Id = id, ActorId = userId }, ct)).ConfigureAwait(false)
+        ?? throw new ErpException(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Comanda nu există.");
 
     public Task SetClosedRestFaultAsync(int companyId, long lineId, byte? fault, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseOrderLine_SetClosedRestFault", new { CompanyId = companyId, LineId = lineId, Fault = fault }, ct));
@@ -273,24 +261,11 @@ public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 
     private sealed record VatRow(int Id, decimal Percent);
 
-    private sealed record SubmittedRow(long Id, string Number, byte Status, byte RequiredLevel, byte CurrentLevel, decimal NetAmountRon, int PartnerId, byte[] RowVersion);
-
-    private sealed record WithdrawnRow(long Id, string? Number, byte Status, byte[] RowVersion);
-
     private sealed record DecidedRow(long Id, string Number, byte Status, byte CurrentLevel, byte RequiredLevel, bool LevelDone, int PartnerId, bool RevisionApproved,
         short Revision, byte[] RowVersion);
 
-    private sealed record BriefRow(long Id, string Number, byte Status, short Revision, int PartnerId, byte[] RowVersion);
-
     private sealed record ConfirmedRow(int ItemVariantId, int UomId, long LineId, long ScheduleId, decimal OrderedQty, decimal? ConfirmedQty, DateOnly? ConfirmedDate,
         DateOnly RequestedDate, bool HasDifference);
-
-    private sealed record RevisedRow(long Id, string Number, byte Status, short Revision, int PartnerId, bool NeedsApproval, decimal NetAmountRonBefore, decimal NetAmountRonAfter,
-        byte[] RowVersion);
-
-    private sealed record CancelledRow(long Id, string? Number, byte Status, int PartnerId, bool WasSent, byte[] RowVersion);
-
-    private sealed record RefreshRow(byte OldStatus, byte NewStatus);
 
     private sealed record RevisionRow(long Id, short Revision, DateTime ChangedAt, int ChangedBy, string Reason, decimal NetAmountRonBefore, decimal NetAmountRonAfter,
         bool RequiredReapproval, DateTime? SentAt, string? SnapshotJson);

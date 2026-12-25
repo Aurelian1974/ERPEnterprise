@@ -21,7 +21,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierReturn_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
+        var lines = (await sets.ReadAsync<SupplierReturnLineDto>().ConfigureAwait(false)).ToList();
         if (h is null)
         {
             return null;
@@ -31,9 +31,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
             new SupplierReturnHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, (TransactionMode)h.TransactionMode, h.PartnerId, h.PartnerName, h.DepotId,
                 h.WarehouseId, h.ReturnDate, h.CurrencyCode.Trim(), h.ExchangeRate, h.ReasonId, h.Reason, h.ExpectCreditNote, h.TransportUit, h.VehicleNo,
                 h.DriverName, (SupplierReturnStatus)h.Status, h.NetAmount, h.NetAmountRon, h.VatAmountRon, h.CostAmountRon, h.ValidatedAt, h.Notes, h.RowVersion),
-            [.. lines.Select(l => new SupplierReturnLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode, l.VariantName, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase,
-                l.LotId, l.LotCode, l.SerialId, l.SerialNo, l.SourceReceiptLineId, l.SourceTrackingId, l.SourceReceiptId, l.SourceReceiptNumber, l.UnitPrice, l.DiscountPct,
-                l.VatRateId, l.VatPercent, l.NetAmount, l.NetAmountRon, l.VatAmountRon, l.UnitCostRon, l.CostAmountRon, l.CostCenterId, l.ProjectId, l.StockMovementId))]);
+            lines);
     }
 
     public async Task<IReadOnlyList<ReturnReceiptLine>> GetReceiptLinesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds, CancellationToken ct) =>
@@ -81,11 +79,6 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
         int WarehouseId, DateOnly ReturnDate, string CurrencyCode, decimal ExchangeRate, int? ReasonId, string? Reason, bool ExpectCreditNote, string? TransportUit,
         string? VehicleNo, string? DriverName, byte Status, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal CostAmountRon, DateTime? ValidatedAt,
         int? ValidatedBy, string? Notes, int CreatedBy, byte[] RowVersion);
-
-    private sealed record LineRow(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal UomFactor, decimal Qty,
-        decimal QtyBase, int? LotId, string? LotCode, int? SerialId, string? SerialNo, long? SourceReceiptLineId, long? SourceTrackingId, long? SourceReceiptId,
-        string? SourceReceiptNumber, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon,
-        decimal? UnitCostRon, decimal? CostAmountRon, int? CostCenterId, int? ProjectId, long? StockMovementId);
 
     private sealed record ReceiptLineRow(long ReceiptId, string ReceiptNumber, int PartnerId, int? DepotId, int WarehouseId, string CurrencyCode, decimal ExchangeRate,
         long LineId, int ItemVariantId, int UomId, decimal UomFactor, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,

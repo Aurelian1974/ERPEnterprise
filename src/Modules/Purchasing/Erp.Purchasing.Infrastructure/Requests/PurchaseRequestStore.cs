@@ -18,17 +18,15 @@ public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestS
     public async Task<PurchaseRequestDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseRequest_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
-        var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        if (h is null)
+        var header = await grid.ReadSingleOrDefaultAsync<PurchaseRequestHeaderDto>().ConfigureAwait(false);
+        if (header is null)
         {
             return null;
         }
 
         var lines = (await grid.ReadAsync<PurchaseRequestLineDto>().ConfigureAwait(false)).ToList();
         var approvals = (await grid.ReadAsync<PurchaseOrderApprovalDto>().ConfigureAwait(false)).ToList();
-        return new PurchaseRequestDetail(new PurchaseRequestHeaderDto(h.Id, h.Number, h.DocDate, h.TransactionTypeId, h.RequesterUserId,
-            h.RequesterName, h.CostCenterId, h.ProjectId, h.WarehouseId, h.NeededBy, h.Priority, h.Justification, (PurchaseRequestStatus)h.Status,
-            h.EstimatedValueRon, h.RequiredLevel, h.CurrentLevel, h.SubmittedAt, h.ApprovedAt, h.CreatedBy, h.RowVersion), lines, approvals);
+        return new PurchaseRequestDetail(header, lines, approvals);
     }
 
     public async Task<IReadOnlyList<RequestItemData>> GetItemDataAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, CancellationToken ct)
@@ -88,10 +86,6 @@ public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestS
         var r = await session.Connection.QuerySingleAsync<DecidedRow>(session.Proc(procedure, parameters, ct)).ConfigureAwait(false);
         return new PurchaseRequestDecided(r.Id, r.Number ?? string.Empty, (PurchaseRequestStatus)r.Status, r.CurrentLevel, r.RequiredLevel, r.EstimatedValueRon, r.RowVersion);
     }
-
-    private sealed record HeaderRow(long Id, string? Number, DateOnly DocDate, int TransactionTypeId, int RequesterUserId, string RequesterName, int? CostCenterId,
-        int? ProjectId, int? WarehouseId, DateOnly NeededBy, byte Priority, string? Justification, byte Status, decimal EstimatedValueRon, byte RequiredLevel,
-        byte CurrentLevel, DateTime? SubmittedAt, DateTime? ApprovedAt, int CreatedBy, byte[] RowVersion);
 
     private sealed record DecidedRow(long Id, string? Number, byte Status, byte CurrentLevel, byte RequiredLevel, decimal EstimatedValueRon, byte[] RowVersion);
 }

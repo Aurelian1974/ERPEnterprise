@@ -10,12 +10,8 @@ namespace Erp.Purchasing.Infrastructure.Settings;
 public sealed class BuyerAssignmentStore(IDbSession session) : IBuyerAssignmentStore
 {
     public async Task<IReadOnlyList<BuyerAssignmentDto>> ListAsync(int companyId, int? partnerId, int? itemGroupId, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(session.Proc("purch.usp_BuyerAssignment_List",
-            new { CompanyId = companyId, PartnerId = partnerId, ItemGroupId = itemGroupId }, ct)).ConfigureAwait(false))
-        .Select(r => new BuyerAssignmentDto(r.Id, r.UserId, r.UserName, r.PartnerId, r.PartnerName, r.ItemGroupId, r.ItemGroupName, r.IsPrimary,
-            r.SubstituteUserId, r.SubstituteUserName, r.ValidFrom,
-            r.ValidTo, r.RowVersion))
-        .ToList();
+        (await session.Connection.QueryAsync<BuyerAssignmentDto>(session.Proc("purch.usp_BuyerAssignment_List",
+            new { CompanyId = companyId, PartnerId = partnerId, ItemGroupId = itemGroupId }, ct)).ConfigureAwait(false)).ToList();
 
     public Task<PurchasingSaved> SaveAsync(int companyId, SaveBuyerAssignment a, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<PurchasingSaved>(session.Proc("purch.usp_BuyerAssignment_Save", new
@@ -26,7 +22,4 @@ public sealed class BuyerAssignmentStore(IDbSession session) : IBuyerAssignmentS
 
     public Task DeleteAsync(int companyId, int id, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_BuyerAssignment_Delete", new { CompanyId = companyId, Id = id }, ct));
-
-    private sealed record Row(int Id, int UserId, string UserName, int? PartnerId, string? PartnerName, int? ItemGroupId, string? ItemGroupName,
-        bool IsPrimary, int? SubstituteUserId, string? SubstituteUserName, DateOnly? ValidFrom, DateOnly? ValidTo, byte[] RowVersion);
 }

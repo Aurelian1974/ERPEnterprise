@@ -44,11 +44,8 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
     public Task MarkReportSentAsync(int companyId, long receiptId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_ReceiptReport_MarkSent", new { CompanyId = companyId, ReceiptId = receiptId }, ct));
 
-    public async Task<ReceiptSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct)
-    {
-        var r = await session.Connection.QuerySingleAsync<SettingsRow>(session.Proc("purch.usp_ReceiptSettings_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
-        return new ReceiptSettingsDto(r.BlindReceipt, r.BlindRecountAllowed, r.ReceiptCommitteeMode, r.ReceiptCommitteeAboveRon, r.ReceiptMinShelfLifePct, r.RowVersion);
-    }
+    public Task<ReceiptSettingsDto> GetSettingsAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<ReceiptSettingsDto>(session.Proc("purch.usp_ReceiptSettings_Get", new { CompanyId = companyId }, ct));
 
     public Task<byte[]> SaveSettingsAsync(int companyId, ReceiptSettingsDto s, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_ReceiptSettings_Save", new
@@ -57,7 +54,4 @@ public sealed class ReceiptCommitteeStore(IDbSession session) : IReceiptCommitte
         }, ct));
 
     private sealed record ReportRow(long Id, long ReceiptId, string? Number, DateOnly ReportDate, string? Conclusion, DateTime? SentToSupplierAt, byte[] RowVersion);
-
-    private sealed record SettingsRow(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct,
-        byte[] RowVersion);
 }

@@ -258,6 +258,7 @@ public sealed class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<
         await Send(new ValidateSupplierInvoice(generated.Id));
         var invoice = await Send(new GetSupplierInvoice(generated.Id));
         var match = invoice.Matches!.Single();
+        Assert.Null(match.Decision);
         await Send(new DecideInvoiceDifference(generated.Id, match.Id, MatchDecision.CreditNoteRequested, "PVR"));
         Assert.Equal((byte?)3, (await Send(new GetSupplierInvoice(generated.Id))).Header.PaymentBlockReason);
 

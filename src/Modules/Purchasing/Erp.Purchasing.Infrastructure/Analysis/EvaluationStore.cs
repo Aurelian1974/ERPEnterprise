@@ -30,19 +30,15 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     public async Task<SupplierEvaluationDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierEvaluation_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
-        var h = await grid.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        if (h is null)
+        var header = await grid.ReadSingleOrDefaultAsync<EvaluationHeaderDto>().ConfigureAwait(false);
+        if (header is null)
         {
             return null;
         }
 
         var criteria = (await grid.ReadAsync<EvaluationCriterionDto>().ConfigureAwait(false)).ToList();
         var actions = (await grid.ReadAsync<EvaluationActionDto>().ConfigureAwait(false)).ToList();
-        return new SupplierEvaluationDetail(new EvaluationHeaderDto(h.Id, h.Number, h.CampaignId, h.PartnerId, h.PartnerName, h.BuyerUserId, h.PeriodFrom,
-            h.PeriodTo, h.Deliveries, h.OtdPct, h.InFullPct, h.OtifPct, h.QualityIssuePct, h.PriceDeviationPct, h.InvoiceMatchPct, h.RfqResponsePct,
-            h.ActualLeadTimeDays, h.SpendRon, h.CalculatedScore, h.CalculatedClass, h.ManualScore, h.FinalScore, h.FinalClass, h.ProposedDecision, h.Decision, h.DecisionReason,
-            h.NextEvaluationDate, h.Status, h.SubmittedAt, h.ApprovedBy, h.ApprovedAt, h.ReturnComment, h.RowVersion,
-            h.SupplierBlocked, h.SupplierBlockReason), criteria, actions);
+        return new SupplierEvaluationDetail(header, criteria, actions);
     }
 
     public async Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
@@ -80,10 +76,4 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
     public async Task<(byte AutoWeightPct, byte FrequencyMonths)> GetEvaluationSettingsAsync(int companyId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<(byte, byte)?>(session.Sql(
             "SELECT AutoWeightPct, EvaluationFrequencyMonths FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId", new { CompanyId = companyId }, ct)).ConfigureAwait(false) ?? ((byte)80, (byte)12);
-
-    private sealed record HeaderRow(long Id, string? Number, int? CampaignId, int PartnerId, string PartnerName, int? BuyerUserId, DateOnly PeriodFrom, DateOnly PeriodTo,
-        int Deliveries, decimal? OtdPct, decimal? InFullPct, decimal? OtifPct, decimal? QualityIssuePct, decimal? PriceDeviationPct, decimal? InvoiceMatchPct,
-        decimal? RfqResponsePct, decimal? ActualLeadTimeDays, decimal SpendRon, decimal? CalculatedScore, byte CalculatedClass, decimal? ManualScore, decimal? FinalScore,
-        byte FinalClass, byte? ProposedDecision, byte? Decision, string? DecisionReason, DateOnly? NextEvaluationDate, byte Status, DateTime? SubmittedAt, int? ApprovedBy,
-        DateTime? ApprovedAt, string? ReturnComment, byte[] RowVersion, bool SupplierBlocked, string? SupplierBlockReason);
 }

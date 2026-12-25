@@ -79,9 +79,8 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         // Două seturi: rândurile paginii și totalul pe căutare, numărat separat (o pagină de dincolo de capăt e goală, dar își păstrează totalul).
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_CustomsDeclaration_Register",
             new { CompanyId = companyId, Search = search.Text, search.Skip, search.Take }, ct)).ConfigureAwait(false);
-        var rows = (await sets.ReadAsync<RegisterRow>().ConfigureAwait(false)).ToList();
-        return new(await sets.ReadSingleAsync<int>().ConfigureAwait(false), [.. rows.Select(r => new CustomsDeclarationRow(r.Id, r.Number, r.Mrn, r.DeclarationDate, r.PartnerId, r.PartnerName,
-            (ImportVatPaymentMode)r.VatPaymentMode, r.CustomsValueRon, r.DutyRon, r.VatRon, (CustomsDeclarationStatus)r.Status))]);
+        var rows = (await sets.ReadAsync<CustomsDeclarationRow>().ConfigureAwait(false)).ToList();
+        return new(await sets.ReadSingleAsync<int>().ConfigureAwait(false), rows);
     }
 
     public Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct) =>
@@ -117,9 +116,6 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     }
 
     private sealed record InvoiceRow(long InvoiceId, int PartnerId, string CurrencyCode, decimal ExchangeRate, byte Status, string VatOperationType, string? DispatchCountryCode);
-
-    private sealed record RegisterRow(long Id, string? Number, string Mrn, DateOnly DeclarationDate, int PartnerId, string PartnerName, byte VatPaymentMode, decimal CustomsValueRon,
-        decimal DutyRon, decimal VatRon, byte Status);
 
     private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, int PartnerId, string PartnerName, string Mrn, DateOnly DeclarationDate,
         string? CustomsOfficeCode, int? BrokerPartnerId, string? DispatchCountryCode, string? OriginCountryCode, string PreferenceCode, string? ProofOfOriginType,
@@ -196,9 +192,8 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     }
 
     public async Task<IReadOnlyList<ReceiptLineCostDto>> GetReceiptLineCostsAsync(int companyId, long receiptId, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<(long ReceiptLineId, byte Component, string SourceType, long SourceLineId, decimal AmountRon)>(session.Proc(
-                "purch.usp_ImportReceipt_Costs", new { CompanyId = companyId, ReceiptId = receiptId }, ct)).ConfigureAwait(false))
-            .Select(r => new ReceiptLineCostDto(r.ReceiptLineId, (LandedCostComponent)r.Component, r.SourceType, r.SourceLineId, r.AmountRon))];
+        [.. await session.Connection.QueryAsync<ReceiptLineCostDto>(session.Proc("purch.usp_ImportReceipt_Costs",
+            new { CompanyId = companyId, ReceiptId = receiptId }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<(long ReceiptId, int WarehouseId)>> GetReceiptWarehousesAsync(int companyId, IReadOnlyCollection<long> receiptIds, CancellationToken ct)
     {

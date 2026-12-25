@@ -91,6 +91,24 @@ public sealed class DeliveryNoteIntegrationTests(PurchasingDatabase database) : 
     }
 
     [Fact]
+    public async Task The_list_shows_the_state_and_the_received_quantity_and_keeps_only_the_open_notes_on_request()
+    {
+        var (_, note, supplier, warehouse, variant) = await OrderWithNote(100m, "IC 7001");
+        var cancelled = await Send(new SaveSupplierDeliveryNote(null, null, supplier, null, warehouse, "IC 7002", Today, null, null, null, null, null, null,
+            [new DeliveryNoteLineInput(variant, note.Lines[0].UomId, 5m, null, null, null, null)], null));
+        await Send(new CancelSupplierDeliveryNote(cancelled.Id));
+        var receipt = (await Send(new GenerateGoodsReceipt(await TransactionId("NIR-AV"), [NotePick(note.Header.Id, note.Lines[0].Id, 70m)], null, null))).Single();
+        await Send(new ValidateGoodsReceipt(receipt.Id));
+
+        var all = await Send(new ListSupplierDeliveryNotes(PartnerId: supplier));
+        Assert.Equal([(cancelled.Id, "IC 7002", DeliveryNoteStatus.Cancelled, 5m, 0m), (note.Header.Id, "IC 7001", DeliveryNoteStatus.InReceipt, 100m, 70m)],
+            all.Select(n => (n.Id, n.SupplierDocNo, n.Status, n.QtyBase, n.ReceivedBase)));
+
+        Assert.Equal([cancelled.Id], (await Send(new ListSupplierDeliveryNotes(DeliveryNoteStatus.Cancelled, supplier))).Select(n => n.Id));
+        Assert.Equal([note.Header.Id], (await Send(new ListSupplierDeliveryNotes(PartnerId: supplier, OnlyPending: true))).Select(n => n.Id));
+    }
+
+    [Fact]
     public async Task A_short_delivery_keeps_the_order_open_unless_the_remainder_is_closed_at_validation()
     {
         // Lipsa reclamată cere comisie la modul implicit (A4 3.6); testul vizează comanda, nu comisia, deci o oprește.

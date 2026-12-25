@@ -41,11 +41,11 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
         var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
-        var lines = (await sets.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
+        var lines = (await sets.ReadAsync<SupplierInvoiceLineDto>().ConfigureAwait(false)).ToList();
         var vat = (await sets.ReadAsync<InvoiceVatDto>().ConfigureAwait(false)).ToList();
         var schedule = (await sets.ReadAsync<InvoiceScheduleDto>().ConfigureAwait(false)).ToList();
         var splits = (await sets.ReadAsync<InvoiceSplitDto>().ConfigureAwait(false)).ToList();
-        var matches = (await sets.ReadAsync<MatchRow>().ConfigureAwait(false)).ToList();
+        var matches = (await sets.ReadAsync<InvoiceMatchDto>().ConfigureAwait(false)).ToList();
         if (h is null)
         {
             return null;
@@ -58,15 +58,11 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
                 h.IsInternalReversal, h.MatchStatus, h.ApprovalStatus, h.PaymentBlockReason, (SupplierInvoiceStatus)h.Status, h.NetAmount, h.VatAmount, h.TotalAmount,
                 h.NetAmountRon, h.VatAmountRon, h.TotalAmountRon, h.SupplierTotalAmount, h.CostCenterId, h.ProjectId, h.WarehouseId, h.ReceiptId, h.Notes, h.ValidatedAt,
                 h.RowVersion, h.RequiredApprovalLevel, h.CurrentApprovalLevel, h.CreatedBy, h.SubmittedBy),
-            [.. lines.Select(l => new SupplierInvoiceLineDto(l.Id, l.LineNumber, (InvoiceLineKind)l.LineKind, l.ItemVariantId, l.VariantCode, l.VariantName, l.ItemId,
-                l.IsStockable, l.UomId, l.UomCode, l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, l.VatRateCode, l.VatPercent,
-                l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
-                l.SourceLineId, l.SourceNumber, l.Notes, l.AdvanceInvoiceId, l.NonStockAssetKind, l.AssetReleaseReason, l.ReceiptNetAmountRon))],
+            lines,
             [.. vat],
             [.. schedule],
             [.. splits],
-            [.. matches.Select(m => new InvoiceMatchDto(m.Id, m.LineId, m.OrderLineId, m.ReceiptLineId, m.MatchedQty, m.OrderPrice, m.ReceiptPrice, m.InvoicePrice, m.QtyDiff,
-                m.PriceDiffAmountRon, (InvoiceMatchResult)m.Result, m.Decision is { } d ? (MatchDecision)d : null, m.Reason, m.DecidedBy, m.DecidedAt, m.LandedCostId))]);
+            matches);
     }
 
     public async Task<IReadOnlyList<InvoiceSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct) =>
@@ -202,15 +198,6 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         byte MatchStatus, byte ApprovalStatus, byte? PaymentBlockReason, byte Status, decimal NetAmount, decimal VatAmount, decimal TotalAmount, decimal NetAmountRon,
         decimal VatAmountRon, decimal TotalAmountRon, decimal? SupplierTotalAmount, int? CostCenterId, int? ProjectId, int? WarehouseId, long? ReceiptId, string? Notes,
         DateTime? ValidatedAt, int CreatedBy, byte[] RowVersion, byte? RequiredApprovalLevel, byte? CurrentApprovalLevel, int? SubmittedBy);
-
-    private sealed record MatchRow(long Id, long LineId, long? OrderLineId, long? ReceiptLineId, decimal MatchedQty, decimal? OrderPrice, decimal? ReceiptPrice,
-        decimal InvoicePrice, decimal QtyDiff, decimal PriceDiffAmountRon, byte Result, byte? Decision, string? Reason, int? DecidedBy, DateTime? DecidedAt, int? LandedCostId);
-
-    private sealed record LineRow(long Id, short LineNumber, byte LineKind, int ItemVariantId, string VariantCode, string VariantName, int ItemId, bool IsStockable, int UomId,
-        string UomCode, decimal UomFactor, decimal Qty, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, decimal NetAmount, decimal NetAmountRon, int VatRateId,
-        string VatRateCode, decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal VatAmount, decimal VatAmountRon, decimal ReceiptVatAmountRon,
-        int? CostCenterId, int? ProjectId, string? SourceDocumentType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, string? Notes,
-        long? AdvanceInvoiceId, byte NonStockAssetKind, string? AssetReleaseReason, decimal ReceiptNetAmountRon);
 
     private sealed record SourceRow(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
         decimal UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, decimal ExchangeRate, bool IsStockable,

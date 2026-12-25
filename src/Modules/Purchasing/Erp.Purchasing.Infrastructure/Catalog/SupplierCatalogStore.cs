@@ -12,13 +12,8 @@ namespace Erp.Purchasing.Infrastructure.Catalog;
 public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogStore
 {
     public async Task<IReadOnlyList<SupplierItemRow>> ListItemsAsync(int companyId, int? partnerId, int? itemVariantId, bool includeInactive, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<ItemRow>(session.Proc("purch.usp_SupplierItem_List",
-            new { CompanyId = companyId, PartnerId = partnerId, ItemVariantId = itemVariantId, IncludeInactive = includeInactive }, ct)).ConfigureAwait(false))
-        .Select(r => new SupplierItemRow(r.Id, r.CompanyId, r.PartnerId, r.PartnerName, r.ItemVariantId, r.VariantCode, r.VariantName, r.SupplierCode,
-            r.SupplierName, r.Gtin, r.PurchaseUomId, r.PurchaseUomCode, r.MinOrderQty, r.OrderMultiple, r.LeadTimeDays, r.IsPreferred,
-            r.CountryOfOriginCode, r.LastPrice, r.LastPriceCurrency, r.LastPurchaseDate, r.Source, r.IsActive,
-            r.VariantIsActive, r.RowVersion))
-        .ToList();
+        (await session.Connection.QueryAsync<SupplierItemRow>(session.Proc("purch.usp_SupplierItem_List",
+            new { CompanyId = companyId, PartnerId = partnerId, ItemVariantId = itemVariantId, IncludeInactive = includeInactive }, ct)).ConfigureAwait(false)).ToList();
 
     public Task<PurchasingSaved> SaveItemAsync(int companyId, SaveSupplierItem i, string? supplierNameSearch, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<PurchasingSaved>(session.Proc("purch.usp_SupplierItem_Save", new
@@ -83,9 +78,4 @@ public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogS
     public async Task<IReadOnlyList<SupplierItemDto>> ListForVariantAsync(int companyId, int itemVariantId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SupplierItemDto>(session.Proc("purch.usp_SupplierItem_ListForVariant",
             new { CompanyId = companyId, ItemVariantId = itemVariantId }, ct)).ConfigureAwait(false)).ToList();
-
-    private sealed record ItemRow(int Id, int? CompanyId, int PartnerId, string PartnerName, int ItemVariantId, string VariantCode, string VariantName,
-        string? SupplierCode, string? SupplierName, string? Gtin, int PurchaseUomId, string PurchaseUomCode, decimal? MinOrderQty, decimal? OrderMultiple,
-        short? LeadTimeDays, bool IsPreferred, string? CountryOfOriginCode, decimal? LastPrice, string? LastPriceCurrency, DateOnly? LastPurchaseDate,
-        byte Source, bool IsActive, bool VariantIsActive, byte[] RowVersion);
 }

@@ -10,19 +10,8 @@ namespace Erp.Purchasing.Infrastructure.Settings;
 /// <summary>Setarile de achizitii ale firmei prin purch.usp_PurchaseSettings_* (A1 3.7).</summary>
 public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSettingsStore
 {
-    public async Task<PurchaseSettingsDto> GetAsync(int companyId, CancellationToken ct)
-    {
-        var r = await session.Connection.QuerySingleAsync<Row>(session.Proc("purch.usp_PurchaseSettings_Get", new { CompanyId = companyId }, ct)).ConfigureAwait(false);
-        return new PurchaseSettingsDto(r.AllowInvoiceWithReceipt, r.ReceiptTolerancePct, r.UnderDeliveryAutoClosePct, (RequiresOrderPolicy)r.RequiresOrder,
-            r.RequiresOrderAboveAmount, r.BlindReceipt, r.ReceiptDateRule, r.PriceVarianceTolerancePct, r.PriceVarianceToleranceAmount,
-            r.QtyVarianceTolerancePct, r.EInvoiceAutoMatch, r.EInvoiceAutoLearn, r.EInvoiceAutoDraft, r.DefaultReceiptWarehouseId, r.OrderPdfTemplateId,
-            r.RowVersion, r.OrderConfirmationRequired, r.OrderConfirmationReminderDays, r.OverdueReminderDays, r.OrderReapprovalTolerancePct, r.OrderSendMode,
-            r.ReceiveServicesOnReceipt, r.InvoiceApprovalWithoutOrderAboveRon, r.PaymentBlockOnDifferences, r.DomesticEInvoiceRequired, r.VatRoundingToleranceRon,
-            r.GoodsInTransitReclass, r.InboxAssignment, r.RegistrationDeadlineDays, r.ImportCostRate, r.IntraEuCostRate, r.WaitForCostsOnImportReceipt,
-            r.ViesCheckOnInvoice, r.DefaultCustomsBrokerId, r.LandedCostAutoValidateBelowRon, r.NeedReviewDays, r.RfqRequiredAboveRon, r.MinQuotesAboveRon,
-            r.MinQuotesCount, r.RfqResponseDays, r.QuoteComparisonBasis, r.QuoteWeightPrice, r.QuoteWeightLeadTime, r.QuoteWeightPaymentTerm, r.QuoteWeightRating,
-            r.ApprovalReminderHours, r.FreightItemVariantId, r.FreightItemLabel);
-    }
+    public Task<PurchaseSettingsDto> GetAsync(int companyId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<PurchaseSettingsDto>(session.Proc("purch.usp_PurchaseSettings_Get", new { CompanyId = companyId }, ct));
 
     public Task EnsureAsync(int companyId, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_PurchaseSettings_Ensure",
@@ -41,17 +30,6 @@ public sealed class PurchaseSettingsStore(IDbSession session) : IPurchaseSetting
             s.NeedReviewDays, s.RfqRequiredAboveRon, s.MinQuotesAboveRon, s.MinQuotesCount, s.RfqResponseDays, s.QuoteComparisonBasis, s.QuoteWeightPrice,
             s.QuoteWeightLeadTime, s.QuoteWeightPaymentTerm, s.QuoteWeightRating, s.ApprovalReminderHours, s.FreightItemVariantId,
         }, ct));
-
-    private sealed record Row(bool AllowInvoiceWithReceipt, decimal ReceiptTolerancePct, decimal UnderDeliveryAutoClosePct, byte RequiresOrder,
-        decimal? RequiresOrderAboveAmount, bool BlindReceipt, byte ReceiptDateRule, decimal PriceVarianceTolerancePct, decimal PriceVarianceToleranceAmount,
-        decimal QtyVarianceTolerancePct, bool EInvoiceAutoMatch, bool EInvoiceAutoLearn, bool EInvoiceAutoDraft, int? DefaultReceiptWarehouseId,
-        int? OrderPdfTemplateId, byte[] RowVersion, bool OrderConfirmationRequired, byte OrderConfirmationReminderDays, byte OverdueReminderDays,
-        decimal OrderReapprovalTolerancePct, byte OrderSendMode, bool ReceiveServicesOnReceipt, decimal InvoiceApprovalWithoutOrderAboveRon,
-        bool PaymentBlockOnDifferences, byte DomesticEInvoiceRequired, decimal VatRoundingToleranceRon, bool GoodsInTransitReclass, byte InboxAssignment,
-        byte RegistrationDeadlineDays, byte ImportCostRate, byte IntraEuCostRate, bool WaitForCostsOnImportReceipt, bool ViesCheckOnInvoice,
-        int? DefaultCustomsBrokerId, decimal LandedCostAutoValidateBelowRon, short NeedReviewDays, decimal RfqRequiredAboveRon, decimal MinQuotesAboveRon,
-        byte MinQuotesCount, byte RfqResponseDays, byte QuoteComparisonBasis, byte QuoteWeightPrice, byte QuoteWeightLeadTime, byte QuoteWeightPaymentTerm,
-        byte QuoteWeightRating, short ApprovalReminderHours, int? FreightItemVariantId, string? FreightItemLabel);
 }
 
 /// <summary>Setarile firmei pentru celelalte parti si module (A1 6): citire fara scriere, cu valorile implicite pentru firma neactivata.</summary>

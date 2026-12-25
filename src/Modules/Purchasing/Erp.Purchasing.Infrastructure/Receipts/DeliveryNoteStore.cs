@@ -11,29 +11,19 @@ namespace Erp.Purchasing.Infrastructure.Receipts;
 public sealed class SupplierDeliveryNoteStore(IDbSession session) : ISupplierDeliveryNoteStore
 {
     public async Task<IReadOnlyList<DeliveryNoteRow>> ListAsync(int companyId, DeliveryNoteStatus? status, int? partnerId, bool onlyPending, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_DeliveryNote_List", new
+        [.. await session.Connection.QueryAsync<DeliveryNoteRow>(session.Proc("purch.usp_DeliveryNote_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, OnlyPending = onlyPending,
-        }, ct)).ConfigureAwait(false)).Select(r => new DeliveryNoteRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.SupplierDocNo, r.SupplierDocDate,
-            r.ArrivedAt, (DeliveryNoteStatus)r.Status, r.TransportUit, r.QtyBase, r.ReceivedBase, r.RowVersion))];
+        }, ct)).ConfigureAwait(false)];
 
     public async Task<DeliveryNoteDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_DeliveryNote_Get", new { CompanyId = companyId, Id = id }, ct)).ConfigureAwait(false);
-        var h = await sets.ReadSingleOrDefaultAsync<HeaderRow>().ConfigureAwait(false);
+        var header = await sets.ReadSingleOrDefaultAsync<DeliveryNoteHeaderDto>().ConfigureAwait(false);
         var lines = (await sets.ReadAsync<DeliveryNoteLineDto>().ConfigureAwait(false)).ToList();
         var orders = (await sets.ReadAsync<DeliveryNoteOrderRef>().ConfigureAwait(false)).ToList();
         var receipts = (await sets.ReadAsync<DeliveryNoteReceiptRef>().ConfigureAwait(false)).ToList();
-        if (h is null)
-        {
-            return null;
-        }
-
-        var header = new DeliveryNoteHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, h.PartnerId, h.PartnerName, h.DepotId, h.WarehouseId, h.SupplierDocNo,
-            h.SupplierDocDate, h.ArrivedAt, h.VehicleNo, h.DriverName, h.CarrierPartnerId, h.TransportUit, (DeliveryNoteStatus)h.Status, h.Notes, h.CreatedBy,
-            h.RowVersion);
-        return new DeliveryNoteDetail(header, [.. lines],
-            orders, receipts);
+        return header is null ? null : new DeliveryNoteDetail(header, lines, orders, receipts);
     }
 
     public async Task<DeliveryNoteWritten> SaveAsync(int companyId, DeliveryNoteSave n, int userId, CancellationToken ct)
@@ -57,11 +47,4 @@ public sealed class SupplierDeliveryNoteStore(IDbSession session) : ISupplierDel
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record LineIdRow(short LineNumber, long LineId);
-
-    private sealed record ListRow(long Id, string Number, int PartnerId, string PartnerName, int WarehouseId, string SupplierDocNo, DateOnly SupplierDocDate, DateTime ArrivedAt, byte Status,
-        string? TransportUit, decimal QtyBase, decimal ReceivedBase, byte[] RowVersion);
-
-    private sealed record HeaderRow(long Id, string Number, int TransactionTypeId, string TransactionCode, int PartnerId, string PartnerName, int? DepotId, int WarehouseId,
-        string SupplierDocNo, DateOnly SupplierDocDate, DateTime ArrivedAt, string? VehicleNo, string? DriverName, int? CarrierPartnerId, string? TransportUit, byte Status, string? Notes,
-        int CreatedBy, byte[] RowVersion);
 }
