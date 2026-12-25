@@ -1,9 +1,10 @@
 import { contextQuery } from '../app/node';
 import { ownerQuery } from '../org/owner';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, paths } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 
 type Schemas = components['schemas'];
 export type PartnerPage = Schemas['PartnerPageDto'];
@@ -52,7 +53,7 @@ export interface PartnerCriteria {
 export const PAGE_SIZE = 50;
 
 // Partenerii sunt la nivelul instalarii; permisiunile si proprietatile valabile tin de firma curenta (antetul X-Company-Id,
-// pus de client). La schimbarea firmei, antetul aplicatiei reincarca toate interogarile.
+// pus de client). La schimbarea firmei aplicatia se reincarca intreaga.
 export const partnerKeys = {
   all: ['core', 'partners'] as const,
   list: (criteria: PartnerCriteria) => ['core', 'partners', 'list', criteria] as const,
@@ -89,8 +90,7 @@ export function searchQuery(criteria: PartnerCriteria): SearchQuery {
 export function usePartners(criteria: PartnerCriteria) {
   return useQuery({
     queryKey: partnerKeys.list(criteria),
-    // Pagina anterioara ramane afisata cat se incarca urmatoarea (UI-12: fara golirea listei la fiecare tasta).
-    placeholderData: keepPreviousData,
+    ...pagedQuery(criteria.page),
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET('/api/core/partners', {

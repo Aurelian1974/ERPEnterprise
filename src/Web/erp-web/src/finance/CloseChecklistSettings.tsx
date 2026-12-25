@@ -5,6 +5,7 @@ import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { t, type TextKey } from '../i18n';
 
@@ -27,6 +28,7 @@ export function CloseChecklistSettings({ checklist }: { readonly checklist: Chec
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  useUnsavedChanges(code !== '' || name !== '' || description !== '');
 
   const save = exclusive(async (action: () => Promise<Checklist>, message: TextKey, after?: () => void) => {
     setError(undefined);

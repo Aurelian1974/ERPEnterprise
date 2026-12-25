@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 import { PAGE_SIZE } from '../partners/partnerApi';
 
 // Importul și costurile de achiziție (02.04 A6): DVI-ul, datele de comerț exterior ale facturii și VIES, costurile NIR-ului de import, repartizarea (CA-NIR),
@@ -124,8 +125,7 @@ export const customsQuery = (search: string, page: number) => ({
 export function useCustomsDeclarations(search: string, page: number) {
   return useQuery({
     queryKey: importKeys.customsPage(search, page),
-    // Pagina anterioară rămâne afișată cât se încarcă următoarea (UI-12).
-    placeholderData: keepPreviousData,
+    ...pagedQuery(page),
     queryFn: async ({ signal }) =>
       unwrap(await api.GET('/api/purchasing/customs-declarations/register', { params: { query: customsQuery(search, page) }, signal })),
   });

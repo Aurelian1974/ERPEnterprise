@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browser } from '../app/browser';
-import { authMiddleware, loginUrl } from './client';
+import { api, authMiddleware, loginUrl } from './client';
+import { watchWrites } from './pendingWrites';
 
 type OnResponse = NonNullable<typeof authMiddleware.onResponse>;
 type OnRequest = NonNullable<typeof authMiddleware.onRequest>;
@@ -58,5 +59,49 @@ describe('clientul API', () => {
 
     expect(post.headers.get('X-XSRF-TOKEN')).toBe('token/test');
     expect(get.headers.has('X-XSRF-TOKEN')).toBe(false);
+  });
+});
+
+describe('urmărirea scrierilor trimise prin clientul API', () => {
+  const baseUrl = 'https://erp';
+  let answer: (response: Response) => void = () => undefined;
+  const sent = vi.fn<(request: Request) => Promise<Response>>(() => new Promise((resolve) => (answer = resolve)));
+
+  beforeEach(() => {
+    sent.mockClear();
+    vi.stubGlobal('fetch', sent);
+    document.cookie = 'XSRF-TOKEN=token';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  });
+
+  /** Urmărirea pornită după ce cererea a plecat; `done` rămâne nedefinit cât se așteaptă. */
+  async function watchSent() {
+    await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    const state: { done?: boolean } = {};
+    void watchWrites()().then((saved) => (state.done = saved));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return state;
+  }
+
+  it.each([
+    { status: 200, saved: true },
+    { status: 400, saved: false },
+  ])('o scriere se așteaptă până la răspuns; la $status, reușită: $saved', async ({ status, saved }) => {
+    void api.PUT('/api/finance/close-checklist/auto-soft-close', { baseUrl, body: { day: 5 } });
+    const state = await watchSent();
+    expect(state.done).toBeUndefined();
+
+    answer(Response.json({}, { status }));
+    await vi.waitFor(() => expect(state.done).toBe(saved));
+  });
+
+  it('o citire nu se așteaptă', async () => {
+    void api.GET('/api/core/me', { baseUrl });
+    expect((await watchSent()).done).toBe(true);
+    answer(Response.json({}));
   });
 });

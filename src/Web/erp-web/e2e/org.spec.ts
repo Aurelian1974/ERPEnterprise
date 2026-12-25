@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { newFiscalCode, signInFirstTime } from './helpers';
+import { apiHeaders, company } from './purchasing-fixture';
 
 /** Alege o valoare dintr-un DropDownList Syncfusion ca utilizatorul de la tastatura: deschide lista, scrie, Enter. */
 async function choose(page: Page, fieldId: string, text: string, typed = text.slice(0, 4)) {
@@ -36,6 +37,17 @@ async function choose(page: Page, fieldId: string, text: string, typed = text.sl
   await expect(page.locator(`#${fieldId}`)).toHaveValue(text);
   // Lista inchisa complet inainte de urmatoarea: altfel inchiderea ei intarziata fura focusul listei deschise dupa ea.
   await expect(page.locator(`#${fieldId}_popup`)).toBeHidden();
+}
+
+/** Alege firma din antet și confirmă; se întoarce după ce aplicația s-a reîncărcat pentru ea. */
+async function switchCompany(page: Page, name: string, typed?: string) {
+  await choose(page, 'company', name, typed);
+  const dialog = page.getByRole('dialog', { name: 'Schimbați firma curentă?' });
+  await expect(dialog).toContainText(`Aplicația se reîncarcă pentru ${name}.`);
+  const reloaded = page.waitForEvent('load');
+  await dialog.getByRole('button', { name: 'Schimb firma' }).click();
+  await reloaded;
+  await expect(page.locator('#company')).toHaveValue(name);
 }
 
 /** Alege localitatea din nomenclatorul SIRUTA (lista cu cautare pe server): eticheta incepe cu numele, urmat de comuna si codul postal. */
@@ -158,20 +170,98 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page.locator('.e-grid')).toContainText(`E${suffix}`);
 
-  // Schimbarea firmei curente din antet reincarca imediat ecranul, de fiecare data (fara reincarcare manuala).
+  // Schimbarea firmei curente din antet cere confirmare si reincarca aplicatia pe acelasi ecran, de fiecare data.
   await page.goto('/admin/config/serii');
   const before = await page.locator('#company').inputValue();
-  await choose(page, 'company', `Firma E2E ${suffix} SRL`, 'Firma');
+  await switchCompany(page, `Firma E2E ${suffix} SRL`, 'Firma');
   await expect(page.locator('#series-title')).toContainText(`Firma E2E ${suffix} SRL`);
-  await choose(page, 'company', before, before.slice(0, 4));
+  await switchCompany(page, before);
   await expect(page.locator('#series-title')).toContainText(before);
 
   // Pe ecranul Firme, firma aleasa din antet devine nodul selectat si fisa ei se afiseaza.
   await page.goto('/admin/firme?nod=g-1');
-  await choose(page, 'company', `Firma E2E ${suffix} SRL`, 'Firma');
+  await switchCompany(page, `Firma E2E ${suffix} SRL`, 'Firma');
   await expect(page).toHaveURL(/nod=c-\d+/);
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`Firma E2E ${suffix} SRL`) })).toBeVisible();
   await expect(page.locator('.e-treeview li.e-list-item.e-active > .e-text-content .tree-name')).toHaveText(`Firma E2E ${suffix} SRL`);
-  await choose(page, 'company', before, before.slice(0, 4));
+  await switchCompany(page, before);
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(before) })).toBeVisible();
+});
+
+test('schimbarea firmei: „Rămân” păstrează ecranul și ce e scris în el; confirmată, aplicația pornește de la capăt pentru firma aleasă', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  // Răspunsul /me de după autentificare memorează firma aleasă de server; abia după el se fixează firma testului.
+  await expect(page.locator('#company')).not.toHaveValue('');
+  await page.evaluate((id) => localStorage.setItem('erp.companyId', String(id)), company);
+  await page.goto('/');
+  const headers = await apiHeaders(page);
+  const { companies } = (await (await page.request.get('/api/core/me', { headers })).json()) as { companies: { id: number; name: string }[] };
+  const first = companies.find((c) => c.id === company)?.name ?? '';
+  const second = companies.find((c) => c.id !== company)?.name ?? '';
+
+  // O gestiune care există numai în prima firmă.
+  const warehouses = '/api/inventory/warehouses';
+  const { lookups } = (await (await page.request.get(warehouses, { headers })).json()) as { lookups: { locations: { id: number }[] } };
+  const code = `SF-${Date.now().toString(36).toUpperCase()}`;
+  const created = await page.request.post(warehouses, {
+    headers,
+    data: {
+      id: null,
+      code,
+      name: 'Depozit E2E schimbarea firmei',
+      locationId: lookups.locations[0]?.id ?? null,
+      kind: 1,
+      valuationBasis: 1,
+      retailPriceListId: null,
+      thirdPartyId: null,
+      negativeStockPolicy: null,
+      defaultCostCenterId: null,
+      deliveryOrderMode: 0,
+      returnWarehouseId: null,
+      purpose: 1,
+      rowVersion: null,
+    },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+
+  const ofFirst = page.getByRole('button', { name: code });
+  await page.goto('/stocuri/gestiuni');
+  await expect(ofFirst).toBeVisible();
+
+  // „Rămân”: aceeași firmă, același ecran, cu ce era scris în el.
+  const search = page.getByLabel('Cod, denumire, locație…');
+  await search.fill(code);
+  await choose(page, 'company', second);
+  const dialog = page.getByRole('dialog', { name: 'Schimbați firma curentă?' });
+  await dialog.getByRole('button', { name: 'Rămân' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#company')).toHaveValue(first);
+  await expect(search).toHaveValue(code);
+
+  // Din clipa reîncărcării, toate cererile pleacă pentru firma aleasă, iar gestiunea celei vechi nu se mai vede.
+  let reloading = false;
+  const asked: (string | undefined)[] = [];
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      reloading = true;
+    } else if (reloading && request.url().includes('/api/')) {
+      asked.push(request.headers()['x-company-id']);
+    }
+  });
+  await switchCompany(page, second);
+  await expect(page.getByRole('heading', { level: 1, name: 'Gestiuni' })).toBeVisible();
+  await expect(ofFirst).toBeHidden();
+  await page.getByRole('navigation', { name: 'Meniul principal' }).getByRole('link', { name: 'Ajutor' }).click();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'Gestiuni' })).toBeVisible();
+  await expect(ofFirst).toBeHidden();
+  expect(asked).toContain(String(companies.find((c) => c.id !== company)?.id));
+  expect(asked).not.toContain(String(company));
+
+  // Întoarcerea la prima firmă îi arată din nou gestiunea; fișa ei, deschisă, e refuzată de cealaltă firmă.
+  await switchCompany(page, first);
+  await ofFirst.click();
+  await expect(page.getByRole('heading', { level: 2, name: code })).toBeVisible();
+  await switchCompany(page, second);
+  await expect(page.getByRole('alert').filter({ hasText: 'Gestiunea nu există în firma curentă.' })).toBeVisible();
 });

@@ -679,6 +679,7 @@ export function StockReportsTab() {
   const { notify } = useNotifier();
   const buckets = useAgingBuckets();
   const [draft, setDraft] = useState<AgingBucketInput[] | undefined>();
+  useUnsavedChanges(draft !== undefined);
   const [error, setError] = useState<string | undefined>();
   const rows: AgingBucketInput[] = draft ?? (buckets.data ?? []).map((b) => ({ fromDays: b.fromDays, depreciationPct: b.depreciationPct }));
 

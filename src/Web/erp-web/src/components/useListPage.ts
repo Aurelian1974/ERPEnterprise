@@ -1,3 +1,4 @@
+import { keepPreviousData } from '@tanstack/react-query';
 import { useState } from 'react';
 
 /** Pagina cerută dintr-o listă pe care serverul o dă pe pagini. */
@@ -6,11 +7,18 @@ export interface ListPage {
   readonly setPage: (page: number) => void;
 }
 
-/** Ce contează din răspunsul interogării (TanStack Query, cu `keepPreviousData`) pentru pagină și pentru textul de listă goală. */
+/** Ce contează din răspunsul interogării (cu `pagedQuery`) pentru pagină și pentru textul de listă goală. */
 interface ListAnswer {
   readonly data: { readonly total: number } | undefined;
-  readonly isFetching: boolean;
   readonly isPlaceholderData: boolean;
+}
+
+/**
+ * Opțiunile comune ale interogării unei liste paginate. Rândurile dinainte rămân pe ecran până răspunde serverul (UI-12), iar o pagină de după prima se
+ * uită când e părăsită: golită între timp, s-ar redeschide altfel cu răspunsul ei vechi, fără rânduri și cu „51–50 din 50”.
+ */
+export function pagedQuery(page: number) {
+  return { placeholderData: keepPreviousData, ...(page > 1 ? { gcTime: 0 } : {}) };
 }
 
 /** Pagina unei liste filtrate: orice schimbare a filtrului începe de la prima pagină, și la revenirea la un filtru folosit înainte. */
@@ -23,17 +31,13 @@ export function useListPage(filterKey: string): ListPage {
 }
 
 /**
- * Se cheamă la randare, după interogare. Întoarce `true` când filtrul ales nu are nicio înregistrare; o spune numai răspunsul lui, nu datele filtrului
- * dinainte, păstrate pe ecran până răspunde serverul (UI-12).
- *
- * Pagina cerută poate ajunge dincolo de capăt, când înregistrările ies din filtru între două citiri: se revine la ultima care există. Hotărăște numai un
- * răspuns proaspăt: cel vechi, rămas în memorie, ar trimite înapoi și de pe o pagină care are din nou rânduri.
+ * Se cheamă la randare, după interogare. Întoarce `true` când filtrul ales nu are nicio înregistrare. Pagina cerută poate ajunge dincolo de capăt, când
+ * înregistrările ies din filtru între două citiri: se revine la ultima care există. Hotărăște numai răspunsul filtrului și al paginii alese, nu
+ * rândurile dinainte, păstrate pe ecran până vine el.
  */
 export function settleList(list: ListAnswer, { page, setPage }: ListPage, pageSize: number): boolean {
-  const total = list.data?.total;
-  if (total !== undefined && !list.isFetching) {
-    const last = Math.max(1, Math.ceil(total / pageSize));
-    if (page > last) setPage(last);
-  }
-  return total === 0 && !list.isPlaceholderData;
+  if (list.data === undefined || list.isPlaceholderData) return false;
+  const last = Math.max(1, Math.ceil(list.data.total / pageSize));
+  if (page > last) setPage(last);
+  return list.data.total === 0;
 }

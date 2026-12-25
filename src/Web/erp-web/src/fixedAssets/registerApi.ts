@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, operations } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 
 // Mijloace fixe › registrul (02.15 M2 3.1, 11; machetele m2-01 lista fiselor si m2-02 fisa, pasul M2.7a). Sumele vin ca text invariant de pe server
 // si lipsesc (null) fara dreptul FixedAssets.Asset.ViewValues.
@@ -67,7 +68,7 @@ export const assetKeys = {
 export function useAssets(criteria: AssetCriteria) {
   return useQuery({
     queryKey: assetKeys.list(criteria),
-    placeholderData: keepPreviousData,
+    ...pagedQuery(criteria.page),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/fixed-assets/assets', { params: { query: assetQuery(criteria) }, signal })),
   });
 }

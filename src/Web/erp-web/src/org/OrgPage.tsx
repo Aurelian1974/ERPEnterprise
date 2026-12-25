@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import type { CurrentUser } from '../api/session';
-import { companyStore } from '../app/company';
 import { LoadError } from '../components/LoadError';
 import { tabKeyTarget } from '../components/tabs';
 import { t } from '../i18n';
@@ -18,17 +17,6 @@ import { LegalStructureTab } from './LegalStructureTab';
 /** Selectia din URL (?nod=c-5 sau ?nou=company, ?nou=branch&firma=5), ca ecranul sa poata fi deschis dintr-un link. */
 function useSelection() {
   const [params, setParams] = useSearchParams();
-  // Firma aleasa din antet devine nodul selectat: ecranul arata firma curenta, nu ramane pe firma anterioara.
-  useEffect(
-    () =>
-      companyStore.subscribe(() => {
-        const companyId = companyStore.get();
-        if (companyId !== undefined) {
-          setParams({ nod: nodeId('company', companyId) });
-        }
-      }),
-    [setParams],
-  );
   return {
     node: params.get('nod') ?? undefined,
     create: params.get('nou') ?? undefined,

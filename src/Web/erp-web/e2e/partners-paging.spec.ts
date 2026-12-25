@@ -77,6 +77,8 @@ test('Parteneri: filtrul ales începe de la prima pagină, iar de pe ultima pagi
   await expect(page.getByRole('button', { name: name(TOTAL - 1) })).toBeVisible();
   await expect(page.getByText('Niciun partener nu corespunde filtrelor.')).toBeHidden();
   await expect(active).toHaveText('Nu');
+  // Eticheta din antet vine din fișa recitită: a doua salvare pleacă de la versiunea ei, nu de la cea dinainte.
+  await expect(page.getByRole('heading', { level: 2, name: `${name(TOTAL)} Inactiv` })).toBeVisible();
 
   // Reactivat, partenerul e din nou singur pe ultima pagină, care se redeschide.
   await toggleAndSave();

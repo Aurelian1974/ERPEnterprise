@@ -7,7 +7,7 @@ import { t } from '../i18n';
  *
  * Fiecare formular isi anunta starea prin useUnsavedChanges(isDirty). Un singur UnsavedChangesGuard, in cadrul
  * aplicatiei, opreste navigarile (React Router permite un singur blocker activ), reimprospatarea paginii si, la cerere,
- * schimbarea firmei curente din antet. Formularul isi anunta starea intr-un efect de asezare, deci garda o afla dupa
+ * schimbarea nodului curent din antet. Formularul isi anunta starea intr-un efect de asezare, deci garda o afla dupa
  * randarea lui: cine o citeste o face intr-un handler sau intr-un efect de asezare al sau (efectele copiilor ruleaza
  * inaintea parintelui), nu la randare. markClean e sincron: dupa o salvare reusita formularul se marcheaza curat inainte sa navigheze spre
  * inregistrarea salvata, altfel garda si-ar bloca propria salvare.
@@ -45,7 +45,7 @@ export const unsavedChanges = {
       emit();
     }
   },
-  /** Pentru actiunile care nu sunt navigari (firma curenta din antet): true daca utilizatorul renunta la modificari. */
+  /** Pentru actiunile care nu sunt navigari (nodul curent din antet): true daca utilizatorul renunta la modificari. */
   confirmDiscard(): Promise<boolean> {
     if (dirty.size === 0) {
       return Promise.resolve(true);
@@ -109,7 +109,10 @@ export function UnsavedChangesGuard() {
       return;
     }
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
+      // Starea din clipa plecarii: dupa „Renunt” sau „Schimb firma” nu se mai intreaba o data.
+      if (unsavedChanges.any()) {
+        event.preventDefault();
+      }
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -126,11 +129,23 @@ export function UnsavedChangesGuard() {
     }
   };
 
-  return <ConfirmDiscardDialog open={open} onStay={stay} onDiscard={discard} />;
+  return <ConfirmLeaveDialog open={open} title={t('unsaved.title')} text={t('unsaved.text')} leave={t('unsaved.discard')} onStay={stay} onLeave={discard} />;
+}
+
+interface ConfirmLeaveDialogProps {
+  readonly open: boolean;
+  readonly title: string;
+  readonly text: string;
+  /** Textul butonului care pleaca de pe ecran. */
+  readonly leave: string;
+  /** Plecarea e confirmata si in curs: butoanele nu mai raspund. */
+  readonly busy?: boolean;
+  readonly onStay: () => void;
+  readonly onLeave: () => void;
 }
 
 /** Dialogul de confirmare: <dialog> nativ (focus captiv, Escape = Raman), stilizat cu tokenii temei (UI-13, UI-14). */
-export function ConfirmDiscardDialog({ open, onStay, onDiscard }: { readonly open: boolean; readonly onStay: () => void; readonly onDiscard: () => void }) {
+export function ConfirmLeaveDialog({ open, title, text, leave, busy = false, onStay, onLeave }: ConfirmLeaveDialogProps) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
   const textId = useId();
@@ -165,17 +180,21 @@ export function ConfirmDiscardDialog({ open, onStay, onDiscard }: { readonly ope
       onCancel={(event) => {
         // Escape: dialogul se inchide prin starea lui, nu de browser, ca garda sa afle raspunsul.
         event.preventDefault();
-        onStay();
+        if (!busy) {
+          onStay();
+        }
       }}
     >
-      <h2 id={titleId}>{t('unsaved.title')}</h2>
-      <p id={textId}>{t('unsaved.text')}</p>
+      <h2 id={titleId}>{title}</h2>
+      <p id={textId} aria-live="polite">
+        {text}
+      </p>
       <div className="actions">
-        <button type="button" className="btn ghost" onClick={onDiscard}>
-          {t('unsaved.discard')}
+        <button type="button" className="btn ghost" disabled={busy} onClick={onLeave}>
+          {leave}
         </button>
         {/* „Raman” e alegerea implicita: primeste focusul, deci Enter nu pierde modificarile. */}
-        <button type="button" className="btn primary" onClick={onStay} autoFocus>
+        <button type="button" className="btn primary" disabled={busy} onClick={onStay} autoFocus>
           {t('unsaved.stay')}
         </button>
       </div>

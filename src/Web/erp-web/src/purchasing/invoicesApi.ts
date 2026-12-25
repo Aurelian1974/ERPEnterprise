@@ -1,8 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 import { PAGE_SIZE } from '../partners/partnerApi';
 
 export type InvoiceRow = components['schemas']['SupplierInvoiceRow'];
@@ -101,8 +102,7 @@ export const invoiceQuery = (criteria: InvoiceCriteria) => ({
 export function useInvoices(criteria: InvoiceCriteria) {
   return useQuery({
     queryKey: invoiceKeys.list(criteria),
-    // Pagina anterioară rămâne afișată cât se încarcă următoarea (UI-12).
-    placeholderData: keepPreviousData,
+    ...pagedQuery(criteria.page),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/invoices/register', { params: { query: invoiceQuery(criteria) }, signal })),
   });
 }

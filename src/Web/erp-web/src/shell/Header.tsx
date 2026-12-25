@@ -1,18 +1,22 @@
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
 import { DropDownListComponent } from '@syncfusion/ej2-react-dropdowns';
 import { useQueryClient } from '@tanstack/react-query';
 import { companyStore } from '../app/company';
 import { contextOptions, nodeStore, useContextNode } from '../app/node';
-import { unsavedChanges } from '../components/UnsavedChanges';
+import { watchWrites } from '../api/pendingWrites';
+import { useNotifier } from '../components/Notifier';
+import { ConfirmLeaveDialog, unsavedChanges } from '../components/UnsavedChanges';
 import { DropDownButtonComponent, type MenuEventArgs } from '@syncfusion/ej2-react-splitbuttons';
 import type { CurrentUser } from '../api/session';
 import { t } from '../i18n';
 import { browser } from '../app/browser';
+import { nodeId } from '../org/orgTree';
 import { menuGroups, moduleAccent, moduleForPath } from './menu';
 import { signOut } from './signOut';
 import { NotificationBell } from '../notifications/NotificationBell';
 
+const companiesPath = '/admin/firme';
 const companyFields = { text: 'text', value: 'value' };
 const companyAttributes = { 'aria-label': t('header.company') };
 
@@ -78,36 +82,52 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   const accent = useMemo(() => ({ '--accent': `var(${moduleAccent(moduleForPath(menuGroups, pathname))})` }) as CSSProperties, [pathname]);
   // Lista stabila (TanStack Query pastreaza referinta cand datele nu se schimba): fara relegarea selectorului la randare (UI-12).
   const companyOptions = useMemo(() => user.companies.map((c) => ({ value: c.id, text: c.name })), [user.companies]);
-  // Firma aleasa se afiseaza imediat (din companyStore), nu abia dupa raspunsul /me: altfel selectorul ar primi valoarea
-  // veche in timpul reincarcarii si Syncfusion ar lasa lista deschisa, fara efect la urmatoarea alegere.
-  const storedCompany = useSyncExternalStore(companyStore.subscribe, companyStore.get);
-  const currentCompany = storedCompany ?? (user.companyId > 0 ? user.companyId : null);
   // Proprietati stabile: Syncfusion reaplica la randare proprietatile cu alta referinta si poate inchide lista deschisa.
   // Alegerea utilizatorului se marcheaza la „select” (singurul eveniment sigur al interactiunii; „change” vine si la relegare)
   // si se aplica dupa inchiderea listei: o re-randare in timpul selectiei/inchiderii lasa lista deschisa, iar urmatoarea
   // alegere ramane fara efect. Fara lista deschisa (alegere cu tastatura) se aplica direct la „change”.
   const pendingCompany = useRef<number | null>(null);
   const popupOpen = useRef(false);
-  // La „Raman” in confirmarea modificarilor nesalvate, selectorul se recreeaza ca sa arate iar firma curenta.
+  // La „Raman” in confirmare, selectorul se recreeaza ca sa arate iar firma curenta.
   const [revision, setRevision] = useState(0);
-  const applyPendingCompany = useCallback(async () => {
-    const companyId = pendingCompany.current;
+  // Firma aleasa, cat se cere confirmarea. Salvarile se urmaresc de la deschiderea dialogului pana la reincarcare.
+  const [companySwitch, setCompanySwitch] = useState<{ readonly id: number; readonly name: string; readonly saved: () => Promise<boolean> } | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const { notify } = useNotifier();
+  const applyPendingCompany = useCallback(() => {
+    const company = user.companies.find((c) => c.id === pendingCompany.current);
     pendingCompany.current = null;
-    if (companyId !== null && companyId !== companyStore.get()) {
-      // UI-18: schimbarea firmei curente nu e o navigare, deci o intreaba explicit; altfel fisa deschisa ar ramane pe
-      // firma veche cu modificarile pierdute, iar antetul ar arata deja firma noua.
-      if (!(await unsavedChanges.confirmDiscard())) {
-        setRevision((r) => r + 1);
-        return;
-      }
-      companyStore.set(companyId);
-      // Datele tuturor ecranelor depind de firma curenta (antetul X-Company-Id): se reincarca pe loc, fara golirea
-      // ecranului (UI-12); /me intai, ca ecranele sa primeasca noua firma si permisiunile ei, apoi restul.
-      void queryClient
-        .invalidateQueries({ queryKey: ['core', 'me'] })
-        .then(() => queryClient.invalidateQueries({ predicate: (query) => query.queryKey[1] !== 'me' }));
+    if (company !== undefined && company.id !== user.companyId) {
+      setCompanySwitch({ id: company.id, name: company.name, saved: watchWrites() });
     }
-  }, [queryClient]);
+  }, [user.companies, user.companyId]);
+  const keepCompany = () => {
+    setCompanySwitch(null);
+    setSwitching(false);
+    setRevision((r) => r + 1);
+  };
+  // Exceptia aprobata de la UI-12 (Aurelian, 25.12.2026): la schimbarea firmei aplicatia se reincarca intreaga, ca datele firmei vechi sa nu
+  // ramana in memorie. Confirmarea apare mereu, pentru ca nu toate ecranele isi anunta modificarile nesalvate (UI-18, R236).
+  const switchCompany = async () => {
+    if (companySwitch === null) {
+      return;
+    }
+    setSwitching(true);
+    if (!(await companySwitch.saved())) {
+      // O salvare a esuat: eroarea ei trebuie vazuta, deci ecranul ramane.
+      notify(t('header.switchCompany.stopped'), 'error');
+      keepCompany();
+      return;
+    }
+    unsavedChanges.clear();
+    companyStore.rememberForReload(companySwitch.id);
+    if (pathname === companiesPath) {
+      // Ecranul Firme arata firma aleasa, nu nodul ramas in adresa.
+      browser.replace(`${companiesPath}?nod=${nodeId('company', companySwitch.id)}`);
+    } else {
+      browser.reload();
+    }
+  };
   // Nodul din antet (21.11.2026): decide proprietarul articolelor si partenerilor noi si filtreaza listele lor.
   const nodeOptions = useMemo(() => contextOptions(user), [user]);
   const currentNode = useContextNode(user);
@@ -129,7 +149,7 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   }, []);
   const onCompanyChange = useCallback(() => {
     if (!popupOpen.current) {
-      void applyPendingCompany();
+      applyPendingCompany();
     }
   }, [applyPendingCompany]);
   const onCompanyOpen = useCallback(() => {
@@ -137,7 +157,7 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   }, []);
   const onCompanyClose = useCallback(() => {
     popupOpen.current = false;
-    afterPopupRemoved('company_popup', () => void applyPendingCompany());
+    afterPopupRemoved('company_popup', applyPendingCompany);
   }, [applyPendingCompany]);
   return (
     <header className="top" style={accent}>
@@ -159,7 +179,7 @@ export function Header({ user }: { readonly user: CurrentUser }) {
             htmlAttributes={companyAttributes}
             dataSource={companyOptions}
             fields={companyFields}
-            value={currentCompany}
+            value={user.companyId > 0 ? user.companyId : null}
             placeholder={t('header.noCompany')}
             enabled={user.companies.length > 1 || (user.companies.length === 1 && user.companyId !== user.companies[0]?.id)}
             select={onCompanySelect}
@@ -200,6 +220,15 @@ export function Header({ user }: { readonly user: CurrentUser }) {
           <span className="user-name">{user.displayName}</span>
         </DropDownButtonComponent>
       </div>
+      <ConfirmLeaveDialog
+        open={companySwitch !== null}
+        title={t('header.switchCompany.title')}
+        text={switching ? t('header.switchCompany.waiting') : t('header.switchCompany.text', { company: companySwitch?.name ?? '' })}
+        leave={t('header.switchCompany.confirm')}
+        busy={switching}
+        onStay={keepCompany}
+        onLeave={() => void switchCompany()}
+      />
     </header>
   );
 }

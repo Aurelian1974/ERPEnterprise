@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, paths } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 
 type Schemas = components['schemas'];
 export type UserPage = Schemas['UserPageDto'];
@@ -61,8 +62,7 @@ export function searchQuery(criteria: UserCriteria): SearchQuery {
 export function useUsers(criteria: UserCriteria) {
   return useQuery({
     queryKey: userKeys.list(criteria),
-    // Pagina anterioara ramane afisata cat se incarca urmatoarea (UI-12).
-    placeholderData: keepPreviousData,
+    ...pagedQuery(criteria.page),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/users', { params: { query: searchQuery(criteria) }, signal })),
   });
 }

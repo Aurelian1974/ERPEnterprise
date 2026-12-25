@@ -2,6 +2,7 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './schema';
 import { browser } from '../app/browser';
 import { companyStore } from '../app/company';
+import { trackWrite } from './pendingWrites';
 import { companyHeader } from './problem';
 
 // Clientul API generat din OpenAPI (UI-03), pe aceeasi origine, cu cookie-ul de sesiune (08, 8.7).
@@ -79,5 +80,10 @@ async function problemCode(response: Response): Promise<string | undefined> {
   return typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : undefined;
 }
 
-export const api = createClient<paths>({ baseUrl: '', credentials: 'same-origin' });
+export const api = createClient<paths>({
+  baseUrl: '',
+  credentials: 'same-origin',
+  // Schimbarea firmei reincarca aplicatia numai dupa ce scrierile pornite au primit raspuns.
+  fetch: (request) => (unsafeMethods.has(request.method) ? trackWrite(request, fetch(request)) : fetch(request)),
+});
 api.use(authMiddleware);

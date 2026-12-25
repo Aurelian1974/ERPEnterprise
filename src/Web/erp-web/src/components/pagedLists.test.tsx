@@ -21,6 +21,7 @@ const get = vi.fn();
 vi.mock('../api/client', () => ({ api: { GET: (path: string, init: unknown) => get(path, init) as unknown } }));
 
 const ok = <T,>(data: T) => ({ data, response: new Response(null, { status: 200 }) });
+const failed = { error: { title: 'Eroare internă' }, response: new Response(null, { status: 500 }) };
 const PAGE = 50;
 
 type Query = Readonly<Record<string, unknown>>;
@@ -147,14 +148,20 @@ const row = (id: number) => ({
 let all = 0;
 let chosen = 0;
 
-/** Răspunsurile primei pagini, ținute în așteptare până le eliberează testul: așa se vede ce arată ecranul cât cererea e pe drum. */
-let held: Promise<void> | null = null;
+/** Pagina a cărei citire eșuează. */
+let failing: number | null = null;
 
-function holdFirstPage(): () => void {
+/** Răspunsurile unei pagini, ținute în așteptare până le eliberează testul: așa se vede ce arată ecranul cât cererea e pe drum. */
+let held: { readonly page: number; readonly until: Promise<void> } | null = null;
+
+function holdPage(page: number): () => void {
   let release: () => void = () => undefined;
-  held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
+  held = {
+    page,
+    until: new Promise<void>((resolve) => {
+      release = resolve;
+    }),
+  };
   return () => {
     held = null;
     release();
@@ -212,8 +219,9 @@ function renderList(list: PagedList) {
     switch (path) {
       case list.path: {
         const query = init?.params?.query ?? {};
-        const send = () => ok(answer(list, query));
-        return held !== null && pageOf(query) === 1 ? held.then(send) : Promise.resolve(send());
+        const page = pageOf(query);
+        const send = () => (page === failing ? failed : ok(answer(list, query)));
+        return held?.page === page ? held.until.then(send) : Promise.resolve(send());
       }
       case '/api/core/me':
         return Promise.resolve(ok(user));
@@ -254,6 +262,7 @@ beforeEach(() => {
   all = 120;
   chosen = 70;
   held = null;
+  failing = null;
   get.mockReset();
 });
 
@@ -267,10 +276,13 @@ describe.each(lists)('$name: lista paginată pe server', (list) => {
     await list.choose();
     expect(await screen.findByText('1–50 din 70')).toBeInTheDocument();
 
+    // Prima pagină a filtrului dinainte e încă în memorie: apare pe loc, iar serverul o reîmprospătează.
+    const release = holdPage(1);
     await list.leave();
     expect(await screen.findByText('1–50 din 120')).toBeInTheDocument();
     expect(screen.getByText(label(120))).toBeInTheDocument();
     await waitFor(() => expect(lastRequest(list)).toEqual({ chosen: false, page: 1 }));
+    release();
   });
 
   it('după un filtru fără rezultate nu spune nimic despre filtrul nou până nu răspunde serverul', async () => {
@@ -278,7 +290,7 @@ describe.each(lists)('$name: lista paginată pe server', (list) => {
     renderList(list);
     expect(await screen.findByText(list.emptyTexts[0] ?? '')).toBeInTheDocument();
 
-    const release = holdFirstPage();
+    const release = holdPage(1);
     await list.choose();
     await waitFor(() => expect(lastRequest(list)).toEqual({ chosen: true, page: 1 }));
     expectNoVerdict(list);
@@ -300,7 +312,7 @@ describe.each(lists)('$name: lista paginată pe server', (list) => {
     expect(screen.queryByText(label(120))).toBeNull();
   });
 
-  it('de pe o pagină rămasă fără rânduri revine la cea care există, iar pagina se redeschide când are din nou rânduri', async () => {
+  it('de pe o pagină rămasă fără rânduri revine la cea care există', async () => {
     all = 51;
     const client = renderList(list);
     await screen.findByText('1–50 din 51');
@@ -310,20 +322,39 @@ describe.each(lists)('$name: lista paginată pe server', (list) => {
     // Ultima înregistrare iese din listă. Pagina întâi nu mai e în memorie (ca după o ședere lungă pe a doua), iar răspunsul ei întârzie.
     all = 50;
     client.removeQueries({ type: 'inactive' });
-    const release = holdFirstPage();
+    const release = holdPage(1);
     await act(() => client.invalidateQueries());
     await waitFor(() => expect(lastRequest(list)).toEqual({ chosen: false, page: 1 }));
     expectNoVerdict(list);
     release();
     expect(await screen.findByText(label(50))).toBeInTheDocument();
     expect(screen.getByText('1–50 din 50')).toBeInTheDocument();
+  });
 
-    // Înregistrarea revine: răspunsul vechi al paginii a doua (fără rânduri), rămas în memorie, nu mai hotărăște.
+  it('o pagină golită, apoi reumplută, se redeschide fără răspunsul ei vechi: cu eroarea citirii, apoi cu rândurile dinainte până vine cel nou', async () => {
+    all = 51;
+    const client = renderList(list);
+    await screen.findByText('1–50 din 51');
+    await nextPage();
+    await screen.findByText('51–51 din 51');
+    all = 50;
+    await act(() => client.invalidateQueries());
+    await screen.findByText('1–50 din 50');
     all = 51;
     await act(() => client.invalidateQueries());
     await screen.findByText('1–50 din 51');
+
+    // Răspunsul vechi, fără rânduri, ar trimite tăcut înapoi la prima pagină.
+    failing = 2;
     await nextPage();
+    const retry = await screen.findByRole('button', { name: 'Reîncearcă' });
+
+    failing = null;
+    const release = holdPage(2);
+    await userEvent.click(retry);
     expect(await screen.findByText('51–51 din 51')).toBeInTheDocument();
+    expect(screen.getByText(label(51))).toBeInTheDocument();
+    release();
     expect(await screen.findByText(label(1))).toBeInTheDocument();
   });
 });

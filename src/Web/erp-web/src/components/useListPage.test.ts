@@ -34,8 +34,6 @@ describe('useListPage', () => {
 });
 
 describe('settleList', () => {
-  const fresh = { isFetching: false, isPlaceholderData: false };
-
   // Pagina cerută, totalul din răspuns și pagina la care se revine (nimic = rămâne pe ea).
   it.each([
     { page: 1, total: 0, back: undefined },
@@ -46,21 +44,14 @@ describe('settleList', () => {
     { page: 7, total: 0, back: 1 },
   ])('pagina $page la un total de $total: revine la $back', ({ page, total, back }) => {
     const setPage = vi.fn();
-    expect(settleList({ data: { total }, ...fresh }, { page, setPage }, 50)).toBe(total === 0);
+    expect(settleList({ data: { total }, isPlaceholderData: false }, { page, setPage }, 50)).toBe(total === 0);
     expect(setPage.mock.calls).toEqual(back === undefined ? [] : [[back]]);
   });
 
-  it('un răspuns vechi, cu recitirea pe drum, nu mișcă pagina, iar textul de listă goală al filtrului rămâne', () => {
+  it('până vine răspunsul paginii cerute nu mișcă pagina și nu spune că lista e goală', () => {
     const setPage = vi.fn();
-    expect(settleList({ data: { total: 50 }, isFetching: true, isPlaceholderData: false }, { page: 2, setPage }, 50)).toBe(false);
-    expect(settleList({ data: { total: 0 }, isFetching: true, isPlaceholderData: false }, { page: 1, setPage }, 50)).toBe(true);
-    expect(setPage).not.toHaveBeenCalled();
-  });
-
-  it('fără răspunsul filtrului ales nu spune că lista e goală', () => {
-    const setPage = vi.fn();
-    expect(settleList({ data: undefined, isFetching: true, isPlaceholderData: false }, { page: 1, setPage }, 50)).toBe(false);
-    expect(settleList({ data: { total: 0 }, isFetching: true, isPlaceholderData: true }, { page: 1, setPage }, 50)).toBe(false);
+    expect(settleList({ data: undefined, isPlaceholderData: false }, { page: 2, setPage }, 50)).toBe(false);
+    expect(settleList({ data: { total: 0 }, isPlaceholderData: true }, { page: 2, setPage }, 50)).toBe(false);
     expect(setPage).not.toHaveBeenCalled();
   });
 });

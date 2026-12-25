@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, paths } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 
 type Schemas = components['schemas'];
 export type EmployeePage = Schemas['EmployeePageDto'];
@@ -47,7 +48,7 @@ export function searchQuery(criteria: EmployeeCriteria): SearchQuery {
 export function useEmployees(criteria: EmployeeCriteria) {
   return useQuery({
     queryKey: employeeKeys.list(criteria),
-    placeholderData: keepPreviousData,
+    ...pagedQuery(criteria.page),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/employees', { params: { query: searchQuery(criteria) }, signal })),
   });
 }

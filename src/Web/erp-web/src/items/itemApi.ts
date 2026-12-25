@@ -1,9 +1,10 @@
 import { contextQuery } from '../app/node';
 import { ownerQuery } from '../org/owner';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, paths } from '../api/schema';
+import { pagedQuery } from '../components/useListPage';
 
 type Schemas = components['schemas'];
 export type ItemPage = Schemas['ItemPageDto'];
@@ -77,7 +78,7 @@ export function itemSearchQuery(criteria: ItemCriteria): SearchQuery {
 export function useItems(criteria: ItemCriteria) {
   return useQuery({
     queryKey: itemKeys.list(criteria),
-    placeholderData: keepPreviousData,
+    ...pagedQuery(criteria.page),
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/items', { params: { query: itemSearchQuery(criteria) }, signal })),
   });
 }

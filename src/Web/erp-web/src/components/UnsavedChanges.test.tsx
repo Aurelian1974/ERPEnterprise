@@ -101,6 +101,20 @@ describe('garda în aplicație (UI-18)', () => {
 
     await expect(answer).resolves.toBe(false);
   });
+
+  it('browserul întreabă la închiderea paginii numai cât există modificări, nu și după ce s-a renunțat la ele', () => {
+    renderApp();
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(true);
+    act(() => {
+      unsavedChanges.clear();
+      expect(leave()).toBe(false);
+    });
+  });
 });
 
 describe('tastatura tab-urilor (WAI-ARIA)', () => {
