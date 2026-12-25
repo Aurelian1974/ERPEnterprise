@@ -224,4 +224,46 @@ public sealed partial class PartnerIntegrationTests
         await using var connection = new SqlConnection(database.ConnectionString);
         Assert.Null(await connection.ExecuteScalarAsync<string>("SELECT Payload FROM core.ImportJob WHERE Id = @Id;", new { job.Id }));
     }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-03")]
+    public async Task Exporting_partners_leaves_an_audit_entry_with_the_number_of_rows_and_no_personal_data()
+    {
+        var prefix = "X" + Guid.NewGuid().ToString("N")[..8];
+        await Send(Legal(Code(), prefix + " Unu SRL", NewFiscalCode(), customer: true, supplier: false));
+        await Send(Legal(Code(), prefix + " Doi SRL", NewFiscalCode(), customer: true, supplier: false));
+
+        await Send(new ExportPartners(prefix));
+
+        Assert.Equal("""{"rows":2}""", await QueryAsync<string>(
+            "SELECT TOP (1) Changes FROM core.AuditEntry WHERE Action = N'Core.Partner.Export' AND EntityType = N'Core.Partner' ORDER BY Id DESC;", new { }));
+        // Exportul nu schimba date: merge si cu licenta numai pentru citire, desi e comanda.
+        Assert.True(typeof(ExportPartners).IsDefined(typeof(AllowedWhenLicenseReadOnlyAttribute), false));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-03")]
+    public async Task The_export_keeps_the_blocked_filter_of_the_list()
+    {
+        var prefix = "B" + Guid.NewGuid().ToString("N")[..8];
+        var blocked = await Send(Legal(Code(), prefix + " Blocat SRL", NewFiscalCode(), customer: true, supplier: false));
+        await Send(Legal(Code(), prefix + " Liber SRL", NewFiscalCode(), customer: true, supplier: false));
+        await Send(new SetPartnerBlock(blocked.Id, BlockFlags.Payments, "Litigiu în instanță", null));
+
+        Assert.Equal([prefix + " Blocat SRL"], await Names(true));
+        Assert.Equal([prefix + " Liber SRL"], await Names(false));
+        Assert.Equal(2, (await Names(null)).Count);
+
+        async Task<List<string?>> Names(bool? filter) =>
+            [.. Sheet.Read((await Send(new ExportPartners(prefix, Blocked: filter))).Content).Select(r => r.Values[1])];
+    }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void A_workbook_that_expands_too_much_is_refused_before_it_is_opened()
+    {
+        var bomb = TestArchives.Declaring("xl/workbook.xml", "<x/>"u8.ToArray(), 201 * 1024 * 1024);
+        var error = Assert.Throws<ErpValidationException>(() => Sheet.Read(bomb));
+        Assert.Contains("200 MB", Assert.Single(error.Errors["file"]), StringComparison.Ordinal);
+    }
 }

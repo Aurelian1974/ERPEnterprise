@@ -143,12 +143,17 @@ public sealed class OrderFileReader : OrderFileReaderBase
 {
     protected override IEnumerable<IReadOnlyList<string?>> ExcelRows(byte[] content)
     {
+        if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxWorkbookBytes))
+        {
+            throw OrderParsers.ProfileInvalid("Fișierul Excel dezarhivat depășește 200 MB; împărțiți-l în mai multe importuri.");
+        }
+
         XLWorkbook book;
         try
         {
             book = new XLWorkbook(new MemoryStream(content, writable: false));
         }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IOException or NotSupportedException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             throw OrderParsers.ProfileInvalid("Fișierul nu este un registru Excel (.xlsx) valid.");
         }

@@ -64,6 +64,11 @@ public sealed class PartnerSpreadsheet : IPartnerSpreadsheet
 
     public IReadOnlyList<PartnerSheetRow> Read(SheetDefinition definition, byte[] content)
     {
+        if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxWorkbookBytes))
+        {
+            throw FileError("Fișierul Excel dezarhivat depășește 200 MB; împărțiți-l în mai multe importuri.");
+        }
+
         XLWorkbook workbook;
         try
         {

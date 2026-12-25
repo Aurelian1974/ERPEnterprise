@@ -91,6 +91,11 @@ public sealed class BnrRatesParserTests
         Assert.Equal(1, empty.Calls);
     }
 
+    [Fact]
+    [Trait("Criteriu", "SEC-01")]
+    public void A_file_with_a_dtd_is_refused() =>
+        Assert.Throws<BnrFormatException>(() => BnrRatesParser.Parse("<!DOCTYPE DataSet [<!ENTITY r '4.97'>]><DataSet><Body><Cube date=\"2026-11-27\"><Rate currency=\"EUR\">&r;</Rate></Cube></Body></DataSet>"));
+
     private sealed class QueueHandler(params string[] bodies) : HttpMessageHandler
     {
         public int Calls { get; private set; }

@@ -14,10 +14,12 @@ CREATE OR ALTER PROCEDURE core.usp_Partner_Export
     @OwnerBranchId        int = NULL,
     @OwnerLocationId      int = NULL,
     @ContextBranchId      int = NULL,
-    @ContextLocationId    int = NULL
+    @ContextLocationId    int = NULL,
+    @Blocked              bit = NULL
 AS
 BEGIN
     -- Exportul Excel al listei partenerilor (02.01, 10), cu aceleasi filtre ca usp_Partner_Search si coloanele sablonului de import.
+    -- @Blocked: 1 numai partenerii cu o blocare (core.PartnerBlock.BlockedFor > 0), 0 numai cei fara, NULL toti. @Role: 1 client, 2 furnizor.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -35,6 +37,7 @@ BEGIN
            p.AnafInactive, g.Code AS GroupCode, p.Address, p.City, p.CountyCode, p.CountryCode, p.PostalCode, p.Phone, p.Email, p.IsActive
     FROM core.Partner AS p
     LEFT JOIN core.PartnerGroup AS g ON g.Id = p.PartnerGroupId
+    LEFT JOIN core.PartnerBlock AS pb ON pb.PartnerId = p.Id
     WHERE (@Search IS NULL
             OR p.NameSearch LIKE @Search + N'%'
             OR p.CodeKey LIKE UPPER(@Search) + N'%'
@@ -43,6 +46,7 @@ BEGIN
       AND (@PartnerType IS NULL OR p.PartnerType = @PartnerType)
       AND (@IsActive IS NULL OR p.IsActive = @IsActive)
       AND (@AnafInactive IS NULL OR p.AnafInactive = @AnafInactive)
+      AND (@Blocked IS NULL OR (@Blocked = 1 AND pb.BlockedFor > 0) OR (@Blocked = 0 AND ISNULL(pb.BlockedFor, 0) = 0))
       AND (@PropertyDefinitionId IS NULL OR EXISTS (
             SELECT 1 FROM core.PropertyValue AS v
             WHERE v.PropertyDefinitionId = @PropertyDefinitionId AND v.EntityId = p.Id

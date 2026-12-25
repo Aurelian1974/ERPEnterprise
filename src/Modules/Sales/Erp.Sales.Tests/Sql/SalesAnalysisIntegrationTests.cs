@@ -484,7 +484,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
     {
         await Ensure();
         var (own, ownUser) = await Agent("Agent Portofoliu", "AGENT_VANZARI");
-        var (other, _) = await Agent("Agent Vecin");
+        var (other, _) = await Agent("=1+1 Agent Vecin");
         var mine = await Sold(10m, 100m, 60m, own);
         var theirs = await Sold(20m, 100m, 70m, other);
 
@@ -495,6 +495,9 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         // Agentul cu vizibilitatea „portofoliul meu” vede doar vanzarile lui; fara dreptul de marja, costul lipseste si din export.
         var all = await Send(new GetSalesMargin(Month, Today, 1));
         Assert.Contains(all.Rows, r => r.KeyId == other);
+        // O denumire care incepe cu „=” nu ajunge formula in Excel.
+        var export = await Send(new ExportSalesMargin(Month, Today, 1));
+        Assert.Contains("'=1+1 Agent Vecin;", export, StringComparison.Ordinal);
         var scoped = await Send(new GetSalesMargin(Month, Today, 1), ownUser);
         var only = Assert.Single(scoped.Rows);
         Assert.Equal(((int?)own, 1000m, (decimal?)600m), (only.KeyId, only.NetAmountRon, only.CostAmountRon));

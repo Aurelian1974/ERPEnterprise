@@ -80,12 +80,16 @@ internal sealed class GetPartnerHistoryHandler(IPartnerStore store, IOwnerAccess
     }
 }
 
-/// <summary>Exportul Excel al listei (macheta 04, „Export Excel”; 02.01, 10): aceleasi filtre, coloanele sablonului de import.</summary>
+/// <summary>Exportul Excel al listei (macheta 04, „Export Excel”; 02.01, 10): aceleasi filtre, coloanele sablonului de import. Contine date
+/// personale (telefon, e-mail, adresa), deci e comanda, nu interogare: exportul lasa o intrare de audit (SEC-03).</summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.PartnerView)]
+[Audited("Core.Partner.Export")]
+[AllowedWhenLicenseReadOnly]
 public sealed record ExportPartners(string? Search = null, byte? Role = null, byte? PartnerType = null, bool? IsActive = null, bool? AnafInactive = null,
     int? PropertyDefinitionId = null, int? PropertyOptionId = null, bool? PropertyBool = null, byte? Owner = null, int? OwnerBranchId = null,
-    int? OwnerLocationId = null, int? ContextBranchId = null, int? ContextLocationId = null) : IQuery<FileDto>;
+    int? OwnerLocationId = null, int? ContextBranchId = null, int? ContextLocationId = null, bool? Blocked = null)
+    : ICommand<FileDto>;
 
 /// <summary>Sablonul Excel de import parteneri (02.01, 4.8 pasul 1): antetul, un rand exemplu si listele de valori.</summary>
 [Module("Core")]
@@ -93,14 +97,14 @@ public sealed record ExportPartners(string? Search = null, byte? Role = null, by
 public sealed record GetPartnerImportTemplate : IQuery<FileDto>;
 
 internal sealed class ExportPartnersHandler(IPartnerStore store, IPartnerSpreadsheet spreadsheet, PartnerSheetListsProvider lists, TimeProvider clock,
-    ICurrentContext context) : IQueryHandler<ExportPartners, FileDto>
+    ICurrentContext context, IAuditScope audit) : ICommandHandler<ExportPartners, FileDto>
 {
     public async Task<FileDto> Handle(ExportPartners request, CancellationToken cancellationToken)
     {
         var criteria = SearchPartnersHandler.Visible(SearchPartnersHandler.Criteria(new SearchPartners(request.Search, request.Role, request.PartnerType,
             request.IsActive, request.AnafInactive, request.PropertyDefinitionId, request.PropertyOptionId, request.PropertyBool, Owner: request.Owner,
             OwnerBranchId: request.OwnerBranchId, OwnerLocationId: request.OwnerLocationId, ContextBranchId: request.ContextBranchId,
-            ContextLocationId: request.ContextLocationId)), context);
+            ContextLocationId: request.ContextLocationId, Blocked: request.Blocked)), context);
         var rows = await store.ExportAsync(criteria, cancellationToken).ConfigureAwait(false);
         var values = rows.Select(r => (IReadOnlyList<string?>)
         [
@@ -110,6 +114,7 @@ internal sealed class ExportPartnersHandler(IPartnerStore store, IPartnerSpreads
             r.GroupCode, r.Address, r.City, r.CountyCode, r.CountryCode, r.PostalCode, r.Phone, r.Email, PartnerSheet.YesNoText(r.IsActive),
         ]).ToList();
         var content = spreadsheet.Write(values, await lists.GetAsync(cancellationToken).ConfigureAwait(false));
+        audit.Describe("Core.Partner", null, new { Rows = rows.Count });
         var stamp = RomaniaTime.Today(clock).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         return new FileDto($"parteneri-{stamp}.xlsx", FileDto.Xlsx, content);
     }

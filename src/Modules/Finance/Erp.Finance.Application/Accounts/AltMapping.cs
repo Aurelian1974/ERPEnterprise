@@ -163,6 +163,8 @@ public sealed record ImportAltGlAccounts(int ChartId, string FileName, string Fi
 internal sealed class ImportAltGlAccountsHandler(ISpreadsheetFiles files, IChartOfAccountsStore accounts, IAltMappingStore store, ICurrentContext context,
     IAuditScope audit) : ICommandHandler<ImportAltGlAccounts, GlAccountImportDto>
 {
+    private const int MaxFileBytes = 10 * 1024 * 1024;
+
     public async Task<GlAccountImportDto> Handle(ImportAltGlAccounts request, CancellationToken cancellationToken)
     {
         if ((await store.GetChartAsync(request.ChartId, cancellationToken).ConfigureAwait(false)) is not { Kind: 2 })
@@ -178,6 +180,11 @@ internal sealed class ImportAltGlAccountsHandler(ISpreadsheetFiles files, IChart
         catch (FormatException)
         {
             throw new ErpValidationException(new Dictionary<string, string[]> { ["file"] = ["Fișierul nu a putut fi citit."] });
+        }
+
+        if (content.Length == 0 || content.Length > MaxFileBytes)
+        {
+            throw new ErpValidationException(new Dictionary<string, string[]> { ["file"] = ["Fișierul este gol sau depășește 10 MB."] });
         }
 
         var rows = files.Read(AltAccountSheet.SheetName, AltAccountSheet.Columns, content);

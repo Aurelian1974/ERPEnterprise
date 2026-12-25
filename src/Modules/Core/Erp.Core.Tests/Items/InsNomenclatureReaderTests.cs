@@ -116,4 +116,16 @@ public sealed class InsNomenclatureReaderTests
         Assert.Equal(TradeNomenclatureCodes.FileInvalid,
             Assert.Throws<ErpException>(() => new InsNomenclatureReader().Read("x.xml", junk, 2026, [TradeNomenclatureCodes.Cn])).Code);
     }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void A_file_with_a_dtd_or_a_workbook_that_expands_too_much_is_refused()
+    {
+        using var dtd = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<!DOCTYPE a [<!ENTITY b 'x'>]>" +
+            "<InsNomenclature xmlns=\"http://www.intrastat.ro/xml/NomenclaturesSchema\"><Id>CN</Id><Version>2026</Version></InsNomenclature>"));
+        Assert.Contains("XML", Assert.Throws<ErpException>(() => new InsNomenclatureReader().Read("x.xml", dtd, 2026, [TradeNomenclatureCodes.Cn])).Message, StringComparison.Ordinal);
+
+        using var bomb = new MemoryStream(TestArchives.Declaring("xl/workbook.xml", "<x/>"u8.ToArray(), 201 * 1024 * 1024));
+        Assert.Contains("200 MB", Assert.Throws<ErpException>(() => new InsNomenclatureReader().Read("x.xlsx", bomb, 2026, [TradeNomenclatureCodes.Cn])).Message, StringComparison.Ordinal);
+    }
 }

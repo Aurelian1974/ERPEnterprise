@@ -62,7 +62,7 @@ public sealed class PartnerStore(IDbSession session) : IPartnerStore
             criteria.Search, criteria.FiscalSearch, criteria.Role, criteria.PartnerType, criteria.IsActive, criteria.AnafInactive,
             criteria.PropertyDefinitionId, criteria.PropertyOptionId, criteria.PropertyBool, criteria.UserId, criteria.CompanyId,
             OwnerFilter = criteria.Owner, criteria.OwnerBranchId, criteria.OwnerLocationId, criteria.ContextBranchId,
-            criteria.ContextLocationId,
+            criteria.ContextLocationId, criteria.Blocked,
         }, ct, commandTimeout: 300)).ConfigureAwait(false)];
 
     public async Task<PartnerLookupsDto> GetLookupsAsync(int companyId, CancellationToken ct)

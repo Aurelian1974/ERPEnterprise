@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using Erp.Core.Application.Items;
+using Erp.Core.Contracts;
 using ExcelDataReader;
 
 namespace Erp.Core.Infrastructure.Items;
@@ -33,6 +34,11 @@ public sealed partial class InsNomenclatureReader : IInsNomenclatureReader
 
     private static InsNomenclatureFile ReadWorkbook(Stream content, short year, IReadOnlyCollection<string> nomenclatures)
     {
+        if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxWorkbookBytes))
+        {
+            throw TradeNomenclatureCodes.InvalidFile("Registrul Excel dezarhivat depășește 200 MB.");
+        }
+
         Dictionary<string, List<object?[]>> sheets;
         try
         {
@@ -56,7 +62,7 @@ public sealed partial class InsNomenclatureReader : IInsNomenclatureReader
             }
             while (reader.NextResult());
         }
-        catch (Exception e) when (e is not Erp.Core.Contracts.ErpException)
+        catch (Exception e) when (e is not ErpException)
         {
             throw TradeNomenclatureCodes.InvalidFile("Fișierul nu este un registru Excel citibil.");
         }
@@ -172,7 +178,7 @@ public sealed partial class InsNomenclatureReader : IInsNomenclatureReader
         XDocument document;
         try
         {
-            document = XDocument.Load(content);
+            document = ExternalXml.Load(content);
         }
         catch (XmlException)
         {

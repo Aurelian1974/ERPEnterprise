@@ -105,6 +105,11 @@ public sealed class RfqResponseWorkbook : IRfqResponseFile
     public RfqResponseContent Read(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxWorkbookBytes))
+        {
+            throw Invalid("Fișierul Excel dezarhivat depășește 200 MB.");
+        }
+
         XLWorkbook workbook;
         try
         {

@@ -32,6 +32,15 @@ public sealed class SpvInvoiceReaderTests
         Assert.Null(SpvInvoiceReader.Read("not xml"u8.ToArray()));
     }
 
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void An_archive_that_expands_too_much_is_not_read()
+    {
+        var invoice = Encoding.UTF8.GetBytes(Invoice("Invoice", "380", "RON", """<cac:TaxTotal><cbc:TaxAmount currencyID="RON">21.00</cbc:TaxAmount></cac:TaxTotal>"""));
+        Assert.NotNull(SpvInvoiceReader.Read(Erp.Testing.Sql.TestArchives.Declaring("1.xml", invoice, (uint)invoice.Length)));
+        Assert.Null(SpvInvoiceReader.Read(Erp.Testing.Sql.TestArchives.Declaring("1.xml", invoice, 51 * 1024 * 1024)));
+    }
+
     internal static string Invoice(string root, string type, string currency, string taxTotals, string number = "FA 12", string date = "2026-10-15",
         string supplier = "RO14399840", string buyer = "18547290") =>
         $"""

@@ -218,6 +218,9 @@ public sealed class OperationRulesTests
         Assert.Equal([(2, "000412", 904_000.5m, (short?)240, "Raport 2026"), (4, "MF 000014", 498_000m, (short?)null, (string?)null)],
             parsed.Rows.Select(r => (r.RowNumber, r.InventoryNumber, r.FairValue, r.RemainingLifeMonths, r.Notes)));
         Assert.Null(new Erp.FixedAssets.Infrastructure.Operations.RevaluationSpreadsheet().Read([0x50, 0x4B, 0x03, 0x04, 1, 2, 3]));
+        // Acelasi registru: declarat la 100 MB dezarhivat se citeste, peste 200 MB nu se mai deschide (SEC-05).
+        Assert.NotNull(new Erp.FixedAssets.Infrastructure.Operations.RevaluationSpreadsheet().Read(Erp.Testing.Sql.TestArchives.Redeclared(content, 100 * 1024 * 1024)));
+        Assert.Null(new Erp.FixedAssets.Infrastructure.Operations.RevaluationSpreadsheet().Read(Erp.Testing.Sql.TestArchives.Redeclared(content, 201 * 1024 * 1024)));
     }
 
     [Fact]

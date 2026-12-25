@@ -114,4 +114,34 @@ public sealed class UblInvoiceReaderTests
         Assert.Equal("PURCH_INBOX_INVALID_XML", Assert.Throws<Erp.Core.Contracts.ErpException>(() => UblInvoiceReader.Parse("<Order/>")).Code);
         Assert.Equal("PURCH_INBOX_INVALID_XML", Assert.Throws<Erp.Core.Contracts.ErpException>(() => UblInvoiceReader.Parse("nu e xml")).Code);
     }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void An_archive_that_expands_too_much_or_is_damaged_is_refused_as_an_invalid_file()
+    {
+        var bomb = Erp.Testing.Sql.TestArchives.Declaring("4211023456.xml", Encoding.UTF8.GetBytes(Sample), 51 * 1024 * 1024);
+        var error = Assert.Throws<Erp.Core.Contracts.ErpException>(() => UblInvoiceReader.Unpack("4211023456.zip", bomb));
+        Assert.Equal(("PURCH_INBOX_INVALID_XML", "Arhiva dezarhivată depășește 50 MB."), (error.Code, error.Message));
+
+        Assert.Equal("PURCH_INBOX_INVALID_XML",
+            Assert.Throws<Erp.Core.Contracts.ErpException>(() => UblInvoiceReader.Unpack("x.zip", [0x50, 0x4B, 0x03, 0x04, 1, 2, 3])).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-01")]
+    public void An_invoice_with_a_dtd_is_refused()
+    {
+        var start = Sample.IndexOf("<Invoice", StringComparison.Ordinal);
+        var xml = Sample.Insert(start, "<!DOCTYPE Invoice [<!ENTITY b 'x'>]>");
+        Assert.Equal("PURCH_INBOX_INVALID_XML", Assert.Throws<Erp.Core.Contracts.ErpException>(() => UblInvoiceReader.Parse(xml)).Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void A_quotation_response_workbook_that_expands_too_much_is_refused()
+    {
+        var bomb = Erp.Testing.Sql.TestArchives.Declaring("xl/workbook.xml", "<x/>"u8.ToArray(), 201 * 1024 * 1024);
+        var error = Assert.Throws<Erp.Core.Contracts.ErpValidationException>(() => new Erp.Purchasing.Infrastructure.Quotations.RfqResponseWorkbook().Read(bomb));
+        Assert.Contains("200 MB", Assert.Single(error.Errors["file"]), StringComparison.Ordinal);
+    }
 }

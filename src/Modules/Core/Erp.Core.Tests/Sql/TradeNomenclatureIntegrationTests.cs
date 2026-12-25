@@ -244,4 +244,13 @@ public sealed class TradeNomenclatureIntegrationTests(TradeNomenclatureDatabase 
         var nomenclatures = await Send(new GetTradeNomenclatures());
         Assert.Equal((12, 28, 8), (nomenclatures.DeliveryTerms.Count, nomenclatures.TransactionNatures.Count, nomenclatures.TransportModes.Count));
     }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public async Task A_file_over_10_MB_is_refused_before_it_is_read()
+    {
+        var error = await Assert.ThrowsAsync<ErpException>(() =>
+            Send(new AnalyzeNomenclatureImport(2026, "nomenclatoare.xls", Convert.ToBase64String(new byte[10 * 1024 * 1024 + 1]), [TradeNomenclatureCodes.Cn])));
+        Assert.Equal((TradeNomenclatureCodes.FileInvalid, "Fișierul depășește 10 MB."), (error.Code, error.Message));
+    }
 }

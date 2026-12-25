@@ -1,5 +1,6 @@
 using System.Globalization;
 using ClosedXML.Excel;
+using Erp.Core.Contracts;
 using Erp.FixedAssets.Application.Operations;
 
 namespace Erp.FixedAssets.Infrastructure.Operations;
@@ -18,6 +19,11 @@ internal sealed class RevaluationSpreadsheet : IRevaluationSpreadsheet
     public IReadOnlyList<IReadOnlyList<string>>? Read(byte[] content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxWorkbookBytes))
+        {
+            return null;
+        }
+
         XLWorkbook workbook;
         try
         {

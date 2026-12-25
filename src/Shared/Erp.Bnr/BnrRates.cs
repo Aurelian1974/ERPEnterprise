@@ -27,7 +27,10 @@ public static class BnrRatesParser
         XDocument document;
         try
         {
-            document = XDocument.Parse(xml);
+            // DTD-ul e refuzat, ca la orice XML din afara (SEC-01); proiectul nu depinde de module, deci nu foloseste ExternalXml din Nucleu.
+            using var text = new StringReader(xml);
+            using var reader = XmlReader.Create(text, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            document = XDocument.Load(reader);
         }
         catch (XmlException ex)
         {

@@ -337,6 +337,8 @@ internal sealed class AnalyzeNomenclatureImportValidator : AbstractValidator<Ana
 internal sealed class AnalyzeNomenclatureImportHandler(IInsNomenclatureReader reader, ITradeNomenclatureStore store, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<AnalyzeNomenclatureImport, NomenclatureImportBatchDto>
 {
+    private const int MaxFileBytes = 10 * 1024 * 1024;
+
     public async Task<NomenclatureImportBatchDto> Handle(AnalyzeNomenclatureImport request, CancellationToken cancellationToken)
     {
         byte[] bytes;
@@ -347,6 +349,11 @@ internal sealed class AnalyzeNomenclatureImportHandler(IInsNomenclatureReader re
         catch (FormatException)
         {
             throw TradeNomenclatureCodes.InvalidFile("Conținutul fișierului nu e Base64 valid.");
+        }
+
+        if (bytes.Length > MaxFileBytes)
+        {
+            throw TradeNomenclatureCodes.InvalidFile("Fișierul depășește 10 MB.");
         }
 
         using var stream = new MemoryStream(bytes);

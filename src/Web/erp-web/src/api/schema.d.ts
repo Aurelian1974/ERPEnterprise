@@ -50523,6 +50523,7 @@ export interface operations {
                 OwnerLocationId?: number;
                 ContextBranchId?: number;
                 ContextLocationId?: number;
+                Blocked?: boolean;
             };
             header?: never;
             path?: never;

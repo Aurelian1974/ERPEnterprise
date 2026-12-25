@@ -6,6 +6,21 @@ namespace Erp.Integrations.Tests;
 /// <summary>Regulile incarcarii e-Factura (02.14, 4.3 pasul 2) si citirea raspunsurilor ANAF.</summary>
 public sealed class AnafEInvoiceRulesTests
 {
+    [Fact]
+    [Trait("Criteriu", "SEC-01")]
+    public void The_error_file_brings_its_messages_unless_it_has_a_dtd()
+    {
+        const string errors = "<header><Error errorMessage=\" CUI greșit \"/></header>";
+        Assert.Equal(["CUI greșit"], AnafEInvoiceClient.ErrorsFromZip(Zip(errors)));
+        Assert.Empty(AnafEInvoiceClient.ErrorsFromZip(Zip("<!DOCTYPE header>" + errors)));
+
+        static byte[] Zip(string xml)
+        {
+            var content = System.Text.Encoding.UTF8.GetBytes(xml);
+            return Erp.Testing.Sql.TestArchives.Declaring("5.xml", content, (uint)content.Length);
+        }
+    }
+
     [Theory]
     [Trait("Criteriu", "02.14-I2-A2")]
     [InlineData("380", "RO", "RO14399840", "14399840", "FCTEL/rest/upload?standard=UBL&cif=18547290")]

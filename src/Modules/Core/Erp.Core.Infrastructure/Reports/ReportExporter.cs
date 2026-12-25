@@ -58,28 +58,13 @@ public static class ReportCsv
     {
         ArgumentNullException.ThrowIfNull(table);
         var text = new StringBuilder();
-        text.Append(string.Join(';', table.Columns.Select(c => Cell(c.Header)))).Append("\r\n");
+        text.Append(string.Join(';', table.Columns.Select(c => CsvText.Cell(c.Header)))).Append("\r\n");
         foreach (var row in table.Rows)
         {
-            text.Append(string.Join(';', row.Select(Cell))).Append("\r\n");
+            text.Append(string.Join(';', row.Select(CsvText.Cell))).Append("\r\n");
         }
 
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())];
-    }
-
-    /// <summary>
-    /// O celula care incepe cu „=”, „+”, „@”, tab sau CR (sau cu „-” urmat de altceva decat cifra) ar fi evaluata ca formula de Excel (injectie CSV): se prefixeaza cu apostrof.
-    /// Numerele negative („-12.5”) raman neschimbate.
-    /// </summary>
-    public static string Cell(string? value)
-    {
-        var text = value ?? string.Empty;
-        if (text.Length > 0 && (text[0] is '=' or '+' or '@' or '\t' or '\r' || (text[0] == '-' && !(text.Length > 1 && (char.IsDigit(text[1]) || text[1] is '.' or ',')))))
-        {
-            text = "'" + text;
-        }
-
-        return text.IndexOfAny([';', '"', '\r', '\n']) >= 0 ? $"\"{text.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : text;
     }
 }
 

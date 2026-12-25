@@ -37,16 +37,13 @@ public static class UblInvoiceReader
         ArgumentNullException.ThrowIfNull(content);
         if (content.Length > 4 && content[0] == (byte)'P' && content[1] == (byte)'K')
         {
-            using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+            if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxInvoiceArchiveBytes))
+            {
+                throw Invalid("Arhiva dezarhivată depășește 50 MB.");
+            }
+
             var baseIndex = Path.GetFileNameWithoutExtension(fileName ?? string.Empty);
-            var invoices = zip.Entries
-                .Where(e => e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) && !e.Name.StartsWith("semnatura", StringComparison.OrdinalIgnoreCase))
-                .Select(e =>
-                {
-                    using var reader = new StreamReader(e.Open(), Encoding.UTF8);
-                    return reader.ReadToEnd();
-                })
-                .ToList();
+            var invoices = ReadArchive(content);
             return [.. invoices.Select((xml, i) => new UblFile(IndexFor(invoices.Count == 1 && IsSpvIndex(baseIndex) ? baseIndex : null, xml, i), xml))];
         }
 
@@ -55,12 +52,32 @@ public static class UblInvoiceReader
         return [new UblFile(IndexFor(IsSpvIndex(name) ? name : null, text, 0), text)];
     }
 
+    private static List<string> ReadArchive(byte[] content)
+    {
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);
+            return zip.Entries
+                .Where(e => e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) && !e.Name.StartsWith("semnatura", StringComparison.OrdinalIgnoreCase))
+                .Select(e =>
+                {
+                    using var reader = new StreamReader(e.Open(), Encoding.UTF8);
+                    return reader.ReadToEnd();
+                })
+                .ToList();
+        }
+        catch (InvalidDataException)
+        {
+            throw Invalid("Arhiva ZIP nu poate fi citită.");
+        }
+    }
+
     public static UblInvoice Parse(string xml)
     {
         XDocument doc;
         try
         {
-            doc = XDocument.Parse(xml, LoadOptions.None);
+            doc = ExternalXml.Parse(xml);
         }
         catch (XmlException ex)
         {

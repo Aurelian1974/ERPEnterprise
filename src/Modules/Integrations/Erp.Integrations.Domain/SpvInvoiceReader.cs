@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
+using Erp.Core.Contracts;
 
 namespace Erp.Integrations.Domain;
 
@@ -23,6 +24,11 @@ public static class SpvInvoiceReader
         ArgumentNullException.ThrowIfNull(content);
         if (content.Length > 4 && content[0] == (byte)'P' && content[1] == (byte)'K')
         {
+            if (ArchiveLimits.ExpandsBeyond(content, ArchiveLimits.MaxInvoiceArchiveBytes))
+            {
+                return null;
+            }
+
             try
             {
                 using var zip = new ZipArchive(new MemoryStream(content), ZipArchiveMode.Read);

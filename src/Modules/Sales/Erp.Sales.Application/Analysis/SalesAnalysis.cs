@@ -291,7 +291,7 @@ internal sealed class ExportSalesMarginHandler(ISalesAnalysisStore store, SalesA
         csv.AppendLine(report.ShowsMargin ? ";Cost;Marjă;Marjă %" : string.Empty);
         foreach (var r in report.Rows.Append(report.Total with { Name = "Total" }))
         {
-            csv.Append('"').Append((r.Name ?? "—").Replace("\"", "\"\"", StringComparison.Ordinal)).Append('"').Append(';').Append(Number(r.QtyBase)).Append(';')
+            csv.Append(CsvText.Cell(r.Name ?? "—")).Append(';').Append(Number(r.QtyBase)).Append(';')
                 .Append(Number(r.NetAmountRon)).Append(';').Append(Number(r.CollectedAmountRon));
             if (report.ShowsMargin)
             {

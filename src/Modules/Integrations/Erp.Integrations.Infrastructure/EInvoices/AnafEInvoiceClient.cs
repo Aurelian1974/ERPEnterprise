@@ -116,7 +116,7 @@ public sealed class AnafEInvoiceClient(AnafApiClient api)
             using var stream = entry.Open();
             try
             {
-                var doc = XDocument.Load(stream);
+                var doc = ExternalXml.Load(stream);
                 messages.AddRange(doc.Descendants().Select(e => (string?)e.Attribute("errorMessage")).Where(m => !string.IsNullOrWhiteSpace(m))
                     .Select(m => m!.Trim()));
             }
@@ -219,7 +219,7 @@ public sealed class AnafEInvoiceClient(AnafApiClient api)
     {
         try
         {
-            return XDocument.Parse(body).Root;
+            return ExternalXml.Parse(body).Root;
         }
         catch (System.Xml.XmlException)
         {

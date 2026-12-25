@@ -145,4 +145,14 @@ public sealed class AltMappingIntegrationTests : FinanceTestBase, IClassFixture<
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """, new { Company = Database.CompanyId, Code = Unique(code) });
     }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public async Task An_account_file_over_10_MB_is_refused()
+    {
+        var chart = await Send(new SaveAltChart(null, Unique("MGMT"), "Plan de gestiune", 4, "ro", false, true, [], null));
+        var error = await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new ImportAltGlAccounts(chart.Id, "gestiune.xlsx", Convert.ToBase64String(new byte[10 * 1024 * 1024 + 1]), true)));
+        Assert.Contains("10 MB", Assert.Single(error.Errors["file"]), StringComparison.Ordinal);
+    }
 }

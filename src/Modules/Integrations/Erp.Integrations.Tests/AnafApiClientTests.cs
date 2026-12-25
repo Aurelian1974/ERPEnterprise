@@ -154,6 +154,20 @@ public sealed class AnafApiClientTests
         Assert.True(AnafTokenRules.AccessNeedsRefresh(null, now, 14));
     }
 
+    [Fact]
+    [Trait("Criteriu", "SEC-01")]
+    public async Task An_anaf_answer_with_a_dtd_is_an_unexpected_answer()
+    {
+        const string header = "<header index_incarcare=\"5\" stare=\"ok\"/>";
+        anaf.Respond(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(header) })
+            .Respond(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<!DOCTYPE header>" + header) });
+        var client = new Erp.Integrations.Infrastructure.EInvoices.AnafEInvoiceClient(Client());
+
+        Assert.Equal(5, (await client.UploadAsync(1, "FCTEL/rest/upload", "<Invoice/>", Ct)).UploadIndex);
+        Assert.Equal(IntegrationsErrors.AnafUnavailable, (await Assert.ThrowsAsync<ErpException>(() => client.UploadAsync(1, "FCTEL/rest/upload", "<Invoice/>", Ct))).Code);
+        Assert.Equal(IntegrationsErrors.AnafUnavailable, (await Assert.ThrowsAsync<ErpException>(() => client.StatusAsync(1, 5, Ct))).Code);
+    }
+
     private AnafApiClient Client(StubAnafHandler? handler = null) =>
         new(new AnafHttp(new AnafHttpHandler(handler ?? anaf)), AnafOptions.Default, limiter, connections, new FakeSettings(), refresher, log, new FakeContext(),
             TimeProvider.System);

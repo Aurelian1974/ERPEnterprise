@@ -3124,6 +3124,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "Blocked",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

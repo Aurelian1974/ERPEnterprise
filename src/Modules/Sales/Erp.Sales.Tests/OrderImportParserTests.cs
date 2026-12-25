@@ -9,6 +9,34 @@ namespace Erp.Sales.Tests;
 public sealed class OrderImportParserTests
 {
     [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void An_excel_file_that_expands_too_much_is_refused_before_it_is_opened()
+    {
+        var bomb = Erp.Testing.Sql.TestArchives.Declaring("xl/workbook.xml", "<x/>"u8.ToArray(), 201 * 1024 * 1024);
+        var error = Assert.Throws<ErpException>(() => new Erp.Sales.Infrastructure.Imports.OrderFileReader().Read(OrderImportFormat.Excel, bomb, null));
+        Assert.Contains("200 MB", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "SEC-05")]
+    public void An_excel_file_whose_sheet_is_cut_short_is_an_invalid_file_not_a_server_error()
+    {
+        using var workbook = new ClosedXML.Excel.XLWorkbook();
+        var sheet = workbook.AddWorksheet("Comenzi");
+        for (var r = 1; r <= 500; r++)
+        {
+            sheet.Cell(r, 1).Value = r;
+        }
+
+        using var saved = new MemoryStream();
+        workbook.SaveAs(saved);
+        // Foaia declara mai putin decat are, deci se citeste trunchiat.
+        var lying = Erp.Testing.Sql.TestArchives.Redeclared(saved.ToArray(), 2_000, "xl/worksheets/sheet1.xml");
+        var reader = new Erp.Sales.Infrastructure.Imports.OrderFileReader();
+        Assert.Equal("SALES_IMPORT_PROFILE_INVALID", Assert.Throws<ErpException>(() => reader.Read(OrderImportFormat.Excel, lying, null)).Code);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.03-V3-A9")]
     public void Csv_rows_are_grouped_into_messages_by_fiscal_code_delivery_point_and_reference()
     {
