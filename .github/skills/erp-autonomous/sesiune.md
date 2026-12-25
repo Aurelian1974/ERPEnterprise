@@ -1,6 +1,6 @@
 # Fisierele sesiunii autonome
 
-Forma fisierelor din `.claude/work/`, pentru [erp-autonomous](SKILL.md). La o sesiune noua, cele vechi se muta in `arhiva-<data>`.
+Forma fisierelor din `.claude/work/` (ignorat de Git, fara secrete), pentru [erp-autonomous](SKILL.md). La o sesiune noua, cele vechi se muta in `arhiva-<data>`.
 
 ## PLAN.md
 
@@ -11,7 +11,7 @@ Obiectivul, limita ceruta, commitul de pornire, raspunsurile primite inainte de 
 
 ## PROGRESS.md
 
-Numai tabelul, un rand pe pas, actualizat pe loc; detaliile stau in commit si in `artifacts/review/<pas>`.
+Numai tabelul, un rand pe pas, actualizat pe loc dupa fiecare livrare; detaliile stau in commit si in `artifacts/review/<pas>`. Dupa verdict fisierele pasului nu se mai schimba: ce gaseste revizuirea in afara lui se noteaza aici si intra in „Ramase de facut” cu livrarea pasului urmator.
 
 | Pas | Stare (`IN LUCRU`, `FACUT`, `BLOCAT`) | Commit | Revizuire (verdict, runda) | Integrare SQL | Motivul blocajului sau punctul nou |
 | --- | --- | --- | --- | --- | --- |
@@ -20,16 +20,16 @@ Numai tabelul, un rand pe pas, actualizat pe loc; detaliile stau in commit si in
 
 O intrare pe decizie: pasul, contextul, variantele, alegerea, motivul si `de confirmat: da/nu`.
 
-## Retragerea unui pas
+## Punerea deoparte a unui pas `BLOCAT`
 
-Cand integrarea pica a doua oara din aceeasi cauza, iar pasul nu are migrare:
+Push-ul vine dupa integrare, deci pe GitHub nu a ajuns nimic din pas.
 
-1. `git branch blocat/<pas>`: pastreaza local codul si reparatiile lui.
-2. `git revert --no-edit` pe commiturile pasului (cod, reparatii, documentatie), de la cel mai nou; fara `reset`. O retragere curata nu trece prin revizuire; cu conflicte rezolvate de mana, trece.
-3. In „Ramase de facut”, `PROGRESS.md` si `REPORT.md`: pasul e `BLOCAT`, cu cauza, ce s-a incercat, ramura si decizia ceruta.
-4. `./build/eod.ps1 -Message "..."`: compara cu ultimul commit verificat si, daca difera ceva din ce ating testele SQL, ruleaza integrarea inainte de push. Daca livrarea trece, continui cu pasii care nu depind de el; cei dependenti devin `BLOCAT`, fara sa conteze la „doi pasi la rand”. Daca pica, sesiunea se opreste.
+1. Modificarile necomise: `git stash push -u -m blocat/<pas>`. Fara `-u`, fisierele noi raman pe loc si intra in pasul urmator.
+2. Commiturile locale (pasul si reparatiile lui): `git branch blocat/<pas>`, apoi `git reset --keep origin/main`. `--keep` refuza daca ar atinge lucru necomis; `--hard` nu se foloseste. Migrarea pleaca odata cu ele: nu e inca livrata (`MIG-02`), iar baza de dezvoltare, daca o primise, se reconstruieste singura la pornirea Host-ului.
+3. In `PROGRESS.md` si `REPORT.md`: cauza, ce s-a incercat, decizia ceruta si ramura sau stash-ul. Se reia cu `git cherry-pick main..blocat/<pas>`, respectiv cu `git stash pop` pe intrarea cu numele pasului. In „Ramase de facut” intra cu livrarea pasului urmator.
+4. Pasii care depind de el devin `BLOCAT`. La „doi pasi la rand” se numara numai blocajele tehnice: 3 abordari esuate, doua `RESPINS` sau livrarea picata de doua ori din aceeasi cauza.
 
-Cu migrare nu se retrage: scriptul e deja aplicat pe baza de dezvoltare (`MIG-02`), deci sesiunea se opreste cu raport.
+O picare de mediu (Docker, disc, retea) nu e a pasului: commitul ramane local, iar sesiunea se opreste cu raport.
 
 ## REPORT.md
 
