@@ -4,6 +4,10 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import type { DocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
 import { t } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { ReasonForm, useReasons, useRunner } from './DocumentParts';
@@ -170,19 +174,31 @@ export function CreditNotesPage() {
   );
 }
 
-type ReverseMode = 'reverse' | 'reinvoice';
+export type ReverseMode = 'reverse' | 'reinvoice';
 
 /**
  * Nota de credit pe pagina facturii (v6-03, v6-04): pe nota — felul, factura initiala, motivul, returul si aprobarea; pe factura validata — stornarea
  * integrala, „Storneaza si refactureaza” si diferenta de pret; pe factura stornata — refacturarea.
  */
-export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
+export function CreditCard({
+  invoice,
+  version,
+  tracked,
+  mode,
+  onOpen,
+  onClose,
+}: DocumentVersion & {
+  readonly invoice: InvoiceDetail;
+  /** Formularul de stornare deschis; il tine fisa facturii, care are un singur formular deschis odata. */
+  readonly mode: ReverseMode | undefined;
+  readonly onOpen: (mode: ReverseMode) => void;
+  readonly onClose: () => void;
+}) {
   const h = invoice.header;
   const navigate = useNavigate();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
-  const [mode, setMode] = useState<ReverseMode | undefined>();
+  const { busy, error, run } = useRunner(h.rowVersion);
   const [comment, setComment] = useState('');
   const actions = creditActions(h);
   const canEdit = can('Sales.Credit.Edit');
@@ -194,6 +210,7 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
     (actions.decide && can('Sales.Credit.Approve'));
   if (!visible) return null;
   const text = comment.trim() === '' ? null : comment.trim();
+  const sent = () => setComment('');
   const originals = creditOriginals(invoice);
   // Fara lista goala pe factura care doar poate fi stornata.
   const hasFacts = h.isReversal || originals.length > 0 || h.replacesInvoiceId != null || Number(h.creditedAmount) !== 0;
@@ -289,8 +306,9 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
             disabled={busy}
             onClick={() =>
               void run(
-                () => returnsApi.submitForApproval(h.id, text, h.rowVersion),
+                tracked(() => returnsApi.submitForApproval(h.id, text, version)),
                 (r) => (r.approvalStatus == null ? t('sales.cn.noApprovalNeeded') : t('sales.cn.submitted')),
+                sent,
               )
             }
           >
@@ -303,7 +321,13 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => returnsApi.decideApproval(h.id, true, text, h.rowVersion), t('sales.cn.approved'))}
+              onClick={() =>
+                void run(
+                  tracked(() => returnsApi.decideApproval(h.id, true, text, version)),
+                  t('sales.cn.approved'),
+                  sent,
+                )
+              }
             >
               {t('sales.cn.approve')}
             </button>
@@ -311,7 +335,13 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
               type="button"
               className="btn danger"
               disabled={busy}
-              onClick={() => void run(() => returnsApi.decideApproval(h.id, false, text, h.rowVersion), t('sales.cn.rejected'))}
+              onClick={() =>
+                void run(
+                  tracked(() => returnsApi.decideApproval(h.id, false, text, version)),
+                  t('sales.cn.rejected'),
+                  sent,
+                )
+              }
             >
               {t('sales.cn.reject')}
             </button>
@@ -319,10 +349,10 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
         )}
         {actions.reverse && canEdit && (
           <>
-            <button type="button" className="btn" disabled={busy} onClick={() => setMode('reverse')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => onOpen('reverse')}>
               {t('sales.cn.reverse')}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setMode('reinvoice')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => onOpen('reinvoice')}>
               {t('sales.cn.reverseAndReinvoice')}
             </button>
             <Link className="btn" to={`/vanzari/facturi/${h.id}/diferenta-pret`}>
@@ -349,25 +379,32 @@ export function CreditCard({ invoice }: { readonly invoice: InvoiceDetail }) {
       </div>
       {mode !== undefined && (
         <ReasonForm
+          key={mode}
           kind={ReasonKind.reversal}
           title={t(mode === 'reverse' ? 'sales.cn.reverseReason' : 'sales.cn.reinvoiceReason')}
           danger
           busy={busy}
           action={t(mode === 'reverse' ? 'sales.cn.reverse' : 'sales.cn.reverseAndReinvoice')}
-          onCancel={() => setMode(undefined)}
-          onSubmit={(reasonId, note) => {
+          onCancel={onClose}
+          onSubmit={(reasonId, note, markClean) => {
             const reasonNote = note.trim() === '' ? null : note.trim();
             if (mode === 'reverse') {
               void run(
                 () => returnsApi.reverse(h.id, reasonId, reasonNote),
                 t('sales.cn.reversalCreated'),
-                (r) => void navigate(`/vanzari/facturi/${r.id}`),
+                (r) => {
+                  markClean();
+                  void navigate(`/vanzari/facturi/${r.id}`);
+                },
               );
             } else {
               void run(
                 () => returnsApi.reverseAndReinvoice(h.id, reasonId, reasonNote),
                 (r) => t('sales.cn.reinvoicedWith', { number: r.creditNoteNumber ?? '' }),
-                (r) => void navigate(`/vanzari/facturi/${r.newInvoiceId}`),
+                (r) => {
+                  markClean();
+                  void navigate(`/vanzari/facturi/${r.newInvoiceId}`);
+                },
               );
             }
           }}
@@ -402,6 +439,7 @@ export function PriceDifferencePage() {
 function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
   const h = invoice.header;
   const navigate = useNavigate();
+  const leave = useLeave();
   const reasons = useReasons(ReasonKind.reversal);
   const lines = invoice.lines.filter((l) => Number(l.qtyBase) > 0 && Number(l.unitPrice) > 0);
   const [reasonId, setReasonId] = useState<number | undefined>();
@@ -411,6 +449,7 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
   const { busy, error, run } = useRunner();
   const bad = lines.filter((l) => priceDifferenceError(diffs[l.id] ?? '', Number(l.unitPrice))).map((l) => l.id);
   const chosen = lines.filter((l) => (diffs[l.id] ?? '').trim() !== '');
+  const guard = useDraftGuard([reasonId, reasonNote, chosen.map((l) => [l.id, diffs[l.id]])]);
   const differences = chosen.map((l) => ({ invoiceLineId: l.id, priceDifference: decimalOf(parseNumber(diffs[l.id] ?? '')) }));
   const net = usePriceDifferencePreview(h.id, chosen.length === 0 || bad.length > 0 ? null : differences);
   const save = () => {
@@ -419,7 +458,10 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
     void run(
       () => returnsApi.priceDifference(h.id, reasonId, reasonNote.trim() === '' ? null : reasonNote.trim(), differences),
       t('sales.cn.created'),
-      (r) => void navigate(`/vanzari/facturi/${r.id}`),
+      (r) => {
+        guard.markClean();
+        void navigate(`/vanzari/facturi/${r.id}`);
+      },
     );
   };
   if (h.isReversal || (h.status !== 3 && h.status !== 4)) return <p className="banner warn">{t('sales.cn.notCreditable')}</p>;
@@ -511,9 +553,9 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
       )}
       <ErrorBanner message={error} />
       <div className="actions">
-        <Link className="btn" to={`/vanzari/facturi/${h.id}`}>
+        <button type="button" className="btn" onClick={() => leave(`/vanzari/facturi/${h.id}`)}>
           {t('common.cancel')}
-        </Link>
+        </button>
         <button type="button" className="btn primary" disabled={busy} onClick={save}>
           {t('sales.cn.create')}
         </button>
@@ -525,12 +567,14 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
 /** Reducerea pe valoare (FS-RED): clientul, valoarea neta, motivul si facturile de referinta ale clientului; valoarea se imparte pe cotele lor. */
 export function ValueCreditPage() {
   const navigate = useNavigate();
+  const leave = useLeave();
   const reasons = useReasons(ReasonKind.reversal);
   const [partner, setPartner] = useState<{ id: number; name: string } | undefined>();
   const [amount, setAmount] = useState('');
   const [reasonId, setReasonId] = useState<number | undefined>();
   const [reasonNote, setReasonNote] = useState('');
   const [chosen, setChosen] = useState<number[]>([]);
+  const guard = useDraftGuard([partner, amount, reasonId, reasonNote, new Set(chosen)]);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
   const invoices = useInvoices(partner === undefined ? {} : { partnerId: partner.id }, partner !== undefined);
@@ -551,7 +595,10 @@ export function ValueCreditPage() {
           invoiceIds: chosen,
         }),
       t('sales.cn.created'),
-      (r) => void navigate(`/vanzari/facturi/${r.id}`),
+      (r) => {
+        guard.markClean();
+        void navigate(`/vanzari/facturi/${r.id}`);
+      },
     );
   };
   return (
@@ -573,8 +620,13 @@ export function ValueCreditPage() {
               value={partner}
               placeholder={t('sales.doc.customer')}
               onChange={(p) => {
-                setPartner(p);
-                setChosen([]);
+                const change = () => {
+                  setPartner(p);
+                  setChosen([]);
+                };
+                // Facturile bifate sunt ale clientului: alt client le pierde.
+                if (chosen.length === 0) change();
+                else unsavedChanges.whenDiscarded(change, 'form');
               }}
             />
             {show && partner === undefined && (
@@ -640,6 +692,8 @@ export function ValueCreditPage() {
                       type="checkbox"
                       aria-label={invoiceLabel(r.number, r.id)}
                       checked={chosen.includes(r.id)}
+                      // Cat se citesc facturile altui client, lista le arata inca pe cele vechi.
+                      disabled={invoices.isPlaceholderData}
                       onChange={(e) => setChosen(e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id))}
                     />
                   </td>
@@ -661,9 +715,9 @@ export function ValueCreditPage() {
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn" to="/vanzari/note-credit">
+          <button type="button" className="btn" onClick={() => leave('/vanzari/note-credit')}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {t('sales.cn.create')}
           </button>

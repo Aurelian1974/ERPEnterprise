@@ -7,7 +7,9 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { useExclusive } from '../components/useExclusive';
 import { todayIso } from '../format/date';
 import { VariantPicker } from '../inventory/LotPickers';
@@ -122,9 +124,9 @@ export function PriceChangesPage() {
 
 function ChangeLoader({ id, onSaved }: { readonly id: number; readonly onSaved: (id: number) => void }) {
   const change = usePriceChange(id);
-  if (change.isError) return <LoadError message={errorText(change.error)} onRetry={() => void change.refetch()} />;
+  if (change.isLoadingError) return <LoadError message={errorText(change.error)} onRetry={() => void change.refetch()} />;
   if (change.data === undefined) return <p className="muted">{t('app.loading')}</p>;
-  return <ChangeEditor key={`${id}-${change.data.header.rowVersion}`} change={change.data} onSaved={onSaved} />;
+  return <ChangeEditor change={change.data} onSaved={onSaved} />;
 }
 
 interface Row {
@@ -139,7 +141,7 @@ interface Row {
   readonly minPrice: string | null;
   readonly isExcluded: boolean;
   /** Prețul și variația primite de la server; un preț corectat își cere variația din nou. */
-  readonly served?: { readonly newPrice: string; readonly changePct: string | null };
+  readonly served?: { readonly newPrice: string; readonly changePct: string | null; readonly isExcluded: boolean };
 }
 
 const rowOf = (l: PriceChangeLine, i: number): Row => ({
@@ -153,7 +155,7 @@ const rowOf = (l: PriceChangeLine, i: number): Row => ({
   newPrice: numberText(l.newPrice),
   minPrice: l.minPrice,
   isExcluded: l.isExcluded,
-  served: { newPrice: numberText(l.newPrice), changePct: l.changePct ?? null },
+  served: { newPrice: numberText(l.newPrice), changePct: l.changePct ?? null, isExcluded: l.isExcluded },
 });
 
 function ChangeEditor({
@@ -185,15 +187,14 @@ function ChangeEditor({
     roundingRuleId: h?.roundingRuleId ?? (null as number | null),
     filterItemId: h?.filterItemId ?? (null as number | null),
     notes: h?.notes ?? '',
+    rows: (change?.lines ?? []).map(rowOf),
   };
-  const [d, setD] = useState(initial);
-  const [rows, setRows] = useState<Row[]>((change?.lines ?? []).map(rowOf));
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved, acted, reset } = useMergedDraft(initial, h?.rowVersion ?? null);
+  const { rows } = d;
+  const setRows = (next: Row[]) => set({ rows: next });
   const [adding, setAdding] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [error, setError] = useState<string | undefined>();
-  const initialRows = (change?.lines ?? []).map(rowOf);
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial) || JSON.stringify(rows) !== JSON.stringify(initialRows);
-  const guard = useUnsavedChanges(dirty);
-  const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
+  useDraftGuard(adding?.id);
   const draft = h === undefined || h.status === ChangeStatus.draft;
   const editable = canPrepare && draft;
   const value = optionalNumber(d.value);
@@ -243,6 +244,13 @@ function ChangeEditor({
     }
   });
 
+  /** Calculul inlocuieste liniile: preturile corectate, bifele si liniile adaugate de mana se pierd numai cu acordul utilizatorului (UI-18). */
+  const startCalculation = () => {
+    if (rows.some((r) => r.newPrice !== r.served?.newPrice || r.isExcluded !== r.served.isExcluded))
+      unsavedChanges.whenDiscarded(() => void calculate(), 'form');
+    else void calculate();
+  };
+
   const save = exclusive(async () => {
     if (d.priceListId === null) return;
     setError(undefined);
@@ -270,9 +278,9 @@ function ChangeEditor({
           minPrice: r.minPrice,
           isExcluded: r.isExcluded,
         })),
-        rowVersion: h?.rowVersion ?? null,
+        rowVersion: version,
       });
-      guard.markClean();
+      keepSaved(d, saved.rowVersion);
       await refresh();
       notify(t('common.saved'));
       onSaved(saved.id);
@@ -281,17 +289,26 @@ function ChangeEditor({
     }
   });
 
-  const act = exclusive(async (action: 'submit' | 'return' | 'approve' | 'cancel') => {
+  const act = exclusive(async (action: 'submit' | 'return' | 'approve' | 'cancel', rowVersion: string) => {
     if (h === undefined) return;
     setError(undefined);
     try {
-      await pricingApi.changeAction(action, h.id, h.rowVersion);
+      const done = await pricingApi.changeAction(action, h.id, rowVersion);
+      acted(done.rowVersion);
       await refresh();
       notify(t(`sales.pc.done.${action}` as TextKey));
     } catch (e) {
       fail(e);
     }
   });
+
+  /** Pleaca de la modificarea salvata: ce e scris si nesalvat, cu varianta aleasa, se pierde numai cu acordul utilizatorului (UI-18). */
+  const start = (action: 'submit' | 'return' | 'approve' | 'cancel') =>
+    unsavedChanges.whenDiscarded(() => {
+      const saved = reset();
+      setAdding(undefined);
+      if (h !== undefined) void act(action, saved ?? h.rowVersion);
+    }, 'form');
 
   const addRow = () => {
     if (adding === undefined) return;
@@ -456,7 +473,7 @@ function ChangeEditor({
         {editable && (
           <span className="actions">
             {d.method !== ChangeMethod.newPrice || rows.length === 0 ? (
-              <button type="button" className="btn" disabled={d.priceListId === null || valueInvalid} onClick={() => void calculate()}>
+              <button type="button" className="btn" disabled={d.priceListId === null || valueInvalid} onClick={startCalculation}>
                 {t('sales.pc.calculate')}
               </button>
             ) : null}
@@ -468,6 +485,7 @@ function ChangeEditor({
         )}
       </div>
       {rows.length === 0 && <p className="muted">{t('sales.pc.noRows')}</p>}
+      {adding !== undefined && <p className="muted small">{t('common.addChosenFirst')}</p>}
       {rows.length > 0 && (
         <table className="simple">
           <thead>
@@ -530,21 +548,21 @@ function ChangeEditor({
       )}
       <div className="actions end">
         {editable && (
-          <button type="submit" className="btn primary" disabled={!dirty || invalid}>
+          <button type="submit" className="btn primary" disabled={!dirty || invalid || adding !== undefined}>
             {t('common.save')}
           </button>
         )}
         {h !== undefined && !dirty && canPrepare && h.status === ChangeStatus.draft && (
-          <button type="button" className="btn" disabled={h.lineCount === 0} onClick={() => void act('submit')}>
+          <button type="button" className="btn" disabled={h.lineCount === 0} onClick={() => start('submit')}>
             {t('sales.pc.submit')}
           </button>
         )}
         {h !== undefined && canApprove && h.status === ChangeStatus.pending && (
           <>
-            <button type="button" className="btn ghost" onClick={() => void act('return')}>
+            <button type="button" className="btn ghost" onClick={() => start('return')}>
               {t('sales.pc.return')}
             </button>
-            <button type="button" className="btn primary" onClick={() => void act('approve')}>
+            <button type="button" className="btn primary" onClick={() => start('approve')}>
               {t('sales.pc.approve')}
             </button>
           </>
@@ -552,7 +570,7 @@ function ChangeEditor({
         {h !== undefined &&
           canPrepare &&
           (h.status === ChangeStatus.draft || h.status === ChangeStatus.pending || (h.status === ChangeStatus.approved && h.effectiveFrom > todayIso())) && (
-            <button type="button" className="btn ghost danger" onClick={() => void act('cancel')}>
+            <button type="button" className="btn ghost danger" onClick={() => start('cancel')}>
               {t('sales.pc.cancel')}
             </button>
           )}

@@ -18,16 +18,20 @@ type Listener = () => void;
 /**
  * Ce se pierde cand se inchide sau se schimba numai fisa: `form` (implicit) tine de fisa deschisa; `page` tine de tot ecranul
  * (de exemplu bifele din lista de langa fisa), deci alegerea altui rand nu intreaba de ele, dar plecarea de pe ecran da.
+ * `card:<nume>` e un formular dintr-un card sau un tab care sta pe ecran langa altele: alt rand deschis in cardul lui intreaba
+ * numai de el, iar inchiderea fisei intregi (`form`) il cuprinde.
  */
-export type ChangeScope = 'form' | 'page';
+export type ChangeScope = 'page' | DiscardScope;
+/** De ce modificari intreaba o actiune: de toata fisa deschisa sau numai de formularul unui card. */
+export type DiscardScope = 'form' | `card:${string}`;
 
 const dirty = new Map<string, ChangeScope>();
 /** Starea anuntata de fiecare formular afisat: dupa „Renunt”, cel care ramane pe ecran cu modificarile lui se anunta din nou. */
 const mounted = new Map<string, { readonly isDirty: boolean; readonly scope: ChangeScope }>();
 const listeners = new Set<Listener>();
 let pending: ((discard: boolean) => void) | undefined;
-const formsDirty = () => [...dirty.values()].includes('form');
-const nothingToLose = (only?: 'form') => (only === 'form' ? !formsDirty() : dirty.size === 0);
+const concerns = (scope: ChangeScope, only: DiscardScope | undefined) => only === undefined || scope === only || (only === 'form' && scope !== 'page');
+const nothingToLose = (only?: DiscardScope) => ![...dirty.values()].some((scope) => concerns(scope, only));
 
 const emit = () => {
   for (const listener of listeners) {
@@ -48,7 +52,7 @@ export const unsavedChanges = {
   },
   /** Exista modificari in fisa deschisa (fara cele ale ecranului intreg). */
   anyInForm(this: void): boolean {
-    return formsDirty();
+    return !nothingToLose('form');
   },
   set(id: string, isDirty: boolean, scope: ChangeScope = 'form'): void {
     const had = dirty.has(id);
@@ -68,9 +72,9 @@ export const unsavedChanges = {
   },
   /**
    * Pentru actiunile care nu sunt navigari: true daca utilizatorul renunta la modificari. `form` intreaba numai de fisa
-   * deschisa (alt rand, alt tab al ecranului); fara argument, de tot ce e nesalvat.
+   * deschisa (alt rand, alt tab al ecranului), `card:<nume>` numai de formularul acelui card; fara argument, de tot ce e nesalvat.
    */
-  confirmDiscard(only?: 'form'): Promise<boolean> {
+  confirmDiscard(only?: DiscardScope): Promise<boolean> {
     if (nothingToLose(only)) {
       return Promise.resolve(true);
     }
@@ -80,7 +84,7 @@ export const unsavedChanges = {
         pending = undefined;
         if (discard) {
           for (const [id, scope] of dirty) {
-            if (only === undefined || scope === only) {
+            if (concerns(scope, only)) {
               dirty.delete(id);
             }
           }
@@ -96,7 +100,7 @@ export const unsavedChanges = {
    * Pentru campurile de filtrare scrise de la tastatura (luna, anul): fara modificari nesalvate, actiunea ruleaza pe loc. Dupa
    * un `await`, React ar pune intai valoarea veche inapoi in camp si ar strica scrierea cifra cu cifra.
    */
-  whenDiscarded(action: () => void, only?: 'form'): void {
+  whenDiscarded(action: () => void, only?: DiscardScope): void {
     if (nothingToLose(only)) {
       action();
       return;

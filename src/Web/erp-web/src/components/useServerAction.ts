@@ -10,11 +10,11 @@ type Ask = () => Promise<boolean>;
 /** Textul notificarii: cheia lui sau textul facut din raspunsul serverului. */
 type DoneText<R> = TextKey | ((result: R) => string);
 
-/** Unde se arată eroarea: în pagină (`error`, pusă de ecran lângă butoane) sau ca notificare, ca la ecranele fără loc pentru ea. */
-type ErrorPlace = 'page' | 'toast';
+/** Unde se arată eroarea: în pagină (`error`, pusă de ecran lângă butoane), ca notificare, la ecranele fără loc pentru ea, sau în ambele. */
+type ErrorPlace = 'page' | 'toast' | 'both';
 
-function useAction(place: ErrorPlace, ask: Ask | undefined, queryKeys: readonly QueryKey[]) {
-  const exclusive = useExclusive();
+function useAction(place: ErrorPlace, ask: Ask | undefined, queryKeys: readonly QueryKey[], blocksScreen = true) {
+  const exclusive = useExclusive({ blocksScreen });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [busy, setBusy] = useState(false);
@@ -37,10 +37,11 @@ function useAction(place: ErrorPlace, ask: Ask | undefined, queryKeys: readonly 
       notify(typeof done === 'function' ? done(result) : t(done));
       return true;
     } catch (e) {
-      if (place === 'toast') {
+      if (place !== 'page') {
         notify(errorMessage(e), 'error');
-      } else {
-        setError(problemMessage(e));
+      }
+      if (place !== 'toast') {
+        setError(place === 'both' ? errorMessage(e) : problemMessage(e));
       }
       return false;
     } finally {
@@ -81,3 +82,9 @@ export const useToastDocumentAction = (...queryKeys: readonly QueryKey[]) => {
   const { busy, run } = useAction('toast', discardForm, queryKeys);
   return { busy, run };
 };
+
+/** Ca `useServerAction`, cu eroarea și în pagină, și ca notificare: fișele lungi, unde butonul poate fi departe de mesaj. */
+export const useAnnouncedAction = (...queryKeys: readonly QueryKey[]) => useAction('both', undefined, queryKeys);
+
+/** Descărcarea unui fișier (PDF, export): nu scrie nimic, deci nu recitește date și nu blochează zona de lucru cât durează. */
+export const useDownload = () => useAction('both', undefined, [], false);

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
 import { PartnerPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { t } from '../i18n';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
@@ -30,6 +31,7 @@ export function DocumentForm({
   readonly partnerLocked?: boolean;
 }) {
   const navigate = useNavigate();
+  const leave = useLeave();
   const currencies = useCurrencies();
   const lists = usePriceLists();
   const [draft, setDraft] = useState<DocDraft>(initial);
@@ -40,7 +42,7 @@ export function DocumentForm({
   const { busy, error, run } = useRunner();
   const isNew = draft.id === null;
   const dirty = signature(draft) !== signature(initial);
-  const { markClean } = useUnsavedChanges(dirty);
+  const { markClean } = useDraftGuard([signature(draft), reason, recalculate]);
   const errors = validateDraft(draft);
   const set = (patch: Partial<DocDraft>) => setDraft({ ...draft, ...patch });
   const quote = mode === 'quote';
@@ -305,9 +307,9 @@ export function DocumentForm({
           </p>
         )}
         <div className="actions">
-          <Link className="btn ghost" to={isNew ? base : `${base}/${draft.id ?? 0}`}>
+          <button type="button" className="btn ghost" onClick={() => leave(isNew ? base : `${base}/${draft.id ?? 0}`)}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy || (!dirty && revise !== true)} onClick={() => void save()}>
             {t(revise === true ? 'sales.doc.saveRevision' : 'common.save')}
           </button>

@@ -673,6 +673,28 @@ describe('configurarea', () => {
     expect(lastWrite()?.body).toEqual({ partnerId: 6, expiryDays: null, priority: 2 });
   });
 
+  it('un număr nevalid nu se trimite: fără valoare, regula clientului s-ar șterge', async () => {
+    showScreen(<StockCustomersTab />, { reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
+    await screen.findByText('Clientul A');
+    const shelf = card('inv.cfg.shelfLife');
+    const rules = card('inv.cfg.reservationRules');
+    const add = (area: typeof shelf) => area.getByRole('button', { name: t('inv.cfg.addRule') });
+    type(shelf.getByLabelText(t('inv.cfg.customer')), '3');
+    type(shelf.getByLabelText('varianta'), '7');
+    type(shelf.getByLabelText(t('inv.cfg.minDays')), 'zece');
+    expect(add(shelf)).toBeDisabled();
+    expect(shelf.getByLabelText(t('inv.cfg.minDays'))).toHaveAttribute('aria-invalid', 'true');
+    type(rules.getByLabelText(t('inv.cfg.customer')), '6');
+    for (const label of ['inv.cfg.reservationExpiry', 'inv.cfg.priority'] as const) {
+      type(rules.getByLabelText(t(label)), '3 zile');
+      expect(add(rules)).toBeDisabled();
+      expect(rules.getByLabelText(t(label))).toHaveAttribute('aria-invalid', 'true');
+      type(rules.getByLabelText(t(label)), '3');
+      expect(add(rules)).toBeEnabled();
+      expect(rules.getByLabelText(t(label))).toHaveAttribute('aria-invalid', 'false');
+    }
+  });
+
   const BUCKETS = '/api/inventory/aging-buckets';
   const buckets = [
     { fromDays: 0, depreciationPct: '0' },

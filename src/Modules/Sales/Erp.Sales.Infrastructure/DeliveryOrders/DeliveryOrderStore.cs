@@ -63,10 +63,11 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
         }, ct));
 
     public async Task<IReadOnlyList<DeliveryPickRow>> WritePicksAsync(int companyId, long id, IReadOnlyList<DeliveryPickLineWrite> lines,
-        IReadOnlyList<DeliveryPickWrite> picks, int userId, CancellationToken ct) =>
+        IReadOnlyList<DeliveryPickWrite> picks, byte[]? rowVersion, int userId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<DeliveryPickRow>(session.Proc("sales.usp_DeliveryOrder_WritePicks", new
         {
-            CompanyId = companyId, Id = id, Lines = JsonSerializer.Serialize(lines), Picks = JsonSerializer.Serialize(picks), UserId = userId,
+            CompanyId = companyId, Id = id, Lines = JsonSerializer.Serialize(lines), Picks = JsonSerializer.Serialize(picks), RowVersion = rowVersion,
+            UserId = userId,
         }, ct)).ConfigureAwait(false))];
 
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>

@@ -5,7 +5,12 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { ACTION_FORM, useActionForm } from '../components/useActionForm';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
@@ -311,7 +316,8 @@ export function NewDeliveryNotePage() {
   const tx = Number(params.get('tx')) || undefined;
   const consignment = params.get('consignatie') === '1';
   const navigate = useNavigate();
-  const initial: NoteDraft = {
+  const leave = useLeave();
+  const [d, setD] = useState<NoteDraft>(() => ({
     partner: undefined,
     warehouseId: undefined,
     consignmentWarehouseId: undefined,
@@ -321,12 +327,10 @@ export function NewDeliveryNotePage() {
     printValues: true,
     note: '',
     lines: [emptyLine()],
-  };
-  const [d, setD] = useState(initial);
+  }));
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const { markClean } = useUnsavedChanges(dirty);
+  const { markClean } = useDraftGuard(d);
   const warehouses = useWarehouses('');
   const all = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && !w.isBlocked);
   const atCustomer = all.filter((w) => w.kind === AT_THIRD_PARTY && w.thirdPartyId === d.partner?.id);
@@ -355,6 +359,7 @@ export function NewDeliveryNotePage() {
   return (
     <Shell title={title} crumb={title} sub={t(consignment ? 'sales.dn.consignmentHelp' : 'sales.dn.manualHelp')}>
       <section className="card">
+        {warehouses.isLoadingError && <LoadError message={errorText(warehouses.error)} onRetry={() => void warehouses.refetch()} />}
         <div className="form-grid">
           <label>
             {t('sales.doc.customer')} *
@@ -521,9 +526,9 @@ export function NewDeliveryNotePage() {
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn ghost" to="/vanzari/avize">
+          <button type="button" className="btn ghost" onClick={() => leave('/vanzari/avize')}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {t('common.save')}
           </button>
@@ -567,7 +572,7 @@ export function DeliveryNotePage() {
         </>
       }
     >
-      <NoteBody key={h.rowVersion} note={note.data} />
+      <NoteBody key={h.id} note={note.data} />
     </Shell>
   );
 }
@@ -577,11 +582,18 @@ type Action = 'transport' | 'confirm' | 'reverse' | 'uit';
 function NoteBody({ note }: { readonly note: NoteDetail }) {
   const h = note.header;
   const navigate = useNavigate();
+  const leave = useLeave();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
-  const [action, setAction] = useState<Action | undefined>();
-  const done = () => setAction(undefined);
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run } = useRunner(h.rowVersion);
+  const { form: action, open: openAction, close: done } = useActionForm<Action>();
+  /** Actiunile pe avizul salvat: ce e scris in formularul deschis se pierde numai cu acordul utilizatorului. */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      done();
+      work();
+    }, 'form');
   const s = h.status;
   const consignment = h.isConsignment === true;
   const shipped = s === NoteStatus.validated || s === NoteStatus.dispatched;
@@ -655,9 +667,12 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
               className="btn primary"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => deliveryApi.validateNote(h.id, h.rowVersion),
-                  (r) => (r.warnings.length > 0 ? `${t('sales.dn.validated')} ${r.warnings.join(' ')}` : t('sales.dn.validated')),
+                actOnSaved(
+                  () =>
+                    void run(
+                      tracked(() => deliveryApi.validateNote(h.id, version)),
+                      (r) => (r.warnings.length > 0 ? `${t('sales.dn.validated')} ${r.warnings.join(' ')}` : t('sales.dn.validated')),
+                    ),
                 )
               }
             >
@@ -670,10 +685,13 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => deliveryApi.deleteNote(h.id, h.rowVersion),
-                  t('sales.doc.deleted'),
-                  () => void navigate('/vanzari/avize'),
+                actOnSaved(
+                  () =>
+                    void run(
+                      () => deliveryApi.deleteNote(h.id, version),
+                      t('sales.doc.deleted'),
+                      () => leave('/vanzari/avize'),
+                    ),
                 )
               }
             >
@@ -681,22 +699,35 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
             </button>
           )}
           {(s === NoteStatus.draft || s === NoteStatus.validated) && can('Sales.DeliveryNote.Edit') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('transport')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => openAction('transport')}>
               {t('sales.dn.transport')}
             </button>
           )}
           {s === NoteStatus.validated && can('Sales.DeliveryNote.Validate') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => deliveryApi.dispatchNote(h.id), t('sales.dn.dispatched'))}>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                actOnSaved(
+                  () =>
+                    void run(
+                      tracked(() => deliveryApi.dispatchNote(h.id)),
+                      t('sales.dn.dispatched'),
+                    ),
+                )
+              }
+            >
               {t('sales.dn.dispatch')}
             </button>
           )}
           {shipped && !h.isReversal && can('Sales.DeliveryNote.Confirm') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('confirm')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => openAction('confirm')}>
               {t('sales.dn.confirm')}
             </button>
           )}
           {(shipped || s === NoteStatus.delivered) && !h.isReversal && can('Sales.DeliveryNote.Reverse') && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => setAction('reverse')}>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => openAction('reverse')}>
               {t('sales.dn.reverse')}
             </button>
           )}
@@ -706,7 +737,13 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
             note={note}
             busy={busy}
             onCancel={done}
-            onSave={(body) => void run(() => deliveryApi.setTransport(h.id, body, h.rowVersion), t('common.saved'), done)}
+            onSave={(body, rowVersion) =>
+              void run(
+                tracked(() => deliveryApi.setTransport(h.id, body, rowVersion)),
+                t('common.saved'),
+                done,
+              )
+            }
           />
         )}
         {action === 'confirm' && (
@@ -714,7 +751,13 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
             note={note}
             busy={busy}
             onCancel={done}
-            onConfirm={(at, by, lines) => void run(() => deliveryApi.confirmNote(h.id, at, by, lines, h.rowVersion), t('sales.dn.confirmed'), done)}
+            onConfirm={(at, by, lines) =>
+              void run(
+                tracked(() => deliveryApi.confirmNote(h.id, at, by, lines, version)),
+                t('sales.dn.confirmed'),
+                done,
+              )
+            }
           />
         )}
         {action === 'reverse' && (
@@ -722,7 +765,7 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
             note={note}
             busy={busy}
             onCancel={done}
-            onReverse={(qty, reasonId, reasonNote) =>
+            onReverse={(qty, reasonId, reasonNote, markClean) =>
               void run(
                 async () => {
                   const tx = await transactionFor('Sales.DeliveryNote', 'AV-STO');
@@ -730,6 +773,7 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
                 },
                 t('sales.dn.reversed'),
                 (r) => {
+                  markClean();
                   done();
                   void navigate(`/vanzari/avize/${r.id}`);
                 },
@@ -779,7 +823,9 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
           </tbody>
         </table>
       </section>
-      {!h.isReversal && s !== NoteStatus.draft && <ETransportCard note={note} />}
+      {!h.isReversal && s !== NoteStatus.draft && (
+        <ETransportCard note={note} manual={action === 'uit'} onManual={() => openAction('uit')} onManualClose={done} actOnSaved={actOnSaved} />
+      )}
       <section className="card">
         <h2>{t('sales.doc.tab.trail')}</h2>
         <DocumentTrailPanel document={{ module: 'sales', documentType: 'Sales.DeliveryNote', documentId: h.id }} />
@@ -837,28 +883,40 @@ function TransportForm({
   readonly note: NoteDetail;
   readonly busy: boolean;
   readonly onCancel: () => void;
-  readonly onSave: (body: {
-    carrierPartnerId: number | null;
-    vehicleNo: string | null;
-    trailerNo: string | null;
-    driverName: string | null;
-    delegateName: string | null;
-    delegateIdDocument: string | null;
-  }) => void;
+  readonly onSave: (
+    body: {
+      carrierPartnerId: number | null;
+      vehicleNo: string | null;
+      trailerNo: string | null;
+      driverName: string | null;
+      delegateName: string | null;
+      delegateIdDocument: string | null;
+    },
+    rowVersion: string,
+  ) => void;
 }) {
   const h = note.header;
-  const [v, setV] = useState({
-    vehicleNo: h.vehicleNo ?? '',
-    trailerNo: h.trailerNo ?? '',
-    driverName: h.driverName ?? '',
-    delegateName: h.delegateName ?? '',
-    delegateIdDocument: h.delegateIdDocument ?? '',
-  });
+  // Porneste de la datele de pe aviz, deci si de la versiunea lor citita, nu de la cea intoarsa de ultima salvare.
+  const {
+    draft: v,
+    set,
+    version,
+  } = useMergedDraft(
+    {
+      vehicleNo: h.vehicleNo ?? '',
+      trailerNo: h.trailerNo ?? '',
+      driverName: h.driverName ?? '',
+      delegateName: h.delegateName ?? '',
+      delegateIdDocument: h.delegateIdDocument ?? '',
+    },
+    h.rowVersion,
+    ACTION_FORM,
+  );
   const text = (s: string) => (s.trim() === '' ? null : s.trim());
   const field = (key: keyof typeof v, label: TextKey, max: number) => (
     <label>
       {t(label)}
-      <input className="cell-input" value={v[key]} maxLength={max} onChange={(e) => setV({ ...v, [key]: e.target.value })} />
+      <input className="cell-input" value={v[key]} maxLength={max} onChange={(e) => set({ [key]: e.target.value })} />
     </label>
   );
   return (
@@ -880,14 +938,17 @@ function TransportForm({
           className="btn primary"
           disabled={busy}
           onClick={() =>
-            onSave({
-              carrierPartnerId: h.carrierPartnerId ?? null,
-              vehicleNo: text(v.vehicleNo)?.toUpperCase() ?? null,
-              trailerNo: text(v.trailerNo)?.toUpperCase() ?? null,
-              driverName: text(v.driverName),
-              delegateName: text(v.delegateName),
-              delegateIdDocument: text(v.delegateIdDocument),
-            })
+            onSave(
+              {
+                carrierPartnerId: h.carrierPartnerId ?? null,
+                vehicleNo: text(v.vehicleNo)?.toUpperCase() ?? null,
+                trailerNo: text(v.trailerNo)?.toUpperCase() ?? null,
+                driverName: text(v.driverName),
+                delegateName: text(v.delegateName),
+                delegateIdDocument: text(v.delegateIdDocument),
+              },
+              version ?? h.rowVersion,
+            )
           }
         >
           {t('common.save')}
@@ -915,6 +976,7 @@ function ConfirmForm({
   const [qty, setQty] = useState<Record<number, string>>({});
   const [reason, setReason] = useState<Record<number, number | undefined>>({});
   const [show, setShow] = useState(false);
+  useDraftGuard([at, by, qty, reason], ACTION_FORM);
   const received = Object.fromEntries(
     note.lines.map((l) => [l.id, qty[l.id] === undefined || qty[l.id]?.trim() === '' ? Number(l.qtyBase) : parseNumber(qty[l.id] ?? '')]),
   );
@@ -1035,9 +1097,10 @@ function ReverseForm({
   readonly note: NoteDetail;
   readonly busy: boolean;
   readonly onCancel: () => void;
-  readonly onReverse: (qty: Record<number, number>, reasonId: number, note: string | null) => void;
+  readonly onReverse: (qty: Record<number, number>, reasonId: number, note: string | null, markClean: () => void) => void;
 }) {
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(note.lines.map((l) => [l.id, numberText(l.reversibleQtyBase ?? 0)])));
+  const guard = useDraftGuard(qty, ACTION_FORM);
   const values = Object.fromEntries(note.lines.map((l) => [l.id, qty[l.id]?.trim() === '' ? 0 : parseNumber(qty[l.id] ?? '0')]));
   const bad = note.lines
     .filter((l) => {
@@ -1054,7 +1117,12 @@ function ReverseForm({
       danger
       busy={busy || bad.length > 0 || nothing}
       onCancel={onCancel}
-      onSubmit={(reasonId, text) => onReverse(values, reasonId, text.trim() === '' ? null : text.trim())}
+      onSubmit={(reasonId, text, markClean) =>
+        onReverse(values, reasonId, text.trim() === '' ? null : text.trim(), () => {
+          markClean();
+          guard.markClean();
+        })
+      }
       extra={(text, setText) => (
         <>
           <table className="simple">
@@ -1102,15 +1170,24 @@ function ReverseForm({
 }
 
 /** e-Transport pe aviz (v4-05): starea, declaratiile cu regula, tipul si scopul, masa si valoarea; cererea UIT sau codul obtinut manual din SPV. */
-function ETransportCard({ note }: { readonly note: NoteDetail }) {
+function ETransportCard({
+  note,
+  manual,
+  onManual,
+  onManualClose,
+  actOnSaved,
+}: {
+  readonly note: NoteDetail;
+  readonly manual: boolean;
+  readonly onManual: () => void;
+  readonly onManualClose: () => void;
+  readonly actOnSaved: (work: () => void) => void;
+}) {
   const h = note.header;
   const user = useCurrentUser();
   const can = user.data?.permissions.includes('Sales.ETransport.Manage') ?? false;
   const declarations = useDeclarations(h.id);
-  const { busy, error, run } = useRunner();
-  const [manual, setManual] = useState(false);
-  const [uit, setUit] = useState('');
-  const [validUntil, setValidUntil] = useState(todayIso());
+  const { busy, error, run } = useRunner(h.rowVersion);
   const open = h.eTransportStatus === EtStatus.needed || h.eTransportStatus === EtStatus.rejected;
   return (
     <section className="card">
@@ -1175,47 +1252,68 @@ function ETransportCard({ note }: { readonly note: NoteDetail }) {
       <ErrorBanner message={error} />
       {can && open && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => deliveryApi.requestUit(h.id), t('sales.et.requested'))}>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy}
+            onClick={() => actOnSaved(() => void run(() => deliveryApi.requestUit(h.id), t('sales.et.requested')))}
+          >
             {t('sales.et.request')}
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => setManual(true)}>
+          <button type="button" className="btn" disabled={busy} onClick={onManual}>
             {t('sales.et.manual')}
           </button>
         </div>
       )}
       {manual && (
-        <div className="banner info">
-          <div className="form-grid">
-            <label>
-              {t('sales.et.uit')} *<input className="cell-input" value={uit} maxLength={20} onChange={(e) => setUit(e.target.value)} />
-            </label>
-            <label>
-              {t('sales.et.validUntil')} *<DateInput value={validUntil} required onChange={setValidUntil} aria-label={t('sales.et.validUntil')} />
-            </label>
-          </div>
-          <div className="actions">
-            <button type="button" className="btn" disabled={busy} onClick={() => setManual(false)}>
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy || uit.trim() === '' || validUntil === ''}
-              onClick={() =>
-                void run(
-                  () => deliveryApi.recordUit(h.id, uit.trim().toUpperCase(), validUntil),
-                  t('common.saved'),
-                  () => setManual(false),
-                )
-              }
-            >
-              {t('common.save')}
-            </button>
-          </div>
-        </div>
+        <ManualUitForm
+          busy={busy}
+          onCancel={onManualClose}
+          onSave={(uit, validUntil) => void run(() => deliveryApi.recordUit(h.id, uit, validUntil), t('common.saved'), onManualClose)}
+        />
       )}
       <p className="muted small">{t('sales.et.help')}</p>
     </section>
+  );
+}
+
+/** Codul UIT obtinut manual din SPV, cu valabilitatea lui. */
+function ManualUitForm({
+  busy,
+  onSave,
+  onCancel,
+}: {
+  readonly busy: boolean;
+  readonly onSave: (uit: string, validUntil: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const [uit, setUit] = useState('');
+  const [validUntil, setValidUntil] = useState(todayIso());
+  useDraftGuard([uit, validUntil], ACTION_FORM);
+  return (
+    <div className="banner info">
+      <div className="form-grid">
+        <label>
+          {t('sales.et.uit')} *<input className="cell-input" value={uit} maxLength={20} onChange={(e) => setUit(e.target.value)} />
+        </label>
+        <label>
+          {t('sales.et.validUntil')} *<DateInput value={validUntil} required onChange={setValidUntil} aria-label={t('sales.et.validUntil')} />
+        </label>
+      </div>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || uit.trim() === '' || validUntil === ''}
+          onClick={() => onSave(uit.trim().toUpperCase(), validUntil)}
+        >
+          {t('common.save')}
+        </button>
+      </div>
+    </div>
   );
 }
 

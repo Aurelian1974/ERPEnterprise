@@ -6,14 +6,19 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { ACTION_FORM, useActionForm } from '../components/useActionForm';
+import { useDocumentVersion, type DocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
 import { GenerationWizard } from '../transactions/GenerationWizard';
-import { CreditCard } from './CreditNotesPages';
+import { CreditCard, type ReverseMode } from './CreditNotesPages';
 import { SendForm, TotalsRow, useRunner } from './DocumentParts';
 import { DraftPriceApproval } from './OrderPricingPanel';
 import { ASSET_SALE_INVOICES, assetSaleInvoicesApi } from '../fixedAssets/AssetSaleInvoicesPage';
@@ -335,7 +340,8 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
   const assetSale = narrow || params.get('mf') === '1';
   const listPath = narrow ? ASSET_SALE_INVOICES : '/vanzari/facturi';
   const navigate = useNavigate();
-  const initial: InvoiceDraft = {
+  const leave = useLeave();
+  const [d, setD] = useState<InvoiceDraft>(() => ({
     partner: undefined,
     warehouseId: undefined,
     docDate: todayIso(),
@@ -343,12 +349,10 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
     buyerReference: '',
     notes: '',
     lines: [emptyLine()],
-  };
-  const [d, setD] = useState(initial);
+  }));
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const { markClean } = useUnsavedChanges(dirty);
+  const { markClean } = useDraftGuard(d);
   const warehouses = useWarehouses('');
   const own = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && !w.isBlocked && w.kind !== AT_THIRD_PARTY);
   const errors = manualInvoiceErrors(d, withDelivery, assetSale);
@@ -511,9 +515,9 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn ghost" to={listPath}>
+          <button type="button" className="btn ghost" onClick={() => leave(listPath)}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {t('common.save')}
           </button>
@@ -706,19 +710,33 @@ export function InvoicePage() {
         </>
       }
     >
-      <InvoiceBody key={h.rowVersion} invoice={invoice.data} />
+      <InvoiceBody key={h.id} invoice={invoice.data} />
     </Shell>
   );
 }
 
+type EAction = 'response' | 'correct';
+/** Formularele de actiune ale facturii emise. */
+type InvoiceForm = 'send' | ReverseMode | EAction;
+
 function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const h = invoice.header;
-  const navigate = useNavigate();
+  const leave = useLeave();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
-  const [settle, setSettle] = useState(false);
-  const [sending, setSending] = useState(false);
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run, download } = useRunner(h.rowVersion);
+  const { form, open: openForm, close: closeForm } = useActionForm<InvoiceForm>();
+  /** Avansurile bifate in formularul de regularizare; undefined cat formularul e inchis. */
+  const [advances, setAdvances] = useState<readonly number[] | undefined>();
+  const [round, setRound] = useState(0);
+  /** Validarea si stergerea pleaca de la factura salvata: ce e inceput pe fisa se goleste, cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      setAdvances(undefined);
+      setRound((n) => n + 1);
+      work();
+    });
   const actions = invoiceActions(h);
   const vat =
     invoice.vat.length > 0
@@ -815,9 +833,12 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
               className="btn primary"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => invoicesApi.validate(h.id, h.rowVersion),
-                  (r) => (r.warnings.length > 0 ? `${t('sales.inv.validated')} ${r.warnings.join(' ')}` : t('sales.inv.validated')),
+                actOnSaved(
+                  () =>
+                    void run(
+                      tracked(() => invoicesApi.validate(h.id, version)),
+                      (r) => (r.warnings.length > 0 ? `${t('sales.inv.validated')} ${r.warnings.join(' ')}` : t('sales.inv.validated')),
+                    ),
                 )
               }
             >
@@ -825,7 +846,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             </button>
           )}
           {actions.settle && !h.isReversal && can('Sales.Invoice.Edit') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setSettle(true)}>
+            <button type="button" className="btn" disabled={busy} onClick={() => setAdvances(advances ?? [])}>
               {t('sales.inv.settle')}
             </button>
           )}
@@ -835,10 +856,13 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => invoicesApi.remove(h.id, h.rowVersion),
-                  t('sales.doc.deleted'),
-                  () => void navigate('/vanzari/facturi'),
+                actOnSaved(
+                  () =>
+                    void run(
+                      () => invoicesApi.remove(h.id, version),
+                      t('sales.doc.deleted'),
+                      () => leave('/vanzari/facturi'),
+                    ),
                 )
               }
             >
@@ -850,7 +874,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             className="btn ghost"
             disabled={busy}
             onClick={() =>
-              void run(
+              void download(
                 () => downloadFile(`/api/sales/invoices/${h.id}/pdf`, {}, `Factura ${(h.number ?? 'ciorna').replaceAll('/', '-')}.pdf`),
                 t('sales.doc.pdfDone'),
               )
@@ -859,7 +883,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             {t('sales.doc.pdf')}
           </button>
           {actions.send && can('Sales.Invoice.Validate') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setSending(true)}>
+            <button type="button" className="btn" disabled={busy} onClick={() => openForm('send')}>
               {t('sales.inv.sendEmail')}
             </button>
           )}
@@ -869,37 +893,48 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             </Link>
           )}
         </div>
-        {sending && (
+        {form === 'send' && (
           <SendForm
             defaultRecipient={h.emailTo ?? ''}
             busy={busy}
-            onCancel={() => setSending(false)}
+            onCancel={closeForm}
             onSend={(channel, recipient) =>
               void run(
-                () => invoicesApi.send(h.id, channel, recipient),
+                tracked(() => invoicesApi.send(h.id, channel, recipient)),
                 t('sales.doc.sent'),
-                () => setSending(false),
+                closeForm,
               )
             }
           />
         )}
-        {settle && (
+        {actions.settle && advances !== undefined && (
           <SettleForm
             invoice={invoice}
+            chosen={advances}
+            onChoose={setAdvances}
             busy={busy}
-            onCancel={() => setSettle(false)}
+            onCancel={() => setAdvances(undefined)}
             onSettle={(ids) =>
               void run(
-                () => invoicesApi.settleAdvances(h.id, ids, h.rowVersion),
+                tracked(() => invoicesApi.settleAdvances(h.id, ids, version)),
                 t('sales.inv.settled'),
-                () => setSettle(false),
+                () => setAdvances(undefined),
               )
             }
           />
         )}
       </section>
       {!h.isReversal && invoice.lines.some((l) => l.sourceKind === LineSource.manual && l.itemVariantId != null) && (
-        <DraftPriceApproval kind="invoice" id={h.id} partnerId={h.partnerId} isDraft={h.status === InvoiceStatus.draft} canEdit={can('Sales.Invoice.Edit')} />
+        <DraftPriceApproval
+          kind="invoice"
+          id={h.id}
+          partnerId={h.partnerId}
+          isDraft={h.status === InvoiceStatus.draft}
+          canEdit={can('Sales.Invoice.Edit')}
+          sheetRound={round}
+          version={version}
+          tracked={tracked}
+        />
       )}
       <section className="card">
         <h2>
@@ -1040,8 +1075,23 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           )}
         </section>
       </div>
-      <CreditCard invoice={invoice} />
-      {h.status !== 1 && <EInvoiceCard invoice={invoice} />}
+      <CreditCard
+        invoice={invoice}
+        version={version}
+        tracked={tracked}
+        mode={form === 'reverse' || form === 'reinvoice' ? form : undefined}
+        onOpen={openForm}
+        onClose={closeForm}
+      />
+      {h.status !== 1 && (
+        <EInvoiceCard
+          invoice={invoice}
+          tracked={tracked}
+          action={form === 'response' || form === 'correct' ? form : undefined}
+          onOpen={openForm}
+          onClose={closeForm}
+        />
+      )}
       <section className="card">
         <h2>{t('sales.doc.tab.trail')}</h2>
         <DocumentTrailPanel document={{ module: 'sales', documentType: 'Sales.Invoice', documentId: h.id }} />
@@ -1053,19 +1103,28 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
 /** Regularizarea avansurilor pe factura in ciorna (v5-04): avansurile deschise ale clientului; fara bifa se iau toate, in ordinea emiterii. */
 function SettleForm({
   invoice,
+  chosen,
+  onChoose,
   busy,
   onSettle,
   onCancel,
 }: {
   readonly invoice: InvoiceDetail;
+  readonly chosen: readonly number[];
+  readonly onChoose: (chosen: readonly number[]) => void;
   readonly busy: boolean;
   readonly onCancel: () => void;
   readonly onSettle: (ids: number[] | null) => void;
 }) {
   const h = invoice.header;
   const open = useOpenAdvances(h.partnerId);
-  const [chosen, setChosen] = useState<number[]>([]);
   const rows = (open.data ?? []).filter((a) => a.currencyCode === h.currencyCode && Number(a.openBase) > 0);
+  // Un avans inchis intre timp de altcineva iese din lista, deci si din alegere.
+  const ticked = chosen.filter((id) => rows.some((a) => a.advanceInvoiceId === id));
+  // Fara nicio bifa se regularizeaza toate; bifele disparute nu inseamna acelasi lucru, deci se cere alta alegere.
+  const gone = chosen.length > 0 && ticked.length === 0;
+  // Raza `page`: cererea de aprobare si decizia pe preturi golesc numai justificarea, deci nu intreaba de bife.
+  useUnsavedChanges(ticked.length > 0, 'page');
   return (
     <div className="banner info">
       <h3>{t('sales.adv.open')}</h3>
@@ -1098,8 +1157,8 @@ function SettleForm({
                   <input
                     type="checkbox"
                     aria-label={a.number}
-                    checked={chosen.includes(a.advanceInvoiceId)}
-                    onChange={(e) => setChosen(e.target.checked ? [...chosen, a.advanceInvoiceId] : chosen.filter((x) => x !== a.advanceInvoiceId))}
+                    checked={ticked.includes(a.advanceInvoiceId)}
+                    onChange={(e) => onChoose(e.target.checked ? [...ticked, a.advanceInvoiceId] : ticked.filter((x) => x !== a.advanceInvoiceId))}
                   />
                 </td>
                 <td>
@@ -1116,11 +1175,17 @@ function SettleForm({
         </table>
       )}
       <p className="muted small">{t('sales.inv.settleHelp')}</p>
+      {gone && rows.length > 0 && <p className="field-error">{t('sales.adv.gone')}</p>}
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>
           {t('common.cancel')}
         </button>
-        <button type="button" className="btn primary" disabled={busy || rows.length === 0} onClick={() => onSettle(chosen.length === 0 ? null : chosen)}>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || rows.length === 0 || gone}
+          onClick={() => onSettle(ticked.length === 0 ? null : ticked)}
+        >
           {t('sales.inv.settle')}
         </button>
       </div>
@@ -1128,7 +1193,7 @@ function SettleForm({
   );
 }
 
-function download(fileName: string, text: string) {
+function saveXml(fileName: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/xml' }));
   const a = document.createElement('a');
   a.href = url;
@@ -1137,24 +1202,129 @@ function download(fileName: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
-type EAction = 'response' | 'correct';
+/** Raspunsul ANAF inregistrat manual: starea, indexul de incarcare sau mesajul. */
+function EInvoiceResponseForm({
+  busy,
+  onSave,
+  onCancel,
+}: {
+  readonly busy: boolean;
+  readonly onSave: (status: number, uploadIndex: number | null, messages: string[] | null) => void;
+  readonly onCancel: () => void;
+}) {
+  const [status, setStatus] = useState<number>(EInvStatus.valid);
+  const [index, setIndex] = useState('');
+  const [message, setMessage] = useState('');
+  useDraftGuard([status, index, message], ACTION_FORM);
+  const needsIndex = status === EInvStatus.sent;
+  const needsMessage = status === EInvStatus.rejected || status === EInvStatus.error;
+  const responseInvalid = (needsIndex && !(Number(index) > 0)) || (needsMessage && message.trim() === '');
+  return (
+    <div className="banner info">
+      <div className="form-grid">
+        <label>
+          {t('sales.einv.responseStatus')}
+          <select className="cell-input" value={status} onChange={(e) => setStatus(Number(e.target.value))}>
+            {[EInvStatus.sent, EInvStatus.valid, EInvStatus.rejected, EInvStatus.error].map((s) => (
+              <option key={s} value={s}>
+                {t(eInvStatusKey(s))}
+              </option>
+            ))}
+          </select>
+        </label>
+        {needsIndex && (
+          <label>
+            {t('sales.einv.uploadIndex')} *<input className="cell-input" inputMode="numeric" value={index} onChange={(e) => setIndex(e.target.value)} />
+          </label>
+        )}
+      </div>
+      {needsMessage && (
+        <label className="stacked">
+          {t('sales.einv.message')} *
+          <textarea className="cell-input" rows={2} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </label>
+      )}
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || responseInvalid}
+          onClick={() => onSave(status, needsIndex ? Number(index) : null, needsMessage ? [message.trim()] : null)}
+        >
+          {t('common.save')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Corectia dupa respingere: referinta cumparatorului, pornind de la cea de pe factura, deci si cu versiunea ei (`useMergedDraft`). */
+function EInvoiceCorrectForm({
+  buyerReference,
+  rowVersion,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  readonly buyerReference: string | null;
+  readonly rowVersion: string;
+  readonly busy: boolean;
+  readonly onSave: (buyerReference: string | null, rowVersion: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const { draft, set, version } = useMergedDraft({ buyerRef: buyerReference ?? '' }, rowVersion, ACTION_FORM);
+  const { buyerRef } = draft;
+  return (
+    <div className="banner warn">
+      <p className="small">{t('sales.einv.correctHelp')}</p>
+      <label className="stacked">
+        {t('sales.inv.buyerReference')}
+        <input className="cell-input" value={buyerRef} maxLength={200} onChange={(e) => set({ buyerRef: e.target.value })} />
+      </label>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy}
+          onClick={() => onSave(buyerRef.trim() === '' ? null : buyerRef.trim(), version ?? rowVersion)}
+        >
+          {t('sales.einv.correct')}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** e-Factura pe factura (v5-06): starea, XML-ul UBL CIUS-RO, trimiterea, raspunsul ANAF inregistrat manual, corectia dupa respingere si istoricul incercarilor. */
-function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
+function EInvoiceCard({
+  invoice,
+  tracked,
+  action,
+  onOpen,
+  onClose,
+}: {
+  readonly invoice: InvoiceDetail;
+  readonly tracked: DocumentVersion['tracked'];
+  readonly action: EAction | undefined;
+  readonly onOpen: (action: EAction) => void;
+  readonly onClose: () => void;
+}) {
   const h = invoice.header;
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
   const submissions = useSubmissions(h.id, h.eInvoiceStatus !== EInvStatus.notSent);
-  const { busy, error, run } = useRunner();
-  const [action, setAction] = useState<EAction | undefined>();
-  const [status, setStatus] = useState<number>(EInvStatus.valid);
-  const [index, setIndex] = useState('');
-  const [message, setMessage] = useState('');
-  const [buyerRef, setBuyerRef] = useState(h.buyerReference ?? '');
-  const [anafMessages, setAnafMessages] = useState<readonly string[]>();
+  const { busy, error, run, download } = useRunner(h.rowVersion);
+  // Raspunsul verificarii ANAF e al versiunii verificate: dispare dupa o corectie.
+  const [checked, setChecked] = useState<{ readonly rowVersion: string; readonly messages: readonly string[] } | undefined>();
+  const anafMessages = checked?.rowVersion === h.rowVersion ? checked.messages : [];
   const last = submissions.data?.[0];
   const actions = invoiceActions(h, last !== undefined && (last.status === EInvStatus.toSend || last.status === EInvStatus.sent));
-  const done = () => setAction(undefined);
   if (h.eInvoiceStatus === EInvStatus.notSent) {
     return (
       <section className="card">
@@ -1163,9 +1333,6 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
       </section>
     );
   }
-  const needsIndex = status === EInvStatus.sent;
-  const needsMessage = status === EInvStatus.rejected || status === EInvStatus.error;
-  const responseInvalid = (needsIndex && !(Number(index) > 0)) || (needsMessage && message.trim() === '');
   return (
     <section className="card">
       <h2>
@@ -1180,12 +1347,13 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
             className="btn"
             disabled={busy}
             onClick={() =>
-              void run(
-                () => invoicesApi.eInvoiceXml(h.id),
-                (r) => (r.errors.length > 0 ? `${t('sales.einv.xmlErrors')} ${r.errors.join(' ')}` : t('sales.einv.xmlReady')),
-                (r) => {
-                  if (r.errors.length === 0) download(r.fileName, r.xml);
+              void download(
+                async () => {
+                  const r = await invoicesApi.eInvoiceXml(h.id);
+                  if (r.errors.length === 0) saveXml(r.fileName, r.xml);
+                  return r;
                 },
+                (r) => (r.errors.length > 0 ? `${t('sales.einv.xmlErrors')} ${r.errors.join(' ')}` : t('sales.einv.xmlReady')),
               )
             }
           >
@@ -1202,7 +1370,7 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
               void run(
                 () => invoicesApi.validateAtAnaf(h.id),
                 (r) => (r.isValid ? t('sales.einv.anafValid') : t('sales.einv.anafInvalid', { count: r.messages.length })),
-                (r) => setAnafMessages(r.isValid ? [] : r.messages),
+                (r) => setChecked({ rowVersion: h.rowVersion, messages: r.isValid ? [] : r.messages }),
               )
             }
           >
@@ -1215,27 +1383,30 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
             className="btn primary"
             disabled={busy}
             onClick={() =>
-              void run(
-                () => invoicesApi.submitEInvoice(h.id),
-                (r) => t(eInvStatusKey(r.status)),
-              )
+              unsavedChanges.whenDiscarded(() => {
+                onClose();
+                void run(
+                  () => invoicesApi.submitEInvoice(h.id),
+                  (r) => t(eInvStatusKey(r.status)),
+                );
+              }, 'form')
             }
           >
             {t('sales.einv.submit')}
           </button>
         )}
         {actions.response && can('Sales.EInvoice.Resubmit') && (
-          <button type="button" className="btn" disabled={busy} onClick={() => setAction('response')}>
+          <button type="button" className="btn" disabled={busy} onClick={() => onOpen('response')}>
             {t('sales.einv.response')}
           </button>
         )}
         {actions.correct && can('Sales.EInvoice.Correct') && (
-          <button type="button" className="btn" disabled={busy} onClick={() => setAction('correct')}>
+          <button type="button" className="btn" disabled={busy} onClick={() => onOpen('correct')}>
             {t('sales.einv.correct')}
           </button>
         )}
       </div>
-      {anafMessages !== undefined && anafMessages.length > 0 && (
+      {anafMessages.length > 0 && (
         <div className="banner warn" aria-live="polite">
           <ul className="small">
             {anafMessages.map((m, i) => (
@@ -1245,78 +1416,32 @@ function EInvoiceCard({ invoice }: { readonly invoice: InvoiceDetail }) {
         </div>
       )}
       {action === 'response' && (
-        <div className="banner info">
-          <div className="form-grid">
-            <label>
-              {t('sales.einv.responseStatus')}
-              <select className="cell-input" value={status} onChange={(e) => setStatus(Number(e.target.value))}>
-                {[EInvStatus.sent, EInvStatus.valid, EInvStatus.rejected, EInvStatus.error].map((s) => (
-                  <option key={s} value={s}>
-                    {t(eInvStatusKey(s))}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {needsIndex && (
-              <label>
-                {t('sales.einv.uploadIndex')} *<input className="cell-input" inputMode="numeric" value={index} onChange={(e) => setIndex(e.target.value)} />
-              </label>
-            )}
-          </div>
-          {needsMessage && (
-            <label className="stacked">
-              {t('sales.einv.message')} *
-              <textarea className="cell-input" rows={2} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
-            </label>
-          )}
-          <div className="actions">
-            <button type="button" className="btn" disabled={busy} onClick={done}>
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy || responseInvalid}
-              onClick={() =>
-                void run(
-                  () => invoicesApi.recordResponse(h.id, status, needsIndex ? Number(index) : null, needsMessage ? [message.trim()] : null),
-                  (r) => t(eInvStatusKey(r.status)),
-                  done,
-                )
-              }
-            >
-              {t('common.save')}
-            </button>
-          </div>
-        </div>
+        <EInvoiceResponseForm
+          busy={busy}
+          onCancel={onClose}
+          onSave={(status, uploadIndex, messages) =>
+            void run(
+              () => invoicesApi.recordResponse(h.id, status, uploadIndex, messages),
+              (r) => t(eInvStatusKey(r.status)),
+              onClose,
+            )
+          }
+        />
       )}
       {action === 'correct' && (
-        <div className="banner warn">
-          <p className="small">{t('sales.einv.correctHelp')}</p>
-          <label className="stacked">
-            {t('sales.inv.buyerReference')}
-            <input className="cell-input" value={buyerRef} maxLength={200} onChange={(e) => setBuyerRef(e.target.value)} />
-          </label>
-          <div className="actions">
-            <button type="button" className="btn" disabled={busy} onClick={done}>
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => invoicesApi.correctEInvoice(h.id, buyerRef.trim() === '' ? null : buyerRef.trim(), h.rowVersion),
-                  t('sales.einv.corrected'),
-                  done,
-                )
-              }
-            >
-              {t('sales.einv.correct')}
-            </button>
-          </div>
-        </div>
+        <EInvoiceCorrectForm
+          buyerReference={h.buyerReference}
+          rowVersion={h.rowVersion}
+          busy={busy}
+          onCancel={onClose}
+          onSave={(buyerReference, rowVersion) =>
+            void run(
+              tracked(() => invoicesApi.correctEInvoice(h.id, buyerReference, rowVersion)),
+              t('sales.einv.corrected'),
+              onClose,
+            )
+          }
+        />
       )}
       <h3>{t('sales.einv.history')}</h3>
       {submissions.data === undefined ? (

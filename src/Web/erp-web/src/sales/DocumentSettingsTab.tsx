@@ -1,9 +1,11 @@
 import { decimalOf, decimalOrNull } from '../format/money';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { t, type TextKey } from '../i18n';
 import { useRoleMatrix } from '../roles/roleApi';
 import { useRunner } from './DocumentParts';
@@ -69,11 +71,11 @@ export function documentSettingsErrors(d: Draft): Partial<Record<NumberKey, true
   return errors;
 }
 
-const toSave = (d: Draft, s: DocumentSettings): SaveDocumentSettings => ({
+const toSave = (d: Draft, s: DocumentSettings, rowVersion: string): SaveDocumentSettings => ({
   ...s,
   ...d,
   ...(Object.fromEntries(NUMBERS.map((k) => [k, PERCENTS.has(k) ? decimalOf(parseNumber(d[k])) : parseNumber(d[k])])) as Pick<SaveDocumentSettings, NumberKey>),
-  rowVersion: s.rowVersion,
+  rowVersion,
 });
 
 /** Configurare › Vanzari › Oferte si comenzi (v3-12): setarile V3 §3.12 si regulile de aprobare pe valoare. */
@@ -91,20 +93,23 @@ export function DocumentSettingsTab({ user }: { readonly user: CurrentUser }) {
   }
   return (
     <>
-      <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />
+      <SettingsForm initial={settings.data} canSave={canSave} />
       <RulesCard canSave={canSave} />
     </>
   );
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: DocumentSettings; readonly canSave: boolean }) {
-  const baseline = useMemo(() => draftOfDocumentSettings(initial), [initial]);
-  const [draft, setDraft] = useState(baseline);
+  // Cardul ramane pe ecran cand se salveaza sau se deschide o regula de sub el, deci numai plecarea de pe ecran intreaba de el.
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(draftOfDocumentSettings(initial), initial.rowVersion, 'page');
   const { busy, error, run } = useRunner();
   const errors = documentSettingsErrors(draft);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty);
-  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+  const save = () =>
+    run(async () => {
+      const answer = await docsApi.saveSettings(toSave(draft, initial, version ?? initial.rowVersion));
+      saved(draft, answer.rowVersion);
+      return answer;
+    }, t('common.saved'));
 
   const head = (key: string) => (
     <span>
@@ -187,15 +192,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: DocumentSettings
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={busy || !dirty} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn ghost" disabled={busy || !isDirty} onClick={reset}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !dirty || Object.keys(errors).length > 0}
-            onClick={() => void run(() => docsApi.saveSettings(toSave(draft, initial)), t('common.saved'), markClean)}
-          >
+          <button type="button" className="btn primary" disabled={busy || !isDirty || Object.keys(errors).length > 0} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>
@@ -252,6 +252,12 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
   const matrix = useRoleMatrix(null);
   const [edit, setEdit] = useState<RuleDraft | undefined>();
   const { busy, error, run } = useRunner();
+  const guard = useDraftGuard(edit);
+  /** Regula deschisa (sau inchiderea formularului) devine punctul de pornire al modificarilor. */
+  const load = (next: RuleDraft | undefined) => {
+    setEdit(next);
+    guard.markClean();
+  };
   const roles = matrix.data?.roles ?? [];
   const knownRoles =
     roles.length > 0
@@ -301,7 +307,15 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
                 <td className="num">{r.maxExtraPaymentDays ?? '—'}</td>
                 <td>
                   {canSave && (
-                    <button type="button" className="btn ghost small" onClick={() => setEdit(ruleDraft(r))}>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() =>
+                        openRecord(edit && { id: edit.value.id, rowVersion: edit.value.rowVersion }, { id: r.id, rowVersion: r.rowVersion }, () =>
+                          load(ruleDraft(r)),
+                        )
+                      }
+                    >
                       {t('sales.doc.edit')}
                     </button>
                   )}
@@ -312,7 +326,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
         </table>
       )}
       {canSave && v === undefined && (
-        <button type="button" className="btn" onClick={() => setEdit(ruleDraft(undefined))}>
+        <button type="button" className="btn" onClick={() => load(ruleDraft(undefined))}>
           {t('sales.dcfg.newRule')}
         </button>
       )}
@@ -384,7 +398,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
           </div>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => load(undefined)}>
               {t('common.cancel')}
             </button>
             <button
@@ -395,7 +409,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
                 void run(
                   () => docsApi.saveRule({ ...v, maxNetAmountRon: decimalOrNull(optionalNumber(edit.amount)), maxExtraPaymentDays: optionalNumber(edit.days) }),
                   t('common.saved'),
-                  () => setEdit(undefined),
+                  () => load(undefined),
                 )
               }
             >

@@ -31,6 +31,15 @@ describe('schița care rămâne pe ecran la reîncărcare (UI-18)', () => {
     expect(result.current).toMatchObject({ draft: { name: 'Scris', days: 2 }, version: 'A' });
   });
 
+  it('o acțiune proprie schimbă numai versiunea: schița scrisă după ea rămâne o modificare', () => {
+    const { result, rerender } = show({ name: 'Unu', days: 1 });
+    act(() => result.current.acted('B'));
+    expect(result.current).toMatchObject({ version: 'B', isDirty: false });
+    act(() => result.current.set({ name: 'Scris' }));
+    rerender({ server: { name: 'Unu', days: 1 }, version: 'B' });
+    expect(result.current).toMatchObject({ draft: { name: 'Scris', days: 1 }, version: 'B', isDirty: true });
+  });
+
   it('aceeași valoare pusă și de altcineva nu e un conflict', () => {
     const { result, rerender } = show({ name: 'Unu', days: 1 });
     act(() => result.current.set({ name: 'Altul' }));
@@ -97,5 +106,23 @@ describe('schița care rămâne pe ecran la reîncărcare (UI-18)', () => {
     act(() => result.current.saved(result.current.draft, 'B'));
     rerender({ server: { name: 'Doi', days: 1 }, version: 'B' });
     expect(result.current).toMatchObject({ draft: { name: 'Doi', days: 1 }, version: 'B', isDirty: false });
+  });
+
+  it('„Anulează” revine la ultimele valori citite sau salvate, cu versiunea lor', () => {
+    const { result, rerender } = show({ name: 'Unu', days: 1 });
+    const returned: (string | null)[] = [];
+    act(() => result.current.set({ name: 'Scris' }));
+    rerender({ server: { name: 'Altul', days: 2 }, version: 'B' });
+    expect(result.current.version).toBe('A');
+    act(() => void returned.push(result.current.reset()));
+    expect(result.current).toMatchObject({ draft: { name: 'Altul', days: 2 }, version: 'B', isDirty: false });
+    expect(unsavedChanges.any()).toBe(false);
+    // Salvarea reușită a cărei recitire nu a venit încă.
+    act(() => result.current.set({ name: 'Salvat' }));
+    act(() => result.current.saved(result.current.draft, 'C'));
+    act(() => result.current.set({ name: 'Răzgândit' }));
+    act(() => void returned.push(result.current.reset()));
+    expect(result.current).toMatchObject({ draft: { name: 'Salvat', days: 2 }, version: 'C', isDirty: false });
+    expect(returned).toEqual(['B', 'C']);
   });
 });

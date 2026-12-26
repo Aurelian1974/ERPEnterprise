@@ -96,7 +96,7 @@ export function InventoryCountsPage() {
           </div>
           {warehouses.isError && warehouses.data === undefined && <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />}
           {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-          {rows.length === 0 && !list.isFetching && <p className="muted">{t('inv.count.empty')}</p>}
+          {rows.length === 0 && !list.isFetching && !list.isError && <p className="muted">{t('inv.count.empty')}</p>}
           <table className="partner-list">
             <tbody>
               {rows.map((c) => (

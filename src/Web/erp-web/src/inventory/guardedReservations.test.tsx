@@ -323,6 +323,18 @@ describe('preluarea unei rezervări', () => {
     expect(field('inv.take.qty')).toHaveValue('');
   });
 
+  it('rezervarea aleasă care iese din listă nu mai e o modificare și nu se mai trimite', async () => {
+    const { client } = await open();
+    await choose('CV 7');
+    await expectDirty();
+    changeReads({ [LIST]: [reservation(8, { qtyReserved: '9' })] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'CV 7' })).toBeNull());
+    await expectClean();
+    type(field('inv.take.reason'), 'Urgent');
+    expect(screen.queryByRole('button', { name: t('inv.take.submit') })).toBeNull();
+  });
+
   it('„Anulează” pleacă fără întrebare, alt ecran întreabă', async () => {
     const { router } = await open();
     await choose('CV 7');

@@ -35,6 +35,25 @@ describe('starea modificărilor nesalvate', () => {
     expect(unsavedChanges.any()).toBe(false);
   });
 
+  it('întrebarea unui card privește numai formularul lui; a fișei le cuprinde pe toate, fără ale ecranului', async () => {
+    unsavedChanges.set('regula', true, 'card:reguli');
+    unsavedChanges.set('bifele', true, 'page');
+    const opened: string[] = [];
+    unsavedChanges.whenDiscarded(() => opened.push('vehiculul'), 'card:vehicule');
+    expect(opened).toEqual(['vehiculul']);
+    expect(unsavedChanges.anyInForm()).toBe(true);
+    unsavedChanges.whenDiscarded(() => opened.push('altă regulă'), 'card:reguli');
+    expect(unsavedChanges.isAsking()).toBe(true);
+    unsavedChanges.answer(false);
+    const leave = unsavedChanges.confirmDiscard('form');
+    expect(unsavedChanges.isAsking()).toBe(true);
+    unsavedChanges.answer(true);
+    await expect(leave).resolves.toBe(true);
+    expect(opened).toEqual(['vehiculul']);
+    expect(unsavedChanges.anyInForm()).toBe(false);
+    expect(unsavedChanges.any()).toBe(true);
+  });
+
   it('oprește numai schimbarea ecranului sau a înregistrării, și numai cu modificări', () => {
     const here = { pathname: '/admin/firme', search: '?nod=c-1' };
     expect(shouldBlock(true, here, { pathname: '/admin/firme', search: '?nod=c-2' })).toBe(true);

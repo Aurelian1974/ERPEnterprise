@@ -4,7 +4,7 @@ import { ApiError } from '../api/problem';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, held, noQuestion, showScreen, writes } from '../testing/formHarness';
 import { CountDifferencesPage } from './CountDifferencesPage';
 import { CountFinalizePage } from './CountFinalizePage';
 
@@ -342,6 +342,52 @@ describe('stabilirea diferențelor', () => {
     await expectSaveCycle(() => press(t('inv.diff.addPair')));
     expect(writes[1]?.body).toMatchObject({ kind: 1, minusDifferenceId: 1, plusDifferenceId: 3, qty: '1' });
     await waitFor(() => expect(notify).toHaveBeenLastCalledWith(t('inv.diff.pairSaved')));
+  });
+
+  it('linia aleasă pentru pereche, stabilită între timp, nu se mai trimite și nu mai e o modificare', async () => {
+    const { client } = await open();
+    type(field(t('inv.diff.minus')), '2');
+    type(field(t('inv.diff.plus')), '3');
+    await expectDirty();
+    changeReads({ [DIFFERENCES]: [lines[0], { ...lines[1], unsettledQty: '0.000000' }, lines[2]] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(field(t('inv.diff.minus'))).toHaveValue(''));
+    type(pairQty(), '1');
+    expect(screen.getByRole('button', { name: t('inv.diff.addPair') })).toBeDisabled();
+    type(pairQty(), '');
+    type(field(t('inv.diff.plus')), '');
+    await expectClean();
+  });
+
+  it.each([
+    ['inventarul', COUNT, count(2, 3)],
+    ['stabilirea', SETTLEMENT, settlement],
+  ])('cât se citește %s altui inventar, nicio acțiune nu pleacă de la cel dinainte', async (_what, path, answer) => {
+    const { client } = await open();
+    const { gate, open: release } = held();
+    changeReads({ [path]: () => gate.then(() => answer) });
+    type(field(t('inv.count.choose')), '2');
+    await waitFor(() => expect(row('V9')).toBeInTheDocument());
+    for (const name of [t('inv.diff.propose'), t('inv.diff.complete')]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    expect(screen.queryByRole('button', { name: t('inv.diff.refuse') })).toBeNull();
+    await release();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await waitFor(() => expect(screen.getByRole('button', { name: t('inv.diff.propose') })).toBeEnabled());
+    expect(screen.getByRole('button', { name: t('inv.diff.refuse') })).toBeInTheDocument();
+  });
+
+  it('stabilirea încheiată a altui inventar nu se redeschide și nu se aprobă cât se citește', async () => {
+    await open(4);
+    const { gate, open: release } = held();
+    changeReads({ [COUNT]: () => gate.then(() => count(2, 4)) });
+    type(field(t('inv.count.choose')), '2');
+    await waitFor(() => expect(row('V9')).toBeInTheDocument());
+    const actions = () => [t('inv.diff.reopen'), t('inv.diff.approve')].map((name) => screen.getByRole('button', { name }));
+    actions().forEach((button) => expect(button).toBeDisabled());
+    await release();
+    await waitFor(() => actions().forEach((button) => expect(button).toBeEnabled()));
   });
 
   it('refuzul unei perechi propuse nu golește perechea în lucru și nici linia', async () => {

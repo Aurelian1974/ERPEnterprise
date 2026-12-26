@@ -5,7 +5,10 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
@@ -312,7 +315,7 @@ export function NewReturnPage() {
     const heading = deposit ? t('sales.ret.deposit') : t('sales.ret.manual');
     return (
       <Shell title={heading} crumb={heading} sub={t('sales.ret.manualSub', { customer: params.get('nume') ?? `#${customerId}` })}>
-        <ManualReturnForm key={deposit ? 'sgr' : 'man'} partnerId={customerId} deposit={deposit} />
+        <ManualReturnForm key={`${deposit ? 'sgr' : 'man'}-${customerId}`} partnerId={customerId} deposit={deposit} />
       </Shell>
     );
   }
@@ -330,13 +333,14 @@ export function NewReturnPage() {
     );
   return (
     <Shell title={title} crumb={title} sub={t('sales.ret.newHelp', { note: note.data.header.number ?? `#${noteId}`, customer: note.data.header.partnerName })}>
-      <NewReturnForm note={note.data} />
+      <NewReturnForm key={noteId} note={note.data} />
     </Shell>
   );
 }
 
 function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof useDeliveryNote>['data']> }) {
   const navigate = useNavigate();
+  const leave = useLeave();
   const h = note.header;
   const reasons = useReasons(ReasonKind.customerReturn);
   const lines = note.lines.filter((l) => l.isStockable);
@@ -348,8 +352,14 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
   const [drafts, setDrafts] = useState<Record<number, LineDraft>>({});
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const dirty = reasonId !== undefined || reasonNote !== '' || customerDocRef !== '' || Object.values(drafts).some((d) => d.qty !== '');
-  const { markClean } = useUnsavedChanges(dirty);
+  const { markClean } = useDraftGuard([
+    docDate,
+    reasonId,
+    reasonNote,
+    customerDocRef,
+    requiresPickup,
+    Object.entries(drafts).filter(([, line]) => line.qty !== ''),
+  ]);
   const left = (l: (typeof lines)[number]) => positiveDecimal(subtractDecimals(l.qtyBase, l.reversedQtyBase));
   const errors = returnLineErrors(lines.map((l) => ({ lineId: l.id, qty: drafts[l.id]?.qty ?? '', max: left(l) })));
   const save = () => {
@@ -481,9 +491,9 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn" to="/vanzari/retururi">
+          <button type="button" className="btn" onClick={() => leave('/vanzari/retururi')}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {t('common.save')}
           </button>
@@ -511,6 +521,7 @@ interface ManualLine {
  */
 function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; readonly deposit: boolean }) {
   const navigate = useNavigate();
+  const leave = useLeave();
   const reasons = useReasons(ReasonKind.customerReturn);
   const [docDate, setDocDate] = useState(todayIso());
   const [reasonId, setReasonId] = useState<number | undefined>();
@@ -520,8 +531,14 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
   const [lines, setLines] = useState<readonly ManualLine[]>([{ key: 1, qty: '', cost: '' }]);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const dirty = reasonId !== undefined || reasonNote !== '' || customerDocRef !== '' || lines.some((l) => l.variant !== undefined || l.qty !== '');
-  const { markClean } = useUnsavedChanges(dirty);
+  const { markClean } = useDraftGuard([
+    docDate,
+    reasonId,
+    reasonNote,
+    customerDocRef,
+    warehouseId,
+    lines.filter((l) => l.variant !== undefined || l.qty !== '' || l.cost !== ''),
+  ]);
   const filled = lines.filter((l) => l.variant !== undefined);
   const badQty = (l: ManualLine) => !(parseNumber(l.qty) > 0);
   const badCost = (l: ManualLine) => l.cost.trim() !== '' && !(parseNumber(l.cost) >= 0);
@@ -691,9 +708,9 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn" to="/vanzari/retururi">
+          <button type="button" className="btn" onClick={() => leave('/vanzari/retururi')}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {t('common.save')}
           </button>
@@ -731,7 +748,7 @@ export function ReturnPage() {
         </>
       }
     >
-      <ReturnBody key={h.rowVersion} detail={ret.data} />
+      <ReturnBody key={h.id} detail={ret.data} />
     </Shell>
   );
 }
@@ -741,11 +758,26 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run } = useRunner(h.rowVersion);
   const actions = returnActions(h, detail.lines);
   const [received, setReceived] = useState<Record<number, string>>({});
   const [decisions, setDecisions] = useState<Record<number, { disposition: number; note: string }>>({});
   const [show, setShow] = useState(false);
+  // Numai campurile starii curente: ce s-a scris inainte ca recitirea sa schimbe starea nu mai e pe ecran si nu se mai poate salva.
+  const guard = useDraftGuard([actions.receive ? received : {}, actions.decide ? decisions : {}]);
+  const clear = () => {
+    setReceived({});
+    setDecisions({});
+    setShow(false);
+    guard.markClean();
+  };
+  /** Actiunile pe returul salvat: cantitatile si deciziile nesalvate se pierd numai cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      clear();
+      work();
+    }, 'form');
   const waiting = detail.lines.filter((l) => l.disposition === Disposition.pending && Number(l.qtyReceived) > 0);
   const badReceived = detail.lines
     .filter((l) => {
@@ -762,15 +794,16 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
       .filter((l) => (received[l.id] ?? '').trim() !== '')
       .map((l) => ({ lineId: l.id, qtyReceived: parseNumber(received[l.id] ?? '') }));
     void run(
-      () => returnsApi.receive(h.id, changed.length === 0 ? null : changed, h.rowVersion),
+      tracked(() => returnsApi.receive(h.id, changed.length === 0 ? null : changed, version)),
       (r) => t(returnStatusKey(r.status)),
+      clear,
     );
   };
   const decide = () => {
     setShow(true);
     if (waiting.some((l) => decisions[l.id] === undefined)) return;
     void run(
-      () =>
+      tracked(() =>
         returnsApi.decide(
           h.id,
           waiting.map((l) => ({
@@ -778,9 +811,11 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
             disposition: decisions[l.id]?.disposition ?? Disposition.restock,
             note: (decisions[l.id]?.note ?? '').trim() === '' ? null : (decisions[l.id]?.note ?? '').trim(),
           })),
-          h.rowVersion,
+          version,
         ),
+      ),
       (r) => (r.creditNoteId == null ? t('sales.ret.decided') : t('sales.ret.decidedWithCredit')),
+      clear,
     );
   };
   return (
@@ -841,7 +876,15 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
               type="button"
               className="btn"
               disabled={busy}
-              onClick={() => void run(() => returnsApi.approve(h.id, h.rowVersion), t('sales.ret.approved'))}
+              onClick={() =>
+                actOnSaved(
+                  () =>
+                    void run(
+                      tracked(() => returnsApi.approve(h.id, version)),
+                      t('sales.ret.approved'),
+                    ),
+                )
+              }
             >
               {t('sales.ret.approve')}
             </button>
@@ -872,7 +915,15 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
               type="button"
               className="btn"
               disabled={busy}
-              onClick={() => void run(() => returnsApi.cancel(h.id, h.rowVersion), t('sales.ret.cancelled'))}
+              onClick={() =>
+                actOnSaved(
+                  () =>
+                    void run(
+                      tracked(() => returnsApi.cancel(h.id, version)),
+                      t('sales.ret.cancelled'),
+                    ),
+                )
+              }
             >
               {t('sales.ret.cancel')}
             </button>

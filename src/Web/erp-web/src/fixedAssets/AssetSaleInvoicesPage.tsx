@@ -180,7 +180,7 @@ export function AssetSaleInvoicePage() {
   const invoice = useAssetSaleInvoice(Number.isInteger(id) && id > 0 ? id : undefined);
   const navigate = useNavigate();
   const user = useCurrentUser();
-  const { busy, error, run } = useRunner();
+  const { busy, error, run, download } = useRunner();
   const canIssue = user.data?.permissions.includes('Sales.Invoice.AssetSale') ?? false;
   if (invoice.data === undefined) {
     return (
@@ -263,7 +263,7 @@ export function AssetSaleInvoicePage() {
             className="btn ghost"
             disabled={busy}
             onClick={() =>
-              void run(
+              void download(
                 () => downloadFile(`/api/sales/asset-sale-invoices/${h.id}/pdf`, {}, `Factura ${(h.number ?? 'ciorna').replaceAll('/', '-')}.pdf`),
                 t('sales.doc.pdfDone'),
               )

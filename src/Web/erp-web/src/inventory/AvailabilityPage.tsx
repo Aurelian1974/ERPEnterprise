@@ -80,7 +80,7 @@ export function AvailabilityPage() {
             </div>
           </div>
         )}
-        {variant !== undefined && rows.length === 0 && !availability.isFetching && <p className="muted">{t('inv.avail.empty')}</p>}
+        {variant !== undefined && rows.length === 0 && !availability.isFetching && !availability.isError && <p className="muted">{t('inv.avail.empty')}</p>}
         {rows.length > 0 && (
           <table className="inline-table">
             <thead>

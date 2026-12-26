@@ -73,8 +73,9 @@ public interface IDeliveryOrderStore
     Task<byte[]> SetStatusAsync(int companyId, long id, IReadOnlyCollection<DeliveryOrderStatus> from, DeliveryOrderStatus to, byte[]? rowVersion, int userId,
         CancellationToken ct);
 
+    /// <summary>Rescrie alegerile liniilor date; versiunea diferita e refuzata (52017), null numai la propunerea de la lansare.</summary>
     Task<IReadOnlyList<DeliveryPickRow>> WritePicksAsync(int companyId, long id, IReadOnlyList<DeliveryPickLineWrite> lines,
-        IReadOnlyList<DeliveryPickWrite> picks, int userId, CancellationToken ct);
+        IReadOnlyList<DeliveryPickWrite> picks, byte[]? rowVersion, int userId, CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 
@@ -154,12 +155,13 @@ public sealed record DeliveryPickInput(int? LotId, int? SerialId, string? LotCod
 public sealed record DeliveryPickLineInput(long LineId, IReadOnlyList<DeliveryPickInput> Picks, int? DifferenceReasonId);
 
 /// <summary>
-/// Inregistreaza cantitatile pregatite pe liniile date (dispozitia trece In pregatire); rezervarea se muta pe lotul luat (V4 decizia 2). Peste cerut, 52352.
+/// Inregistreaza cantitatile pregatite pe liniile date (dispozitia trece In pregatire); rezervarea se muta pe lotul luat (V4 decizia 2). Peste cerut, 52352;
+/// versiune diferita: 52017 (cantitatile salvate intre timp de alt utilizator nu se suprascriu).
 /// </summary>
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.DeliveryOrderPick)]
 [Audited("Sales.DeliveryOrder.Pick")]
-public sealed record RecordDeliveryOrderPick(long Id, IReadOnlyList<DeliveryPickLineInput> Lines) : ICommand<SalesDocumentSaved>;
+public sealed record RecordDeliveryOrderPick(long Id, IReadOnlyList<DeliveryPickLineInput> Lines, byte[] RowVersion) : ICommand<SalesDocumentSaved>;
 
 /// <summary>
 /// Incheie pregatirea (V4 3.1, 4.1 pasul 3-4): fiecare diferenta are motiv (52353); legaturile PREPARE iau cantitatile pregatite; restul liniei ramane pe
@@ -222,6 +224,7 @@ public sealed class RecordDeliveryOrderPickValidator : AbstractValidator<RecordD
             l.RuleForEach(x => x.Picks).Must(p => p.QtyPicked >= 0m).WithMessage("Cantitatea pregătită nu poate fi negativă.");
             l.RuleForEach(x => x.Picks).Must(p => p.LotOverrideReason is null or >= 1 and <= 3).WithMessage("Motivul altui lot nu este valid.");
         });
+        RuleFor(x => x.RowVersion).NotEmpty().WithMessage("Lipsește versiunea înregistrării.");
     }
 }
 

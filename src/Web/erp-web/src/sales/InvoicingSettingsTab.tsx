@@ -1,10 +1,12 @@
 import { decimalOf } from '../format/money';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useRunner } from './DocumentParts';
@@ -35,7 +37,7 @@ export function InvoicingSettingsTab({ user }: { readonly user: CurrentUser }) {
   const canSave = user.permissions.includes('Sales.Settings.Manage');
   return (
     <>
-      {settings.data === undefined ? loading(settings) : <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />}
+      {settings.data === undefined ? loading(settings) : <SettingsForm initial={settings.data} canSave={canSave} />}
       <ScopeRulesCard canSave={canSave} />
       <TemplatesCard canSave={canSave} />
     </>
@@ -57,11 +59,13 @@ interface Texts {
   readonly cashLimit: string;
 }
 
+type Settings = Pick<SaveInvoicingSettings, 'massInvoicingTime' | 'eInvoiceSendMode' | 'eInvoiceSendTimes'> & Texts;
+
 /** Erorile formularului: ora „HH:mm”, orele de trimitere la modul cu ore fixe, termenul 1–30 zile, termenul autoritatilor 0–365, plafonul nenegativ. */
-export function settingsErrors(d: SaveInvoicingSettings, x: Texts) {
-  const deadline = Number(x.deadline);
-  const term = Number(x.publicTerm);
-  const cash = parseNumber(x.cashLimit);
+export function settingsErrors(d: Settings) {
+  const deadline = Number(d.deadline);
+  const term = Number(d.publicTerm);
+  const cash = parseNumber(d.cashLimit);
   return {
     time: !validTime(d.massInvoicingTime),
     sendTimes: d.eInvoiceSendMode === 2 && !validSendTimes(d.eInvoiceSendTimes ?? ''),
@@ -72,23 +76,33 @@ export function settingsErrors(d: SaveInvoicingSettings, x: Texts) {
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: InvoicingSettings; readonly canSave: boolean }) {
-  const baseline = useMemo<SaveInvoicingSettings>(() => ({ ...initial }), [initial]);
-  const baseTexts = useMemo<Texts>(
-    () => ({
-      deadline: String(initial.eInvoiceSendDeadlineDays),
-      publicTerm: String(initial.publicAuthorityMaxTermDays),
-      cashLimit: numberText(initial.cashPaymentLimitAmount),
-    }),
-    [initial],
-  );
-  const [draft, setDraft] = useState(baseline);
-  const [texts, setTexts] = useState(baseTexts);
+  const { rowVersion, eInvoiceSendDeadlineDays, publicAuthorityMaxTermDays, cashPaymentLimitAmount, ...values } = initial;
+  const server = {
+    ...values,
+    deadline: String(eInvoiceSendDeadlineDays),
+    publicTerm: String(publicAuthorityMaxTermDays),
+    cashLimit: numberText(cashPaymentLimitAmount),
+  };
+  // Cardul ramane pe ecran cand se salveaza sau se deschide o regula ori un sablon de sub el, deci numai plecarea de pe ecran intreaba de el.
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(server, rowVersion, 'page');
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline) || JSON.stringify(texts) !== JSON.stringify(baseTexts);
-  const { markClean } = useUnsavedChanges(dirty);
-  const errors = settingsErrors(draft, texts);
+  const errors = settingsErrors(draft);
   const invalid = Object.values(errors).some(Boolean);
-  const set = (patch: Partial<SaveInvoicingSettings>) => setDraft({ ...draft, ...patch });
+  const save = () => {
+    const { deadline, publicTerm, cashLimit, ...body } = draft;
+    void run(async () => {
+      const answer = await invoicesApi.saveSettings({
+        ...body,
+        massInvoicingTime: draft.massInvoicingTime.trim(),
+        eInvoiceSendDeadlineDays: Number(deadline),
+        publicAuthorityMaxTermDays: Number(publicTerm),
+        cashPaymentLimitAmount: decimalOf(parseNumber(cashLimit)),
+        rowVersion: version ?? rowVersion,
+      });
+      saved(draft, answer.rowVersion);
+      return answer;
+    }, t('common.saved'));
+  };
 
   const head = (key: string) => (
     <span>
@@ -120,10 +134,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: InvoicingSetting
       <input
         className="cell-input num"
         inputMode="decimal"
-        value={texts[key]}
+        value={draft[key]}
         disabled={!canSave}
         aria-label={t(`sales.icfg.${label}` as TextKey)}
-        onChange={(e) => setTexts({ ...texts, [key]: e.target.value })}
+        onChange={(e) => set({ [key]: e.target.value })}
       />
       {bad && (
         <span className="field-error" role="alert">
@@ -196,36 +210,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: InvoicingSetting
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={busy || !dirty}
-            onClick={() => {
-              setDraft(baseline);
-              setTexts(baseTexts);
-            }}
-          >
+          <button type="button" className="btn ghost" disabled={busy || !isDirty} onClick={reset}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !dirty || invalid}
-            onClick={() =>
-              void run(
-                () =>
-                  invoicesApi.saveSettings({
-                    ...draft,
-                    massInvoicingTime: draft.massInvoicingTime.trim(),
-                    eInvoiceSendDeadlineDays: Number(texts.deadline),
-                    publicAuthorityMaxTermDays: Number(texts.publicTerm),
-                    cashPaymentLimitAmount: decimalOf(parseNumber(texts.cashLimit)),
-                  }),
-                t('common.saved'),
-                markClean,
-              )
-            }
-          >
+          <button type="button" className="btn primary" disabled={busy || !isDirty || invalid} onClick={save}>
             {t('common.save')}
           </button>
         </div>
@@ -235,6 +223,9 @@ function SettingsForm({ initial, canSave }: { readonly initial: InvoicingSetting
 }
 
 const SCOPES = [1, 2, 3, 4] as const;
+/** Razele celor doua carduri: „Modifica” intr-unul nu intreaba de formularul inceput in celalalt, care ramane deschis (UI-18). */
+const SCOPE_RULE = 'card:e-invoice-rules';
+const TEMPLATE = 'card:schedule-templates';
 
 const ruleDraft = (r: EInvoiceRule | undefined): SaveEInvoiceRule =>
   r === undefined
@@ -267,11 +258,21 @@ export function scopeRuleErrors(d: SaveEInvoiceRule): string[] {
 function ScopeRulesCard({ canSave }: { readonly canSave: boolean }) {
   const rules = useEInvoiceRules();
   const [edit, setEdit] = useState<{ value: SaveEInvoiceRule; system: boolean } | undefined>();
+  const guard = useDraftGuard(edit?.value ?? null, SCOPE_RULE);
   const { busy, error, run } = useRunner();
   const v = edit?.value;
   const errors = v === undefined ? [] : scopeRuleErrors(v);
   const set = (patch: Partial<SaveEInvoiceRule>) => {
     if (edit !== undefined) setEdit({ ...edit, value: { ...edit.value, ...patch } });
+  };
+  // Regula incarcata sau inchiderea formularului e punctul de pornire al modificarilor urmatoare.
+  const show = (next: typeof edit) => {
+    setEdit(next);
+    guard.markClean();
+  };
+  const open = (r: EInvoiceRule) => {
+    const next = { value: ruleDraft(r), system: r.isSystem };
+    openRecord(v && { id: v.id, rowVersion: v.rowVersion }, { id: r.id, rowVersion: r.rowVersion }, () => show(next), SCOPE_RULE);
   };
   const today = todayIso();
   const locked = edit?.system === true;
@@ -322,7 +323,7 @@ function ScopeRulesCard({ canSave }: { readonly canSave: boolean }) {
                   <td>{r.legalBasis ?? '—'}</td>
                   <td>
                     {canSave && (
-                      <button type="button" className="btn ghost small" onClick={() => setEdit({ value: ruleDraft(r), system: r.isSystem })}>
+                      <button type="button" className="btn ghost small" onClick={() => open(r)}>
                         {t('sales.doc.edit')}
                       </button>
                     )}
@@ -334,7 +335,7 @@ function ScopeRulesCard({ canSave }: { readonly canSave: boolean }) {
         </>
       )}
       {canSave && v === undefined && (
-        <button type="button" className="btn" onClick={() => setEdit({ value: ruleDraft(undefined), system: false })}>
+        <button type="button" className="btn" onClick={() => show({ value: ruleDraft(undefined), system: false })}>
           {t('sales.erule.new')}
         </button>
       )}
@@ -405,7 +406,7 @@ function ScopeRulesCard({ canSave }: { readonly canSave: boolean }) {
           ))}
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => show(undefined)}>
               {t('common.cancel')}
             </button>
             <button
@@ -416,7 +417,7 @@ function ScopeRulesCard({ canSave }: { readonly canSave: boolean }) {
                 void run(
                   () => invoicesApi.saveRule({ ...v, code: v.code.trim(), name: v.name.trim() }),
                   t('common.saved'),
-                  () => setEdit(undefined),
+                  () => show(undefined),
                 )
               }
             >
@@ -464,12 +465,19 @@ const templateDraft = (x: ScheduleTemplate | undefined): TemplateDraft =>
 function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
   const templates = useScheduleTemplates();
   const [edit, setEdit] = useState<TemplateDraft | undefined>();
+  const guard = useDraftGuard(edit ?? null, TEMPLATE);
   const { busy, error, run } = useRunner();
   const linesError = edit === undefined ? null : templateLinesError(edit.lines);
   const required = edit !== undefined && (edit.code.trim() === '' || edit.name.trim() === '');
   const setLine = (i: number, patch: Partial<{ pct: string; days: string }>) => {
     if (edit !== undefined) setEdit({ ...edit, lines: edit.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   };
+  const show = (next: TemplateDraft | undefined) => {
+    setEdit(next);
+    guard.markClean();
+  };
+  const open = (x: ScheduleTemplate) =>
+    openRecord(edit && { id: edit.id, rowVersion: edit.rowVersion }, { id: x.id, rowVersion: x.rowVersion }, () => show(templateDraft(x)), TEMPLATE);
   const describe = (x: ScheduleTemplate) => x.lines.map((l) => t('sales.tpl.line', { pct: numberText(l.pct), days: l.daysAfter })).join(' + ');
   return (
     <section className="card" aria-labelledby="tpl-title">
@@ -502,7 +510,7 @@ function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
                 <td className="num">{x.customerCount}</td>
                 <td>
                   {canSave && !x.isSystem && (
-                    <button type="button" className="btn ghost small" onClick={() => setEdit(templateDraft(x))}>
+                    <button type="button" className="btn ghost small" onClick={() => open(x)}>
                       {t('sales.doc.edit')}
                     </button>
                   )}
@@ -513,7 +521,7 @@ function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
         </table>
       )}
       {canSave && edit === undefined && (
-        <button type="button" className="btn" onClick={() => setEdit(templateDraft(undefined))}>
+        <button type="button" className="btn" onClick={() => show(templateDraft(undefined))}>
           {t('sales.tpl.new')}
         </button>
       )}
@@ -603,7 +611,7 @@ function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
           )}
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => show(undefined)}>
               {t('common.cancel')}
             </button>
             <button
@@ -622,7 +630,7 @@ function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
                       lines: edit.lines.map((l) => ({ pct: decimalOf(Number(l.pct.replace(',', '.'))), daysAfter: Number(l.days) })),
                     }),
                   t('common.saved'),
-                  () => setEdit(undefined),
+                  () => show(undefined),
                 )
               }
             >

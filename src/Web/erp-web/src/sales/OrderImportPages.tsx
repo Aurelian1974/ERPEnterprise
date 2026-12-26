@@ -4,6 +4,9 @@ import { useCurrentUser } from '../api/session';
 import { fileToBase64 } from '../api/download';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { useRunner } from './DocumentParts';
@@ -72,7 +75,7 @@ export function OrderImportsPage() {
         </div>
         {canProfiles && (
           <div className="actions">
-            <button type="button" className="btn" onClick={() => setShowProfiles(!showProfiles)}>
+            <button type="button" className="btn" onClick={() => unsavedChanges.whenDiscarded(() => setShowProfiles(!showProfiles), 'form')}>
               {t('sales.imp.profiles')}
             </button>
           </div>
@@ -303,10 +306,20 @@ function MessageCard({ message: m }: { readonly message: ImportMessage }) {
 function LineRow({ line: l, canResolve }: { readonly line: ImportLine; readonly canResolve: boolean }) {
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState(false);
-  const [variant, setVariant] = useState<{ id: number; label: string } | undefined>(
-    l.itemVariantId == null ? undefined : { id: l.itemVariantId, label: l.variantCode ?? '' },
-  );
+  const proposed = l.itemVariantId == null ? undefined : { id: l.itemVariantId, label: l.variantCode ?? '' };
+  const [variant, setVariant] = useState<{ id: number; label: string } | undefined>(proposed);
   const [learn, setLearn] = useState(true);
+  // Ce s-a ales ramane si cat randul e strans cu „Rezolva”, deci garda sta la rand, nu la formular.
+  const guard = useDraftGuard([variant?.id, learn]);
+  const saved = () => {
+    setOpen(false);
+    guard.markClean();
+  };
+  const cancel = () => {
+    setVariant(proposed);
+    setLearn(true);
+    saved();
+  };
   const pending = l.resolvedAt == null && l.matchStatus !== MatchStatus.certain && l.matchStatus !== MatchStatus.ignored;
   const received = [l.ourCode, l.gtin, l.customerCode, l.name].filter((x) => x != null && x !== '').join(' · ');
   return (
@@ -351,20 +364,14 @@ function LineRow({ line: l, canResolve }: { readonly line: ImportLine; readonly 
               </label>
               <ErrorBanner message={error} />
               <div className="actions">
-                <button type="button" className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>
+                <button type="button" className="btn ghost" disabled={busy} onClick={cancel}>
                   {t('common.cancel')}
                 </button>
                 <button
                   type="button"
                   className="btn"
                   disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => docsApi.resolveLine(l.id, true, null, null, false),
-                      t('sales.imp.ignored'),
-                      () => setOpen(false),
-                    )
-                  }
+                  onClick={() => void run(() => docsApi.resolveLine(l.id, true, null, null, false), t('sales.imp.ignored'), saved)}
                 >
                   {t('sales.imp.ignore')}
                 </button>
@@ -372,13 +379,7 @@ function LineRow({ line: l, canResolve }: { readonly line: ImportLine; readonly 
                   type="button"
                   className="btn primary"
                   disabled={busy || variant === undefined}
-                  onClick={() =>
-                    void run(
-                      () => docsApi.resolveLine(l.id, false, variant?.id ?? null, null, learn),
-                      t('sales.imp.resolvedDone'),
-                      () => setOpen(false),
-                    )
-                  }
+                  onClick={() => void run(() => docsApi.resolveLine(l.id, false, variant?.id ?? null, null, learn), t('sales.imp.resolvedDone'), saved)}
                 >
                   {t('sales.imp.apply')}
                 </button>
@@ -424,6 +425,12 @@ function ProfilesCard() {
   const profiles = useImportProfiles();
   const [edit, setEdit] = useState<{ value: SaveImportProfile; partner: { id: number; name: string } | undefined } | undefined>();
   const { busy, error, run } = useRunner();
+  const guard = useDraftGuard(edit?.value);
+  /** Profilul deschis (sau inchiderea formularului) devine punctul de pornire al modificarilor. */
+  const load = (next: typeof edit) => {
+    setEdit(next);
+    guard.markClean();
+  };
   const set = (patch: Partial<SaveImportProfile>) => {
     if (edit !== undefined) setEdit({ ...edit, value: { ...edit.value, ...patch } });
   };
@@ -435,7 +442,11 @@ function ProfilesCard() {
     <section className="card">
       <h2>{t('sales.imp.profiles')}</h2>
       {profiles.data === undefined ? (
-        <p className="muted">{t('app.loading')}</p>
+        profiles.isError ? (
+          <LoadError message={errorText(profiles.error)} onRetry={() => void profiles.refetch()} />
+        ) : (
+          <p className="muted">{t('app.loading')}</p>
+        )
       ) : (
         <table className="simple">
           <thead>
@@ -460,7 +471,11 @@ function ProfilesCard() {
                   <button
                     type="button"
                     className="btn ghost small"
-                    onClick={() => setEdit({ value: toSave(p), partner: p.partnerId == null ? undefined : { id: p.partnerId, name: p.partnerName ?? '' } })}
+                    onClick={() =>
+                      openRecord(v && { id: v.id, rowVersion: v.rowVersion }, { id: p.id, rowVersion: p.rowVersion }, () =>
+                        load({ value: toSave(p), partner: p.partnerId == null ? undefined : { id: p.partnerId, name: p.partnerName ?? '' } }),
+                      )
+                    }
                   >
                     {t('sales.doc.edit')}
                   </button>
@@ -471,7 +486,7 @@ function ProfilesCard() {
         </table>
       )}
       {v === undefined ? (
-        <button type="button" className="btn" onClick={() => setEdit({ value: emptyProfile(), partner: undefined })}>
+        <button type="button" className="btn" onClick={() => load({ value: emptyProfile(), partner: undefined })}>
           {t('sales.imp.newProfile')}
         </button>
       ) : (
@@ -522,7 +537,7 @@ function ProfilesCard() {
           <p className="muted small">{t('sales.imp.columnsHelp')}</p>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => load(undefined)}>
               {t('common.cancel')}
             </button>
             <button
@@ -533,7 +548,7 @@ function ProfilesCard() {
                 void run(
                   () => docsApi.saveProfile({ ...v, code: v.code.trim(), name: v.name.trim() }),
                   t('common.saved'),
-                  () => setEdit(undefined),
+                  () => load(undefined),
                 )
               }
             >

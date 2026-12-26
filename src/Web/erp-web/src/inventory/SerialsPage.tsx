@@ -73,7 +73,7 @@ export function SerialsPage() {
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           </div>
           {serials.isError && <LoadError message={serials.error.message} onRetry={() => void serials.refetch()} />}
-          {rows.length === 0 && !serials.isFetching && <p className="muted">{t('inv.serial.empty')}</p>}
+          {rows.length === 0 && !serials.isFetching && !serials.isError && <p className="muted">{t('inv.serial.empty')}</p>}
           <table className="partner-list">
             <tbody>
               {rows.map((r) => (

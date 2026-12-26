@@ -280,7 +280,7 @@ internal sealed class ReleaseDeliveryOrderHandler(IDeliveryOrderStore store, Del
                 picks.Add(new DeliveryPickWrite(line.Id, null, null, null, null, left, null, null));
             }
 
-            await store.WritePicksAsync(companyId, request.Id, [new DeliveryPickLineWrite(line.Id, null)], picks, context.UserId, cancellationToken)
+            await store.WritePicksAsync(companyId, request.Id, [new DeliveryPickLineWrite(line.Id, null)], picks, null, context.UserId, cancellationToken)
                 .ConfigureAwait(false);
             var current = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryOrderErrors.NotFound();
             await reservations.ReserveAsync(current, current.Picks.Where(p => p.LineId == line.Id), cancellationToken).ConfigureAwait(false);
@@ -353,6 +353,7 @@ internal sealed class RecordDeliveryOrderPickHandler(IDeliveryOrderStore store, 
     {
         var companyId = context.CompanyId;
         var order = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryOrderErrors.NotFound();
+        DeliveryOrderChecks.EnsureVersion(order, request.RowVersion);
         DeliveryOrderChecks.EnsureStatus(order, "Cantitățile se înregistrează pe o dispoziție lansată sau în pregătire.", DeliveryOrderStatus.Released,
             DeliveryOrderStatus.Picking);
         var writes = new List<DeliveryPickWrite>();
@@ -392,7 +393,7 @@ internal sealed class RecordDeliveryOrderPickHandler(IDeliveryOrderStore store, 
         }
 
         var oldPicks = order.Picks.Where(p => lineWrites.Any(l => l.LineId == p.LineId)).Select(p => p.Id).ToList();
-        await store.WritePicksAsync(companyId, request.Id, lineWrites, writes, context.UserId, cancellationToken).ConfigureAwait(false);
+        await store.WritePicksAsync(companyId, request.Id, lineWrites, writes, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         if (order.Header.Status == DeliveryOrderStatus.Released)
         {
             await store.SetStatusAsync(companyId, request.Id, [DeliveryOrderStatus.Released], DeliveryOrderStatus.Picking, null, context.UserId,
@@ -427,7 +428,8 @@ internal sealed class CompleteDeliveryOrderPickingHandler(IDeliveryOrderStore st
         {
             await store.WritePicksAsync(companyId, request.Id, [.. unrecorded.Select(l => new DeliveryPickLineWrite(l.Id, l.DifferenceReasonId))],
                 [.. order.Picks.Where(p => unrecorded.Any(l => l.Id == p.LineId)).Select(p => new DeliveryPickWrite(p.LineId, p.LotId, p.SerialId, p.LotCode,
-                    p.ExpiryDate, p.QtyProposed, p.QtyPicked ?? p.QtyProposed, p.LotOverrideReason))], context.UserId, cancellationToken).ConfigureAwait(false);
+                    p.ExpiryDate, p.QtyProposed, p.QtyPicked ?? p.QtyProposed, p.LotOverrideReason))], request.RowVersion, context.UserId, cancellationToken)
+                .ConfigureAwait(false);
             await reservations.ReleaseAsync(order.Picks.Where(p => unrecorded.Any(l => l.Id == p.LineId)).Select(p => p.Id), cancellationToken)
                 .ConfigureAwait(false);
             order = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw DeliveryOrderErrors.NotFound();
@@ -441,8 +443,10 @@ internal sealed class CompleteDeliveryOrderPickingHandler(IDeliveryOrderStore st
                 $"Linia {missing.LineNo} ({missing.VariantCode}): pregătit {missing.QtyPicked:0.###} din {missing.QtyRequested:0.###}; alegeți motivul diferenței.");
         }
 
+        // Versiunea se verifica din nou sub blocare: cantitatile citite mai sus dau legaturile si diferentele. Dupa scrierea alegerilor, versiunea cererii
+        // nu mai e cea curenta, dar randul e deja blocat in aceasta tranzactie.
         var rowVersion = await store.SetStatusAsync(companyId, request.Id, [DeliveryOrderStatus.Released, DeliveryOrderStatus.Picking],
-            DeliveryOrderStatus.Picked, null, context.UserId, cancellationToken).ConfigureAwait(false);
+            DeliveryOrderStatus.Picked, unrecorded.Count == 0 ? request.RowVersion : null, context.UserId, cancellationToken).ConfigureAwait(false);
         var dest = DeliveryOrderErrors.Ref(request.Id);
         await links.DeactivateAsync(dest, cancellationToken).ConfigureAwait(false);
         var picked = DeliveryOrderLines.Links(order, l => l.QtyPicked);

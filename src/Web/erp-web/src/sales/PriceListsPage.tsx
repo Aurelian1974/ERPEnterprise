@@ -8,6 +8,8 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { useExclusive } from '../components/useExclusive';
 import { todayIso } from '../format/date';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
@@ -119,9 +121,9 @@ export function PriceListsPage() {
             <p className="muted">{t('sales.pl.pick')}</p>
           ) : (
             <>
-              <PriceListForm key={`${current.id}-${current.rowVersion}`} list={current} lists={lists.data ?? []} canManage={canManage} onSaved={set} />
+              <PriceListForm key={current.id} list={current} lists={lists.data ?? []} canManage={canManage} onSaved={set} />
               <LinesSection key={`l-${current.id}`} list={current} canManage={canManage} />
-              {canManage && current.partnerId == null && current.kind === ListKind.sales && <AssignGroup list={current} />}
+              {canManage && current.partnerId == null && current.kind === ListKind.sales && <AssignGroup key={`g-${current.id}`} list={current} />}
             </>
           )}
         </section>
@@ -174,11 +176,8 @@ function PriceListForm({
     isActive: list?.isActive ?? true,
     notes: list?.notes ?? '',
   };
-  const [d, setD] = useState(initial);
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved, reset } = useMergedDraft(initial, list?.rowVersion ?? null);
   const [error, setError] = useState<string | undefined>();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
-  const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
   const retail = d.kind === ListKind.retail;
   const adjust = d.parentPriceListId === null ? 0 : parseNumber(d.parentAdjustPct);
   const adjustInvalid = Number.isNaN(adjust) || adjust < -90 || adjust > 500;
@@ -218,9 +217,9 @@ function PriceListForm({
         isDefault: retail || d.partnerId !== null ? false : d.isDefault,
         isActive: d.isActive,
         notes: d.notes.trim() === '' ? null : d.notes.trim(),
-        rowVersion: list?.rowVersion ?? null,
+        rowVersion: version,
       });
-      guard.markClean();
+      keepSaved(d, saved.rowVersion);
       await queryClient.invalidateQueries({ queryKey: pricingKeys.all });
       notify(t('common.saved'));
       onSaved(saved.id);
@@ -387,7 +386,7 @@ function PriceListForm({
       <p className="muted small">{t(retail ? 'sales.pl.retailHelp' : d.partnerId === null ? 'sales.pl.precedenceHelp' : 'sales.pl.partnerHelp')}</p>
       {canManage && (
         <div className="actions end">
-          <button type="button" className="btn ghost" disabled={!dirty} onClick={() => setD(initial)}>
+          <button type="button" className="btn ghost" disabled={!dirty} onClick={reset}>
             {t('common.cancel')}
           </button>
           <button type="submit" className="btn primary" disabled={!dirty || invalid}>
@@ -528,7 +527,7 @@ export function LineForm({ list, onDone }: { readonly list: PriceList; readonly 
   });
   const [error, setError] = useState<string | undefined>();
   // Linia în curs de completare e o modificare nesalvată (UI-18); la închiderea formularului garda o uită singură.
-  useUnsavedChanges(variant !== undefined || d.price.trim() !== '' || d.minPrice.trim() !== '' || d.notes.trim() !== '');
+  const guard = useDraftGuard([variant?.id, d]);
   const set = (patch: Partial<typeof d>) => setD({ ...d, ...patch });
   const price = parseNumber(d.price);
   const minQty = parseNumber(d.minQty);
@@ -565,6 +564,7 @@ export function LineForm({ list, onDone }: { readonly list: PriceList; readonly 
         notes: d.notes.trim() === '' ? null : d.notes.trim(),
         rowVersion: null,
       });
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: pricingKeys.all });
       notify(t('common.saved'));
       onDone();
@@ -667,10 +667,15 @@ export function AssignGroup({ list }: { readonly list: PriceList }) {
   // Grupa aleasă ține de lista pe care s-a ales: la altă listă selectorul e gol, ca atribuirea să nu ajungă pe lista greșită.
   const [choice, setChoice] = useState<{ readonly listId: number; readonly groupId: number } | undefined>();
   const groupId = choice?.listId === list.id ? choice.groupId : undefined;
+  // Grupa ramane aleasa dupa atribuire: atunci nu mai e o modificare nesalvata (UI-18).
+  const [assigned, setAssigned] = useState<number | undefined>();
+  const guard = useUnsavedChanges(groupId !== undefined && groupId !== assigned);
   const assign = exclusive(async (priceListId: number | null) => {
     if (groupId === undefined) return;
     try {
       await pricingApi.assign(null, groupId, priceListId);
+      setAssigned(groupId);
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: pricingKeys.all });
       notify(t('common.saved'));
     } catch (e) {

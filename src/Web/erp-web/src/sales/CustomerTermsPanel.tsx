@@ -7,6 +7,7 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { usePartner } from '../partners/partnerApi';
 import { useWarehouses } from '../inventory/inventoryApi';
@@ -94,12 +95,7 @@ export function CustomerTermsPanel({ partnerId, user }: { readonly partnerId: nu
         </div>
       )}
       {canExposure && exposure.isError && <LoadError message={errorText(exposure.error)} onRetry={() => void exposure.refetch()} />}
-      <TermsForm
-        key={terms.data.rowVersion ?? 'new'}
-        terms={terms.data}
-        canManage={has(user, 'Sales.CustomerTerms.Manage')}
-        canBlock={has(user, 'Sales.Customer.Block')}
-      />
+      <TermsForm key={partnerId} terms={terms.data} canManage={has(user, 'Sales.CustomerTerms.Manage')} canBlock={has(user, 'Sales.Customer.Block')} />
       {terms.data.rowVersion != null && has(user, 'Sales.PriceList.View') && (
         <PriceListSection
           partnerId={partnerId}
@@ -275,20 +271,19 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
   const warehouses = useWarehouses('');
   const templates = useScheduleTemplates();
   const baseline = useMemo(() => draftOfTerms(terms), [terms]);
-  const [d, setD] = useState<TermsDraft>(baseline);
+  // Atribuirea listei de preturi, de sub formular, schimba versiunea conditiilor: ce s-a scris aici ramane peste recitire (UI-18).
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved, reset } = useMergedDraft(baseline, terms.rowVersion ?? null);
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const errors = termsErrors(d);
-  const dirty = JSON.stringify(d) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty);
-  const set = (patch: Partial<TermsDraft>) => setD({ ...d, ...patch });
   const ro = !canManage;
 
   const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
-      const saved = await salesApi.saveTerms(toSaveTerms(terms, d));
+      const saved = await salesApi.saveTerms({ ...toSaveTerms(terms, d), rowVersion: version });
+      keepSaved(d, saved.rowVersion);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: salesKeys.terms(terms.partnerId) }),
         queryClient.invalidateQueries({ queryKey: salesKeys.exposure(terms.partnerId) }),
@@ -553,7 +548,7 @@ function TermsForm({ terms, canManage, canBlock }: { readonly terms: CustomerTer
       <ErrorBanner message={error} />
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setD(baseline)}>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={reset}>
             {t('common.cancel')}
           </button>
           <button

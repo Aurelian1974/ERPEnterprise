@@ -5,6 +5,10 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useLeave } from '../components/useLeave';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { WarehouseSelect } from '../inventory/LotPickers';
@@ -226,14 +230,56 @@ export function DeliveryOrderPage() {
         </>
       }
     >
-      <OrderBody key={h.rowVersion} order={order.data} />
+      <OrderBody key={h.id} order={order.data} />
     </Shell>
   );
 }
 
+/** Numai ce s-a schimbat fata de datele citite: cantitatea scrisa pe alegere (`id`-ul ei) si motivul ales pe linie (undefined = sters). */
 interface PickDraft {
   readonly qty: Record<number, string>;
   readonly reason: Record<number, number | undefined>;
+}
+
+const reasonOf = (line: OrderLine, draft: PickDraft) => (line.id in draft.reason ? draft.reason[line.id] : (line.differenceReasonId ?? undefined));
+
+const reasonKey = (line: Pick<OrderLine, 'id'>) => `reason:${line.id}`;
+/**
+ * Cheia unei alegeri in schita: linia, lotul si seria, nu `id`-ul. Serverul rescrie alegerile la fiecare salvare a pregatirii, deci dupa
+ * recitire au alte `id`-uri, iar cantitatea scrisa intre timp s-ar pierde. Doua alegeri cu acelasi lot pe linie se deosebesc prin ordine.
+ */
+function pickKeys(picks: readonly OrderPick[]): ReadonlyMap<number, string> {
+  const seen = new Map<string, number>();
+  return new Map(
+    picks.map((p) => {
+      const same = JSON.stringify([p.lineId, p.lotId, p.serialId, p.lotCode, p.expiryDate]);
+      const order = (seen.get(same) ?? 0) + 1;
+      seen.set(same, order);
+      return [p.id, `pick:${order}:${same}`];
+    }),
+  );
+}
+
+const shownQty = (p: OrderPick) => numberText(p.qtyPicked ?? p.qtyProposed);
+const shownReason = (line: OrderLine) => (line.differenceReasonId == null ? '' : String(line.differenceReasonId));
+
+/** Valorile din casetele pregatirii, asa cum le da serverul. */
+const pickValues = (order: OrderDetail, keys: ReadonlyMap<number, string>): Readonly<Record<string, string>> =>
+  Object.fromEntries<string>([
+    ...order.picks.map((p) => [keys.get(p.id) ?? '', shownQty(p)] as const),
+    ...order.lines.map((l) => [reasonKey(l), shownReason(l)] as const),
+  ]);
+
+function pickDraft(order: OrderDetail, keys: ReadonlyMap<number, string>, values: Readonly<Record<string, string>>): PickDraft {
+  const qty = order.picks.flatMap((p) => {
+    const text = values[keys.get(p.id) ?? ''];
+    return text === undefined || text === shownQty(p) ? [] : [[p.id, text] as const];
+  });
+  const reason = order.lines.flatMap((l) => {
+    const value = values[reasonKey(l)];
+    return value === undefined || value === shownReason(l) ? [] : [[l.id, value === '' ? undefined : Number(value)] as const];
+  });
+  return { qty: Object.fromEntries(qty), reason: Object.fromEntries(reason) };
 }
 
 /** Cantitatile pregatite pe alegeri (implicit cele propuse) si motivul diferentei pe linie; erorile: valori invalide, peste cerut, diferenta fara motiv. */
@@ -253,7 +299,7 @@ export function pickPayload(order: OrderDetail, draft: PickDraft) {
     const total = addDecimals(...values.map((x) => (Number.isNaN(x.v) ? '0' : decimalOf(x.v))));
     const difference = compareDecimals(total, line.qtyRequested);
     if (difference > 0) over.push(line.id);
-    const reason = draft.reason[line.id] ?? line.differenceReasonId ?? undefined;
+    const reason = reasonOf(line, draft);
     if (difference < 0 && reason === undefined) missingReason.push(line.id);
     lines.push({
       lineId: line.id,
@@ -274,32 +320,88 @@ export function pickPayload(order: OrderDetail, draft: PickDraft) {
 function OrderBody({ order }: { readonly order: OrderDetail }) {
   const h = order.header;
   const navigate = useNavigate();
+  const leave = useLeave();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run } = useRunner(h.rowVersion);
   const reasons = useReasons(DeliveryReason.difference);
   const notes = useDeliveryNotes({ deliveryOrderId: h.id });
-  const [draft, setDraft] = useState<PickDraft>({ qty: {}, reason: {} });
+  const keys = pickKeys(order.picks);
+  const picked = useMergedDraft(pickValues(order, keys), h.rowVersion);
+  const draft = pickDraft(order, keys, picked.draft);
   const [show, setShow] = useState(false);
-  const [planned, setPlanned] = useState(h.plannedDate);
+  const date = useMergedDraft({ planned: h.plannedDate }, h.rowVersion);
+  const { planned } = date.draft;
   const s = h.status;
   const picking = s === DoStatus.released || s === DoStatus.picking;
   const canPick = picking && can('Sales.DeliveryOrder.Pick');
+  const canPlan = s === DoStatus.draft && can('Sales.DeliveryOrder.Edit');
+  // Ajustare la randare (UI-19): cand alt utilizator schimba starea, campurile ei dispar, deci ce s-a scris in ele nu se mai poate salva
+  // si nu mai e o modificare; altfel ecranul ar intreba la plecare de ceva ce nu se mai vede.
+  if (!canPick && picked.isDirty) {
+    picked.reset();
+    setShow(false);
+  }
+  if (!canPlan && date.isDirty) date.reset();
   const payload = pickPayload(order, draft);
   const pickErrors = payload.invalid.length > 0 || payload.over.length > 0;
-  const act = (action: 'release' | 'withdraw' | 'cancel' | 'reopen', done: string) => void run(() => deliveryApi.orderAction(action, h.id, h.rowVersion), done);
+  /** Actiunile pe dispozitia salvata: data si cantitatile nesalvate se pierd numai cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      picked.reset();
+      date.reset();
+      setShow(false);
+      work();
+    }, 'form');
+  const act = (action: 'release' | 'withdraw' | 'cancel' | 'reopen', done: string) =>
+    actOnSaved(
+      () =>
+        void run(
+          tracked(() => deliveryApi.orderAction(action, h.id, version)),
+          done,
+        ),
+    );
+  const hideErrors = () => setShow(false);
+  // Schita se socoteste salvata inaintea recitirii: daca aceasta esueaza, pe ecran ramane ce s-a trimis, iar la reusita intra datele noi.
+  const recordPicks = tracked(async () => {
+    const saved = await deliveryApi.recordPick(h.id, payload.lines, picked.version ?? h.rowVersion);
+    picked.saved(picked.draft, saved.rowVersion);
+    return saved;
+  });
+  const saveDate = tracked(async () => {
+    const saved = await deliveryApi.saveOrder(
+      h.id,
+      {
+        plannedDate: planned,
+        priority: h.priority,
+        packagesCount: h.packagesCount,
+        palletsCount: h.palletsCount,
+        grossWeightKg: null,
+        noteToWarehouse: h.noteToWarehouse,
+        lines: null,
+      },
+      date.version ?? h.rowVersion,
+    );
+    date.saved({ planned }, saved.rowVersion);
+    return saved;
+  });
   const savePicks = () => {
     setShow(true);
     if (pickErrors) return;
-    void run(() => deliveryApi.recordPick(h.id, payload.lines), t('sales.do.picksSaved'));
+    void run(recordPicks, t('sales.do.picksSaved'), hideErrors);
   };
   const complete = () => {
     setShow(true);
     if (pickErrors || payload.missingReason.length > 0) return;
-    void run(async () => {
-      const saved = await deliveryApi.recordPick(h.id, payload.lines);
-      return deliveryApi.orderAction('complete', h.id, saved.rowVersion);
-    }, t('sales.do.completed'));
+    void run(
+      tracked(async () => {
+        const saved = await recordPicks();
+        return deliveryApi.orderAction('complete', h.id, saved.rowVersion);
+      }),
+      t('sales.do.completed'),
+      hideErrors,
+    );
   };
   const byCustomer = [...new Set(order.lines.map((l) => l.partnerId))].map((partnerId) => order.lines.filter((l) => l.partnerId === partnerId));
   return (
@@ -330,37 +432,14 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
         {h.orderChanged && <p className="banner warn">{t('sales.do.orderChangedHelp')}</p>}
         <ErrorBanner message={error} />
         <div className="actions">
-          {s === DoStatus.draft && can('Sales.DeliveryOrder.Edit') && (
+          {canPlan && (
             <label className="inline">
               {t('sales.do.plannedDate')}
-              <DateInput value={planned} onChange={setPlanned} aria-label={t('sales.do.plannedDate')} />
+              <DateInput value={planned} onChange={(value) => date.set({ planned: value })} aria-label={t('sales.do.plannedDate')} />
             </label>
           )}
-          {s === DoStatus.draft && can('Sales.DeliveryOrder.Edit') && planned !== h.plannedDate && planned !== '' && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () =>
-                    deliveryApi.saveOrder(
-                      h.id,
-                      {
-                        plannedDate: planned,
-                        priority: h.priority,
-                        packagesCount: h.packagesCount,
-                        palletsCount: h.palletsCount,
-                        grossWeightKg: null,
-                        noteToWarehouse: h.noteToWarehouse,
-                        lines: null,
-                      },
-                      h.rowVersion,
-                    ),
-                  t('common.saved'),
-                )
-              }
-            >
+          {canPlan && date.isDirty && planned !== '' && (
+            <button type="button" className="btn" disabled={busy} onClick={() => void run(saveDate, t('common.saved'))}>
               {t('common.save')}
             </button>
           )}
@@ -375,10 +454,13 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => deliveryApi.deleteOrder(h.id, h.rowVersion),
-                  t('sales.doc.deleted'),
-                  () => void navigate('/vanzari/dispozitii'),
+                actOnSaved(
+                  () =>
+                    void run(
+                      () => deliveryApi.deleteOrder(h.id, version),
+                      t('sales.doc.deleted'),
+                      () => leave('/vanzari/dispozitii'),
+                    ),
                 )
               }
             >
@@ -446,8 +528,10 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
                   line={l}
                   picks={order.picks.filter((p) => p.lineId === l.id)}
                   editable={canPick}
-                  draft={draft}
-                  setDraft={setDraft}
+                  keys={keys}
+                  values={picked.draft}
+                  reason={reasonOf(l, draft)}
+                  onChange={picked.set}
                   reasons={reasons}
                   invalid={show && (payload.invalid.includes(l.id) || payload.over.includes(l.id) || payload.missingReason.includes(l.id))}
                 />
@@ -482,7 +566,11 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
       <section className="card">
         <h2>{t('menu.salesDeliveryNotes')}</h2>
         {notes.data === undefined ? (
-          <p className="muted">{t('app.loading')}</p>
+          notes.isError ? (
+            <LoadError message={errorText(notes.error)} onRetry={() => void notes.refetch()} />
+          ) : (
+            <p className="muted">{t('app.loading')}</p>
+          )
         ) : notes.data.length === 0 ? (
           <p className="muted">{t('sales.do.noNotes')}</p>
         ) : (
@@ -528,21 +616,24 @@ function LineRow({
   line: l,
   picks,
   editable,
-  draft,
-  setDraft,
+  keys,
+  values,
+  reason,
+  onChange,
   reasons,
   invalid,
 }: {
   readonly line: OrderLine;
   readonly picks: readonly OrderPick[];
   readonly editable: boolean;
-  readonly draft: PickDraft;
-  readonly setDraft: (d: PickDraft) => void;
+  readonly keys: ReadonlyMap<number, string>;
+  readonly values: Readonly<Record<string, string>>;
+  readonly reason: number | undefined;
+  readonly onChange: (patch: Readonly<Record<string, string>>) => void;
   readonly reasons: readonly { id: number; code: string; name: string }[];
   readonly invalid: boolean;
 }) {
   const shortage = pickShortage(l);
-  const reason = draft.reason[l.id] ?? l.differenceReasonId ?? undefined;
   return (
     <tr className={invalid ? 'invalid' : ''}>
       <td>{l.lineNo}</td>
@@ -573,9 +664,9 @@ function LineRow({
                   <input
                     className="cell-input num small"
                     inputMode="decimal"
-                    value={draft.qty[p.id] ?? numberText(p.qtyPicked ?? p.qtyProposed)}
+                    value={values[keys.get(p.id) ?? ''] ?? shownQty(p)}
                     aria-label={t('sales.do.col.picked')}
-                    onChange={(e) => setDraft({ ...draft, qty: { ...draft.qty, [p.id]: e.target.value } })}
+                    onChange={(e) => onChange({ [keys.get(p.id) ?? '']: e.target.value })}
                   />
                 ) : (
                   <span> · {numberText(p.qtyPicked ?? 0)}</span>
@@ -593,7 +684,7 @@ function LineRow({
             className="cell-input"
             value={reason ?? ''}
             aria-label={t('sales.dn.col.reason')}
-            onChange={(e) => setDraft({ ...draft, reason: { ...draft.reason, [l.id]: e.target.value === '' ? undefined : Number(e.target.value) } })}
+            onChange={(e) => onChange({ [reasonKey(l)]: e.target.value })}
           >
             <option value="">{t('sales.do.noDifference')}</option>
             {reasons.map((r) => (

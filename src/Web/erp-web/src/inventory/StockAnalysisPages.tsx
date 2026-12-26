@@ -588,7 +588,7 @@ export function StockBelowMinPage() {
             </label>
           </div>
           {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
-          {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.belowMinNone')}</p>}
+          {data.length === 0 && !rows.isFetching && !rows.isError && <p className="muted">{t('inv.sr.belowMinNone')}</p>}
           {data.length > 0 && (
             <table className="inline-table report-table">
               <thead>
@@ -721,7 +721,7 @@ export function StockRotationPage() {
           </div>
           {from > to && <p role="alert">{t('inv.sr.badInterval')}</p>}
           {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
-          {data.length === 0 && !rows.isFetching && <p className="muted">{t('inv.sr.empty')}</p>}
+          {data.length === 0 && !rows.isFetching && !rows.isError && <p className="muted">{t('inv.sr.empty')}</p>}
           {data.length > 0 && (
             <table className="inline-table report-table">
               <thead>

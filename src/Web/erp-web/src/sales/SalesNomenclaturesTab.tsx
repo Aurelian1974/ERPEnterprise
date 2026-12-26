@@ -4,7 +4,8 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { t, type TextKey } from '../i18n';
 import {
@@ -48,7 +49,7 @@ export function SalesNomenclaturesTab({ user }: { readonly user: CurrentUser }) 
             role="tab"
             aria-selected={section === key}
             className={section === key ? 'chip on' : 'chip'}
-            onClick={() => setSection(key)}
+            onClick={() => key !== section && unsavedChanges.whenDiscarded(() => setSection(key), 'form')}
           >
             {t(label)}
           </button>
@@ -70,6 +71,7 @@ function NomenclatureSection({ kind, canManage }: { readonly kind: 1 | 2 | 3 | 4
   const rows = useSalesNomenclature(kind);
   const methods = usePaymentMethods();
   const [selected, setSelected] = useState<SalesNomenclatureRow | 'new' | undefined>();
+  const open = (next: SalesNomenclatureRow | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   const methodName = (id: number | null | undefined) => methods.data?.methods.find((m) => m.id === id)?.code ?? '—';
   const extra = (row: SalesNomenclatureRow): string => {
     if (kind === NomenclatureKind.customerGroup) {
@@ -109,7 +111,7 @@ function NomenclatureSection({ kind, canManage }: { readonly kind: 1 | 2 | 3 | 4
         <div className="toolbar">
           <span className="muted">{t(`sales.nom.hint.${kind}` as TextKey)}</span>
           {canManage && (
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => open('new')}>
               {t('sales.nom.add')}
             </button>
           )}
@@ -129,7 +131,7 @@ function NomenclatureSection({ kind, canManage }: { readonly kind: 1 | 2 | 3 | 4
             </thead>
             <tbody>
               {(rows.data ?? []).map((row) => (
-                <tr key={row.id} className={selected !== 'new' && selected?.id === row.id ? 'current' : ''} onClick={() => canManage && setSelected(row)}>
+                <tr key={row.id} className={selected !== 'new' && selected?.id === row.id ? 'current' : ''} onClick={() => canManage && open(row)}>
                   <td>
                     <code>{row.code}</code>
                   </td>
@@ -369,13 +371,14 @@ function NomenclatureForm({
 function PaymentMethodsSection({ canManage }: { readonly canManage: boolean }) {
   const data = usePaymentMethods();
   const [selected, setSelected] = useState<PaymentMethod | 'new' | undefined>();
+  const open = (next: PaymentMethod | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   return (
     <div className="split">
       <div>
         <div className="toolbar">
           <span className="muted">{t('sales.nom.paymentHint')}</span>
           {canManage && (
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => open('new')}>
               {t('sales.nom.addPayment')}
             </button>
           )}
@@ -397,7 +400,7 @@ function PaymentMethodsSection({ canManage }: { readonly canManage: boolean }) {
             </thead>
             <tbody>
               {(data.data?.methods ?? []).map((m) => (
-                <tr key={m.id} className={selected !== 'new' && selected?.id === m.id ? 'current' : ''} onClick={() => canManage && setSelected(m)}>
+                <tr key={m.id} className={selected !== 'new' && selected?.id === m.id ? 'current' : ''} onClick={() => canManage && open(m)}>
                   <td>
                     <code>{m.code}</code>
                   </td>

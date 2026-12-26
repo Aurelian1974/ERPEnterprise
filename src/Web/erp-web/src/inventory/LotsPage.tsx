@@ -75,7 +75,7 @@ export function LotsPage() {
             </select>
           </div>
           {lots.isError && <LoadError message={lots.error.message} onRetry={() => void lots.refetch()} />}
-          {rows.length === 0 && !lots.isFetching && <p className="muted">{t('inv.lot.empty')}</p>}
+          {rows.length === 0 && !lots.isFetching && !lots.isError && <p className="muted">{t('inv.lot.empty')}</p>}
           <table className="partner-list">
             <tbody>
               {rows.map((r) => {

@@ -1,10 +1,12 @@
 import { decimalOf, decimalOrNull } from '../format/money';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useRunner } from './DocumentParts';
@@ -40,7 +42,7 @@ export function DeliverySettingsTab({ user }: { readonly user: CurrentUser }) {
   const canSave = user.permissions.includes('Sales.Settings.Manage');
   return (
     <>
-      {settings.data === undefined ? loading(settings) : <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />}
+      {settings.data === undefined ? loading(settings) : <SettingsForm initial={settings.data} canSave={canSave} />}
       <RulesCard canSave={canSave} />
       <VehiclesCard canSave={canSave} />
     </>
@@ -48,23 +50,23 @@ export function DeliverySettingsTab({ user }: { readonly user: CurrentUser }) {
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: DeliverySettings; readonly canSave: boolean }) {
-  const baseline = useMemo<SaveDeliverySettings>(
-    () => ({
-      pickingDocument: initial.pickingDocument,
-      shortPickAction: initial.shortPickAction,
-      trackDispatchAndPod: initial.trackDispatchAndPod,
-      podRequiredForInvoice: initial.podRequiredForInvoice,
-      eTransportCheck: initial.eTransportCheck,
-      eTransportRequestAt: initial.eTransportRequestAt,
-      rowVersion: initial.rowVersion,
-    }),
-    [initial],
-  );
-  const [draft, setDraft] = useState(baseline);
+  const server: Omit<SaveDeliverySettings, 'rowVersion'> = {
+    pickingDocument: initial.pickingDocument,
+    shortPickAction: initial.shortPickAction,
+    trackDispatchAndPod: initial.trackDispatchAndPod,
+    podRequiredForInvoice: initial.podRequiredForInvoice,
+    eTransportCheck: initial.eTransportCheck,
+    eTransportRequestAt: initial.eTransportRequestAt,
+  };
+  // Cardul ramane pe ecran cand se salveaza sau se deschide o regula ori un vehicul de sub el, deci numai plecarea de pe ecran intreaba de el.
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(server, initial.rowVersion, 'page');
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty);
-  const set = (patch: Partial<SaveDeliverySettings>) => setDraft({ ...draft, ...patch });
+  const save = () =>
+    void run(async () => {
+      const answer = await deliveryApi.saveSettings({ ...draft, rowVersion: version ?? initial.rowVersion });
+      saved(draft, answer.rowVersion);
+      return answer;
+    }, t('common.saved'));
 
   const head = (key: string) => (
     <span>
@@ -115,15 +117,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: DeliverySettings
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={busy || !dirty} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn ghost" disabled={busy || !isDirty} onClick={reset}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !dirty}
-            onClick={() => void run(() => deliveryApi.saveSettings(draft), t('common.saved'), markClean)}
-          >
+          <button type="button" className="btn primary" disabled={busy || !isDirty} onClick={save}>
             {t('common.save')}
           </button>
         </div>
@@ -181,15 +178,25 @@ export function ruleErrors(d: RuleDraft): string[] {
   return out;
 }
 
+/** Razele celor doua carduri: „Modifica” intr-unul nu intreaba de formularul inceput in celalalt, care ramane deschis (UI-18). */
+const RULES = 'card:etransport-rules';
+const VEHICLES = 'card:vehicles';
+
 /** Regulile e-Transport (V4 3.6): cele de sistem se pot doar dezactiva; o schimbare de lege e o regula noua cu data de inceput. */
 function RulesCard({ canSave }: { readonly canSave: boolean }) {
   const rules = useETransportRules();
   const [edit, setEdit] = useState<RuleDraft | undefined>();
+  const guard = useDraftGuard(edit, RULES);
   const { busy, error, run } = useRunner();
   const v = edit?.value;
   const errors = edit === undefined ? [] : ruleErrors(edit);
   const set = (patch: Partial<SaveETransportRule>) => {
     if (edit !== undefined) setEdit({ ...edit, value: { ...edit.value, ...patch } });
+  };
+  /** Ce se deschide sau se inchide e punctul de pornire al modificarilor. */
+  const show = (next: RuleDraft | undefined) => {
+    setEdit(next);
+    guard.markClean();
   };
   return (
     <section className="card">
@@ -234,7 +241,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
                 </td>
                 <td>
                   {canSave && (
-                    <button type="button" className="btn ghost small" onClick={() => setEdit(ruleDraft(r))}>
+                    <button type="button" className="btn ghost small" onClick={() => openRecord(v, r, () => show(ruleDraft(r)), RULES)}>
                       {t('sales.doc.edit')}
                     </button>
                   )}
@@ -245,7 +252,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
         </table>
       )}
       {canSave && v === undefined && (
-        <button type="button" className="btn" onClick={() => setEdit(ruleDraft(undefined))}>
+        <button type="button" className="btn" onClick={() => show(ruleDraft(undefined))}>
           {t('sales.lcfg.newRule')}
         </button>
       )}
@@ -315,7 +322,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
           ))}
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => show(undefined)}>
               {t('common.cancel')}
             </button>
             <button
@@ -333,7 +340,7 @@ function RulesCard({ canSave }: { readonly canSave: boolean }) {
                       minValueRon: decimalOf(parseNumber(edit.amount)),
                     }),
                   t('common.saved'),
-                  () => setEdit(undefined),
+                  () => show(undefined),
                 )
               }
             >
@@ -386,11 +393,17 @@ const badCapacity = (s: string) => s.trim() !== '' && !(parseNumber(s) > 0);
 function VehiclesCard({ canSave }: { readonly canSave: boolean }) {
   const vehicles = useVehicles();
   const [edit, setEdit] = useState<VehicleDraft | undefined>();
+  const guard = useDraftGuard(edit, VEHICLES);
   const { busy, error, run } = useRunner();
   const v = edit?.value;
   const invalid = edit === undefined || edit.value.plateNo.trim() === '' || badCapacity(edit.kg) || badCapacity(edit.m3);
   const set = (patch: Partial<SaveVehicle>) => {
     if (edit !== undefined) setEdit({ ...edit, value: { ...edit.value, ...patch } });
+  };
+  /** Ce se deschide sau se inchide e punctul de pornire al modificarilor. */
+  const show = (next: VehicleDraft | undefined) => {
+    setEdit(next);
+    guard.markClean();
   };
   return (
     <section className="card">
@@ -427,7 +440,7 @@ function VehiclesCard({ canSave }: { readonly canSave: boolean }) {
                 <td>{x.strictCapacity ? t('common.yes') : t('common.no')}</td>
                 <td>
                   {canSave && (
-                    <button type="button" className="btn ghost small" onClick={() => setEdit(vehicleDraft(x))}>
+                    <button type="button" className="btn ghost small" onClick={() => openRecord(v, x, () => show(vehicleDraft(x)), VEHICLES)}>
                       {t('sales.doc.edit')}
                     </button>
                   )}
@@ -438,7 +451,7 @@ function VehiclesCard({ canSave }: { readonly canSave: boolean }) {
         </table>
       )}
       {canSave && v === undefined && (
-        <button type="button" className="btn" onClick={() => setEdit(vehicleDraft(undefined))}>
+        <button type="button" className="btn" onClick={() => show(vehicleDraft(undefined))}>
           {t('sales.lcfg.newVehicle')}
         </button>
       )}
@@ -498,7 +511,7 @@ function VehiclesCard({ canSave }: { readonly canSave: boolean }) {
           </div>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => setEdit(undefined)}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => show(undefined)}>
               {t('common.cancel')}
             </button>
             <button
@@ -515,7 +528,7 @@ function VehiclesCard({ canSave }: { readonly canSave: boolean }) {
                       capacityM3: decimalOrNull(optionalNumber(edit.m3)),
                     }),
                   t('common.saved'),
-                  () => setEdit(undefined),
+                  () => show(undefined),
                 )
               }
             >

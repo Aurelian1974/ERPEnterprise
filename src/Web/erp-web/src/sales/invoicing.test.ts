@@ -97,11 +97,11 @@ describe('facturarea intermediara si setarile (v5-09)', () => {
       cashPaymentLimitAmount: '5000',
       rowVersion: 'AA==',
     };
-    const texts = { deadline: '5', publicTerm: '60', cashLimit: '5000' };
-    expect(Object.values(settingsErrors(base, texts)).some(Boolean)).toBe(false);
-    expect(settingsErrors({ ...base, eInvoiceSendMode: 2 }, texts).sendTimes).toBe(true);
-    expect(settingsErrors(base, { ...texts, deadline: '31' }).deadline).toBe(true);
-    expect(settingsErrors({ ...base, massInvoicingTime: '6' }, texts).time).toBe(true);
+    const draft = { ...base, deadline: '5', publicTerm: '60', cashLimit: '5000' };
+    expect(Object.values(settingsErrors(draft)).some(Boolean)).toBe(false);
+    expect(settingsErrors({ ...draft, eInvoiceSendMode: 2 }).sendTimes).toBe(true);
+    expect(settingsErrors({ ...draft, deadline: '31' }).deadline).toBe(true);
+    expect(settingsErrors({ ...draft, massInvoicingTime: '6' }).time).toBe(true);
   });
 });
 

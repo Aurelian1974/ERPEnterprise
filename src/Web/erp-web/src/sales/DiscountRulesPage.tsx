@@ -7,7 +7,7 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { useExclusive } from '../components/useExclusive';
 import { todayIso } from '../format/date';
 import { useItemGroups } from '../inventory/countsApi';
@@ -153,9 +153,9 @@ export function DiscountRulesPage() {
 
 function RuleLoader({ id, canManage, onSaved }: { readonly id: number; readonly canManage: boolean; readonly onSaved: (id: number) => void }) {
   const rule = useDiscountRule(id);
-  if (rule.isError) return <LoadError message={errorText(rule.error)} onRetry={() => void rule.refetch()} />;
+  if (rule.isLoadingError) return <LoadError message={errorText(rule.error)} onRetry={() => void rule.refetch()} />;
   if (rule.data === undefined) return <p className="muted">{t('app.loading')}</p>;
-  return <RuleEditor key={`${id}-${rule.data.rowVersion}`} rule={rule.data} canManage={canManage} onSaved={onSaved} />;
+  return <RuleEditor rule={rule.data} canManage={canManage} onSaved={onSaved} />;
 }
 
 export interface TargetRow {
@@ -215,11 +215,8 @@ function RuleEditor({
     tiers: (rule?.tiers ?? []).map((x): TierRow => ({ threshold: numberText(x.threshold), value: numberText(x.value) })),
     roleIds: [...(rule?.roleIds ?? [])],
   };
-  const [d, setD] = useState(initial);
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved } = useMergedDraft(initial, rule?.rowVersion ?? null);
   const [error, setError] = useState<string | undefined>();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
-  const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
   const editable = canManage && rule?.status !== RuleStatus.expired;
   const freeGoods = d.calc === DiscountCalc.freeGoods;
   const percent = d.calc === DiscountCalc.percent;
@@ -299,9 +296,9 @@ function RuleEditor({
         targets: d.targets.map((x) => ({ targetKind: x.targetKind, targetId: x.targetId, isExcluded: x.isExcluded, targetName: null })),
         tiers: freeGoods ? [] : d.tiers.map((x) => ({ threshold: decimalOf(parseNumber(x.threshold)), value: decimalOf(parseNumber(x.value)) })),
         roleIds: d.kind === DiscountKind.optional ? d.roleIds : [],
-        rowVersion: rule?.rowVersion ?? null,
+        rowVersion: version,
       });
-      guard.markClean();
+      keepSaved(d, saved.rowVersion);
       await refresh();
       notify(t('common.saved'));
       onSaved(saved.id);
@@ -314,7 +311,8 @@ function RuleEditor({
     if (rule === undefined) return;
     setError(undefined);
     try {
-      await discountsApi.setRuleStatus(rule.id, status, rule.rowVersion);
+      const saved = await discountsApi.setRuleStatus(rule.id, status, version ?? rule.rowVersion);
+      keepSaved(d, saved.rowVersion);
       await refresh();
       notify(t(status === RuleStatus.active ? 'sales.dr.activated' : 'sales.dr.suspended'));
     } catch (e) {

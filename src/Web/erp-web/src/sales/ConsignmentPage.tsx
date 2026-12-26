@@ -5,6 +5,9 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
@@ -41,6 +44,8 @@ export function reportLines(stock: readonly ConsignmentStock[], qty: Readonly<Re
   return { lines, bad };
 }
 
+const thisMonth = () => ({ from: todayIso().slice(0, 8) + '01', to: todayIso() });
+
 /** Consignatie (v4-08): stocul la client in gestiunea „La terti”, avizele de consignatie, rapoartele de consum (sursa facturii FV-CSG). */
 export function ConsignmentPage() {
   const user = useCurrentUser();
@@ -57,8 +62,15 @@ export function ConsignmentPage() {
   const navigate = useNavigate();
   const [report, setReport] = useState(false);
   const [qty, setQty] = useState<Record<number, string>>({});
-  const [period, setPeriod] = useState({ from: todayIso().slice(0, 8) + '01', to: todayIso() });
+  const [period, setPeriod] = useState(thisMonth);
   const [show, setShow] = useState(false);
+  const guard = useDraftGuard([qty, period]);
+  const clear = () => {
+    setQty({});
+    setPeriod(thisMonth());
+    setShow(false);
+    guard.markClean();
+  };
   const rows = stock.data ?? [];
   const draft = reportLines(rows, qty);
   const consignmentNotes = (notes.data ?? []).filter((n) => n.isConsignment);
@@ -82,8 +94,7 @@ export function ConsignmentPage() {
       t('common.saved'),
       (r) => {
         setReport(false);
-        setQty({});
-        setShow(false);
+        clear();
         void navigate(`/vanzari/consignatie/rapoarte/${r.id}`);
       },
     );
@@ -99,6 +110,7 @@ export function ConsignmentPage() {
           <div className="sub2">{t('sales.csg.subtitle')}</div>
         </div>
       </div>
+      {warehouses.isLoadingError && <LoadError message={errorText(warehouses.error)} onRetry={() => void warehouses.refetch()} />}
       {warehouses.data !== undefined && sites.length === 0 && (
         <section className="card">
           <p className="muted">{t('sales.csg.noSites')}</p>
@@ -107,13 +119,32 @@ export function ConsignmentPage() {
       {sites.length > 0 && (
         <section className="card">
           <div className="toolbar-row">
-            <select className="chip" aria-label={t('sales.dn.consignmentWarehouse')} value={site?.id ?? ''} onChange={(e) => setChosen(Number(e.target.value))}>
+            <select
+              className="chip"
+              aria-label={t('sales.dn.consignmentWarehouse')}
+              value={site?.id ?? ''}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                unsavedChanges.whenDiscarded(() => {
+                  setChosen(next);
+                  clear();
+                }, 'form');
+              }}
+            >
               {sites.map((w) => (
                 <option key={w.id} value={w.id}>{`${w.code} · ${w.name}${w.thirdPartyName == null ? '' : ` (${w.thirdPartyName})`}`}</option>
               ))}
             </select>
             {can && !report && rows.length > 0 && (
-              <button type="button" className="btn primary" onClick={() => setReport(true)}>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  // Gestiunea deschisa implicit devine alegere: raportul inceput nu trece pe alta daca lista se schimba.
+                  setChosen(site?.id);
+                  setReport(true);
+                }}
+              >
                 {t('sales.csg.newReport')}
               </button>
             )}
@@ -205,7 +236,7 @@ export function ConsignmentPage() {
                   disabled={busy}
                   onClick={() => {
                     setReport(false);
-                    setShow(false);
+                    clear();
                   }}
                 >
                   {t('common.cancel')}
@@ -223,7 +254,11 @@ export function ConsignmentPage() {
           <section className="card">
             <h2>{t('sales.csg.reports')}</h2>
             {reports.data === undefined ? (
-              <p className="muted">{t('app.loading')}</p>
+              reports.isError ? (
+                <LoadError message={errorText(reports.error)} onRetry={() => void reports.refetch()} />
+              ) : (
+                <p className="muted">{t('app.loading')}</p>
+              )
             ) : reports.data.length === 0 ? (
               <p className="muted">{t('sales.csg.noReports')}</p>
             ) : (
@@ -267,7 +302,11 @@ export function ConsignmentPage() {
           <section className="card">
             <h2>{t('sales.csg.notes')}</h2>
             {notes.data === undefined ? (
-              <p className="muted">{t('app.loading')}</p>
+              notes.isError ? (
+                <LoadError message={errorText(notes.error)} onRetry={() => void notes.refetch()} />
+              ) : (
+                <p className="muted">{t('app.loading')}</p>
+              )
             ) : consignmentNotes.length === 0 ? (
               <p className="muted">{t('sales.csg.noNotes')}</p>
             ) : (
@@ -310,7 +349,8 @@ export function ConsignmentReportPage() {
   const report = useConsignmentReport(reportId);
   const user = useCurrentUser();
   const can = user.data?.permissions.includes('Sales.Consignment.Manage') ?? false;
-  const { busy, error, run } = useRunner();
+  const { version, tracked } = useDocumentVersion(report.data?.header.rowVersion ?? '');
+  const { busy, error, run } = useRunner(report.data?.header.rowVersion);
   const navigate = useNavigate();
   const crumb = (
     <>
@@ -357,7 +397,12 @@ export function ConsignmentReportPage() {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => deliveryApi.validateReport(h.id, h.rowVersion), t('sales.csg.validated'))}
+              onClick={() =>
+                void run(
+                  tracked(() => deliveryApi.validateReport(h.id, version)),
+                  t('sales.csg.validated'),
+                )
+              }
             >
               {t('sales.dn.validate')}
             </button>
@@ -367,7 +412,7 @@ export function ConsignmentReportPage() {
               disabled={busy}
               onClick={() =>
                 void run(
-                  () => deliveryApi.deleteReport(h.id, h.rowVersion),
+                  () => deliveryApi.deleteReport(h.id, version),
                   t('sales.doc.deleted'),
                   () => void navigate('/vanzari/consignatie'),
                 )

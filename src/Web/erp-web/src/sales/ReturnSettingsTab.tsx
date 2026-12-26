@@ -1,9 +1,11 @@
 import { decimalOf } from '../format/money';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { t, type TextKey } from '../i18n';
 import { useReasons, useRunner } from './DocumentParts';
 import {
@@ -16,7 +18,6 @@ import {
   useReturnSettings,
   type ReturnPolicy,
   type ReturnSettings,
-  type SaveReturnSettings,
 } from './returnsApi';
 import { errorText, moneyText, numberText, parseNumber } from './salesApi';
 
@@ -35,7 +36,7 @@ export function ReturnSettingsTab({ user }: { readonly user: CurrentUser }) {
   const canSave = user.permissions.includes('Sales.Settings.Manage');
   return (
     <>
-      {settings.data === undefined ? loading(settings) : <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />}
+      {settings.data === undefined ? loading(settings) : <SettingsForm initial={settings.data} canSave={canSave} />}
       <PoliciesCard canSave={canSave} />
       <ApprovalRulesCard />
     </>
@@ -43,15 +44,26 @@ export function ReturnSettingsTab({ user }: { readonly user: CurrentUser }) {
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: ReturnSettings; readonly canSave: boolean }) {
-  const baseline = useMemo<SaveReturnSettings>(() => ({ ...initial }), [initial]);
-  const baseTexts = useMemo(() => ({ sgrDays: String(initial.sgrReturnLookbackDays), rebateDay: String(initial.rebateSettlementDay) }), [initial]);
-  const [draft, setDraft] = useState(baseline);
-  const [texts, setTexts] = useState(baseTexts);
+  const { rowVersion, sgrReturnLookbackDays, rebateSettlementDay, ...values } = initial;
+  const server = { ...values, sgrDays: String(sgrReturnLookbackDays), rebateDay: String(rebateSettlementDay) };
+  // Cardul ramane pe ecran cand se salveaza sau se deschide o politica de sub el, deci numai plecarea de pe ecran intreaba de el.
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(server, rowVersion, 'page');
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline) || JSON.stringify(texts) !== JSON.stringify(baseTexts);
-  const { markClean } = useUnsavedChanges(dirty);
-  const errors = returnSettingsErrors(texts);
+  const errors = returnSettingsErrors(draft);
   const invalid = errors.sgrDays || errors.rebateDay;
+  const save = () => {
+    const { sgrDays, rebateDay, ...body } = draft;
+    void run(async () => {
+      const answer = await returnsApi.saveSettings({
+        ...body,
+        sgrReturnLookbackDays: Number(sgrDays),
+        rebateSettlementDay: Number(rebateDay),
+        rowVersion: version ?? rowVersion,
+      });
+      saved(draft, answer.rowVersion);
+      return answer;
+    }, t('common.saved'));
+  };
   const head = (key: string) => (
     <span>
       <strong>{t(`sales.rcfg.${key}` as TextKey)}</strong>
@@ -61,7 +73,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReturnSettings; 
   const yesNo = (key: 'returnQualityCheck' | 'autoCreditOnReturn') => (
     <label className="setting-row">
       {head(key)}
-      <select className="cell-input" value={draft[key] ? '1' : '0'} disabled={!canSave} onChange={(e) => setDraft({ ...draft, [key]: e.target.value === '1' })}>
+      <select className="cell-input" value={draft[key] ? '1' : '0'} disabled={!canSave} onChange={(e) => set({ [key]: e.target.value === '1' })}>
         <option value="1">{t(`sales.rcfg.${key}.1` as TextKey)}</option>
         <option value="0">{t(`sales.rcfg.${key}.0` as TextKey)}</option>
       </select>
@@ -79,7 +91,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReturnSettings; 
           className="cell-input"
           value={draft.eInvoiceCreditNoteFormat}
           disabled={!canSave}
-          onChange={(e) => setDraft({ ...draft, eInvoiceCreditNoteFormat: Number(e.target.value) })}
+          onChange={(e) => set({ eInvoiceCreditNoteFormat: Number(e.target.value) })}
         >
           <option value={381}>{t('sales.rcfg.eInvoiceCreditNoteFormat.381')}</option>
           <option value={380}>{t('sales.rcfg.eInvoiceCreditNoteFormat.380')}</option>
@@ -91,10 +103,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReturnSettings; 
           <input
             className="cell-input num"
             inputMode="numeric"
-            value={texts.sgrDays}
+            value={draft.sgrDays}
             disabled={!canSave}
             aria-invalid={errors.sgrDays}
-            onChange={(e) => setTexts({ ...texts, sgrDays: e.target.value })}
+            onChange={(e) => set({ sgrDays: e.target.value })}
           />
           {errors.sgrDays && (
             <span className="field-error" role="alert">
@@ -109,10 +121,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReturnSettings; 
           <input
             className="cell-input num"
             inputMode="numeric"
-            value={texts.rebateDay}
+            value={draft.rebateDay}
             disabled={!canSave}
             aria-invalid={errors.rebateDay}
-            onChange={(e) => setTexts({ ...texts, rebateDay: e.target.value })}
+            onChange={(e) => set({ rebateDay: e.target.value })}
           />
           {errors.rebateDay && (
             <span className="field-error" role="alert">
@@ -124,29 +136,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReturnSettings; 
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || !dirty}
-            onClick={() => {
-              setDraft(baseline);
-              setTexts(baseTexts);
-            }}
-          >
+          <button type="button" className="btn" disabled={busy || !isDirty} onClick={reset}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !dirty || invalid}
-            onClick={() =>
-              void run(
-                () => returnsApi.saveSettings({ ...draft, sgrReturnLookbackDays: Number(texts.sgrDays), rebateSettlementDay: Number(texts.rebateDay) }),
-                t('common.saved'),
-                markClean,
-              )
-            }
-          >
+          <button type="button" className="btn primary" disabled={busy || !isDirty || invalid} onClick={save}>
             {t('common.save')}
           </button>
         </div>
@@ -204,6 +197,13 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
   const reasons = useReasons(ReasonKind.customerReturn);
   const [editing, setEditing] = useState<PolicyDraft | undefined>();
   const [show, setShow] = useState(false);
+  const guard = useDraftGuard(editing);
+  /** Ce se deschide sau se inchide e punctul de pornire al modificarilor. */
+  const open = (next: PolicyDraft | undefined) => {
+    setEditing(next);
+    setShow(false);
+    guard.markClean();
+  };
   const { busy, error, run } = useRunner();
   const rows = policies.data ?? [];
   const reasonNames = (ids: readonly number[]) =>
@@ -230,10 +230,7 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
           rowVersion: editing.rowVersion,
         }),
       t('common.saved'),
-      () => {
-        setEditing(undefined);
-        setShow(false);
-      },
+      () => open(undefined),
     );
   };
   const set = (patch: Partial<PolicyDraft>) => editing !== undefined && setEditing({ ...editing, ...patch });
@@ -287,15 +284,7 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
                 <td>{t(`sales.rcfg.policy.creditMode.${p.creditMode}` as TextKey)}</td>
                 <td className="num">
                   {canSave && (
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      disabled={busy}
-                      onClick={() => {
-                        setEditing(toDraft(p));
-                        setShow(false);
-                      }}
-                    >
+                    <button type="button" className="btn ghost" disabled={busy} onClick={() => openRecord(editing, p, () => open(toDraft(p)))}>
                       {t('common.edit')}
                     </button>
                   )}
@@ -307,14 +296,7 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
       )}
       {canSave && editing === undefined && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setEditing(newPolicy());
-              setShow(false);
-            }}
-          >
+          <button type="button" className="btn" onClick={() => open(newPolicy())}>
             {t('sales.rcfg.policy.add')}
           </button>
         </div>
@@ -416,7 +398,7 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
           </fieldset>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn" disabled={busy} onClick={() => setEditing(undefined)}>
+            <button type="button" className="btn" disabled={busy} onClick={() => open(undefined)}>
               {t('common.cancel')}
             </button>
             <button type="button" className="btn primary" disabled={busy} onClick={save}>

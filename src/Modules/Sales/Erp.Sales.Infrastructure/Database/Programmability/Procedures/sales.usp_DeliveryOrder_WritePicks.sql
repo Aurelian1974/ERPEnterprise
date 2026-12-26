@@ -1,23 +1,28 @@
 CREATE OR ALTER PROCEDURE sales.usp_DeliveryOrder_WritePicks
-    @CompanyId int,
-    @Id        bigint,
-    @Lines     nvarchar(max),
-    @Picks     nvarchar(max),
-    @UserId    int
+    @CompanyId  int,
+    @Id         bigint,
+    @Lines      nvarchar(max),
+    @Picks      nvarchar(max),
+    @RowVersion binary(8) = NULL,
+    @UserId     int
 AS
 BEGIN
     -- Alegerile pe loturi ale liniilor date (02.03, V4 3.1): propunerea FEFO de la lansare sau cantitatile pregatite (cu lotul schimbat, motivul alegerii
     -- altui lot, S4). @Lines: [{LineId, DifferenceReasonId}] = liniile ale caror alegeri se rescriu; @Picks: [{LineId, LotId, SerialId, LotCode, ExpiryDate,
     -- QtyProposed, QtyPicked, LotOverrideReason}]. Pregatitul liniei = suma alegerilor pregatite; peste cerut, 52352. Doar in Lansata sau In pregatire (52351).
-    -- Intoarce toate alegerile dispozitiei.
+    -- Alegerile vechi ale liniilor se sterg, deci versiunea citita de cel care salveaza se verifica sub blocare (52017); NULL = propunerea de la lansare,
+    -- care nu inlocuieste nimic scris. Lipsa (52020). Starile: 3 = Lansata, 5 = In pregatire. Motivul diferentei e
+    -- de felul 8 (ReasonCode.Kind) = diferenta la pregatire sau la livrare (52353). Intoarce toate alegerile dispozitiei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
 
-    DECLARE @Status tinyint;
-    SELECT @Status = [Status] FROM sales.DeliveryOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
+    DECLARE @Status tinyint, @Current binary(8);
+    SELECT @Status = [Status], @Current = RowVersion FROM sales.DeliveryOrder WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 52020, N'Dispoziția de livrare nu există în firmă.', 1;
+    IF @RowVersion IS NOT NULL AND @Current <> @RowVersion
+        THROW 52017, N'Dispoziția a fost schimbată de alt utilizator; reîncărcați datele.', 1;
     IF @Status NOT IN (3, 5)
         THROW 52351, N'Cantitățile se înregistrează pe o dispoziție lansată sau în pregătire.', 1;
 

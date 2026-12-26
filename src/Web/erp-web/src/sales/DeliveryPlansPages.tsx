@@ -5,6 +5,8 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
@@ -278,6 +280,7 @@ export function EditDeliveryPlanPage() {
 /** Formularul planului: data, gestiunea, vehiculul si soferul; avizele validate si dispozitiile gestiunii, inca neplanificate (sau deja ale planului). */
 function PlanForm({ initial }: { readonly initial: PlanDraft }) {
   const navigate = useNavigate();
+  const leave = useLeave();
   const [d, setD] = useState(initial);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
@@ -312,6 +315,8 @@ function PlanForm({ initial }: { readonly initial: PlanDraft }) {
   };
   return (
     <section className="card">
+      {warehouses.isLoadingError && <LoadError message={errorText(warehouses.error)} onRetry={() => void warehouses.refetch()} />}
+      {vehicles.isLoadingError && <LoadError message={errorText(vehicles.error)} onRetry={() => void vehicles.refetch()} />}
       <div className="form-grid">
         <label>
           {t('sales.plan.date')} *<DateInput value={d.planDate} required onChange={(v) => set({ planDate: v })} aria-label={t('sales.plan.date')} />
@@ -376,7 +381,11 @@ function PlanForm({ initial }: { readonly initial: PlanDraft }) {
         <>
           <h2>{t('sales.plan.notes')}</h2>
           {notes.data === undefined ? (
-            <p className="muted">{t('app.loading')}</p>
+            notes.isError ? (
+              <LoadError message={errorText(notes.error)} onRetry={() => void notes.refetch()} />
+            ) : (
+              <p className="muted">{t('app.loading')}</p>
+            )
           ) : freeNotes.length === 0 ? (
             <p className="muted">{t('sales.plan.noFreeNotes')}</p>
           ) : (
@@ -412,7 +421,11 @@ function PlanForm({ initial }: { readonly initial: PlanDraft }) {
           )}
           <h2>{t('menu.salesDeliveryOrders')}</h2>
           {orders.data === undefined ? (
-            <p className="muted">{t('app.loading')}</p>
+            orders.isError ? (
+              <LoadError message={errorText(orders.error)} onRetry={() => void orders.refetch()} />
+            ) : (
+              <p className="muted">{t('app.loading')}</p>
+            )
           ) : freeOrders.length === 0 ? (
             <p className="muted">{t('sales.plan.noFreeOrders')}</p>
           ) : (
@@ -453,9 +466,9 @@ function PlanForm({ initial }: { readonly initial: PlanDraft }) {
       )}
       <ErrorBanner message={error} />
       <div className="actions">
-        <Link className="btn ghost" to={d.id === null ? '/vanzari/livrari' : `/vanzari/livrari/${d.id}`}>
+        <button type="button" className="btn ghost" onClick={() => leave(d.id === null ? '/vanzari/livrari' : `/vanzari/livrari/${d.id}`)}>
           {t('common.cancel')}
-        </Link>
+        </button>
         <button type="button" className="btn primary" disabled={busy || (!dirty && d.id !== null)} onClick={save}>
           {t('common.save')}
         </button>
@@ -492,7 +505,7 @@ export function DeliveryPlanPage() {
         </>
       }
     >
-      <PlanBody key={h.rowVersion} plan={plan.data} />
+      <PlanBody key={h.id} plan={plan.data} />
     </Shell>
   );
 }
@@ -501,11 +514,12 @@ function PlanBody({ plan }: { readonly plan: PlanDetail }) {
   const h = plan.header;
   const user = useCurrentUser();
   const can = user.data?.permissions.includes('Sales.DeliveryPlan.Manage') ?? false;
-  const { busy, error, run } = useRunner();
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run } = useRunner(h.rowVersion);
   const missingUit = plan.notes.filter((n) => n.eTransportStatus === EtStatus.needed || n.eTransportStatus === EtStatus.rejected);
   const act = (action: 'load' | 'dispatch' | 'complete', done: string) =>
     void run(
-      () => deliveryApi.planAction(action, h.id, h.rowVersion),
+      tracked(() => deliveryApi.planAction(action, h.id, version)),
       (r) => (r.warnings.length > 0 ? `${done} ${r.warnings.join(' ')}` : done),
     );
   return (

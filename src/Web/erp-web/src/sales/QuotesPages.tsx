@@ -1,11 +1,17 @@
 import { decimalOf } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { useDocumentForms } from '../components/useActionForm';
+import { useDocumentVersion, type DocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useKeptTabs } from '../components/useKeptTabs';
+import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
@@ -20,6 +26,7 @@ import {
   QuoteStatus,
   ReasonKind,
   acceptRowsOf,
+  docKeys,
   docLabel,
   docsApi,
   draftOfQuote,
@@ -295,21 +302,29 @@ type Action = 'send' | 'accept' | 'lost' | 'cancel' | 'order';
 
 /** Fisa ofertei (v3-02): valorile, liniile cu alternative si optionale, trimiterile, reviziile, aprobarea si actiunile starii curente. */
 export function QuotePage() {
-  return <QuoteScreen>{(q) => <QuoteBody quote={q} />}</QuoteScreen>;
+  return <QuoteScreen>{(q) => <QuoteBody key={q.header.id} quote={q} />}</QuoteScreen>;
 }
 
 function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
   const h = quote.header;
-  const navigate = useNavigate();
+  const leave = useLeave();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run, download } = useRunner(h.rowVersion);
   const [tab, setTab] = useState<Tab>('lines');
-  const [action, setAction] = useState<Action | undefined>();
+  const keeps = useKeptTabs(tab, ['pricing']);
+  const { form: action, round, show: setAction, leaveForms } = useDocumentForms<Action>();
+  /** Oferta acceptata, a carei comanda nu s-a creat: referinta si data trec in formularul comenzii. */
+  const [accepted, setAccepted] = useState<OrderReference | undefined>();
   const current = useMemo(() => snapshotOfQuote(quote), [quote]);
   const s = h.status;
   const canEdit = can('Sales.Quote.Edit');
   const done = () => setAction(undefined);
+  const open = (next: Action) => {
+    if (next === action) return;
+    leaveForms(next, () => setAccepted(undefined));
+  };
 
   return (
     <>
@@ -357,9 +372,13 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
               className="btn primary"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => docsApi.submitQuote(h.id, h.rowVersion),
-                  (r) => t(r.status === QuoteStatus.pending ? 'sales.quote.sentToApproval' : 'sales.quote.approvedNow'),
+                leaveForms(
+                  undefined,
+                  () =>
+                    void run(
+                      tracked(() => docsApi.submitQuote(h.id, version)),
+                      (r) => t(r.status === QuoteStatus.pending ? 'sales.quote.sentToApproval' : 'sales.quote.approvedNow'),
+                    ),
                 )
               }
             >
@@ -372,10 +391,14 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => docsApi.deleteQuote(h.id, h.rowVersion),
-                  t('sales.doc.deleted'),
-                  () => void navigate('/vanzari/oferte'),
+                leaveForms(
+                  undefined,
+                  () =>
+                    void run(
+                      () => docsApi.deleteQuote(h.id, version),
+                      t('sales.doc.deleted'),
+                      () => leave('/vanzari/oferte'),
+                    ),
                 )
               }
             >
@@ -383,17 +406,17 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
             </button>
           )}
           {(s === QuoteStatus.approved || s === QuoteStatus.sent) && can('Sales.Quote.Send') && (
-            <button type="button" className={s === QuoteStatus.approved ? 'btn primary' : 'btn'} disabled={busy} onClick={() => setAction('send')}>
+            <button type="button" className={s === QuoteStatus.approved ? 'btn primary' : 'btn'} disabled={busy} onClick={() => open('send')}>
               {t(s === QuoteStatus.sent ? 'sales.doc.resend' : 'sales.doc.send')}
             </button>
           )}
           {s === QuoteStatus.sent && canEdit && (
-            <button type="button" className="btn primary" disabled={busy} onClick={() => setAction('accept')}>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => open('accept')}>
               {t('sales.quote.accept')}
             </button>
           )}
           {(s === QuoteStatus.sent || s === QuoteStatus.accepted) && can('Sales.Order.Edit') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('order')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => open('order')}>
               {t('sales.quote.toOrder')}
             </button>
           )}
@@ -403,12 +426,12 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
             </Link>
           )}
           {s === QuoteStatus.sent && canEdit && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('lost')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => open('lost')}>
               {t('sales.quote.lost')}
             </button>
           )}
           {h.number != null && s !== QuoteStatus.cancelled && s !== QuoteStatus.closed && s !== QuoteStatus.accepted && can('Sales.Quote.Cancel') && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => setAction('cancel')}>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => open('cancel')}>
               {t('sales.doc.cancel')}
             </button>
           )}
@@ -416,7 +439,7 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
             type="button"
             className="btn ghost"
             disabled={busy}
-            onClick={() => void run(() => downloadFile(`/api/sales/quotes/${h.id}/pdf`, {}, `Oferta ${h.number ?? h.id}.pdf`), t('sales.doc.pdfDone'))}
+            onClick={() => void download(() => downloadFile(`/api/sales/quotes/${h.id}/pdf`, {}, `Oferta ${h.number ?? h.id}.pdf`), t('sales.doc.pdfDone'))}
           >
             {t('sales.doc.pdf')}
           </button>
@@ -426,7 +449,13 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
             defaultRecipient={h.quoteEmail}
             busy={busy}
             onCancel={done}
-            onSend={(channel, recipient) => void run(() => docsApi.sendQuote(h.id, channel, recipient, h.rowVersion), t('sales.doc.sent'), done)}
+            onSend={(channel, recipient) =>
+              void run(
+                tracked(() => docsApi.sendQuote(h.id, channel, recipient, version)),
+                t('sales.doc.sent'),
+                done,
+              )
+            }
           />
         )}
         {action === 'lost' && (
@@ -443,7 +472,11 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
               </label>
             )}
             onSubmit={(reasonId, note) =>
-              void run(() => docsApi.loseQuote(h.id, reasonId, note.trim() === '' ? null : note.trim(), null, h.rowVersion), t('sales.quote.markedLost'), done)
+              void run(
+                tracked(() => docsApi.loseQuote(h.id, reasonId, note.trim() === '' ? null : note.trim(), null, version)),
+                t('sales.quote.markedLost'),
+                done,
+              )
             }
           />
         )}
@@ -456,20 +489,37 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
             busy={busy}
             onCancel={done}
             onSubmit={(reasonId, note) =>
-              void run(() => docsApi.cancelQuote(h.id, reasonId, note.trim() === '' ? null : note.trim(), h.rowVersion), t('sales.doc.cancelledDone'), done)
+              void run(
+                tracked(() => docsApi.cancelQuote(h.id, reasonId, note.trim() === '' ? null : note.trim(), version)),
+                t('sales.doc.cancelledDone'),
+                done,
+              )
             }
           />
         )}
-        {action === 'order' && <OrderFromQuoteForm quoteId={h.id} busy={busy} run={run} onCancel={done} />}
+        {action === 'order' && <OrderFromQuoteForm quoteId={h.id} initial={accepted} busy={busy} run={run} onCancel={done} />}
       </section>
 
-      {action === 'accept' && <AcceptForm quote={quote} onDone={done} />}
+      {action === 'accept' && (
+        <AcceptForm
+          quote={quote}
+          version={version}
+          tracked={tracked}
+          onDone={done}
+          onOrderFailed={(reference) => {
+            setAccepted(reference);
+            setAction('order');
+          }}
+        />
+      )}
 
       <ApprovalPanel
         documentType={DocType.quote}
         id={h.id}
         partnerId={h.partnerId}
-        rowVersion={h.rowVersion}
+        rowVersion={version}
+        tracked={tracked}
+        leaveForms={(work) => leaveForms(undefined, work)}
         pending={s === QuoteStatus.pending}
         requiredLevel={null}
         canDecide={can('Sales.Approval.Value') && h.createdBy !== user.data?.userId}
@@ -487,13 +537,17 @@ function QuoteBody({ quote }: { readonly quote: QuoteDetail }) {
         </div>
         <div className="tab-body">
           {tab === 'lines' && <QuoteLinesTable quote={quote} />}
-          {tab === 'pricing' && (
-            <OrderPricingPanel
-              quote
-              orderId={h.id}
-              rowVersion={h.rowVersion}
-              canJustify={(s === QuoteStatus.draft || s === QuoteStatus.approved || s === QuoteStatus.sent) && canEdit}
-            />
+          {keeps('pricing') && (
+            <div hidden={tab !== 'pricing'}>
+              <OrderPricingPanel
+                key={round}
+                quote
+                orderId={h.id}
+                version={version}
+                tracked={tracked}
+                canJustify={(s === QuoteStatus.draft || s === QuoteStatus.approved || s === QuoteStatus.sent) && canEdit}
+              />
+            </div>
           )}
           {tab === 'sends' &&
             (quote.sends.length === 0 ? (
@@ -601,15 +655,34 @@ function QuoteLinesTable({ quote }: { readonly quote: QuoteDetail }) {
   );
 }
 
+/** Referinta clientului si data ei, cu care se face comanda. */
+interface OrderReference {
+  readonly reference: string;
+  readonly date: string;
+}
+
 /** Acceptarea ofertei (v3-03): liniile bifate (o alternativa pe grup), cantitatea acceptata, cine a acceptat si referinta clientului. */
-function AcceptForm({ quote, onDone }: { readonly quote: QuoteDetail; readonly onDone: () => void }) {
+function AcceptForm({
+  quote,
+  version,
+  tracked,
+  onDone,
+  onOrderFailed,
+}: DocumentVersion & {
+  readonly quote: QuoteDetail;
+  readonly onDone: () => void;
+  /** Acceptarea s-a salvat, dar comanda nu: se reia numai comanda. */
+  readonly onOrderFailed: (reference: OrderReference) => void;
+}) {
   const h = quote.header;
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { busy, error, run } = useRunner();
   const [rows, setRows] = useState<AcceptRow[]>(() => acceptRowsOf(quote.lines));
   const [acceptedAt, setAcceptedAt] = useState(todayIso());
   const [by, setBy] = useState('');
   const [reference, setReference] = useState('');
+  const guard = useDraftGuard([rows, acceptedAt, by, reference]);
   const lines = new Map(quote.lines.map((l) => [l.id, l]));
   const invalid = rows.every((r) => !r.accepted) || rows.some((r) => r.accepted && (Number.isNaN(parseNumber(r.qty)) || parseNumber(r.qty) <= 0));
   const body = () => ({
@@ -618,8 +691,20 @@ function AcceptForm({ quote, onDone }: { readonly quote: QuoteDetail; readonly o
     acceptedByContact: by.trim() === '' ? null : by.trim(),
     acceptanceRef: reference.trim() === '' ? null : reference.trim(),
     lines: rows.map((r) => ({ lineId: r.lineId, isAccepted: r.accepted, acceptedQty: r.accepted ? decimalOf(parseNumber(r.qty)) : null })),
-    rowVersion: h.rowVersion,
+    rowVersion: version,
   });
+  const acceptAndOrder = async () => {
+    await tracked(() => docsApi.acceptQuote(body()))();
+    try {
+      return await docsApi.orderFromQuote(h.id, reference.trim() === '' ? null : reference.trim(), acceptedAt);
+    } catch (e) {
+      // Oferta e deja acceptata: o noua apasare ar trimite acceptarea inca o data, cu versiunea veche.
+      guard.markClean();
+      onOrderFailed({ reference: reference.trim(), date: acceptedAt });
+      await queryClient.invalidateQueries({ queryKey: docKeys.all });
+      throw e;
+    }
+  };
   return (
     <section className="card" aria-labelledby="accept-title">
       <h2 id="accept-title">{t('sales.quote.acceptTitle')}</h2>
@@ -701,7 +786,13 @@ function AcceptForm({ quote, onDone }: { readonly quote: QuoteDetail; readonly o
           type="button"
           className="btn"
           disabled={busy || invalid}
-          onClick={() => void run(() => docsApi.acceptQuote(body()), t('sales.quote.accepted'), onDone)}
+          onClick={() =>
+            void run(
+              tracked(() => docsApi.acceptQuote(body())),
+              t('sales.quote.accepted'),
+              onDone,
+            )
+          }
         >
           {t('sales.quote.acceptOnly')}
         </button>
@@ -710,14 +801,10 @@ function AcceptForm({ quote, onDone }: { readonly quote: QuoteDetail; readonly o
           className="btn primary"
           disabled={busy || invalid}
           onClick={() =>
-            void run(
-              async () => {
-                await docsApi.acceptQuote(body());
-                return docsApi.orderFromQuote(h.id, reference.trim() === '' ? null : reference.trim(), acceptedAt);
-              },
-              t('sales.quote.orderCreated'),
-              (saved) => void navigate(`/vanzari/comenzi/${saved.id}`),
-            )
+            void run(acceptAndOrder, t('sales.quote.orderCreated'), (saved) => {
+              guard.markClean();
+              void navigate(`/vanzari/comenzi/${saved.id}`);
+            })
           }
         >
           {t('sales.quote.acceptAndOrder')}
@@ -729,18 +816,21 @@ function AcceptForm({ quote, onDone }: { readonly quote: QuoteDetail; readonly o
 
 function OrderFromQuoteForm({
   quoteId,
+  initial,
   busy,
   run,
   onCancel,
 }: {
   readonly quoteId: number;
+  readonly initial: OrderReference | undefined;
   readonly busy: boolean;
   readonly run: ReturnType<typeof useRunner>['run'];
   readonly onCancel: () => void;
 }) {
   const navigate = useNavigate();
-  const [reference, setReference] = useState('');
-  const [date, setDate] = useState<string | null>(todayIso());
+  const [reference, setReference] = useState(initial?.reference ?? '');
+  const [date, setDate] = useState<string | null>(initial?.date ?? todayIso());
+  const guard = useDraftGuard([reference, date]);
   return (
     <div className="banner info reason-form">
       <div className="grid g3">
@@ -766,7 +856,10 @@ function OrderFromQuoteForm({
             void run(
               () => docsApi.orderFromQuote(quoteId, reference.trim() === '' ? null : reference.trim(), date),
               t('sales.quote.orderCreated'),
-              (saved) => void navigate(`/vanzari/comenzi/${saved.id}`),
+              (saved) => {
+                guard.markClean();
+                void navigate(`/vanzari/comenzi/${saved.id}`);
+              },
             )
           }
         >

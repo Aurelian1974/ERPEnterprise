@@ -109,7 +109,7 @@ export function CountReportsPage() {
             <WarehouseSelect value={warehouse} onChange={setWarehouse} />
           </div>
           {accuracy.isError && <LoadError message={accuracy.error.message} onRetry={() => void accuracy.refetch()} />}
-          {(accuracy.data ?? []).length === 0 && !accuracy.isFetching && <p className="muted">{t('inv.rep.noCounts')}</p>}
+          {(accuracy.data ?? []).length === 0 && !accuracy.isFetching && !accuracy.isError && <p className="muted">{t('inv.rep.noCounts')}</p>}
           <table className="inline-table">
             <thead>
               <tr>

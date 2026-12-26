@@ -463,7 +463,9 @@ export function StockCustomersTab() {
       body.expiryDays === null && body.priority === null,
       resGuard.markClean,
     );
+  // Fără valoare se trimite `null`, care șterge regula: un număr nevalid nu are voie să ajungă tot acolo, deci oprește butonul.
   const optional = (v: string) => (v.trim() === '' ? null : int(v));
+  const invalid = (v: string) => Number.isNaN(optional(v));
 
   return (
     <>
@@ -522,12 +524,13 @@ export function StockCustomersTab() {
               aria-label={t('inv.cfg.minDays')}
               placeholder={t('inv.cfg.minDays')}
               value={shelfDays}
+              aria-invalid={invalid(shelfDays)}
               onChange={(e) => setShelfDays(e.target.value)}
             />
             <button
               type="button"
               className="btn primary"
-              disabled={shelfPartner === undefined || shelfItem?.itemId === undefined || optional(shelfDays) === null}
+              disabled={shelfPartner === undefined || shelfItem?.itemId === undefined || optional(shelfDays) === null || invalid(shelfDays)}
               onClick={() => {
                 if (shelfPartner !== undefined && shelfItem?.itemId !== undefined)
                   void shelf({ partnerId: shelfPartner.id, itemId: shelfItem.itemId, itemGroupId: null, minRemainingDays: optional(shelfDays) });
@@ -582,6 +585,7 @@ export function StockCustomersTab() {
               aria-label={t('inv.cfg.reservationExpiry')}
               placeholder={t('inv.cfg.reservationExpiry')}
               value={resDays}
+              aria-invalid={invalid(resDays)}
               onChange={(e) => setResDays(e.target.value)}
             />
             <input
@@ -589,12 +593,13 @@ export function StockCustomersTab() {
               aria-label={t('inv.cfg.priority')}
               placeholder={t('inv.cfg.priority')}
               value={resPriority}
+              aria-invalid={invalid(resPriority)}
               onChange={(e) => setResPriority(e.target.value)}
             />
             <button
               type="button"
               className="btn primary"
-              disabled={resPartner === undefined || (optional(resDays) === null && optional(resPriority) === null)}
+              disabled={resPartner === undefined || (optional(resDays) === null && optional(resPriority) === null) || invalid(resDays) || invalid(resPriority)}
               onClick={() => {
                 if (resPartner !== undefined) void reservation({ partnerId: resPartner.id, expiryDays: optional(resDays), priority: optional(resPriority) });
               }}

@@ -1,5 +1,6 @@
 import { addDecimals, decimalOf, negateDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import { useState } from 'react';
+import { useDocumentVersion } from '../components/useDocumentVersion';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -8,7 +9,7 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { useExclusive } from '../components/useExclusive';
 import { todayIso } from '../format/date';
 import { PartnerPicker } from '../inventory/LotPickers';
@@ -146,9 +147,9 @@ export function RebatesPage() {
 
 function AgreementLoader({ id, canManage, onSaved }: { readonly id: number; readonly canManage: boolean; readonly onSaved: (id: number) => void }) {
   const agreement = useRebateAgreement(id);
-  if (agreement.isError) return <LoadError message={errorText(agreement.error)} onRetry={() => void agreement.refetch()} />;
+  if (agreement.isLoadingError) return <LoadError message={errorText(agreement.error)} onRetry={() => void agreement.refetch()} />;
   if (agreement.data === undefined) return <p className="muted">{t('app.loading')}</p>;
-  return <AgreementEditor key={`${id}-${agreement.data.rowVersion}`} agreement={agreement.data} canManage={canManage} onSaved={onSaved} />;
+  return <AgreementEditor agreement={agreement.data} canManage={canManage} onSaved={onSaved} />;
 }
 
 interface TierRow {
@@ -183,11 +184,8 @@ function AgreementEditor({
     targets: targetRows(a?.targets ?? []),
     tiers: (a?.tiers ?? []).map((x): TierRow => ({ threshold: numberText(x.threshold), value: numberText(x.value) })),
   };
-  const [d, setD] = useState(initial);
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved } = useMergedDraft(initial, a?.rowVersion ?? null);
   const [error, setError] = useState<string | undefined>();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
-  const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
   const editable = canManage && a?.status !== AgreementStatus.closed;
   const tiers = d.tiers.map((x) => ({ threshold: parseNumber(x.threshold), value: parseNumber(x.value) }));
   const tiersInvalid =
@@ -225,9 +223,9 @@ function AgreementEditor({
         notes: d.notes.trim() === '' ? null : d.notes.trim(),
         targets: d.targets.map((x) => ({ targetKind: x.targetKind, targetId: x.targetId, isExcluded: x.isExcluded, targetName: null })),
         tiers: tiers.map((x) => ({ threshold: decimalOf(x.threshold), value: decimalOf(x.value) })),
-        rowVersion: a?.rowVersion ?? null,
+        rowVersion: version,
       });
-      guard.markClean();
+      keepSaved(d, saved.rowVersion);
       await refresh();
       notify(t('common.saved'));
       onSaved(saved.id);
@@ -240,7 +238,8 @@ function AgreementEditor({
     if (a === undefined) return;
     setError(undefined);
     try {
-      await discountsApi.setAgreementStatus(a.id, status, a.rowVersion);
+      const saved = await discountsApi.setAgreementStatus(a.id, status, version ?? a.rowVersion);
+      keepSaved(d, saved.rowVersion);
       await refresh();
       notify(t(status === AgreementStatus.active ? 'sales.rb.activated' : 'sales.rb.closed'));
     } catch (e) {
@@ -544,7 +543,7 @@ export function RebateSettlementPage() {
           {t('app.loading')}
         </p>
       )}
-      {settlement.data !== undefined && <SettlementBody key={settlement.data.rowVersion} s={settlement.data} />}
+      {settlement.data !== undefined && <SettlementBody key={settlement.data.id} s={settlement.data} />}
     </div>
   );
 }
@@ -557,17 +556,20 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
   const user = useCurrentUser();
   const permissions = user.data?.permissions ?? [];
   const reasons = useReasons(ReasonKind.reversal);
+  const { version, tracked } = useDocumentVersion(s.rowVersion);
   const [reasonId, setReasonId] = useState<number | undefined>();
-  const [error, setError] = useState<string | undefined>();
+  // Eroarea tine de versiunea pe care s-a incercat, ca in `useRunner`.
+  const [failed, setFailed] = useState<{ readonly rowVersion: string; readonly message: string } | undefined>();
+  const error = failed?.rowVersion === s.rowVersion ? failed.message : undefined;
   const fail = (e: unknown) => {
     const message = errorText(e);
-    setError(message);
+    setFailed({ rowVersion: s.rowVersion, message });
     notify(message, 'error');
   };
   const approve = exclusive(async () => {
-    setError(undefined);
+    setFailed(undefined);
     try {
-      await discountsApi.approveSettlement(s.id, s.rowVersion);
+      await tracked(() => discountsApi.approveSettlement(s.id, version))();
       await queryClient.invalidateQueries({ queryKey: discountKeys.all });
       notify(t('sales.rs.approved'));
     } catch (e) {
@@ -576,9 +578,9 @@ function SettlementBody({ s }: { readonly s: RebateSettlement }) {
   });
   const credit = exclusive(async () => {
     if (reasonId === undefined) return;
-    setError(undefined);
+    setFailed(undefined);
     try {
-      const note = await discountsApi.rebateCredit(s.id, reasonId, null, s.rowVersion);
+      const note = await discountsApi.rebateCredit(s.id, reasonId, null, version);
       await queryClient.invalidateQueries({ queryKey: discountKeys.all });
       notify(t('sales.rs.credited'));
       void navigate(`/vanzari/facturi/${note.id}`);

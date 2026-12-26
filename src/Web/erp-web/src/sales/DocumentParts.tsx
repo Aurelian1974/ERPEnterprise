@@ -1,11 +1,15 @@
-import { useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import type { DocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { ACTION_FORM } from '../components/useActionForm';
+import { useAnnouncedAction, useDownload } from '../components/useServerAction';
 import { VariantPicker } from '../inventory/LotPickers';
+import { trailKeys } from '../purchasing/trailApi';
 import { UomSelect } from '../purchasing/UomSelect';
 import { t, type TextKey } from '../i18n';
 import {
@@ -27,35 +31,35 @@ import {
 } from './documentsApi';
 import { dateText, errorText, moneyText, NomenclatureKind, numberText, useExposure, useSalesNomenclature } from './salesApi';
 
-/** Rularea unei actiuni a documentului: un singur apel odata, reincarcarea documentelor, notificarea si eroarea pe ecran. */
-export function useRunner() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const running = useRef(false);
+/**
+ * O scriere din Vanzari: ajutorul comun (`useAnnouncedAction`: o singura cerere odata, zona de lucru blocata, recitirea documentelor,
+ * notificarea si eroarea). `after` ruleaza dupa recitire: de obicei duce la fisa documentului, care se deschide cu datele noi.
+ * `download` e pentru fisiere (PDF, export): aceeasi notificare si aceeasi eroare, dar ecranul ramane liber cat dureaza.
+ * `shown`, pe fisa unui document: versiunea citita. Eroarea tine de documentul de atunci, deci dispare cand se citeste alta versiune, nu ramane
+ * pe cardul ei dupa o actiune reusita din alt card.
+ */
+export function useRunner(shown?: string) {
+  const { busy, error, setError, run: write } = useAnnouncedAction(docKeys.all, trailKeys.all);
+  const file = useDownload();
+  const [startedOn, setStartedOn] = useState(shown);
   const run = async <T,>(work: () => Promise<T>, done: string | ((result: T) => string), after?: (result: T) => void): Promise<T | undefined> => {
-    if (running.current) return undefined;
-    running.current = true;
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await work();
-      await queryClient.invalidateQueries({ queryKey: docKeys.all });
-      notify(typeof done === 'string' ? done : done(result));
-      after?.(result);
-      return result;
-    } catch (e) {
-      const message = errorText(e);
-      setError(message);
-      notify(message, 'error');
-      return undefined;
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    const answers: T[] = [];
+    setStartedOn(shown);
+    file.setError(undefined);
+    await write(
+      work,
+      (result) => (typeof done === 'string' ? done : done(result)),
+      (result) => answers.push(result),
+    );
+    for (const result of answers) after?.(result);
+    return answers[0];
   };
-  return { busy, error, setError, run };
+  const download = async <T,>(work: () => Promise<T>, done: string | ((result: T) => string)): Promise<void> => {
+    setStartedOn(shown);
+    setError(undefined);
+    await file.run(work, (result) => (typeof done === 'string' ? done : done(result)));
+  };
+  return { busy: busy || file.busy, error: startedOn === shown ? (error ?? file.error) : undefined, setError, run, download };
 }
 
 /** Motivele active de un tip (pierderea ofertei, inchiderea restului, anularea), din nomenclatorul Vanzarilor. */
@@ -64,7 +68,10 @@ export function useReasons(kind: number) {
   return useMemo(() => (reasons.data ?? []).filter((r) => r.isActive && r.reasonKind === kind), [reasons.data, kind]);
 }
 
-/** Formularul unui motiv din nomenclator, cu nota optionala (anulare, pierdere, inchiderea restului). */
+/**
+ * Formularul unui motiv din nomenclator, cu nota optionala (anulare, pierdere, inchiderea restului). Motivul ales si nota sunt pazite
+ * (UI-18); cine navigheaza dupa trimitere, fara sa inchida formularul, apeleaza intai `markClean`.
+ */
 export function ReasonForm({
   kind,
   title,
@@ -81,12 +88,13 @@ export function ReasonForm({
   readonly danger?: boolean;
   readonly busy: boolean;
   readonly extra?: (note: string, setNote: (v: string) => void) => React.ReactNode;
-  readonly onSubmit: (reasonId: number, note: string) => void;
+  readonly onSubmit: (reasonId: number, note: string, markClean: () => void) => void;
   readonly onCancel: () => void;
 }) {
   const reasons = useReasons(kind);
   const [reasonId, setReasonId] = useState<number | undefined>();
   const [note, setNote] = useState('');
+  const guard = useDraftGuard([reasonId, note], ACTION_FORM);
   return (
     <div className="banner warn reason-form">
       <label className="stacked">
@@ -116,7 +124,7 @@ export function ReasonForm({
           type="button"
           className={danger === true ? 'btn danger' : 'btn primary'}
           disabled={busy || reasonId === undefined}
-          onClick={() => reasonId !== undefined && onSubmit(reasonId, note)}
+          onClick={() => reasonId !== undefined && onSubmit(reasonId, note, guard.markClean)}
         >
           {action}
         </button>
@@ -175,6 +183,7 @@ export function SendForm({
 }) {
   const [channel, setChannel] = useState<number>(defaultRecipient === null ? Channel.manual : Channel.email);
   const [recipient, setRecipient] = useState(defaultRecipient ?? '');
+  useDraftGuard([channel, recipient], ACTION_FORM);
   const emailMissing = channel === Channel.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient.trim());
   return (
     <div className="banner info reason-form">
@@ -584,24 +593,38 @@ export function ApprovalPanel({
   id,
   partnerId,
   rowVersion,
+  tracked,
   pending,
   requiredLevel,
   canDecide,
+  leaveForms,
   showContext = true,
 }: {
   readonly documentType: number;
   readonly id: number;
   readonly partnerId: number;
   readonly rowVersion: string;
+  readonly tracked: DocumentVersion['tracked'];
   readonly pending: boolean;
   readonly requiredLevel: number | null;
   readonly canDecide: boolean;
+  /** Decizia e pe documentul salvat: alt formular inceput pe fisa se goleste, cu acordul utilizatorului (UI-18). */
+  readonly leaveForms: (work: () => void) => void;
   readonly showContext?: boolean;
 }) {
   const history = useApprovalHistory(documentType, id);
-  const { busy, error, run } = useRunner();
+  const { busy, error, run } = useRunner(rowVersion);
   const [comment, setComment] = useState('');
   const rows = history.data ?? [];
+  const decide = (isApproved: boolean, done: TextKey) =>
+    leaveForms(
+      () =>
+        void run(
+          tracked(() => docsApi.decide(documentType, id, isApproved, comment.trim() === '' ? null : comment.trim(), rowVersion)),
+          t(done),
+          () => setComment(''),
+        ),
+    );
   if (!pending && rows.length === 0) return null;
   return (
     <section className="card" aria-labelledby={`appr-${id}`}>
@@ -654,22 +677,10 @@ export function ApprovalPanel({
             <textarea className="cell-input" rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
           <div className="actions">
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy || comment.trim() === ''}
-              onClick={() => void run(() => docsApi.decide(documentType, id, false, comment.trim(), rowVersion), t('sales.appr.rejected'))}
-            >
+            <button type="button" className="btn danger" disabled={busy || comment.trim() === ''} onClick={() => decide(false, 'sales.appr.rejected')}>
               {t('sales.appr.reject')}
             </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                void run(() => docsApi.decide(documentType, id, true, comment.trim() === '' ? null : comment.trim(), rowVersion), t('sales.appr.approved'))
-              }
-            >
+            <button type="button" className="btn primary" disabled={busy} onClick={() => decide(true, 'sales.appr.approved')}>
               {t('sales.appr.approve')}
             </button>
           </div>
@@ -684,7 +695,7 @@ export function ApprovalPanel({
 function ApprovalContextBlock({ documentType, id, partnerId }: { readonly documentType: number; readonly id: number; readonly partnerId: number }) {
   const context = useApprovalContext(documentType, id);
   const exposure = useExposure(partnerId, true);
-  if (context.isError) return <LoadError message={errorText(context.error)} onRetry={() => void context.refetch()} />;
+  if (context.isLoadingError) return <LoadError message={errorText(context.error)} onRetry={() => void context.refetch()} />;
   const c = context.data;
   if (c === undefined)
     return (
@@ -781,7 +792,7 @@ export function RevisionsPanel({
       return diffSnapshots(before, after);
     },
   });
-  if (revisions.isError) return <LoadError message={errorText(revisions.error)} onRetry={() => void revisions.refetch()} />;
+  if (revisions.isLoadingError) return <LoadError message={errorText(revisions.error)} onRetry={() => void revisions.refetch()} />;
   if (rows.length === 0) return <p className="muted">{t('sales.rev.none')}</p>;
   return (
     <div className="split">

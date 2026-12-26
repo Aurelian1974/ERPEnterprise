@@ -5,7 +5,11 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { ACTION_FORM, useActionForm } from '../components/useActionForm';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t } from '../i18n';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
@@ -99,6 +103,8 @@ export function MassInvoicingPage() {
   const [preview, setPreview] = useState<{ filter: MassFilter; data: MassPreview } | undefined>();
   const [chosen, setChosen] = useState<string[]>([]);
   const [autoValidate, setAutoValidate] = useState(false);
+  // Punctul de pornire e propunerea previzualizata (toate grupurile fara probleme), pusa cu `markClean` in `doPreview`.
+  const guard = useDraftGuard(canRun && preview !== undefined ? [new Set(chosen), autoValidate] : null);
   const { busy, error, run } = useRunner();
   const runs = useMassRuns();
   const filter: MassFilter = { upTo, partnerId: partner?.id ?? null };
@@ -109,6 +115,7 @@ export function MassInvoicingPage() {
       (r) => {
         setPreview({ filter, data: r });
         setChosen(runnable(r.proposals));
+        guard.markClean();
       },
     );
   const total = sumAmounts((preview?.data.proposals ?? []).filter((p) => chosen.includes(p.groupKey)).map((p) => p.amount));
@@ -133,7 +140,7 @@ export function MassInvoicingPage() {
             placeholder={t('sales.doc.customer')}
             onChange={(p) => setPartner(p === undefined ? undefined : { id: p.id, name: p.name })}
           />
-          <button type="button" className="btn primary" disabled={busy || upTo === ''} onClick={doPreview}>
+          <button type="button" className="btn primary" disabled={busy || upTo === ''} onClick={() => unsavedChanges.whenDiscarded(doPreview, 'form')}>
             {t('sales.mass.preview')}
           </button>
         </div>
@@ -234,6 +241,7 @@ export function MassInvoicingPage() {
                       () => {
                         setPreview(undefined);
                         setChosen([]);
+                        guard.markClean();
                       },
                     )
                   }
@@ -458,6 +466,7 @@ function AdvanceForm({
   const [collectionDate, setCollectionDate] = useState(todayIso());
   const [vatRateId, setVatRateId] = useState<number | undefined>();
   const [notes, setNotes] = useState('');
+  const guard = useDraftGuard([partner, orderId, amount, docDate, collectionDate, vatRateId, notes]);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
   const value = parseNumber(amount);
@@ -488,7 +497,10 @@ function AdvanceForm({
           rowVersion: null,
         }),
       t('common.saved'),
-      (r) => onSaved(r.id),
+      (r) => {
+        guard.markClean();
+        onSaved(r.id);
+      },
     );
   };
   return (
@@ -854,6 +866,7 @@ function ConsumerPriceIndexes({ canManage }: { readonly canManage: boolean }) {
   const { busy, error, run } = useRunner();
   const [year, setYear] = useState(() => String(Number(todayIso().slice(0, 4)) - 1));
   const [pct, setPct] = useState('');
+  const guard = useDraftGuard([year, pct]);
   const [show, setShow] = useState(false);
   const errors = priceIndexErrors(year, pct);
   const rows = indexes.data ?? [];
@@ -866,6 +879,7 @@ function ConsumerPriceIndexes({ canManage }: { readonly canManage: boolean }) {
       () => {
         setPct('');
         setShow(false);
+        guard.markClean();
       },
     );
   };
@@ -1120,12 +1134,12 @@ export function BillingPlanFormPage() {
 
 function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
   const navigate = useNavigate();
+  const leave = useLeave();
   const lookups = useItemLookups();
-  const initial = planDraft(detail);
-  const [d, setD] = useState(initial);
+  const [d, setD] = useState(() => planDraft(detail));
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const { markClean } = useUnsavedChanges(JSON.stringify(d) !== JSON.stringify(initial));
+  const { markClean } = useDraftGuard(d);
   const errors = planErrors(d);
   const set = (patch: Partial<PlanDraft>) => setD({ ...d, ...patch });
   const setLine = (key: number, patch: Partial<PlanLineDraft>) => set({ lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
@@ -1409,9 +1423,13 @@ function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <Link className="btn ghost" to={detail === undefined ? '/vanzari/facturare-recurenta' : `/vanzari/facturare-recurenta/${detail.header.id}`}>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => leave(detail === undefined ? '/vanzari/facturare-recurenta' : `/vanzari/facturare-recurenta/${detail.header.id}`)}
+          >
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={save}>
             {t('common.save')}
           </button>
@@ -1423,18 +1441,65 @@ function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
 
 type PlanAction = 'suspend' | 'index';
 
+/** Indexarea manuala a planului: procentul si data de la care se aplica. */
+function IndexForm({
+  busy,
+  onSave,
+  onCancel,
+}: {
+  readonly busy: boolean;
+  readonly onSave: (pct: number, from: string) => void;
+  readonly onCancel: () => void;
+}) {
+  const [pct, setPct] = useState('');
+  const [from, setFrom] = useState(todayIso());
+  useDraftGuard([pct, from], ACTION_FORM);
+  const pctValue = parseNumber(pct);
+  return (
+    <div className="banner info">
+      <div className="form-grid">
+        <label>
+          {t('sales.bp.indexationPct')} *<input className="cell-input num" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} />
+        </label>
+        <label>
+          {t('sales.bp.effectiveFrom')}
+          <DateInput value={from} required onChange={setFrom} aria-label={t('sales.bp.effectiveFrom')} />
+        </label>
+      </div>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || Number.isNaN(pctValue) || pctValue === 0 || from === ''}
+          onClick={() => onSave(pctValue, from)}
+        >
+          {t('sales.bp.index')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Fisa planului: calendarul (urmatoarea perioada si factura), liniile, indexarile, facturile emise; activarea, suspendarea, indexarea, inchiderea. */
 export function BillingPlanPage() {
   const { id } = useParams();
   const planId = Number(id) || undefined;
   const plan = useBillingPlan(planId);
-  const navigate = useNavigate();
+  const leave = useLeave();
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Sales.BillingPlan.Manage') ?? false;
-  const { busy, error, run } = useRunner();
-  const [action, setAction] = useState<PlanAction | undefined>();
-  const [pct, setPct] = useState('');
-  const [from, setFrom] = useState(todayIso());
+  const { version, tracked } = useDocumentVersion(plan.data?.header.rowVersion ?? '');
+  const { busy, error, run } = useRunner(plan.data?.header.rowVersion);
+  const { form: action, open: openForm, close: done } = useActionForm<PlanAction>();
+  /** Acțiunile pe planul salvat: formularul început se închide, cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      done();
+      work();
+    }, 'form');
   const crumbs = [
     <Link key="p" to="/vanzari/facturare-recurenta">
       {t('menu.salesBillingPlans')}
@@ -1449,8 +1514,6 @@ export function BillingPlanPage() {
   const { header: h, lines, indexations, invoices } = plan.data;
   const label = h.number ?? `#${h.id}`;
   const s = h.status;
-  const done = () => setAction(undefined);
-  const pctValue = parseNumber(pct);
   return (
     <Page
       title={t('sales.bp.heading', { number: label })}
@@ -1512,18 +1575,26 @@ export function BillingPlanPage() {
                 type="button"
                 className="btn primary"
                 disabled={busy}
-                onClick={() => void run(() => invoicesApi.planAction('activate', h.id, h.rowVersion), t('sales.bp.activated'))}
+                onClick={() =>
+                  actOnSaved(
+                    () =>
+                      void run(
+                        tracked(() => invoicesApi.planAction('activate', h.id, version)),
+                        t('sales.bp.activated'),
+                      ),
+                  )
+                }
               >
                 {t('sales.bp.activate')}
               </button>
             )}
             {s === PlanStatus.active && (
-              <button type="button" className="btn" disabled={busy} onClick={() => setAction('suspend')}>
+              <button type="button" className="btn" disabled={busy} onClick={() => openForm('suspend')}>
                 {t('sales.bp.suspend')}
               </button>
             )}
             {s !== PlanStatus.closed && (
-              <button type="button" className="btn" disabled={busy} onClick={() => setAction('index')}>
+              <button type="button" className="btn" disabled={busy} onClick={() => openForm('index')}>
                 {t('sales.bp.index')}
               </button>
             )}
@@ -1532,7 +1603,15 @@ export function BillingPlanPage() {
                 type="button"
                 className="btn danger"
                 disabled={busy}
-                onClick={() => void run(() => invoicesApi.planAction('close', h.id, h.rowVersion), t('sales.bp.closed'))}
+                onClick={() =>
+                  actOnSaved(
+                    () =>
+                      void run(
+                        tracked(() => invoicesApi.planAction('close', h.id, version)),
+                        t('sales.bp.closed'),
+                      ),
+                  )
+                }
               >
                 {t('sales.bp.close')}
               </button>
@@ -1543,10 +1622,13 @@ export function BillingPlanPage() {
                 className="btn"
                 disabled={busy}
                 onClick={() =>
-                  void run(
-                    () => invoicesApi.planAction('delete', h.id, h.rowVersion),
-                    t('sales.doc.deleted'),
-                    () => void navigate('/vanzari/facturare-recurenta'),
+                  actOnSaved(
+                    () =>
+                      void run(
+                        () => invoicesApi.deletePlan(h.id, version),
+                        t('sales.doc.deleted'),
+                        () => leave('/vanzari/facturare-recurenta'),
+                      ),
                   )
                 }
               >
@@ -1562,34 +1644,28 @@ export function BillingPlanPage() {
             required
             busy={busy}
             onCancel={done}
-            onSubmit={(reason) => void run(() => invoicesApi.suspendPlan(h.id, reason, h.rowVersion), t('sales.bp.suspended'), done)}
+            onSubmit={(reason) =>
+              void run(
+                tracked(() => invoicesApi.suspendPlan(h.id, reason, version)),
+                t('sales.bp.suspended'),
+                done,
+              )
+            }
           />
         )}
         {action === 'index' && (
-          <div className="banner info">
-            <div className="form-grid">
-              <label>
-                {t('sales.bp.indexationPct')} *<input className="cell-input num" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} />
-              </label>
-              <label>
-                {t('sales.bp.effectiveFrom')}
-                <DateInput value={from} required onChange={setFrom} aria-label={t('sales.bp.effectiveFrom')} />
-              </label>
-            </div>
-            <div className="actions">
-              <button type="button" className="btn" disabled={busy} onClick={done}>
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={busy || Number.isNaN(pctValue) || pctValue === 0 || from === ''}
-                onClick={() => void run(() => invoicesApi.indexPlan(h.id, pctValue, from, h.rowVersion), t('sales.bp.indexed'), done)}
-              >
-                {t('sales.bp.index')}
-              </button>
-            </div>
-          </div>
+          <IndexForm
+            key={h.id}
+            busy={busy}
+            onCancel={done}
+            onSave={(pct, from) =>
+              void run(
+                tracked(() => invoicesApi.indexPlan(h.id, pct, from, version)),
+                t('sales.bp.indexed'),
+                done,
+              )
+            }
+          />
         )}
       </section>
       <section className="card">

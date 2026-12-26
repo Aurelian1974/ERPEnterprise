@@ -121,11 +121,11 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         var lineId = (await Send(new GetDeliveryOrder(draft.Id))).Lines.Single().Id;
         var picked = await Send(new RecordDeliveryOrderPick(draft.Id, [new DeliveryPickLineInput(lineId,
             [new DeliveryPickInput(9301, null, "L2611-07", Today.AddDays(150), 200m, null), new DeliveryPickInput(9302, null, "L2610-30", Today.AddDays(200), 76m, null)],
-            null)]));
+            null)], released.RowVersion));
         Assert.Equal("SALES_PICK_DIFFERENCE_REASON", await Error(() => Send(new CompleteDeliveryOrderPicking(draft.Id, picked.RowVersion))));
         picked = await Send(new RecordDeliveryOrderPick(draft.Id, [new DeliveryPickLineInput(lineId,
             [new DeliveryPickInput(9301, null, "L2611-07", Today.AddDays(150), 200m, null), new DeliveryPickInput(9302, null, "L2610-30", Today.AddDays(200), 76m, null)],
-            await Reason(8))]));
+            await Reason(8))], picked.RowVersion));
         await Send(new CompleteDeliveryOrderPicking(draft.Id, picked.RowVersion));
         detail = await Send(new GetDeliveryOrder(draft.Id));
         Assert.Equal((DeliveryOrderStatus.Picked, 276m), (detail.Header.Status, detail.Lines.Single().QtyPicked));
@@ -154,6 +154,41 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         Assert.Equal(DeliveryOrderStatus.Closed, (await Send(new GetDeliveryOrder(draft.Id))).Header.Status);
         var after = await Send(new GetSalesOrder(order.Header.Id));
         Assert.Equal((276m, 24m), (after.Lines[0].DeliveredQtyBase, after.Lines[0].OpenQtyBase));
+    }
+
+    /// <summary>Pregatirea rescrie alegerile: salvarea pornita de la date mai vechi e refuzata si nu sterge cantitatile altui utilizator (R236-5).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.03-V4-A14")]
+    public async Task Picked_quantities_saved_meanwhile_by_another_user_are_not_overwritten()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Market Pregatire SRL");
+        var c = await Catalog(10m);
+        FakeStockLedger.Lots[c.Variant] = [new LotAllocationDto(9311, "CKU41", "L2611-08", Today.AddDays(150), 200m, 150, true)];
+        var order = await ConfirmedOrder(partner, c.ListId, FakeWarehouseLookup.Add(Database.CompanyId), c.Variant, 5m);
+        var draft = await Send(new GenerateDeliveryOrder(await Transaction("DL-CV"), [Pick(order, 5m)], Today));
+        var released = await Send(new ReleaseDeliveryOrder(draft.Id, draft.RowVersion));
+        var lineId = (await Send(new GetDeliveryOrder(draft.Id))).Lines.Single().Id;
+        RecordDeliveryOrderPick Record(decimal qty, byte[] version) => new(draft.Id, [new DeliveryPickLineInput(lineId,
+            [new DeliveryPickInput(9311, null, "L2611-08", Today.AddDays(150), qty, null)], null)], version);
+
+        var colleague = await Send(Record(2m, released.RowVersion));
+        Assert.Equal("SALES_CONCURRENCY_CONFLICT", await Error(() => Send(Record(3m, released.RowVersion))));
+
+        // Aceeasi verificare in proceduri, sub blocare: comanda care a citit inaintea colegului si ajunge la scriere sau la incheiere dupa el.
+        var late = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => InTransaction(services => services
+            .GetRequiredService<IDeliveryOrderStore>().WritePicksAsync(Database.CompanyId, draft.Id, [new DeliveryPickLineWrite(lineId, null)], [],
+                released.RowVersion, 1, Ct)));
+        Assert.Equal(52017, late.Number);
+        late = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => InTransaction(services => services
+            .GetRequiredService<IDeliveryOrderStore>().SetStatusAsync(Database.CompanyId, draft.Id, [DeliveryOrderStatus.Picking], DeliveryOrderStatus.Picked,
+                released.RowVersion, 1, Ct)));
+        Assert.Equal(52017, late.Number);
+        Assert.Equal(2m, (await Send(new GetDeliveryOrder(draft.Id))).Picks.Single().QtyPicked);
+
+        // Cu versiunea intoarsa de salvarea lui, cantitatea se schimba.
+        await Send(Record(3m, colleague.RowVersion));
+        Assert.Equal(3m, (await Send(new GetDeliveryOrder(draft.Id))).Picks.Single().QtyPicked);
     }
 
     [Fact]

@@ -7,7 +7,10 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { useExclusive } from '../components/useExclusive';
 import { useFirstResults } from '../components/useFirstResults';
 import { todayIso } from '../format/date';
@@ -55,7 +58,14 @@ export function AgentsPage() {
       </div>
       <div className="tabs" role="tablist" aria-label={t('menu.salesAgents')}>
         {(['agents', 'zones'] as const).map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'tab on' : 'tab'}
+            onClick={() => key !== tab && unsavedChanges.whenDiscarded(() => setTab(key), 'form')}
+          >
             {t(key === 'agents' ? 'sales.ag.tab.agents' : 'sales.ag.tab.zones')}
           </button>
         ))}
@@ -132,7 +142,7 @@ function AgentsTab({ canManage }: { readonly canManage: boolean }) {
           <p className="muted">{t('sales.ag.pick')}</p>
         ) : (
           <>
-            <AgentForm key={`${current.id}-${current.rowVersion}`} agent={current} agents={agents.data ?? []} canManage={canManage} onSaved={set} />
+            <AgentForm key={current.id} agent={current} agents={agents.data ?? []} canManage={canManage} onSaved={set} />
             <PortfolioSection key={`p-${current.id}`} agent={current} agents={agents.data ?? []} canManage={canManage} />
           </>
         )}
@@ -197,11 +207,8 @@ function AgentForm({
     validTo: agent?.validTo ?? (null as string | null),
     isActive: agent?.isActive ?? true,
   };
-  const [d, setD] = useState(initial);
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved, reset } = useMergedDraft(initial, agent?.rowVersion ?? null);
   const [error, setError] = useState<string | undefined>();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
-  const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
   const discount = optionalNumber(d.maxDiscountPct);
   const discountInvalid = discount !== null && (Number.isNaN(discount) || discount < 0 || discount > 100);
   const external = d.agentKind === 4;
@@ -226,9 +233,9 @@ function AgentForm({
         validFrom: d.validFrom,
         validTo: d.validTo,
         isActive: d.isActive,
-        rowVersion: agent?.rowVersion ?? null,
+        rowVersion: version,
       });
-      guard.markClean();
+      keepSaved(d, saved.rowVersion);
       await queryClient.invalidateQueries({ queryKey: salesKeys.agents });
       notify(t('common.saved'));
       onSaved(saved.id);
@@ -359,7 +366,7 @@ function AgentForm({
       </label>
       {canManage && (
         <div className="actions end">
-          <button type="button" className="btn ghost" disabled={!dirty} onClick={() => setD(initial)}>
+          <button type="button" className="btn ghost" disabled={!dirty} onClick={reset}>
             {t('common.cancel')}
           </button>
           <button type="submit" className="btn primary" disabled={!dirty || invalid}>
@@ -377,10 +384,15 @@ function portfolioTarget(row: AgentPortfolioRow): [TextKey, string] {
   return ['sales.pf.kind.group', row.customerGroupName ?? `#${row.customerGroupId ?? ''}`];
 }
 
+/** Raza randului de portofoliu: alt rand nu intreaba de fisa agentului, inceputa deasupra, care ramane pe ecran (UI-18). */
+const PORTFOLIO_ROW = 'card:portfolio';
+
 function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesAgent; readonly agents: readonly SalesAgent[]; readonly canManage: boolean }) {
   const portfolio = useAgentPortfolio(agent.id);
   const [selected, setSelected] = useState<AgentPortfolioRow | 'new' | undefined>();
   const [moving, setMoving] = useState(false);
+  const openRow = (next: AgentPortfolioRow | 'new') =>
+    openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next), PORTFOLIO_ROW);
   const rows = portfolio.data ?? [];
   const today = todayIso();
   const open = rows.filter((r) => r.validTo == null || r.validTo >= today);
@@ -394,7 +406,7 @@ function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesA
             <button type="button" className="btn ghost" onClick={() => setMoving(true)}>
               {t('sales.pf.move')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => openRow('new')}>
               {t('sales.pf.add')}
             </button>
           </span>
@@ -428,7 +440,7 @@ function PortfolioSection({ agent, agents, canManage }: { readonly agent: SalesA
               const [kind, target] = portfolioTarget(r);
               const closed = r.validTo != null && r.validTo < today;
               return (
-                <tr key={r.id} className={closed ? 'muted' : ''} onClick={() => canManage && !closed && setSelected(r)}>
+                <tr key={r.id} className={closed ? 'muted' : ''} onClick={() => canManage && !closed && openRow(r)}>
                   <td>{t(kind)}</td>
                   <td>{target}</td>
                   <td>{t(r.isPrimary ? 'sales.pf.primary' : 'sales.pf.secondary')}</td>
@@ -482,7 +494,7 @@ function PortfolioForm({
   const [d, setD] = useState(initial);
   const [error, setError] = useState<string | undefined>();
   const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
+  const guard = useUnsavedChanges(dirty, PORTFOLIO_ROW);
   const set = (patch: Partial<typeof initial>) => setD({ ...d, ...patch });
   const target = d.kind === 'customer' ? d.partnerId : d.kind === 'zone' ? d.salesZoneId : d.customerGroupId;
   const substituteInvalid = d.substituteAgentId !== null && (d.substituteFrom === null || d.substituteTo === null);
@@ -658,13 +670,14 @@ export function MovePortfolioForm({
   const [toAgentId, setToAgentId] = useState<number | null>(null);
   const [onDate, setOnDate] = useState(todayIso());
   // Mutarea în curs de completare e o modificare nesalvată (UI-18); la închiderea formularului garda o uită singură.
-  useUnsavedChanges(toAgentId !== null);
+  const guard = useDraftGuard([toAgentId, onDate]);
   const [error, setError] = useState<string | undefined>();
   const save = exclusive(async () => {
     if (toAgentId === null) return;
     setError(undefined);
     try {
       const moved = await salesApi.reassign(agent.id, toAgentId, onDate);
+      guard.markClean();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: salesKeys.portfolioAll }),
         queryClient.invalidateQueries({ queryKey: salesKeys.agents }),
@@ -723,6 +736,7 @@ export function MovePortfolioForm({
 function ZonesTab({ canManage }: { readonly canManage: boolean }) {
   const zones = useSalesZones();
   const [selected, setSelected] = useState<SalesZone | 'new' | undefined>();
+  const open = (next: SalesZone | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   const tree = zoneTree(zones.data ?? []);
   return (
     <div className="split">
@@ -730,7 +744,7 @@ function ZonesTab({ canManage }: { readonly canManage: boolean }) {
         <div className="toolbar">
           <span className="muted">{t('sales.zone.hint')}</span>
           {canManage && (
-            <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+            <button type="button" className="btn ghost" onClick={() => open('new')}>
               {t('sales.zone.add')}
             </button>
           )}
@@ -741,7 +755,7 @@ function ZonesTab({ canManage }: { readonly canManage: boolean }) {
           <table className="simple pick-list">
             <tbody>
               {tree.map(({ zone, depth }) => (
-                <tr key={zone.id} className={selected !== 'new' && selected?.id === zone.id ? 'current' : ''} onClick={() => canManage && setSelected(zone)}>
+                <tr key={zone.id} className={selected !== 'new' && selected?.id === zone.id ? 'current' : ''} onClick={() => canManage && open(zone)}>
                   <td style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}>
                     <code>{zone.code}</code> {zone.name}
                     {!zone.isActive && <span className="pill off">{t('common.inactive')}</span>}

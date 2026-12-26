@@ -25,10 +25,11 @@ export function TakeOverPage() {
   /** Cantitatea scrisă de mână; până atunci se propune cât se poate prelua de la rezervarea aleasă. */
   const [typedQty, setQty] = useState<string | undefined>();
   const [reason, setReason] = useState('');
-  const guard = useDraftGuard([sourceId, typedQty, reason]);
   const { run } = useToastAction(reservationKeys.all);
   const navigate = useNavigate();
   const source = candidates.find((c) => c.id === sourceId);
+  // O rezervare care nu mai e în listă nu se mai poate prelua, deci alegerea ei nu e o modificare.
+  const guard = useDraftGuard([source?.id, typedQty, reason]);
   const proposedQty =
     source === undefined || r === undefined
       ? ''

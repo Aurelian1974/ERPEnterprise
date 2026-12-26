@@ -59,7 +59,9 @@ export function CountDifferencesPage() {
   } else if (differences.data !== undefined && !differences.isPlaceholderData && differences.data !== known.rows) {
     setKnown({ countId, rows: differences.data });
   }
-  const editable = count.data?.status === CountStatus.CountingClosed && !count.isPlaceholderData;
+  // Cât se citește alt inventar, pe ecran sunt încă starea și stabilirea celui dinainte: nicio acțiune nu pleacă de la ele.
+  const stale = count.isPlaceholderData || settlement.isPlaceholderData;
+  const editable = count.data?.status === CountStatus.CountingClosed && !stale;
   const current = known.rows.find((d) => d.id === selected);
   // Formularele pornesc din nou după o acțiune care a schimbat stabilirea, cu acordul utilizatorului pentru ce era scris în ele.
   const [formNo, setFormNo] = useState(0);
@@ -96,6 +98,7 @@ export function CountDifferencesPage() {
             status={count.data.status}
             settlement={settlement.data}
             rowVersion={count.data.rowVersion}
+            stale={stale}
             onDone={() => setFormNo((n) => n + 1)}
           />
         )}
@@ -229,12 +232,15 @@ function SettlementActions({
   status,
   settlement,
   rowVersion,
+  stale,
   onDone,
 }: {
   readonly countId: number;
   readonly status: number;
   readonly settlement: Settlement;
   readonly rowVersion: string;
+  /** Datele sunt ale inventarului dinainte. */
+  readonly stale: boolean;
   /** Acțiunea a reușit: formularele de pe ecran pornesc din nou din datele serverului. */
   readonly onDone: () => void;
 }) {
@@ -250,6 +256,7 @@ function SettlementActions({
           <button
             type="button"
             className="btn ghost"
+            disabled={stale}
             onClick={() =>
               void run(async () => {
                 const r = await countsApi.propose(countId);
@@ -262,7 +269,7 @@ function SettlementActions({
           <button
             type="button"
             className="btn"
-            disabled={s.unsettledLines > 0}
+            disabled={stale || s.unsettledLines > 0}
             onClick={() => void run(() => countsApi.completeSettlement(countId, rowVersion), 'inv.diff.completed')}
           >
             {t('inv.diff.complete')}
@@ -271,11 +278,16 @@ function SettlementActions({
       )}
       {status === CountStatus.Settled && (
         <>
-          <button type="button" className="btn ghost" onClick={() => void run(() => countsApi.reopenSettlement(countId, rowVersion), 'inv.diff.reopened')}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={stale}
+            onClick={() => void run(() => countsApi.reopenSettlement(countId, rowVersion), 'inv.diff.reopened')}
+          >
             {t('inv.diff.reopen')}
           </button>
           {s.needsApproval && s.approvedAt == null && (
-            <button type="button" className="btn" onClick={() => void run(() => countsApi.approve(countId, rowVersion), 'inv.diff.approved')}>
+            <button type="button" className="btn" disabled={stale} onClick={() => void run(() => countsApi.approve(countId, rowVersion), 'inv.diff.approved')}>
               {t('inv.diff.approve')}
             </button>
           )}
@@ -540,15 +552,18 @@ function Pairs({
 }) {
   const { run } = useToastAction(countKeys.all);
   const [kind, setKind] = useState<number>(PairKind.Compensation);
-  const [minus, setMinus] = useState<number | undefined>();
-  const [plus, setPlus] = useState<number | undefined>();
+  const [chosenMinus, setMinus] = useState<number | undefined>();
+  const [chosenPlus, setPlus] = useState<number | undefined>();
   const [qty, setQty] = useState('');
-  // Perechea ține de tot ecranul: alegerea altei linii nu o atinge, deci nu întreabă de ea.
-  const guard = useDraftGuard([kind, minus, plus, qty], 'page');
   const minuses = differences.filter((d) => Number(d.diffQty) < 0 && !d.isForeignSerial && Number(d.unsettledQty) > 0);
   const pluses = differences.filter(
     (d) => Number(d.diffQty) > 0 && !d.isForeignSerial && compareDecimals(subtractDecimals(d.diffQty, d.compensatedQty, d.lotCorrectionQty)) > 0,
   );
+  // O linie stabilită între timp iese din listă: alegerea ei nu se mai trimite și nu mai e o modificare.
+  const minus = minuses.find((d) => d.id === chosenMinus)?.id;
+  const plus = pluses.find((d) => d.id === chosenPlus)?.id;
+  // Perechea ține de tot ecranul: alegerea altei linii nu o atinge, deci nu întreabă de ea.
+  const guard = useDraftGuard([kind, minus, plus, qty], 'page');
   const qtyApi = quantityForApi(qty);
 
   return (

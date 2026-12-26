@@ -357,8 +357,8 @@ export const deliveryApi = {
   async deleteOrder(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/delivery-orders/{id}/delete', { ...byId(id), body: { id, rowVersion } }));
   },
-  async recordPick(id: number, lines: readonly PickLineInput[]) {
-    return unwrap(await api.POST('/api/sales/delivery-orders/{id}/pick', { ...byId(id), body: { id, lines: [...lines] } }));
+  async recordPick(id: number, lines: readonly PickLineInput[], rowVersion: string) {
+    return unwrap(await api.POST('/api/sales/delivery-orders/{id}/pick', { ...byId(id), body: { id, lines: [...lines], rowVersion } }));
   },
   async notesFromOrder(id: number) {
     return unwrap(await api.POST('/api/sales/delivery-orders/{id}/notes', { ...byId(id), body: { id, transactionTypeId: null, docDate: null } }));

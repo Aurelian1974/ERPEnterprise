@@ -6,7 +6,11 @@ import { downloadFile } from '../api/download';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useActionForm } from '../components/useActionForm';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
@@ -348,11 +352,14 @@ export function EditProformaPage() {
 
 function ProformaForm({ initial }: { readonly initial: Draft }) {
   const navigate = useNavigate();
-  const [d, setD] = useState(initial);
+  const leave = useLeave();
+  // Schita de pornire: `initial` se reface la fiecare randare a paginii, cu alte chei de linie.
+  const [start] = useState(initial);
+  const [d, setD] = useState(start);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
-  const { markClean } = useUnsavedChanges(dirty);
+  const dirty = JSON.stringify(d) !== JSON.stringify(start);
+  const { markClean } = useDraftGuard(d);
   const errors = proformaErrors(d);
   const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
   const setLine = (key: number, patch: Partial<LineDraft>) => set({ lines: d.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
@@ -526,9 +533,9 @@ function ProformaForm({ initial }: { readonly initial: Draft }) {
       )}
       <ErrorBanner message={error} />
       <div className="actions">
-        <Link className="btn ghost" to={d.id === null ? '/vanzari/proforme' : `/vanzari/proforme/${d.id}`}>
+        <button type="button" className="btn ghost" onClick={() => leave(d.id === null ? '/vanzari/proforme' : `/vanzari/proforme/${d.id}`)}>
           {t('common.cancel')}
-        </Link>
+        </button>
         <button type="button" className="btn primary" disabled={busy || (!dirty && d.id !== null)} onClick={save}>
           {t('common.save')}
         </button>
@@ -568,7 +575,7 @@ export function ProformaPage() {
         </>
       }
     >
-      <ProformaBody pf={pf.data} />
+      <ProformaBody key={h.id} pf={pf.data} />
     </Shell>
   );
 }
@@ -578,9 +585,16 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
-  const [action, setAction] = useState<Action | undefined>();
-  const done = () => setAction(undefined);
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run, download } = useRunner(h.rowVersion);
+  const { form: action, open: openForm, close: done } = useActionForm<Action>();
+  const [round, setRound] = useState(0);
+  /** Acțiunile pe proforma salvată: justificarea începută se golește, cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      setRound((n) => n + 1);
+      work();
+    }, 'form');
   const s = h.status;
   return (
     <>
@@ -626,18 +640,26 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => docsApi.issueProforma(h.id, h.rowVersion), t('sales.pf.issued'))}
+              onClick={() =>
+                actOnSaved(() => {
+                  done();
+                  void run(
+                    tracked(() => docsApi.issueProforma(h.id, version)),
+                    t('sales.pf.issued'),
+                  );
+                })
+              }
             >
               {t('sales.pf.issue')}
             </button>
           )}
           {s === ProformaStatus.issued && can('Sales.Proforma.Issue') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('send')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => openForm('send')}>
               {t('sales.doc.send')}
             </button>
           )}
           {(s === ProformaStatus.draft || s === ProformaStatus.issued) && can('Sales.Proforma.Cancel') && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => setAction('cancel')}>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => openForm('cancel')}>
               {t('sales.doc.cancel')}
             </button>
           )}
@@ -645,7 +667,9 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
             type="button"
             className="btn ghost"
             disabled={busy}
-            onClick={() => void run(() => downloadFile(`/api/sales/proformas/${h.id}/pdf`, {}, `Proforma ${h.number ?? h.id}.pdf`), t('sales.doc.pdfDone'))}
+            onClick={() =>
+              void download(() => downloadFile(`/api/sales/proformas/${h.id}/pdf`, {}, `Proforma ${h.number ?? h.id}.pdf`), t('sales.doc.pdfDone'))
+            }
           >
             {t('sales.doc.pdf')}
           </button>
@@ -655,7 +679,13 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
             defaultRecipient={h.email}
             busy={busy}
             onCancel={done}
-            onSend={(channel, recipient) => void run(() => docsApi.sendProforma(h.id, channel, recipient), t('sales.doc.sent'), done)}
+            onSend={(channel, recipient) =>
+              void run(
+                tracked(() => docsApi.sendProforma(h.id, channel, recipient)),
+                t('sales.doc.sent'),
+                done,
+              )
+            }
           />
         )}
         {action === 'cancel' && (
@@ -666,20 +696,32 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
             busy={busy}
             onCancel={done}
             onSubmit={(note) =>
-              void run(
-                () => docsApi.cancelProforma(h.id, note.trim() === '' ? null : note.trim(), h.rowVersion),
-                t('sales.doc.cancelledDone'),
-                () => {
-                  done();
-                  void navigate(`/vanzari/proforme/${h.id}`);
-                },
+              actOnSaved(
+                () =>
+                  void run(
+                    tracked(() => docsApi.cancelProforma(h.id, note.trim() === '' ? null : note.trim(), version)),
+                    t('sales.doc.cancelledDone'),
+                    () => {
+                      done();
+                      void navigate(`/vanzari/proforme/${h.id}`);
+                    },
+                  ),
               )
             }
           />
         )}
       </section>
       {h.salesOrderId == null && h.salesQuoteId == null && (
-        <DraftPriceApproval kind="proforma" id={h.id} partnerId={h.partnerId} isDraft={s === ProformaStatus.draft} canEdit={can('Sales.Proforma.Edit')} />
+        <DraftPriceApproval
+          kind="proforma"
+          id={h.id}
+          partnerId={h.partnerId}
+          isDraft={s === ProformaStatus.draft}
+          canEdit={can('Sales.Proforma.Edit')}
+          sheetRound={round}
+          version={version}
+          tracked={tracked}
+        />
       )}
       <section className="card">
         <h2>
@@ -752,7 +794,12 @@ function ProformaBody({ pf }: { readonly pf: ProformaDetail }) {
                         type="button"
                         className="btn ghost small"
                         disabled={busy}
-                        onClick={() => void run(() => docsApi.unlinkPayment(h.id, p.id), t('sales.pf.unlinked'))}
+                        onClick={() =>
+                          void run(
+                            tracked(() => docsApi.unlinkPayment(h.id, p.id)),
+                            t('sales.pf.unlinked'),
+                          )
+                        }
                       >
                         {t('sales.pf.unlink')}
                       </button>

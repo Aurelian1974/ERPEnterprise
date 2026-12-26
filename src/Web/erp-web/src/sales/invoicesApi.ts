@@ -313,16 +313,14 @@ export const invoicesApi = {
       ? unwrap(await api.POST('/api/sales/billing-plans', { body }))
       : unwrap(await api.PUT('/api/sales/billing-plans/{id}', { ...byId(body.id), body }));
   },
-  async planAction(action: 'activate' | 'close' | 'delete', id: number, rowVersion: string) {
+  async planAction(action: 'activate' | 'close', id: number, rowVersion: string) {
     const body = { id, rowVersion };
-    switch (action) {
-      case 'activate':
-        return unwrap(await api.POST('/api/sales/billing-plans/{id}/activate', { ...byId(id), body }));
-      case 'close':
-        return unwrap(await api.POST('/api/sales/billing-plans/{id}/close', { ...byId(id), body }));
-      default:
-        return unwrap(await api.POST('/api/sales/billing-plans/{id}/delete', { ...byId(id), body }));
-    }
+    return action === 'activate'
+      ? unwrap(await api.POST('/api/sales/billing-plans/{id}/activate', { ...byId(id), body }))
+      : unwrap(await api.POST('/api/sales/billing-plans/{id}/close', { ...byId(id), body }));
+  },
+  async deletePlan(id: number, rowVersion: string) {
+    return unwrap(await api.POST('/api/sales/billing-plans/{id}/delete', { ...byId(id), body: { id, rowVersion } }));
   },
   async suspendPlan(id: number, reason: string, rowVersion: string) {
     return unwrap(await api.POST('/api/sales/billing-plans/{id}/suspend', { ...byId(id), body: { id, reason, rowVersion } }));

@@ -115,6 +115,11 @@ export function showScreen(element: ReactElement, screenOf: Screen) {
   unsavedChanges.clear();
   reads = screenOf.reads;
   writeAnswers = screenOf.writes ?? {};
+  // Cheia cu metoda („POST /cale”) nu s-ar potrivi niciodata, iar testul ar primi pe tacute raspunsul implicit.
+  expect(
+    Object.keys(writeAnswers).filter((path) => !path.startsWith('/')),
+    'răspunsurile scrierilor se dau pe cale, fără metodă',
+  ).toEqual([]);
   failing = false;
   writes.length = 0;
   const user = { companyId: 1, permissions: screenOf.permissions ?? [], modules: [] };
@@ -153,6 +158,13 @@ export const failWrites = (fail: boolean) => {
 export const changeReads = (next: Readonly<Record<string, Answer>>) => {
   reads = { ...reads, ...next };
 };
+
+/** Recitirea, cu tot cu desenarea ei: React Query anunta ecranul abia dupa un `setTimeout(0)`, deci dupa ce se termina citirile. */
+export const rereadAll = (client: QueryClient) =>
+  act(async () => {
+    await client.invalidateQueries();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 
 /**
  * Dupa apasarea lui „Salveaza”: cat se asteapta raspunsul sau recitirea tinuta pe loc (`held`), ecranul ramane blocat, deci nu se poate

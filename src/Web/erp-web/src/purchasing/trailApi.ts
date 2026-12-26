@@ -12,6 +12,7 @@ export type DocumentRef = components['schemas']['DocumentRef'];
 export const LinkState = { inactive: 0, draft: 1, active: 2 } as const;
 
 export const trailKeys = {
+  all: ['core', 'document-trail'] as const,
   document: (d: DocumentRef, includeInactive: boolean) => ['core', 'document-trail', d.module, d.documentType, d.documentId, includeInactive] as const,
 };
 

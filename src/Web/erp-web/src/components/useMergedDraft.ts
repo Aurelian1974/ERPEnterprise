@@ -45,7 +45,9 @@ function merge(state: State, server: Values, version: string | null): State {
  *
  * `server` are numai câmpurile formularului; listele se dau sortate (se compară textul lor JSON). `saved` se apelează după
  * salvarea reușită, cu schița trimisă și versiunea întoarsă de server, înaintea recitirii; garda află pe loc, deci formularul poate
- * naviga imediat după el.
+ * naviga imediat după el. `reset` („Anulează”, „Renunț”) revine la ultimele valori citite sau salvate și întoarce versiunea lor, pentru
+ * o acțiune care pleacă pe loc de la înregistrarea salvată. `acted` reține versiunea întoarsă de o acțiune proprie care nu schimbă câmpurile
+ * (activare, aprobare), înaintea recitirii; numai de la o acțiune căreia i s-a trimis versiunea, altfel ar ascunde modificarea altcuiva.
  */
 export function useMergedDraft<T extends object>(
   server: T,
@@ -57,6 +59,8 @@ export function useMergedDraft<T extends object>(
   readonly set: (patch: Partial<T>) => void;
   readonly version: string | null;
   readonly saved: (sent: T, version?: string) => void;
+  readonly acted: (version: string) => void;
+  readonly reset: () => string | null;
 } {
   const read = server as Values;
   const [state, setState] = useState<State>({ base: read, draft: read, version, conflicts: {}, seen: read, seenVersion: version });
@@ -81,6 +85,12 @@ export function useMergedDraft<T extends object>(
     },
     [markClean],
   );
+  const acted = useCallback((newVersion: string) => setState((s) => ({ ...s, version: newVersion })), []);
+  const current = state.version;
+  const reset = useCallback(() => {
+    setState((s) => ({ ...s, draft: s.base, conflicts: {} }));
+    return current;
+  }, [current]);
   const [first] = Object.values(state.conflicts);
-  return { draft: state.draft as T, isDirty, set, version: first === undefined ? state.version : first, saved };
+  return { draft: state.draft as T, isDirty, set, version: first === undefined ? state.version : first, saved, acted, reset };
 }

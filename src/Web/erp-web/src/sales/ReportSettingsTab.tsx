@@ -1,10 +1,12 @@
 import { decimalOf, decimalOrNull } from '../format/money';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { analysisApi, useCommissionSchemes, useReportSettings, type CommissionScheme, type ReportSettings } from './analysisApi';
@@ -48,33 +50,31 @@ export function ReportSettingsTab({ user }: { readonly user: CurrentUser }) {
   const canSchemes = user.permissions.includes('Sales.Commission.Manage');
   return (
     <>
-      {settings.data === undefined ? loading(settings) : <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />}
+      {settings.data === undefined ? loading(settings) : <SettingsForm initial={settings.data} canSave={canSave} />}
       {user.permissions.includes('Sales.Commission.View') && <SchemesCard canManage={canSchemes} />}
     </>
   );
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: ReportSettings; readonly canSave: boolean }) {
-  const baseline = useMemo(() => Object.fromEntries(KEYS.map((k) => [k, numberText(initial[k])])) as Record<NumberKey, string>, [initial]);
-  const [texts, setTexts] = useState(baseline);
+  const server = Object.fromEntries(KEYS.map((k) => [k, numberText(initial[k])])) as Record<NumberKey, string>;
+  // Cardul ramane pe ecran cand se salveaza sau se deschide o schema de sub el, deci numai plecarea de pe ecran intreaba de el.
+  const { draft: texts, isDirty, set, version, saved } = useMergedDraft(server, initial.rowVersion, 'page');
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(texts) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty);
   const classesInvalid = parseNumber(texts.classAPct) >= parseNumber(texts.classBPct);
   const invalid = KEYS.some((k) => settingInvalid(k, texts[k])) || classesInvalid;
   const save = () =>
-    run(
-      () =>
-        analysisApi.saveSettings({
-          ...(Object.fromEntries(KEYS.map((k) => [k, LIMITS[k][2] ? parseNumber(texts[k]) : decimalOf(parseNumber(texts[k]))])) as Pick<
-            Parameters<typeof analysisApi.saveSettings>[0],
-            NumberKey
-          >),
-          rowVersion: initial.rowVersion,
-        }),
-      t('sales.rcfg.saved'),
-      markClean,
-    );
+    run(async () => {
+      const answer = await analysisApi.saveSettings({
+        ...(Object.fromEntries(KEYS.map((k) => [k, LIMITS[k][2] ? parseNumber(texts[k]) : decimalOf(parseNumber(texts[k]))])) as Pick<
+          Parameters<typeof analysisApi.saveSettings>[0],
+          NumberKey
+        >),
+        rowVersion: version ?? initial.rowVersion,
+      });
+      saved(texts, answer.rowVersion);
+      return answer;
+    }, t('sales.rcfg.saved'));
 
   return (
     <section className="card" aria-labelledby="rcfg-title">
@@ -92,7 +92,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReportSettings; 
             value={texts[key]}
             disabled={!canSave}
             aria-invalid={settingInvalid(key, texts[key])}
-            onChange={(e) => setTexts({ ...texts, [key]: e.target.value })}
+            onChange={(e) => set({ [key]: e.target.value })}
           />
         </label>
       ))}
@@ -103,7 +103,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: ReportSettings; 
       )}
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={busy || !dirty || invalid} onClick={() => void save()}>
+          <button type="button" className="btn" disabled={busy || !isDirty || invalid} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>
@@ -118,13 +118,15 @@ function SchemesCard({ canManage }: { readonly canManage: boolean }) {
   const [editing, setEditing] = useState<CommissionScheme | 'new' | undefined>();
   const [assign, setAssign] = useState({ agentId: '', schemeId: '' });
   const { busy, error, run } = useRunner();
+  const assignGuard = useDraftGuard(assign, 'page');
+  const openScheme = (next: CommissionScheme | 'new') => openRecord(editing === 'new' ? {} : editing, next === 'new' ? {} : next, () => setEditing(next));
   const rows = schemes.data ?? [];
   return (
     <section className="card" aria-labelledby="rcfg-schemes">
       <div className="card-head">
         <h2 id="rcfg-schemes">{t('sales.rcfg.schemes')}</h2>
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setEditing('new')}>
+          <button type="button" className="btn ghost" onClick={() => openScheme('new')}>
             {t('sales.rcfg.addScheme')}
           </button>
         )}
@@ -173,7 +175,7 @@ function SchemesCard({ canManage }: { readonly canManage: boolean }) {
                   {!s.isActive && <span className="pill off">{t('sales.rcfg.inactive')}</span>}
                   {s.isLocked && <span className="pill info">{t('sales.rcfg.locked')}</span>}
                   {canManage && !s.isLocked && (
-                    <button type="button" className="link-button" onClick={() => setEditing(s)}>
+                    <button type="button" className="link-button" onClick={() => openScheme(s)}>
                       {t('sales.rcfg.edit')}
                     </button>
                   )}
@@ -226,7 +228,10 @@ function SchemesCard({ canManage }: { readonly canManage: boolean }) {
               void run(
                 () => analysisApi.setAgentScheme(Number(assign.agentId), assign.schemeId === '' ? null : Number(assign.schemeId)),
                 t('sales.rcfg.assigned'),
-                () => setAssign({ agentId: '', schemeId: '' }),
+                () => {
+                  setAssign({ agentId: '', schemeId: '' });
+                  assignGuard.markClean();
+                },
               )
             }
           >
@@ -264,6 +269,7 @@ function SchemeEditor({
   const [tiers, setTiers] = useState(() => (scheme?.tiers ?? []).map((x) => ({ from: numberText(x.fromAchievementPct), rate: numberText(x.ratePct) })));
   const [excluded, setExcluded] = useState<readonly number[]>(() => (scheme?.excludedGroups ?? []).map((g) => g.itemGroupId));
   const [groupToAdd, setGroupToAdd] = useState('');
+  useDraftGuard([d, tiers, excluded, groupToAdd]);
   const lookups = useItemLookups();
   const groups = lookups.data?.groups ?? [];
   const groupName = (id: number) => groupPath(groups, id) || scheme?.excludedGroups.find((g) => g.itemGroupId === id)?.itemGroupName || `#${id}`;
@@ -429,9 +435,10 @@ function SchemeEditor({
             {t('sales.rcfg.addExcluded')}
           </button>
         </div>
+        {groupToAdd !== '' && <p className="muted small">{t('common.addChosenFirst')}</p>}
       </fieldset>
       <div className="actions">
-        <button type="button" className="btn" disabled={busy || invalid} onClick={() => void save()}>
+        <button type="button" className="btn" disabled={busy || invalid || groupToAdd !== ''} onClick={() => void save()}>
           {t('common.save')}
         </button>
         <button type="button" className="btn ghost" onClick={onClose}>

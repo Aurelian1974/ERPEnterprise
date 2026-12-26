@@ -167767,7 +167767,8 @@
       "RecordDeliveryOrderPick": {
         "required": [
           "id",
-          "lines"
+          "lines",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -167780,6 +167781,10 @@
             "items": {
               "$ref": "#/components/schemas/DeliveryPickLineInput"
             }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },

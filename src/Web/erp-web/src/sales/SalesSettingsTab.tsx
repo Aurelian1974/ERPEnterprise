@@ -1,12 +1,12 @@
 import { decimalOf } from '../format/money';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { t, type TextKey } from '../i18n';
 import {
@@ -87,7 +87,7 @@ export function SalesSettingsTab({ user }: { readonly user: CurrentUser }) {
       </p>
     );
   }
-  return <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={user.permissions.includes('Sales.Settings.Manage')} />;
+  return <SettingsForm initial={settings.data} canSave={user.permissions.includes('Sales.Settings.Manage')} />;
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; readonly canSave: boolean }) {
@@ -96,14 +96,12 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
   const exclusive = useExclusive();
   const warehouses = useWarehouses('');
   const methods = usePaymentMethods();
-  const baseline = useMemo(() => draftOfSalesSettings(initial), [initial]);
-  const [draft, setDraft] = useState<SalesSettingsDraft>(baseline);
+  const { rowVersion, ...server } = draftOfSalesSettings(initial);
+  const { draft: values, isDirty: dirty, set, version, saved: keepSaved, reset } = useMergedDraft(server, rowVersion);
+  const draft: SalesSettingsDraft = { ...values, rowVersion: version ?? rowVersion };
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const errors = salesSettingsErrors(draft);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty);
-  const set = (patch: Partial<SalesSettingsDraft>) => setDraft({ ...draft, ...patch });
   const invalid = Object.keys(errors).length > 0;
 
   const save = exclusive(async () => {
@@ -112,7 +110,8 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
     try {
       const body = toSaveSalesSettings(draft);
       const saved = await salesApi.saveSettings(body);
-      // Versiunea noua inlocuieste citirea; formularul se reinitializeaza din ea, fara reincarcare vizibila (UI-12).
+      keepSaved(values, saved.rowVersion);
+      // Versiunea noua inlocuieste citirea, fara reincarcare vizibila (UI-12).
       queryClient.setQueryData(salesKeys.settings, { ...body, rowVersion: saved.rowVersion });
       notify(t('common.saved'));
     } catch (e) {
@@ -288,7 +287,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: SalesSettings; r
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn" disabled={!dirty || saving} onClick={reset}>
             {t('common.cancel')}
           </button>
           <button type="button" className="btn primary" disabled={!dirty || saving || invalid} onClick={() => void save()}>

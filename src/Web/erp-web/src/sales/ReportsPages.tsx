@@ -5,6 +5,8 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
@@ -271,7 +273,7 @@ export function SalesMarginPage() {
   const report = useSalesMargin(range.from, range.to, groupBy);
   const user = useCurrentUser();
   const canFinalize = user.data?.permissions.includes('Sales.Fact.Reassign') ?? false;
-  const { busy, error, run } = useRunner();
+  const { busy, error, run, download } = useRunner();
   const r = report.data;
   const end = monthRange(range.to);
 
@@ -286,7 +288,7 @@ export function SalesMarginPage() {
           className="btn ghost"
           disabled={busy}
           onClick={() =>
-            void run(
+            void download(
               () => downloadFile('/api/sales/reports/sales-margin/export-xlsx', { from: range.from, to: range.to, groupBy }, 'vanzari-marja.xlsx'),
               t('sales.an.exported'),
             )
@@ -436,6 +438,9 @@ function InitialCost({ row }: { readonly row: SalesMarginRowDto }) {
   );
 }
 
+const EMPTY_TARGET = { dimension: 1, dimensionId: '', measure: 1, value: '' };
+const DEFAULT_GROWTH = '5';
+
 /** Vânzări › Rapoarte › Ținte (02.03, V7 3.3; macheta v7-03): țintele lunii pe agent, zonă, echipă, grupă, canal sau client și realizatul lor. */
 export function SalesTargetsPage() {
   const [day, setDay] = useState(todayIso());
@@ -445,10 +450,31 @@ export function SalesTargetsPage() {
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Sales.Target.Manage') ?? false;
   const { busy, error, run } = useRunner();
-  const [draft, setDraft] = useState({ dimension: 1, dimensionId: '', measure: 1, value: '' });
+  const [draft, setDraft] = useState(EMPTY_TARGET);
   const [partner, setPartner] = useState<{ id: number; name: string }>();
-  const [growth, setGrowth] = useState('5');
+  const [growth, setGrowth] = useState(DEFAULT_GROWTH);
   const [generateFor, setGenerateFor] = useState<number>(1);
+  const targetGuard = useDraftGuard([draft, partner?.id]);
+  const generateGuard = useDraftGuard([growth, generateFor]);
+  /** Ce e inceput se salveaza pe luna aleasa: la alta luna intreaba si, dupa acord, goleste formularele (UI-18). */
+  const changeDay = (next: string) => {
+    const to = monthRange(next);
+    if (to.year === year && to.month === month) {
+      setDay(next);
+      return;
+    }
+    const started = unsavedChanges.anyInForm();
+    unsavedChanges.whenDiscarded(() => {
+      setDay(next);
+      if (!started) return;
+      setDraft(EMPTY_TARGET);
+      setPartner(undefined);
+      setGrowth(DEFAULT_GROWTH);
+      setGenerateFor(1);
+      targetGuard.markClean();
+      generateGuard.markClean();
+    }, 'form');
+  };
   const zones = useSalesZones();
   const channels = useSalesNomenclature(NomenclatureKind.salesChannel);
   const itemLookups = useItemLookups();
@@ -477,6 +503,7 @@ export function SalesTargetsPage() {
       () => {
         setDraft({ ...draft, dimensionId: '', value: '' });
         setPartner(undefined);
+        targetGuard.markClean();
       },
     );
   const remove = (row: SalesTargetRow) =>
@@ -493,7 +520,7 @@ export function SalesTargetsPage() {
       <section className="card">
         <div className="toolbar">
           <label className="inline-field">
-            {t('sales.an.monthOf')} <DateInput value={day} onChange={(v) => setDay(v ?? todayIso())} aria-label={t('sales.an.monthOf')} />
+            {t('sales.an.monthOf')} <DateInput value={day} onChange={(v) => changeDay(v ?? todayIso())} aria-label={t('sales.an.monthOf')} />
           </label>
           <strong>{monthText(year, month)}</strong>
         </div>
@@ -625,6 +652,7 @@ export function SalesTargetsPage() {
                 void run(
                   () => analysisApi.generateTargets(year, month, generateFor, growthPct),
                   (created) => t('sales.an.target.generated', { created }),
+                  () => generateGuard.markClean(),
                 )
               }
             >
@@ -643,7 +671,10 @@ export function SalesTargetsPage() {
 function TargetImport({ year, month }: { readonly year: number; readonly month: number }) {
   const { busy, error, run } = useRunner();
   const [file, setFile] = useState<File>();
-  const [result, setResult] = useState<TargetImportResult>();
+  // Verificarea tine de luna pentru care s-a facut: pe alta luna fisierul se verifica din nou.
+  const period = `${year}-${month}`;
+  const [checked, setChecked] = useState<{ readonly period: string; readonly result: TargetImportResult }>();
+  const result = checked?.period === period ? checked.result : undefined;
   const send = async (confirm: boolean) => {
     if (file === undefined) return;
     const content = await fileToBase64(file);
@@ -652,7 +683,7 @@ function TargetImport({ year, month }: { readonly year: number; readonly month: 
       (r) =>
         r.importedRows > 0 ? t('sales.an.import.saved', { count: r.importedRows }) : t('sales.an.import.checked', { valid: r.validRows, errors: r.errorRows }),
       (r) => {
-        setResult(r);
+        setChecked({ period, result: r });
         if (r.importedRows > 0) setFile(undefined);
       },
     );
@@ -671,7 +702,7 @@ function TargetImport({ year, month }: { readonly year: number; readonly month: 
           aria-label={t('sales.an.import.file')}
           onChange={(e) => {
             setFile(e.target.files?.[0]);
-            setResult(undefined);
+            setChecked(undefined);
           }}
         />
         <button type="button" className="btn ghost" disabled={busy || file === undefined} onClick={() => void send(false)}>

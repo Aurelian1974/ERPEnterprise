@@ -37977,6 +37977,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             lines: components["schemas"]["DeliveryPickLineInput"][];
+            /** Format: byte */
+            rowVersion: string;
         };
         RecordEInvoiceResponse: {
             /** Format: int64 */

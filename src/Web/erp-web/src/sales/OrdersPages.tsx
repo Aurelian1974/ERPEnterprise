@@ -5,6 +5,10 @@ import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { useDocumentForms } from '../components/useActionForm';
+import { useDocumentVersion, type DocumentVersion } from '../components/useDocumentVersion';
+import { useKeptTabs } from '../components/useKeptTabs';
+import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useProjected } from '../inventory/reservationsApi';
@@ -322,7 +326,7 @@ type Action = 'send' | 'close' | 'cancel' | 'release';
 
 /** Fisa comenzii (v3-05): valorile, liniile cu restul deschis, livrarile cu data promisa, semnele, aprobarea, proformele, trimiterile, reviziile. */
 export function SalesOrderPage() {
-  return <OrderScreen>{(o) => <OrderBody order={o} />}</OrderScreen>;
+  return <OrderScreen>{(o) => <OrderBody key={o.header.id} order={o} />}</OrderScreen>;
 }
 
 const openQty = (l: SalesOrderLine) => positiveDecimal(subtractDecimals(l.qtyBase, l.closedQtyBase));
@@ -330,11 +334,14 @@ const openQty = (l: SalesOrderLine) => positiveDecimal(subtractDecimals(l.qtyBas
 function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
   const h = order.header;
   const navigate = useNavigate();
+  const leave = useLeave();
   const user = useCurrentUser();
   const can = (p: string) => user.data?.permissions.includes(p) ?? false;
-  const { busy, error, run } = useRunner();
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, run, download } = useRunner(h.rowVersion);
   const [tab, setTab] = useState<Tab>('lines');
-  const [action, setAction] = useState<Action | undefined>();
+  const keeps = useKeptTabs(tab, ['pricing']);
+  const { form: action, round, show: setAction, leaveForms } = useDocumentForms<Action>();
   const [closeLine, setCloseLine] = useState<number | null>(null);
   const sends = useOrderSends(h.id);
   const proformas = useProformas({ salesOrderId: h.id }, can('Sales.Proforma.View'));
@@ -342,6 +349,10 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
   const s = h.status;
   const confirmed = s === OrderStatus.confirmed;
   const done = () => setAction(undefined);
+  const open = (next: Action, lineId: number | null = null) => {
+    if (next === action && lineId === closeLine) return;
+    leaveForms(next, () => setCloseLine(lineId));
+  };
   const rest = order.lines.some((l) => l.kind === LineKind.item && compareDecimals(openQty(l)) > 0);
 
   return (
@@ -405,10 +416,14 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  () => docsApi.deleteOrder(h.id, h.rowVersion),
-                  t('sales.doc.deleted'),
-                  () => void navigate('/vanzari/comenzi'),
+                leaveForms(
+                  undefined,
+                  () =>
+                    void run(
+                      () => docsApi.deleteOrder(h.id, version),
+                      t('sales.doc.deleted'),
+                      () => leave('/vanzari/comenzi'),
+                    ),
                 )
               }
             >
@@ -421,7 +436,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             </Link>
           )}
           {confirmed && can('Sales.Order.Confirm') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('send')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => open('send')}>
               {t((sends.data?.length ?? 0) > 0 ? 'sales.order.resendConfirmation' : 'sales.order.sendConfirmation')}
             </button>
           )}
@@ -431,7 +446,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             </Link>
           )}
           {confirmed && h.advanceHold && can('Sales.Order.ReleaseAdvanceHold') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('release')}>
+            <button type="button" className="btn" disabled={busy} onClick={() => open('release')}>
               {t('sales.order.releaseAdvance')}
             </button>
           )}
@@ -441,10 +456,14 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  async () => deliveryApi.generateNote(await transactionFor('Sales.DeliveryNote', 'AV-CV'), orderPicks(h.id, order.lines)),
-                  t('sales.order.noteCreated'),
-                  (r) => void navigate(`/vanzari/avize/${r.id}`),
+                leaveForms(
+                  undefined,
+                  () =>
+                    void run(
+                      async () => deliveryApi.generateNote(await transactionFor('Sales.DeliveryNote', 'AV-CV'), orderPicks(h.id, order.lines)),
+                      t('sales.order.noteCreated'),
+                      (r) => leave(`/vanzari/avize/${r.id}`),
+                    ),
                 )
               }
             >
@@ -457,10 +476,14 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               className="btn"
               disabled={busy}
               onClick={() =>
-                void run(
-                  async () => deliveryApi.generateOrder(await transactionFor('Sales.DeliveryOrder', 'DL-CV'), orderPicks(h.id, order.lines), null, null),
-                  t('sales.order.deliveryOrderCreated'),
-                  (r) => void navigate(`/vanzari/dispozitii/${r.id}`),
+                leaveForms(
+                  undefined,
+                  () =>
+                    void run(
+                      async () => deliveryApi.generateOrder(await transactionFor('Sales.DeliveryOrder', 'DL-CV'), orderPicks(h.id, order.lines), null, null),
+                      t('sales.order.deliveryOrderCreated'),
+                      (r) => leave(`/vanzari/dispozitii/${r.id}`),
+                    ),
                 )
               }
             >
@@ -468,20 +491,12 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             </button>
           )}
           {confirmed && rest && can('Sales.Order.CloseLine') && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => {
-                setCloseLine(null);
-                setAction('close');
-              }}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={() => open('close')}>
               {t('sales.order.closeRest')}
             </button>
           )}
           {h.number != null && (s === OrderStatus.confirmed || s === OrderStatus.pending || s === OrderStatus.draft) && can('Sales.Order.Cancel') && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => setAction('cancel')}>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => open('cancel')}>
               {t('sales.doc.cancel')}
             </button>
           )}
@@ -489,7 +504,7 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             type="button"
             className="btn ghost"
             disabled={busy}
-            onClick={() => void run(() => downloadFile(`/api/sales/orders/${h.id}/pdf`, {}, `Comanda ${h.number ?? h.id}.pdf`), t('sales.doc.pdfDone'))}
+            onClick={() => void download(() => downloadFile(`/api/sales/orders/${h.id}/pdf`, {}, `Comanda ${h.number ?? h.id}.pdf`), t('sales.doc.pdfDone'))}
           >
             {t('sales.doc.pdf')}
           </button>
@@ -499,7 +514,13 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             defaultRecipient={sends.data?.find((x) => x.recipient != null)?.recipient ?? null}
             busy={busy}
             onCancel={done}
-            onSend={(channel, recipient) => void run(() => docsApi.sendOrder(h.id, channel, recipient), t('sales.doc.sent'), done)}
+            onSend={(channel, recipient) =>
+              void run(
+                tracked(() => docsApi.sendOrder(h.id, channel, recipient)),
+                t('sales.doc.sent'),
+                done,
+              )
+            }
           />
         )}
         {action === 'release' && (
@@ -509,18 +530,31 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             required
             busy={busy}
             onCancel={done}
-            onSubmit={(reason) => void run(() => docsApi.releaseAdvance(h.id, reason, h.rowVersion), t('sales.order.advanceReleasedDone'), done)}
+            onSubmit={(reason) =>
+              void run(
+                tracked(() => docsApi.releaseAdvance(h.id, reason, version)),
+                t('sales.order.advanceReleasedDone'),
+                done,
+              )
+            }
           />
         )}
         {action === 'close' && (
           <ReasonForm
+            key={closeLine ?? 'all'}
             kind={ReasonKind.lineClose}
             title={t(closeLine === null ? 'sales.order.closeAllReason' : 'sales.order.closeLineReason')}
             action={t('sales.order.closeRest')}
             busy={busy}
+            // Inchiderea restului nu are nota pe server: fara camp, ca sa nu se piarda ce s-ar scrie in el.
+            extra={() => null}
             onCancel={done}
             onSubmit={(reasonId) =>
-              void run(() => docsApi.closeLines(h.id, closeLine === null ? null : [closeLine], reasonId, h.rowVersion), t('sales.order.closed'), done)
+              void run(
+                tracked(() => docsApi.closeLines(h.id, closeLine === null ? null : [closeLine], reasonId, version)),
+                t('sales.order.closed'),
+                done,
+              )
             }
           />
         )}
@@ -533,7 +567,11 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
             busy={busy}
             onCancel={done}
             onSubmit={(reasonId, note) =>
-              void run(() => docsApi.cancelOrder(h.id, reasonId, note.trim() === '' ? null : note.trim(), h.rowVersion), t('sales.doc.cancelledDone'), done)
+              void run(
+                tracked(() => docsApi.cancelOrder(h.id, reasonId, note.trim() === '' ? null : note.trim(), version)),
+                t('sales.doc.cancelledDone'),
+                done,
+              )
             }
           />
         )}
@@ -543,7 +581,9 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
         documentType={DocType.order}
         id={h.id}
         partnerId={h.partnerId}
-        rowVersion={h.rowVersion}
+        rowVersion={version}
+        tracked={tracked}
+        leaveForms={(work) => leaveForms(undefined, work)}
         pending={s === OrderStatus.pending || h.approvalHold}
         requiredLevel={h.requiredApprovalLevel}
         canDecide={can('Sales.Approval.Value')}
@@ -565,17 +605,33 @@ function OrderBody({ order }: { readonly order: SalesOrderDetail }) {
               order={order}
               canClose={confirmed && can('Sales.Order.CloseLine')}
               busy={busy}
-              onClose={(lineId) => {
-                setCloseLine(lineId);
-                setAction('close');
-              }}
-              onReopen={(lineId) => void run(() => docsApi.reopenLine(h.id, lineId, h.rowVersion), t('sales.order.reopened'))}
+              onClose={(lineId) => open('close', lineId)}
+              onReopen={(lineId) =>
+                leaveForms(
+                  undefined,
+                  () =>
+                    void run(
+                      tracked(() => docsApi.reopenLine(h.id, lineId, version)),
+                      t('sales.order.reopened'),
+                    ),
+                )
+              }
             />
           )}
-          {tab === 'pricing' && (
-            <OrderPricingPanel orderId={h.id} rowVersion={h.rowVersion} canJustify={(h.status === 1 || h.status === 3) && can('Sales.Order.Edit')} />
+          {keeps('pricing') && (
+            <div hidden={tab !== 'pricing'}>
+              <OrderPricingPanel
+                key={round}
+                orderId={h.id}
+                version={version}
+                tracked={tracked}
+                canJustify={(h.status === 1 || h.status === 3) && can('Sales.Order.Edit')}
+              />
+            </div>
           )}
-          {tab === 'promise' && <PromisePanel order={order} canEdit={can('Sales.Order.Edit')} />}
+          {tab === 'promise' && (
+            <PromisePanel order={order} canEdit={can('Sales.Order.Edit')} tracked={tracked} leaveForms={(work) => leaveForms(undefined, work)} />
+          )}
           {tab === 'proformas' &&
             (proformas.data === undefined ? (
               <p className="muted">{t('app.loading')}</p>
@@ -756,7 +812,17 @@ function OrderLinesTable({
 }
 
 /** Data promisa a unei linii (v3-06): disponibilul proiectat pe zile al gestiunii (S5) si livrarile liniei, cu data ceruta si cea promisa. */
-function PromisePanel({ order, canEdit }: { readonly order: SalesOrderDetail; readonly canEdit: boolean }) {
+function PromisePanel({
+  order,
+  canEdit,
+  tracked,
+  leaveForms,
+}: {
+  readonly order: SalesOrderDetail;
+  readonly canEdit: boolean;
+  readonly tracked: DocumentVersion['tracked'];
+  readonly leaveForms: (work: () => void) => void;
+}) {
   const stockable = order.lines.filter((l) => l.kind === LineKind.item && l.isStockable && l.itemVariantId != null);
   const [lineId, setLineId] = useState<number | undefined>(stockable[0]?.id);
   const line = stockable.find((l) => l.id === lineId);
@@ -776,7 +842,7 @@ function PromisePanel({ order, canEdit }: { readonly order: SalesOrderDetail; re
           ))}
         </select>
       </label>
-      {line !== undefined && <PromiseAnalysis order={order} line={line} canEdit={canEdit} />}
+      {line !== undefined && <PromiseAnalysis order={order} line={line} canEdit={canEdit} tracked={tracked} leaveForms={leaveForms} />}
       {projected.isError && <LoadError message={errorText(projected.error)} onRetry={() => void projected.refetch()} />}
       {projected.data !== undefined && (
         <>
@@ -840,12 +906,25 @@ function PromisePanel({ order, canEdit }: { readonly order: SalesOrderDetail; re
  * Analiza livrarilor liniei (v3-06), calculata pe server din proiectatul S5: disponibilul la data ceruta, lipsa, ziua acoperirii, data de risc
  * si propunerea de impartire (partea disponibila la data ceruta, restul la acoperire). Aplicarea salveaza ciorna sau revizuieste comanda confirmata.
  */
-function PromiseAnalysis({ order, line, canEdit }: { readonly order: SalesOrderDetail; readonly line: SalesOrderLine; readonly canEdit: boolean }) {
+function PromiseAnalysis({
+  order,
+  line,
+  canEdit,
+  tracked,
+  leaveForms,
+}: {
+  readonly order: SalesOrderDetail;
+  readonly line: SalesOrderLine;
+  readonly canEdit: boolean;
+  readonly tracked: DocumentVersion['tracked'];
+  /** Impartirea pleaca de la comanda salvata: ce e inceput in formularele ei se pierde numai cu acordul utilizatorului. */
+  readonly leaveForms: (work: () => void) => void;
+}) {
   const h = order.header;
   const analysis = useLinePromise(h.id, line.id);
-  const { busy, error, run } = useRunner();
+  const { busy, error, run } = useRunner(h.rowVersion);
   const editable = canEdit && (h.status === OrderStatus.draft || h.status === OrderStatus.confirmed);
-  if (analysis.isError) return <LoadError message={errorText(analysis.error)} onRetry={() => void analysis.refetch()} />;
+  if (analysis.isLoadingError) return <LoadError message={errorText(analysis.error)} onRetry={() => void analysis.refetch()} />;
   const a = analysis.data;
   if (a === undefined)
     return (
@@ -857,9 +936,15 @@ function PromiseAnalysis({ order, line, canEdit }: { readonly order: SalesOrderD
   const apply = (scheduleId: number, parts: readonly { date: string; qty: number | string }[]) => {
     const index = line.schedules.findIndex((s) => s.id === scheduleId);
     const body = toSaveOrder(withSplit(draftOfOrder(order), line.lineNo, index, parts));
-    void run(
-      () => (h.status === OrderStatus.confirmed ? docsApi.reviseOrder(h.id, t('sales.order.promise.splitReason'), body) : docsApi.saveOrder(body)),
-      t('sales.order.promise.splitDone'),
+    leaveForms(
+      () =>
+        void run(
+          // Corpul e comanda citita, cu versiunea ei: dupa o recitire esuata, a doua impartire e refuzata, nu o strica pe prima.
+          tracked<{ readonly rowVersion: string }>(() =>
+            h.status === OrderStatus.confirmed ? docsApi.reviseOrder(h.id, t('sales.order.promise.splitReason'), body) : docsApi.saveOrder(body),
+          ),
+          t('sales.order.promise.splitDone'),
+        ),
     );
   };
   return (

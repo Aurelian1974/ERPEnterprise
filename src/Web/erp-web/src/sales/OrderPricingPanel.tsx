@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import type { DocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { t, type TextKey } from '../i18n';
 import {
   ExceptionKind,
@@ -27,45 +30,52 @@ const exceptionValue = (kind: number, value: number | string) =>
  */
 export function OrderPricingPanel({
   orderId,
-  rowVersion,
+  version,
+  tracked,
   canJustify,
   quote = false,
-}: {
+}: DocumentVersion & {
   readonly orderId: number;
-  readonly rowVersion: string;
   readonly canJustify: boolean;
   readonly quote?: boolean;
 }) {
   const orderPricing = useOrderPricing(quote ? undefined : orderId);
   const quotePricing = useQuotePricing(quote ? orderId : undefined);
   const pricing = quote ? quotePricing : orderPricing;
-  if (pricing.isError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
+  if (pricing.isLoadingError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
   if (pricing.data === undefined) return <p className="muted">{t('app.loading')}</p>;
   const justify = (reasonId: number | null, note: string | null) =>
-    (quote ? discountsApi.justifyQuote : discountsApi.justify)(orderId, reasonId, note, rowVersion);
-  return <PricingBody p={pricing.data} canJustify={canJustify} justify={justify} />;
+    tracked(() => (quote ? discountsApi.justifyQuote : discountsApi.justify)(orderId, reasonId, note, version))();
+  return <PricingBody p={pricing.data} canJustify={canJustify} justify={justify} version={version} />;
 }
 
 /**
  * Proforma scrisă de mână și factura fără sursă › Prețuri (V2 3.9): excepțiile prețurilor scrise, motivul și cererea de aprobare; documentul se
  * emite / validează după aprobare. Fără excepții, panoul nu apare.
  */
-export function DraftPricingPanel({
+function DraftPricingPanel({
   kind,
   id,
   isDraft,
   canEdit,
   pendingApproval,
-}: {
+  version,
+  tracked,
+  round,
+  leaveForms,
+}: DocumentVersion & {
   readonly kind: DraftPricingKind;
   readonly id: number;
   readonly isDraft: boolean;
   readonly canEdit: boolean;
   readonly pendingApproval: boolean;
+  /** Intră în `key`-ul justificării: crește la `leaveForms`, care o golește. */
+  readonly round: string;
+  readonly leaveForms: (work: () => void) => void;
 }) {
   const pricing = useDraftPricing(kind, id);
-  const { busy, error, run } = useRunner();
-  if (pricing.isError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
+  const { busy, error, run } = useRunner(version);
+  if (pricing.isLoadingError) return <LoadError message={errorText(pricing.error)} onRetry={() => void pricing.refetch()} />;
   const p = pricing.data;
   if (p === undefined || (p.exceptions.length === 0 && p.discounts.length === 0)) return null;
   const level = p.state.priceApprovalLevel;
@@ -74,9 +84,11 @@ export function DraftPricingPanel({
     <section className="card" aria-labelledby={`px-${kind}-${id}`}>
       <h2 id={`px-${kind}-${id}`}>{t('sales.doc.tab.pricing')}</h2>
       <PricingBody
+        key={`${id}-${round}`}
         p={p}
         canJustify={isDraft && canEdit}
-        justify={(reasonId, note) => discountsApi.justifyDraft(kind, id, reasonId, note, p.state.rowVersion)}
+        version={version}
+        justify={(reasonId, note) => tracked(() => discountsApi.justifyDraft(kind, id, reasonId, note, version))()}
       />
       {canRequest && (
         <>
@@ -86,7 +98,15 @@ export function DraftPricingPanel({
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => discountsApi.requestPriceApproval(kind, id), t('sales.px.requested'))}
+              onClick={() =>
+                leaveForms(
+                  () =>
+                    void run(
+                      tracked(() => discountsApi.requestPriceApproval(kind, id)),
+                      t('sales.px.requested'),
+                    ),
+                )
+              }
             >
               {t('sales.px.request')}
             </button>
@@ -107,10 +127,15 @@ export function DraftPriceApproval({
   partnerId,
   isDraft,
   canEdit,
-}: {
+  version,
+  tracked,
+  sheetRound,
+}: DocumentVersion & {
   readonly kind: DraftPricingKind;
   readonly id: number;
   readonly partnerId: number;
+  /** Crește când o acțiune a fișei pleacă după „Renunț”: justificarea începută se golește. */
+  readonly sheetRound: number;
   readonly isDraft: boolean;
   readonly canEdit: boolean;
 }) {
@@ -120,15 +145,35 @@ export function DraftPriceApproval({
   const user = useCurrentUser();
   const last = history.data?.[0];
   const pending = isDraft && pricing.data?.state.priceApprovalLevel != null && last?.action === 1;
+  // La „Renunț” justificarea începută se golește: cererea și decizia pleacă fără ea.
+  const [round, setRound] = useState(0);
+  const leaveForms = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      setRound((n) => n + 1);
+      work();
+    }, 'form');
   return (
     <>
-      <DraftPricingPanel kind={kind} id={id} isDraft={isDraft} canEdit={canEdit} pendingApproval={pending} />
+      <DraftPricingPanel
+        kind={kind}
+        id={id}
+        isDraft={isDraft}
+        canEdit={canEdit}
+        pendingApproval={pending}
+        version={version}
+        tracked={tracked}
+        round={`${sheetRound}-${round}`}
+        leaveForms={leaveForms}
+      />
       {pricing.data !== undefined && (
         <ApprovalPanel
           documentType={documentType}
           id={id}
           partnerId={partnerId}
+          // Se aprobă prețurile de pe ecran, deci cu versiunea lor, nu cu cea a documentului recitit între timp.
           rowVersion={pricing.data.state.rowVersion}
+          tracked={tracked}
+          leaveForms={leaveForms}
           pending={pending}
           requiredLevel={pricing.data.state.priceApprovalLevel ?? null}
           showContext={false}
@@ -143,15 +188,13 @@ function PricingBody({
   p,
   canJustify,
   justify,
+  version,
 }: {
   readonly p: OrderPricing;
   readonly canJustify: boolean;
+  readonly version: string;
   readonly justify: (reasonId: number | null, note: string | null) => Promise<unknown>;
 }) {
-  const reasons = useReasons(REASON_PRICE_EXCEPTION);
-  const { busy, error, run } = useRunner();
-  const [reasonId, setReasonId] = useState<number | undefined>();
-  const [note, setNote] = useState('');
   const blocked = p.exceptions.some(isBlocked);
   const level = p.state.priceApprovalLevel;
   return (
@@ -276,46 +319,59 @@ function PricingBody({
         </>
       )}
 
-      {canJustify && p.exceptions.length > 0 && !blocked && (
-        <div className="banner info">
-          <h3>{t('sales.px.justify')}</h3>
-          <p className="muted small">{t('sales.px.justifyHelp')}</p>
-          <div className="form-grid">
-            <label>
-              {t('sales.ret.reason')}
-              <select className="cell-input" value={reasonId ?? ''} onChange={(e) => setReasonId(e.target.value === '' ? undefined : Number(e.target.value))}>
-                <option value="">{t('sales.doc.chooseReason')}</option>
-                {reasons.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.code} · {r.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('field.notes')}
-              <input className="cell-input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-            </label>
-          </div>
-          <ErrorBanner message={error} />
-          <div className="actions">
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy || (reasonId === undefined && note.trim() === '')}
-              onClick={() =>
-                void run(
-                  () => justify(reasonId ?? null, note.trim() === '' ? null : note.trim()),
-                  t('sales.px.justified'),
-                  () => setNote(''),
-                )
-              }
-            >
-              {t('sales.px.saveJustify')}
-            </button>
-          </div>
-        </div>
-      )}
+      {canJustify && p.exceptions.length > 0 && !blocked && <JustifyForm justify={justify} version={version} />}
     </>
+  );
+}
+
+/** Motivul și nota excepțiilor de preț; componentă proprie, ca garda (UI-18) să țină numai cât formularul e pe ecran. */
+function JustifyForm({ justify, version }: { readonly justify: (reasonId: number | null, note: string | null) => Promise<unknown>; readonly version: string }) {
+  const reasons = useReasons(REASON_PRICE_EXCEPTION);
+  const { busy, error, run } = useRunner(version);
+  const [reasonId, setReasonId] = useState<number | undefined>();
+  const [note, setNote] = useState('');
+  const guard = useDraftGuard([reasonId, note]);
+  return (
+    <div className="banner info">
+      <h3>{t('sales.px.justify')}</h3>
+      <p className="muted small">{t('sales.px.justifyHelp')}</p>
+      <div className="form-grid">
+        <label>
+          {t('sales.ret.reason')}
+          <select className="cell-input" value={reasonId ?? ''} onChange={(e) => setReasonId(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <option value="">{t('sales.doc.chooseReason')}</option>
+            {reasons.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.code} · {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('field.notes')}
+          <input className="cell-input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || (reasonId === undefined && note.trim() === '')}
+          onClick={() =>
+            void run(
+              () => justify(reasonId ?? null, note.trim() === '' ? null : note.trim()),
+              t('sales.px.justified'),
+              () => {
+                setNote('');
+                guard.markClean();
+              },
+            )
+          }
+        >
+          {t('sales.px.saveJustify')}
+        </button>
+      </div>
+    </div>
   );
 }

@@ -1,12 +1,11 @@
 import { decimalOf } from '../format/money';
-import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { t, type TextKey } from '../i18n';
 import { discountKeys, discountsApi, usePriceSettings, type PriceSettings } from './discountsApi';
 import { useRunner } from './DocumentParts';
@@ -33,7 +32,7 @@ export function PriceSettingsTab({ user }: { readonly user: CurrentUser }) {
   const canSave = user.permissions.includes('Sales.Settings.Manage');
   return (
     <>
-      {settings.data === undefined ? loading(settings) : <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />}
+      {settings.data === undefined ? loading(settings) : <SettingsForm initial={settings.data} canSave={canSave} />}
       <LevelsCard />
     </>
   );
@@ -51,14 +50,25 @@ const choices: Record<Choice, readonly number[]> = {
 
 function SettingsForm({ initial, canSave }: { readonly initial: PriceSettings; readonly canSave: boolean }) {
   const queryClient = useQueryClient();
-  const baseline = useMemo(() => ({ ...initial }), [initial]);
-  const baseTexts = useMemo(() => ({ maxTotal: numberText(initial.maxTotalDiscountPct), minMargin: numberText(initial.minMarginPct) }), [initial]);
-  const [draft, setDraft] = useState(baseline);
-  const [texts, setTexts] = useState(baseTexts);
+  const { rowVersion, maxTotalDiscountPct, minMarginPct, ...values } = initial;
+  const server = { ...values, maxTotal: numberText(maxTotalDiscountPct), minMargin: numberText(minMarginPct) };
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(server, rowVersion);
   const { busy, error, run } = useRunner();
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline) || JSON.stringify(texts) !== JSON.stringify(baseTexts);
-  const { markClean } = useUnsavedChanges(dirty);
-  const errors = { maxTotal: pctInvalid(texts.maxTotal), minMargin: pctInvalid(texts.minMargin, -100) };
+  const errors = { maxTotal: pctInvalid(draft.maxTotal), minMargin: pctInvalid(draft.minMargin, -100) };
+  const save = () => {
+    const { maxTotal, minMargin, ...body } = draft;
+    void run(async () => {
+      const answer = await discountsApi.saveSettings({
+        ...body,
+        maxTotalDiscountPct: decimalOf(parseNumber(maxTotal)),
+        minMarginPct: decimalOf(parseNumber(minMargin)),
+        rowVersion: version ?? rowVersion,
+      });
+      saved(draft, answer.rowVersion);
+      await queryClient.invalidateQueries({ queryKey: discountKeys.all });
+      return answer;
+    }, t('common.saved'));
+  };
   const head = (key: string) => (
     <span>
       <strong>{t(`sales.pcfg.${key}` as TextKey)}</strong>
@@ -68,7 +78,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PriceSettings; r
   const choice = (key: Choice) => (
     <label className="setting-row">
       {head(key)}
-      <select className="cell-input" value={draft[key]} disabled={!canSave} onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}>
+      <select className="cell-input" value={draft[key]} disabled={!canSave} onChange={(e) => set({ [key]: Number(e.target.value) })}>
         {choices[key].map((v) => (
           <option key={v} value={v}>
             {t(`sales.pcfg.${key}.${v}` as TextKey)}
@@ -80,7 +90,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PriceSettings; r
   const flag = (key: Flag) => (
     <label className="setting-row">
       {head(key)}
-      <select className="cell-input" value={draft[key] ? '1' : '0'} disabled={!canSave} onChange={(e) => setDraft({ ...draft, [key]: e.target.value === '1' })}>
+      <select className="cell-input" value={draft[key] ? '1' : '0'} disabled={!canSave} onChange={(e) => set({ [key]: e.target.value === '1' })}>
         <option value="1">{t('common.yes')}</option>
         <option value="0">{t('common.no')}</option>
       </select>
@@ -93,10 +103,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: PriceSettings; r
         <input
           className="cell-input num"
           inputMode="decimal"
-          value={texts[key]}
+          value={draft[key]}
           disabled={!canSave}
           aria-invalid={errors[key]}
-          onChange={(e) => setTexts({ ...texts, [key]: e.target.value })}
+          onChange={(e) => set({ [key]: e.target.value })}
         />
         {errors[key] && (
           <span className="field-error" role="alert">
@@ -123,37 +133,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: PriceSettings; r
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || !dirty}
-            onClick={() => {
-              setDraft(baseline);
-              setTexts(baseTexts);
-            }}
-          >
+          <button type="button" className="btn" disabled={busy || !isDirty} onClick={reset}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !dirty || errors.maxTotal || errors.minMargin}
-            onClick={() =>
-              void run(
-                async () => {
-                  const saved = await discountsApi.saveSettings({
-                    ...draft,
-                    maxTotalDiscountPct: decimalOf(parseNumber(texts.maxTotal)),
-                    minMarginPct: decimalOf(parseNumber(texts.minMargin)),
-                  });
-                  await queryClient.invalidateQueries({ queryKey: discountKeys.all });
-                  return saved;
-                },
-                t('common.saved'),
-                markClean,
-              )
-            }
-          >
+          <button type="button" className="btn primary" disabled={busy || !isDirty || errors.maxTotal || errors.minMargin} onClick={save}>
             {t('common.save')}
           </button>
         </div>
