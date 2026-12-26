@@ -6,6 +6,7 @@ import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
@@ -45,6 +46,12 @@ export function PartnerFinancePage() {
   });
   const balance = usePartnerBalance(partnerId);
   const [tab, setTab] = useState<Tab>('open');
+  // Profilul rămâne montat după prima deschidere: schimbarea tab-ului nu pierde ce s-a scris în el (UI-18).
+  const [profileOpened, setProfileOpened] = useState(false);
+  const openTab = (next: Tab) => {
+    setTab(next);
+    if (next === 'profile') setProfileOpened(true);
+  };
   const ron = (role: number) => (balance.data ?? []).filter((b) => b.role === role).map((b) => b.balanceRon);
   const ronTotal = (role: number) => sumAmounts(ron(role));
   const overdue = sumAmounts((balance.data ?? []).filter((b) => b.role === Role.Customer).map((b) => b.overdueRon));
@@ -96,7 +103,7 @@ export function PartnerFinancePage() {
       </div>
       <div className="tabs" role="tablist" aria-label={partner.data?.name ?? t('settle.sheet.title')}>
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}>
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => openTab(key)}>
             {label}
           </button>
         ))}
@@ -105,7 +112,11 @@ export function PartnerFinancePage() {
         {tab === 'open' && <OpenItemsTab partnerId={partnerId} user={user} />}
         {tab === 'documents' && <DocumentsTab partnerId={partnerId} />}
         {tab === 'allocations' && <AllocationsTab partnerId={partnerId} canUndo={user.permissions.includes('Fin.Allocation.Undo')} />}
-        {tab === 'profile' && <ProfileTab partnerId={partnerId} user={user} />}
+        {profileOpened && (
+          <div hidden={tab !== 'profile'}>
+            <ProfileTab key={partnerId} partnerId={partnerId} user={user} />
+          </div>
+        )}
       </section>
       {amountSign(customer) > 0 && amountSign(supplier) < 0 && (
         <div className="banner info">{t('settle.sheet.canCompensate', { amount: formatAmount(minAmount(customer, negateAmount(supplier))) })}</div>
@@ -484,6 +495,7 @@ function ProfileEditor({
   const { notify } = useNotifier();
   const [draft, setDraft] = useState(profile);
   const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard(draft);
   const canEdit = user.permissions.includes('Fin.PartnerProfile.Manage');
   const canBlock = user.permissions.includes('Fin.OpenItem.BlockPayment');
   const set = (patch: Partial<FinanceProfile>) => setDraft({ ...draft, ...patch });
@@ -509,6 +521,7 @@ function ProfileEditor({
           },
         }),
       );
+      guard.markClean();
       notify(t('common.saved'));
       await queryClient.invalidateQueries({ queryKey: settlementKeys.partner(partnerId) });
     } catch (e) {

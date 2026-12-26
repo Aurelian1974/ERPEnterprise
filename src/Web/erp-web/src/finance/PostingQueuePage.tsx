@@ -8,6 +8,8 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { LoadError } from '../components/LoadError';
@@ -46,6 +48,12 @@ export function PostingQueuePage() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [selected, setSelected] = useState<number | undefined>();
+  const open = (id: number) => {
+    if (id === selected) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setSelected(id);
+    });
+  };
   const [error, setError] = useState<string | undefined>();
   const queue = useQuery({
     queryKey: queueKeys.all,
@@ -153,7 +161,7 @@ export function PostingQueuePage() {
                     </th>
                   </tr>
                   {group.map((i) => (
-                    <tr key={i.id} className={i.id === selected ? 'picked' : undefined} onClick={() => setSelected(i.id)}>
+                    <tr key={i.id} className={i.id === selected ? 'picked' : undefined} onClick={() => open(i.id)}>
                       <td>
                         <span className="strong">{i.sourceDocumentNumber ?? i.sourceDocumentType ?? i.eventType}</span>
                         <div className="muted small">{(i.details ?? '').length > 90 ? `${(i.details ?? '').slice(0, 90)}…` : i.details}</div>
@@ -254,6 +262,7 @@ function RoleAccountForm({ role, count }: { readonly role: string; readonly coun
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [code, setCode] = useState('');
+  const guard = useDraftGuard(code);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
@@ -265,6 +274,7 @@ function RoleAccountForm({ role, count }: { readonly role: string; readonly coun
     setBusy(true);
     try {
       unwrap(await api.PUT('/api/finance/gl-account-roles/{role}', { params: { path: { role } }, body: { role, accountId: account.id } }));
+      guard.markClean();
       const result = unwrap(await api.POST('/api/finance/posting-queue/retry', { body: { id: null, reason: 1 } }));
       notify(t('queue.roleSaved', { posted: result.posted, left: result.stillQueued }));
       await queryClient.invalidateQueries({ queryKey: queueKeys.all });

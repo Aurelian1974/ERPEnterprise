@@ -9,6 +9,7 @@ import type { CurrentUser } from '../api/session';
 import { useDimensions } from '../dimensions/dimensionsApi';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { t } from '../i18n';
 import { formatAmount } from './cashApi';
 import { balance, formula, fromCents, toCents } from './entryModel';
@@ -103,6 +104,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
           description: l.description ?? '',
         })),
   );
+  const guard = useDraftGuard([journalId, date, description, documentRef, rows]);
   const [error, setError] = useState<string | undefined>();
   const journal = journalId ?? journals.data?.find((j) => j.code === 'DV')?.id;
   const totals = balance(rows);
@@ -141,6 +143,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
         entry === undefined
           ? unwrap(await api.POST('/api/finance/journal-entries', { body }))
           : unwrap(await api.PUT('/api/finance/journal-entries/{id}', { params: { path: { id: entry.id } }, body }));
+      guard.markClean();
       if (validate) {
         unwrap(
           await api.POST('/api/finance/journal-entries/{id}/validate', {
@@ -352,7 +355,14 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
         )}
         <ErrorBanner message={error} />
         <div className="actions">
-          <button type="button" className="btn" onClick={() => void navigate('/finante/contabilitate/note')}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              guard.markClean();
+              void navigate('/finante/contabilitate/note');
+            }}
+          >
             {t('common.cancel')}
           </button>
           <button type="button" className="btn" onClick={() => void save(false)}>

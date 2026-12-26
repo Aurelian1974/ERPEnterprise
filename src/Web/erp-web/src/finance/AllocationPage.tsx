@@ -1,5 +1,5 @@
 import { absDecimal, amountSign, decimalText, negateAmount, sumAmounts } from '../format/money';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,8 @@ import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { t } from '../i18n';
 import { usePartnerBlock } from '../partners/blockApi';
@@ -49,12 +51,41 @@ export function AllocationPage() {
   const [params, setParams] = useSearchParams();
   const initial = Number(params.get('partener')) || null;
   const form = useForm<{ partnerId: number | null }>({ defaultValues: { partnerId: initial } });
-  const partnerId = useWatch({ control: form.control, name: 'partnerId' }) ?? undefined;
+  const chosen = useWatch({ control: form.control, name: 'partnerId' }) ?? undefined;
+  // UI-18: partidele bifate ale partenerului dinainte se pierd numai cu acordul utilizatorului; „Rămân” readuce partenerul în câmp.
+  const [partnerId, setPartnerId] = useState(chosen);
+  // Câmpul readus la partenerul dinainte se reface cu el în listă: căutarea poate să-l fi scos din opțiuni.
+  const [kept, setKept] = useState<{ readonly revision: number; readonly partner: Option | undefined }>({ revision: 0, partner: undefined });
   const current = useQuery({
-    queryKey: ['core', 'partners', initial],
-    queryFn: async () => unwrap(await api.GET('/api/core/partners/{id}', { params: { path: { id: initial ?? 0 } } })),
-    enabled: initial !== null,
+    queryKey: ['core', 'partners', partnerId ?? 0],
+    queryFn: async () => unwrap(await api.GET('/api/core/partners/{id}', { params: { path: { id: partnerId ?? 0 } } })),
+    enabled: partnerId !== undefined,
   });
+  const currentId = current.data?.id;
+  const currentName = current.data?.name;
+  const option = useMemo<Option | undefined>(
+    () => (currentId === undefined || currentName === undefined ? undefined : { value: String(currentId), text: currentName }),
+    [currentId, currentName],
+  );
+  // Partenerul din adresă intră în listă de la început; mai târziu lista nu se schimbă la fiecare alegere (UI-12).
+  const [fromUrl, setFromUrl] = useState<Option | undefined>();
+  if (initial !== null && fromUrl === undefined && option !== undefined) {
+    setFromUrl(option);
+  }
+  const asked = useRef<number | null | undefined>(null);
+  useEffect(() => {
+    if (chosen === partnerId || asked.current === chosen) return;
+    asked.current = chosen;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      asked.current = null;
+      if (discard) {
+        setPartnerId(chosen);
+        return;
+      }
+      form.setValue('partnerId', partnerId ?? null);
+      setKept((k) => ({ revision: k.revision + 1, partner: option }));
+    });
+  }, [chosen, partnerId, form, option]);
   const [role, setRole] = useState<number>(Number(params.get('rol')) === Role.Supplier ? Role.Supplier : Role.Customer);
   const items = useOpenItems(partnerId, true, role);
   const allocations = usePartnerAllocations(partnerId, role);
@@ -88,13 +119,14 @@ export function AllocationPage() {
       <section className="card">
         <div className="toolbar-row">
           <div className="alloc-partner">
-            {(initial === null || current.data !== undefined) && (
+            {(initial === null || fromUrl !== undefined) && (
               <SearchSelectField
+                key={kept.revision}
                 control={form.control}
                 name="partnerId"
                 label={t('settle.col.partner')}
                 search={searchPartners}
-                current={current.data === undefined ? undefined : { value: String(current.data.id), text: current.data.name }}
+                current={kept.partner ?? fromUrl}
               />
             )}
           </div>
@@ -106,8 +138,12 @@ export function AllocationPage() {
                 className={role === r ? 'chip on' : 'chip'}
                 aria-pressed={role === r}
                 onClick={() => {
-                  setRole(r);
-                  choose({ rol: r, ...(partnerId === undefined ? {} : { partener: partnerId }) });
+                  if (r === role) return;
+                  void unsavedChanges.confirmDiscard('form').then((discard) => {
+                    if (!discard) return;
+                    setRole(r);
+                    choose({ rol: r, ...(partnerId === undefined ? {} : { partener: partnerId }) });
+                  });
                 }}
               >
                 {t(r === Role.Customer ? 'settle.alloc.asCustomer' : 'settle.alloc.asSupplier')}
@@ -117,7 +153,7 @@ export function AllocationPage() {
         </div>
         {partnerId === undefined ? (
           <p className="muted">{t('settle.alloc.pick')}</p>
-        ) : items.isError ? (
+        ) : items.isError && items.data === undefined ? (
           <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
         ) : items.data === undefined || blockPending ? (
           <p className="muted" role="status">
@@ -130,8 +166,9 @@ export function AllocationPage() {
                 {blockNotice}
               </div>
             )}
+            {items.isError && <LoadError message={items.error.message} onRetry={() => void items.refetch()} />}
             <Workbench
-              key={`${partnerId}-${role}-${items.dataUpdatedAt}`}
+              key={`${partnerId}-${role}`}
               partnerId={partnerId}
               role={role}
               items={items.data}
@@ -168,7 +205,9 @@ function Workbench({
   const { notify } = useNotifier();
   const debits = items.filter((i) => Number(i.openAmount) > 0);
   const credits = items.filter((i) => Number(i.openAmount) < 0);
-  const [picked, setPicked] = useState<ReadonlyMap<number, string>>(new Map());
+  const [marked, setPicked] = useState<ReadonlyMap<number, string>>(new Map());
+  // Bifele rămân după reîncărcarea partidelor (UI-18); cele ale partidelor închise între timp nu mai contează.
+  const picked = useMemo<ReadonlyMap<number, string>>(() => new Map([...marked].filter(([id]) => items.some((i) => i.openItemId === id))), [marked, items]);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const threshold = useQuery({
@@ -176,9 +215,20 @@ function Workbench({
     queryFn: async () => unwrap(await api.GET('/api/finance/write-offs/threshold')),
     enabled: canWriteOff,
   });
-  const [suggestions, setSuggestions] = useState<ReturnType<typeof proposeCombinations> | undefined>();
+  // Propunerile urmează partidele: după reîncărcare nu mai cuprind una închisă între timp.
+  const [suggesting, setSuggesting] = useState(false);
+  const suggestions = useMemo(() => (suggesting ? proposeCombinations(items) : undefined), [suggesting, items]);
   const [adjust, setAdjust] = useState(false);
   const [reason, setReason] = useState(2);
+  // Fără nimic bifat nu e ce ajusta: ajustarea și motivul revin la valorile de pornire, oricum s-ar fi scos bifele.
+  if (picked.size === 0 && (adjust || reason !== 2)) {
+    setAdjust(false);
+    setReason(2);
+  }
+  // Ajustarea se poate cere numai cu partide bifate, deci bifele spun singure dacă e ceva nesalvat.
+  const guard = useDraftGuard(picked);
+
+  const clear = () => setPicked(new Map());
 
   const amountOf = (id: number) => parseAmount(picked.get(id) ?? '') ?? '0';
   const sum = (list: readonly OpenItem[]) => sumAmounts(list.filter((i) => picked.has(i.openItemId)).map((i) => amountOf(i.openItemId)));
@@ -201,7 +251,6 @@ function Workbench({
     setPicked(next);
   };
 
-  const suggest = () => setSuggestions(proposeCombinations(items));
   const apply = (proposal: { readonly creditId: number; readonly debitIds: readonly number[] }) => {
     const next = new Map<number, string>();
     for (const id of [proposal.creditId, ...proposal.debitIds]) {
@@ -242,7 +291,9 @@ function Workbench({
         );
       }
       notify(t(adjust && small.length > 0 ? 'settle.alloc.adjusted' : 'settle.alloc.done', { count: pairs.length }));
-      setPicked(new Map());
+      clear();
+      setSuggesting(false);
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: settlementKeys.all });
     } catch (e) {
       if (!confirm && e instanceof ApiError && e.code !== undefined && warnings.has(e.code) && window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)) {
@@ -342,10 +393,10 @@ function Workbench({
           <button type="button" className="btn ghost" onClick={fifo}>
             {t('settle.alloc.fifo')}
           </button>
-          <button type="button" className="btn ghost" onClick={suggest}>
+          <button type="button" className="btn ghost" onClick={() => setSuggesting(true)}>
             {t('settle.alloc.suggest')}
           </button>
-          <button type="button" className="btn ghost" disabled={picked.size === 0} onClick={() => setPicked(new Map())}>
+          <button type="button" className="btn ghost" disabled={picked.size === 0} onClick={clear}>
             {t('settle.alloc.clear')}
           </button>
           <button type="button" className="btn primary" disabled={busy || picked.size === 0} onClick={() => void allocate()}>

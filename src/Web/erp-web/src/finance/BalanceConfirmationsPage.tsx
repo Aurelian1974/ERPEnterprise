@@ -7,6 +7,9 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
@@ -64,7 +67,6 @@ export function BalanceConfirmationsPage() {
   const { notify } = useNotifier();
   const [batchId, setBatchId] = useState<number | undefined>();
   const [filter, setFilter] = useState<ConfirmationFilter>('all');
-  const [selected, setSelected] = useState<number | undefined>();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [warning, setWarning] = useState<string | undefined>();
@@ -77,7 +79,22 @@ export function BalanceConfirmationsPage() {
   const batches = list.data?.batches ?? [];
   const batch = batches.find((b) => b.id === (batchId ?? list.data?.items[0]?.batchId)) ?? batches[0];
   const items = filterConfirmations(list.data?.items ?? [], filter);
-  const current = (list.data?.items ?? []).find((c) => c.id === selected) ?? items[0];
+  const {
+    current: openId,
+    select,
+    set: setSelected,
+  } = useGuardedSelection(
+    // Cât se încarcă alt lot, confirmările celui dinainte rămân în listă, dar fișa lor nu.
+    list.isPlaceholderData ? [] : items.map((c) => c.id),
+  );
+  const current = list.isPlaceholderData ? undefined : ((list.data?.items ?? []).find((c) => c.id === openId) ?? items[0]);
+  /** Alt lot aduce alte confirmări: răspunsul nesalvat al celei deschise se pierde numai cu acordul utilizatorului (UI-18). */
+  const openBatch = async (id: number) => {
+    if (await unsavedChanges.confirmDiscard('form')) {
+      setBatchId(id);
+      setSelected(undefined);
+    }
+  };
 
   const send = async (onlyUnanswered: boolean) => {
     if (batch === undefined) return;
@@ -112,14 +129,7 @@ export function BalanceConfirmationsPage() {
           {batches.length > 0 && (
             <label className="inline">
               {t('conf.batch')}{' '}
-              <select
-                className="cell-input"
-                value={batch?.id ?? ''}
-                onChange={(e) => {
-                  setBatchId(Number(e.target.value));
-                  setSelected(undefined);
-                }}
-              >
+              <select className="cell-input" value={batch?.id ?? ''} onChange={(e) => void openBatch(Number(e.target.value))}>
                 {batches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {t('conf.batchText', { number: b.number, date: isoToRo(b.asOfDate) })}
@@ -139,10 +149,7 @@ export function BalanceConfirmationsPage() {
         <GenerateForm
           onDone={(id) => {
             setCreating(false);
-            if (id !== undefined) {
-              setBatchId(id);
-              setSelected(undefined);
-            }
+            if (id !== undefined) void openBatch(id);
           }}
         />
       )}
@@ -231,8 +238,8 @@ export function BalanceConfirmationsPage() {
                       key={c.id}
                       className={c.id === current?.id ? 'clickable picked' : 'clickable'}
                       tabIndex={0}
-                      onClick={() => setSelected(c.id)}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelected(c.id)}
+                      onClick={() => !list.isPlaceholderData && void select(c.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && !list.isPlaceholderData && void select(c.id)}
                     >
                       <td>
                         <div className="strong">{c.partnerName}</div>
@@ -266,6 +273,8 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState({ asOf: isoToday(), role: '' as '' | '1' | '2', minBalance: '5000' });
+  // Stă deasupra listei și rămâne deschis la altă confirmare: întreabă numai la plecarea de pe ecran.
+  const guard = useDraftGuard(draft, 'page');
   const [error, setError] = useState<string | undefined>();
   const minBalance = parseAmount(draft.minBalance);
 
@@ -277,6 +286,7 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
           body: { asOf: draft.asOf, role: draft.role === '' ? null : Number(draft.role), minBalance: minBalance ?? '', partnerIds: null },
         }),
       );
+      guard.markClean();
       notify(t('conf.generated'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
       onDone(id);
@@ -332,6 +342,7 @@ function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirm
     note: c.responseNote ?? '',
     isResolved: c.isResolved,
   });
+  const guard = useDraftGuard(draft);
   const [file, setFile] = useState<File | undefined>();
   const [error, setError] = useState<string | undefined>();
   const contested = draft.status === ConfirmationStatus.Contested;
@@ -364,6 +375,7 @@ function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirm
           },
         }),
       );
+      guard.markClean();
       notify(t('conf.saved'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
     } catch (e) {

@@ -10,6 +10,8 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { useDimensions } from '../dimensions/dimensionsApi';
 import { todayIso } from '../format/date';
@@ -45,6 +47,13 @@ export function RecurringEntriesPage() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [editing, setEditing] = useState<Template | 'new' | undefined>();
+  const open = (next: Template | 'new') => {
+    const id = (x: Template | 'new' | undefined) => (typeof x === 'object' ? x.id : x);
+    if (id(next) === id(editing)) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setEditing(next);
+    });
+  };
   const [error, setError] = useState<string | undefined>();
   const list = useQuery({ queryKey: keys.all, queryFn: async () => unwrap(await api.GET('/api/finance/recurring-entries')) });
   const templates = useMemo(() => list.data ?? [], [list.data]);
@@ -90,7 +99,7 @@ export function RecurringEntriesPage() {
             <button type="button" className="btn" onClick={() => void generate()}>
               {t('rec.generate')}
             </button>
-            <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            <button type="button" className="btn primary" onClick={() => open('new')}>
               {t('rec.new')}
             </button>
           </div>
@@ -117,7 +126,7 @@ export function RecurringEntriesPage() {
               </thead>
               <tbody>
                 {templates.map((x) => (
-                  <tr key={x.id} className="clickable" tabIndex={0} onClick={() => setEditing(x)} onKeyDown={(e) => e.key === 'Enter' && setEditing(x)}>
+                  <tr key={x.id} className="clickable" tabIndex={0} onClick={() => open(x)} onKeyDown={(e) => e.key === 'Enter' && open(x)}>
                     <td>
                       {x.name}
                       <div className="muted small">
@@ -173,14 +182,21 @@ type Account = components['schemas']['GlAccountItemDto'];
 function TemplateForm({ template, canManage, onDone }: { readonly template: Template | undefined; readonly canManage: boolean; readonly onDone: () => void }) {
   const journals = useQuery({ queryKey: ['finance', 'journals'], queryFn: async () => unwrap(await api.GET('/api/finance/journals')) });
   const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
-  if (accounts.isError) return <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />;
+  // O reîncărcare eșuată nu scoate formularul de pe ecran: ce s-a scris în el s-ar pierde (UI-18).
+  if (accounts.isError && accounts.data === undefined) return <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />;
   if (accounts.data === undefined || journals.data === undefined)
     return (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>
     );
-  return <TemplateEditor template={template} canManage={canManage} accounts={accounts.data} journals={journals.data} onDone={onDone} />;
+  return (
+    <>
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
+      {journals.isError && <LoadError message={journals.error.message} onRetry={() => void journals.refetch()} />}
+      <TemplateEditor template={template} canManage={canManage} accounts={accounts.data} journals={journals.data} onDone={onDone} />
+    </>
+  );
 }
 
 function TemplateEditor({
@@ -226,6 +242,7 @@ function TemplateEditor({
           description: l.description ?? '',
         })),
   );
+  const guard = useDraftGuard(canManage ? [name, journalId, periodicity, nextDate, endDate, description, rows] : null);
   const [error, setError] = useState<string | undefined>();
   const journal = journalId ?? journals.find((j) => j.code === 'DV')?.id;
   const update = (key: number, change: Partial<RecurringRow>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
@@ -259,6 +276,7 @@ function TemplateEditor({
       } else {
         unwrap(await api.PUT('/api/finance/recurring-entries/{id}', { params: { path: { id: template.id } }, body }));
       }
+      guard.markClean();
       notify(t('rec.saved'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
       onDone();

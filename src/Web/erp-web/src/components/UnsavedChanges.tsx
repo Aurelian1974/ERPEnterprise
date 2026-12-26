@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { useBlocker, type Location } from 'react-router';
+import { useBlocker, useLocation, type Location } from 'react-router';
 import { t } from '../i18n';
 
 /**
@@ -15,9 +15,18 @@ import { t } from '../i18n';
 
 type Listener = () => void;
 
-const dirty = new Set<string>();
+/**
+ * Ce se pierde cand se inchide sau se schimba numai fisa: `form` (implicit) tine de fisa deschisa; `page` tine de tot ecranul
+ * (de exemplu bifele din lista de langa fisa), deci alegerea altui rand nu intreaba de ele, dar plecarea de pe ecran da.
+ */
+export type ChangeScope = 'form' | 'page';
+
+const dirty = new Map<string, ChangeScope>();
+/** Starea anuntata de fiecare formular afisat: dupa „Renunt”, cel care ramane pe ecran cu modificarile lui se anunta din nou. */
+const mounted = new Map<string, { readonly isDirty: boolean; readonly scope: ChangeScope }>();
 const listeners = new Set<Listener>();
 let pending: ((discard: boolean) => void) | undefined;
+const formsDirty = () => [...dirty.values()].includes('form');
 
 const emit = () => {
   for (const listener of listeners) {
@@ -25,14 +34,25 @@ const emit = () => {
   }
 };
 
+/** Dupa „Renunt”: formularul care a ramas pe ecran cu ce era scris in el e din nou pazit. */
+const announceMounted = () => {
+  for (const [id, state] of mounted) {
+    unsavedChanges.set(id, state.isDirty, state.scope);
+  }
+};
+
 export const unsavedChanges = {
   any(this: void): boolean {
     return dirty.size > 0;
   },
-  set(id: string, isDirty: boolean): void {
+  /** Exista modificari in fisa deschisa (fara cele ale ecranului intreg). */
+  anyInForm(this: void): boolean {
+    return formsDirty();
+  },
+  set(id: string, isDirty: boolean, scope: ChangeScope = 'form'): void {
     const had = dirty.has(id);
-    if (isDirty && !had) {
-      dirty.add(id);
+    if (isDirty && dirty.get(id) !== scope) {
+      dirty.set(id, scope);
       emit();
     } else if (!isDirty && had) {
       dirty.delete(id);
@@ -45,9 +65,12 @@ export const unsavedChanges = {
       emit();
     }
   },
-  /** Pentru actiunile care nu sunt navigari (nodul curent din antet): true daca utilizatorul renunta la modificari. */
-  confirmDiscard(): Promise<boolean> {
-    if (dirty.size === 0) {
+  /**
+   * Pentru actiunile care nu sunt navigari: true daca utilizatorul renunta la modificari. `form` intreaba numai de fisa
+   * deschisa (alt rand, alt tab al ecranului); fara argument, de tot ce e nesalvat.
+   */
+  confirmDiscard(only?: 'form'): Promise<boolean> {
+    if (only === 'form' ? !formsDirty() : dirty.size === 0) {
       return Promise.resolve(true);
     }
     pending?.(false);
@@ -55,7 +78,12 @@ export const unsavedChanges = {
       pending = (discard) => {
         pending = undefined;
         if (discard) {
-          unsavedChanges.clear();
+          for (const [id, scope] of dirty) {
+            if (only === undefined || scope === only) {
+              dirty.delete(id);
+            }
+          }
+          setTimeout(announceMounted, 0);
         }
         resolve(discard);
         emit();
@@ -85,15 +113,25 @@ export function shouldBlock(hasChanges: boolean, current: Pick<Location, 'pathna
  * Inregistreaza starea unui formular la garda. Intoarce markClean, de apelat dupa o salvare reusita, inainte de navigarea
  * spre inregistrarea salvata (formularul trebuie resetat pe valorile salvate in acelasi pas).
  */
-export function useUnsavedChanges(isDirty: boolean): { markClean: () => void } {
+export function useUnsavedChanges(isDirty: boolean, scope: ChangeScope = 'form'): { markClean: () => void } {
   const id = useId();
   // Efecte de asezare: garda afla starea inaintea desenarii, iar ecranul care muta fisa dupa ea (useGuardedSelection) o
   // face in acelasi cadru.
   useLayoutEffect(() => {
-    unsavedChanges.set(id, isDirty);
-  }, [id, isDirty]);
-  useLayoutEffect(() => () => unsavedChanges.set(id, false), [id]);
-  const markClean = useCallback(() => unsavedChanges.set(id, false), [id]);
+    mounted.set(id, { isDirty, scope });
+    unsavedChanges.set(id, isDirty, scope);
+  }, [id, isDirty, scope]);
+  useLayoutEffect(
+    () => () => {
+      mounted.delete(id);
+      unsavedChanges.set(id, false);
+    },
+    [id],
+  );
+  const markClean = useCallback(() => {
+    mounted.set(id, { isDirty: false, scope });
+    unsavedChanges.set(id, false);
+  }, [id, scope]);
   return { markClean };
 }
 
@@ -102,6 +140,10 @@ export function UnsavedChangesGuard() {
   const hasChanges = useSyncExternalStore(unsavedChanges.subscribe, unsavedChanges.any);
   const asking = useSyncExternalStore(unsavedChanges.subscribe, unsavedChanges.isAsking);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => shouldBlock(unsavedChanges.any(), currentLocation, nextLocation));
+
+  // O navigare acceptata poate ramane pe acelasi ecran (alt parametru in adresa): formularele lui se anunta din nou.
+  const { key: locationKey } = useLocation();
+  useEffect(announceMounted, [locationKey]);
 
   // Reimprospatarea sau inchiderea paginii: browserul arata propria intrebare.
   useEffect(() => {

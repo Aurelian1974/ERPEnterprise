@@ -8,6 +8,9 @@ import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
@@ -82,7 +85,6 @@ export function CompensationsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(Number(isoToday().slice(0, 4)));
-  const [selected, setSelected] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
   const list = useQuery({
     queryKey: [...keys.all, 'list', filter, search, year],
@@ -107,9 +109,10 @@ export function CompensationsPage() {
   });
   const canCreate = user.permissions.includes('Fin.Compensation.Create');
   const items = list.data ?? [];
-  const current = selected ?? items[0]?.id;
+  const { current, select, set: setSelected } = useGuardedSelection(items.map((c) => c.id));
 
   const fromProposal = async (partnerId: number, currencyCode: string) => {
+    if (!(await unsavedChanges.confirmDiscard('form'))) return;
     setError(undefined);
     try {
       const lines = unwrap(await api.GET('/api/finance/compensations/propose', { params: { query: { partnerId, currencyCode } } }));
@@ -184,7 +187,7 @@ export function CompensationsPage() {
                 </thead>
                 <tbody>
                   {items.map((c) => (
-                    <ListRow key={c.id} item={c} selected={c.id === current} onSelect={() => setSelected(c.id)} />
+                    <ListRow key={c.id} item={c} selected={c.id === current} onSelect={() => void select(c.id)} />
                   ))}
                 </tbody>
               </table>
@@ -217,7 +220,11 @@ export function CompensationsPage() {
           </section>
         </div>
         <aside className="card cash-side">
-          {current === undefined ? <p className="muted">{t('comp.pick')}</p> : <Detail key={current} id={current} user={user} />}
+          {current === undefined ? (
+            <p className="muted">{t('comp.pick')}</p>
+          ) : (
+            <Detail key={current} id={current} user={user} onDeleted={() => setSelected(undefined)} />
+          )}
         </aside>
       </div>
     </div>
@@ -247,7 +254,7 @@ function ListRow({ item: c, selected, onSelect }: { readonly item: CompensationI
   );
 }
 
-function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser }) {
+function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: CurrentUser; readonly onDeleted: () => void }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -255,11 +262,13 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   const [error, setError] = useState<string | undefined>();
   const [edits, setEdits] = useState<Readonly<Record<number, string>>>({});
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
+  const guard = useDraftGuard([edits, removed]);
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/compensations/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
+  // O reîncărcare eșuată nu scoate fișa de pe ecran: ce s-a scris în ea s-ar pierde (UI-18).
+  if (detail.isError && detail.data === undefined) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const c = detail.data;
   if (c === undefined)
     return (
@@ -336,6 +345,7 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
       <p className="muted small">
         {t(kindLabels[c.kind] ?? 'comp.kind.1')} · {t('comp.dated', { date: isoToRo(c.documentDate) })} · {c.currencyCode}
       </p>
+      {detail.isError && <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />}
       <div className="kpi-row">
         <div className="kpi">
           <div className="kpi-label">{t('comp.amount')}</div>
@@ -400,11 +410,13 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
             className="btn ghost"
             onClick={() =>
               window.confirm(t('comp.confirmDelete')) &&
-              void run(
-                async () =>
-                  unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } })),
-                'comp.deleted',
-              )
+              void run(async () => {
+                unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } }));
+                guard.markClean();
+                // Întâi lista, apoi selecția: altfel fișa ciornei șterse ar rămâne deschisă.
+                await queryClient.invalidateQueries({ queryKey: [...keys.all, 'list'] });
+                onDeleted();
+              }, 'comp.deleted')
             }
           >
             {t('comp.delete')}

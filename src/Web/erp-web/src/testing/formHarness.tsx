@@ -1,0 +1,169 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
+import { expect } from 'vitest';
+import { t } from '../i18n';
+import { unsavedChanges, UnsavedChangesGuard } from '../components/UnsavedChanges';
+
+/**
+ * Ajutoarele testelor care verifica garda modificarilor nesalvate (UI-18) pe ecrane intregi. Fisierul de test isi declara
+ * singur `vi.mock` (se ridica deasupra importurilor), cu fabricile de aici:
+ *
+ *   vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
+ *   vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
+ *   vi.mock('../components/Notifier', async () => (await import('../testing/formHarness')).notifierMock);
+ *   vi.mock('../components/Field', async (original) => ({ ...(await original<object>()), ...(await import('../testing/formHarness')).fieldMock }));
+ *   vi.mock('../components/SearchSelectField', async () => (await import('../testing/formHarness')).searchSelectMock);
+ */
+
+type Answer = unknown;
+
+/**
+ * Raspunsurile citirilor, pe calea din OpenAPI; o cale fara raspuns primeste o lista goala. O functie primeste parametrii cererii
+ * si poate intarzia raspunsul (promisiune) sau poate arunca (citire esuata).
+ */
+let reads: Readonly<Record<string, Answer>> = {};
+/** Raspunsul scrierilor: primeste metoda si calea; o eroare aruncata inseamna salvare esuata. */
+let failing = false;
+let writeAnswers: Readonly<Record<string, Answer>> = {};
+/** Scrierile trimise, ca `POST /cale`. */
+export const writes: { readonly call: string; readonly body: unknown }[] = [];
+
+const answer = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });
+const read = async (path: string, init?: unknown) => {
+  const found = path in reads ? reads[path] : [];
+  return answer(typeof found === 'function' ? await (found as (init: unknown) => unknown)(init) : found);
+};
+const write = (method: string) => (path: string, init?: { body?: unknown }) => {
+  writes.push({ call: `${method} ${path}`, body: init?.body });
+  if (failing) {
+    return Promise.resolve({ error: { detail: 'Refuzat de server.' }, response: new Response(null, { status: 409 }) });
+  }
+  return Promise.resolve(answer(path in writeAnswers ? writeAnswers[path] : { id: 900, rowVersion: 'NOU' }));
+};
+
+export const clientMock = { api: { GET: read, POST: write('POST'), PUT: write('PUT'), DELETE: write('DELETE'), PATCH: write('PATCH') } };
+
+const notifier = { notify: () => undefined };
+export const notifierMock = { useNotifier: () => notifier };
+
+/** Campul de data ca o caseta de text obisnuita (DatePicker-ul Syncfusion nu se poate completa in jsdom). */
+export const dateInputMock = {
+  DateInput: ({ value, onChange, ...rest }: { value: string; onChange: (value: string) => void; 'aria-label'?: string; disabled?: boolean }) => (
+    <input value={value} disabled={rest.disabled} aria-label={rest['aria-label'] ?? 'data'} onChange={(e) => onChange(e.target.value)} />
+  ),
+};
+
+/** Alegerea cautata pe server: id-ul scris direct. */
+export const searchSelectMock = {
+  SearchSelectField: <T extends FieldValues>({ control, name, label }: { control: Control<T>; name: FieldPath<T>; label: string }) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <input aria-label={label} value={field.value ?? ''} onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))} />
+      )}
+    />
+  ),
+};
+
+type NativeField<T extends FieldValues> = {
+  control: Control<T>;
+  name: FieldPath<T>;
+  label: string;
+  numeric?: boolean;
+  options?: readonly { value: string; text: string }[];
+};
+const nativeField = <T extends FieldValues>({ control, name, label, numeric }: NativeField<T>) => (
+  <Controller
+    control={control}
+    name={name}
+    render={({ field }) => (
+      <input aria-label={label} value={field.value ?? ''} onChange={(e) => field.onChange(numeric === true ? Number(e.target.value) : e.target.value)} />
+    )}
+  />
+);
+/** Campurile comune legate de React Hook Form, ca o caseta obisnuita. */
+export const fieldMock = { TextField: nativeField, SelectField: nativeField, DateField: nativeField };
+
+interface Screen {
+  readonly reads: Readonly<Record<string, Answer>>;
+  readonly permissions?: readonly string[];
+  /** Ruta ecranului si adresa deschisa, pentru ecranele cu parametri. */
+  readonly path?: string;
+  readonly at?: string;
+  readonly writes?: Readonly<Record<string, Answer>>;
+}
+
+/** Afiseaza ecranul in cadrul aplicatiei: utilizatorul in Outlet, garda montata, inca un ecran la `/alt-ecran`. */
+export function showScreen(element: ReactElement, screenOf: Screen) {
+  unsavedChanges.clear();
+  reads = screenOf.reads;
+  writeAnswers = screenOf.writes ?? {};
+  failing = false;
+  writes.length = 0;
+  const user = { companyId: 1, permissions: screenOf.permissions ?? [], modules: [] };
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <>
+            <UnsavedChangesGuard />
+            <Outlet context={user} />
+          </>
+        ),
+        children: [
+          { path: screenOf.path ?? '/', element },
+          { path: '*', element: <h1>Alt ecran</h1> },
+        ],
+      },
+    ],
+    { initialEntries: [screenOf.at ?? screenOf.path ?? '/'] },
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { ...view, router, client };
+}
+
+export const failWrites = (fail: boolean) => {
+  failing = fail;
+};
+
+/** Alte raspunsuri pentru citirile urmatoare (dupa `client.invalidateQueries()`). */
+export const changeReads = (next: Readonly<Record<string, Answer>>) => {
+  reads = { ...reads, ...next };
+};
+
+export const expectDirty = () => waitFor(() => expect(unsavedChanges.any()).toBe(true));
+export const expectClean = () => waitFor(() => expect(unsavedChanges.any()).toBe(false));
+
+/** Intrebarea deschisa e confirmata cu „Rămân” sau cu „Renunț”. */
+export async function answerLeave(discard: boolean) {
+  const dialog = await screen.findByRole('dialog', { name: t('unsaved.title') });
+  const button = [...dialog.querySelectorAll('button')].find((b) => b.textContent === t(discard ? 'unsaved.discard' : 'unsaved.stay'));
+  await act(async () => {
+    button?.click();
+    await Promise.resolve();
+  });
+}
+
+export const noQuestion = () => expect(screen.queryByRole('dialog', { name: t('unsaved.title') })).toBeNull();
+
+/** O salvare esuata pastreaza modificarile, iar una reusita le incheie. `save` apasa butonul formularului. */
+export async function expectSaveCycle(save: () => Promise<void> | void) {
+  await expectDirty();
+  failWrites(true);
+  await save();
+  await waitFor(() => expect(writes.length).toBeGreaterThan(0));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(unsavedChanges.any()).toBe(true);
+  failWrites(false);
+  await save();
+  await expectClean();
+}

@@ -10,6 +10,8 @@ import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { InvoicePicker } from './InvoicePicker';
 import { Role } from './settlementApi';
@@ -67,9 +69,17 @@ export function PaymentOrdersPage() {
   const list = usePaymentOrders(account);
   const batches = usePaymentBatches(account);
   const [filter, setFilter] = useState<OrderFilter>('all');
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const orders = filterOrders(list.data ?? [], filter);
-  const current = selected ?? orders[0]?.id;
+  const {
+    selected,
+    current,
+    select,
+    set: setSelected,
+  } = useGuardedSelection(
+    // Cât se încarcă alt cont, lista lui dinainte rămâne pe ecran, dar fișa ei nu: s-ar salva pe contul nou.
+    list.isPlaceholderData ? [] : orders.map((o) => o.id),
+    NEW_MODE,
+  );
   const openBatch = (batches.data ?? []).find((b) => b.status === BatchStatus.Open);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -104,7 +114,7 @@ export function PaymentOrdersPage() {
             </button>
           )}
           {can('Fin.PaymentOrder.Create') && (
-            <button type="button" className="btn primary" disabled={account === undefined} onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" disabled={account === undefined} onClick={() => void select('new')}>
               {t('order.new')}
             </button>
           )}
@@ -124,8 +134,12 @@ export function PaymentOrdersPage() {
               value={account ?? ''}
               aria-label={t('bank.account')}
               onChange={(e) => {
-                setChosen(Number(e.target.value));
-                setSelected(undefined);
+                const next = Number(e.target.value);
+                void unsavedChanges.confirmDiscard('form').then((discard) => {
+                  if (!discard) return;
+                  setChosen(next);
+                  setSelected(undefined);
+                });
               }}
             >
               {bankAccounts.map((a) => (
@@ -166,7 +180,12 @@ export function PaymentOrdersPage() {
                   const doc = documentLabel(o);
                   const confirmation = confirmationLabel(o.confirmationStatus);
                   return (
-                    <tr key={o.id} className={o.id === current ? 'selected' : undefined} onClick={() => setSelected(o.id)} aria-selected={o.id === current}>
+                    <tr
+                      key={o.id}
+                      className={o.id === current ? 'selected' : undefined}
+                      onClick={() => !list.isPlaceholderData && void select(o.id)}
+                      aria-selected={o.id === current}
+                    >
                       <td>
                         <strong>{o.number ?? t('order.noNumber')}</strong>
                         <div className="muted small">
@@ -205,7 +224,7 @@ export function PaymentOrdersPage() {
           {selected === 'new' && account !== undefined ? (
             <OrderForm accountId={account} onSaved={(id) => setSelected(id)} onCancel={() => setSelected(undefined)} />
           ) : typeof current === 'number' ? (
-            <OrderPanel key={current} id={current} accountId={account ?? 0} openBatch={openBatch} can={can} />
+            <OrderPanel key={`${account ?? 0}-${current}`} id={current} accountId={account ?? 0} openBatch={openBatch} can={can} />
           ) : (
             <p className="muted">{t('order.pick')}</p>
           )}
@@ -490,6 +509,7 @@ function OrderForm({
   const lookups = useBankReconciliation(accountId);
   const types = (lookups.data?.operationTypes ?? []).filter((ty) => ty.direction === 2 || ty.direction === 3);
   const form = useForm<NewOrderForm>({ defaultValues: orderDefaults(order) });
+  const guard = useUnsavedChanges(form.formState.isDirty);
   const partnerCurrent = useMemo<Option | undefined>(
     () => (order?.partnerId == null ? undefined : { value: String(order.partnerId), text: order.partnerName ?? order.beneficiaryName }),
     [order],
@@ -557,6 +577,8 @@ function OrderForm({
         ],
         rowVersion: order?.rowVersion ?? null,
       });
+      form.reset(form.getValues());
+      guard.markClean();
       notify(t('order.saved'));
       await queryClient.invalidateQueries({ queryKey: orderKeys.all });
       onSaved(saved.id);
@@ -576,7 +598,7 @@ function OrderForm({
           className="cell-input"
           value={values.partnerBankAccountId ?? ''}
           disabled={bankAccounts.length === 0}
-          onChange={(e) => form.setValue('partnerBankAccountId', e.target.value === '' ? null : Number(e.target.value))}
+          onChange={(e) => form.setValue('partnerBankAccountId', e.target.value === '' ? null : Number(e.target.value), { shouldDirty: true })}
         >
           {bankAccounts.length === 0 && <option value="">{t('order.noPartnerAccounts')}</option>}
           {bankAccounts.map((b) => (
@@ -599,7 +621,7 @@ function OrderForm({
         <select
           className="cell-input"
           value={values.operationTypeId === 0 ? (firstType?.id ?? '') : values.operationTypeId}
-          onChange={(e) => form.setValue('operationTypeId', Number(e.target.value))}
+          onChange={(e) => form.setValue('operationTypeId', Number(e.target.value), { shouldDirty: true })}
         >
           {types.map((ty) => (
             <option key={ty.id} value={ty.id}>

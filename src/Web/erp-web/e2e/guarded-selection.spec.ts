@@ -60,3 +60,107 @@ test('Precizie: schimbarea fișei cu modificări nesalvate întreabă; „Rămâ
   await expect(title).toHaveText('Politică nouă');
   await expect(unsaved).toBeHidden();
 });
+
+// UI-18 (R236): un formular care își ține valorile în `useState` (useDraftGuard). Nota manuală și șablonul recurent nu cer date
+// pregătite; reîncărcarea paginii și întrebarea browserului se văd numai aici.
+test('Contabilitate: nota manuală și șablonul recurent nu pierd ce s-a scris fără întrebare', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
+  await page.goto('/finante/contabilitate/note');
+  await page.getByRole('button', { name: '+ Notă manuală' }).click();
+  const text = page.getByLabel('Explicație', { exact: true }).first();
+  await text.fill('Corecție decembrie');
+
+  // Altă pagină din aplicație: întrebarea noastră; „Rămân” păstrează textul.
+  await page.evaluate('window.history.back()');
+  await expect(unsaved).toBeVisible();
+  await unsaved.getByRole('button', { name: 'Rămân' }).click();
+  await expect(text).toHaveValue('Corecție decembrie');
+
+  // Reîncărcarea: întreabă browserul; refuzul păstrează textul.
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.dismiss();
+  });
+  await page.evaluate('window.location.reload()');
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  await expect(text).toHaveValue('Corecție decembrie');
+
+  // „Anulează” e renunțare voită: pleacă fără întrebare.
+  await page.getByRole('button', { name: 'Anulează' }).click();
+  await expect(page).toHaveURL(/\/finante\/contabilitate\/note$/);
+  await expect(unsaved).toBeHidden();
+
+  await page.locator('a[href="/finante/contabilitate/note-recurente"]').first().click();
+  await page.getByRole('button', { name: 'Șablon nou' }).click();
+  const name = page.getByLabel('Denumire', { exact: true });
+  await name.fill('Chirie');
+  await page.locator('a[href="/finante/contabilitate/note"]').first().click();
+  await expect(unsaved).toBeVisible();
+  await unsaved.getByRole('button', { name: 'Renunț la modificări' }).click();
+  await expect(page).not.toHaveURL(/note-recurente/);
+});
+
+// UI-18 (R236): câmpul Syncfusion al partenerului din Alocare revine la partenerul dinainte după „Rămân”. Partidele și partenerii
+// sunt răspunsuri pregătite în test: se verifică numai lista reală din browser, nu datele.
+test('Alocare: „Rămân” la alt partener readuce partenerul în câmp, cu lista închisă și bifele păstrate', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  const partner = (id: number) => ({ id, code: `P${String(id)}`, name: `Partener ${String(id)}`, fiscalCode: null, isActive: true });
+  await page.route('**/api/core/partners?*', (route) => {
+    const search = new URL(route.request().url()).searchParams.get('Search');
+    // Partenerul 7 apare numai la căutarea lui: după „Rămân” trebuie să fie totuși în listă.
+    const items = search?.includes('7') === true ? [partner(7)] : [partner(8), partner(9)];
+    return route.fulfill({ json: { items, totalCount: items.length } });
+  });
+  await page.route(/\/api\/core\/partners\/\d+$/, (route) => route.fulfill({ json: partner(Number(route.request().url().split('/').at(-1))) }));
+  await page.route('**/api/finance/partners/*/open-items*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          openItemId: 1,
+          role: 1,
+          kind: 1,
+          documentNo: 'FF-1',
+          documentDate: '2026-12-01',
+          dueDate: '2026-12-20',
+          currencyCode: 'RON',
+          amount: '100.00',
+          openAmount: '100.00',
+          eInvoiceStatus: 0,
+          isDisputed: false,
+          rowVersion: 'AAAA',
+        },
+      ],
+    }),
+  );
+  await page.goto('/finante/decontari/alocare');
+  const field = page.locator('#f-partnerId');
+  const popup = page.locator('#f-partnerId_popup');
+  const pick = async (text: string) => {
+    // Primele rezultate ajung după afișarea câmpului și refac lista: se așteaptă, altfel închid lista abia deschisă.
+    await page.waitForLoadState('networkidle');
+    await field.locator('xpath=ancestor::span[contains(@class,"e-ddl")]').click();
+    await expect(popup.locator('input.e-input-filter')).toBeFocused();
+    await page.keyboard.type(text, { delay: 30 });
+    await popup.locator('li[role="option"]', { hasText: `Partener ${text}` }).click();
+    // Lista se închide cu întârziere: un clic în acest timp nu o redeschide.
+    await expect(popup).toBeHidden();
+  };
+  await pick('7');
+  const mark = page.getByRole('checkbox', { name: 'Alege FF-1' });
+  await mark.check();
+
+  await pick('8');
+  const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
+  await unsaved.getByRole('button', { name: 'Rămân' }).click();
+  await expect(unsaved).toBeHidden();
+  await expect(popup).toBeHidden();
+  await expect(field).toHaveValue('Partener 7');
+  await expect(mark).toBeChecked();
+
+  await pick('8');
+  await unsaved.getByRole('button', { name: 'Renunț la modificări' }).click();
+  await expect(field).toHaveValue('Partener 8');
+  await expect(mark).not.toBeChecked();
+});

@@ -7,6 +7,9 @@ import { unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -62,13 +65,33 @@ export function BankReconcilePage() {
   const account = Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : bankAccounts[0]?.id;
   const screen = useBankReconciliation(account);
   const [filter, setFilter] = useState<LineFilter>('all');
-  const [selected, setSelected] = useState<number | undefined>();
-  const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
+  const [marked, setChecked] = useState<ReadonlySet<number>>(new Set());
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const data = screen.data;
+  // Contează numai bifele care se văd și se pot scoate: linia între timp validată sau rămasă fără explicație nu mai e bifată.
+  const checked = useMemo<ReadonlySet<number>>(
+    () => new Set((data?.lines ?? []).filter((l) => marked.has(l.id) && l.matchStatus === LineStatus.Explained).map((l) => l.id)),
+    [data, marked],
+  );
+  // Bifele țin de tot ecranul: trecerea la altă linie nu întreabă de ele, plecarea de pe ecran da (UI-18).
+  useDraftGuard(checked, 'page');
   const lines = useMemo(() => (data === undefined ? [] : filterLines(data.lines, filter)), [data, filter]);
-  const current = selected ?? lines[0]?.id;
+  const {
+    current,
+    select,
+    set: setSelected,
+  } = useGuardedSelection(
+    // Cât se încarcă alt cont, liniile celui dinainte rămân pe ecran, dar fișa lor nu.
+    useMemo(() => (screen.isPlaceholderData ? [] : lines.map((l) => l.id)), [lines, screen.isPlaceholderData]),
+  );
+  // Contul se schimbă și din adresă („Înapoi”, link din meniu): bifele și linia aleasă sunt ale contului dinainte (UI-19).
+  const [openAccount, setOpenAccount] = useState(account);
+  if (openAccount !== account) {
+    setOpenAccount(account);
+    setChecked(new Set());
+    setSelected(undefined);
+  }
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: bankKeys.all });
@@ -78,6 +101,8 @@ export function BankReconcilePage() {
     if (data === undefined) return;
     const chosen = data.lines.filter((l) => checked.has(l.id));
     if (chosen.length === 0) return;
+    // Linia deschisă se validează cum e salvată: explicația ei nesalvată s-ar pierde (UI-18).
+    if (current !== undefined && checked.has(current) && !(await unsavedChanges.confirmDiscard('form'))) return;
     try {
       const results = await bankApi.validate(chosen.map((l) => ({ id: l.id, rowVersion: l.rowVersion })));
       const refused = results.filter((r) => !r.validated);
@@ -94,7 +119,7 @@ export function BankReconcilePage() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  }, [checked, data, notify, refresh]);
+  }, [checked, current, data, notify, refresh]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -109,7 +134,7 @@ export function BankReconcilePage() {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const next = lines[Math.min(Math.max(index + (e.key === 'ArrowDown' ? 1 : -1), 0), lines.length - 1)];
-        if (next !== undefined) setSelected(next.id);
+        if (next !== undefined) void select(next.id);
       } else if (e.key === ' ' && current !== undefined) {
         e.preventDefault();
         setChecked((set) => toggle(set, current));
@@ -117,10 +142,11 @@ export function BankReconcilePage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [current, lines, validate]);
+  }, [current, lines, select, validate]);
 
   const match = async () => {
-    if (account === undefined) return;
+    // Potrivirea rescrie liniile neexplicate, deci și pe cea deschisă.
+    if (account === undefined || !(await unsavedChanges.confirmDiscard('form'))) return;
     try {
       const result = await bankApi.autoMatch(account);
       notify(t('bank.matched', { explained: result.explained, validated: result.autoValidated }));
@@ -159,9 +185,10 @@ export function BankReconcilePage() {
                 className="cell-input"
                 value={account ?? ''}
                 onChange={(e) => {
-                  setParams({ cont: e.target.value });
-                  setSelected(undefined);
-                  setChecked(new Set());
+                  const cont = e.target.value;
+                  void unsavedChanges.confirmDiscard().then((discard) => {
+                    if (discard) setParams({ cont });
+                  });
                 }}
               >
                 {bankAccounts.map((a) => (
@@ -207,7 +234,12 @@ export function BankReconcilePage() {
                     </thead>
                     <tbody>
                       {lines.map((l) => (
-                        <tr key={l.id} className={l.id === current ? 'selected' : undefined} onClick={() => setSelected(l.id)} aria-selected={l.id === current}>
+                        <tr
+                          key={l.id}
+                          className={l.id === current ? 'selected' : undefined}
+                          onClick={() => !screen.isPlaceholderData && void select(l.id)}
+                          aria-selected={l.id === current}
+                        >
                           <td>
                             <input
                               type="checkbox"
@@ -263,7 +295,7 @@ export function BankReconcilePage() {
                   <p className="muted">{t('bank.pickLine')}</p>
                 ) : (
                   <LinePanel
-                    key={current}
+                    key={`${account ?? 0}-${current}`}
                     id={current}
                     data={data}
                     canReconcile={user.permissions.includes('Fin.BankStatement.Reconcile')}
@@ -370,6 +402,7 @@ function LineEditor({
     })),
   );
   const [remember, setRemember] = useState(false);
+  const guard = useDraftGuard([parts, remember]);
   const [error, setError] = useState<string | undefined>();
   const incoming = !line.amount.startsWith('-');
   const types = data.operationTypes.filter((ty) => ty.direction === 3 || ty.direction === (incoming ? 1 : 2));
@@ -399,6 +432,7 @@ function LineEditor({
         })),
         line.rowVersion,
       );
+      guard.markClean();
       if (remember && draft.length === 1) {
         await bankApi.remember(line.id);
       }
@@ -633,7 +667,8 @@ function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetai
   const { notify } = useNotifier();
   const create = async () => {
     const invoice = window.prompt(t('bank.newOrder.invoice'));
-    if (invoice === null || invoice.trim() === '') return;
+    // Ordinul nou înlocuiește explicația liniei, deci și pe cea nesalvată.
+    if (invoice === null || invoice.trim() === '' || !(await unsavedChanges.confirmDiscard('form'))) return;
     try {
       unwrap(
         await api.POST('/api/finance/bank-statement-lines/{id}/payment-order', {

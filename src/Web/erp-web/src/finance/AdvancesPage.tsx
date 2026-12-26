@@ -8,6 +8,7 @@ import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { applyServerErrors, money } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
@@ -45,8 +46,10 @@ export function AdvancesPage() {
   const [filter, setFilter] = useState<number>(1);
   const list = useAdvances(filter);
   const [creating, setCreating] = useState(false);
-  const data = list.data;
-  if (data === undefined) {
+  // La o citire eșuată pentru alt filtru, lista rămâne fără date; formularul avansului nou stă pe ecran, cu alegerile deja citite (UI-18).
+  const [lookups, setLookups] = useState(list.data?.lookups);
+  if (list.data !== undefined && list.data.lookups !== lookups) setLookups(list.data.lookups);
+  if (lookups === undefined) {
     return list.isError ? (
       <div className="page">
         <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
@@ -93,7 +96,14 @@ export function AdvancesPage() {
               </button>
             ))}
           </div>
-          {data.advances.length === 0 ? (
+          {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
+          {list.data === undefined ? (
+            !list.isError && (
+              <p className="muted" role="status">
+                {t('app.loading')}
+              </p>
+            )
+          ) : list.data.advances.length === 0 ? (
             <p className="muted">{t('advance.empty')}</p>
           ) : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
@@ -112,7 +122,7 @@ export function AdvancesPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.advances.map((a) => (
+                {list.data.advances.map((a) => (
                   <tr key={a.id}>
                     <td>
                       <strong>{a.employeeName}</strong>
@@ -145,7 +155,7 @@ export function AdvancesPage() {
         </section>
         <aside className="card cash-side">
           {creating ? (
-            <NewAdvance lookups={data.lookups} onDone={() => setCreating(false)} />
+            <NewAdvance lookups={lookups} onDone={() => setCreating(false)} />
           ) : (
             <>
               <p className="muted">{t('advance.sideHint')}</p>
@@ -200,6 +210,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
       description: '',
     },
   });
+  const guard = useUnsavedChanges(form.formState.isDirty);
   const purpose = useWatch({ control: form.control, name: 'purpose' });
   const employees = useMemo<Option[]>(() => lookups.employees.map((e) => ({ value: String(e.id), text: `${e.name} · ${e.employeeNo}` })), [lookups.employees]);
   const accounts = useMemo<Option[]>(
@@ -223,6 +234,8 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
           description: v.description === '' ? null : v.description,
           confirmOverdue,
         });
+        form.reset(form.getValues());
+        guard.markClean();
         await Promise.all([queryClient.invalidateQueries({ queryKey: advanceKeys.all }), queryClient.invalidateQueries({ queryKey: cashKeys.all })]);
         notify(t('advance.created', { due: isoToRo(result.settlementDueDate) }));
         setCreated(result.cashDocumentId);

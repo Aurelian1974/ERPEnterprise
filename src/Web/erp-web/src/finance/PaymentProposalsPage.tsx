@@ -7,6 +7,9 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -50,7 +53,6 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
   const user = useOutletContext<CurrentUser>();
   const routeId = Number(useParams().id);
   const [filter, setFilter] = useState<Filter>('active');
-  const [selected, setSelected] = useState<number | undefined>(Number.isFinite(routeId) && routeId > 0 ? routeId : undefined);
   const [building, setBuilding] = useState(false);
   const status = filters.find((f) => f.value === filter)?.status;
   const list = useQuery({
@@ -74,7 +76,12 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
       ),
     [list.data, mode, filter],
   );
-  const current = selected ?? items[0]?.id;
+  const selection = useGuardedSelection(
+    items.map((p) => p.id),
+    [],
+    Number.isFinite(routeId) && routeId > 0 ? routeId : undefined,
+  );
+  const current = selection.current;
   const canCreate = user.permissions.includes('Fin.PaymentProposal.Create');
 
   return (
@@ -101,7 +108,7 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
           onBuilt={(id) => {
             setBuilding(false);
             setFilter('all');
-            setSelected(id);
+            void selection.select(id);
           }}
         />
       )}
@@ -142,8 +149,8 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
                     key={p.id}
                     className={p.id === current ? 'clickable picked' : 'clickable'}
                     tabIndex={0}
-                    onClick={() => setSelected(p.id)}
-                    onKeyDown={(e) => e.key === 'Enter' && setSelected(p.id)}
+                    onClick={() => void selection.select(p.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && void selection.select(p.id)}
                   >
                     <td>
                       <div className="strong">{p.number}</div>
@@ -183,6 +190,8 @@ function BuildForm({ onClose, onBuilt }: { readonly onClose: () => void; readonl
   const [account, setAccount] = useState<number | undefined>();
   const [limit, setLimit] = useState(false);
   const [minAmount, setMinAmount] = useState('');
+  // Stă deasupra listei și rămâne deschis la altă propunere: întreabă numai la plecarea de pe ecran.
+  const guard = useDraftGuard([name, planned, dueUntil, account, limit, minAmount], 'page');
   const [error, setError] = useState<string | undefined>();
   const options = (accounts.data?.accounts ?? []).filter((a) => a.isActive);
   const chosen = account ?? options[0]?.id;
@@ -203,6 +212,7 @@ function BuildForm({ onClose, onBuilt }: { readonly onClose: () => void; readonl
           },
         }),
       );
+      guard.markClean();
       notify(t('pp.built'));
       await queryClient.invalidateQueries({ queryKey: proposalKeys.all });
       onBuilt(built.id);
@@ -263,15 +273,22 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
     queryKey: [...proposalKeys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/payment-proposals/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   if (detail.data === undefined)
-    return (
+    return detail.isError ? (
+      <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />
+    ) : (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>
     );
   // Cheia include versiunea: dupa o salvare sau o decizie, starea locala (linii debifate, sume) se reia din serverul actualizat.
-  return <DetailBody key={detail.data.rowVersion} p={detail.data} user={user} />;
+  // O reîncărcare eșuată nu scoate fișa de pe ecran: ce s-a scris în ea s-ar pierde (UI-18).
+  return (
+    <>
+      {detail.isError && <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />}
+      <DetailBody key={detail.data.rowVersion} p={detail.data} user={user} />
+    </>
+  );
 }
 
 function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: CurrentUser }) {
@@ -285,6 +302,7 @@ function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: Cu
     () => new Set(p.lines.filter((l) => l.lineStatus !== LineStatusValue.proposed).map((l) => l.id)),
   );
   const [amounts, setAmounts] = useState<Readonly<Record<number, string>>>({});
+  const guard = useDraftGuard([unchecked, amounts]);
   const can = (permission: string) => user.permissions.includes(permission);
   const isDraft = p.status === ProposalStatusValue.draft;
   const inApproval = p.status === ProposalStatusValue.inApproval;
@@ -300,6 +318,7 @@ function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: Cu
     setError(undefined);
     try {
       await action();
+      guard.markClean();
       notify(t(message));
       await queryClient.invalidateQueries({ queryKey: proposalKeys.all });
     } catch (e) {
@@ -503,7 +522,16 @@ function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: Cu
             >
               {t('pp.act.save')}
             </button>
-            <button type="button" className="btn primary" onClick={() => void run(() => post('/api/finance/payment-proposals/{id}/submit'), 'pp.submitted')}>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() =>
+                // La aprobare pleacă propunerea salvată: sumele și bifele nesalvate se pierd numai cu acordul utilizatorului (UI-18).
+                void unsavedChanges
+                  .confirmDiscard('form')
+                  .then((discard) => (discard ? run(() => post('/api/finance/payment-proposals/{id}/submit'), 'pp.submitted') : undefined))
+              }
+            >
               {t('pp.act.submit')}
             </button>
           </>

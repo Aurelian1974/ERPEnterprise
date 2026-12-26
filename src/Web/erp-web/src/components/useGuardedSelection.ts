@@ -37,14 +37,14 @@ export function useGuardedSelection<K extends string | number, S extends string 
 } {
   const [selected, setSelected] = useState<K | S | undefined>(initial);
   const [implicit, setImplicit] = useState<K | undefined>();
-  const hasChanges = useSyncExternalStore(unsavedChanges.subscribe, unsavedChanges.any);
+  const hasChanges = useSyncExternalStore(unsavedChanges.subscribe, unsavedChanges.anyInForm);
   const first = keys[0];
   const follow = selected === undefined && first !== implicit && (implicit === undefined || !keys.includes(implicit));
   const asking = useRef<{ readonly next: K | S; readonly answer: Promise<boolean> } | undefined>(undefined);
   // UI-19, exceptie: starea se schimba intr-un efect fiindca garda e un depozit din afara React, pe care formularele il scriu
   // in efectele lor; decizia se poate lua numai dupa ele, nu la randare.
   useLayoutEffect(() => {
-    if (follow && (implicit === undefined || !unsavedChanges.any())) {
+    if (follow && (implicit === undefined || !unsavedChanges.anyInForm())) {
       // Fara fisa deschisa nu e nimic de pierdut; altfel fisa se muta numai fara modificari nesalvate.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- UI-19, exceptie: garda se poate citi numai dupa efectele formularelor
       setImplicit(first);
@@ -71,7 +71,7 @@ export function useGuardedSelection<K extends string | number, S extends string 
         accepted?.();
         return Promise.resolve(true);
       }
-      const answer: Promise<boolean> = unsavedChanges.confirmDiscard().then((discard) => {
+      const answer: Promise<boolean> = unsavedChanges.confirmDiscard('form').then((discard) => {
         if (asking.current?.answer === answer) {
           asking.current = undefined;
         }
@@ -93,7 +93,7 @@ export function useGuardedSelection<K extends string | number, S extends string 
     }
   }, []);
   const reset = useCallback(() => {
-    if (unsavedChanges.any()) {
+    if (unsavedChanges.anyInForm()) {
       // Fisa cu modificari nesalvate ramane deschisa, oricare ar fi lista filtrata.
       setSelected((s) => s ?? current);
     } else {
