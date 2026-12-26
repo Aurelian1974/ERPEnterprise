@@ -240,6 +240,7 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
   const supplierItems = useOpenItems(supplierId, true, Role.Supplier);
   const [invoices, setInvoices] = useState<readonly number[]>([]);
   const guard = useDraftGuard([supplierId, account, invoices]);
+  const exclusive = useExclusive();
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/commercial-papers/{id}', { params: { path: { id } } })),
@@ -267,7 +268,7 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
     }
   };
 
-  const change = async (
+  const send = async (
     status: number,
     extra: { treasuryAccountId?: number; endorsedToPartnerId?: number; endorsedInvoiceIds?: number[]; note?: string } = {},
     confirm = false,
@@ -303,12 +304,13 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
         e.code === 'FIN_OPEN_ITEM_NOT_IN_SPV_UNCONFIRMED' &&
         window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)
       ) {
-        await change(status, extra, true);
+        await send(status, extra, true);
         return;
       }
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
   };
+  const change = exclusive((status: number, extra?: Parameters<typeof send>[1]) => send(status, extra));
   const refuse = () => {
     const note = window.prompt(t('paper.refuseReason'), '');
     if (note != null && note.trim() !== '') void change(4, { note });

@@ -35,10 +35,11 @@ function useCan() {
 /** Actiunile comune: mesajul de succes, eroarea si reimprospatarea datelor Finantelor. */
 function useAct() {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  const perform = async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -47,8 +48,10 @@ function useAct() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
-  return { act, error };
+  };
+  const act = exclusive(perform);
+  const read = reading(perform);
+  return { act, read, error };
 }
 
 function MonthInput({ value, onChange }: { readonly value: string; readonly onChange: (v: string) => void }) {
@@ -354,7 +357,7 @@ function useMonthReturn(formCode: string, month: string) {
 /** Declaratii › Calendar declaratii (02.02, C4 3.7; macheta c4-01): termenele lunii cu starea declaratiei si panoul celei alese. */
 export function TaxCalendarPage() {
   const can = useCan();
-  const { act, error } = useAct();
+  const { act, read, error } = useAct();
   const [month, setMonth] = useState(today().slice(0, 7));
   const [picked, setPicked] = useState<string | undefined>();
   const [group, setGroup] = useState(false);
@@ -387,7 +390,7 @@ export function TaxCalendarPage() {
             type="button"
             className="btn"
             onClick={() =>
-              void act(async () => downloadFile('/api/finance/tax-calendar/export', { from, to, group }, 'calendar-declaratii.xlsx'), 'tax.exported')
+              void read(async () => downloadFile('/api/finance/tax-calendar/export', { from, to, group }, 'calendar-declaratii.xlsx'), 'tax.exported')
             }
           >
             {t('tax.exportExcel')}

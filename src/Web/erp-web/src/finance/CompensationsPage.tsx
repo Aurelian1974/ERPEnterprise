@@ -111,7 +111,8 @@ export function CompensationsPage() {
   const items = list.data ?? [];
   const { current, select, set: setSelected } = useGuardedSelection(items.map((c) => c.id));
 
-  const fromProposal = async (partnerId: number, currencyCode: string) => {
+  const exclusive = useExclusive();
+  const fromProposal = exclusive(async (partnerId: number, currencyCode: string) => {
     if (!(await unsavedChanges.confirmDiscard('form'))) return;
     setError(undefined);
     try {
@@ -128,7 +129,7 @@ export function CompensationsPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -256,6 +257,7 @@ function ListRow({ item: c, selected, onSelect }: { readonly item: CompensationI
 
 function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: CurrentUser; readonly onDeleted: () => void }) {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const file = useRef<HTMLInputElement>(null);
@@ -289,7 +291,7 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
   const balance = balanceOf(shown);
   const vatOnCollection = c.lines.some((l) => l.isVatOnCollection);
 
-  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  const perform = async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -299,7 +301,9 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  };
+  const run = exclusive(perform);
+  const read = reading(perform);
 
   const saveLines = async () => {
     if (inputs === undefined) return;
@@ -386,7 +390,7 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
             type="button"
             className="btn ghost small"
             onClick={() =>
-              void run(async () => download(unwrap(await api.GET('/api/finance/compensations/{id}/signed', { params: { path: { id } } }))), 'comp.downloaded')
+              void read(async () => download(unwrap(await api.GET('/api/finance/compensations/{id}/signed', { params: { path: { id } } }))), 'comp.downloaded')
             }
           >
             {t('comp.openScan')}
@@ -426,7 +430,7 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
           type="button"
           className="btn ghost"
           onClick={() =>
-            void run(async () => download(unwrap(await api.GET('/api/finance/compensations/{id}/pdf', { params: { path: { id } } }))), 'comp.printed')
+            void read(async () => download(unwrap(await api.GET('/api/finance/compensations/{id}/pdf', { params: { path: { id } } }))), 'comp.printed')
           }
         >
           {t('comp.print')}

@@ -28,6 +28,7 @@ function capitalize(text: string): string {
  */
 export function CashRegisterPage() {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const user = useOutletContext<CurrentUser>();
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -51,7 +52,7 @@ export function CashRegisterPage() {
   const go = (next: { casa?: number; luna?: string; zi?: string }) =>
     setParams({ casa: String(next.casa ?? accountId ?? ''), luna: next.luna ?? month, zi: next.zi ?? selected });
 
-  const run = exclusive(async (action: () => Promise<string>) => {
+  const perform = async (action: () => Promise<string>) => {
     setBusy(true);
     try {
       notify(await action());
@@ -61,7 +62,9 @@ export function CashRegisterPage() {
     } finally {
       setBusy(false);
     }
-  });
+  };
+  const run = exclusive(perform);
+  const read = reading(perform);
 
   const close = () =>
     accountId !== undefined &&
@@ -74,7 +77,7 @@ export function CashRegisterPage() {
 
   const print = () =>
     accountId !== undefined &&
-    void run(async () => {
+    void read(async () => {
       const file = unwrap(
         await api.GET('/api/finance/cash-register/pdf', { params: { query: { TreasuryAccountId: accountId, From: range.from, To: range.to } } }),
       );
@@ -84,7 +87,7 @@ export function CashRegisterPage() {
 
   const dayPdf = () =>
     accountId !== undefined &&
-    void run(async () => {
+    void read(async () => {
       const file = unwrap(await api.GET('/api/finance/cash-register/day-pdf', { params: { query: { TreasuryAccountId: accountId, Day: selected } } }));
       downloadFile({ fileName: file.fileName, contentType: file.contentType, contentBase64: file.content });
       return t('register.printed');

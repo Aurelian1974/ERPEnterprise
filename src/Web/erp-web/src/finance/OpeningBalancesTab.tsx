@@ -27,6 +27,7 @@ const download = (file: components['schemas']['DownloadedFile']) =>
  */
 export function OpeningBalancesTab() {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const [params, setParams] = useSearchParams();
   const jobId = Number(params.get('import')) || undefined;
   const queryClient = useQueryClient();
@@ -40,7 +41,7 @@ export function OpeningBalancesTab() {
     queryFn: async () => unwrap(await api.GET('/api/finance/opening-balances/{id}', { params: { path: { id: jobId ?? 0 } } })),
   });
 
-  const run = exclusive(async (action: () => Promise<OpeningImport | undefined>, message?: TextKey) => {
+  const perform = async (action: () => Promise<OpeningImport | undefined>, message?: TextKey) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -56,7 +57,9 @@ export function OpeningBalancesTab() {
     } finally {
       setBusy(false);
     }
-  });
+  };
+  const run = exclusive(perform);
+  const read = reading(perform);
 
   const upload = () =>
     run(async () => {
@@ -88,7 +91,7 @@ export function OpeningBalancesTab() {
             type="button"
             className="btn ghost"
             onClick={() =>
-              void run(async () => {
+              void read(async () => {
                 download(unwrap(await api.GET('/api/finance/opening-balances/template')));
                 return undefined;
               })
@@ -113,7 +116,7 @@ export function OpeningBalancesTab() {
           </p>
         )
       ) : (
-        <Report job={job.data} busy={busy} run={run} />
+        <Report job={job.data} busy={busy} run={run} read={read} />
       )}
       <ErrorBanner message={error} />
     </section>
@@ -124,10 +127,12 @@ function Report({
   job,
   busy,
   run,
+  read,
 }: {
   readonly job: OpeningImport;
   readonly busy: boolean;
   readonly run: (action: () => Promise<OpeningImport | undefined>, message?: TextKey) => Promise<void>;
+  readonly read: (action: () => Promise<OpeningImport | undefined>, message?: TextKey) => Promise<void>;
 }) {
   const id = job.jobId;
   const issues = [...job.errors, ...job.warnings];
@@ -265,7 +270,7 @@ function Report({
             type="button"
             className="btn ghost"
             onClick={() =>
-              void run(async () => {
+              void read(async () => {
                 download(unwrap(await api.GET('/api/finance/opening-balances/{id}/errors', { params: { path: { id } } })));
                 return undefined;
               })

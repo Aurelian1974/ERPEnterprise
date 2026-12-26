@@ -20,6 +20,7 @@ export function ExpenseReceipts({ reportId, canAttach }: { readonly reportId: nu
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,7 @@ export function ExpenseReceipts({ reportId, canAttach }: { readonly reportId: nu
     }
   });
 
-  const download = exclusive(async (attachmentId: number) => {
+  const download = reading(async (attachmentId: number) => {
     setError(undefined);
     try {
       const file = unwrap(await api.GET('/api/finance/expense-reports/{id}/receipts/{attachmentId}', { params: { path: { id: reportId, attachmentId } } }));

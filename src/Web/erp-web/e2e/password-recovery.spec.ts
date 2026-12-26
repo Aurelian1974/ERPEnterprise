@@ -1,6 +1,7 @@
+import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { lastEmailText, mailpitUrl, signIn, signInFirstTime } from './helpers';
+import { changedPasswordFile, lastEmailText, mailpitUrl, signIn, signInFirstTime } from './helpers';
 
 const webmail = 'https://webmail.example/';
 
@@ -31,6 +32,8 @@ test('linkul din email, deschis din webmail peste o sesiune activă, schimbă pa
   await page.locator('#ConfirmPassword').fill(password);
   await page.locator('form button[type="submit"].primary').click();
   await expect(page).toHaveURL(/\/account\/login\?Message=changed/);
+  // Testele următoare intră cu același utilizator.
+  writeFileSync(changedPasswordFile(e2eUsers.operator.passwordFile), password, 'utf8');
   await signIn(page, userName, password);
   await expect(page).toHaveURL(/\/$/);
 

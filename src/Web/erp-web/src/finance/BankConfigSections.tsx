@@ -59,6 +59,7 @@ export function BankProfiles() {
   const profiles = useQuery({ queryKey: keys.profiles, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-format-profiles', { signal })) });
   const accounts = useQuery({ queryKey: keys.accounts, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-accounts', { signal })) });
   const [editing, setEditing] = useState<Profile | 'new' | undefined>();
+  const exclusive = useExclusive();
   const run = useRun();
   const [error, setError] = useState<string | undefined>();
   if (profiles.data === undefined || accounts.data === undefined) {
@@ -77,19 +78,19 @@ export function BankProfiles() {
       </p>
     );
   }
-  const assign = async (accountId: number, profileId: number | null, folder: string | null) =>
-    setError(
-      await run(
-        async () =>
-          unwrap(
-            await api.PUT('/api/finance/treasury-accounts/{id}/bank-format', {
-              params: { path: { id: accountId } },
-              body: { bankFormatProfileId: profileId, importFolder: folder },
-            }),
-          ),
-        keys.accounts,
-      ),
+  const assign = exclusive(async (accountId: number, profileId: number | null, folder: string | null) => {
+    const message = await run(
+      async () =>
+        unwrap(
+          await api.PUT('/api/finance/treasury-accounts/{id}/bank-format', {
+            params: { path: { id: accountId } },
+            body: { bankFormatProfileId: profileId, importFolder: folder },
+          }),
+        ),
+      keys.accounts,
     );
+    setError(message);
+  });
 
   return (
     <div className="settings-section">

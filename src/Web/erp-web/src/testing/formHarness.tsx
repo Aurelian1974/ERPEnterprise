@@ -3,8 +3,9 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
-import { expect } from 'vitest';
+import { afterEach, expect } from 'vitest';
 import { t } from '../i18n';
+import { screenLock } from '../components/screenLock';
 import { unsavedChanges, UnsavedChangesGuard } from '../components/UnsavedChanges';
 
 /**
@@ -36,8 +37,17 @@ const read = async (path: string, init?: unknown) => {
   const found = path in reads ? reads[path] : [];
   return answer(typeof found === 'function' ? await (found as (init: unknown) => unknown)(init) : found);
 };
-const write = (method: string) => (path: string, init?: { body?: unknown }) => {
+/** Scrierile trimise fara `useExclusive`: cat raspunde serverul, ecranul ar primi modificari pe care raspunsul le sterge (UI-18). */
+const unlocked: string[] = [];
+afterEach(() => {
+  expect(unlocked.splice(0), 'scrieri fără useExclusive').toEqual([]);
+});
+const write = (method: string) => (path: string, init?: { body?: unknown; signal?: AbortSignal }) => {
   writes.push({ call: `${method} ${path}`, body: init?.body });
+  // Previzualizarile (usePreview) trimit un semnal de abandon si nu salveaza nimic.
+  if (!screenLock.isLocked() && init?.signal === undefined) {
+    unlocked.push(`${method} ${path}`);
+  }
   if (failing) {
     return Promise.resolve({ error: { detail: 'Refuzat de server.' }, response: new Response(null, { status: 409 }) });
   }

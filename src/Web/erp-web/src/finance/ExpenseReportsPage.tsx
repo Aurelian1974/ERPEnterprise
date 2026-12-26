@@ -8,6 +8,7 @@ import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
@@ -280,6 +281,7 @@ function ReportForm({
   );
   const form = useForm<Input, unknown, Values>({ resolver: zodResolver(schema), defaultValues: defaults });
   const guard = useUnsavedChanges(form.formState.isDirty);
+  const exclusive = useExclusive();
   const { fields: lines, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
   const employeeId = useWatch({ control: form.control, name: 'employeeId' });
   const watched = useWatch({ control: form.control, name: 'lines' });
@@ -326,7 +328,7 @@ function ReportForm({
     notify(message ?? t('common.notSaved'), 'error');
   };
   const save = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         const saved = await advanceApi.saveReport(toReportBody(values, report, perDiemTypes));
@@ -338,10 +340,10 @@ function ReportForm({
       } catch (e) {
         fail(e);
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
-  const step = async (action: () => Promise<unknown>, message: string) => {
+  const step = exclusive(async (action: () => Promise<unknown>, message: string) => {
     setError(undefined);
     try {
       await action();
@@ -350,7 +352,7 @@ function ReportForm({
     } catch (e) {
       fail(e);
     }
-  };
+  });
 
   const canCreate = user.permissions.includes('Fin.ExpenseReport.Create');
   const canValidate = user.permissions.includes('Fin.ExpenseReport.Validate');

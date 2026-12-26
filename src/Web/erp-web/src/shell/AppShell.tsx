@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { antiforgeryToken } from '../api/client';
 import { useCurrentUser } from '../api/session';
 import { UnsavedChangesGuard } from '../components/UnsavedChanges';
+import { WorkArea } from '../components/WorkArea';
 import { t } from '../i18n';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -45,9 +46,9 @@ export function AppShell() {
       <Header user={user.data} />
       <div className="layout">
         <Sidebar user={user.data} />
-        <main className="main" id="main" tabIndex={-1}>
+        <WorkArea>
           <Outlet context={user.data} />
-        </main>
+        </WorkArea>
       </div>
       {/* Un singur blocker pentru toata aplicatia (UI-18): formularele isi anunta doar starea. */}
       <UnsavedChangesGuard />

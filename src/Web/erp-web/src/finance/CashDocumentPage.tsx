@@ -12,6 +12,7 @@ import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../
 import { useNotifier } from '../components/Notifier';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
@@ -304,6 +305,7 @@ function CashDocumentForm({
     defaultValues: defaults,
   });
   const guard = useUnsavedChanges(form.formState.isDirty);
+  const exclusive = useExclusive();
   const { fields: lines, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
   const kind = useWatch({ control: form.control, name: 'kind' });
   const payer = useWatch({ control: form.control, name: 'payer' });
@@ -369,7 +371,7 @@ function CashDocumentForm({
   };
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         const saved = await save(values);
@@ -379,12 +381,12 @@ function CashDocumentForm({
       } catch (e) {
         fail(e);
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
   const validate = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         const saved = form.formState.isDirty || document === undefined ? await save(values) : { id: document.id, rowVersion: document.rowVersion };
@@ -404,11 +406,11 @@ function CashDocumentForm({
         await refresh();
         fail(e);
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
-  const removeDraft = async () => {
+  const removeDraft = exclusive(async () => {
     if (document === undefined || !window.confirm(t('cash.confirmDelete'))) return;
     try {
       await cashApi.remove(document.id, document.rowVersion);
@@ -419,9 +421,9 @@ function CashDocumentForm({
     } catch (e) {
       fail(e);
     }
-  };
+  });
 
-  const reverse = async () => {
+  const reverse = exclusive(async () => {
     if (document === undefined || !window.confirm(t('cash.confirmReverse'))) return;
     try {
       const result = await cashApi.reverse(document.id, document.rowVersion);
@@ -431,7 +433,7 @@ function CashDocumentForm({
     } catch (e) {
       fail(e);
     }
-  };
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

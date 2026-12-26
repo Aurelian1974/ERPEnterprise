@@ -53,9 +53,9 @@ export function PostingModelsPage() {
   const list = (models.data ?? []).filter((m) => `${m.name} ${m.eventType}`.toLowerCase().includes(search.trim().toLowerCase()));
   const modelId = picked ?? list[0]?.id;
   const canManage = user.permissions.includes('Fin.PostingModel.Manage');
-  const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const [exportError, setExportError] = useState<string | undefined>();
-  const exportModels = exclusive(async () => {
+  const exportModels = reading(async () => {
     try {
       const f = unwrap(await api.GET('/api/finance/posting-models/export'));
       downloadFile({ fileName: f.fileName, contentType: f.contentType, contentBase64: f.content });

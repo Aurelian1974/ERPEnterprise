@@ -9,6 +9,7 @@ import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, money } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
@@ -211,6 +212,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
     },
   });
   const guard = useUnsavedChanges(form.formState.isDirty);
+  const exclusive = useExclusive();
   const purpose = useWatch({ control: form.control, name: 'purpose' });
   const employees = useMemo<Option[]>(() => lookups.employees.map((e) => ({ value: String(e.id), text: `${e.name} · ${e.employeeNo}` })), [lookups.employees]);
   const accounts = useMemo<Option[]>(
@@ -219,50 +221,50 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
   );
   const purposeOptions = useMemo<Option[]>(() => purposes.map((p) => ({ value: String(p), text: t(purposeLabel(p)) })), []);
 
-  const submit = (confirmOverdue: boolean) =>
-    form.handleSubmit(async (v) => {
-      setError(undefined);
-      try {
-        const result = await advanceApi.create({
-          employeeId: v.employeeId ?? 0,
-          purpose: v.purpose,
-          amount: v.amount ?? '0',
-          treasuryAccountId: v.treasuryAccountId ?? 0,
-          documentDate: roToIso(v.documentDate) ?? '',
-          tripStartDate: roToIso(v.tripStartDate) ?? null,
-          tripEndDate: roToIso(v.tripEndDate) ?? null,
-          description: v.description === '' ? null : v.description,
-          confirmOverdue,
-        });
-        form.reset(form.getValues());
-        guard.markClean();
-        await Promise.all([queryClient.invalidateQueries({ queryKey: advanceKeys.all }), queryClient.invalidateQueries({ queryKey: cashKeys.all })]);
-        notify(t('advance.created', { due: isoToRo(result.settlementDueDate) }));
-        setCreated(result.cashDocumentId);
-      } catch (e) {
-        if (
-          !confirmOverdue &&
-          e instanceof ApiError &&
-          e.code === 'FIN_ADVANCE_OVERDUE_UNCONFIRMED' &&
-          window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)
-        ) {
-          await submit(true)();
-          return;
-        }
-        const message = applyServerErrors(e, form.setError, [
-          'employeeId',
-          'purpose',
-          'amount',
-          'treasuryAccountId',
-          'documentDate',
-          'tripStartDate',
-          'tripEndDate',
-          'description',
-        ]);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
+  const send = async (v: Values, confirmOverdue: boolean): Promise<void> => {
+    setError(undefined);
+    try {
+      const result = await advanceApi.create({
+        employeeId: v.employeeId ?? 0,
+        purpose: v.purpose,
+        amount: v.amount ?? '0',
+        treasuryAccountId: v.treasuryAccountId ?? 0,
+        documentDate: roToIso(v.documentDate) ?? '',
+        tripStartDate: roToIso(v.tripStartDate) ?? null,
+        tripEndDate: roToIso(v.tripEndDate) ?? null,
+        description: v.description === '' ? null : v.description,
+        confirmOverdue,
+      });
+      form.reset(form.getValues());
+      guard.markClean();
+      await Promise.all([queryClient.invalidateQueries({ queryKey: advanceKeys.all }), queryClient.invalidateQueries({ queryKey: cashKeys.all })]);
+      notify(t('advance.created', { due: isoToRo(result.settlementDueDate) }));
+      setCreated(result.cashDocumentId);
+    } catch (e) {
+      if (
+        !confirmOverdue &&
+        e instanceof ApiError &&
+        e.code === 'FIN_ADVANCE_OVERDUE_UNCONFIRMED' &&
+        window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)
+      ) {
+        await send(v, true);
+        return;
       }
-    });
+      const message = applyServerErrors(e, form.setError, [
+        'employeeId',
+        'purpose',
+        'amount',
+        'treasuryAccountId',
+        'documentDate',
+        'tripStartDate',
+        'tripEndDate',
+        'description',
+      ]);
+      setError(message);
+      notify(message ?? t('common.notSaved'), 'error');
+    }
+  };
+  const submit = form.handleSubmit(exclusive((v) => send(v, false)));
 
   if (created !== undefined) {
     return (
@@ -278,7 +280,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
     );
   }
   return (
-    <form className="node-form" noValidate onSubmit={(e) => void submit(false)(e)} aria-label={t('advance.new')}>
+    <form className="node-form" noValidate onSubmit={(e) => void submit(e)} aria-label={t('advance.new')}>
       <h2 className="form-title">{t('advance.newTitle')}</h2>
       <ErrorBanner message={error} />
       <div className="form-body plain">

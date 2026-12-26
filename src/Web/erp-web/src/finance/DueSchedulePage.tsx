@@ -15,6 +15,7 @@ import { eInvoiceLabel, Role, type DueItem } from './settlementApi';
 import { LoadError } from '../components/LoadError';
 import { downloadFile } from '../api/download';
 import { useNotifier } from '../components/Notifier';
+import { useExclusive } from '../components/useExclusive';
 
 type Range = 14 | 28;
 type View = 'list' | 'calendar';
@@ -270,7 +271,8 @@ function DayDetail({
     setPicked(next);
   };
 
-  const create = async () => {
+  const exclusive = useExclusive();
+  const create = exclusive(async () => {
     setError(undefined);
     setCreated(undefined);
     const target = account ?? accounts.data?.[0]?.id;
@@ -284,9 +286,9 @@ function DayDetail({
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
-  const propose = async () => {
+  const propose = exclusive(async () => {
     setError(undefined);
     const target = account ?? accounts.data?.[0]?.id;
     if (target === undefined) return;
@@ -307,7 +309,7 @@ function DayDetail({
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div>

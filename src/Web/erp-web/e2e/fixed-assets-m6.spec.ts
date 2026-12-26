@@ -22,6 +22,19 @@ async function apiHeaders(page: Page): Promise<Record<string, string>> {
   return { 'X-XSRF-TOKEN': decodeURIComponent(token), 'X-Company-Id': String(company) };
 }
 
+/** Seria implicita a obiectelor de inventar (baza E2E nu o are), creata daca lipseste. */
+async function objectSeries(page: Page, headers: Record<string, string>) {
+  const nomenclatures = (await (await page.request.get('/api/fixed-assets/nomenclatures', { headers })).json()) as {
+    inventoryNumberSeries: { kind: number; isDefault: boolean; isActive: boolean }[];
+  };
+  if (nomenclatures.inventoryNumberSeries.some((x) => x.kind === 2 && x.isDefault && x.isActive)) return;
+  const created = await page.request.post('/api/fixed-assets/inventory-number-series', {
+    headers,
+    data: { id: 0, kind: 2, prefix: 'OB', nextNumber: 1, padding: 6, isDefault: true, isActive: true, rowVersion: null },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+}
+
 async function owner(page: Page, headers: Record<string, string>): Promise<{ id: number; code: string; name: string }> {
   const suffix = Date.now().toString(36).toUpperCase();
   const name = `Leasing Utilaje E2E ${suffix} SRL`;
@@ -58,6 +71,7 @@ async function owner(page: Page, headers: Record<string, string>): Promise<{ id:
 
 test('bunul unui terț se înregistrează pe 8031 și se restituie; ecranele M6 pentru verificarea vizuală', async ({ page }) => {
   const headers = await apiHeaders(page);
+  await objectSeries(page, headers);
   const partner = await owner(page, headers);
   const lookups = (await (await page.request.get('/api/fixed-assets/document-lookups', { headers })).json()) as { locations: { id: number; name: string }[] };
   const location = lookups.locations[0];
@@ -70,9 +84,11 @@ test('bunul unui terț se înregistrează pe 8031 și se restituie; ecranele M6 
   await page.getByRole('button', { name: 'Bun al terților' }).click();
   const form = page.locator('section.card').first();
   await form.getByLabel('Denumire').fill(assetName);
+  // Primele rezultate refac lista, iar căutarea primește focusul după deschidere: fără așteptare se pierd primele litere.
+  await page.waitForLoadState('networkidle');
   await form.locator('.partner-picker .e-ddl').first().click();
   const popup = page.locator('.e-ddl.e-popup.e-popup-open');
-  await expect(popup).toBeVisible();
+  await expect(popup.locator('input.e-input-filter')).toBeFocused();
   await page.keyboard.type(partner.code, { delay: 30 });
   await expect(popup.locator('li.e-item-focus')).toContainText(partner.name);
   await page.keyboard.press('Enter');

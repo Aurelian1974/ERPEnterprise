@@ -164,7 +164,8 @@ function ItemsTable({
   const canDispute = user.permissions.includes('Fin.OpenItem.SetDispute');
   const canBlock = user.permissions.includes('Fin.OpenItem.BlockPayment');
 
-  const toggleDispute = async (item: OpenItem) => {
+  const exclusive = useExclusive();
+  const toggleDispute = exclusive(async (item: OpenItem) => {
     setError(undefined);
     const note = item.isDisputed ? null : window.prompt(t('settle.disputePrompt'), '');
     if (!item.isDisputed && (note == null || note.trim() === '')) return;
@@ -180,9 +181,9 @@ function ItemsTable({
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
-  const toggleBlock = async (item: OpenItem) => {
+  const toggleBlock = exclusive(async (item: OpenItem) => {
     setError(undefined);
     try {
       unwrap(
@@ -196,7 +197,7 @@ function ItemsTable({
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="items-block">
@@ -375,7 +376,8 @@ export function AllocationTable({
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
 
-  const undo = async (id: number) => {
+  const exclusive = useExclusive();
+  const undo = exclusive(async (id: number) => {
     setError(undefined);
     try {
       unwrap(await api.POST('/api/finance/allocations/{id}/undo', { params: { path: { id } }, body: { allocationId: id, reason } }));
@@ -386,7 +388,7 @@ export function AllocationTable({
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <>

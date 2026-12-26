@@ -713,6 +713,7 @@ function BankSettings() {
 }
 
 function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
+  const exclusive = useExclusive();
   const save = useSave();
   const [draft, setDraft] = useState({
     ...value,
@@ -721,13 +722,13 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
   });
   const tolerance = parseAmount(draft.cardFeeTolerancePercent);
   const writeOff = parseAmount(draft.writeOffMaxAmountRon);
-  const submit = () => {
+  const submit = exclusive(async () => {
     if (tolerance === null || writeOff === null) return;
-    void save(
+    await save(
       async () => unwrap(await api.PUT('/api/finance/settings', { body: { ...draft, cardFeeTolerancePercent: tolerance, writeOffMaxAmountRon: writeOff } })),
       keys.bank,
     );
-  };
+  });
   return (
     <div className="settings-form">
       <label className="check">
@@ -800,7 +801,7 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
         />
       </label>
       <div className="actions">
-        <button type="button" className="btn primary" disabled={tolerance === null || writeOff === null} onClick={submit}>
+        <button type="button" className="btn primary" disabled={tolerance === null || writeOff === null} onClick={() => void submit()}>
           {t('common.save')}
         </button>
       </div>

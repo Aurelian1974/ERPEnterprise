@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -224,8 +225,9 @@ function StatementRow({
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const exclusive = useExclusive();
   const open = s.lineCount - s.validatedCount;
-  const accept = async () => {
+  const accept = exclusive(async () => {
     const reason = window.prompt(t('bank.acceptGap.prompt'));
     if (reason === null || reason.trim() === '') {
       return;
@@ -237,7 +239,7 @@ function StatementRow({
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   return (
     <tr className={current ? 'current' : undefined} onClick={onSelect}>
       <td>
@@ -301,7 +303,8 @@ function ImportPanel({
   const [account, setAccount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const upload = async (file: File | undefined) => {
+  const exclusive = useExclusive();
+  const upload = exclusive(async (file: File | undefined) => {
     if (file === undefined) {
       return;
     }
@@ -318,7 +321,7 @@ function ImportPanel({
       setBusy(false);
       if (input.current !== null) input.current.value = '';
     }
-  };
+  });
   return (
     <div className="bank-import">
       <h2>{t('bank.import.title')}</h2>

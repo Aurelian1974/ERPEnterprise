@@ -181,7 +181,8 @@ function CalculateForm({ onSaved }: { readonly onSaved: (id: number) => void }) 
   const partnerId = useWatch({ control: form.control, name: 'partnerId' }) ?? null;
   const [error, setError] = useState<string | undefined>();
 
-  const calculate = async () => {
+  const exclusive = useExclusive();
+  const calculate = exclusive(async () => {
     setError(undefined);
     try {
       const saved = unwrap(await api.POST('/api/finance/penalties', { body: { periodFrom: period.from, periodTo: period.to, partnerId } }));
@@ -191,7 +192,7 @@ function CalculateForm({ onSaved }: { readonly onSaved: (id: number) => void }) 
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">

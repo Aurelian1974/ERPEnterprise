@@ -9,6 +9,7 @@ import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, money, moneyForInput, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
@@ -410,6 +411,7 @@ function TreasuryForm({
   });
   useFormReset(form, defaults, [account?.id, account?.rowVersion]);
   const guard = useUnsavedChanges(form.formState.isDirty);
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -450,7 +452,7 @@ function TreasuryForm({
   const cashOutSeries = useMemo(() => seriesOptions(lookups.series, 'Finance.Payment'), [lookups.series]);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         const saved = await treasuryApi.save(toSaveBody(values, account));
@@ -464,7 +466,7 @@ function TreasuryForm({
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 

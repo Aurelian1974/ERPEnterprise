@@ -54,9 +54,9 @@ export function JournalEntriesPage() {
     return Number.isInteger(id) && id > 0 ? id : undefined;
   });
   const [error, setError] = useState<string | undefined>();
-  const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const range = monthRange(month);
-  const register = exclusive(async () => {
+  const register = reading(async () => {
     setError(undefined);
     try {
       const f = unwrap(

@@ -30,10 +30,11 @@ function useCan() {
 
 function useAct() {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
-  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  const perform = async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -42,8 +43,10 @@ function useAct() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
-  return { act, error };
+  };
+  const act = exclusive(perform);
+  const read = reading(perform);
+  return { act, read, error };
 }
 
 const amount = (v: string | null | undefined) => (v == null ? '—' : formatAmount(v));
@@ -54,7 +57,7 @@ const amount = (v: string | null | undefined) => (v == null ? '—' : formatAmou
  */
 export function FinancialStatementsPage() {
   const can = useCan();
-  const { act, error } = useAct();
+  const { act, read, error } = useAct();
   const [year, setYear] = useState(thisYear() - 1);
   const [kind, setKind] = useState(1);
   const [form, setForm] = useState('F10');
@@ -191,7 +194,7 @@ export function FinancialStatementsPage() {
                     type="button"
                     className="btn"
                     onClick={() =>
-                      void act(async () => {
+                      void read(async () => {
                         const f = unwrap(await api.GET('/api/finance/financial-statements/{year}/file', path));
                         downloadFile({ fileName: f.fileName, contentType: f.contentType, contentBase64: f.content });
                       }, 'stmt.downloaded')
@@ -238,7 +241,7 @@ export function FinancialStatementsPage() {
 }
 
 function InventoryRegisterCard({ year }: { readonly year: number }) {
-  const { act, error } = useAct();
+  const { act, read, error } = useAct();
   const data = useQuery({
     queryKey: ['finance', 'inventory-register', year],
     queryFn: async () => unwrap(await api.GET('/api/finance/inventory-register/{year}', { params: { path: { year } } })),
@@ -264,7 +267,7 @@ function InventoryRegisterCard({ year }: { readonly year: number }) {
             type="button"
             className="btn"
             onClick={() =>
-              void act(async () => {
+              void read(async () => {
                 const f = unwrap(await api.GET('/api/finance/inventory-register/{year}/pdf', path));
                 downloadFile({ fileName: f.fileName, contentType: f.contentType, contentBase64: f.content });
               }, 'stmt.downloaded')

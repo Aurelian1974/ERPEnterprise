@@ -21,7 +21,7 @@ export function ReportExport({
   readonly fileName: string;
 }) {
   const { notify } = useNotifier();
-  const exclusive = useExclusive();
+  const exclusive = useExclusive({ blocksScreen: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const run = exclusive(async (format: ExportFormat) => {

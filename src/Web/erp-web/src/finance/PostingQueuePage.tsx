@@ -9,6 +9,7 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { useExclusive } from '../components/useExclusive';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -55,6 +56,7 @@ export function PostingQueuePage() {
     });
   };
   const [error, setError] = useState<string | undefined>();
+  const exclusive = useExclusive();
   const queue = useQuery({
     queryKey: queueKeys.all,
     queryFn: async () => unwrap(await api.GET('/api/finance/posting-queue', { params: { query: { status: 1 } } })),
@@ -70,7 +72,7 @@ export function PostingQueuePage() {
   const current = items.find((i) => i.id === selected);
   const count = (reason: number) => items.filter((i) => i.reason === reason).length;
 
-  const retry = async (id: number | null) => {
+  const retry = exclusive(async (id: number | null) => {
     setError(undefined);
     try {
       const result = unwrap(await api.POST('/api/finance/posting-queue/retry', { body: { id, reason: null } }));
@@ -79,9 +81,9 @@ export function PostingQueuePage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
-  const postNow = async () => {
+  const postNow = exclusive(async () => {
     setError(undefined);
     setPosting(true);
     try {
@@ -93,7 +95,7 @@ export function PostingQueuePage() {
     } finally {
       setPosting(false);
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -204,7 +206,8 @@ function QueueDetail({
   const { notify } = useNotifier();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
-  const ignore = async () => {
+  const exclusive = useExclusive();
+  const ignore = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(
@@ -218,7 +221,7 @@ function QueueDetail({
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
   return (
     <section className="card" aria-label={item.sourceDocumentNumber ?? item.eventType}>
       <h2>
@@ -264,11 +267,12 @@ function RoleAccountForm({ role, count }: { readonly role: string; readonly coun
   const [code, setCode] = useState('');
   const guard = useDraftGuard(code);
   const [error, setError] = useState<string | undefined>();
+  const exclusive = useExclusive();
   const [busy, setBusy] = useState(false);
   const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
   const postable = useMemo(() => new Map((accounts.data ?? []).filter((a) => a.isPostable && a.isActive).map((a) => [a.code, a])), [accounts.data]);
   const account = postable.get(code.trim());
-  const save = async () => {
+  const save = exclusive(async () => {
     if (account === undefined) return;
     setError(undefined);
     setBusy(true);
@@ -285,7 +289,7 @@ function RoleAccountForm({ role, count }: { readonly role: string; readonly coun
     } finally {
       setBusy(false);
     }
-  };
+  });
   return (
     <div className="settings-form">
       <h3>{t('queue.setRole', { role })}</h3>

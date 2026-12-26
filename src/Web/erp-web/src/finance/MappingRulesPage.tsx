@@ -73,7 +73,8 @@ export function MappingRulesPage() {
   const [file, setFile] = useState<File | undefined>();
   const [report, setReport] = useState<string | undefined>();
   const { notify } = useNotifier();
-  const importFile = async (confirm: boolean) => {
+  const exclusive = useExclusive();
+  const importFile = exclusive(async (confirm: boolean) => {
     if (chartId === undefined || file === undefined) return;
     setError(undefined);
     try {
@@ -92,13 +93,13 @@ export function MappingRulesPage() {
       setError(message);
       notify(message, 'error');
     }
-  };
+  });
   const downloadTemplate = async () => {
     const f = unwrap(await api.GET('/api/finance/charts/rules/import-template'));
     downloadFile({ fileName: f.fileName, contentType: f.contentType, contentBase64: f.content });
   };
 
-  const move = async (id: number, step: -1 | 1) => {
+  const move = exclusive(async (id: number, step: -1 | 1) => {
     if (chartId === undefined) return;
     setError(undefined);
     try {
@@ -107,7 +108,7 @@ export function MappingRulesPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="page wide">

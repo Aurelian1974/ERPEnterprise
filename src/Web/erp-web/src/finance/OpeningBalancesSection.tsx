@@ -24,6 +24,7 @@ export const monthStart = (month: string) => `${month}-01`;
  */
 export function OpeningBalancesSection({ canImport }: { readonly canImport: boolean }) {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -32,7 +33,7 @@ export function OpeningBalancesSection({ canImport }: { readonly canImport: bool
   const data = useQuery({ queryKey: ['finance', 'opening-balances'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-opening-balances')) });
   const o = data.data;
 
-  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  const perform = async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -41,7 +42,9 @@ export function OpeningBalancesSection({ canImport }: { readonly canImport: bool
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  };
+  const run = exclusive(perform);
+  const read = reading(perform);
 
   const upload = (picked: File | undefined) => {
     if (picked === undefined || month === '') return;
@@ -107,7 +110,7 @@ export function OpeningBalancesSection({ canImport }: { readonly canImport: bool
           <button
             type="button"
             className="btn ghost small"
-            onClick={() => void run(async () => download(unwrap(await api.GET('/api/finance/gl-opening-balances/template'))), 'opening.templateDone')}
+            onClick={() => void read(async () => download(unwrap(await api.GET('/api/finance/gl-opening-balances/template'))), 'opening.templateDone')}
           >
             {t('opening.template')}
           </button>

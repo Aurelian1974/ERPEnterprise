@@ -700,7 +700,8 @@ function ImportPanel({ onDone }: { readonly onDone: () => void }) {
   const [result, setResult] = useState<ImportResult | undefined>();
   const [error, setError] = useState<string | undefined>();
 
-  const send = async (confirm: boolean) => {
+  const exclusive = useExclusive();
+  const send = exclusive(async (confirm: boolean) => {
     if (file === undefined) return;
     setError(undefined);
     try {
@@ -713,7 +714,7 @@ function ImportPanel({ onDone }: { readonly onDone: () => void }) {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="settings-form">

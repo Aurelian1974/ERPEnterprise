@@ -466,6 +466,11 @@ svg.lucide {
   overscroll-behavior: contain;
 }
 
+/* Locul de rezerva al focusului dupa o salvare (WorkArea): nu e un control, deci nu primeste chenar. */
+.focus-rest:focus-visible {
+  outline: none;
+}
+
 .page {
   display: flex;
   flex-direction: column;

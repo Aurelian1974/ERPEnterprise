@@ -31,6 +31,7 @@ const download = (file: components['schemas']['DownloadedFile']) =>
  */
 export function ProfitAppropriationStep({ year, canDraft }: { readonly year: number; readonly canDraft: boolean }) {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -57,7 +58,7 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
   );
   const journal = journalId ?? journals.data?.[0]?.id;
 
-  const run = exclusive(async (action: () => Promise<unknown>, message: Parameters<typeof t>[0], after?: () => void) => {
+  const perform = async (action: () => Promise<unknown>, message: Parameters<typeof t>[0], after?: () => void) => {
     setError(undefined);
     try {
       await action();
@@ -67,7 +68,9 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  };
+  const run = exclusive(perform);
+  const read = reading(perform);
 
   const update = (k: number, patch: Partial<Line>) => setLines((all) => all.map((l) => (l.key === k ? { ...l, ...patch } : l)));
   const ready =
@@ -126,7 +129,7 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
                       type="button"
                       className="btn ghost small"
                       onClick={() =>
-                        void run(
+                        void read(
                           async () =>
                             download(
                               unwrap(

@@ -9,6 +9,7 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { useExclusive } from '../components/useExclusive';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { t } from '../i18n';
@@ -227,6 +228,7 @@ function Workbench({
   }
   // Ajustarea se poate cere numai cu partide bifate, deci bifele spun singure dacă e ceva nesalvat.
   const guard = useDraftGuard(picked);
+  const exclusive = useExclusive();
 
   const clear = () => setPicked(new Map());
 
@@ -264,7 +266,7 @@ function Workbench({
   const plannedPairs = pairAllocations(take(debits), take(credits));
   const small = canWriteOff && threshold.data !== undefined ? smallRemainders(items, [...picked.keys()], plannedPairs, threshold.data) : [];
 
-  const allocate = async (confirm = false) => {
+  const send = async (confirm: boolean): Promise<void> => {
     setError(undefined);
     const pairs = plannedPairs;
     if (pairs.length === 0) {
@@ -297,7 +299,7 @@ function Workbench({
       await queryClient.invalidateQueries({ queryKey: settlementKeys.all });
     } catch (e) {
       if (!confirm && e instanceof ApiError && e.code !== undefined && warnings.has(e.code) && window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)) {
-        await allocate(true);
+        await send(true);
         return;
       }
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -305,6 +307,7 @@ function Workbench({
       setBusy(false);
     }
   };
+  const allocate = exclusive(() => send(false));
 
   const difference = sumAmounts([debitTotal, negateAmount(creditTotal)]);
   return (

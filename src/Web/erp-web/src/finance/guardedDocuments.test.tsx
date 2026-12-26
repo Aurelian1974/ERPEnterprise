@@ -10,11 +10,12 @@ import { BankReconcilePage } from './BankReconcilePage';
 import { CommercialPapersPage } from './CommercialPapersPage';
 import { CompensationsPage } from './CompensationsPage';
 import { ManualEntryPage } from './ManualEntryPage';
-import { PartnerFinancePage } from './PartnerFinancePage';
+import { AllocationTable, PartnerFinancePage } from './PartnerFinancePage';
 import { PaymentOrdersPage } from './PaymentOrdersPage';
 import { PaymentProposalsPage } from './PaymentProposalsPage';
 import { PostingQueuePage } from './PostingQueuePage';
 import { RecurringEntriesPage } from './RecurringEntriesPage';
+import type { PartnerAllocation } from './settlementApi';
 
 // Documentele din Finanțe nu pierd fără întrebare ce s-a scris în ele (UI-18, R236).
 
@@ -221,6 +222,18 @@ describe('alocarea', () => {
     await answerLeave(true);
     await waitFor(() => expect(screen.getByRole('checkbox', { name: t('settle.alloc.pickItem', { document: 'FF-1' }) })).not.toBeChecked());
     expect(partner()).toHaveValue('8');
+  });
+
+  it('desfacerea unei alocări pleacă o singură dată la dublu clic', async () => {
+    const allocation = { id: 31, status: 1, allocationDate: '2026-12-01', amount: '10.00', currencyCode: 'RON', source: 1, debitKind: 1, creditKind: 1 };
+    showScreen(<AllocationTable allocations={[allocation as unknown as PartnerAllocation]} partnerId={7} canUndo />, { reads: {} });
+    press(t('settle.undo'));
+    type(screen.getByLabelText(t('settle.undoReason')), 'Factură greșită');
+    const send = screen.getByRole('button', { name: t('settle.undo') });
+    fireEvent.click(send);
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.queryByLabelText(t('settle.undoReason'))).toBeNull());
+    expect(writes.map((w) => w.call)).toEqual(['POST /api/finance/allocations/{id}/undo']);
   });
 });
 

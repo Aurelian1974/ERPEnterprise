@@ -86,7 +86,8 @@ export function PaymentOrdersPage() {
   const can = (permission: string) => user.permissions.includes(permission);
   const unconfirmedTotal = sumAmounts((list.data ?? []).filter((o) => o.status === OrderStatus.Validated && o.confirmationStatus === 1).map((o) => o.amount));
 
-  const exportBatch = async () => {
+  const exclusive = useExclusive();
+  const exportBatch = exclusive(async () => {
     if (openBatch === undefined) return;
     try {
       downloadFile(await orderApi.exportBatch(openBatch.id, openBatch.rowVersion, null));
@@ -95,7 +96,7 @@ export function PaymentOrdersPage() {
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -525,67 +526,70 @@ function OrderForm({
   const bankAccounts = (partner.data?.bankAccounts ?? []).filter((b) => b.isActive);
   const firstType = types.find((ty) => ty.code === 'PLATA-FURNIZOR') ?? types[0];
 
-  const submit = form.handleSubmit(async (v) => {
-    setError(undefined);
-    const amount = parseAmount(v.amount);
-    const documentDate = roToIso(v.documentDate);
-    const execution = roToIso(v.requestedExecutionDate);
-    const typeId = v.operationTypeId === 0 ? firstType?.id : v.operationTypeId;
-    if (amount === null || documentDate === undefined || execution === undefined || typeId === undefined) {
-      setError(t('order.invalidForm'));
-      return;
-    }
-    // Contul ales trebuie să fie al partenerului curent (la schimbarea partenerului se ia contul lui implicit).
-    const chosen = bankAccounts.some((b) => b.id === v.partnerBankAccountId) ? v.partnerBankAccountId : null;
-    const partnerBankAccountId = v.partnerId === null ? null : (chosen ?? bankAccounts.find((b) => b.isDefault)?.id ?? bankAccounts[0]?.id ?? null);
-    // Beneficiarul fără fișă (IBAN liber) se păstrează la modificare dacă nu s-a ales un partener.
-    const free = v.partnerId === null && order !== undefined && order.isFreeIban;
-    const first = order?.lines[0];
-    const rest = (order?.lines ?? []).slice(1).map((l) => ({
-      operationTypeId: l.operationTypeId,
-      amount: l.amount,
-      settlementRef: l.settlementRef ?? null,
-      costCenterId: l.costCenterId ?? null,
-      projectId: l.projectId ?? null,
-    }));
-    try {
-      const saved = await orderApi.save({
-        id: order?.id ?? null,
-        treasuryAccountId: accountId,
-        documentDate,
-        requestedExecutionDate: execution,
-        isUrgent: v.isUrgent,
-        purpose: v.purpose,
-        partnerId: v.partnerId,
-        employeeId: v.partnerId === null ? (order?.employeeId ?? null) : null,
-        partnerBankAccountId,
-        beneficiaryName: free ? order.beneficiaryName : null,
-        beneficiaryIban: free ? order.beneficiaryIban : null,
-        beneficiaryBic: free ? (order.beneficiaryBic ?? null) : null,
-        beneficiaryFiscalCode: v.beneficiaryFiscalCode.trim() === '' ? null : v.beneficiaryFiscalCode.trim(),
-        remittanceInfo: order?.remittanceInfo ?? null,
-        budgetObligationRef: v.budgetObligationRef.trim() === '' ? null : v.budgetObligationRef.trim(),
-        lines: [
-          {
-            operationTypeId: typeId,
-            amount,
-            settlementRef: v.settlementRef.trim() === '' ? null : v.settlementRef.trim(),
-            costCenterId: first?.costCenterId ?? null,
-            projectId: first?.projectId ?? null,
-          },
-          ...rest,
-        ],
-        rowVersion: order?.rowVersion ?? null,
-      });
-      form.reset(form.getValues());
-      guard.markClean();
-      notify(t('order.saved'));
-      await queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      onSaved(saved.id);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
-    }
-  });
+  const exclusive = useExclusive();
+  const submit = form.handleSubmit(
+    exclusive(async (v: NewOrderForm) => {
+      setError(undefined);
+      const amount = parseAmount(v.amount);
+      const documentDate = roToIso(v.documentDate);
+      const execution = roToIso(v.requestedExecutionDate);
+      const typeId = v.operationTypeId === 0 ? firstType?.id : v.operationTypeId;
+      if (amount === null || documentDate === undefined || execution === undefined || typeId === undefined) {
+        setError(t('order.invalidForm'));
+        return;
+      }
+      // Contul ales trebuie să fie al partenerului curent (la schimbarea partenerului se ia contul lui implicit).
+      const chosen = bankAccounts.some((b) => b.id === v.partnerBankAccountId) ? v.partnerBankAccountId : null;
+      const partnerBankAccountId = v.partnerId === null ? null : (chosen ?? bankAccounts.find((b) => b.isDefault)?.id ?? bankAccounts[0]?.id ?? null);
+      // Beneficiarul fără fișă (IBAN liber) se păstrează la modificare dacă nu s-a ales un partener.
+      const free = v.partnerId === null && order !== undefined && order.isFreeIban;
+      const first = order?.lines[0];
+      const rest = (order?.lines ?? []).slice(1).map((l) => ({
+        operationTypeId: l.operationTypeId,
+        amount: l.amount,
+        settlementRef: l.settlementRef ?? null,
+        costCenterId: l.costCenterId ?? null,
+        projectId: l.projectId ?? null,
+      }));
+      try {
+        const saved = await orderApi.save({
+          id: order?.id ?? null,
+          treasuryAccountId: accountId,
+          documentDate,
+          requestedExecutionDate: execution,
+          isUrgent: v.isUrgent,
+          purpose: v.purpose,
+          partnerId: v.partnerId,
+          employeeId: v.partnerId === null ? (order?.employeeId ?? null) : null,
+          partnerBankAccountId,
+          beneficiaryName: free ? order.beneficiaryName : null,
+          beneficiaryIban: free ? order.beneficiaryIban : null,
+          beneficiaryBic: free ? (order.beneficiaryBic ?? null) : null,
+          beneficiaryFiscalCode: v.beneficiaryFiscalCode.trim() === '' ? null : v.beneficiaryFiscalCode.trim(),
+          remittanceInfo: order?.remittanceInfo ?? null,
+          budgetObligationRef: v.budgetObligationRef.trim() === '' ? null : v.budgetObligationRef.trim(),
+          lines: [
+            {
+              operationTypeId: typeId,
+              amount,
+              settlementRef: v.settlementRef.trim() === '' ? null : v.settlementRef.trim(),
+              costCenterId: first?.costCenterId ?? null,
+              projectId: first?.projectId ?? null,
+            },
+            ...rest,
+          ],
+          rowVersion: order?.rowVersion ?? null,
+        });
+        form.reset(form.getValues());
+        guard.markClean();
+        notify(t('order.saved'));
+        await queryClient.invalidateQueries({ queryKey: orderKeys.all });
+        onSaved(saved.id);
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      }
+    }),
+  );
 
   return (
     <form className="bank-line settings-form" onSubmit={(e) => void submit(e)}>

@@ -85,14 +85,15 @@ export function MatchingRulesPage() {
   const { notify } = useNotifier();
   const [dragged, setDragged] = useState<number | undefined>();
   const canReorder = canManage && filter === 'active';
-  const reorder = async (order: number[]) => {
+  const exclusive = useExclusive();
+  const reorder = exclusive(async (order: number[]) => {
     try {
       unwrap(await api.POST('/api/finance/matching-rules/reorder', { body: { ruleIds: order } }));
       await queryClient.invalidateQueries({ queryKey: rulesKey });
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   const ids = visible.map((r) => r.id);
   const step = (id: number, delta: number) => {
     const index = ids.indexOf(id);
@@ -297,7 +298,7 @@ function RuleForm({
 
   const [testResult, setTestResult] = useState<RuleTest | undefined>();
   const [testing, setTesting] = useState(false);
-  const runTest = async () => {
+  const runTest = exclusive(async () => {
     setError(undefined);
     const from = draft.amountFrom == null ? null : parseAmount(draft.amountFrom);
     const to = draft.amountTo == null ? null : parseAmount(draft.amountTo);
@@ -334,7 +335,7 @@ function RuleForm({
     } finally {
       setTesting(false);
     }
-  };
+  });
 
   return (
     <div className="bank-line settings-form">

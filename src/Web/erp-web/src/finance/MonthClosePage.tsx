@@ -57,6 +57,7 @@ const iconClass = (s: Step) => (s.outcome === 1 ? 'check-ok' : blocks(s) ? 'chec
  */
 export function MonthClosePage() {
   const exclusive = useExclusive();
+  const reading = useExclusive({ blocksScreen: false });
   const user = useOutletContext<CurrentUser>();
   const can = (permission: string) => user.permissions.includes(permission);
   const queryClient = useQueryClient();
@@ -76,7 +77,7 @@ export function MonthClosePage() {
   const summary = runSummary(steps);
   const current = steps.find((s) => s.stepCode === selected) ?? steps.find(blocks) ?? steps[0];
 
-  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  const perform = async (action: () => Promise<unknown>, message: TextKey) => {
     setError(undefined);
     try {
       await action();
@@ -86,7 +87,9 @@ export function MonthClosePage() {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
       await queryClient.invalidateQueries({ queryKey: ['finance', 'close-run'] });
     }
-  });
+  };
+  const act = exclusive(perform);
+  const read = reading(perform);
   const p = period;
 
   return (
@@ -106,7 +109,7 @@ export function MonthClosePage() {
               type="button"
               className="btn ghost"
               onClick={() =>
-                void act(
+                void read(
                   async () => downloadFile(`/api/finance/periods/${String(p.id)}/close-report`, { format: 'Pdf' }, `Inchiderea_${p.startDate.slice(0, 7)}.pdf`),
                   'close.reportDone',
                 )

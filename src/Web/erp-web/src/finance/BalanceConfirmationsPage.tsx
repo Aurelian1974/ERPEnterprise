@@ -96,7 +96,8 @@ export function BalanceConfirmationsPage() {
     }
   };
 
-  const send = async (onlyUnanswered: boolean) => {
+  const exclusive = useExclusive();
+  const send = exclusive(async (onlyUnanswered: boolean) => {
     if (batch === undefined) return;
     setError(undefined);
     setWarning(undefined);
@@ -113,7 +114,7 @@ export function BalanceConfirmationsPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -278,7 +279,8 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
   const [error, setError] = useState<string | undefined>();
   const minBalance = parseAmount(draft.minBalance);
 
-  const generate = async () => {
+  const exclusive = useExclusive();
+  const generate = exclusive(async () => {
     setError(undefined);
     try {
       const id = unwrap(
@@ -293,7 +295,7 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <section className="card order-from-invoices" aria-label={t('conf.newBatch')}>

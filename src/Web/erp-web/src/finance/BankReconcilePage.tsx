@@ -93,33 +93,38 @@ export function BankReconcilePage() {
     setSelected(undefined);
   }
 
+  const exclusive = useExclusive();
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: bankKeys.all });
   }, [queryClient]);
 
-  const validate = useCallback(async () => {
-    if (data === undefined) return;
-    const chosen = data.lines.filter((l) => checked.has(l.id));
-    if (chosen.length === 0) return;
-    // Linia deschisă se validează cum e salvată: explicația ei nesalvată s-ar pierde (UI-18).
-    if (current !== undefined && checked.has(current) && !(await unsavedChanges.confirmDiscard('form'))) return;
-    try {
-      const results = await bankApi.validate(chosen.map((l) => ({ id: l.id, rowVersion: l.rowVersion })));
-      const refused = results.filter((r) => !r.validated);
-      notify(t('bank.validated', { count: results.length - refused.length }));
-      if (refused.length > 0) {
-        const name = (id: number) => {
-          const l = data.lines.find((x) => x.id === id);
-          return l === undefined ? String(id) : `${isoToRo(l.bookingDate)} ${formatAmount(l.amount)}`;
-        };
-        notify(t('bank.refusedLines', { count: refused.length, details: refused.map((r) => `${name(r.id)}: ${r.message ?? ''}`).join('; ') }), 'error');
-      }
-      setChecked(new Set());
-      await refresh();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  }, [checked, current, data, notify, refresh]);
+  const validate = useMemo(
+    () =>
+      exclusive(async () => {
+        if (data === undefined) return;
+        const chosen = data.lines.filter((l) => checked.has(l.id));
+        if (chosen.length === 0) return;
+        // Linia deschisă se validează cum e salvată: explicația ei nesalvată s-ar pierde (UI-18).
+        if (current !== undefined && checked.has(current) && !(await unsavedChanges.confirmDiscard('form'))) return;
+        try {
+          const results = await bankApi.validate(chosen.map((l) => ({ id: l.id, rowVersion: l.rowVersion })));
+          const refused = results.filter((r) => !r.validated);
+          notify(t('bank.validated', { count: results.length - refused.length }));
+          if (refused.length > 0) {
+            const name = (id: number) => {
+              const l = data.lines.find((x) => x.id === id);
+              return l === undefined ? String(id) : `${isoToRo(l.bookingDate)} ${formatAmount(l.amount)}`;
+            };
+            notify(t('bank.refusedLines', { count: refused.length, details: refused.map((r) => `${name(r.id)}: ${r.message ?? ''}`).join('; ') }), 'error');
+          }
+          setChecked(new Set());
+          await refresh();
+        } catch (e) {
+          notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+        }
+      }),
+    [checked, current, data, exclusive, notify, refresh],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -144,7 +149,7 @@ export function BankReconcilePage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [current, lines, select, validate]);
 
-  const match = async () => {
+  const match = exclusive(async () => {
     // Potrivirea rescrie liniile neexplicate, deci și pe cea deschisă.
     if (account === undefined || !(await unsavedChanges.confirmDiscard('form'))) return;
     try {
@@ -154,7 +159,7 @@ export function BankReconcilePage() {
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -665,7 +670,8 @@ function LineEditor({
 /** „OP nou” din linie (F2 4.2a): OP-ul precompletat din linie, legat de factura data, validat și confirmat în același pas. */
 function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetail; readonly typeId: number; readonly onDone: () => Promise<void> }) {
   const { notify } = useNotifier();
-  const create = async () => {
+  const exclusive = useExclusive();
+  const create = exclusive(async () => {
     const invoice = window.prompt(t('bank.newOrder.invoice'));
     // Ordinul nou înlocuiește explicația liniei, deci și pe cea nesalvată.
     if (invoice === null || invoice.trim() === '' || !(await unsavedChanges.confirmDiscard('form'))) return;
@@ -693,7 +699,7 @@ function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetai
     } catch (e) {
       notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
     }
-  };
+  });
   return (
     <button type="button" className="btn ghost" onClick={() => void create()}>
       {t('bank.newOrder')}

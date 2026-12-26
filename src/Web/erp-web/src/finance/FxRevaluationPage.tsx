@@ -47,7 +47,8 @@ export function FxRevaluationPage() {
   const canRevalue = user.permissions.includes('Fin.Fx.Revalue');
   const canReverse = user.permissions.includes('Fin.Fx.ReverseRevaluation');
 
-  const generate = async (y: number, m: number) => {
+  const exclusive = useExclusive();
+  const generate = exclusive(async (y: number, m: number) => {
     setError(undefined);
     try {
       const id = unwrap(await api.POST('/api/finance/fx/revaluations', { body: { year: y, month: m } }));
@@ -58,7 +59,7 @@ export function FxRevaluationPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
+  });
 
   return (
     <div className="page wide">
