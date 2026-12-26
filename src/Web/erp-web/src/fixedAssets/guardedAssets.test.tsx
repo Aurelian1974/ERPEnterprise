@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
 import { AssetsPage } from './AssetsPage';
 import type { AssetDetail } from './registerApi';
 
@@ -117,6 +117,16 @@ const finished = async (count: number) => {
 const lastBody = () => writes.at(-1)?.body;
 
 describe('fișa mijlocului fix', () => {
+  it('regimul TVA ales pentru un imobil casat între timp de un coleg nu se mai poate salva, deci nu mai întreabă', async () => {
+    const { client } = await openAsset();
+    type(vat().getByLabelText(t('fa.propertyVat.class')), '3');
+    await expectDirty();
+    changeReads({ [ASSET]: assetOf(1, { status: 9, rowVersion: 'B' }) });
+    await rereadAll(client);
+    await expectClean();
+    expect(vat().getByLabelText(t('fa.propertyVat.class'))).toHaveValue('');
+  });
+
   it('datele descriptive rămân nesalvate până la salvarea reușită', async () => {
     await openAsset();
     type(field('fa.asset.name'), 'Hală');

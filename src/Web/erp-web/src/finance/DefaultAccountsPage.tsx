@@ -316,7 +316,13 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const defaults = useQuery({ queryKey: ['finance', 'posting-defaults'], queryFn: async () => unwrap(await api.GET('/api/finance/posting-defaults')) });
-  const { draft, isDirty, set, saved } = useMergedDraft({ value: defaults.data?.defaultCostCenterId == null ? '' : String(defaults.data.defaultCostCenterId) });
+  const { draft, isDirty, isChanged, set, saved } = useMergedDraft(
+    { value: defaults.data?.defaultCostCenterId == null ? '' : String(defaults.data.defaultCostCenterId) },
+    null,
+    undefined,
+    canManage,
+    defaults.dataUpdatedAt,
+  );
   const [error, setError] = useState<string | undefined>();
   if (defaults.data === undefined) {
     return defaults.isError ? <LoadError message={defaults.error.message} onRetry={() => void defaults.refetch()} /> : null;
@@ -324,6 +330,10 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
   const { value } = draft;
   const save = exclusive(async () => {
     setError(undefined);
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
     try {
       unwrap(await api.PUT('/api/finance/posting-defaults', { body: { defaultCostCenterId: value === '' ? null : Number(value) } }));
       saved(draft);

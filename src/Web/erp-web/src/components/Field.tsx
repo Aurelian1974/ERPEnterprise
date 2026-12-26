@@ -5,7 +5,7 @@ import { DropDownListComponent, MultiSelectComponent } from '@syncfusion/ej2-rea
 import { SwitchComponent } from '@syncfusion/ej2-react-buttons';
 import { t } from '../i18n';
 import { DateInput, type DateValueFormat } from './DateInput';
-import { emptyLike } from './forms';
+import { choiceLike, emptyLike } from './forms';
 
 // Campurile comune ale formularelor ERP (ST4: componente Syncfusion folosite prin componente proprii): eticheta,
 // mesajul de eroare legat prin aria-describedby, starea dezactivata. Valorile sunt cele ale formularului (React Hook Form).
@@ -257,7 +257,7 @@ export function MultiSelectField<T extends FieldValues>({
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
+      render={({ field, fieldState, formState }) => (
         <Shell id={id} label={label} error={fieldState.error?.message} className={className}>
           <MultiSelectComponent
             id={id}
@@ -266,7 +266,9 @@ export function MultiSelectField<T extends FieldValues>({
             value={field.value ?? []}
             mode="Box"
             placeholder={t('common.select')}
-            change={(args: { value: unknown }) => field.onChange(Array.isArray(args.value) ? args.value.map(String) : [])}
+            change={(args: { value: unknown }) =>
+              field.onChange(choiceLike(Array.isArray(args.value) ? args.value.map(String) : [], get(formState.defaultValues, name)))
+            }
             enabled={disabled !== true}
             cssClass={fieldState.error === undefined ? '' : 'e-error'}
             htmlAttributes={{ 'aria-label': label }}

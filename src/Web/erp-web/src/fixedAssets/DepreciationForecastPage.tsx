@@ -240,7 +240,12 @@ export function DepreciationForecastPage() {
                   <tbody>
                     {data.constructions.map((c) => (
                       // Alta prognoza, dupa „Renunt”, porneste de la data de pe server, nu de la cea la care s-a renuntat (UI-18).
-                      <ConstructionRow key={`${String(c.constructionId)}-${fromMonth}-${String(years)}-${bookCode}`} construction={c} canEdit={canEdit} />
+                      <ConstructionRow
+                        key={`${String(c.constructionId)}-${fromMonth}-${String(years)}-${bookCode}`}
+                        construction={c}
+                        readAt={forecast.dataUpdatedAt}
+                        canEdit={canEdit}
+                      />
                     ))}
                   </tbody>
                 </table>
@@ -253,9 +258,17 @@ export function DepreciationForecastPage() {
   );
 }
 
-function ConstructionRow({ construction: c, canEdit }: { readonly construction: ForecastConstruction; readonly canEdit: boolean }) {
+function ConstructionRow({
+  construction: c,
+  readAt,
+  canEdit,
+}: {
+  readonly construction: ForecastConstruction;
+  readonly readAt: number;
+  readonly canEdit: boolean;
+}) {
   const exclusive = useExclusive();
-  const { draft, isDirty, set, saved } = useMergedDraft({ value: c.estimatedCommissioningDate ?? '' });
+  const { draft, isDirty, isChanged, set, saved } = useMergedDraft({ value: c.estimatedCommissioningDate ?? '' }, null, undefined, canEdit, readAt);
   const { value } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -263,6 +276,10 @@ function ConstructionRow({ construction: c, canEdit }: { readonly construction: 
   const { notify } = useNotifier();
 
   const save = exclusive(async () => {
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {

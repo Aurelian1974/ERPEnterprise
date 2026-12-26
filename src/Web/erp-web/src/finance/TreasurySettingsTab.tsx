@@ -751,7 +751,7 @@ function BankSettings() {
   ) : (
     <>
       {query.isError && <LoadError message={query.error.message} onRetry={() => void query.refetch()} />}
-      <BankSettingsForm value={query.data} />
+      <BankSettingsForm value={query.data} readAt={query.dataUpdatedAt} />
     </>
   );
 }
@@ -762,15 +762,20 @@ const toSettingsDraft = (value: FinanceSettings): FinanceSettings => ({
   writeOffMaxAmountRon: value.writeOffMaxAmountRon.replace('.', ','),
 });
 
-function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
+function BankSettingsForm({ value, readAt }: { readonly value: FinanceSettings; readonly readAt: number }) {
   const exclusive = useExclusive();
+  const { notify } = useNotifier();
   const save = useSave();
   // Câmpurile neatinse urmează setările recitite: salvarea le trimite pe toate, iar serverul nu are versiune după care să refuze.
-  const { draft, set, saved } = useMergedDraft(toSettingsDraft(value));
+  const { draft, isChanged, set, saved } = useMergedDraft(toSettingsDraft(value), null, undefined, true, readAt);
   const tolerance = parseAmount(draft.cardFeeTolerancePercent);
   const writeOff = parseAmount(draft.writeOffMaxAmountRon);
   const submit = exclusive(async () => {
     if (tolerance === null || writeOff === null) return;
+    if (isChanged) {
+      notify(t('app.changedByOther'), 'error');
+      return;
+    }
     const body = { ...draft, cardFeeTolerancePercent: tolerance, writeOffMaxAmountRon: writeOff };
     await save(
       async () => unwrap(await api.PUT('/api/finance/settings', { body })),

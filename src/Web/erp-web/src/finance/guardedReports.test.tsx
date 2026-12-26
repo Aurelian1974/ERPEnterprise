@@ -11,6 +11,7 @@ import {
   expectSaveCycle,
   held,
   noQuestion,
+  rereadAll,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -245,6 +246,28 @@ describe('decontul de TVA', () => {
     save();
     await waitFor(() => expect(writes).toHaveLength(3));
     expect(writes[2]?.body).toMatchObject({ prorataPercent: '70.00', caen: '4719' });
+  });
+
+  it('setările de TVA: codul schimbat și de un coleg oprește salvarea; după o recitire eșuată se vede ce e pe server', async () => {
+    const { client } = await open();
+    const card = within(screen.getByRole('region', { name: t('tax.vatSettings') }));
+    const save = () => void fireEvent.click(card.getByRole('button', { name: t('common.save') }));
+    const path = '/api/finance/vat-settings';
+    type(field('tax.caen'), '4719');
+    changeReads({ [path]: { ...settings, caen: '4711' } });
+    await rereadAll(client);
+    save();
+    expect(await card.findByText(t('app.changedByOther'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    type(field('tax.caen'), '4711');
+    await expectClean();
+    type(field('tax.caen'), '4719');
+    changeReads({ [path]: unreachable });
+    save();
+    await expectClean();
+    changeReads({ [path]: { ...settings, caen: '4711' } });
+    await rereadAll(client);
+    await waitFor(() => expect(field('tax.caen')).toHaveValue('4711'));
   });
 
   it('documentele în așteptare rămân pe ecran lângă eroarea reîncărcării', async () => {

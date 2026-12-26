@@ -11,6 +11,7 @@ import {
   expectSaveCycle,
   held,
   noQuestion,
+  rereadAll,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -20,10 +21,13 @@ import { BalanceConfirmationsPage } from './BalanceConfirmationsPage';
 import { BankReconcilePage } from './BankReconcilePage';
 import { CommercialPapersPage } from './CommercialPapersPage';
 import { CompensationsPage } from './CompensationsPage';
+import { DueSchedulePage } from './DueSchedulePage';
+import { JournalEntriesPage } from './JournalEntriesPage';
 import { ManualEntryPage } from './ManualEntryPage';
 import { AllocationTable, PartnerFinancePage } from './PartnerFinancePage';
 import { PaymentOrdersPage } from './PaymentOrdersPage';
 import { PaymentProposalsPage } from './PaymentProposalsPage';
+import { PenaltiesPage } from './PenaltiesPage';
 import { PostingQueuePage } from './PostingQueuePage';
 import { RecurringEntriesPage } from './RecurringEntriesPage';
 import type { PartnerAllocation } from './settlementApi';
@@ -126,6 +130,152 @@ describe('nota manuală', () => {
     press(t('common.cancel'));
     expect(await screen.findByRole('heading', { name: 'Alt ecran' })).toBeInTheDocument();
     noQuestion();
+  });
+});
+
+describe('scadențarul', () => {
+  const due = (id: number) => ({
+    openItemId: id,
+    documentNo: `F-${String(id)}`,
+    dueDate: '2026-12-27',
+    partnerName: 'Furnizor',
+    currencyCode: 'RON',
+    openAmount: '100.00',
+    isDisputed: false,
+    isBlockedForPayment: false,
+    partnerBlocked: false,
+    partnerBankAccountId: 3,
+    anafInactive: false,
+    eInvoiceStatus: null,
+    spvExempt: false,
+  });
+  const day = (date: string) => ({ day: date, receivableCount: 1, receivableRon: '50.00', payableCount: 1, payableRon: '100.00' });
+  const show = async () => {
+    const shown = showScreen(<DueSchedulePage />, {
+      permissions: ['Fin.PaymentOrder.Create', 'Fin.PaymentProposal.Create'],
+      reads: {
+        '/api/finance/due-schedule': { days: [day('2026-12-27'), day('2026-12-28')] },
+        '/api/finance/due-schedule/items': [due(1), due(2)],
+        '/api/finance/bank-accounts': bankAccounts,
+      },
+      writes: { '/api/finance/payment-orders/from-invoices': [71], '/api/finance/payment-proposals': { id: 9 } },
+    });
+    fireEvent.click(await screen.findByText(/27\.12/));
+    await screen.findByText('F-1');
+    return shown;
+  };
+  const tick = (id: number) => screen.getByRole('checkbox', { name: new RegExp(`F-${String(id)}`) });
+
+  it('facturile bifate cer confirmare la altă zi și la încasări; ordinele create le încheie', async () => {
+    await show();
+    await expectClean();
+    fireEvent.click(tick(1));
+    await expectDirty();
+    fireEvent.click(screen.getByText(/28\.12/));
+    await answerLeave(false);
+    press(t('due.receipts'));
+    await answerLeave(false);
+    expect(tick(1)).toBeChecked();
+    await expectSaveCycle(() => press(t('due.createOrders', { count: 1 })));
+    expect(tick(1)).not.toBeChecked();
+    press(t('due.receipts'));
+    noQuestion();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('factura bifată și plătită între timp de altcineva iese din listă și nu mai cere confirmare', async () => {
+    const { client } = await show();
+    fireEvent.click(tick(1));
+    await expectDirty();
+    changeReads({ '/api/finance/due-schedule/items': [due(2)] });
+    await rereadAll(client);
+    await waitFor(() => expect(screen.queryByText('F-1')).toBeNull());
+    await expectClean();
+    press(t('due.receipts'));
+    noQuestion();
+  });
+
+  it('propunerea de plată creată se deschide fără întrebare', async () => {
+    const { router } = await show();
+    fireEvent.click(tick(2));
+    await expectDirty();
+    press(t('due.propose', { count: 1 }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/finante/planificare/propuneri/9'));
+    noQuestion();
+  });
+});
+
+describe('notele contabile', () => {
+  const entry = (id: number) => ({
+    id,
+    displayNumber: `NC-${String(id)}`,
+    journalCode: 'DV',
+    accountingDate: '2026-12-10',
+    description: null,
+    sourceKind: 2,
+    status: 2,
+    totalRon: '100.00',
+    lines: [],
+    rowVersion: 'A',
+  });
+
+  it('stornarea începută cere confirmare la altă notă și la altă lună, apoi se încheie', async () => {
+    showScreen(<JournalEntriesPage />, {
+      permissions: ['Fin.JournalEntry.Reverse'],
+      reads: {
+        '/api/finance/journals': journals,
+        '/api/finance/journal-entries': { items: [entry(1), entry(2)], total: 2 },
+        '/api/finance/journal-entries/{id}': entry(1),
+      },
+    });
+    fireEvent.click(await screen.findByText('NC-1'));
+    fireEvent.click(await screen.findByRole('button', { name: t('entry.reverse') }));
+    await expectClean();
+    type(screen.getByLabelText(t('period.reason')), 'Dublură');
+    await expectDirty();
+    fireEvent.click(screen.getByText('NC-2'));
+    await answerLeave(false);
+    type(screen.getByLabelText(t('entry.month')), '2026-11');
+    await answerLeave(false);
+    expect(screen.getByLabelText(t('period.reason'))).toHaveValue('Dublură');
+    await expectSaveCycle(() => {
+      fireEvent.click(screen.getAllByRole('button', { name: t('entry.reverse') }).at(-1) as HTMLElement);
+    });
+  });
+});
+
+describe('penalitățile', () => {
+  const calculation = (id: number) => ({
+    id,
+    number: `PEN-${String(id)}`,
+    periodFrom: '2026-11-01',
+    periodTo: '2026-11-30',
+    partnerName: null,
+    status: 1,
+    totals: [],
+    lines: [],
+    rowVersion: 'A',
+  });
+
+  it('perioada schimbată la un calcul nou cere confirmare la alt calcul, apoi se încheie', async () => {
+    showScreen(<PenaltiesPage />, {
+      permissions: ['Fin.Penalty.Calculate'],
+      reads: {
+        '/api/finance/penalties': [calculation(1), calculation(2)],
+        '/api/finance/penalties/{id}': calculation(1),
+        '/api/finance/reference-rates': [],
+      },
+      writes: { '/api/finance/penalties': { id: 1 } },
+    });
+    await screen.findAllByText('PEN-2');
+    press(t('pen.new'));
+    await expectClean();
+    type(screen.getByLabelText(t('pen.from')), '2026-10-01');
+    await expectDirty();
+    fireEvent.click(screen.getByText('PEN-2'));
+    await answerLeave(false);
+    expect(screen.getByLabelText(t('pen.from'))).toHaveValue('2026-10-01');
+    await expectSaveCycle(() => press(t('pen.calculate')));
   });
 });
 

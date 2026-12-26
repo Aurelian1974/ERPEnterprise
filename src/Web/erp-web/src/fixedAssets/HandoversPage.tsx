@@ -331,8 +331,9 @@ function ItemRow({
   readonly run: ReturnType<typeof useServerAction>['run'];
 }) {
   const lookups = useDocumentLookups();
-  // Rezolvarea altei pozitii reciteste predarea; alegerile de pe acest rand raman (UI-18).
-  const { draft, set, saved } = useMergedDraft({ resolution: (item.resolution ?? 0) as Resolution | 0, locationId: 0 });
+  // Rezolvarea altei pozitii reciteste predarea; alegerile de pe acest rand raman (UI-18). Versiunea e a predarii: daca pozitia a fost
+  // rezolvata altfel intre timp, serverul refuza alegerea de aici.
+  const { draft, set, version, saved } = useMergedDraft({ resolution: (item.resolution ?? 0) as Resolution | 0, locationId: 0 }, handover.rowVersion);
   const { resolution, locationId } = draft;
   const thirdParty = isThirdParty(item.kind);
   const plan = resolution === 0 || thirdParty ? undefined : documentPlan(item.kind, resolution);
@@ -384,7 +385,7 @@ function ItemRow({
               disabled={resolution === 0 || resolution === item.resolution}
               onClick={() =>
                 void run(
-                  () => handoverApi.resolve(handover.id, item.id, resolution, null, null, handover.rowVersion),
+                  () => handoverApi.resolve(handover.id, item.id, resolution, null, null, version ?? handover.rowVersion),
                   'fa.plp.noted',
                   () => saved(draft),
                 )

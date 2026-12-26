@@ -55,7 +55,7 @@ function useAct() {
   };
   const act = exclusive(perform);
   const read = reading(perform);
-  return { act, read, error };
+  return { act, read, error, setError };
 }
 
 function MonthInput({ value, onChange }: { readonly value: string; readonly onChange: (v: string) => void }) {
@@ -641,11 +641,11 @@ export function VatReturnPage() {
  * codul CAEN din D101 (validarea DUKIntegrator, 02.15 plan 5.4).
  */
 function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
-  const { act, error } = useAct();
+  const { act, error, setError } = useAct();
   const data = useQuery({ queryKey: ['finance', 'vat-settings'], queryFn: async () => unwrap(await api.GET('/api/finance/vat-settings')) });
   const accounts = useTreasuryAccounts('');
   // Campurile neatinse urmeaza setarile recitite: salvarea le trimite pe toate.
-  const { draft, set, saved } = useMergedDraft(
+  const { draft, isChanged, set, saved } = useMergedDraft(
     {
       prorata: data.data?.prorataPercent ?? '',
       account: data.data?.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId),
@@ -658,12 +658,37 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
     },
     null,
     'page',
+    canEdit,
+    data.dataUpdatedAt,
   );
   const loadErrors = [data, accounts].map((q, i) => q.isError && <LoadError key={i} message={q.error.message} onRetry={() => void q.refetch()} />);
   if (data.data === undefined) {
     return <>{loadErrors}</>;
   }
   const banks = (accounts.data?.accounts ?? []).filter((a) => a.kind === 1 && a.isActive);
+  const save = () => {
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    void act(async () => {
+      unwrap(
+        await api.PUT('/api/finance/vat-settings', {
+          body: {
+            prorataPercent: draft.prorata.trim() === '' ? null : draft.prorata.trim().replace(',', '.'),
+            taxPaymentAccountId: draft.account === '' ? null : Number(draft.account),
+            budgetIban: draft.iban.trim() === '' ? null : draft.iban.trim(),
+            saftContactPerson: draft.contact.trim(),
+            declarantLastName: draft.lastName.trim(),
+            declarantFirstName: draft.firstName.trim(),
+            declarantFunction: draft.declarantFunction.trim(),
+            caen: draft.caen.trim(),
+          },
+        }),
+      );
+      saved(draft);
+    }, 'tax.vatSettingsSaved');
+  };
   return (
     <section className="card" aria-label={t('tax.vatSettings')}>
       <h3>{t('tax.vatSettings')}</h3>
@@ -742,29 +767,7 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
       </div>
       <p className="muted small">{t('tax.declarantHint')}</p>
       {canEdit && (
-        <button
-          type="button"
-          className="btn"
-          onClick={() =>
-            void act(async () => {
-              unwrap(
-                await api.PUT('/api/finance/vat-settings', {
-                  body: {
-                    prorataPercent: draft.prorata.trim() === '' ? null : draft.prorata.trim().replace(',', '.'),
-                    taxPaymentAccountId: draft.account === '' ? null : Number(draft.account),
-                    budgetIban: draft.iban.trim() === '' ? null : draft.iban.trim(),
-                    saftContactPerson: draft.contact.trim(),
-                    declarantLastName: draft.lastName.trim(),
-                    declarantFirstName: draft.firstName.trim(),
-                    declarantFunction: draft.declarantFunction.trim(),
-                    caen: draft.caen.trim(),
-                  },
-                }),
-              );
-              saved(draft);
-            }, 'tax.vatSettingsSaved')
-          }
-        >
+        <button type="button" className="btn" onClick={save}>
           {t('common.save')}
         </button>
       )}

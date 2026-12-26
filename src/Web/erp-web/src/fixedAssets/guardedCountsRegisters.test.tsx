@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, held, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, held, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
 import type { DepreciationForecast, UsageReadingRow } from './depreciationApi';
 import { DepreciationForecastPage } from './DepreciationForecastPage';
 import type { InUseRecordRow } from './inUseApi';
@@ -302,15 +302,43 @@ describe('proiecția amortizării', () => {
     ],
   };
   const date = () => field(t('fa.forecast.estimatedDateFor', { number: 'INV-1' }));
+  const path = '/api/fixed-assets/depreciation-forecast';
+  const estimated = (value: string): DepreciationForecast => ({
+    ...forecast,
+    constructions: forecast.constructions.map((c) => ({ ...c, estimatedCommissioningDate: value })),
+  });
   const open = async () => {
-    showScreen(<DepreciationForecastPage />, {
+    const view = showScreen(<DepreciationForecastPage />, {
       reads: { ...me('FixedAssets.Construction.Manage'), '/api/fixed-assets/depreciation-forecast': forecast },
     });
     await waitFor(() => expect(date()).toHaveValue('2027-03-01'));
     await expectClean();
     type(date(), '2027-06-01');
     await expectDirty();
+    return view;
   };
+
+  it('data schimbată și de un coleg oprește salvarea; după o recitire eșuată se vede cea de pe server', async () => {
+    const { client } = await open();
+    changeReads({ [path]: estimated('2027-09-01') });
+    await rereadAll(client);
+    press(t('common.save'));
+    expect(await screen.findByText(t('app.changedByOther'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    type(date(), '2027-09-01');
+    await expectClean();
+    type(date(), '2027-06-01');
+    changeReads({
+      [path]: () => {
+        throw new Error('Fără rețea');
+      },
+    });
+    press(t('common.save'));
+    await expectClean();
+    changeReads({ [path]: estimated('2027-09-01') });
+    await rereadAll(client);
+    await waitFor(() => expect(date()).toHaveValue('2027-09-01'));
+  });
 
   it('data estimată se încheie numai cu salvarea reușită', async () => {
     await open();

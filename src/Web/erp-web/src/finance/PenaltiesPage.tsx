@@ -17,6 +17,8 @@ import { formatAmount } from './cashApi';
 import { addDays } from './DueSchedulePage';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 
 type Calculation = components['schemas']['PenaltyCalculationDto'];
@@ -80,6 +82,11 @@ export function PenaltiesPage() {
   const current = selected ?? items[0]?.id;
   const canCalculate = user.permissions.includes('Fin.Penalty.Calculate');
   const canApprove = user.permissions.includes('Fin.Penalty.Approve');
+  const open = (next: number | 'new') => {
+    if (next !== current) {
+      unsavedChanges.whenDiscarded(() => setSelected(next), 'form');
+    }
+  };
   const latest = rates.data?.find((r) => r.validFrom <= isoToday()) ?? rates.data?.[0];
 
   return (
@@ -94,7 +101,7 @@ export function PenaltiesPage() {
         </div>
         {canCalculate && (
           <div className="actions">
-            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" onClick={() => open('new')}>
               {t('pen.new')}
             </button>
           </div>
@@ -135,8 +142,8 @@ export function PenaltiesPage() {
                     key={c.id}
                     className={c.id === current ? 'clickable picked' : 'clickable'}
                     tabIndex={0}
-                    onClick={() => setSelected(c.id)}
-                    onKeyDown={(e) => e.key === 'Enter' && setSelected(c.id)}
+                    onClick={() => open(c.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && open(c.id)}
                   >
                     <td>
                       <div className="strong">{c.number}</div>
@@ -180,12 +187,14 @@ function CalculateForm({ onSaved }: { readonly onSaved: (id: number) => void }) 
   const form = useForm<{ partnerId: number | null }>({ defaultValues: { partnerId: null } });
   const partnerId = useWatch({ control: form.control, name: 'partnerId' }) ?? null;
   const [error, setError] = useState<string | undefined>();
+  const { markClean } = useDraftGuard({ period, partnerId });
 
   const exclusive = useExclusive();
   const calculate = exclusive(async () => {
     setError(undefined);
     try {
       const saved = unwrap(await api.POST('/api/finance/penalties', { body: { periodFrom: period.from, periodTo: period.to, partnerId } }));
+      markClean();
       notify(t('pen.calculated'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
       onSaved(saved.id);

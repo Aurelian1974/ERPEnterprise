@@ -496,6 +496,32 @@ describe('inventarele', () => {
     expect(unsavedChanges.any()).toBe(true);
   });
 
+  it('comisia schimbată și de un coleg oprește salvarea; după o recitire eșuată se vede cea de pe server', async () => {
+    const { client } = await open('/?id=1');
+    const path = `${INV}/counts/{id}`;
+    const withEva = count(1, 1, { commission: [member(1, 'Ana Pop', 1), member(2, 'Ion Rus', 2), member(4, 'Eva Dinu', 2)] });
+    removeIon();
+    changeReads({ [path]: withEva });
+    await act(() => client.invalidateQueries());
+    await wait();
+    press(t('inv.count.saveCommission'));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith(t('app.changedByOther'), 'error'));
+    expect(writes).toHaveLength(0);
+    expect(hasIon()).toBe(false);
+  });
+
+  it('comisia pusă la loc de un coleg după o recitire eșuată se vede', async () => {
+    const { client } = await open('/?id=1');
+    const path = `${INV}/counts/{id}`;
+    removeIon();
+    changeReads({ [path]: broken });
+    press(t('inv.count.saveCommission'));
+    await expectClean();
+    changeReads({ [path]: count(1, 1) });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(hasIon()).toBe(true));
+  });
+
   it('alt inventar întreabă de comisia începută; clicul pe cel deschis nu face nimic', async () => {
     await open('/?id=1');
     removeIon();

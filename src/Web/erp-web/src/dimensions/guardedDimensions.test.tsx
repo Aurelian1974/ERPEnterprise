@@ -417,7 +417,7 @@ describe('Configurare › Precizie', () => {
   });
 
   it('politica nouă: câmpurile alese contează, iar după salvare formularul nou nu o mai poate crea o dată', async () => {
-    const { client } = await show();
+    await show();
     press('precision.new');
     fireEvent.click(await screen.findByRole('heading', { name: t('precision.newTitle') }));
     write(screen.getByLabelText(t('precision.rounding')), '2');
@@ -427,9 +427,11 @@ describe('Configurare › Precizie', () => {
     changeReads({ [path]: failed });
     await expectSaveCycle(save);
     await waitFor(() => expect(screen.queryByRole('heading', { name: t('precision.newTitle') })).toBeNull());
+    // Recitirea eșuată se spune, cu reîncercare: altfel ecranul ar arăta că încă se încarcă.
+    expect(await screen.findByRole('button', { name: t('app.retry') })).toBeInTheDocument();
     changeReads({ [path]: page(policy(1, 'Prima'), policy(900, 'Noua')) });
-    await rereadAll(client);
-    expect(shown('Noua')).toBe(true);
+    press('app.retry');
+    await waitFor(() => expect(shown('Noua')).toBe(true));
   });
 });
 

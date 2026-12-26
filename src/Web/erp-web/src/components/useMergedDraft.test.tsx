@@ -177,6 +177,18 @@ describe('schița care rămâne pe ecran la reîncărcare (UI-18)', () => {
     });
   });
 
+  it('schița salvată numai în parte rămâne păzită', () => {
+    const { result, rerender } = show({ name: 'Unu', days: 1 }, null);
+    act(() => result.current.set({ name: 'Scris', days: 9 }));
+    act(() => result.current.saved({ name: 'Scris', days: 1 }));
+    expect(result.current.isDirty).toBe(true);
+    expect(unsavedChanges.any()).toBe(true);
+    rerender({ server: { name: 'Scris', days: 1 }, version: null });
+    expect(result.current.draft).toEqual({ name: 'Scris', days: 9 });
+    act(() => result.current.saved({ name: 'Scris', days: 9 }));
+    expect(unsavedChanges.any()).toBe(false);
+  });
+
   it('după salvare, câmpul neatins ia valoarea curățată de server', () => {
     const { result, rerender } = show({ name: 'Unu', days: 1 });
     act(() => result.current.set({ name: 'Doi  ' }));

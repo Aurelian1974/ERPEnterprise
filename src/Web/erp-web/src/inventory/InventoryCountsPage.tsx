@@ -31,6 +31,7 @@ import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useMergedDraft } from '../components/useMergedDraft';
+import { useNotifier } from '../components/Notifier';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 import { useWarehouses } from './inventoryApi';
 
@@ -156,10 +157,10 @@ function CountPanel({ id }: { readonly id: number }) {
   if (count.data === undefined) {
     return count.isError ? <LoadError message={count.error.message} onRetry={() => void count.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
-  return <CountCard count={count.data} />;
+  return <CountCard count={count.data} readAt={count.dataUpdatedAt} />;
 }
 
-function CountCard({ count }: { readonly count: CountDetail }) {
+function CountCard({ count, readAt }: { readonly count: CountDetail; readonly readAt: number }) {
   const { run } = useToastAction(countKeys.all);
   const [reason, setReason] = useState('');
   const counted = count.lists.reduce((s, l) => s + l.countedKeys, 0);
@@ -209,7 +210,7 @@ function CountCard({ count }: { readonly count: CountDetail }) {
         )}
       </dl>
 
-      {count.status === CountStatus.Draft && <CommissionEditor count={count} />}
+      {count.status === CountStatus.Draft && <CommissionEditor count={count} readAt={readAt} />}
 
       {count.lists.length > 0 && (
         <>
@@ -349,17 +350,28 @@ function StartForm({ count }: { readonly count: CountDetail }) {
   );
 }
 
-function CommissionEditor({ count }: { readonly count: CountDetail }) {
+function CommissionEditor({ count, readAt }: { readonly count: CountDetail; readonly readAt: number }) {
   const { run } = useToastAction(countKeys.all);
-  const commission = useMergedDraft({ members: count.commission.map((m) => ({ employeeId: m.employeeId, name: m.name, role: m.role })) });
+  const { notify } = useNotifier();
+  const commission = useMergedDraft(
+    { members: count.commission.map((m) => ({ employeeId: m.employeeId, name: m.name, role: m.role })) },
+    null,
+    undefined,
+    true,
+    readAt,
+  );
   const { members } = commission.draft;
   const setMembers = (next: typeof members) => commission.set({ members: next });
   const [person, setPerson] = useState<{ id: number; name: string } | undefined>();
   const [role, setRole] = useState<number>(CommissionRole.Member);
   // Persoana aleasă și neadăugată se pierde; rolul singur nu înseamnă nimic și rămâne ales după adăugare.
   useDraftGuard(person?.id);
-  const save = () =>
-    run(
+  const save = async () => {
+    if (commission.isChanged) {
+      notify(t('app.changedByOther'), 'error');
+      return;
+    }
+    await run(
       () =>
         countsApi.commission(
           count.id,
@@ -368,6 +380,7 @@ function CommissionEditor({ count }: { readonly count: CountDetail }) {
       'inv.count.commissionSaved',
       () => commission.saved({ members }),
     );
+  };
 
   return (
     <div className="form-grid">

@@ -12,6 +12,8 @@ import {
   expectSaveCycle,
   held,
   noQuestion,
+  notifierMock,
+  rereadAll,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -445,6 +447,36 @@ describe('planul de conturi', () => {
     );
   });
 
+  it('regula schimbată de un coleg pe aceeași dimensiune oprește salvarea', async () => {
+    const { client } = await show();
+    tab(t('chart.tab.dimensions'));
+    type(screen.getAllByRole('combobox')[0] as HTMLElement, '2');
+    await expectDirty();
+    changeReads({
+      '/api/finance/gl-accounts/{id}': detail(1, {
+        dimensions: [{ dimensionType: 'COST_CENTER', mode: 1, isInherited: false, fromCode: '401' }],
+        rowVersion: 'B',
+      }),
+    });
+    await rereadAll(client);
+    press(t('common.save'));
+    expect(await screen.findByText(t('app.changedByOther'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    expect(screen.getAllByRole('combobox')[0]).toHaveValue('2');
+  });
+
+  it('regula scoasă de un coleg după o recitire eșuată se vede scoasă', async () => {
+    const { client } = await show();
+    tab(t('chart.tab.dimensions'));
+    type(screen.getAllByRole('combobox')[0] as HTMLElement, '2');
+    changeReads({ '/api/finance/gl-accounts/{id}': unreachable });
+    press(t('common.save'));
+    await expectClean();
+    changeReads({ '/api/finance/gl-accounts/{id}': detail(1) });
+    await rereadAll(client);
+    await waitFor(() => expect(screen.getAllByRole('combobox')[0]).toHaveValue(''));
+  });
+
   it('dimensiunile și datele generale rămân la schimbarea tabului; fiecare se încheie cu salvarea ei', async () => {
     await show();
     type(name(), 'Furnizori interni');
@@ -657,6 +689,32 @@ describe('conturile implicite', () => {
     const costCenter = region(t('roles.costCenter'));
     type(within(costCenter).getByRole('combobox'), '4');
     await expectSaveCycle(() => press(t('common.save'), costCenter));
+  });
+
+  it('centrul de cost ales și de un coleg oprește salvarea; după o recitire eșuată se vede ce e pe server', async () => {
+    const { client } = await show();
+    const costCenter = region(t('roles.costCenter'));
+    const chosen = () => within(costCenter).getByRole('combobox');
+    const path = '/api/finance/posting-defaults';
+    const costCenters = [
+      { id: 4, code: 'ADM', name: 'Administrativ' },
+      { id: 5, code: 'PROD', name: 'Producție' },
+    ];
+    type(chosen(), '4');
+    changeReads({ [path]: { defaultCostCenterId: 5, costCenters } });
+    await rereadAll(client);
+    press(t('common.save'), costCenter);
+    expect(await within(costCenter).findByText(t('app.changedByOther'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    type(chosen(), '5');
+    await expectClean();
+    type(chosen(), '4');
+    changeReads({ [path]: unreachable });
+    press(t('common.save'), costCenter);
+    await expectClean();
+    changeReads({ [path]: { defaultCostCenterId: 5, costCenters } });
+    await rereadAll(client);
+    await waitFor(() => expect(chosen()).toHaveValue('5'));
   });
 
   it('contul grupei: ștergerea unui rând nu îl atinge, salvarea îl încheie', async () => {
@@ -1019,6 +1077,27 @@ describe('configurarea trezoreriei', () => {
       press(t('common.save'));
       await waitFor(() => expect(writes).toHaveLength(1));
       expect(writes[0]?.body).toMatchObject({ cardFeeTolerancePercent: '4.5', cardSettlementDays: 7 });
+    });
+
+    it('toleranța schimbată și de un coleg oprește salvarea; după o recitire eșuată se vede ce e pe server', async () => {
+      const notify = vi.spyOn(notifierMock.useNotifier(), 'notify');
+      const { client } = await open();
+      type(tolerance(), '4,5');
+      changeReads({ '/api/finance/settings': { ...settings, cardFeeTolerancePercent: '6.00' } });
+      await rereadAll(client);
+      press(t('common.save'));
+      expect(notify).toHaveBeenLastCalledWith(t('app.changedByOther'), 'error');
+      expect(writes).toHaveLength(0);
+      type(tolerance(), '6,00');
+      await expectClean();
+      type(tolerance(), '4,5');
+      changeReads({ '/api/finance/settings': unreachable });
+      press(t('common.save'));
+      await expectClean();
+      changeReads({ '/api/finance/settings': { ...settings, cardFeeTolerancePercent: '6.00' } });
+      await rereadAll(client);
+      await waitFor(() => expect(tolerance()).toHaveValue('6,00'));
+      notify.mockRestore();
     });
 
     it('setările recitite nu șterg ce s-a scris; fără modificări intră în formular', async () => {

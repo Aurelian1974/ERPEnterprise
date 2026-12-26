@@ -89,11 +89,21 @@ afterEach(() => {
 });
 
 describe('schimbarea firmei din antet', () => {
-  it('întreabă și fără modificări anunțate, apoi reîncarcă aplicația pentru firma aleasă', async () => {
+  it('fără modificări nesalvate, reîncarcă aplicația pentru firma aleasă, fără să întrebe', async () => {
+    renderHeader();
+    await choose('Beta SRL');
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(storedCompany()).toBe('2');
+    expect(companyStore.get()).toBe(1);
+  });
+
+  it('cu modificări nesalvate întreabă, apoi reîncarcă aplicația pentru firma aleasă', async () => {
+    unsavedChanges.set('fișa', true);
     renderHeader();
     await choose('Beta SRL');
     const dialog = await screen.findByRole('dialog', { name: 'Schimbați firma curentă?' });
-    expect(dialog).toHaveTextContent('Aplicația se reîncarcă pentru Beta SRL. Ce nu ați salvat se pierde.');
+    expect(dialog).toHaveTextContent('Aplicația se reîncarcă pentru Beta SRL. Modificările nesalvate se pierd.');
     expect(reload).not.toHaveBeenCalled();
     expect(storedCompany()).toBe('1');
 
@@ -133,7 +143,6 @@ describe('schimbarea firmei din antet', () => {
   it('pe ecranul Firme se deschide fișa firmei alese', async () => {
     renderHeader('/admin/firme?nod=g-1');
     await choose('Beta SRL');
-    await confirm();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin/firme?nod=c-2'));
     expect(reload).not.toHaveBeenCalled();
   });
@@ -146,6 +155,7 @@ describe('schimbarea firmei din antet', () => {
   ])('o salvare pornită $started se așteaptă; cu răspunsul $status, reîncărcări: $reloads', async ({ started, status, reloads, company }) => {
     let answer: (response: Response) => void = () => undefined;
     const save = () => void trackWrite(new Request('https://erp/api/x', { method: 'PUT' }), new Promise((resolve) => (answer = resolve)));
+    unsavedChanges.set('fișa', true);
     renderHeader();
     if (started === 'înainte de dialog') save();
     await choose('Beta SRL');
@@ -164,5 +174,26 @@ describe('schimbarea firmei din antet', () => {
     // La o salvare refuzată dialogul se închide, ca eroarea de pe ecran să se vadă.
     expect(screen.queryAllByRole('dialog')).toHaveLength(reloads);
     expect(notify).toHaveBeenCalledTimes(1 - reloads);
+  });
+
+  it.each([
+    { status: 200, reloads: 1, company: '2' },
+    { status: 400, reloads: 0, company: '1' },
+  ])('fără modificări nesalvate, o salvare pornită se așteaptă fără întrebare; cu răspunsul $status, reîncărcări: $reloads', async (expected) => {
+    let answer: (response: Response) => void = () => undefined;
+    void trackWrite(new Request('https://erp/api/x', { method: 'PUT' }), new Promise((resolve) => (answer = resolve)));
+    renderHeader();
+    await choose('Beta SRL');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Se încheie operațiile în curs, apoi aplicația se reîncarcă…');
+    expect(screen.getByRole('button', { name: 'Schimb firma' })).toBeDisabled();
+    expect(reload).not.toHaveBeenCalled();
+
+    await act(async () => {
+      answer(new Response(null, { status: expected.status }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(reload).toHaveBeenCalledTimes(expected.reloads);
+    expect(storedCompany()).toBe(expected.company);
+    expect(notify).toHaveBeenCalledTimes(1 - expected.reloads);
   });
 });

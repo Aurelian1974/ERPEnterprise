@@ -10,7 +10,7 @@ export const ro = {
   'app.skipToContent': 'Sari la conținut',
   'header.company': 'Firma curentă',
   'header.switchCompany.title': 'Schimbați firma curentă?',
-  'header.switchCompany.text': 'Aplicația se reîncarcă pentru {company}. Ce nu ați salvat se pierde.',
+  'header.switchCompany.text': 'Aplicația se reîncarcă pentru {company}. Modificările nesalvate se pierd.',
   'header.switchCompany.waiting': 'Se încheie operațiile în curs, apoi aplicația se reîncarcă…',
   'header.switchCompany.confirm': 'Schimb firma',
   'header.switchCompany.stopped': 'Firma nu a fost schimbată: o operație trimisă la server nu a reușit. Verificați ecranul, apoi încercați din nou.',

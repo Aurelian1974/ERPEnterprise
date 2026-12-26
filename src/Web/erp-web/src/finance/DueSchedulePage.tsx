@@ -15,6 +15,8 @@ import { eInvoiceLabel, Role, type DueItem } from './settlementApi';
 import { LoadError } from '../components/LoadError';
 import { downloadFile } from '../api/download';
 import { useNotifier } from '../components/Notifier';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 
 type Range = 14 | 28;
@@ -80,6 +82,11 @@ export function DueSchedulePage() {
   });
   const [selected, setSelected] = useState<Selected | undefined>();
   const days = schedule.data?.days ?? [];
+  const open = (next: Selected) => {
+    if (next !== selected) {
+      unsavedChanges.whenDiscarded(() => setSelected(next), 'form');
+    }
+  };
   const exportExcel = async () => {
     setExportError(undefined);
     try {
@@ -148,7 +155,7 @@ export function DueSchedulePage() {
                             type="button"
                             className="row-link"
                             disabled={!cell.inRange || cell.data === null}
-                            onClick={() => setSelected(cell.date)}
+                            onClick={() => open(cell.date)}
                             aria-label={dayLabel(cell.date)}
                           >
                             <div className="strong">
@@ -198,8 +205,8 @@ export function DueSchedulePage() {
                       key={key}
                       className={selected === key ? 'clickable picked' : 'clickable'}
                       tabIndex={0}
-                      onClick={() => setSelected(key)}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelected(key)}
+                      onClick={() => open(key)}
+                      onKeyDown={(e) => e.key === 'Enter' && open(key)}
                     >
                       <td className={d.day == null ? 'strong neg' : 'strong'}>{d.day == null ? t('due.overdue') : dayLabel(d.day)}</td>
                       <td className="num">
@@ -259,11 +266,22 @@ function DayDetail({
   });
   const accounts = useBankAccounts();
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  const showRole = (next: number) => {
+    if (next !== role) {
+      unsavedChanges.whenDiscarded(() => {
+        setRole(next);
+        setPicked(new Set());
+      }, 'form');
+    }
+  };
   const [account, setAccount] = useState<number | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [created, setCreated] = useState<number | undefined>();
   const list = items.data ?? [];
   const chosen = list.filter((i) => picked.has(i.openItemId));
+  // Contul singur nu inseamna nimic: conteaza facturile bifate pentru ordine sau pentru propunere. Cea platita intre timp iese din lista si
+  // nu mai pleaca, deci nici nu se pazeste.
+  const { markClean } = useDraftGuard(chosen.map((i) => i.openItemId));
   const toggle = (id: number) => {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id);
@@ -283,6 +301,7 @@ function DayDetail({
       );
       setCreated(ids.length);
       setPicked(new Set());
+      markClean();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -305,6 +324,7 @@ function DayDetail({
           },
         }),
       );
+      markClean();
       void navigate(`/finante/planificare/propuneri/${String(built.id)}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -319,10 +339,7 @@ function DayDetail({
           type="button"
           className={role === Role.Customer ? 'chip on' : 'chip'}
           aria-pressed={role === Role.Customer}
-          onClick={() => {
-            setRole(Role.Customer);
-            setPicked(new Set());
-          }}
+          onClick={() => showRole(Role.Customer)}
         >
           {t('due.receipts')}
         </button>
@@ -330,10 +347,7 @@ function DayDetail({
           type="button"
           className={role === Role.Supplier ? 'chip on' : 'chip'}
           aria-pressed={role === Role.Supplier}
-          onClick={() => {
-            setRole(Role.Supplier);
-            setPicked(new Set());
-          }}
+          onClick={() => showRole(Role.Supplier)}
         >
           {t('due.payments')}
         </button>

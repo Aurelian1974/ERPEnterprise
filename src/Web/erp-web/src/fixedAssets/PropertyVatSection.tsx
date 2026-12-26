@@ -36,6 +36,8 @@ export function PropertyVatSection({ asset }: { readonly asset: AssetDetail }) {
   const { draft, isDirty, set, version, saved } = useMergedDraft(
     { propertyClass: asset.propertyVatClass ?? null, option: asset.propertyVatOption ?? false },
     asset.rowVersion,
+    undefined,
+    canEdit,
   );
   const { propertyClass, option } = draft;
   const [error, setError] = useState<string | undefined>();

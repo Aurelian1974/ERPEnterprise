@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
 import type { Handover, HandoverItem } from './handoverApi';
 import { HandoversPage } from './HandoversPage';
 
@@ -118,6 +118,19 @@ describe('predările la plecare', () => {
     await open();
     type(resolution('BT 2'), '1');
     await expectSaveCycle(() => press(t('fa.plp.setResolution')));
+  });
+
+  it('poziția rezolvată altfel de un coleg: alegerea pleacă cu versiunea de dinainte, deci serverul o refuză', async () => {
+    const { client } = await open();
+    type(resolution('BT 2'), '1');
+    changeReads({ [one]: { ...handover(1, [item(1, 'MF', 1), item(2, 'BT')]), rowVersion: 'B' } });
+    await rereadAll(client);
+    changeReads({ [one]: { ...handover(1, [item(1, 'MF', 1), item(2, 'BT', 2)]), rowVersion: 'C' } });
+    await rereadAll(client);
+    expect(resolution('BT 2')).toHaveValue('1');
+    press(t('fa.plp.setResolution'));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ resolution: 1, rowVersion: 'B' });
   });
 
   it('documentul generat încheie rezolvarea și locația alese pe rând', async () => {

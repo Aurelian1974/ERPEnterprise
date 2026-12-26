@@ -14,6 +14,8 @@ import { formula } from './entryModel';
 import { DateInput } from '../components/DateInput';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { downloadFile } from './paymentOrderApi';
 import { EntryContextTabs, type EntryTab } from './EntryContextTabs';
@@ -53,6 +55,12 @@ export function JournalEntriesPage() {
     const id = Number(params.get('nota'));
     return Number.isInteger(id) && id > 0 ? id : undefined;
   });
+  // Stornarea inceputa in fisa se pierde numai cu acordul utilizatorului (UI-18).
+  const open = (next: number) => {
+    if (next !== selected) {
+      unsavedChanges.whenDiscarded(() => setSelected(next), 'form');
+    }
+  };
   const [error, setError] = useState<string | undefined>();
   const reading = useExclusive({ blocksScreen: false });
   const range = monthRange(month);
@@ -123,8 +131,11 @@ export function JournalEntriesPage() {
               aria-label={t('entry.month')}
               value={month}
               onChange={(e) => {
-                setMonth(e.target.value);
-                setSelected(undefined);
+                const next = e.target.value;
+                unsavedChanges.whenDiscarded(() => {
+                  setMonth(next);
+                  setSelected(undefined);
+                }, 'form');
               }}
             />
             <select
@@ -164,7 +175,7 @@ export function JournalEntriesPage() {
               </thead>
               <tbody>
                 {(page.data?.items ?? []).map((e) => (
-                  <tr key={e.id} className={e.id === selected ? 'picked' : undefined} onClick={() => setSelected(e.id)}>
+                  <tr key={e.id} className={e.id === selected ? 'picked' : undefined} onClick={() => open(e.id)}>
                     <td>
                       <span className="mono strong">{e.displayNumber ?? `${e.journalCode} —`}</span>
                       <div className="muted small">
@@ -182,7 +193,7 @@ export function JournalEntriesPage() {
           )}
           <p className="muted small">{t('entry.count', { shown: page.data?.items.length ?? 0, total: page.data?.total ?? 0 })}</p>
         </section>
-        {selected !== undefined && <EntryDetail key={selected} id={selected} can={can} onGone={() => setSelected(undefined)} onOpen={setSelected} />}
+        {selected !== undefined && <EntryDetail key={selected} id={selected} can={can} onGone={() => setSelected(undefined)} onOpen={open} />}
       </div>
     </div>
   );
@@ -379,6 +390,7 @@ function ReverseForm({
 }) {
   const [date, setDate] = useState(entry.accountingDate);
   const [reason, setReason] = useState('');
+  useDraftGuard({ date, reason });
   return (
     <div className="settings-form">
       <h3>{t('entry.reverseTitle')}</h3>

@@ -34,6 +34,10 @@ export function applyServerErrors<T extends FieldValues>(error: unknown, setErro
 /** Câmpul golit la loc revine la felul lui de gol (null, nu „”), altfel formularul ar rămâne modificat fără nicio schimbare. */
 export const emptyLike = (text: string, initial: unknown): string | null => (text === '' && initial === null ? null : text);
 
+/** Alegerea multiplă cu aceleași valori ca la citire revine la ordinea lor: scoasă și aleasă la loc, o valoare nu e o modificare. */
+export const choiceLike = (chosen: readonly string[], initial: unknown): readonly string[] =>
+  Array.isArray(initial) && initial.length === chosen.length && chosen.every((v) => initial.includes(v)) ? (initial as readonly string[]) : chosen;
+
 export const required = z.string().trim().min(1, t('common.required'));
 export const optionalText = z
   .string()

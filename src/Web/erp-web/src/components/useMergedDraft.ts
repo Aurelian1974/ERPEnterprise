@@ -64,7 +64,7 @@ function merge(state: State, server: Values, version: string | null, readAt: num
  *
  * `server` are numai câmpurile formularului; listele se dau sortate (se compară textul lor JSON). `saved` se apelează după
  * salvarea reușită, cu schița trimisă și versiunea întoarsă de server, înaintea recitirii; garda află pe loc, deci formularul poate
- * naviga imediat după el. `reset` („Anulează”, „Renunț”) revine la ultimele valori citite sau salvate și întoarce versiunea lor, pentru
+ * naviga imediat după el. O schiță salvată numai în parte rămâne păzită. `reset` („Anulează”, „Renunț”) revine la ultimele valori citite sau salvate și întoarce versiunea lor, pentru
  * o acțiune care pleacă pe loc de la înregistrarea salvată. `acted` reține versiunea întoarsă de o acțiune proprie care nu schimbă câmpurile
  * (activare, aprobare), înaintea recitirii; numai de la o acțiune căreia i s-a trimis versiunea, altfel ar ascunde modificarea altcuiva.
  * Unde serverul nu ține o versiune, nu poate refuza salvarea: `isChanged` spune că un câmp scris aici a fost schimbat între timp și de
@@ -113,12 +113,16 @@ export function useMergedDraft<T extends object>(
       }),
     [],
   );
+  const { draft: written } = state;
   const saved = useCallback(
     (sent: T, newVersion?: string) => {
       setState((s) => ({ ...s, base: sent as Values, conflicts: {}, version: newVersion ?? s.version }));
-      markClean();
+      // O parte salvată (un rând, o bifă) nu face curat ce a rămas scris lângă ea.
+      if (keysOf(written, sent as Values).every((key) => same(written[key], (sent as Values)[key]))) {
+        markClean();
+      }
     },
-    [markClean],
+    [markClean, written],
   );
   const acted = useCallback((newVersion: string) => setState((s) => ({ ...s, version: newVersion })), []);
   const current = state.version;

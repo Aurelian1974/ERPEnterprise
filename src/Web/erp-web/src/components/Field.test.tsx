@@ -1,9 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useForm } from 'react-hook-form';
 import { describe, expect, it } from 'vitest';
-import { DateField, TextField } from './Field';
+import { DateField, MultiSelectField, TextField } from './Field';
 
-const written = { phone: null as string | null, note: '', since: null as string | null };
+const written = { phone: null as string | null, note: '', since: null as string | null, days: ['1', '2'] };
+
+const days = [
+  { value: '1', text: 'luni' },
+  { value: '2', text: 'marți' },
+  { value: '3', text: 'miercuri' },
+];
 
 function Form() {
   const form = useForm({ defaultValues: written });
@@ -12,6 +18,7 @@ function Form() {
       <TextField control={form.control} name="phone" label="Telefon" />
       <TextField control={form.control} name="note" label="Notă" />
       <DateField control={form.control} name="since" label="Din" />
+      <MultiSelectField control={form.control} name="days" label="Zile" options={days} />
       <output>{form.formState.isDirty ? 'modificat' : JSON.stringify(form.getValues())}</output>
     </form>
   );
@@ -35,5 +42,25 @@ describe('câmpurile comune ale formularelor', () => {
     expect(screen.getByRole('status')).toHaveTextContent('modificat');
     write('');
     expect(screen.getByRole('status')).toHaveTextContent(JSON.stringify(written));
+  });
+
+  it('o valoare scoasă și aleasă la loc dintr-o alegere multiplă nu e o modificare; alta aleasă este', () => {
+    const { container } = render(<Form />);
+    const list = [...container.querySelectorAll('*')]
+      .flatMap((e) => (e as unknown as { ej2_instances?: { value: unknown; dataBind(): void; getModuleName(): string }[] }).ej2_instances ?? [])
+      .find((i) => i.getModuleName() === 'multiselect');
+    const choose = (value: readonly string[]) =>
+      act(() => {
+        if (list !== undefined) {
+          list.value = value;
+          list.dataBind();
+        }
+      });
+    choose(['2']);
+    expect(screen.getByRole('status')).toHaveTextContent('modificat');
+    choose(['2', '1']);
+    expect(screen.getByRole('status')).toHaveTextContent(JSON.stringify(written));
+    choose(['1', '3']);
+    expect(screen.getByRole('status')).toHaveTextContent('modificat');
   });
 });

@@ -39,14 +39,13 @@ async function choose(page: Page, fieldId: string, text: string, typed = text.sl
   await expect(page.locator(`#${fieldId}_popup`)).toBeHidden();
 }
 
-/** Alege firma din antet și confirmă; se întoarce după ce aplicația s-a reîncărcat pentru ea. */
+/** Alege firma din antet pe un ecran fără modificări nesalvate: aplicația se reîncarcă pentru ea, fără întrebare. */
 async function switchCompany(page: Page, name: string, typed?: string) {
-  await choose(page, 'company', name, typed);
-  const dialog = page.getByRole('dialog', { name: 'Schimbați firma curentă?' });
-  await expect(dialog).toContainText(`Aplicația se reîncarcă pentru ${name}.`);
+  await page.waitForLoadState('networkidle');
   const reloaded = page.waitForEvent('load');
-  await dialog.getByRole('button', { name: 'Schimb firma' }).click();
+  await choose(page, 'company', name, typed);
   await reloaded;
+  await expect(page.getByRole('dialog', { name: 'Schimbați firma curentă?' })).toBeHidden();
   await expect(page.locator('#company')).toHaveValue(name);
 }
 
@@ -170,7 +169,7 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page.locator('.e-grid')).toContainText(`E${suffix}`);
 
-  // Schimbarea firmei curente din antet cere confirmare si reincarca aplicatia pe acelasi ecran, de fiecare data.
+  // Schimbarea firmei curente din antet reincarca aplicatia pe acelasi ecran, de fiecare data; fara modificari nesalvate nu intreaba.
   await page.goto('/admin/config/serii');
   const before = await page.locator('#company').inputValue();
   await switchCompany(page, `Firma E2E ${suffix} SRL`, 'Firma');
@@ -188,7 +187,7 @@ test('administratorul creează un grup, o firmă cu cont bancar și o serie de f
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(before) })).toBeVisible();
 });
 
-test('schimbarea firmei: „Rămân” păstrează ecranul și ce e scris în el; confirmată, aplicația pornește de la capăt pentru firma aleasă', async ({ page }) => {
+test('schimbarea firmei: cu modificări nesalvate întreabă; „Rămân” păstrează ecranul, „Schimb firma” pornește aplicația de la capăt', async ({ page }) => {
   await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
   // Răspunsul /me de după autentificare memorează firma aleasă de server; abia după el se fixează firma testului.
   await expect(page.locator('#company')).not.toHaveValue('');
@@ -231,12 +230,16 @@ test('schimbarea firmei: „Rămân” păstrează ecranul și ce e scris în el
   // „Rămân”: aceeași firmă, același ecran, cu ce era scris în el.
   const search = page.getByLabel('Cod, denumire, locație…');
   await search.fill(code);
+  await page.getByRole('button', { name: '+ Gestiune nouă' }).click();
+  const written = page.getByLabel('Denumire *');
+  await written.fill('Scrisă și nesalvată');
   await choose(page, 'company', second);
   const dialog = page.getByRole('dialog', { name: 'Schimbați firma curentă?' });
   await dialog.getByRole('button', { name: 'Rămân' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('#company')).toHaveValue(first);
   await expect(search).toHaveValue(code);
+  await expect(written).toHaveValue('Scrisă și nesalvată');
 
   // Din clipa reîncărcării, toate cererile pleacă pentru firma aleasă, iar gestiunea celei vechi nu se mai vede.
   let reloading = false;
@@ -248,7 +251,12 @@ test('schimbarea firmei: „Rămân” păstrează ecranul și ce e scris în el
       asked.push(request.headers()['x-company-id']);
     }
   });
-  await switchCompany(page, second);
+  await choose(page, 'company', second);
+  await expect(dialog).toContainText(`Aplicația se reîncarcă pentru ${second}. Modificările nesalvate se pierd.`);
+  const reloaded = page.waitForEvent('load');
+  await dialog.getByRole('button', { name: 'Schimb firma' }).click();
+  await reloaded;
+  await expect(page.locator('#company')).toHaveValue(second);
   await expect(page.getByRole('heading', { level: 1, name: 'Gestiuni' })).toBeVisible();
   await expect(ofFirst).toBeHidden();
   await page.getByRole('navigation', { name: 'Meniul principal' }).getByRole('link', { name: 'Ajutor' }).click();

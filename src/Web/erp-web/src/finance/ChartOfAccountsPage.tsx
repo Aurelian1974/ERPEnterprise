@@ -470,7 +470,7 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
       </div>
       {keeps('dimensions') && (
         <div hidden={tab !== 'dimensions'}>
-          <Dimensions a={a} canManage={canManage} />
+          <Dimensions a={a} readAt={detail.dataUpdatedAt} canManage={canManage} />
         </div>
       )}
       {tab === 'roles' &&
@@ -662,18 +662,27 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
   );
 }
 
-function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: boolean }) {
+function Dimensions({ a, readAt, canManage }: { readonly a: Detail; readonly readAt: number; readonly canManage: boolean }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const own = a.dimensions.filter((d) => !d.isInherited);
   // Fiecare dimensiune e un câmp: regulile neatinse urmează reîncărcările, fiindcă salvarea le trimite pe toate.
-  const { draft: modes, set, saved } = useMergedDraft<Record<string, number | undefined>>(Object.fromEntries(own.map((d) => [d.dimensionType, d.mode])));
+  const {
+    draft: modes,
+    isChanged,
+    set,
+    saved,
+  } = useMergedDraft<Record<string, number | undefined>>(Object.fromEntries(own.map((d) => [d.dimensionType, d.mode])), null, undefined, canManage, readAt);
   const [error, setError] = useState<string | undefined>();
   const inherited = (type: string) => a.dimensions.find((d) => d.dimensionType === type && d.isInherited);
 
   const save = exclusive(async () => {
     setError(undefined);
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
     try {
       const rules = Object.entries(modes).flatMap(([dimensionType, mode]) => (mode === undefined ? [] : [{ dimensionType, mode }]));
       unwrap(await api.PUT('/api/finance/gl-accounts/{id}/dimension-rules', { params: { path: { id: a.id } }, body: { accountId: a.id, rules } }));

@@ -21,6 +21,9 @@ export function trackWrite(request: Request, response: Promise<Response>): Promi
   return response;
 }
 
+/** O scriere e pe drum: raspunsul ei nu a fost inca citit. */
+export const isWriting = (): boolean => pending.size > 0;
+
 /**
  * Urmareste scrierile de acum inainte, cu tot cu cele aflate pe drum. Functia intoarsa le asteapta pe toate, si pe cele pornite intre timp, si
  * spune `false` daca vreuna nu a reusit: utilizatorul trebuie sa vada eroarea inainte ca pagina sa fie reincarcata.

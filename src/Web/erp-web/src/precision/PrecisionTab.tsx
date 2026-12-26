@@ -28,14 +28,15 @@ export function PrecisionTab() {
   const query = usePrecisionPolicies();
   const data = query.data;
   const { selected, current: currentId, select, set } = useGuardedSelection<number, 'new'>(data?.policies.map((p) => p.id) ?? [], NEW_MODE);
+  const waiting = query.isError ? (
+    <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+  ) : (
+    <p className="muted" role="status">
+      {t('app.loading')}
+    </p>
+  );
   if (data === undefined) {
-    return query.isError ? (
-      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-    ) : (
-      <p className="muted" role="status">
-        {t('app.loading')}
-      </p>
-    );
+    return waiting;
   }
   const policy = data.policies.find((p) => p.id === currentId);
 
@@ -67,9 +68,7 @@ export function PrecisionTab() {
       </section>
       {policy === undefined && currentId !== undefined ? (
         // Politica tocmai creata, cat lista nu s-a putut reciti: formularul „nou” ar crea-o inca o data.
-        <p className="muted" role="status">
-          {t('app.loading')}
-        </p>
+        waiting
       ) : (
         <PolicyForm key={policy?.id ?? 'new'} page={data} policy={policy} onSaved={set} />
       )}

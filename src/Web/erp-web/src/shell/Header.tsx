@@ -4,7 +4,7 @@ import { DropDownListComponent } from '@syncfusion/ej2-react-dropdowns';
 import { useQueryClient } from '@tanstack/react-query';
 import { companyStore } from '../app/company';
 import { contextOptions, nodeStore, useContextNode } from '../app/node';
-import { watchWrites } from '../api/pendingWrites';
+import { isWriting, watchWrites } from '../api/pendingWrites';
 import { useNotifier } from '../components/Notifier';
 import { ConfirmLeaveDialog, unsavedChanges } from '../components/UnsavedChanges';
 import { DropDownButtonComponent, type MenuEventArgs } from '@syncfusion/ej2-react-splitbuttons';
@@ -74,6 +74,13 @@ function afterPopupRemoved(popupId: string, action: () => void): void {
   const timer = window.setTimeout(finish, 1500);
 }
 
+interface CompanySwitch {
+  readonly id: number;
+  readonly name: string;
+  /** Asteapta salvarile pornite pana acum si cat e deschis dialogul; `false` daca vreuna a esuat. */
+  readonly saved: () => Promise<boolean>;
+}
+
 /** Antetul (macheta 02): firma curenta, notificarile, utilizatorul. */
 export function Header({ user }: { readonly user: CurrentUser }) {
   const queryClient = useQueryClient();
@@ -90,44 +97,54 @@ export function Header({ user }: { readonly user: CurrentUser }) {
   const popupOpen = useRef(false);
   // La „Raman” in confirmare, selectorul se recreeaza ca sa arate iar firma curenta.
   const [revision, setRevision] = useState(0);
-  // Firma aleasa, cat se cere confirmarea. Salvarile se urmaresc de la deschiderea dialogului pana la reincarcare.
-  const [companySwitch, setCompanySwitch] = useState<{ readonly id: number; readonly name: string; readonly saved: () => Promise<boolean> } | null>(null);
+  // Firma aleasa, cat se cere confirmarea sau se asteapta o salvare pornita; atunci dialogul e deschis.
+  const [companySwitch, setCompanySwitch] = useState<CompanySwitch | null>(null);
   const [switching, setSwitching] = useState(false);
   const { notify } = useNotifier();
-  const applyPendingCompany = useCallback(() => {
-    const company = user.companies.find((c) => c.id === pendingCompany.current);
-    pendingCompany.current = null;
-    if (company !== undefined && company.id !== user.companyId) {
-      setCompanySwitch({ id: company.id, name: company.name, saved: watchWrites() });
-    }
-  }, [user.companies, user.companyId]);
-  const keepCompany = () => {
+  const keepCompany = useCallback(() => {
     setCompanySwitch(null);
     setSwitching(false);
     setRevision((r) => r + 1);
-  };
+  }, []);
   // Exceptia aprobata de la UI-12 (Aurelian, 25.12.2026): la schimbarea firmei aplicatia se reincarca intreaga, ca datele firmei vechi sa nu
-  // ramana in memorie. Confirmarea apare mereu, pentru ca nu toate ecranele isi anunta modificarile nesalvate (UI-18, R236).
-  const switchCompany = async () => {
-    if (companySwitch === null) {
+  // ramana in memorie.
+  const switchCompany = useCallback(
+    async (next: CompanySwitch) => {
+      setSwitching(true);
+      if (!(await next.saved())) {
+        // O salvare a esuat: eroarea ei trebuie vazuta, deci ecranul ramane.
+        notify(t('header.switchCompany.stopped'), 'error');
+        keepCompany();
+        return;
+      }
+      unsavedChanges.clear();
+      companyStore.rememberForReload(next.id);
+      if (pathname === companiesPath) {
+        // Ecranul Firme arata firma aleasa, nu nodul ramas in adresa.
+        browser.replace(`${companiesPath}?nod=${nodeId('company', next.id)}`);
+      } else {
+        browser.reload();
+      }
+    },
+    [keepCompany, notify, pathname],
+  );
+  // Se intreaba numai cand se pierde ceva: toate ecranele isi anunta modificarile nesalvate (UI-18, R236). O salvare pornita se asteapta
+  // cu dialogul deschis, dar fara intrebare; cat raspunsul ei nu a venit, ce salveaza ea conteaza inca nesalvat.
+  const applyPendingCompany = useCallback(() => {
+    const company = user.companies.find((c) => c.id === pendingCompany.current);
+    pendingCompany.current = null;
+    if (company === undefined || company.id === user.companyId) {
       return;
     }
-    setSwitching(true);
-    if (!(await companySwitch.saved())) {
-      // O salvare a esuat: eroarea ei trebuie vazuta, deci ecranul ramane.
-      notify(t('header.switchCompany.stopped'), 'error');
-      keepCompany();
-      return;
+    const next = { id: company.id, name: company.name, saved: watchWrites() };
+    const asks = unsavedChanges.any();
+    if (asks || isWriting()) {
+      setCompanySwitch(next);
     }
-    unsavedChanges.clear();
-    companyStore.rememberForReload(companySwitch.id);
-    if (pathname === companiesPath) {
-      // Ecranul Firme arata firma aleasa, nu nodul ramas in adresa.
-      browser.replace(`${companiesPath}?nod=${nodeId('company', companySwitch.id)}`);
-    } else {
-      browser.reload();
+    if (!asks) {
+      void switchCompany(next);
     }
-  };
+  }, [switchCompany, user.companies, user.companyId]);
   // Nodul din antet (21.11.2026): decide proprietarul articolelor si partenerilor noi si filtreaza listele lor.
   const nodeOptions = useMemo(() => contextOptions(user), [user]);
   const currentNode = useContextNode(user);
@@ -227,7 +244,11 @@ export function Header({ user }: { readonly user: CurrentUser }) {
         leave={t('header.switchCompany.confirm')}
         busy={switching}
         onStay={keepCompany}
-        onLeave={() => void switchCompany()}
+        onLeave={() => {
+          if (companySwitch !== null) {
+            void switchCompany(companySwitch);
+          }
+        }}
       />
     </header>
   );
