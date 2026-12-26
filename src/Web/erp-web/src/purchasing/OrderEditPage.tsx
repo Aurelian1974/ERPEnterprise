@@ -1,13 +1,13 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { openPdf } from '../api/download';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { FieldHelp, PageHelp } from '../components/PageHelp';
-import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useLeave } from '../components/useLeave';
+import { useServerAction } from '../components/useServerAction';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { usePartner } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
@@ -37,6 +37,7 @@ import {
 } from './ordersApi';
 import { UomSelect } from './UomSelect';
 import { problemText } from './purchasingApi';
+import { trailKeys } from './trailApi';
 import { todayIso } from '../format/date';
 
 const today = () => todayIso();
@@ -68,7 +69,7 @@ export function EditOrderPage() {
     <OrderScreen title={(o) => t('purch.order.edit.heading', { number: o.header.number ?? `#${o.header.id}` })} crumb="purch.order.edit.crumb">
       {(order) =>
         order.header.status === OrderStatus.draft || order.header.status === OrderStatus.approved ? (
-          <OrderForm key={order.header.rowVersion} initial={draftOfOrder(order)} currencyLocked={order.header.status !== OrderStatus.draft} />
+          <OrderForm key={order.header.id} initial={draftOfOrder(order)} currencyLocked={order.header.status !== OrderStatus.draft} />
         ) : (
           <p className="banner warn">{t('purch.order.edit.locked')}</p>
         )
@@ -79,17 +80,15 @@ export function EditOrderPage() {
 
 function OrderForm({ initial, currencyLocked = false }: { readonly initial: OrderDraft; readonly currencyLocked?: boolean }) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const leave = useLeave();
   const currencies = useCurrencies();
   const [draft, setDraft] = useState<OrderDraft>(initial);
   const [showErrors, setShowErrors] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
+  const { busy, error, setError, run } = useServerAction(orderKeys.all, trailKeys.all);
+  /** Comanda de la care pornesc modificarile, cu versiunea ei: ce s-a scris pleaca cu ea, iar serverul refuza daca altcineva a schimbat comanda. */
+  const [opened, setOpened] = useState(initial);
   const isNew = draft.id === null;
-  const dirty = signature(draft) !== signature(initial);
+  const dirty = signature(draft) !== signature(opened);
   const { markClean } = useUnsavedChanges(dirty);
   const errors = validateOrder(draft);
   const set = (patch: Partial<OrderDraft>) => setDraft({ ...draft, ...patch });
@@ -98,6 +97,14 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
   // Data de livrare = data comenzii + termenul de livrare al furnizorului (tab-ul Achizitii al partenerului); serverul o fixeaza la salvare.
   const terms = useOrderSupplierTerms(draft.partnerId ?? undefined);
   const [termTouched, setTermTouched] = useState(false);
+  if (!dirty && initial.rowVersion !== opened.rowVersion) {
+    // Ajustare la randare (UI-19): formularul neatins urmeaza comanda recitita; cel inceput ramane pe ecran, cu versiunea lui (UI-18).
+    setOpened(initial);
+    setDraft(initial);
+    setShowErrors(false);
+    setTermTouched(false);
+    setError(undefined);
+  }
   const currency = draft.currencyCode !== '' ? draft.currencyCode : (terms.data?.currencyCode ?? 'RON');
   const paymentTerm = !isNew || termTouched || terms.data === undefined ? draft.paymentTermDays : String(terms.data.paymentTermDays);
   const deliveryDate = terms.data === undefined ? draft.deliveryDate : deliveryDateOf(draft.docDate, terms.data.leadTimeDays);
@@ -141,22 +148,16 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
   const save = async () => {
     setShowErrors(true);
     if (orderHasErrors(errors)) return;
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      const saved = await orderSaveApi.save(toSaveOrder({ ...draft, currencyCode: currency, paymentTermDays: paymentTerm }));
-      await queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      markClean();
-      notify(saved.warnings.length > 0 ? `${t('purch.order.edit.saved')} ${saved.warnings.join(' · ')}` : t('purch.order.edit.saved'));
-      void navigate(`/achizitii/comenzi/${saved.id}`);
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    let savedId = 0;
+    const done = await run(
+      () => orderSaveApi.save(toSaveOrder({ ...draft, currencyCode: currency, paymentTermDays: paymentTerm })),
+      ({ warnings }) => (warnings.length > 0 ? `${t('purch.order.edit.saved')} ${warnings.join(' · ')}` : t('purch.order.edit.saved')),
+      (saved) => {
+        savedId = saved.id;
+        markClean();
+      },
+    );
+    if (done) void navigate(`/achizitii/comenzi/${savedId}`);
   };
 
   return (
@@ -230,7 +231,7 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
                   </option>
                 ))}
               </select>
-              {!isNew && !currencyLocked && draft.currencyCode !== initial.currencyCode && (
+              {!isNew && !currencyLocked && draft.currencyCode !== opened.currencyCode && (
                 <span className="muted small">{t('purch.order.edit.currencyChanged')}</span>
               )}
             </label>
@@ -448,9 +449,9 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
           </p>
         )}
         <div className="actions">
-          <Link className="btn ghost" to={isNew ? '/achizitii/comenzi' : `/achizitii/comenzi/${draft.id ?? 0}`}>
+          <button type="button" className="btn ghost" onClick={() => leave(isNew ? '/achizitii/comenzi' : `/achizitii/comenzi/${draft.id ?? 0}`)}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
             {t('common.save')}
           </button>

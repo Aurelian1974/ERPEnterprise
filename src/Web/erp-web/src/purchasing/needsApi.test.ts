@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestSelection, currentSelection, pick, valueLines, type Comparison, type RequestLine } from './needsApi';
+import { bestSelection, pick, savedSelection, valueLines, type Comparison, type RequestLine } from './needsApi';
 
 const line = (id: number, qty: number, price: number, approvedQty: number | null = null, lineStatus = 1) =>
   ({
@@ -60,7 +60,7 @@ describe('necesar și oferte (A2)', () => {
       { rfqLineId: 10, quotationLineId: 201, qty: '480', reason: null },
       { rfqLineId: 20, quotationLineId: 303, qty: '960', reason: null },
     ]);
-    expect(currentSelection(comparison)).toEqual(bestSelection(comparison));
+    expect(savedSelection(comparison)).toEqual([]);
   });
 
   it('alegerea altei oferte pe o linie păstrează motivul scris și celelalte linii', () => {
@@ -73,11 +73,14 @@ describe('necesar și oferte (A2)', () => {
     expect(pick(selection, line2, 103)).toEqual([selection[0], { rfqLineId: 20, quotationLineId: 103, qty: '960', reason: 'minim de comandă' }]);
   });
 
-  it('selecția salvată are prioritate față de cea mai bună ofertă', () => {
+  it('atribuirea salvată vine cu cantitatea și motivul ei', () => {
     const saved = {
       ...comparison,
-      lines: comparison.lines.map((l) => ({ ...l, candidates: l.candidates.map((c) => ({ ...c, awardedQty: c.quotationLineId === 103 ? '960' : '0' })) })),
+      lines: comparison.lines.map((l) => ({
+        ...l,
+        candidates: l.candidates.map((c) => (c.quotationLineId === 103 ? { ...c, awardedQty: '960', awardReason: 'minim de comandă' } : c)),
+      })),
     };
-    expect(currentSelection(saved)).toEqual([{ rfqLineId: 20, quotationLineId: 103, qty: '960', reason: null }]);
+    expect(savedSelection(saved)).toEqual([{ rfqLineId: 20, quotationLineId: 103, qty: '960', reason: 'minim de comandă' }]);
   });
 });

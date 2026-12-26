@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import {
   criteriaErrors,
@@ -64,37 +63,39 @@ export function PerformanceSettingsTab({ user }: { readonly user: CurrentUser })
   }
   return (
     <>
-      <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />
-      <CriteriaForm key={criteria.dataUpdatedAt} initial={criteria.data} canSave={canSave} />
+      <SettingsForm initial={settings.data} canSave={canSave} />
+      <CriteriaForm
+        initial={criteria.data}
+        readAt={criteria.dataUpdatedAt}
+        canSave={canSave}
+        onReread={async () => {
+          const answer = await criteria.refetch();
+          return answer.isError ? undefined : answer.data;
+        }}
+      />
     </>
   );
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: PerformanceSettings; readonly canSave: boolean }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const baseline = useMemo(() => performanceDraft(initial), [initial]);
-  const [draft, setDraft] = useState<PerformanceDraft>(baseline);
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
+  const { rowVersion, ...server } = performanceDraft(initial);
+  const { draft: values, isDirty, set, version, saved, reset } = useMergedDraft(server, rowVersion, undefined, canSave);
+  const draft: PerformanceDraft = { ...values, rowVersion: version ?? rowVersion };
+  const { busy, error, setError, run } = useServerAction();
   const errors = performanceErrors(draft);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty);
 
-  const save = async () => {
-    setError(undefined);
-    setSaving(true);
-    try {
+  const save = () =>
+    void run(async () => {
       const body = performancePayload(draft);
-      const saved = await performanceSettingsApi.save(body);
+      const answer = await performanceSettingsApi.save(body);
+      saved(values, answer);
       // Versiunea nouă înlocuiește citirea, fără reîncărcare vizibilă (UI-12).
-      queryClient.setQueryData(performanceSettingsKeys.settings, { ...body, rowVersion: saved });
-      notify(t('purch.perfcfg.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
-    }
+      queryClient.setQueryData(performanceSettingsKeys.settings, { ...body, rowVersion: answer });
+    }, 'purch.perfcfg.saved');
+  const cancel = () => {
+    reset();
+    setError(undefined);
   };
 
   const number = (label: TextKey, help: TextKey, key: PerformanceNumberKey, unit: string) => (
@@ -110,7 +111,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PerformanceSetti
           value={draft[key]}
           disabled={!canSave}
           aria-invalid={errors[key] !== undefined}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+          onChange={(e) => set({ [key]: e.target.value })}
         />
         <span className="muted">{unit}</span>
       </span>
@@ -155,12 +156,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: PerformanceSetti
               <strong>{t('purch.perfcfg.scope')}</strong>
               <span className="muted small block">{t('purch.perfcfg.scopeHelp')}</span>
             </span>
-            <select
-              className="cell-input"
-              value={draft.buyerDataScope}
-              disabled={!canSave}
-              onChange={(e) => setDraft({ ...draft, buyerDataScope: Number(e.target.value) })}
-            >
+            <select className="cell-input" value={draft.buyerDataScope} disabled={!canSave} onChange={(e) => set({ buyerDataScope: Number(e.target.value) })}>
               <option value={0}>{t('purch.perfcfg.scope.0')}</option>
               <option value={1}>{t('purch.perfcfg.scope.1')}</option>
             </select>
@@ -170,10 +166,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: PerformanceSetti
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn" disabled={!isDirty || busy} onClick={cancel}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || busy || Object.keys(errors).length > 0} onClick={save}>
             {t('common.save')}
           </button>
         </div>
@@ -182,32 +178,94 @@ function SettingsForm({ initial, canSave }: { readonly initial: PerformanceSetti
   );
 }
 
-function CriteriaForm({ initial, canSave }: { readonly initial: readonly EvaluationCriterion[]; readonly canSave: boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const baseline = useMemo(() => criterionDrafts(initial), [initial]);
-  const [rows, setRows] = useState<CriterionDraft[]>(baseline);
-  const [seq, setSeq] = useState(1);
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
-  const errors = criteriaErrors(rows);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty);
-  const patch = (key: string, change: Partial<CriterionDraft>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...change } : r)));
+/** Câmpurile care se modifică; identificatorul și folosirile vin din lista citită. */
+type CriterionFields = Omit<CriterionDraft, 'key' | 'id' | 'usedCount'>;
+/** Lista în modificare, pe cheia rândului; rândul scos nu are valoare. */
+type CriteriaDraft = Readonly<Record<string, CriterionFields | undefined>>;
 
-  const save = async () => {
-    setError(undefined);
-    setSaving(true);
-    try {
-      await performanceSettingsApi.saveCriteria(criteriaPayload(rows));
-      // Criteriile noi primesc Id pe server: lista se recitește, păstrând rândurile pe ecran până sosește (UI-12).
-      await queryClient.invalidateQueries({ queryKey: performanceSettingsKeys.criteria });
-      notify(t('purch.perfcfg.criteriaSaved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
+const fieldsOf = ({ code, name, isRequired, hasExpiry, sortOrder, isActive }: CriterionDraft): CriterionFields => ({
+  code,
+  name,
+  isRequired,
+  hasExpiry,
+  sortOrder,
+  isActive,
+});
+/** Cheia unui criteriu salvat e codul lui, care nu se schimbă: cel nou o are deja la recitire, deși nu avea identificator la salvare. */
+const SAVED_KEY = 'cod:';
+const byCode = (rows: readonly EvaluationCriterion[]): CriteriaDraft =>
+  Object.fromEntries(criterionDrafts(rows).map((r) => [`${SAVED_KEY}${r.code}`, fieldsOf(r)]));
+
+/** Criteriile ca text, indiferent de ordinea lor: arată dacă recitirea a adus și altceva decât propria salvare. */
+const criteriaText = (rows: CriteriaDraft) =>
+  JSON.stringify(
+    Object.keys(rows)
+      .sort()
+      .map((key) => rows[key]),
+  );
+
+function CriteriaForm({
+  initial,
+  readAt,
+  canSave,
+  onReread,
+}: {
+  readonly initial: readonly EvaluationCriterion[];
+  readonly readAt: number;
+  readonly canSave: boolean;
+  /** Lista citită din nou; lipsește când citirea eșuează. */
+  readonly onReread: () => Promise<readonly EvaluationCriterion[] | undefined>;
+}) {
+  const { draft, base, isDirty, isChanged, set, saved, reset } = useMergedDraft(byCode(initial), null, undefined, canSave, readAt);
+  const [seq, setSeq] = useState(1);
+  const { busy, error, setError, run } = useServerAction(performanceSettingsKeys.criteria);
+  const readRows = new Map(initial.map((c) => [`${SAVED_KEY}${c.code}`, c]));
+  const rows: CriterionDraft[] = [...new Set([...readRows.keys(), ...Object.keys(draft)])].flatMap((key) => {
+    const fields = draft[key];
+    const row = readRows.get(key);
+    return fields === undefined ? [] : [{ ...fields, key, id: row?.id ?? null, usedCount: row?.usedCount ?? 0 }];
+  });
+  const errors = criteriaErrors(rows);
+  const patch = (row: CriterionDraft, change: Partial<CriterionFields>) => set({ [row.key]: { ...fieldsOf(row), ...change } });
+
+  /**
+   * Criteriile salvate cărora recitirea eșuată nu le-a adus identificatorul: fără el, serverul le-ar lua drept noi și ar refuza lista. Se
+   * recitesc întâi; dacă au venit și modificările altcuiva, ele se văd înainte de salvare.
+   */
+  const identified = async (): Promise<readonly CriterionDraft[] | undefined> => {
+    if (rows.every((r) => r.id !== null || !r.key.startsWith(SAVED_KEY))) return rows;
+    const fresh = await onReread();
+    if (fresh === undefined) {
+      setError(t('app.reloadError'));
+      return undefined;
     }
+    if (criteriaText(byCode(fresh)) !== criteriaText(base)) {
+      setError(t('purch.perfcfg.criteriaReread'));
+      return undefined;
+    }
+    const ids = new Map(fresh.map((c) => [`${SAVED_KEY}${c.code}`, c.id]));
+    return rows.map((r) => ({ ...r, id: ids.get(r.key) ?? r.id }));
+  };
+  const save = () => {
+    if (isChanged) {
+      setError(t('purch.perfcfg.criteriaChanged'));
+      return;
+    }
+    void run(async () => {
+      const known = await identified();
+      if (known === undefined) return false;
+      const sent = criteriaPayload(known);
+      await performanceSettingsApi.saveCriteria(sent);
+      // Rândurile noi trec pe codul lor înaintea recitirii, care le aduce identificatorul; altfel ar apărea de două ori.
+      const kept = byCode(sent);
+      set({ ...Object.fromEntries(Object.keys(draft).map((key) => [key, undefined])), ...kept });
+      saved(kept);
+      return true;
+    }, 'purch.perfcfg.criteriaSaved');
+  };
+  const cancel = () => {
+    reset();
+    setError(undefined);
   };
 
   const problem = (key: string) => {
@@ -240,13 +298,13 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
           {rows.map((r) => (
             <tr key={r.key}>
               <td>
-                {r.id === null && canSave ? (
+                {!r.key.startsWith(SAVED_KEY) && canSave ? (
                   <input
                     className="cell-input mono"
                     value={r.code}
                     aria-label={t('purch.perfcfg.col.code')}
                     aria-invalid={errors[`${r.key}.code`] !== undefined}
-                    onChange={(e) => patch(r.key, { code: e.target.value.toUpperCase() })}
+                    onChange={(e) => patch(r, { code: e.target.value.toUpperCase() })}
                   />
                 ) : (
                   <span className="mono">{r.code}</span>
@@ -260,7 +318,7 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
                   disabled={!canSave}
                   aria-label={t('purch.perfcfg.col.name')}
                   aria-invalid={errors[`${r.key}.name`] !== undefined}
-                  onChange={(e) => patch(r.key, { name: e.target.value })}
+                  onChange={(e) => patch(r, { name: e.target.value })}
                 />
                 {problem(`${r.key}.name`)}
               </td>
@@ -270,7 +328,7 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
                   checked={r.isRequired}
                   disabled={!canSave}
                   aria-label={t('purch.perfcfg.col.required')}
-                  onChange={(e) => patch(r.key, { isRequired: e.target.checked })}
+                  onChange={(e) => patch(r, { isRequired: e.target.checked })}
                 />
               </td>
               <td>
@@ -279,7 +337,7 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
                   checked={r.hasExpiry}
                   disabled={!canSave}
                   aria-label={t('purch.perfcfg.col.expiry')}
-                  onChange={(e) => patch(r.key, { hasExpiry: e.target.checked })}
+                  onChange={(e) => patch(r, { hasExpiry: e.target.checked })}
                 />
               </td>
               <td className="num">
@@ -290,7 +348,7 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
                   disabled={!canSave}
                   aria-label={t('purch.perfcfg.col.sort')}
                   aria-invalid={errors[`${r.key}.sortOrder`] !== undefined}
-                  onChange={(e) => patch(r.key, { sortOrder: e.target.value })}
+                  onChange={(e) => patch(r, { sortOrder: e.target.value })}
                 />
                 {problem(`${r.key}.sortOrder`)}
               </td>
@@ -300,13 +358,13 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
                   checked={r.isActive}
                   disabled={!canSave}
                   aria-label={t('purch.perfcfg.col.active')}
-                  onChange={(e) => patch(r.key, { isActive: e.target.checked })}
+                  onChange={(e) => patch(r, { isActive: e.target.checked })}
                 />
               </td>
               <td className="num">{r.usedCount}</td>
               <td>
-                {canSave && r.id === null && (
-                  <button type="button" className="btn small" onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>
+                {canSave && !r.key.startsWith(SAVED_KEY) && (
+                  <button type="button" className="btn small" onClick={() => set({ [r.key]: undefined })}>
                     {t('purch.perfcfg.removeNew')}
                   </button>
                 )}
@@ -323,17 +381,18 @@ function CriteriaForm({ initial, canSave }: { readonly initial: readonly Evaluat
             type="button"
             className="btn"
             onClick={() => {
-              setRows([...rows, newCriterion(rows, seq)]);
+              const added = newCriterion(rows, seq);
+              set({ [added.key]: fieldsOf(added) });
               setSeq(seq + 1);
             }}
           >
             {t('purch.perfcfg.addCriterion')}
           </button>
           <span className="spacer" />
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setRows(baseline)}>
+          <button type="button" className="btn" disabled={!isDirty || busy} onClick={cancel}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || busy || Object.keys(errors).length > 0} onClick={save}>
             {t('common.save')}
           </button>
         </div>

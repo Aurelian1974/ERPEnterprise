@@ -1,11 +1,12 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useDebounced } from '../components/useDebounced';
 import { settleList, useListPage } from '../components/useListPage';
-import { useNotifier } from '../components/Notifier';
+import { useDocumentForms } from '../components/useActionForm';
+import { useLeave } from '../components/useLeave';
+import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
@@ -16,6 +17,7 @@ import { InvoiceTradePanel } from './ImportPages';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
+import { trailKeys } from './trailApi';
 import {
   BLOCK_REASON_LABEL,
   INBOX_STATUS_LABEL,
@@ -37,36 +39,9 @@ import {
   useInboxItem,
   useInvoice,
   useInvoices,
+  type InvoiceDetail,
 } from './invoicesApi';
 import { LoadError } from '../components/LoadError';
-
-/** Rulează o acțiune: eroarea în banner, notificarea la reușită, datele facturilor reîncărcate. */
-function useRunner() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
-  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      const result = await work();
-      await queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
-      notify(done);
-      after?.(result);
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { run, error, busy };
-}
 
 /**
  * Inbox-ul e-Factura (02.04, A5 4.1, ecranul a5-01): încărcarea manuală a XML-ului sau a arhivei ZIP din SPV, elementele de lucru cu furnizorul, totalul și starea potrivirii;
@@ -80,18 +55,39 @@ export function InboxPage() {
   const navigate = useNavigate();
   const permissions = useCurrentUser().data?.permissions ?? [];
   const canProcess = permissions.includes('Purch.Inbox.Process');
-  const { run, error, busy } = useRunner();
-  const [reason, setReason] = useState('');
+  const { run, error, setError, busy } = useServerAction(invoiceKeys.all, trailKeys.all);
 
   const upload = async (file: File | undefined) => {
     if (file === undefined) return;
-    await run(
-      async () => invoiceApi.importFile(file.name, await fileToBase64(file)),
-      t('purch.inbox.imported'),
+    let created: number | undefined;
+    const done = await run(
+      async () => {
+        let content: string;
+        try {
+          content = await fileToBase64(file);
+        } catch {
+          setError(t('purch.import.unreadable'));
+          return false;
+        }
+        return invoiceApi.importFile(file.name, content);
+      },
+      'purch.inbox.imported',
       (result) => {
-        if (result.created.length > 0) setParams({ element: String(result.created[0]) });
+        created = result.created[0];
       },
     );
+    if (done && created !== undefined) setParams({ element: String(created) });
+  };
+  const register = async (id: number) => {
+    let invoiceId = 0;
+    const done = await run(
+      () => invoiceApi.registerInbox(id),
+      'purch.inbox.registered',
+      (saved) => {
+        invoiceId = saved.id;
+      },
+    );
+    if (done) void navigate(`/achizitii/facturi/${invoiceId}`);
   };
 
   const detail = item.data;
@@ -240,49 +236,41 @@ export function InboxPage() {
           </table>
           {open && canProcess && (
             <div className="actions">
-              <button
-                type="button"
-                className="btn primary"
-                disabled={busy}
-                onClick={() =>
-                  void run(
-                    () => invoiceApi.registerInbox(h.id),
-                    t('purch.inbox.registered'),
-                    (saved) => void navigate(`/achizitii/facturi/${saved.id}`),
-                  )
-                }
-              >
+              <button type="button" className="btn primary" disabled={busy} onClick={() => void register(h.id)}>
                 {t('purch.inbox.act.register')}
               </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => void run(() => invoiceApi.refreshInbox(h.id), t('purch.inbox.refreshed'))}>
+              <button type="button" className="btn" disabled={busy} onClick={() => void run(() => invoiceApi.refreshInbox(h.id), 'purch.inbox.refreshed')}>
                 {t('purch.inbox.act.refresh')}
               </button>
-              <input
-                className="cell-input"
-                aria-label={t('purch.inbox.ignoreReason')}
-                placeholder={t('purch.inbox.ignoreReason')}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
+              <IgnoreInbox
+                key={h.id}
+                busy={busy}
+                onIgnore={(reason, clear) => void run(() => invoiceApi.ignoreInbox(h.id, reason, false), 'purch.inbox.ignored', clear)}
               />
-              <button
-                type="button"
-                className="btn danger"
-                disabled={busy || reason.trim() === ''}
-                onClick={() =>
-                  void run(
-                    () => invoiceApi.ignoreInbox(h.id, reason, false),
-                    t('purch.inbox.ignored'),
-                    () => setReason(''),
-                  )
-                }
-              >
-                {t('purch.inbox.act.ignore')}
-              </button>
             </div>
           )}
         </section>
       )}
     </div>
+  );
+}
+
+/** Motivul ignorării ține de elementul deschis: alt element începe cu el gol. */
+function IgnoreInbox({ busy, onIgnore }: { readonly busy: boolean; readonly onIgnore: (reason: string, clear: () => void) => void }) {
+  const [reason, setReason] = useState('');
+  return (
+    <>
+      <input
+        className="cell-input"
+        aria-label={t('purch.inbox.ignoreReason')}
+        placeholder={t('purch.inbox.ignoreReason')}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <button type="button" className="btn danger" disabled={busy || reason.trim() === ''} onClick={() => onIgnore(reason, () => setReason(''))}>
+        {t('purch.inbox.act.ignore')}
+      </button>
+    </>
   );
 }
 
@@ -414,11 +402,6 @@ export function InvoicePage() {
   const invoiceId = Number(id);
   const valid = Number.isInteger(invoiceId) && invoiceId > 0;
   const detail = useInvoice(valid ? invoiceId : undefined);
-  const navigate = useNavigate();
-  const currentUser = useCurrentUser().data;
-  const permissions = currentUser?.permissions ?? [];
-  const { run, error, busy } = useRunner();
-  const [reason, setReason] = useState('');
   if (!valid)
     return (
       <div className="page">
@@ -437,13 +420,46 @@ export function InvoicePage() {
         )}
       </div>
     );
-  const invoice = detail.data;
+  return <InvoiceBody key={detail.data.header.id} invoice={detail.data} />;
+}
+
+function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const h = invoice.header;
+  const leave = useLeave();
+  const currentUser = useCurrentUser().data;
+  const permissions = currentUser?.permissions ?? [];
+  const { run, error, busy } = useServerAction(invoiceKeys.all, trailKeys.all);
+  const { round, leaveForms } = useDocumentForms<never>();
+  const [reason, setReason] = useState('');
+  // Ajustare la randare (UI-19): motivul scris pentru o stare (respingerea) nu trece la actiunile starii urmatoare (stornarea).
+  const stage = `${h.status}/${h.approvalStatus}`;
+  const [reasonStage, setReasonStage] = useState(stage);
+  if (stage !== reasonStage) {
+    setReasonStage(stage);
+    setReason('');
+  }
   const draft = h.status === InvoiceStatus.draft;
   const validated = h.status === InvoiceStatus.validated;
   const matches = invoice.matches ?? [];
   const label = invoiceLabel(h.number, h.supplierDocNo);
   const can = (p: string) => permissions.includes(p);
+  /** Actiunile care duc factura salvata in alta stare: datele de comert exterior incepute in panoul lor se pierd numai cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) => leaveForms(undefined, work);
+  const decideReason = reason.trim() === '' ? null : reason.trim();
+  const reverse = async () => {
+    let reversalId = 0;
+    const done = await run(
+      () => invoiceApi.reverse(h.id, reason),
+      'purch.invoice.reversedDone',
+      (reversal) => {
+        reversalId = reversal.id;
+      },
+    );
+    if (done) leave(`/achizitii/facturi/${reversalId}`);
+  };
+  const cancel = async () => {
+    if (await run(() => invoiceApi.cancel(h.id), 'purch.invoice.cancelledDone')) leave('/achizitii/facturi');
+  };
 
   return (
     <div className="page wide purchasing-page">
@@ -495,13 +511,18 @@ export function InvoicePage() {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => invoiceApi.validate(h.id), t('purch.invoice.validated'))}
+              onClick={() => actOnSaved(() => void run(() => invoiceApi.validate(h.id), 'purch.invoice.validated'))}
             >
               {t('purch.invoice.act.validate')}
             </button>
           )}
           {draft && can('Purch.Invoice.Edit') && h.approvalStatus !== 1 && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => invoiceApi.submit(h.id), t('purch.invoice.submitted'))}>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => actOnSaved(() => void run(() => invoiceApi.submit(h.id), 'purch.invoice.submitted'))}
+            >
               {t('purch.invoice.act.submit')}
             </button>
           )}
@@ -511,7 +532,7 @@ export function InvoicePage() {
                 type="button"
                 className="btn"
                 disabled={busy}
-                onClick={() => void run(() => invoiceApi.approve(h.id, 1, null), t('purch.invoice.approvedDone'))}
+                onClick={() => actOnSaved(() => void run(() => invoiceApi.approve(h.id, 1, null), 'purch.invoice.approvedDone'))}
               >
                 {t('purch.invoice.act.approve')}
               </button>
@@ -520,10 +541,13 @@ export function InvoicePage() {
                 className="btn"
                 disabled={busy || reason.trim() === ''}
                 onClick={() =>
-                  void run(
-                    () => invoiceApi.approve(h.id, 3, reason.trim()),
-                    t('purch.invoice.rejectedDone'),
-                    () => setReason(''),
+                  actOnSaved(
+                    () =>
+                      void run(
+                        () => invoiceApi.approve(h.id, 3, reason.trim()),
+                        'purch.invoice.rejectedDone',
+                        () => setReason(''),
+                      ),
                   )
                 }
               >
@@ -538,7 +562,7 @@ export function InvoicePage() {
                 type="button"
                 className="btn"
                 disabled={busy}
-                onClick={() => void run(() => invoiceApi.setBlock(h.id, true), t('purch.invoice.blockedDone'))}
+                onClick={() => void run(() => invoiceApi.setBlock(h.id, true), 'purch.invoice.blockedDone')}
               >
                 {t('purch.invoice.act.block')}
               </button>
@@ -547,40 +571,18 @@ export function InvoicePage() {
                 type="button"
                 className="btn"
                 disabled={busy}
-                onClick={() => void run(() => invoiceApi.setBlock(h.id, false), t('purch.invoice.unblockedDone'))}
+                onClick={() => void run(() => invoiceApi.setBlock(h.id, false), 'purch.invoice.unblockedDone')}
               >
                 {t('purch.invoice.act.unblock')}
               </button>
             ))}
           {validated && !h.isInternalReversal && can('Purch.Invoice.Reverse') && (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy || reason.trim() === ''}
-              onClick={() =>
-                void run(
-                  () => invoiceApi.reverse(h.id, reason),
-                  t('purch.invoice.reversedDone'),
-                  (r) => void navigate(`/achizitii/facturi/${r.id}`),
-                )
-              }
-            >
+            <button type="button" className="btn danger" disabled={busy || reason.trim() === ''} onClick={() => actOnSaved(() => void reverse())}>
               {t('purch.invoice.act.reverse')}
             </button>
           )}
           {draft && can('Purch.Invoice.Edit') && (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => invoiceApi.cancel(h.id),
-                  t('purch.invoice.cancelledDone'),
-                  () => void navigate('/achizitii/facturi'),
-                )
-              }
-            >
+            <button type="button" className="btn danger" disabled={busy} onClick={() => actOnSaved(() => void cancel())}>
               {t('purch.invoice.act.cancel')}
             </button>
           )}
@@ -633,7 +635,7 @@ export function InvoicePage() {
                         aria-label={t('purch.invoice.col.kindOf', { n: String(l.lineNumber) })}
                         value={l.lineKind}
                         disabled={busy}
-                        onChange={(e) => void run(() => invoiceApi.setLineKind(h.id, l.id, Number(e.target.value)), t('purch.invoice.kindSaved'))}
+                        onChange={(e) => void run(() => invoiceApi.setLineKind(h.id, l.id, Number(e.target.value)), 'purch.invoice.kindSaved')}
                       >
                         {SERVICE_LINE_KINDS.map((k) => (
                           <option key={k} value={k}>
@@ -666,9 +668,7 @@ export function InvoicePage() {
                               type="button"
                               className="btn small"
                               disabled={busy}
-                              onClick={() =>
-                                void run(() => invoiceApi.decide(h.id, match.id, 1, reason.trim() === '' ? null : reason.trim()), t('purch.invoice.decided'))
-                              }
+                              onClick={() => void run(() => invoiceApi.decide(h.id, match.id, 1, decideReason), 'purch.invoice.decided')}
                             >
                               {t('purch.invoice.decision.1')}
                             </button>
@@ -676,9 +676,7 @@ export function InvoicePage() {
                               type="button"
                               className="btn small"
                               disabled={busy}
-                              onClick={() =>
-                                void run(() => invoiceApi.decide(h.id, match.id, 2, reason.trim() === '' ? null : reason.trim()), t('purch.invoice.decided'))
-                              }
+                              onClick={() => void run(() => invoiceApi.decide(h.id, match.id, 2, decideReason), 'purch.invoice.decided')}
                             >
                               {t('purch.invoice.decision.2')}
                             </button>
@@ -725,6 +723,7 @@ export function InvoicePage() {
       </section>
       {h.docKind !== 3 && (
         <InvoiceTradePanel
+          key={round}
           invoiceId={h.id}
           draft={draft || h.status === InvoiceStatus.inApproval}
           validatedImport={validated && invoice.lines.some((l) => l.vatOperationType === 'A-IMP')}

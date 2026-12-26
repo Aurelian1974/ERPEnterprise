@@ -1,14 +1,12 @@
 import { decimalOrNull } from '../format/money';
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { useTradeNomenclatures } from './importApi';
@@ -103,7 +101,7 @@ function validate(d: Draft): Partial<Record<NumberField | 'blockReason', TextKey
   return errors;
 }
 
-function toSave(partnerId: number, terms: Terms, d: Draft): SaveTerms {
+function toSave(partnerId: number, terms: Terms, d: Draft, rowVersion: string | null): SaveTerms {
   const optionalText = (value: string) => (value.trim() === '' ? null : value.trim());
   const optionalNumber = (value: string) => (value.trim() === '' ? null : parse(value));
   return {
@@ -133,7 +131,7 @@ function toSave(partnerId: number, terms: Terms, d: Draft): SaveTerms {
     isCritical: d.isCritical,
     rating: d.rating === '' ? null : Number(d.rating),
     notes: optionalText(d.notes),
-    rowVersion: terms.rowVersion,
+    rowVersion,
     confirmationRequired: d.confirmationRequired === '' ? null : d.confirmationRequired === 'yes',
     autoEmailSupplier: d.autoEmailSupplier,
   };
@@ -162,7 +160,7 @@ export function SupplierTermsPanel({ partnerId, user }: { readonly partnerId: nu
         </div>
       )}
       <TermsForm
-        key={terms.data.rowVersion ?? 'new'}
+        key={partnerId}
         partnerId={partnerId}
         terms={terms.data}
         canManage={has(user, 'Purch.SupplierTerms.Manage')}
@@ -183,35 +181,24 @@ function TermsForm({
   readonly canManage: boolean;
   readonly canBlock: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const currencies = useCurrencies();
   const methods = usePaymentMethods();
   const warehouses = useWarehouses('');
   const trade = useTradeNomenclatures();
-  const [baseline] = useState(() => draftOf(terms));
-  const [d, setD] = useState<Draft>(baseline);
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
-  const dirty = JSON.stringify(d) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty);
+  const { draft: d, isDirty, set, version, saved, reset } = useMergedDraft(draftOf(terms), terms.rowVersion, undefined, canManage);
+  const { busy, error, setError, run } = useServerAction(['purchasing', 'supplier-terms']);
   const errors = validate(d);
   const ro = !canManage;
-  const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
 
-  const save = async () => {
+  const save = () =>
+    void run(async () => {
+      const body = toSave(partnerId, terms, d, version);
+      const answer = unwrap(await api.PUT('/api/purchasing/supplier-terms/{partnerId}', { params: { path: { partnerId } }, body }));
+      saved(d, answer.rowVersion);
+    }, 'purch.st.saved');
+  const cancel = () => {
+    reset();
     setError(undefined);
-    setSaving(true);
-    try {
-      unwrap(await api.PUT('/api/purchasing/supplier-terms/{partnerId}', { params: { path: { partnerId } }, body: toSave(partnerId, terms, d) }));
-      markClean();
-      await queryClient.invalidateQueries({ queryKey: ['purchasing', 'supplier-terms'] });
-      notify(t('purch.st.saved'));
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      setSaving(false);
-    }
   };
 
   const fieldError = (key: keyof ReturnType<typeof validate>) => {
@@ -279,7 +266,7 @@ function TermsForm({
     <section className="card">
       <h3>{t('purch.st.title')}</h3>
       <ErrorBanner message={error} />
-      {terms.rowVersion == null && <p className="muted small">{t('purch.st.firstSave')}</p>}
+      {version === null && <p className="muted small">{t('purch.st.firstSave')}</p>}
       <div className="grid g3">
         {select('purch.st.currency', d.currencyCode, (v) => set({ currencyCode: v }), currencyOptions(currencies.data, d.currencyCode))}
         {numberInput('purch.st.paymentTerm', 'paymentTermDays', 'purch.st.paymentTermHint')}
@@ -394,15 +381,10 @@ function TermsForm({
 
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setD(baseline)}>
+          <button type="button" className="btn" disabled={!isDirty || busy} onClick={cancel}>
             {t('common.cancel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={(!dirty && terms.rowVersion != null) || saving || Object.keys(errors).length > 0}
-            onClick={() => void save()}
-          >
+          <button type="button" className="btn primary" disabled={(!isDirty && version !== null) || busy || Object.keys(errors).length > 0} onClick={save}>
             {t('common.save')}
           </button>
         </div>

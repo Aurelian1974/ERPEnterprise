@@ -1,12 +1,12 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useLeave } from '../components/useLeave';
+import { useServerAction } from '../components/useServerAction';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
@@ -41,28 +41,6 @@ import { UomSelect } from './UomSelect';
 type Mode = 'request' | 'rfq' | 'quotation';
 
 const signature = (value: unknown) => JSON.stringify(value, (k, v: unknown) => (k === 'key' || k === 'itemId' ? undefined : v));
-
-/** Salvarea cu protecție la dublu clic, notificarea de succes și eroarea în pagină (UI-11). */
-function useSave() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const running = useRef(false);
-  const run = async (work: () => Promise<void>) => {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await work();
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { busy, error, run };
-}
 
 function Required({ show }: { readonly show: boolean }) {
   return show ? (
@@ -268,6 +246,7 @@ function FormFooter<F extends string>({
   readonly cancelTo: string;
   readonly onSave: () => void;
 }) {
+  const leave = useLeave();
   return (
     <>
       {showErrors && errors.header.lines === true && (
@@ -282,9 +261,9 @@ function FormFooter<F extends string>({
         </p>
       )}
       <div className="actions">
-        <Link className="btn ghost" to={cancelTo}>
+        <button type="button" className="btn ghost" onClick={() => leave(cancelTo)}>
           {t('common.cancel')}
-        </Link>
+        </button>
         <button type="button" className="btn primary" disabled={busy} onClick={onSave}>
           {t('common.save')}
         </button>
@@ -318,16 +297,10 @@ export function NewPurchaseRequestPage() {
 export function EditPurchaseRequestPage() {
   const id = Number(useParams().id);
   const detail = useRequest(Number.isInteger(id) && id > 0 ? id : undefined);
-  if (detail.isError)
-    return (
-      <div className="page">
-        <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} />
-      </div>
-    );
   if (detail.data === undefined)
     return (
       <div className="page">
-        <p className="muted">{t('app.loading')}</p>
+        {detail.isError ? <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} /> : <p className="muted">{t('app.loading')}</p>}
       </div>
     );
   const h = detail.data.header;
@@ -360,26 +333,35 @@ function RequestForm({
   readonly initialLines: readonly FormLine[];
 }) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [header, setHeader] = useState(initialHeader);
   const [lines, setLines] = useState(initialLines);
-  const [initial] = useState(() => signature({ initialHeader, initialLines }));
+  // Versiunea de la care pornește ce e pe ecran: dacă altcineva schimbă ciorna cât se scrie aici, serverul refuză salvarea.
+  const [opened, setOpened] = useState(() => ({ rowVersion, text: signature({ initialHeader, initialLines }) }));
   const [showErrors, setShowErrors] = useState(false);
-  const { busy, error, run } = useSave();
-  const { markClean } = useUnsavedChanges(signature({ initialHeader: header, initialLines: lines }) !== initial);
+  const { busy, error, run } = useServerAction(needsKeys.all);
+  const isDirty = signature({ initialHeader: header, initialLines: lines }) !== opened.text;
+  const { markClean } = useUnsavedChanges(isDirty);
+  if (rowVersion !== opened.rowVersion && !isDirty) {
+    // Ajustare la randare (UI-19): formularul neatins ia ciorna recitită, cu tot cu versiunea ei.
+    setOpened({ rowVersion, text: signature({ initialHeader, initialLines }) });
+    setHeader(initialHeader);
+    setLines(initialLines);
+  }
   const errors = validateRequest(header, lines);
   const set = (patch: Partial<RequestHeader>) => setHeader({ ...header, ...patch });
-  const save = () => {
+  const save = async () => {
     setShowErrors(true);
     if (hasErrors(errors)) return;
-    void run(async () => {
-      const saved = await needsApi.saveRequest(toSaveRequest(id, header, lines, rowVersion));
-      await queryClient.invalidateQueries({ queryKey: needsKeys.all });
-      markClean();
-      notify(t('purch.form.requestSaved'));
-      void navigate(`/achizitii/referate/${String(saved.id)}`);
-    });
+    let savedId = 0;
+    const done = await run(
+      () => needsApi.saveRequest(toSaveRequest(id, header, lines, opened.rowVersion)),
+      'purch.form.requestSaved',
+      (saved) => {
+        savedId = saved.id;
+        markClean();
+      },
+    );
+    if (done === true) void navigate(`/achizitii/referate/${String(savedId)}`);
   };
   const title = id === null ? t('purch.form.newRequest') : t('purch.form.editRequest');
   return (
@@ -432,7 +414,7 @@ function RequestForm({
           error={error}
           busy={busy}
           cancelTo={id === null ? '/achizitii/referate' : `/achizitii/referate/${String(id)}`}
-          onSave={save}
+          onSave={() => void save()}
         />
       </section>
     </div>
@@ -444,8 +426,6 @@ function RequestForm({
 /** Achiziții › Cereri de ofertă › Cerere nouă (CO-MAN, a2-03): liniile și furnizorii invitați; se trimite din fișă. */
 export function NewRfqPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const currencies = useCurrencies();
   const [initialHeader] = useState<RfqHeader>(() => ({
     responseDueAt: '',
@@ -459,22 +439,25 @@ export function NewRfqPage() {
   const [lines, setLines] = useState<readonly FormLine[]>(() => [emptyFormLine()]);
   const [suppliers, setSuppliers] = useState<readonly RfqSupplier[]>([]);
   const [showErrors, setShowErrors] = useState(false);
-  const { busy, error, run } = useSave();
+  const { busy, error, run } = useServerAction(needsKeys.rfqs);
   const { markClean } = useUnsavedChanges(
     suppliers.length > 0 || signature({ header, lines }) !== signature({ header: initialHeader, lines: [emptyFormLine()] }),
   );
   const errors = validateRfq(header, lines, suppliers);
   const set = (patch: Partial<RfqHeader>) => setHeader({ ...header, ...patch });
-  const save = () => {
+  const save = async () => {
     setShowErrors(true);
     if (hasErrors(errors)) return;
-    void run(async () => {
-      const id = await needsApi.saveRfq(toSaveRfq(header, lines, suppliers));
-      await queryClient.invalidateQueries({ queryKey: needsKeys.rfqs });
-      markClean();
-      notify(t('purch.form.rfqSaved'));
-      void navigate(`/achizitii/cereri-oferta/${String(id)}`);
-    });
+    let savedId = 0;
+    const done = await run(
+      () => needsApi.saveRfq(toSaveRfq(header, lines, suppliers)),
+      'purch.form.rfqSaved',
+      (id) => {
+        savedId = id;
+        markClean();
+      },
+    );
+    if (done === true) void navigate(`/achizitii/cereri-oferta/${String(savedId)}`);
   };
   return (
     <div className="page wide purchasing-page">
@@ -592,7 +575,7 @@ export function NewRfqPage() {
         </h2>
         <LinesEditor mode="rfq" lines={lines} onChange={setLines} errors={errors.lines} showErrors={showErrors} />
         <p className="muted small">{t('purch.form.rfqHint')}</p>
-        <FormFooter errors={errors} showErrors={showErrors} error={error} busy={busy} cancelTo="/achizitii/cereri-oferta" onSave={save} />
+        <FormFooter errors={errors} showErrors={showErrors} error={error} busy={busy} cancelTo="/achizitii/cereri-oferta" onSave={() => void save()} />
       </section>
     </div>
   );
@@ -603,8 +586,6 @@ export function NewRfqPage() {
 /** Achiziții › Oferte › Ofertă manuală (OF-MAN, a2-04): oferta primită fără cerere, înregistrată direct (cu numărul OF). */
 export function NewQuotationPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const currencies = useCurrencies();
   const [initialHeader] = useState<QuotationHeader>(() => ({
     partnerId: null,
@@ -624,21 +605,24 @@ export function NewQuotationPage() {
   const [header, setHeader] = useState(initialHeader);
   const [lines, setLines] = useState<readonly FormLine[]>(() => [emptyFormLine()]);
   const [showErrors, setShowErrors] = useState(false);
-  const { busy, error, run } = useSave();
+  const { busy, error, run } = useServerAction(needsKeys.all);
   const { markClean } = useUnsavedChanges(signature({ header, lines }) !== signature({ header: initialHeader, lines: [emptyFormLine()] }));
   const errors = validateQuotation(header, lines);
   const set = (patch: Partial<QuotationHeader>) => setHeader({ ...header, ...patch });
   const bad = (key: keyof typeof errors.header) => showErrors && errors.header[key] === true;
-  const save = () => {
+  const save = async () => {
     setShowErrors(true);
     if (hasErrors(errors)) return;
-    void run(async () => {
-      const saved = await needsApi.saveQuotation(toSaveQuotation(header, lines));
-      await queryClient.invalidateQueries({ queryKey: needsKeys.all });
-      markClean();
-      notify(t('purch.form.quotationSaved', { number: saved.number ?? '' }));
-      void navigate(`/achizitii/oferte/${String(saved.id)}`);
-    });
+    let savedId = 0;
+    const done = await run(
+      () => needsApi.saveQuotation(toSaveQuotation(header, lines)),
+      (saved) => t('purch.form.quotationSaved', { number: saved.number ?? '' }),
+      (saved) => {
+        savedId = saved.id;
+        markClean();
+      },
+    );
+    if (done === true) void navigate(`/achizitii/oferte/${String(savedId)}`);
   };
   return (
     <div className="page wide purchasing-page">
@@ -751,7 +735,7 @@ export function NewQuotationPage() {
         </h2>
         <LinesEditor mode="quotation" lines={lines} onChange={setLines} errors={errors.lines} showErrors={showErrors} />
         <p className="muted small">{t('purch.form.quotationHint')}</p>
-        <FormFooter errors={errors} showErrors={showErrors} error={error} busy={busy} cancelTo="/achizitii/oferte" onSave={save} />
+        <FormFooter errors={errors} showErrors={showErrors} error={error} busy={busy} cancelTo="/achizitii/oferte" onSave={() => void save()} />
       </section>
     </div>
   );

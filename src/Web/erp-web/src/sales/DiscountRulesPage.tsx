@@ -215,9 +215,9 @@ function RuleEditor({
     tiers: (rule?.tiers ?? []).map((x): TierRow => ({ threshold: numberText(x.threshold), value: numberText(x.value) })),
     roleIds: [...(rule?.roleIds ?? [])],
   };
-  const { draft: d, isDirty: dirty, set, version, saved: keepSaved } = useMergedDraft(initial, rule?.rowVersion ?? null);
-  const [error, setError] = useState<string | undefined>();
   const editable = canManage && rule?.status !== RuleStatus.expired;
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved } = useMergedDraft(initial, rule?.rowVersion ?? null, undefined, editable);
+  const [error, setError] = useState<string | undefined>();
   const freeGoods = d.calc === DiscountCalc.freeGoods;
   const percent = d.calc === DiscountCalc.percent;
   const hasTiers = d.tiers.length > 0;

@@ -1,11 +1,12 @@
 import { compareDecimals, negateDecimal, subtractDecimals } from '../format/money';
-import { useCallback, useMemo, useState, useRef } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useDownload, useServerAction } from '../components/useServerAction';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { moneyText } from './ordersApi';
@@ -39,7 +40,10 @@ import {
   useSpend,
   useSupplierPerformance,
   useTrace,
+  type Evaluation,
+  type EvaluationDraft,
 } from './reportsApi';
+import { trailKeys } from './trailApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ExportButtons } from '../reports/ExportButtons';
@@ -47,32 +51,8 @@ import { SavedViews } from '../reports/SavedViews';
 import { LineChart } from '../components/LineChart';
 import { VariantPicker } from '../inventory/LotPickers';
 
-function useAction() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
-  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      const result = await work();
-      await queryClient.invalidateQueries({ queryKey: reportsKeys.all });
-      notify(done);
-      after?.(result);
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { error, busy, run };
-}
+/** O scriere din rapoarte: ajutorul comun, cu recitirea datelor de performanță și evaluare. */
+const useReportsAction = () => useServerAction(reportsKeys.all);
 
 const pct = (v: number | string | null | undefined) =>
   v === null || v === undefined ? '—' : `${Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`;
@@ -255,12 +235,12 @@ function RankingTable({
 /** Performanța furnizorilor: clasamentul pe 12 luni și recalcularea. */
 export function SupplierRankingPage() {
   const rows = useRanking();
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useReportsAction();
   return (
     <Page
       title={t('menu.supplierPerformance')}
       actions={
-        <button type="button" className="btn" disabled={busy} onClick={() => void run(() => reportsApi.buildPerformance(), t('purch.perf.built'))}>
+        <button type="button" className="btn" disabled={busy} onClick={() => void run(() => reportsApi.buildPerformance(), 'purch.perf.built')}>
           {t('purch.perf.act.build')}
         </button>
       }
@@ -278,28 +258,28 @@ export function SupplierPerformancePage() {
   const partnerId = validId(useParams().id);
   const data = useSupplierPerformance(partnerId);
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useReportsAction();
   const navigate = useNavigate();
   if (data.data === undefined) return <Loading error={data.error} />;
   const { total: s, months, openProposal, variantProposals } = data.data;
+  const evaluate = async (supplierId: number) => {
+    let createdId = 0;
+    const done = await run(
+      () => reportsApi.createEvaluation(supplierId),
+      'purch.eval.created',
+      (id) => {
+        createdId = id;
+      },
+    );
+    if (done === true) void navigate(`/achizitii/rapoarte/evaluari/${String(createdId)}`);
+  };
   const proposals = [...(openProposal === null || openProposal === undefined ? [] : [openProposal]), ...variantProposals];
   return (
     <Page
       title={data.data.partnerName === '' ? t('menu.supplierPerformance') : data.data.partnerName}
       actions={
         permissions.includes('Purch.SupplierEvaluation.Edit') && partnerId !== undefined ? (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              void run(
-                () => reportsApi.createEvaluation(partnerId),
-                t('purch.eval.created'),
-                (id) => void navigate(`/achizitii/rapoarte/evaluari/${String(id)}`),
-              )
-            }
-          >
+          <button type="button" className="btn" disabled={busy} onClick={() => void evaluate(partnerId)}>
             {t('purch.eval.act.create')}
           </button>
         ) : undefined
@@ -356,7 +336,7 @@ export function SupplierPerformancePage() {
                   type="button"
                   className="btn small primary"
                   disabled={busy}
-                  onClick={() => void run(() => reportsApi.decideProposal(p.id, true), t('purch.perf.accepted'))}
+                  onClick={() => void run(() => reportsApi.decideProposal(p.id, true), 'purch.perf.accepted')}
                 >
                   {t('purch.perf.act.accept')}
                 </button>
@@ -364,7 +344,7 @@ export function SupplierPerformancePage() {
                   type="button"
                   className="btn small"
                   disabled={busy}
-                  onClick={() => void run(() => reportsApi.decideProposal(p.id, false), t('purch.perf.rejected'))}
+                  onClick={() => void run(() => reportsApi.decideProposal(p.id, false), 'purch.perf.rejected')}
                 >
                   {t('purch.perf.act.reject')}
                 </button>
@@ -421,7 +401,7 @@ export function SupplierPerformancePage() {
 export function SupplierEvaluationsPage() {
   const rows = useEvaluations();
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useReportsAction();
   return (
     <Page
       title={t('menu.supplierEvaluations')}
@@ -433,7 +413,7 @@ export function SupplierEvaluationsPage() {
             disabled={busy}
             onClick={() => {
               const name = window.prompt(t('purch.eval.campaignName'), `${t('purch.eval.campaign')} ${String(new Date().getFullYear())}`);
-              if (name !== null && name.trim() !== '') void run(() => reportsApi.launchCampaign(name), t('purch.eval.launched'));
+              if (name !== null && name.trim() !== '') void run(() => reportsApi.launchCampaign(name), 'purch.eval.launched');
             }}
           >
             {t('purch.eval.act.campaign')}
@@ -443,6 +423,7 @@ export function SupplierEvaluationsPage() {
     >
       {error !== undefined && <ErrorBanner message={error} />}
       <section className="card">
+        {rows.isLoadingError && <LoadError message={problemText(rows.error)} onRetry={() => void rows.refetch()} />}
         <table className="simple">
           <thead>
             <tr>
@@ -491,61 +472,65 @@ export function SupplierEvaluationsPage() {
   );
 }
 
+const evaluationDraft = (e: Evaluation): EvaluationDraft => ({
+  ratings: Object.fromEntries(e.criteria.map((c) => [c.criterionId, c.rating ?? null])),
+  decision: e.header.decision ?? null,
+  reason: e.header.decisionReason ?? '',
+  actions: e.actions.map((a) => ({
+    description: a.description,
+    responsibleSide: a.responsibleSide,
+    responsible: a.responsible ?? null,
+    dueDate: a.dueDate,
+    status: a.status,
+  })),
+});
+
+/** Nota ștearsă a unui criteriu deja notat pleacă 0, pe care serverul îl refuză: o notă salvată se schimbă, nu se scoate. */
+const ratingOf = (text: string, read: number | null | undefined) => (text === '' ? (read == null ? null : 0) : Number(text));
+
 /** a7-03: fișa evaluării: indicatorii copiați, criteriile notate, scorul final, decizia, planul de acțiuni și aprobarea. */
 export function SupplierEvaluationPage() {
-  const id = validId(useParams().id);
-  const data = useEvaluation(id);
-  const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useAction();
-  const [ratings, setRatings] = useState<Record<number, number>>({});
-  const [decision, setDecision] = useState<number | null>(null);
-  const [reason, setReason] = useState('');
-  const [actions, setActions] = useState<
-    { description: string; responsibleSide: number; responsible: string | null; dueDate: string; status: number }[] | null
-  >(null);
-  // Nota goala („—”) nu se noteaza.
-  const rated = data.data?.criteria.map((c) => (ratings[c.criterionId] ?? c.rating) || null) ?? [];
-  const estimated = useManualScore(Object.keys(ratings).length === 0 ? null : rated);
+  const data = useEvaluation(validId(useParams().id));
   if (data.data === undefined) return <Loading error={data.error} />;
-  const e = data.data;
+  return <EvaluationBody key={data.data.header.id} evaluation={data.data} />;
+}
+
+function EvaluationBody({ evaluation: e }: { readonly evaluation: Evaluation }) {
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const { error, busy, run } = useServerAction(reportsKeys.all, trailKeys.all);
   const h = e.header;
   const draft = h.status === 1;
+  const { draft: values, set, version, saved, reset } = useMergedDraft(evaluationDraft(e), h.rowVersion, undefined, draft);
+  const { ratings, decision, reason, actions: plan } = values;
+  // Nota goala („—”) nu se noteaza.
+  const rated = e.criteria.map((c) => ratings[c.criterionId] || null);
+  const isRated = e.criteria.some((c) => (ratings[c.criterionId] ?? null) !== (c.rating ?? null));
+  const estimated = useManualScore(isRated ? rated : null);
   const manual = estimated === undefined ? h.manualScore : estimated?.manualScore;
-  const plan =
-    actions ??
-    e.actions.map((a) => ({
-      description: a.description,
-      responsibleSide: a.responsibleSide,
-      responsible: a.responsible ?? null,
-      dueDate: a.dueDate,
-      status: a.status,
-    }));
+  const save = () =>
+    void run(
+      () => reportsApi.saveEvaluation(e, values, version ?? h.rowVersion),
+      'purch.eval.saved',
+      (answer) => saved(values, answer.rowVersion),
+    );
+  /** Trimiterea pleacă de la evaluarea salvată: ce e scris și nesalvat se pierde numai cu acordul utilizatorului (UI-18). */
+  const submit = () =>
+    unsavedChanges.whenDiscarded(() => {
+      reset();
+      void run(() => reportsApi.submitEvaluation(h.id), 'purch.eval.submitted');
+    }, 'form');
   return (
     <Page
       title={t('purch.eval.heading', { number: h.number ?? t('purch.eval.draft'), supplier: h.partnerName })}
       actions={
         <>
           {draft && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => reportsApi.saveEvaluation(e, ratings, decision ?? h.decision ?? null, reason, plan),
-                  t('purch.eval.saved'),
-                  () => {
-                    setRatings({});
-                    setActions(null);
-                  },
-                )
-              }
-            >
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
               {t('purch.eval.act.save')}
             </button>
           )}
           {draft && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => reportsApi.submitEvaluation(h.id), t('purch.eval.submitted'))}>
+            <button type="button" className="btn" disabled={busy} onClick={submit}>
               {t('purch.eval.act.submit')}
             </button>
           )}
@@ -555,7 +540,7 @@ export function SupplierEvaluationPage() {
                 type="button"
                 className="btn primary"
                 disabled={busy}
-                onClick={() => void run(() => reportsApi.approveEvaluation(h.id), t('purch.eval.approved'))}
+                onClick={() => void run(() => reportsApi.approveEvaluation(h.id), 'purch.eval.approved')}
               >
                 {t('purch.eval.act.approve')}
               </button>
@@ -565,7 +550,7 @@ export function SupplierEvaluationPage() {
                 disabled={busy}
                 onClick={() => {
                   const comment = window.prompt(t('purch.eval.returnComment'));
-                  if (comment !== null && comment.trim() !== '') void run(() => reportsApi.returnEvaluation(h.id, comment), t('purch.eval.returned'));
+                  if (comment !== null && comment.trim() !== '') void run(() => reportsApi.returnEvaluation(h.id, comment), 'purch.eval.returned');
                 }}
               >
                 {t('purch.eval.act.return')}
@@ -578,7 +563,7 @@ export function SupplierEvaluationPage() {
               className="btn"
               disabled={busy}
               title={t('purch.eval.sendHint')}
-              onClick={() => void run(() => reportsApi.sendEvaluation(h.id), t('purch.eval.sent'))}
+              onClick={() => void run(() => reportsApi.sendEvaluation(h.id), 'purch.eval.sent')}
             >
               {t('purch.eval.act.send')}
             </button>
@@ -645,8 +630,8 @@ export function SupplierEvaluationPage() {
                   {draft ? (
                     <select
                       aria-label={c.name}
-                      value={ratings[c.criterionId] ?? c.rating ?? ''}
-                      onChange={(x) => setRatings({ ...ratings, [c.criterionId]: Number(x.target.value) })}
+                      value={ratings[c.criterionId] || ''}
+                      onChange={(x) => set({ ratings: { ...ratings, [c.criterionId]: ratingOf(x.target.value, c.rating) } })}
                     >
                       <option value="">—</option>
                       {[1, 2, 3, 4, 5].map((r) => (
@@ -675,8 +660,8 @@ export function SupplierEvaluationPage() {
           <div className="actions">
             <select
               aria-label={t('purch.eval.decision')}
-              value={decision ?? h.decision ?? ''}
-              onChange={(x) => setDecision(x.target.value === '' ? null : Number(x.target.value))}
+              value={decision ?? ''}
+              onChange={(x) => set({ decision: x.target.value === '' ? null : Number(x.target.value) })}
             >
               <option value="">{t('purch.eval.asProposed')}</option>
               {[1, 2, 3].map((d) => (
@@ -690,7 +675,7 @@ export function SupplierEvaluationPage() {
               aria-label={t('purch.eval.reason')}
               placeholder={t('purch.eval.reason')}
               value={reason}
-              onChange={(x) => setReason(x.target.value)}
+              onChange={(x) => set({ reason: x.target.value })}
             />
           </div>
         ) : (
@@ -718,7 +703,7 @@ export function SupplierEvaluationPage() {
                 <td>{isoToRo(a.dueDate)}</td>
                 <td>
                   {draft && (
-                    <button type="button" className="btn small" onClick={() => setActions(plan.filter((_, k) => k !== i))}>
+                    <button type="button" className="btn small" onClick={() => set({ actions: plan.filter((_, k) => k !== i) })}>
                       {t('purch.rules.remove')}
                     </button>
                   )}
@@ -733,9 +718,9 @@ export function SupplierEvaluationPage() {
             className="btn small"
             onClick={() => {
               const description = window.prompt(t('purch.eval.action'));
-              const due = description === null ? null : window.prompt(t('purch.eval.due'), new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
+              const due = description === null ? null : window.prompt(t('purch.eval.due'), todayIso(new Date(Date.now() + 90 * 86400000)));
               if (description !== null && description.trim() !== '' && due !== null) {
-                setActions([...plan, { description, responsibleSide: 2, responsible: h.partnerName, dueDate: due, status: 1 }]);
+                set({ actions: [...plan, { description, responsibleSide: 2, responsible: h.partnerName, dueDate: due, status: 1 }] });
               }
             }}
           >
@@ -843,7 +828,7 @@ export function PurchaseAnalysisPage() {
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
   const history = usePriceHistory(variant?.id);
   const historySeries = useMemo(() => priceHistorySeries(history.data?.points ?? []), [history.data]);
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useDownload();
   return (
     <Page
       title={t('menu.purchaseAnalysis')}
@@ -859,7 +844,7 @@ export function PurchaseAnalysisPage() {
             onExport={(format) =>
               void run(
                 () => downloadFile(`/api/purchasing/reports/${groupBy === 1 ? 'spend-suppliers' : 'spend-items'}/export`, { format }),
-                t('purch.rfq.downloaded'),
+                'purch.rfq.downloaded',
               )
             }
           />
@@ -991,6 +976,7 @@ export function PurchaseAnalysisPage() {
       </section>
       <section className="card">
         <h2>{t('purch.analysis.dependency')}</h2>
+        {dependency.isLoadingError && <LoadError message={problemText(dependency.error)} onRetry={() => void dependency.refetch()} />}
         <table className="simple">
           <thead>
             <tr>
@@ -1027,7 +1013,7 @@ export function PurchaseAnalysisPage() {
           <ExportButtons
             small
             busy={busy}
-            onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/spend-comparison/export', { format }), t('purch.rfq.downloaded'))}
+            onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/spend-comparison/export', { format }), 'purch.rfq.downloaded')}
           />
         </div>
         {comparison.data !== undefined && (
@@ -1075,7 +1061,7 @@ export function PurchaseAnalysisPage() {
           <ExportButtons
             small
             busy={busy}
-            onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/payment-terms/export', { format }), t('purch.rfq.downloaded'))}
+            onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/payment-terms/export', { format }), 'purch.rfq.downloaded')}
           />
         </div>
         <p className="muted small">{t('purch.analysis.paymentTermsHint')}</p>
@@ -1126,7 +1112,7 @@ export function ExceptionLogPage() {
   const rows = useExceptions(from, to);
   const byApprover = useExceptionsByApprover(from, to);
   const repeated = useRepeatedExceptions(from, to);
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useDownload();
   return (
     <Page
       title={t('menu.exceptionLog')}
@@ -1136,7 +1122,7 @@ export function ExceptionLogPage() {
           <input type="date" aria-label={t('purch.exc.to')} value={to} onChange={(e) => setTo(e.target.value)} />
           <ExportButtons
             busy={busy}
-            onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/exceptions/export', { from, to, format }), t('purch.rfq.downloaded'))}
+            onExport={(format) => void run(() => downloadFile('/api/purchasing/reports/exceptions/export', { from, to, format }), 'purch.rfq.downloaded')}
           />
         </>
       }
@@ -1195,7 +1181,7 @@ export function ExceptionLogPage() {
             small
             busy={busy}
             onExport={(format) =>
-              void run(() => downloadFile('/api/purchasing/reports/exceptions-by-approver/export', { from, to, format }), t('purch.rfq.downloaded'))
+              void run(() => downloadFile('/api/purchasing/reports/exceptions-by-approver/export', { from, to, format }), 'purch.rfq.downloaded')
             }
           />
         </div>
@@ -1239,7 +1225,7 @@ export function ExceptionLogPage() {
             small
             busy={busy}
             onExport={(format) =>
-              void run(() => downloadFile('/api/purchasing/reports/exceptions-repeated/export', { from, to, format }), t('purch.rfq.downloaded'))
+              void run(() => downloadFile('/api/purchasing/reports/exceptions-repeated/export', { from, to, format }), 'purch.rfq.downloaded')
             }
           />
         </div>
@@ -1287,7 +1273,7 @@ export function ExceptionLogPage() {
 /** Catalogul rapoartelor de achiziții (A7 10), cu ecranul și exportul Excel al fiecăruia. */
 export function PurchaseReportsPage() {
   const rows = useReports();
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useDownload();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   return (
@@ -1303,6 +1289,7 @@ export function PurchaseReportsPage() {
       {error !== undefined && <ErrorBanner message={error} />}
       <p className="muted small">{t('purch.reports.periodHint')}</p>
       <section className="card">
+        {rows.isLoadingError && <LoadError message={problemText(rows.error)} onRetry={() => void rows.refetch()} />}
         <table className="simple">
           <thead>
             <tr>
@@ -1331,7 +1318,7 @@ export function PurchaseReportsPage() {
                               ...(from === '' ? {} : { from }),
                               ...(to === '' ? {} : { to }),
                             }),
-                          t('purch.rfq.downloaded'),
+                          'purch.rfq.downloaded',
                         )
                       }
                     />

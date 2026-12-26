@@ -1,9 +1,11 @@
-import { useState, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useLeave } from '../components/useLeave';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { isoToRo } from '../partners/partnerModel';
@@ -12,8 +14,33 @@ import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { receiptKeys, receiptLabel } from './receiptsApi';
-import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, ReturnStatus, returnApi, returnKeys, returnLabel, toSaveReturn, useReturn, useReturns } from './returnsApi';
+import {
+  RETURN_STATUS_LABEL,
+  RETURN_STATUS_PILL,
+  ReturnStatus,
+  returnApi,
+  returnKeys,
+  returnLabel,
+  toSaveReturn,
+  useReturn,
+  useReturns,
+  type ReturnDetail,
+} from './returnsApi';
+import { trailKeys } from './trailApi';
 import { LoadError } from '../components/LoadError';
+
+type ReturnLine = ReturnDetail['lines'][number];
+/** Cantitatea scrisă, pe linia de marfă: serverul rescrie liniile la salvare, deci id-ul lor se schimbă; două linii la fel se numără. */
+type Quantities = Readonly<Record<string, string>>;
+const byLine = (lines: readonly ReturnLine[]) => {
+  const count = new Map<string, number>();
+  return lines.map((line) => {
+    const goods = JSON.stringify([line.sourceTrackingId, line.itemVariantId, line.uomId, line.lotId, line.serialId]);
+    const n = (count.get(goods) ?? 0) + 1;
+    count.set(goods, n);
+    return { line, key: `${goods}:${n}` };
+  });
+};
 
 /**
  * Returul la furnizor (02.04, A4 3.5, 4.11): liniile cu lotul, prețul cerut furnizorului și costul ieșirii (costul NIR-ului), NIR-ul sursă al fiecărei linii.
@@ -24,16 +51,6 @@ export function ReturnPage() {
   const returnId = Number(id);
   const valid = Number.isInteger(returnId) && returnId > 0;
   const detail = useReturn(valid ? returnId : undefined);
-  const warehouses = useWarehouses('');
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const permissions = useCurrentUser().data?.permissions ?? [];
-  const [quantities, setQuantities] = useState<Record<number, string>>({});
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
   if (!valid)
     return (
       <div className="page">
@@ -52,32 +69,48 @@ export function ReturnPage() {
         )}
       </div>
     );
-  const ret = detail.data;
+  return <ReturnBody key={detail.data.header.id} ret={detail.data} />;
+}
+
+function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
   const h = ret.header;
+  const warehouses = useWarehouses('');
+  const leave = useLeave();
+  const queryClient = useQueryClient();
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const { error, busy, run } = useServerAction(returnKeys.all, receiptKeys.all, trailKeys.all);
   const draft = h.status === ReturnStatus.draft;
-  const dirty = Object.keys(quantities).length > 0;
+  const canEdit = draft && permissions.includes('Purch.Return.Edit');
+  const lines = byLine(ret.lines);
+  const read: Quantities = Object.fromEntries(lines.map(({ line, key }) => [key, qtyText(line.qty)]));
+  const form = useMergedDraft(read, h.rowVersion, undefined, canEdit);
+  const dirty = form.isDirty;
   const warehouse = warehouses.data?.warehouses.find((w) => w.id === h.warehouseId);
 
-  const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
+  /** Pleacă numai cantitățile schimbate, ca text; celelalte rămân cele de pe server, nu textul lor formatat. */
+  const save = async () => {
+    const typed = lines.flatMap(({ line, key }) => {
+      const qty = form.draft[key] ?? read[key];
+      return qty === undefined || qty === read[key] ? [] : [[line.id, qty] as const];
+    });
+    const saved = await returnApi.save({ ...toSaveReturn(ret, Object.fromEntries(typed)), rowVersion: form.version ?? h.rowVersion });
+    form.saved(form.draft, saved.rowVersion);
+  };
+  const validate = async () => {
+    if (!dirty) return returnApi.validate(h.id);
+    await save();
     try {
-      await work();
-      await queryClient.invalidateQueries({ queryKey: returnKeys.all });
-      await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
-      setQuantities({});
-      notify(done);
-      after?.();
+      return await returnApi.validate(h.id);
     } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
+      // Cantitățile sunt deja salvate: retururile se recitesc, ca valorile de pe ecran să fie cele salvate, iar refuzul rămâne la vedere.
+      await queryClient.invalidateQueries({ queryKey: returnKeys.all });
+      throw e;
     }
   };
-  const save = () => returnApi.save(toSaveReturn(ret, quantities));
+  const cancel = async () => {
+    form.reset();
+    if (await run(() => returnApi.cancel(h.id), 'purch.return.cancelled')) leave('/achizitii/retururi');
+  };
 
   return (
     <div className="page wide purchasing-page">
@@ -116,39 +149,18 @@ export function ReturnPage() {
         </p>
         <ErrorBanner message={error} />
         <div className="actions">
-          {draft && permissions.includes('Purch.Return.Edit') && (
-            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void run(save, t('purch.return.saved'))}>
+          {canEdit && (
+            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void run(save, 'purch.return.saved')}>
               {t('purch.return.act.save')}
             </button>
           )}
           {draft && permissions.includes('Purch.Return.Validate') && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  if (dirty) await save();
-                  await returnApi.validate(h.id);
-                }, t('purch.return.validated'))
-              }
-            >
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(validate, 'purch.return.validated')}>
               {t('purch.return.act.validate')}
             </button>
           )}
-          {draft && permissions.includes('Purch.Return.Edit') && (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => returnApi.cancel(h.id),
-                  t('purch.return.cancelled'),
-                  () => void navigate('/achizitii/retururi'),
-                )
-              }
-            >
+          {canEdit && (
+            <button type="button" className="btn danger" disabled={busy} onClick={() => unsavedChanges.whenDiscarded(() => void cancel())}>
               {t('purch.return.act.cancel')}
             </button>
           )}
@@ -176,7 +188,7 @@ export function ReturnPage() {
             </tr>
           </thead>
           <tbody>
-            {ret.lines.map((l) => (
+            {lines.map(({ line: l, key }) => (
               <tr key={l.id}>
                 <td>{l.lineNumber}</td>
                 <td>
@@ -185,13 +197,13 @@ export function ReturnPage() {
                 <td className="small">{[l.lotCode, l.serialNo].filter(Boolean).join(' · ') || '—'}</td>
                 <td>{l.uomCode}</td>
                 <td className="num">
-                  {draft && permissions.includes('Purch.Return.Edit') ? (
+                  {canEdit ? (
                     <input
                       className="cell-input num"
                       aria-label={t('purch.return.qtyOf', { item: l.variantCode })}
                       inputMode="decimal"
-                      value={quantities[l.id] ?? qtyText(l.qty)}
-                      onChange={(e) => setQuantities({ ...quantities, [l.id]: e.target.value })}
+                      value={form.draft[key] ?? qtyText(l.qty)}
+                      onChange={(e) => form.set({ [key]: e.target.value })}
                     />
                   ) : (
                     qtyText(l.qty)

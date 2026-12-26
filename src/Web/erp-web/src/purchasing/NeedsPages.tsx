@@ -1,17 +1,22 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile, fileToBase64 } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
-import { decimalOrNull, subtractDecimals } from '../format/money';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useAnnouncedAction, useDownload, useServerAction } from '../components/useServerAction';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { decimalOf, subtractDecimals } from '../format/money';
 import { t, type TextKey } from '../i18n';
+import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { moneyText, orderKeys } from './ordersApi';
 import { priceKeys, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
+import { trailKeys } from './trailApi';
 import {
   NEED_ACTION_LABEL,
   NEED_ORIGIN_LABEL,
@@ -23,10 +28,11 @@ import {
   RequestStatus,
   RfqStatus,
   STATUS_PILL,
-  currentSelection,
+  bestSelection,
   needsApi,
   needsKeys,
   pick,
+  savedSelection,
   useRequestValue,
   useApprovalRules,
   useApproverOptions,
@@ -40,41 +46,21 @@ import {
   useRfq,
   useRfqs,
   type AwardInput,
+  type ApprovalRule,
   type ApprovalRuleInput,
+  type Comparison,
+  type NeedDetail,
   type NeedLine,
+  type RequestDetail,
+  type RequestLine,
+  type RfqDetail,
 } from './needsApi';
 import { APPROVER_KINDS, newRule, ruleProblems } from './needsForms';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 
-/** Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor A2 și ale comenzilor. */
-function useAction() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
-  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      const result = await work();
-      await queryClient.invalidateQueries({ queryKey: needsKeys.all });
-      await queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      notify(done);
-      after?.(result);
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { error, busy, run };
-}
+/** O scriere din Necesar și oferte: ajutorul comun, cu recitirea datelor A2, a comenzilor generate din ele și a drumului documentului. */
+const useNeedsAction = () => useServerAction(needsKeys.all, orderKeys.all, trailKeys.all);
 
 const Pill = ({ status, labels }: { readonly status: number; readonly labels: Record<number, Parameters<typeof t>[0]> }) => (
   <span className={STATUS_PILL[status] ?? 'pill'}>{labels[status] === undefined ? String(status) : t(labels[status])}</span>
@@ -164,41 +150,83 @@ export function PurchaseRequestsPage() {
   );
 }
 
+/** Ce poate schimba aprobatorul pe o linie: cantitatea aprobată și respingerea ei. */
+interface LineDecision {
+  readonly qty: number;
+  readonly reject: boolean;
+}
+/** Motivul liniei e mai scurt în bază decât comentariul deciziei, care se păstrează întreg. */
+const LINE_REASON_LENGTH = 300;
+const readDecision = (l: RequestLine): LineDecision => ({ qty: Number(l.approvedQty ?? l.qty), reject: false });
+
 /** a2-01: fișa referatului cu panoul de aprobare (micșorarea sau respingerea liniilor, returnarea, respingerea). */
 export function PurchaseRequestPage() {
-  const requestId = validId(useParams().id);
-  const detail = useRequest(requestId);
-  const user = useCurrentUser().data;
-  const { error, busy, run } = useAction();
-  const [comment, setComment] = useState('');
-  const [changes, setChanges] = useState<Record<number, { approvedQty?: number; reject?: boolean }>>({});
-  const changed = (detail.data?.lines ?? []).map((l) => ({
-    ...l,
-    approvedQty: decimalOrNull(changes[l.id]?.approvedQty) ?? l.approvedQty,
-    lineStatus: changes[l.id]?.reject === true ? 2 : l.lineStatus,
-  }));
-  const isChanged = Object.keys(changes).length > 0;
-  const valueAfter = useRequestValue(isChanged ? changed : null);
+  const detail = useRequest(validId(useParams().id));
   if (detail.data === undefined) return <Loading error={detail.error} />;
-  const { header: h, approvals } = detail.data;
+  return <RequestBody key={detail.data.header.id} detail={detail.data} readAt={detail.dataUpdatedAt} />;
+}
+
+function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; readonly readAt: number }) {
+  const { header: h, lines, approvals } = detail;
+  const user = useCurrentUser().data;
+  const { error, setError, busy, run } = useNeedsAction();
   const mine = user?.userId === h.requesterUserId;
+  const canDecide = h.status === RequestStatus.pending && !mine;
   const canClose = h.status === RequestStatus.approved && (user?.permissions.includes('Purch.Need.Manage') ?? false);
+  const [comment, setComment] = useState('');
+  const read: Readonly<Record<string, LineDecision>> = Object.fromEntries(lines.map((l) => [l.id, readDecision(l)]));
+  const { draft, isChanged, set, saved, reset } = useMergedDraft(read, null, undefined, canDecide, readAt);
+  if (!canDecide && comment !== '') {
+    // Ajustare la randare (UI-19): comentariul ține de decizia care nu se mai poate lua.
+    setComment('');
+  }
+  const decisionOf = (l: RequestLine) => draft[l.id] ?? readDecision(l);
+  const change = (l: RequestLine, patch: Partial<LineDecision>) => set({ [l.id]: { ...decisionOf(l), ...patch } });
+  const lineChanges = lines.flatMap((l) => {
+    const { qty, reject } = decisionOf(l);
+    const isQtyChanged = qty !== readDecision(l).qty;
+    if (!isQtyChanged && !reject) return [];
+    const reason = comment.trim() === '' && reject ? t('purch.req.rejectedLine') : comment.trim().slice(0, LINE_REASON_LENGTH);
+    return [{ lineId: l.id, approvedQty: isQtyChanged ? decimalOf(qty) : null, reject, reason }];
+  });
+  const changed = lines.map((l) => {
+    const c = lineChanges.find((x) => x.lineId === l.id);
+    return { ...l, approvedQty: c?.approvedQty ?? l.approvedQty, lineStatus: c?.reject === true ? 2 : l.lineStatus };
+  });
+  const valueAfter = useRequestValue(lineChanges.length > 0 ? changed : null);
   const closeLine = (lineId: number) => {
     const reason = window.prompt(t('purch.req.closeReason'));
-    if (reason !== null && reason.trim() !== '') void run(() => needsApi.closeRequestLine(h.id, lineId, reason.trim()), t('purch.req.lineClosed'));
+    if (reason !== null && reason.trim() !== '') void run(() => needsApi.closeRequestLine(h.id, lineId, reason.trim()), 'purch.req.lineClosed');
   };
-  const lineChanges = Object.entries(changes).map(([id, c]) => ({
-    lineId: Number(id),
-    approvedQty: decimalOrNull(c.approvedQty),
-    reject: c.reject === true,
-    reason: c.reject === true ? (comment === '' ? t('purch.req.rejectedLine') : comment) : null,
-  }));
-  const decide = (decision: number, done: string) =>
-    run(
-      () => needsApi.decideRequest(h.id, decision, comment === '' ? null : comment, decision === 1 && lineChanges.length > 0 ? lineChanges : null),
-      done,
-      () => setChanges({}),
+  const approve = () => {
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    // Linia schimbată de aprobator are motiv (A2 3.1): la cantitate e comentariul deciziei.
+    if (lineChanges.some((l) => l.reason === '')) {
+      setError(t('purch.req.qtyReason'));
+      return;
+    }
+    void run(
+      () => needsApi.decideRequest(h.id, 1, comment === '' ? null : comment, lineChanges.length > 0 ? lineChanges : null),
+      'purch.req.approvedDone',
+      () => {
+        saved(draft);
+        setComment('');
+      },
     );
+  };
+  /** Returnarea și respingerea nu trimit cantitățile schimbate pe linii: se pierd numai cu acordul utilizatorului (UI-18). */
+  const refuse = (decision: 2 | 3, done: TextKey) =>
+    unsavedChanges.whenDiscarded(() => {
+      reset();
+      void run(
+        () => needsApi.decideRequest(h.id, decision, comment, null),
+        done,
+        () => setComment(''),
+      );
+    }, 'form');
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -236,17 +264,12 @@ export function PurchaseRequestPage() {
             </Link>
           )}
           {h.status === RequestStatus.draft && mine && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() => void run(() => needsApi.submitRequest(h.id), t('purch.req.submitted'))}
-            >
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => needsApi.submitRequest(h.id), 'purch.req.submitted')}>
               {t('purch.req.act.submit')}
             </button>
           )}
           {h.status === RequestStatus.pending && mine && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => needsApi.withdrawRequest(h.id), t('purch.req.withdrawn'))}>
+            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => needsApi.withdrawRequest(h.id), 'purch.req.withdrawn')}>
               {t('purch.req.act.withdraw')}
             </button>
           )}
@@ -255,7 +278,7 @@ export function PurchaseRequestPage() {
               type="button"
               className="btn danger"
               disabled={busy}
-              onClick={() => void run(() => needsApi.cancelRequest(h.id, comment === '' ? t('purch.req.cancelled') : comment), t('purch.req.cancelled'))}
+              onClick={() => void run(() => needsApi.cancelRequest(h.id, t('purch.req.cancelled')), 'purch.req.cancelled')}
             >
               {t('purch.req.act.cancel')}
             </button>
@@ -286,7 +309,7 @@ export function PurchaseRequestPage() {
                 <td>{l.uomCode}</td>
                 <td className="num">{qtyText(l.qty)}</td>
                 <td className="num">
-                  {h.status === RequestStatus.pending && !mine ? (
+                  {canDecide ? (
                     <input
                       type="number"
                       className="num"
@@ -294,8 +317,8 @@ export function PurchaseRequestPage() {
                       max={l.qty}
                       step="any"
                       aria-label={t('purch.req.approved')}
-                      value={l.approvedQty ?? l.qty}
-                      onChange={(e) => setChanges({ ...changes, [l.id]: { ...changes[l.id], approvedQty: Number(e.target.value) } })}
+                      value={decisionOf(l).qty}
+                      onChange={(e) => change(l, { qty: Number(e.target.value) })}
                     />
                   ) : (
                     qtyText(l.approvedQty ?? l.qty)
@@ -304,14 +327,9 @@ export function PurchaseRequestPage() {
                 <td className="num">{moneyText(l.estimatedUnitPrice)}</td>
                 <td>{t(`purch.req.source.${String(l.estimatedPriceSource)}` as Parameters<typeof t>[0])}</td>
                 <td>
-                  {h.status === RequestStatus.pending && !mine ? (
+                  {canDecide ? (
                     <label>
-                      <input
-                        type="checkbox"
-                        checked={changes[l.id]?.reject === true}
-                        onChange={(e) => setChanges({ ...changes, [l.id]: { ...changes[l.id], reject: e.target.checked } })}
-                      />{' '}
-                      {t('purch.req.reject')}
+                      <input type="checkbox" checked={decisionOf(l).reject} onChange={(e) => change(l, { reject: e.target.checked })} /> {t('purch.req.reject')}
                     </label>
                   ) : l.lineStatus === 2 ? (
                     `${t('purch.req.rejectedLine')}: ${l.rejectReason ?? ''}`
@@ -333,7 +351,7 @@ export function PurchaseRequestPage() {
           </tbody>
         </table>
       </section>
-      {h.status === RequestStatus.pending && !mine && (
+      {canDecide && (
         <section className="card">
           <h2>{t('purch.req.decision')}</h2>
           <label className="field">
@@ -341,13 +359,13 @@ export function PurchaseRequestPage() {
             <textarea value={comment} onChange={(e) => setComment(e.target.value)} />
           </label>
           <div className="actions">
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void decide(1, t('purch.req.approvedDone'))}>
+            <button type="button" className="btn primary" disabled={busy} onClick={approve}>
               {t('purch.req.act.approve')}
             </button>
-            <button type="button" className="btn" disabled={busy || comment === ''} onClick={() => void decide(2, t('purch.req.returnedDone'))}>
+            <button type="button" className="btn" disabled={busy || comment === ''} onClick={() => refuse(2, 'purch.req.returnedDone')}>
               {t('purch.req.act.return')}
             </button>
-            <button type="button" className="btn danger" disabled={busy || comment === ''} onClick={() => void decide(3, t('purch.req.rejectedDone'))}>
+            <button type="button" className="btn danger" disabled={busy || comment === ''} onClick={() => refuse(3, 'purch.req.rejectedDone')}>
               {t('purch.req.act.reject')}
             </button>
           </div>
@@ -395,8 +413,23 @@ export function PurchaseRequestPage() {
 export function PurchaseNeedsPage() {
   const list = useNeeds();
   const navigate = useNavigate();
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useNeedsAction();
+  // Aceeași citire ca în lista gestiunilor: fără ele calculul nu se poate porni.
+  const warehouses = useWarehouses('');
   const [warehouse, setWarehouse] = useState<number | undefined>();
+  const guard = useDraftGuard(warehouse);
+  const calculate = async () => {
+    let needId = 0;
+    const done = await run(
+      () => needsApi.calculateNeed([warehouse ?? 0]),
+      'purch.need.calculated',
+      (id) => {
+        needId = id;
+        guard.markClean();
+      },
+    );
+    if (done === true) void navigate(`/achizitii/necesar/${String(needId)}`);
+  };
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -406,24 +439,15 @@ export function PurchaseNeedsPage() {
         <h1>{t('menu.purchaseNeeds')}</h1>
         <div className="actions">
           <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || warehouse === undefined}
-            onClick={() =>
-              void run(
-                () => needsApi.calculateNeed([warehouse ?? 0]),
-                t('purch.need.calculated'),
-                (id) => void navigate(`/achizitii/necesar/${String(id)}`),
-              )
-            }
-          >
+          <button type="button" className="btn primary" disabled={busy || warehouse === undefined} onClick={() => void calculate()}>
             {t('purch.need.act.calculate')}
           </button>
         </div>
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
+      {warehouses.isLoadingError && <LoadError message={problemText(warehouses.error)} onRetry={() => void warehouses.refetch()} />}
       <section className="card">
+        {list.isLoadingError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
         <table className="simple">
           <thead>
             <tr>
@@ -464,19 +488,106 @@ export function PurchaseNeedsPage() {
   );
 }
 
+/** Garda alegerii unei variante pentru linia necodificată: alt rând întreabă numai de ea, nu și de cantitățile din listă. */
+const CODE_FORM = 'card:code';
+
+/**
+ * Cantitatea unei linii, salvată la ieșirea din câmp. Cât se scrie sau după un refuz rămâne în câmp și e păzită; o nouă ieșire din câmp o
+ * trimite din nou, iar câmpul golit revine la cantitatea salvată. Cantitatea schimbată între timp și de altcineva nu se trimite: serverul
+ * nu primește o versiune, deci ar suprascrie-o. Cât se salvează nu e o modificare nesalvată: clicul în meniu, care a scos focusul din câmp, nu întreabă de ea, iar un
+ * refuz sosit după plecare se vede ca notificare.
+ */
+function NeedQty({
+  line,
+  onSave,
+  onChangedByOther,
+}: {
+  readonly line: NeedLine;
+  readonly onSave: (qty: number) => Promise<boolean | undefined>;
+  readonly onChangedByOther: () => void;
+}) {
+  const [typed, setTyped] = useState<{ readonly text: string; readonly from: string } | undefined>();
+  const [isSaving, setIsSaving] = useState(false);
+  useUnsavedChanges(typed !== undefined && !isSaving, 'card:qty');
+  const leave = async () => {
+    if (typed === undefined) return;
+    if (typed.text.trim() === '' || Number(typed.text) === Number(line.qtyBase)) {
+      setTyped(undefined);
+      return;
+    }
+    if (Number(typed.from) !== Number(line.qtyBase)) {
+      onChangedByOther();
+      return;
+    }
+    setIsSaving(true);
+    const done = await onSave(Number(typed.text));
+    setIsSaving(false);
+    if (done === true) setTyped(undefined);
+  };
+  return (
+    <input
+      type="number"
+      className="num"
+      min={0}
+      step="any"
+      aria-label={t('purch.need.qty')}
+      value={typed?.text ?? line.qtyBase}
+      onChange={(e) => setTyped({ text: e.target.value, from: typed?.from ?? line.qtyBase })}
+      onBlur={() => void leave()}
+    />
+  );
+}
+
 /** a2-02: necesarul cu liniile pe origini, instantaneul calculului și acțiunea fiecărei linii; validarea, comenzile CF-NC și cererile CO-NC. */
 export function PurchaseNeedPage() {
-  const needId = validId(useParams().id);
-  const detail = useNeed(needId);
-  const { error, busy, run } = useAction();
+  const detail = useNeed(validId(useParams().id));
+  if (detail.data === undefined) return <Loading error={detail.error} />;
+  return <NeedBody key={detail.data.header.id} need={detail.data} readAt={detail.dataUpdatedAt} />;
+}
+
+function NeedBody({ need, readAt }: { readonly need: NeedDetail; readonly readAt: number }) {
+  const { header: h } = need;
+  const { error, busy, run } = useAnnouncedAction(needsKeys.all, orderKeys.all, trailKeys.all);
   const [selected, setSelected] = useState<number | undefined>();
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
-  if (detail.data === undefined) return <Loading error={detail.error} />;
-  const { header: h, lines } = detail.data;
+  const [round, setRound] = useState(0);
+  // Ce s-a salvat de la ultima citire: linia se trimite întreagă, deci după o recitire eșuată salvarea următoare ar pune la loc valorile vechi.
+  const [own, setOwn] = useState<{ readonly readAt: number; readonly lines: Readonly<Record<number, Partial<NeedLine>>> }>({ readAt, lines: {} });
+  if (own.readAt !== readAt) {
+    // Ajustare la randare (UI-19): liniile recitite le cuprind deja.
+    setOwn({ readAt, lines: {} });
+  }
+  const guard = useDraftGuard(variant?.id, CODE_FORM);
+  const lines = need.lines.map((l) => ({ ...l, ...own.lines[l.id] }));
   const draft = h.status === 1;
   const line = lines.find((l) => l.id === selected);
-  const save = (l: NeedLine, changes: Parameters<typeof needsApi.saveNeedLine>[1]) =>
-    void run(() => needsApi.saveNeedLine(l, changes), t('purch.need.lineSaved'));
+  const canCode = line !== undefined && line.itemVariantId == null && line.isOpen && (h.status === 1 || h.status === 3);
+  if (!canCode && variant !== undefined) {
+    // Ajustare la randare (UI-19): linia a fost codificată sau închisă de altcineva.
+    setVariant(undefined);
+  }
+  /** Pe calea erorilor de scriere: în pagină și ca notificare, fiindcă linia poate fi departe de antet. */
+  const refuseChanged = () => void run(() => Promise.reject(new Error(t('app.changedByOther'))), 'purch.need.lineSaved');
+  const save = (l: NeedLine, changes: Parameters<typeof needsApi.saveNeedLine>[1], shown: Partial<NeedLine>) =>
+    run(
+      () => needsApi.saveNeedLine(l, changes),
+      'purch.need.lineSaved',
+      () => setOwn((o) => ({ ...o, lines: { ...o.lines, [l.id]: { ...o.lines[l.id], ...shown } } })),
+    );
+  const select = (id: number) => {
+    if (id === selected) return;
+    unsavedChanges.whenDiscarded(() => {
+      setSelected(id);
+      setVariant(undefined);
+    }, CODE_FORM);
+  };
+  /** Acțiunile pe necesarul salvat: cantitatea nesalvată și varianta aleasă se pierd numai cu acordul utilizatorului (UI-18). */
+  const act = (work: () => Promise<unknown>, done: TextKey) =>
+    unsavedChanges.whenDiscarded(() => {
+      setVariant(undefined);
+      setRound((n) => n + 1);
+      void run(work, done);
+    }, 'form');
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -491,22 +602,17 @@ export function PurchaseNeedPage() {
         </div>
         <div className="actions">
           {draft && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() => void run(() => needsApi.validateNeed(h.id), t('purch.need.validated'))}
-            >
+            <button type="button" className="btn primary" disabled={busy} onClick={() => act(() => needsApi.validateNeed(h.id), 'purch.need.validated')}>
               {t('purch.need.act.validate')}
             </button>
           )}
           {h.status === 3 && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => needsApi.ordersFromNeed(h.id), t('purch.need.ordersDone'))}>
+            <button type="button" className="btn" disabled={busy} onClick={() => act(() => needsApi.ordersFromNeed(h.id), 'purch.need.ordersDone')}>
               {t('purch.need.act.orders')}
             </button>
           )}
           {h.status === 3 && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => needsApi.rfqsFromNeed(h.id), t('purch.need.rfqsDone'))}>
+            <button type="button" className="btn" disabled={busy} onClick={() => act(() => needsApi.rfqsFromNeed(h.id), 'purch.need.rfqsDone')}>
               {t('purch.need.act.rfqs')}
             </button>
           )}
@@ -530,14 +636,7 @@ export function PurchaseNeedPage() {
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr
-                key={l.id}
-                className={l.id === selected ? 'selected' : undefined}
-                onClick={() => {
-                  setSelected(l.id);
-                  setVariant(undefined);
-                }}
-              >
+              <tr key={l.id} className={l.id === selected ? 'selected' : undefined} onClick={() => select(l.id)}>
                 <td>{l.lineNumber}</td>
                 <td>{t(NEED_ORIGIN_LABEL[l.origin] ?? 'purch.need.origin.1')}</td>
                 <td>
@@ -551,17 +650,7 @@ export function PurchaseNeedPage() {
                 </td>
                 <td className="num">
                   {draft ? (
-                    <input
-                      type="number"
-                      className="num"
-                      min={0}
-                      step="any"
-                      aria-label={t('purch.need.qty')}
-                      defaultValue={l.qtyBase}
-                      onBlur={(e) => {
-                        if (Number(e.target.value) !== Number(l.qtyBase)) save(l, { qtyBase: Number(e.target.value) });
-                      }}
-                    />
+                    <NeedQty key={round} line={l} onSave={(qty) => save(l, { qtyBase: qty }, { qtyBase: decimalOf(qty) })} onChangedByOther={refuseChanged} />
                   ) : (
                     qtyText(l.qtyBase)
                   )}
@@ -571,7 +660,11 @@ export function PurchaseNeedPage() {
                 <td>{isoToRo(l.neededBy)}</td>
                 <td>
                   {draft ? (
-                    <select aria-label={t('purch.need.action')} value={l.action} onChange={(e) => save(l, { action: Number(e.target.value) })}>
+                    <select
+                      aria-label={t('purch.need.action')}
+                      value={l.action}
+                      onChange={(e) => void save(l, { action: Number(e.target.value) }, { action: Number(e.target.value) })}
+                    >
                       {[1, 2, 3].map((a) => (
                         <option key={a} value={a}>
                           {t(NEED_ACTION_LABEL[a] ?? 'purch.need.action.1')}
@@ -609,11 +702,13 @@ export function PurchaseNeedPage() {
               <PartnerPicker
                 value={line.partnerId === null || line.partnerId === undefined ? undefined : { id: line.partnerId, name: line.partnerName ?? '' }}
                 placeholder={t('purch.need.supplier')}
-                onChange={(p) => save(line, { partnerId: p?.id ?? null, unitPrice: null })}
+                onChange={(p) =>
+                  void save(line, { partnerId: p?.id ?? null, unitPrice: null }, { partnerId: p?.id ?? null, partnerName: p?.name ?? null, unitPrice: null })
+                }
               />
             </div>
           )}
-          {(line.itemVariantId === null || line.itemVariantId === undefined) && line.isOpen && (h.status === 1 || h.status === 3) && (
+          {canCode && (
             <div className="actions">
               <span className="muted small">{t('purch.need.codeHint')}</span>
               <VariantPicker value={variant} onChange={setVariant} />
@@ -624,8 +719,11 @@ export function PurchaseNeedPage() {
                 onClick={() =>
                   void run(
                     () => needsApi.codeNeedLine(line.id, variant?.id ?? 0),
-                    t('purch.need.coded'),
-                    () => setVariant(undefined),
+                    'purch.need.coded',
+                    () => {
+                      setVariant(undefined);
+                      guard.markClean();
+                    },
                   )
                 }
               >
@@ -708,14 +806,45 @@ export function RfqsPage() {
 
 /** a2-03: cererea cu liniile, furnizorii invitați și starea fiecăruia, Excelul de răspuns, trimiterea și refuzurile. */
 export function RfqPage() {
-  const rfqId = validId(useParams().id);
-  const detail = useRfq(rfqId);
-  const quotes = useQuotations(rfqId);
-  const { error, busy, run } = useAction();
-  const [invite, setInvite] = useState<{ id: number; name: string } | undefined>();
+  const detail = useRfq(validId(useParams().id));
   if (detail.data === undefined) return <Loading error={detail.error} />;
-  const { header: h, lines, suppliers } = detail.data;
+  return <RfqBody key={detail.data.header.id} rfq={detail.data} />;
+}
+
+function RfqBody({ rfq }: { readonly rfq: RfqDetail }) {
+  const { header: h, lines, suppliers } = rfq;
+  const quotes = useQuotations(h.id);
+  const { error, setError, busy, run: write } = useNeedsAction();
+  const file = useDownload();
+  const [invite, setInvite] = useState<{ id: number; name: string } | undefined>();
+  const guard = useDraftGuard(invite?.id);
   const open = h.status === RfqStatus.draft || h.status === RfqStatus.sent;
+  if (!open && invite !== undefined) {
+    // Ajustare la randare (UI-19): cererea închisă de altcineva nu mai primește furnizori.
+    setInvite(undefined);
+  }
+  const run: typeof write = (work, done, onDone) => {
+    file.setError(undefined);
+    return write(work, done, onDone);
+  };
+  const download = (path: string) => {
+    setError(undefined);
+    void file.run(() => downloadFile(path), 'purch.rfq.downloaded');
+  };
+  /** Acțiunile pe cererea salvată: furnizorul ales și neinvitat se pierde numai cu acordul utilizatorului (UI-18). */
+  const send = () =>
+    unsavedChanges.whenDiscarded(() => {
+      setInvite(undefined);
+      void run(() => needsApi.sendRfq(h.id), 'purch.rfq.sent');
+    }, 'form');
+  const cancel = () =>
+    unsavedChanges.whenDiscarded(() => {
+      const reason = window.prompt(t('purch.rfq.cancelReason'));
+      if (reason === null || reason.trim() === '') return;
+      const notify = h.status !== RfqStatus.draft && window.confirm(t('purch.rfq.notifySuppliers'));
+      setInvite(undefined);
+      void run(() => needsApi.cancelRfq(h.id, reason, notify), 'purch.rfq.cancelled');
+    }, 'form');
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -730,7 +859,7 @@ export function RfqPage() {
         </div>
         <div className="actions">
           {open && (
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => needsApi.sendRfq(h.id), t('purch.rfq.sent'))}>
+            <button type="button" className="btn primary" disabled={busy} onClick={send}>
               {t('purch.rfq.act.send')}
             </button>
           )}
@@ -740,24 +869,13 @@ export function RfqPage() {
             </Link>
           )}
           {open && (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy}
-              onClick={() => {
-                const reason = window.prompt(t('purch.rfq.cancelReason'));
-                if (reason !== null && reason.trim() !== '') {
-                  const notify = h.status !== RfqStatus.draft && window.confirm(t('purch.rfq.notifySuppliers'));
-                  void run(() => needsApi.cancelRfq(h.id, reason, notify), t('purch.rfq.cancelled'));
-                }
-              }}
-            >
+            <button type="button" className="btn danger" disabled={busy} onClick={cancel}>
               {t('purch.rfq.act.cancel')}
             </button>
           )}
         </div>
       </div>
-      {error !== undefined && <ErrorBanner message={error} />}
+      <ErrorBanner message={error ?? file.error} />
       <section className="card">
         <h2>{t('purch.rfq.lines')}</h2>
         <table className="simple">
@@ -818,18 +936,16 @@ export function RfqPage() {
                   <button
                     type="button"
                     className="btn small"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => downloadFile(`/api/purchasing/rfqs/${String(h.id)}/response-file/${String(s.partnerId)}`), t('purch.rfq.downloaded'))
-                    }
+                    disabled={file.busy}
+                    onClick={() => download(`/api/purchasing/rfqs/${String(h.id)}/response-file/${String(s.partnerId)}`)}
                   >
                     {t('purch.rfq.act.excel')}
                   </button>
                   <button
                     type="button"
                     className="btn small"
-                    disabled={busy}
-                    onClick={() => void run(() => downloadFile(`/api/purchasing/rfqs/${String(h.id)}/pdf/${String(s.partnerId)}`), t('purch.rfq.downloaded'))}
+                    disabled={file.busy}
+                    onClick={() => download(`/api/purchasing/rfqs/${String(h.id)}/pdf/${String(s.partnerId)}`)}
                   >
                     {t('purch.rfq.act.pdf')}
                   </button>
@@ -840,7 +956,7 @@ export function RfqPage() {
                       disabled={busy}
                       onClick={() => {
                         const reason = window.prompt(t('purch.rfq.declineReason'));
-                        if (reason !== null && reason.trim() !== '') void run(() => needsApi.declineRfq(h.id, s.partnerId, reason), t('purch.rfq.declined'));
+                        if (reason !== null && reason.trim() !== '') void run(() => needsApi.declineRfq(h.id, s.partnerId, reason), 'purch.rfq.declined');
                       }}
                     >
                       {t('purch.rfq.act.decline')}
@@ -861,8 +977,11 @@ export function RfqPage() {
               onClick={() =>
                 void run(
                   () => needsApi.inviteSupplier(h.id, invite?.id ?? 0, null),
-                  t('purch.rfq.invited'),
-                  () => setInvite(undefined),
+                  'purch.rfq.invited',
+                  () => {
+                    setInvite(undefined);
+                    guard.markClean();
+                  },
                 )
               }
             >
@@ -873,6 +992,7 @@ export function RfqPage() {
       </section>
       <section className="card">
         <h2>{t('purch.rfq.quotations')}</h2>
+        {quotes.isLoadingError && <LoadError message={problemText(quotes.error)} onRetry={() => void quotes.refetch()} />}
         <QuotationTable rows={quotes.data ?? []} />
         {h.status === RfqStatus.sent && <ImportQuotation />}
       </section>
@@ -943,9 +1063,23 @@ function QuotationTable({
 
 /** Importul Excelului de răspuns (A2 4.4 pasul 4): foaia semnată identifică cererea și furnizorul. */
 function ImportQuotation() {
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useNeedsAction();
   const navigate = useNavigate();
   const [replace, setReplace] = useState(false);
+  // Raza ecranului: acțiunile cererii de deasupra nu ating importul, deci nu întreabă de el.
+  const guard = useDraftGuard(replace, 'page');
+  const importFile = async (file: File) => {
+    let quotationId = 0;
+    const done = await run(
+      async () => needsApi.importQuotation(await fileToBase64(file), replace),
+      'purch.quote.imported',
+      (saved) => {
+        quotationId = saved.id;
+        guard.markClean();
+      },
+    );
+    if (done === true) void navigate(`/achizitii/oferte/${String(quotationId)}`);
+  };
   return (
     <div className="actions">
       {error !== undefined && <ErrorBanner message={error} />}
@@ -958,12 +1092,9 @@ function ImportQuotation() {
           disabled={busy}
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file !== undefined)
-              void run(
-                async () => needsApi.importQuotation(await fileToBase64(file), replace),
-                t('purch.quote.imported'),
-                (saved) => void navigate(`/achizitii/oferte/${String(saved.id)}`),
-              );
+            // Altfel același fișier, corectat și ales din nou după un refuz, nu mai pornește importul.
+            e.target.value = '';
+            if (file !== undefined) void importFile(file);
           }}
         />
       </label>
@@ -1005,25 +1136,25 @@ export function QuotationsPage() {
 export function QuotationPage() {
   const quotationId = validId(useParams().id);
   const detail = useQuotation(quotationId);
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useServerAction(needsKeys.all, orderKeys.all, priceKeys.all, trailKeys.all);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const canPriceList = useCurrentUser().data?.permissions.includes('Purch.PriceList.Manage') ?? false;
   if (detail.data === undefined) return <Loading error={detail.error} />;
   const { header: h, lines } = detail.data;
   const expired = h.validUntil < todayIso();
-  const createPriceList = () => {
+  const createPriceList = async () => {
     const code = window.prompt(t('purch.quote.priceListCode'));
     if (code === null || code.trim() === '') return;
     const name = t('purch.quote.priceListName', { number: h.number ?? String(h.id), supplier: h.partnerName });
-    void run(
+    let listId = 0;
+    const done = await run(
       () => needsApi.priceListFromQuotation(h.id, code.trim(), name.slice(0, 200)),
-      t('purch.quote.priceListCreated'),
+      'purch.quote.priceListCreated',
       (saved) => {
-        void queryClient.invalidateQueries({ queryKey: priceKeys.all });
-        void navigate(`/achizitii/furnizori/preturi?lista=${String(saved.id)}`);
+        listId = saved.id;
       },
     );
+    if (done === true) void navigate(`/achizitii/furnizori/preturi?lista=${String(listId)}`);
   };
   return (
     <div className="page wide purchasing-page">
@@ -1054,14 +1185,14 @@ export function QuotationPage() {
                 const until = window.prompt(t('purch.quote.extendUntil'), h.validUntil);
                 const reason = until === null ? null : window.prompt(t('purch.quote.extendReason'));
                 if (until !== null && reason !== null && reason.trim() !== '')
-                  void run(() => needsApi.extendQuotation(h.id, until, reason), t('purch.quote.extended'));
+                  void run(() => needsApi.extendQuotation(h.id, until, reason), 'purch.quote.extended');
               }}
             >
               {t('purch.quote.act.extend')}
             </button>
           )}
           {canPriceList && (h.status === 4 || h.status === 5) && (
-            <button type="button" className="btn" disabled={busy} onClick={createPriceList}>
+            <button type="button" className="btn" disabled={busy} onClick={() => void createPriceList()}>
               {t('purch.quote.act.priceList')}
             </button>
           )}
@@ -1147,15 +1278,61 @@ export function QuotationPage() {
 /** a2-05: un rând pe linia cererii, o coloană pe ofertă, prețul comparabil în lei; bifarea recalculează transportul, salvarea atribuie, apoi CF-OF. */
 export function QuotationComparisonPage() {
   const rfqId = validId(useParams().id);
-  const [selection, setSelection] = useState<AwardInput[] | undefined>();
+  const saved = useComparison(rfqId, undefined);
+  if (saved.data === undefined) return <Loading error={saved.error} />;
+  return <ComparisonBody key={saved.data.rfqId} base={saved.data} />;
+}
+
+/** Ofertele alese pe fiecare linie a cererii: un câmp pe linie, ca liniile neatinse să ia atribuirea recitită. */
+const byRfqLine = (comparison: Comparison, awards: readonly AwardInput[]): Readonly<Record<string, readonly AwardInput[]>> =>
+  Object.fromEntries(comparison.lines.map((l) => [l.rfqLineId, awards.filter((a) => a.rfqLineId === l.rfqLineId)]));
+
+function ComparisonBody({ base }: { readonly base: Comparison }) {
+  const queryClient = useQueryClient();
+  const rfq = useRfq(base.rfqId);
+  const status = rfq.data?.header.status;
+  const awarded = status === RfqStatus.awarded;
+  const editable = status === undefined || status === RfqStatus.sent || awarded;
+  const savedAwards = savedSelection(base);
+  const { draft, isDirty, isChanged, set, saved, reset } = useMergedDraft(byRfqLine(base, savedAwards), null, undefined, editable);
+  // Cât nu e nimic atribuit, se propune cea mai bună ofertă; propunerea nu e o alegere, deci o ofertă nouă o poate schimba.
+  const proposed = byRfqLine(base, savedAwards.length === 0 ? bestSelection(base) : []);
+  const chosenOn = (rfqLineId: number) => {
+    const own = draft[rfqLineId] ?? [];
+    return own.length > 0 ? own : (proposed[rfqLineId] ?? []);
+  };
+  const choose = (rfqLineId: number, next: readonly AwardInput[]) =>
+    set({ [rfqLineId]: JSON.stringify(next) === JSON.stringify(proposed[rfqLineId]) ? [] : next });
   const [thank, setThank] = useState(false);
-  const comparison = useComparison(rfqId, selection);
-  const rfq = useRfq(rfqId);
-  const { error, busy, run } = useAction();
-  if (comparison.data === undefined) return <Loading error={comparison.error} />;
-  const data = comparison.data;
-  const chosen = selection ?? currentSelection(data);
-  const awarded = rfq.data?.header.status === RfqStatus.awarded;
+  const guard = useDraftGuard(thank && !awarded);
+  const chosen = base.lines.flatMap((l) => chosenOn(l.rfqLineId));
+  const shown = useComparison(base.rfqId, isDirty ? chosen : undefined);
+  const { error, setError, busy, run } = useNeedsAction();
+  // Recalcularea eșuată lasă pe ecran compararea salvată, cu alegerile făcute.
+  const data = shown.data ?? base;
+  const save = () => {
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    void run(
+      () => needsApi.saveAward(base.rfqId, chosen, thank && !awarded),
+      'purch.cmp.saved',
+      (answer) => {
+        saved(draft);
+        setThank(false);
+        guard.markClean();
+        // Răspunsul e compararea cu atribuirea salvată: dacă recitirea eșuează, totalurile sunt totuși cele noi.
+        queryClient.setQueryData([...needsKeys.comparison(base.rfqId), null], answer);
+      },
+    );
+  };
+  /** Comenzile pleacă din atribuirea salvată: alegerile nesalvate se pierd numai cu acordul utilizatorului (UI-18). */
+  const createOrders = () =>
+    unsavedChanges.whenDiscarded(() => {
+      reset();
+      void run(() => needsApi.ordersFromAward(base.rfqId), 'purch.cmp.ordersDone');
+    }, 'form');
   const savings =
     data.incumbentValueRon === null || data.incumbentValueRon === undefined ? null : subtractDecimals(data.incumbentValueRon, data.awardedValueRon);
   return (
@@ -1172,33 +1349,19 @@ export function QuotationComparisonPage() {
               <input type="checkbox" checked={thank} onChange={(e) => setThank(e.target.checked)} /> {t('purch.cmp.thankRejected')}
             </label>
           )}
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || chosen.length === 0}
-            onClick={() =>
-              void run(
-                () => needsApi.saveAward(data.rfqId, chosen, thank && !awarded),
-                t('purch.cmp.saved'),
-                () => setSelection(undefined),
-              )
-            }
-          >
+          <button type="button" className="btn primary" disabled={busy || !editable || chosen.length === 0} onClick={save}>
             {t('purch.cmp.act.save')}
           </button>
           {awarded && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => void run(() => needsApi.ordersFromAward(data.rfqId), t('purch.cmp.ordersDone'))}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={createOrders}>
               {t('purch.cmp.act.orders')}
             </button>
           )}
         </div>
       </div>
       {error !== undefined && <ErrorBanner message={error} />}
+      {rfq.isLoadingError && <LoadError message={problemText(rfq.error)} onRetry={() => void rfq.refetch()} />}
+      {shown.isLoadingError && <LoadError message={problemText(shown.error)} onRetry={() => void shown.refetch()} />}
       <section className="card">
         <div className="kpi-row compact">
           <div className="kpi">
@@ -1257,9 +1420,9 @@ export function QuotationComparisonPage() {
                             <input
                               type="radio"
                               name={`line-${String(l.rfqLineId)}`}
-                              disabled={x.isExpired}
+                              disabled={x.isExpired || !editable}
                               checked={pickRow?.quotationLineId === x.quotationLineId}
-                              onChange={() => setSelection(pick(chosen, l, x.quotationLineId))}
+                              onChange={() => choose(l.rfqLineId, pick(chosenOn(l.rfqLineId), l, x.quotationLineId))}
                             />{' '}
                             {moneyText(x.comparablePriceRon)}
                             {x.isAlternative && ` (${t('purch.quote.alternative')})`}
@@ -1275,9 +1438,12 @@ export function QuotationComparisonPage() {
                       type="text"
                       aria-label={t('purch.cmp.reason')}
                       value={pickRow?.reason ?? ''}
-                      disabled={pickRow === undefined}
+                      disabled={pickRow === undefined || !editable}
                       onChange={(e) =>
-                        setSelection(chosen.map((s) => (s.rfqLineId === l.rfqLineId ? { ...s, reason: e.target.value === '' ? null : e.target.value } : s)))
+                        choose(
+                          l.rfqLineId,
+                          chosenOn(l.rfqLineId).map((s) => ({ ...s, reason: e.target.value === '' ? null : e.target.value })),
+                        )
                       }
                     />
                   </td>
@@ -1303,27 +1469,6 @@ const DOCUMENT_TYPES = [
 export function ApprovalRulesPage() {
   const [documentType, setDocumentType] = useState<string>('PurchaseRequest');
   const rules = useApprovalRules(documentType);
-  const options = useApproverOptions();
-  const { error, busy, run } = useAction();
-  const [draft, setDraft] = useState<ApprovalRuleInput[] | undefined>();
-  const rows: ApprovalRuleInput[] =
-    draft ??
-    (rules.data ?? []).map((r) => ({
-      level: r.level,
-      thresholdRon: r.thresholdRon,
-      basis: r.basis,
-      costCenterId: r.costCenterId ?? null,
-      approverKind: r.approverKind,
-      approverRoleId: r.approverRoleId ?? null,
-      minApprovers: r.minApprovers,
-      userIds: r.users.map((u) => u.userId),
-    }));
-  const problems = ruleProblems(rows);
-  const update = (i: number, change: Partial<ApprovalRuleInput>) => setDraft(rows.map((r, k) => (k === i ? { ...r, ...change } : r)));
-  const userName = (id: number) =>
-    options.data?.users.find((u) => u.userId === id)?.userName ??
-    rules.data?.flatMap((r) => r.users).find((u) => u.userId === id)?.userName ??
-    `#${String(id)}`;
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -1338,8 +1483,7 @@ export function ApprovalRulesPage() {
               type="button"
               className={d.code === documentType ? 'btn primary' : 'btn'}
               onClick={() => {
-                setDocumentType(d.code);
-                setDraft(undefined);
+                if (d.code !== documentType) unsavedChanges.whenDiscarded(() => setDocumentType(d.code), 'form');
               }}
             >
               {t(d.label)}
@@ -1347,6 +1491,56 @@ export function ApprovalRulesPage() {
           ))}
         </div>
       </div>
+      {/* Salvarea înlocuiește tot setul: fără regulile citite nu se poate adăuga sau salva nimic. */}
+      {rules.data === undefined ? (
+        rules.isError ? (
+          <LoadError message={problemText(rules.error)} onRetry={() => void rules.refetch()} />
+        ) : (
+          <p className="muted" role="status">
+            {t('app.loading')}
+          </p>
+        )
+      ) : (
+        <RulesForm key={documentType} documentType={documentType} rules={rules.data} readAt={rules.dataUpdatedAt} />
+      )}
+    </div>
+  );
+}
+
+function RulesForm({ documentType, rules, readAt }: { readonly documentType: string; readonly rules: readonly ApprovalRule[]; readonly readAt: number }) {
+  const options = useApproverOptions();
+  const { error, setError, busy, run } = useNeedsAction();
+  const read: readonly ApprovalRuleInput[] = rules.map((r) => ({
+    level: r.level,
+    thresholdRon: r.thresholdRon,
+    basis: r.basis,
+    costCenterId: r.costCenterId ?? null,
+    approverKind: r.approverKind,
+    approverRoleId: r.approverRoleId ?? null,
+    minApprovers: r.minApprovers,
+    userIds: r.users.map((u) => u.userId),
+  }));
+  const { draft, isDirty, isChanged, set, saved } = useMergedDraft({ rows: read }, null, undefined, true, readAt);
+  const { rows } = draft;
+  const setRows = (next: readonly ApprovalRuleInput[]) => set({ rows: next });
+  const problems = ruleProblems(rows);
+  /** Salvarea înlocuiește tot setul, deci regulile schimbate între timp de altcineva s-ar șterge. */
+  const save = () => {
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    void run(
+      () => needsApi.saveRules(documentType, [...rows]),
+      'purch.rules.saved',
+      () => saved(draft),
+    );
+  };
+  const update = (i: number, change: Partial<ApprovalRuleInput>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...change } : r)));
+  const userName = (id: number) =>
+    options.data?.users.find((u) => u.userId === id)?.userName ?? rules.flatMap((r) => r.users).find((u) => u.userId === id)?.userName ?? `#${String(id)}`;
+  return (
+    <>
       {error !== undefined && <ErrorBanner message={error} />}
       {options.isError && <LoadError message={problemText(options.error)} onRetry={() => void options.refetch()} />}
       <section className="card">
@@ -1472,7 +1666,7 @@ export function ApprovalRulesPage() {
                     />
                   </td>
                   <td>
-                    <button type="button" className="btn small" onClick={() => setDraft(rows.filter((_, k) => k !== i))}>
+                    <button type="button" className="btn small" onClick={() => setRows(rows.filter((_, k) => k !== i))}>
                       {t('purch.rules.remove')}
                     </button>
                   </td>
@@ -1494,26 +1688,15 @@ export function ApprovalRulesPage() {
           </p>
         )}
         <div className="actions">
-          <button type="button" className="btn" onClick={() => setDraft([...rows, newRule(rows)])}>
+          <button type="button" className="btn" onClick={() => setRows([...rows, newRule(rows)])}>
             {t('purch.rules.add')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || draft === undefined || problems.size > 0}
-            onClick={() =>
-              void run(
-                () => needsApi.saveRules(documentType, rows),
-                t('purch.rules.saved'),
-                () => setDraft(undefined),
-              )
-            }
-          >
+          <button type="button" className="btn primary" disabled={busy || !isDirty || problems.size > 0} onClick={save}>
             {t('purch.rules.save')}
           </button>
         </div>
         <p className="muted small">{t('purch.rules.hint')}</p>
       </section>
-    </div>
+    </>
   );
 }

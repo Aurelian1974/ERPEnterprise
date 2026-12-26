@@ -50,6 +50,8 @@ public sealed class QuoteComparisonRulesTests
         Assert.Equal(4.02m, Price(result, 3, 303));
         Assert.Equal((201L, 202L, 303L), (result.Lines[0].BestQuotationLineId!.Value, result.Lines[1].BestQuotationLineId!.Value, result.Lines[2].BestQuotationLineId!.Value));
         Assert.False(result.Lines[2].Candidates.Single(c => c.QuotationLineId == 103).IsBest);
+        Assert.Equal("Sub minimul de comandă al Ambalaje Vest", result.Lines[2].Candidates.Single(c => c.QuotationLineId == 103).AwardReason);
+        Assert.All(result.Lines.SelectMany(l => l.Candidates).Where(c => c.QuotationLineId != 103), c => Assert.Null(c.AwardReason));
         Assert.Equal(34426.00m, result.AwardedValueRon);
         Assert.Equal(35520.00m, result.IncumbentValueRon);
     }

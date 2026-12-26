@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
 import { AgentsPage } from './AgentsPage';
 import { CustomerCatalogPage } from './CustomerCatalogPage';
 import { CustomerTermsPanel } from './CustomerTermsPanel';
@@ -522,17 +522,16 @@ describe('prețurile', () => {
 describe('modificarea de prețuri în ciornă', () => {
   const change = row(5, 'Modificare', { number: 'MP5', status: 1, priceListId: 7, method: 2, value: '5', lineCount: 1, effectiveFrom: '2027-01-01' });
   const priced = { itemVariantId: 1, itemId: null, variantCode: 'A1', variantName: 'Articol', minQty: '0', oldPrice: '4', calculatedPrice: '5', newPrice: '5' };
+  const readsOf = (header: object) => ({
+    '/api/core/me': user,
+    '/api/sales/price-changes': [header],
+    '/api/sales/price-changes/{id}': { header, lines: [{ ...priced, minPrice: null, isExcluded: false }] },
+  });
   const open = async () => {
-    showScreen(<PriceChangesPage />, {
-      reads: {
-        '/api/core/me': user,
-        '/api/sales/price-changes': [change],
-        '/api/sales/price-changes/{id}': { header: change, lines: [{ ...priced, minPrice: null, isExcluded: false }] },
-      },
-      writes: { '/api/sales/price-changes/preview': [] },
-    });
+    const { client } = showScreen(<PriceChangesPage />, { reads: readsOf(change), writes: { '/api/sales/price-changes/preview': [] } });
     await screen.findByLabelText('varianta');
     await expectClean();
+    return client;
   };
   const price = () => screen.getByLabelText<HTMLInputElement>(t('sales.pc.col.new'));
 
@@ -562,6 +561,17 @@ describe('modificarea de prețuri în ciornă', () => {
     await answerLeave(true);
     await waitFor(() => expect(writes.at(-1)).toMatchObject({ call: 'POST /api/sales/price-changes/{id}/cancel', body: { rowVersion: 'V1' } }));
     expect(price().value).toBe('5');
+    expect(screen.queryByText(t('common.addChosenFirst'))).toBeNull();
+    await expectClean();
+  });
+
+  it('modificarea aprobată de altcineva: varianta aleasă și neadăugată nu mai e pe ecran și nu se mai întreabă de ea', async () => {
+    const client = await open();
+    type(screen.getByLabelText('varianta'), '7');
+    await expectDirty();
+    changeReads(readsOf({ ...change, status: 3, rowVersion: 'V2' }));
+    await rereadAll(client);
+    expect(screen.queryByLabelText('varianta')).toBeNull();
     expect(screen.queryByText(t('common.addChosenFirst'))).toBeNull();
     await expectClean();
   });

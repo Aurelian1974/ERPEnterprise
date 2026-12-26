@@ -1,9 +1,14 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { useKeptTabs } from '../components/useKeptTabs';
+import { useServerAction } from '../components/useServerAction';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { useItemLookups } from '../items/itemApi';
 import { t, type TextKey } from '../i18n';
@@ -36,6 +41,9 @@ import { LoadError } from '../components/LoadError';
 
 type Tab = 'items' | 'rules' | 'uoms';
 
+/** Catalogul tuturor furnizorilor: rândurile celui deschis și lista din stânga, făcută din toate. */
+const ALL_ITEMS = ['purchasing', 'supplier-items'] as const;
+
 const SOURCE_LABEL: Record<number, TextKey> = {
   [ItemSource.manual]: 'purch.cat.source.1',
   [ItemSource.import]: 'purch.cat.source.2',
@@ -50,11 +58,33 @@ export function CatalogPage() {
   const user = useCurrentUser();
   const canManage = user.data?.permissions.includes('Purch.SupplierItem.Manage') ?? false;
   const suppliers = useSupplierTermsList();
-  const [partner, setPartner] = useState<{ id: number; name: string } | undefined>();
   const [tab, setTab] = useState<Tab>('items');
   const overview = useCatalogOverview();
   const rows = suppliersWithCatalog(overview.data ?? []);
-  const current = partner ?? (rows[0] === undefined ? undefined : { id: rows[0].partnerId, name: rows[0].partnerName });
+  const { selected, current: currentId, select, set } = useGuardedSelection<number>(rows.map((s) => s.partnerId));
+  const currentRow = rows.find((s) => s.partnerId === currentId);
+  // Numele furnizorului deschis, ținut minte: cel căutat sau cel ieșit din listă nu are rând din care să se citească.
+  const [known, setKnown] = useState<{ id: number; name: string } | undefined>();
+  if (currentRow !== undefined && (known?.id !== currentRow.partnerId || known.name !== currentRow.partnerName)) {
+    setKnown({ id: currentRow.partnerId, name: currentRow.partnerName });
+  }
+  const currentName = currentRow?.partnerName ?? (known?.id === currentId ? known?.name : undefined) ?? '';
+  const current = currentId === undefined ? undefined : { id: currentId, name: currentName };
+  /** UI-18: alt furnizor înlocuiește fișa deschisă numai cu acordul utilizatorului, dacă are modificări nesalvate. */
+  const pick = (p: { id: number; name: string }) =>
+    void select(p.id, () => {
+      setKnown(p);
+      setTab('items');
+    });
+  /** Fără furnizor ales se deschide primul din listă; dacă e chiar cel deschis, fișa lui rămâne cum e. */
+  const clear = () => {
+    const first = () => {
+      set(undefined);
+      setTab('items');
+    };
+    if (rows[0]?.partnerId === currentId) first();
+    else unsavedChanges.whenDiscarded(first, 'form');
+  };
   const terms = suppliers.data?.find((s) => s.partnerId === current?.id);
 
   return (
@@ -73,12 +103,9 @@ export function CatalogPage() {
           <label className="stacked">
             {t('purch.cat.supplier')}
             <PartnerPicker
-              value={partner}
+              value={selected === undefined ? undefined : current}
               placeholder={t('purch.cat.supplierPlaceholder')}
-              onChange={(p) => {
-                setPartner(p);
-                setTab('items');
-              }}
+              onChange={(p) => (p === undefined ? clear() : pick(p))}
             />
           </label>
           {overview.isError && <LoadError message={problemText(overview.error)} onRetry={() => void overview.refetch()} />}
@@ -95,23 +122,13 @@ export function CatalogPage() {
               </thead>
               <tbody>
                 {rows.map((s) => (
-                  <tr
-                    key={s.partnerId}
-                    className={s.partnerId === current?.id ? 'current' : ''}
-                    onClick={() => {
-                      setPartner({ id: s.partnerId, name: s.partnerName });
-                      setTab('items');
-                    }}
-                  >
+                  <tr key={s.partnerId} className={s.partnerId === current?.id ? 'current' : ''} onClick={() => pick({ id: s.partnerId, name: s.partnerName })}>
                     <td>
                       <button
                         type="button"
                         className="link-button"
                         aria-current={s.partnerId === current?.id}
-                        onClick={() => {
-                          setPartner({ id: s.partnerId, name: s.partnerName });
-                          setTab('items');
-                        }}
+                        onClick={() => pick({ id: s.partnerId, name: s.partnerName })}
                       >
                         {s.partnerName}
                       </button>
@@ -155,9 +172,7 @@ export function CatalogPage() {
                 </button>
               ))}
             </div>
-            {tab === 'items' && <ItemsTab key={current.id} partnerId={current.id} canManage={canManage} />}
-            {tab === 'rules' && <RulesTab key={current.id} partnerId={current.id} canManage={canManage} />}
-            {tab === 'uoms' && <UomsTab key={current.id} partnerId={current.id} canManage={canManage} />}
+            <SupplierTabs key={current.id} partnerId={current.id} tab={tab} canManage={canManage} />
           </section>
         )}
       </div>
@@ -165,55 +180,88 @@ export function CatalogPage() {
   );
 }
 
+/** Filele furnizorului deschis: formularul început într-una rămâne cât se citesc celelalte (UI-18). */
+function SupplierTabs({ partnerId, tab, canManage }: { readonly partnerId: number; readonly tab: Tab; readonly canManage: boolean }) {
+  const keeps = useKeptTabs(tab, ['items', 'rules', 'uoms']);
+  return (
+    <>
+      {keeps('items') && (
+        <div hidden={tab !== 'items'}>
+          <ItemsTab partnerId={partnerId} canManage={canManage} />
+        </div>
+      )}
+      {keeps('rules') && (
+        <div hidden={tab !== 'rules'}>
+          <RulesTab partnerId={partnerId} canManage={canManage} />
+        </div>
+      )}
+      {keeps('uoms') && (
+        <div hidden={tab !== 'uoms'}>
+          <UomsTab partnerId={partnerId} canManage={canManage} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Razele celor trei file, toate ținute pe ecran: „Modifică” într-una nu întreabă de formularul început în alta (UI-18). */
+const ITEMS = 'card:supplier-items';
+const RULES = 'card:supplier-rules';
+const UOMS = 'card:supplier-uoms';
+
+/**
+ * Dezactivarea sau ștergerea unui rând din listă. Dacă rândul e chiar cel deschis în formular, formularul se închide, după întrebare: cu
+ * versiunea dinaintea acțiunii nu s-ar mai putea salva. Formularul altui rând rămâne cum e.
+ */
+const actOnRow = (isOpen: boolean, close: () => void, write: () => void, scope: DiscardScope) => {
+  if (!isOpen) {
+    write();
+    return;
+  }
+  unsavedChanges.whenDiscarded(() => {
+    close();
+    write();
+  }, scope);
+};
+
 function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readonly canManage: boolean }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [includeInactive, setIncludeInactive] = useState(false);
   const items = useSupplierItems(partnerId, includeInactive);
   const [draft, setDraft] = useState<ItemDraft | undefined>();
   const [showErrors, setShowErrors] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
+  const guard = useDraftGuard(draft, ITEMS);
+  const { busy, error, setError, run } = useServerAction(ALL_ITEMS);
   const [importOpen, setImportOpen] = useState(false);
   const errors = draft === undefined ? {} : validateItem(draft);
   const stats = catalogStats(items.data ?? []);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['purchasing', 'supplier-items'] });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ALL_ITEMS });
   const set = (patch: Partial<ItemDraft>) => draft !== undefined && setDraft({ ...draft, ...patch });
 
-  const run = async (action: () => Promise<void>) => {
-    if (running.current) return;
-    running.current = true;
+  /** Ce se deschide sau se închide e punctul de pornire al modificărilor. */
+  const open = (next: ItemDraft | undefined) => {
+    setDraft(next);
+    setShowErrors(false);
     setError(undefined);
-    setBusy(true);
-    try {
-      await action();
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    guard.markClean();
   };
   const save = () => {
     if (draft === undefined) return;
     setShowErrors(true);
     if (Object.keys(errors).length > 0) return;
-    void run(async () => {
-      await catalogApi.saveItem(toSaveItem(draft, partnerId));
-      await refresh();
-      notify(t('purch.cat.saved'));
-      setDraft(undefined);
-      setShowErrors(false);
-    });
+    void run(
+      () => catalogApi.saveItem(toSaveItem(draft, partnerId)),
+      'purch.cat.saved',
+      () => open(undefined),
+    );
   };
   const toggleActive = (item: SupplierItem) =>
-    void run(async () => {
-      await catalogApi.setItemActive(item.id, !item.isActive);
-      await refresh();
-      notify(t(item.isActive ? 'purch.cat.deactivated' : 'purch.cat.activated'));
-    });
+    actOnRow(
+      draft?.id === item.id,
+      () => open(undefined),
+      () => void run(() => catalogApi.setItemActive(item.id, !item.isActive), item.isActive ? 'purch.cat.deactivated' : 'purch.cat.activated'),
+      ITEMS,
+    );
   const shown = (key: keyof typeof errors) => showErrors && errors[key] === true;
 
   return (
@@ -296,14 +344,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
                 <td>{i.isPreferred ? t('common.yes') : ''}</td>
                 {canManage && (
                   <td className="row-actions">
-                    <button
-                      type="button"
-                      className="btn ghost small"
-                      onClick={() => {
-                        setDraft(draftOfItem(i));
-                        setShowErrors(false);
-                      }}
-                    >
+                    <button type="button" className="btn ghost small" onClick={() => openRecord(draft, i, () => open(draftOfItem(i)), ITEMS)}>
                       {t('common.edit')}
                     </button>
                     <button type="button" className="btn ghost small" disabled={busy} onClick={() => toggleActive(i)}>
@@ -323,14 +364,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
           <button type="button" className="btn ghost" onClick={() => setImportOpen(!importOpen)} aria-expanded={importOpen}>
             {t('purch.cat.importExcel')}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              setDraft(emptyItem());
-              setShowErrors(false);
-            }}
-          >
+          <button type="button" className="btn primary" onClick={() => open(emptyItem())}>
             <Plus size={16} aria-hidden="true" /> {t('purch.cat.addRow')}
           </button>
         </div>
@@ -339,7 +373,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
         <div className="simulation">
           <h3>{t('purch.cat.importTitle')}</h3>
           <p className="muted small">{t('purch.cat.importHelp')}</p>
-          <ImportRunner template={catalogApi.template} run={(file, confirm) => catalogApi.importFile({ ...file, confirm })} onImported={() => void refresh()} />
+          <ImportRunner template={catalogApi.template} run={(file, confirm) => catalogApi.importFile({ ...file, confirm })} onImported={refresh} />
         </div>
       )}
       {draft !== undefined && (
@@ -466,14 +500,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
             </p>
           )}
           <div className="actions">
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => {
-                setDraft(undefined);
-                setError(undefined);
-              }}
-            >
+            <button type="button" className="btn ghost" onClick={() => open(undefined)}>
               {t('common.cancel')}
             </button>
             <button type="button" className="btn primary" disabled={busy} onClick={save}>
@@ -486,68 +513,68 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
   );
 }
 
+interface RuleDraft {
+  readonly id: number | null;
+  readonly pattern: string;
+  readonly variant: { id: number; label: string } | undefined;
+  readonly priority: string;
+  readonly isActive: boolean;
+  readonly rowVersion: string | null;
+}
+const emptyRule: RuleDraft = { id: null, pattern: '', variant: undefined, priority: '100', isActive: true, rowVersion: null };
+const draftOfRule = (r: MatchRule): RuleDraft => ({
+  id: r.id,
+  pattern: r.pattern,
+  variant: { id: r.itemVariantId, label: `${r.variantCode} · ${r.variantName}` },
+  priority: String(r.priority),
+  isActive: r.isActive,
+  rowVersion: r.rowVersion,
+});
+
 function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readonly canManage: boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const rules = useMatchRules(partnerId);
-  const [draft, setDraft] = useState<
-    | { id: number | null; pattern: string; variant: { id: number; label: string } | undefined; priority: string; isActive: boolean; rowVersion: string | null }
-    | undefined
-  >();
-  const [error, setError] = useState<string | undefined>();
+  const [draft, setDraft] = useState<RuleDraft | undefined>();
   const [showErrors, setShowErrors] = useState(false);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: catalogKeys.rules(partnerId) });
-  const open = (r?: MatchRule) => {
+  const guard = useDraftGuard(draft, RULES);
+  const { busy, error, setError, run } = useServerAction(catalogKeys.rules(partnerId));
+  /** Ce se deschide sau se închide e punctul de pornire al modificărilor. */
+  const open = (next: RuleDraft | undefined) => {
+    setDraft(next);
     setShowErrors(false);
     setError(undefined);
-    setDraft(
-      r === undefined
-        ? { id: null, pattern: '', variant: undefined, priority: '100', isActive: true, rowVersion: null }
-        : {
-            id: r.id,
-            pattern: r.pattern,
-            variant: { id: r.itemVariantId, label: `${r.variantCode} · ${r.variantName}` },
-            priority: String(r.priority),
-            isActive: r.isActive,
-            rowVersion: r.rowVersion,
-          },
-    );
+    guard.markClean();
   };
   const rule = rules.data?.find((r) => r.id === draft?.id);
   const invalid = draft !== undefined && (draft.pattern.trim() === '' || draft.variant === undefined || !/^\d{1,5}$/.test(draft.priority.trim()));
 
-  const save = async () => {
+  const save = () => {
     if (draft === undefined) return;
     setShowErrors(true);
     if (invalid || draft.variant === undefined) return;
-    try {
-      await catalogApi.saveRule({
-        id: draft.id,
-        partnerId,
-        pattern: draft.pattern.trim(),
-        itemVariantId: draft.variant.id,
-        priority: Number(draft.priority),
-        costCenterId: rule?.costCenterId ?? null,
-        projectId: rule?.projectId ?? null,
-        isActive: draft.isActive,
-        rowVersion: draft.rowVersion,
-      });
-      await refresh();
-      notify(t('purch.cat.rule.saved'));
-      setDraft(undefined);
-    } catch (e) {
-      setError(problemText(e));
-    }
+    const body = {
+      id: draft.id,
+      partnerId,
+      pattern: draft.pattern.trim(),
+      itemVariantId: draft.variant.id,
+      priority: Number(draft.priority),
+      costCenterId: rule?.costCenterId ?? null,
+      projectId: rule?.projectId ?? null,
+      isActive: draft.isActive,
+      rowVersion: draft.rowVersion,
+    };
+    void run(
+      () => catalogApi.saveRule(body),
+      'purch.cat.rule.saved',
+      () => open(undefined),
+    );
   };
-  const remove = async (id: number) => {
-    try {
-      await catalogApi.deleteRule(id);
-      await refresh();
-      notify(t('purch.cat.rule.deleted'));
-    } catch (e) {
-      setError(problemText(e));
-    }
-  };
+  const remove = (id: number) =>
+    actOnRow(
+      draft?.id === id,
+      () => open(undefined),
+      () => void run(() => catalogApi.deleteRule(id), 'purch.cat.rule.deleted'),
+      RULES,
+    );
 
   return (
     <>
@@ -588,10 +615,10 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
                 <td>{t(r.isActive ? 'purch.cat.rule.active' : 'purch.cat.rule.inactive')}</td>
                 {canManage && (
                   <td className="row-actions">
-                    <button type="button" className="btn ghost small" onClick={() => open(r)}>
+                    <button type="button" className="btn ghost small" onClick={() => openRecord(draft, r, () => open(draftOfRule(r)), RULES)}>
                       {t('common.edit')}
                     </button>
-                    <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => void remove(r.id)}>
+                    <button type="button" className="icon-btn" aria-label={t('common.delete')} disabled={busy} onClick={() => remove(r.id)}>
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </td>
@@ -604,7 +631,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
       <ErrorBanner message={error} />
       {canManage && draft === undefined && (
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => open()}>
+          <button type="button" className="btn primary" onClick={() => open(emptyRule)}>
             <Plus size={16} aria-hidden="true" /> {t('purch.cat.rule.add')}
           </button>
         </div>
@@ -642,10 +669,10 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
             </p>
           )}
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>
+            <button type="button" className="btn ghost" onClick={() => open(undefined)}>
               {t('common.cancel')}
             </button>
-            <button type="button" className="btn primary" onClick={() => void save()}>
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
               {t('common.save')}
             </button>
           </div>
@@ -655,64 +682,64 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
   );
 }
 
+interface UomDraft {
+  readonly id: number | null;
+  readonly supplierCode: string;
+  readonly variant: { id: number; label: string } | undefined;
+  readonly uomId: number | null;
+  readonly rowVersion: string | null;
+}
+const emptyUom: UomDraft = { id: null, supplierCode: '', variant: undefined, uomId: null, rowVersion: null };
+const draftOfUom = (m: UomMap): UomDraft => ({
+  id: m.id,
+  supplierCode: m.supplierUomCode,
+  variant: m.itemVariantId === null ? undefined : { id: m.itemVariantId, label: m.variantCode ?? '' },
+  uomId: m.uomId,
+  rowVersion: m.rowVersion,
+});
+
 function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonly canManage: boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const maps = useUomMaps(partnerId);
   const lookups = useItemLookups();
-  const [draft, setDraft] = useState<
-    { id: number | null; code: string; variant: { id: number; label: string } | undefined; uomId: number | null; rowVersion: string | null } | undefined
-  >();
-  const [error, setError] = useState<string | undefined>();
+  const [draft, setDraft] = useState<UomDraft | undefined>();
   const [showErrors, setShowErrors] = useState(false);
+  const guard = useDraftGuard(draft, UOMS);
+  const { busy, error, setError, run } = useServerAction(catalogKeys.uoms(partnerId));
   const units = lookups.data?.units.filter((u) => u.isActive) ?? [];
-  const refresh = () => queryClient.invalidateQueries({ queryKey: catalogKeys.uoms(partnerId) });
-  const open = (m?: UomMap) => {
+  /** Ce se deschide sau se închide e punctul de pornire al modificărilor. */
+  const open = (next: UomDraft | undefined) => {
+    setDraft(next);
     setShowErrors(false);
     setError(undefined);
-    setDraft(
-      m === undefined
-        ? { id: null, code: '', variant: undefined, uomId: null, rowVersion: null }
-        : {
-            id: m.id,
-            code: m.supplierUomCode,
-            variant: m.itemVariantId === null ? undefined : { id: m.itemVariantId, label: m.variantCode ?? '' },
-            uomId: m.uomId,
-            rowVersion: m.rowVersion,
-          },
-    );
+    guard.markClean();
   };
-  const invalid = draft !== undefined && (draft.code.trim() === '' || draft.uomId === null);
+  const invalid = draft !== undefined && (draft.supplierCode.trim() === '' || draft.uomId === null);
 
-  const save = async () => {
+  const save = () => {
     if (draft === undefined) return;
     setShowErrors(true);
     if (invalid || draft.uomId === null) return;
-    try {
-      await catalogApi.saveUom({
-        id: draft.id,
-        partnerId,
-        supplierUomCode: draft.code.trim(),
-        itemVariantId: draft.variant?.id ?? null,
-        uomId: draft.uomId,
-        rowVersion: draft.rowVersion,
-      });
-      await refresh();
-      notify(t('purch.cat.uom.saved'));
-      setDraft(undefined);
-    } catch (e) {
-      setError(problemText(e));
-    }
+    const body = {
+      id: draft.id,
+      partnerId,
+      supplierUomCode: draft.supplierCode.trim(),
+      itemVariantId: draft.variant?.id ?? null,
+      uomId: draft.uomId,
+      rowVersion: draft.rowVersion,
+    };
+    void run(
+      () => catalogApi.saveUom(body),
+      'purch.cat.uom.saved',
+      () => open(undefined),
+    );
   };
-  const remove = async (id: number) => {
-    try {
-      await catalogApi.deleteUom(id);
-      await refresh();
-      notify(t('purch.cat.uom.deleted'));
-    } catch (e) {
-      setError(problemText(e));
-    }
-  };
+  const remove = (id: number) =>
+    actOnRow(
+      draft?.id === id,
+      () => open(undefined),
+      () => void run(() => catalogApi.deleteUom(id), 'purch.cat.uom.deleted'),
+      UOMS,
+    );
 
   return (
     <>
@@ -746,10 +773,10 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
                 <td>{m.variantCode ?? t('purch.cat.uom.allItems')}</td>
                 {canManage && (
                   <td className="row-actions">
-                    <button type="button" className="btn ghost small" onClick={() => open(m)}>
+                    <button type="button" className="btn ghost small" onClick={() => openRecord(draft, m, () => open(draftOfUom(m)), UOMS)}>
                       {t('common.edit')}
                     </button>
-                    <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => void remove(m.id)}>
+                    <button type="button" className="icon-btn" aria-label={t('common.delete')} disabled={busy} onClick={() => remove(m.id)}>
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </td>
@@ -762,22 +789,23 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
       <ErrorBanner message={error} />
       {canManage && draft === undefined && (
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => open()}>
+          <button type="button" className="btn primary" onClick={() => open(emptyUom)}>
             <Plus size={16} aria-hidden="true" /> {t('purch.cat.uom.add')}
           </button>
         </div>
       )}
       {draft !== undefined && (
         <div className="simulation" role="group" aria-label={t('purch.cat.uom.add')}>
+          {lookups.isLoadingError && <LoadError message={problemText(lookups.error)} onRetry={() => void lookups.refetch()} />}
           <div className="form-grid">
             <label>
               {t('purch.cat.uom.supplierCode')}
               <input
                 className="cell-input"
                 maxLength={10}
-                value={draft.code}
-                aria-invalid={showErrors && draft.code.trim() === ''}
-                onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                value={draft.supplierCode}
+                aria-invalid={showErrors && draft.supplierCode.trim() === ''}
+                onChange={(e) => setDraft({ ...draft, supplierCode: e.target.value })}
               />
             </label>
             <label>
@@ -807,10 +835,10 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
             </p>
           )}
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>
+            <button type="button" className="btn ghost" onClick={() => open(undefined)}>
               {t('common.cancel')}
             </button>
-            <button type="button" className="btn primary" onClick={() => void save()}>
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
               {t('common.save')}
             </button>
           </div>

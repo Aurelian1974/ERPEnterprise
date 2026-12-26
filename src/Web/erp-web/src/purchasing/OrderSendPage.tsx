@@ -1,14 +1,12 @@
-import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { useDocumentAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { OrderScreen } from './OrderPage';
 import { OrderStatus, moneyText, orderApi, orderKeys, orderLabel, sendRoute, useOrderSupplierTerms, type OrderDetail } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
-import { problemText } from './purchasingApi';
+import { trailKeys } from './trailApi';
 
 /**
  * Achizitii › Comenzi › Trimite (02.04, A3 4.3; macheta a3-03): ce pleaca la furnizor — PDF-ul comenzii cu codurile furnizorului si emailul din outbox.
@@ -17,7 +15,7 @@ import { problemText } from './purchasingApi';
 export function OrderSendPage() {
   return (
     <OrderScreen title={(o) => t('purch.order.send.heading', { number: orderLabel(o.header.number, o.header.id) })} crumb="purch.order.send.crumb">
-      {(order) => <SendBody order={order} />}
+      {(order) => <SendBody key={order.header.id} order={order} />}
     </OrderScreen>
   );
 }
@@ -25,32 +23,20 @@ export function OrderSendPage() {
 function SendBody({ order }: { readonly order: OrderDetail }) {
   const h = order.header;
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
-  const [error, setError] = useState<string | undefined>();
+  const { busy, error, run } = useDocumentAction(orderKeys.all, trailKeys.all);
   const terms = useOrderSupplierTerms(h.partnerId);
   const { route, recipient } = sendRoute(h.supplierEmail, terms.data);
   const sendable = h.status === OrderStatus.approved;
   const number = orderLabel(h.number, h.id);
 
   const send = async () => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      await orderApi.send(h.id);
-      await queryClient.invalidateQueries({ queryKey: orderKeys.all });
-      notify(t('purch.order.send.done', { number }));
+    if (
+      await run(
+        () => orderApi.send(h.id),
+        () => t('purch.order.send.done', { number }),
+      )
+    ) {
       void navigate(`/achizitii/comenzi/${h.id}`);
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
     }
   };
 

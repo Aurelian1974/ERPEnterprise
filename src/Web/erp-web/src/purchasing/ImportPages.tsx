@@ -1,17 +1,19 @@
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch, type FieldValues, type UseFormSetError } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner, SelectField, type Option } from '../components/Field';
 import { applyServerErrors } from '../components/forms';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useUnsavedChanges, type ChangeScope } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 import { useDebounced } from '../components/useDebounced';
 import { settleList, useListPage } from '../components/useListPage';
 import { sumAmounts } from '../format/money';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
@@ -20,6 +22,7 @@ import { moneyText } from './ordersApi';
 import { fileToBase64, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { invoiceKeys } from './invoicesApi';
+import { receiptKeys } from './receiptsApi';
 import {
   COST_COMPONENTS,
   DEFAULT_COMPONENT,
@@ -58,41 +61,36 @@ import {
   useNomenclatureBatch,
   useReceiptCosts,
   useTradeNomenclatures,
+  type CustomsDetail,
+  type InvoiceTrade,
 } from './importApi';
 
+/** O scriere din ecranele importului: recitește datele importului, facturile și nomenclatoarele din Nucleu, cu drumul documentelor. */
+const useImportAction = () => useServerAction(importKeys.all, invoiceKeys.all, ['core']);
+
 /**
- * Rulează o acțiune cu starea comună: ocupat, eroare, notificare și reîmprospătarea datelor importului. `fail` pune erorile pe câmpurile
- * unui formular și întoarce mesajul rămas pentru banner.
+ * Trimiterea unui formular de costuri. Erorile serverului ajung pe câmpurile lui, iar restul în banner. Refuzul poate veni de la o linie de
+ * cost repartizată între timp de altcineva (53655): liniile facturii alese se recitesc, ca linia să apară marcată. Costurile schimbă și
+ * NIR-ul, deci fișa lui se recitește; altfel salvarea liniilor ar pleca de la versiunea dinaintea lor.
  */
-function useAction() {
+function useCostAction<T extends FieldValues>(setFieldError: UseFormSetError<T>, fields: readonly string[]) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
-  const run = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void, fail: (e: unknown) => string | undefined = problemText) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      const result = await work();
-      await queryClient.invalidateQueries({ queryKey: importKeys.all });
-      await queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
-      await queryClient.invalidateQueries({ queryKey: ['core'] });
-      notify(done);
-      after?.(result);
-    } catch (e) {
-      setError(fail(e));
-      // Refuzul poate veni de la o linie de cost repartizată între timp de altcineva (53655): liniile facturii alese se recitesc, ca linia să apară marcată.
-      void queryClient.invalidateQueries({ queryKey: importKeys.costLinesAll });
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { error, busy, run };
+  const { error, setError, busy, run } = useServerAction(importKeys.all, invoiceKeys.all, receiptKeys.all, ['core']);
+  const send = <R,>(work: () => Promise<R>, done: TextKey, onDone: (result: R) => void) =>
+    run(
+      async () => {
+        try {
+          return await work();
+        } catch (e) {
+          setError(applyServerErrors(e, setFieldError, fields));
+          void queryClient.invalidateQueries({ queryKey: importKeys.costLinesAll });
+          return false;
+        }
+      },
+      done,
+      onDone,
+    );
+  return { error, busy, send };
 }
 
 /** a6-01: registrul DVI, pe pagini, citit de pe server, cu căutare după număr, MRN sau furnizor. */
@@ -187,10 +185,6 @@ export function CustomsDeclarationPage() {
   const { id } = useParams();
   const declarationId = Number(id);
   const detail = useCustomsDeclaration(Number.isInteger(declarationId) && declarationId > 0 ? declarationId : undefined);
-  const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useAction();
-  const [warnings, setWarnings] = useState<readonly string[]>([]);
-  const [editing, setEditing] = useState(false);
   if (detail.data === undefined)
     return (
       <div className="page">
@@ -203,7 +197,18 @@ export function CustomsDeclarationPage() {
         )}
       </div>
     );
-  const { header: h, lines } = detail.data;
+  return <CustomsBody key={detail.data.header.id} detail={detail.data} />;
+}
+
+function CustomsBody({ detail }: { readonly detail: CustomsDetail }) {
+  const { header: h, lines } = detail;
+  const permissions = useCurrentUser().data?.permissions ?? [];
+  const { error, busy, run } = useImportAction();
+  const [warnings, setWarnings] = useState<readonly string[]>([]);
+  const [isEditOpen, setEditing] = useState(false);
+  const canEdit = h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Edit');
+  // DVI-ul validat sau stornat între timp de altcineva nu se mai editează: rămân la vedere liniile lui.
+  const editing = isEditOpen && canEdit;
   return (
     <div className="page wide purchasing-page">
       <div className="crumb">
@@ -258,7 +263,7 @@ export function CustomsDeclarationPage() {
           {t(VAT_MODE_LABEL[h.vatPaymentMode] ?? 'purch.customs.vatMode.1')}
         </p>
         <div className="actions">
-          {h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Edit') && !editing && (
+          {canEdit && !editing && (
             <button type="button" className="btn" onClick={() => setEditing(true)}>
               {t('purch.imp.customsEdit')}
             </button>
@@ -271,7 +276,7 @@ export function CustomsDeclarationPage() {
               onClick={() =>
                 void run(
                   () => importApi.validateCustoms(h.id),
-                  t('purch.customs.validated'),
+                  'purch.customs.validated',
                   (r) => setWarnings(r.warnings),
                 )
               }
@@ -284,14 +289,14 @@ export function CustomsDeclarationPage() {
               type="button"
               className="btn danger"
               disabled={busy}
-              onClick={() => void run(() => importApi.reverseCustoms(h.id), t('purch.customs.reversed'))}
+              onClick={() => void run(() => importApi.reverseCustoms(h.id), 'purch.customs.reversed')}
             >
               {t('purch.customs.act.reverse')}
             </button>
           )}
         </div>
       </section>
-      {editing && <CustomsEditForm key={h.rowVersion} detail={detail.data} onClose={() => setEditing(false)} />}
+      {editing && <CustomsEditForm detail={detail} onClose={() => setEditing(false)} />}
       {!editing && (
         <section className="card">
           <h2>{t('purch.customs.lines')}</h2>
@@ -355,20 +360,23 @@ export function CustomsDeclarationPage() {
 export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoiceId: number; draft: boolean; validatedImport: boolean }) {
   const trade = useInvoiceTrade(invoiceId);
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const navigate = useNavigate();
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useImportAction();
   const [reason, setReason] = useState('');
-  const [mrn, setMrn] = useState('');
-  const [date, setDate] = useState('');
-  const [rate, setRate] = useState('');
-  const [mode, setMode] = useState(2);
-  const [editing, setEditing] = useState(false);
-  const data = trade.data;
-  if (data === undefined || data === null) return null;
+  const [isEditOpen, setEditing] = useState(false);
+  // Citirea eșuată vine ca `null` (importApi): datele citite înainte rămân pe ecran, cu formularul început pe ele, iar eroarea se arată deasupra.
+  const [known, setKnown] = useState<InvoiceTrade | undefined>();
+  if (trade.data !== undefined && trade.data !== null && trade.data !== known) setKnown(trade.data);
+  const data = trade.data ?? (known?.invoiceId === invoiceId ? known : undefined);
+  const failed = (trade.data === null || trade.isLoadingError) && <LoadError message={t('app.loadError')} onRetry={() => void trade.refetch()} />;
+  if (data === undefined) return failed === false ? null : <section className="card">{failed}</section>;
   const vies = data.viesCheck;
+  const canEdit = draft && permissions.includes('Purch.Invoice.Edit');
+  // Factura ieșită între timp din ciornă nu mai primește date de comerț exterior: formularul se închide.
+  const editing = isEditOpen && canEdit;
   return (
     <section className="card" aria-label={t('purch.trade.title')}>
       <h2>{t('purch.trade.title')}</h2>
+      {failed}
       {error !== undefined && <ErrorBanner message={error} />}
       {editing && <InvoiceTradeForm invoiceId={invoiceId} trade={data} onClose={() => setEditing(false)} />}
       {!editing && (
@@ -426,13 +434,13 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
         </>
       )}
       <div className="actions">
-        {draft && !editing && permissions.includes('Purch.Invoice.Edit') && (
+        {canEdit && !editing && (
           <button type="button" className="btn" onClick={() => setEditing(true)}>
             {t('purch.imp.edit')}
           </button>
         )}
         {draft && data.partnerIsEu && (
-          <button type="button" className="btn" disabled={busy} onClick={() => void run(() => importApi.checkVies(invoiceId), t('purch.trade.vies.checked'))}>
+          <button type="button" className="btn" disabled={busy} onClick={() => void run(() => importApi.checkVies(invoiceId), 'purch.trade.vies.checked')}>
             {t('purch.trade.vies.check')}
           </button>
         )}
@@ -451,7 +459,7 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
               onClick={() =>
                 void run(
                   () => importApi.keepReverseCharge(invoiceId, reason),
-                  t('purch.trade.keptDone'),
+                  'purch.trade.keptDone',
                   () => setReason(''),
                 )
               }
@@ -461,51 +469,87 @@ export function InvoiceTradePanel({ invoiceId, draft, validatedImport }: { invoi
           </>
         )}
       </div>
-      {validatedImport && permissions.includes('Purch.Customs.Edit') && (
-        <div className="actions">
-          <input aria-label="MRN" placeholder="MRN" value={mrn} maxLength={18} onChange={(e) => setMrn(e.target.value.toUpperCase())} />
-          <input aria-label={t('purch.customs.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <input aria-label={t('purch.customs.rate')} placeholder={t('purch.customs.rate')} value={rate} onChange={(e) => setRate(e.target.value)} />
-          <select aria-label={t('purch.customs.vatMode')} value={mode} onChange={(e) => setMode(Number(e.target.value))}>
-            <option value={1}>{t('purch.customs.vatMode.1')}</option>
-            <option value={2}>{t('purch.customs.vatMode.2')}</option>
-          </select>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || mrn.length !== 18 || date === '' || !(Number(rate.replace(',', '.')) > 0)}
-            onClick={() =>
-              void run(
-                () => importApi.generateCustoms(invoiceId, mrn, date, Number(rate.replace(',', '.')), mode),
-                t('purch.customs.generated'),
-                (saved) => void navigate(`/achizitii/dvi/${saved.id}`),
-              )
-            }
-          >
-            {t('purch.customs.act.generate')}
-          </button>
-        </div>
-      )}
+      {validatedImport && permissions.includes('Purch.Customs.Edit') && <GenerateCustomsForm invoiceId={invoiceId} busy={busy} run={run} />}
     </section>
   );
 }
 
+/** a6-01: datele de pe DVI cerute la generarea lui din factura de import validată; rămân cât factura e validată. */
+function GenerateCustomsForm({
+  invoiceId,
+  busy,
+  run,
+}: {
+  readonly invoiceId: number;
+  readonly busy: boolean;
+  readonly run: ReturnType<typeof useImportAction>['run'];
+}) {
+  const navigate = useNavigate();
+  const [mrn, setMrn] = useState('');
+  const [date, setDate] = useState('');
+  const [rate, setRate] = useState('');
+  const [mode, setMode] = useState(2);
+  const guard = useDraftGuard([mrn, date, rate, mode], 'card:customs');
+  const generate = async () => {
+    let declarationId = 0;
+    const done = await run(
+      () => importApi.generateCustoms(invoiceId, mrn, date, Number(rate.replace(',', '.')), mode),
+      'purch.customs.generated',
+      (saved) => {
+        declarationId = saved.id;
+        guard.markClean();
+      },
+    );
+    if (done) void navigate(`/achizitii/dvi/${declarationId}`);
+  };
+  return (
+    <div className="actions">
+      <input aria-label="MRN" placeholder="MRN" value={mrn} maxLength={18} onChange={(e) => setMrn(e.target.value.toUpperCase())} />
+      <input aria-label={t('purch.customs.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <input aria-label={t('purch.customs.rate')} placeholder={t('purch.customs.rate')} value={rate} onChange={(e) => setRate(e.target.value)} />
+      <select aria-label={t('purch.customs.vatMode')} value={mode} onChange={(e) => setMode(Number(e.target.value))}>
+        <option value={1}>{t('purch.customs.vatMode.1')}</option>
+        <option value={2}>{t('purch.customs.vatMode.2')}</option>
+      </select>
+      <button
+        type="button"
+        className="btn primary"
+        disabled={busy || mrn.length !== 18 || date === '' || !(Number(rate.replace(',', '.')) > 0)}
+        onClick={() => void generate()}
+      >
+        {t('purch.customs.act.generate')}
+      </button>
+    </div>
+  );
+}
+
+const IMPORT_COSTS_FIELDS = ['declarationId', 'costLines'] as const;
+
 /** a6-02: alegerea DVI-ului și a liniilor de cost, aplicate pe ciorna NIR-ului. */
-function ImportCostsForm({ receiptId }: { receiptId: number }) {
-  const { error, busy, run } = useAction();
+function ImportCostsForm({ receiptId, scope }: { receiptId: number; scope: ChangeScope }) {
   const form = useForm<ImportCostsValues>({ resolver: zodResolver(importCostsSchema), defaultValues: emptyImportCosts });
+  const { error, busy, send: apply } = useCostAction(form.setError, IMPORT_COSTS_FIELDS);
   const { control, trigger, formState } = form;
   const { isSubmitted } = formState;
   const invoiceId = useWatch({ control, name: 'invoiceId' });
   // Liniile facturii afișate repartizate între timp pe alt document ies din alegere, la afișare și la trimitere.
   const taken = useTakenCostLines(invoiceId, receiptId);
+  const declarationId = useWatch({ control, name: 'declarationId' });
+  const costLines = useWatch({ control, name: 'costLines' });
+  // Factura numai arată liniile din care se alege, deci alegerea ei singură nu e o modificare; ordinea bifării nu contează.
+  const guard = useDraftGuard(
+    [
+      declarationId,
+      costLines
+        .filter((x) => !taken.has(x.invoiceLineId))
+        .map((x) => `${x.invoiceLineId}:${x.component}`)
+        .sort(),
+    ],
+    scope,
+  );
+  // Alegerile rămân pe formular după aplicare: ele sunt costurile NIR-ului și se pot completa.
   const send = form.handleSubmit((values) =>
-    run(
-      () => importApi.applyImportCosts(receiptId, values.declarationId, values.costLines),
-      t('purch.cost.applied'),
-      undefined,
-      (e) => applyServerErrors(e, form.setError, ['declarationId', 'costLines']),
-    ),
+    apply(() => importApi.applyImportCosts(receiptId, values.declarationId, values.costLines), 'purch.cost.applied', guard.markClean),
   );
   const submit = (e: SyntheticEvent) => {
     const chosen = form.getValues('costLines');
@@ -584,16 +628,17 @@ function ImportCostsForm({ receiptId }: { receiptId: number }) {
 }
 
 /** a6-02: structura costului NIR-ului (componentele pe linii) și aplicarea costurilor de import pe ciornă. */
-export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; draft: boolean }) {
+export function ReceiptCostsPanel({ receiptId, draft, scope = 'form' }: { receiptId: number; draft: boolean; scope?: ChangeScope }) {
   const costs = useReceiptCosts(receiptId);
   const permissions = useCurrentUser().data?.permissions ?? [];
   const rows = costs.data ?? [];
   const byComponent = new Map<number, string>();
   for (const r of rows) byComponent.set(r.component, sumAmounts([byComponent.get(r.component), r.amountRon]));
-  if (rows.length === 0 && !(draft && permissions.includes('Purch.Receipt.Edit'))) return null;
+  if (rows.length === 0 && !costs.isLoadingError && !(draft && permissions.includes('Purch.Receipt.Edit'))) return null;
   return (
     <section className="card" aria-label={t('purch.cost.title')}>
       <h2>{t('purch.cost.title')}</h2>
+      {costs.isLoadingError && <LoadError message={problemText(costs.error)} onRetry={() => void costs.refetch()} />}
       {rows.length > 0 && (
         <table className="simple compact">
           <thead>
@@ -618,7 +663,7 @@ export function ReceiptCostsPanel({ receiptId, draft }: { receiptId: number; dra
           </tbody>
         </table>
       )}
-      {draft && permissions.includes('Purch.Receipt.Edit') && <ImportCostsForm receiptId={receiptId} />}
+      {draft && permissions.includes('Purch.Receipt.Edit') && <ImportCostsForm receiptId={receiptId} scope={scope} />}
     </section>
   );
 }
@@ -630,23 +675,24 @@ const LANDED_COST_FIELDS = ['invoiceId', 'invoiceLineIds', 'receiptIds', 'compon
 /** a6-03: repartizarea unei facturi de cost pe NIR-uri validate (CA-NIR). */
 export function LandedCostPage() {
   const navigate = useNavigate();
-  const { error, busy, run } = useAction();
   const form = useForm<LandedCostValues>({ resolver: zodResolver(landedCostSchema), defaultValues: emptyLandedCost });
+  const { error, busy, send: allocate } = useCostAction(form.setError, LANDED_COST_FIELDS);
+  const guard = useUnsavedChanges(form.formState.isDirty);
   const { control, setValue } = form;
   const invoiceId = useWatch({ control, name: 'invoiceId' });
   const [result, setResult] = useState<Awaited<ReturnType<typeof importApi.allocate>> | undefined>();
   // Liniile repartizate între timp pe alt document ies din alegere, la afișare și la trimitere.
   const taken = useTakenCostLines(invoiceId);
   const send = form.handleSubmit((values) =>
-    run(
+    allocate(
       () => importApi.allocate(values.invoiceId ?? 0, values.invoiceLineIds, values.receiptIds, values.component ?? DEFAULT_COMPONENT, values.basis),
-      t('purch.cost.allocated'),
+      'purch.cost.allocated',
       (saved) => {
         setResult(saved);
         // Liniile repartizate nu se mai pot repartiza o dată: formularul pornește de la capăt.
         form.reset(emptyLandedCost);
+        guard.markClean();
       },
-      (e) => applyServerErrors(e, form.setError, LANDED_COST_FIELDS),
     ),
   );
   const submit = (e: SyntheticEvent) => {
@@ -965,10 +1011,12 @@ export function CnCodesPage() {
 
 /** a6-08: importul nomenclatoarelor INS — sursa, analiza cu propuneri, deciziile și aplicarea. */
 export function NomenclatureImportPage() {
-  const { error, busy, run } = useAction();
+  const { error, setError, busy, run } = useImportAction();
   const [year, setYear] = useState(new Date().getFullYear());
   const [selected, setSelected] = useState<string[]>(['CN', 'DT', 'TN', 'TM']);
   const [batchId, setBatchId] = useState<number | undefined>();
+  // Fișierul ales pleacă pe loc; anul și nomenclatoarele, alese înaintea lui, sunt ale aceleiași analize.
+  const guard = useDraftGuard([year, new Set(selected)]);
   const batch = useNomenclatureBatch(batchId);
   const lines = batch.data?.lines ?? [];
   const toggle = (code: string) => setSelected((s) => (s.includes(code) ? s.filter((x) => x !== code) : [...s, code]));
@@ -999,11 +1047,25 @@ export function NomenclatureImportPage() {
             disabled={busy || selected.length === 0}
             onChange={(e) => {
               const file = e.target.files?.[0];
+              // Altfel același fișier, corectat și ales din nou după un refuz, nu mai pornește analiza.
+              e.target.value = '';
               if (file !== undefined) {
                 void run(
-                  async () => importApi.analyzeNomenclatures(year, file.name, await fileToBase64(file), selected),
-                  t('nomen.ins.analyzed'),
-                  (b) => setBatchId(b.id),
+                  async () => {
+                    let content: string;
+                    try {
+                      content = await fileToBase64(file);
+                    } catch {
+                      setError(t('purch.import.unreadable'));
+                      return false;
+                    }
+                    return importApi.analyzeNomenclatures(year, file.name, content, selected);
+                  },
+                  'nomen.ins.analyzed',
+                  (b) => {
+                    guard.markClean();
+                    setBatchId(b.id);
+                  },
                 );
               }
             }}
@@ -1042,7 +1104,7 @@ export function NomenclatureImportPage() {
                         onClick={() =>
                           void run(
                             () => importApi.decideNomenclature(batch.data.id, null, g.nomenclature, g.changeKind, 1, null, null, false),
-                            t('nomen.ins.acceptedAll'),
+                            'nomen.ins.acceptedAll',
                           )
                         }
                       >
@@ -1092,7 +1154,7 @@ export function NomenclatureImportPage() {
                           onClick={() =>
                             void run(
                               () => importApi.decideNomenclature(batch.data.id, l.id, null, null, 2, t('nomen.ins.rejectReason'), null, false),
-                              t('nomen.ins.rejected'),
+                              'nomen.ins.rejected',
                             )
                           }
                         >
@@ -1112,7 +1174,7 @@ export function NomenclatureImportPage() {
                 disabled={busy}
                 onClick={() => {
                   if (window.confirm(t('nomen.ins.applyConfirm'))) {
-                    void run(() => importApi.applyNomenclatures(batch.data.id), t('nomen.ins.applied'));
+                    void run(() => importApi.applyNomenclatures(batch.data.id), 'nomen.ins.applied');
                   }
                 }}
               >
@@ -1130,7 +1192,7 @@ export function NomenclatureImportPage() {
 export function TradeNomenclaturesPage() {
   const data = useTradeNomenclatures();
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useAction();
+  const { error, busy, run } = useImportAction();
   const canEdit = permissions.includes('Core.CnNomenclature.Manage');
   return (
     <div className="page wide">
@@ -1175,7 +1237,7 @@ export function TradeNomenclaturesPage() {
                     onChange={(e) =>
                       void run(
                         () => importApi.saveDeliveryTermFlags(d.code, e.target.checked, e.target.checked && d.insurancePaidBySeller),
-                        t('nomen.trade.saved'),
+                        'nomen.trade.saved',
                       )
                     }
                   />
@@ -1186,9 +1248,7 @@ export function TradeNomenclaturesPage() {
                     aria-label={t('nomen.trade.insurance')}
                     checked={d.insurancePaidBySeller}
                     disabled={!canEdit || busy || !d.mainCarriagePaidBySeller}
-                    onChange={(e) =>
-                      void run(() => importApi.saveDeliveryTermFlags(d.code, d.mainCarriagePaidBySeller, e.target.checked), t('nomen.trade.saved'))
-                    }
+                    onChange={(e) => void run(() => importApi.saveDeliveryTermFlags(d.code, d.mainCarriagePaidBySeller, e.target.checked), 'nomen.trade.saved')}
                   />
                 </td>
               </tr>

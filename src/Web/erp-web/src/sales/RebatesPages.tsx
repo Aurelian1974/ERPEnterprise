@@ -184,9 +184,9 @@ function AgreementEditor({
     targets: targetRows(a?.targets ?? []),
     tiers: (a?.tiers ?? []).map((x): TierRow => ({ threshold: numberText(x.threshold), value: numberText(x.value) })),
   };
-  const { draft: d, isDirty: dirty, set, version, saved: keepSaved } = useMergedDraft(initial, a?.rowVersion ?? null);
-  const [error, setError] = useState<string | undefined>();
   const editable = canManage && a?.status !== AgreementStatus.closed;
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved } = useMergedDraft(initial, a?.rowVersion ?? null, undefined, editable);
+  const [error, setError] = useState<string | undefined>();
   const tiers = d.tiers.map((x) => ({ threshold: parseNumber(x.threshold), value: parseNumber(x.value) }));
   const tiersInvalid =
     tiers.length === 0 || tiers.some((x) => Number.isNaN(x.threshold) || x.threshold < 0 || Number.isNaN(x.value) || x.value < 0 || x.value > 100);

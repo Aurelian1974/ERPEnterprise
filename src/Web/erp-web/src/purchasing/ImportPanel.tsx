@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { downloadFile, fileToBase64, priceApi, type HeaderDraft, type ImportFile, type ImportResult } from './pricesApi';
 import { problemText } from './purchasingApi';
@@ -66,7 +67,8 @@ export function ImportRunner({
   readonly template: () => Promise<ImportFile>;
   readonly run: (file: { fileName: string; fileBase64: string }, confirm: boolean) => Promise<ImportResult>;
   readonly disabled?: boolean;
-  readonly onImported: (result: ImportResult) => void;
+  /** Recitirea datelor de după import; cât durează, zona de lucru rămâne blocată. */
+  readonly onImported: (result: ImportResult) => void | Promise<void>;
 }) {
   const { notify } = useNotifier();
   const input = useRef<HTMLInputElement>(null);
@@ -74,13 +76,10 @@ export function ImportRunner({
   const [result, setResult] = useState<{ value: ImportResult; confirmed: boolean } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
+  const exclusive = useExclusive();
 
-  const call = async (confirm: boolean) => {
+  const call = exclusive(async (confirm: boolean) => {
     if (file === undefined) return;
-    if (running.current) return;
-    running.current = true;
     setError(undefined);
     setBusy(true);
     try {
@@ -88,15 +87,14 @@ export function ImportRunner({
       setResult({ value, confirmed: confirm });
       if (confirm) {
         notify(t('purch.import.notify', { count: value.importedRows }));
-        onImported(value);
+        await onImported(value);
       }
     } catch (e) {
       setError(problemText(e));
     } finally {
-      running.current = false;
       setBusy(false);
     }
-  };
+  });
 
   return (
     <div className="import-runner">
@@ -120,6 +118,8 @@ export function ImportRunner({
           aria-label={t('purch.import.choose')}
           onChange={(e) => {
             const picked = e.target.files?.[0];
+            // Altfel același fișier, corectat și ales din nou, nu se mai citește și pleacă conținutul vechi.
+            e.target.value = '';
             setResult(undefined);
             setError(undefined);
             if (picked === undefined) {
@@ -153,7 +153,7 @@ export function ImportRunner({
 }
 
 /** Importul Excel al unei liste de preturi (4.4): antetul vine din formular (furnizor, cod, denumire, moneda, perioada), liniile din fisier. */
-export function ImportPanel({ header, onDone }: { readonly header: HeaderDraft; readonly onDone: (priceListId: number | null) => void }) {
+export function ImportPanel({ header, onDone }: { readonly header: HeaderDraft; readonly onDone: (priceListId: number | null) => void | Promise<void> }) {
   const ready = header.partnerId !== null && header.code.trim() !== '' && header.name.trim() !== '' && header.validFrom !== '';
   return (
     <div className="simulation">

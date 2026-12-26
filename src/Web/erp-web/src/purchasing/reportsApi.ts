@@ -255,6 +255,14 @@ export function useReports() {
   return useQuery({ queryKey: reportsKeys.reports, queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/reports', { signal })) });
 }
 
+/** Ce se scrie în ciorna evaluării: notele pe criterii, decizia cu motivul ei și planul de acțiuni. */
+export interface EvaluationDraft {
+  readonly ratings: Readonly<Record<number, number | null>>;
+  readonly decision: number | null;
+  readonly reason: string;
+  readonly actions: readonly S['EvaluationActionInput'][];
+}
+
 export const reportsApi = {
   buildPerformance: async () => unwrap(await api.POST('/api/purchasing/performance/build', { body: { month: null } })),
   decideProposal: async (id: number, accept: boolean) =>
@@ -263,25 +271,20 @@ export const reportsApi = {
     unwrap(await api.POST('/api/purchasing/evaluations', { body: { partnerId, periodFrom: null, periodTo: null } })),
   launchCampaign: async (name: string) =>
     unwrap(await api.POST('/api/purchasing/evaluations/campaigns', { body: { name, periodFrom: null, periodTo: null, partnerIds: null } })),
-  saveEvaluation: async (
-    evaluation: Evaluation,
-    ratings: Record<number, number>,
-    decision: number | null,
-    reason: string,
-    actions: S['EvaluationActionInput'][],
-  ) =>
+  /** Salvarea ciornei cu versiunea de la care pornește schița: serverul refuză să acopere ce a scris altcineva între timp. */
+  saveEvaluation: async (evaluation: Evaluation, draft: EvaluationDraft, rowVersion: string) =>
     unwrap(
       await api.PUT('/api/purchasing/evaluations/{id}', {
         params: { path: { id: evaluation.header.id } },
         body: {
           id: evaluation.header.id,
-          decision,
-          decisionReason: reason === '' ? null : reason,
-          actions,
-          rowVersion: null,
+          decision: draft.decision,
+          decisionReason: draft.reason === '' ? null : draft.reason,
+          actions: [...draft.actions],
+          rowVersion,
           criteria: evaluation.criteria.map((c) => ({
             criterionId: c.criterionId,
-            rating: ratings[c.criterionId] ?? c.rating ?? null,
+            rating: draft.ratings[c.criterionId] ?? null,
             notes: c.notes ?? null,
             expiresOn: c.expiresOn ?? null,
           })),

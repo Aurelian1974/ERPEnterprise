@@ -29,7 +29,7 @@ public sealed record AwardInput(long RfqLineId, long QuotationLineId, decimal Qt
 
 public sealed record ComparisonCandidate(long QuotationLineId, long QuotationId, string? QuotationNumber, int PartnerId, string PartnerName, string CurrencyCode,
     decimal UnitPrice, decimal DiscountPct, decimal MinQty, bool IsAlternative, string? Description, bool IsExpired, decimal ComparablePriceRon, decimal? Score,
-    bool IsBest, decimal AwardedQty);
+    bool IsBest, decimal AwardedQty, string? AwardReason);
 
 public sealed record ComparisonLine(long RfqLineId, short LineNumber, string Label, decimal Qty, int QuotesReceived, long? BestQuotationLineId, decimal? BestComparablePriceRon,
     IReadOnlyList<ComparisonCandidate> Candidates);
@@ -73,6 +73,7 @@ public static class QuoteComparisonRules
         var lines = data.Lines.ToDictionary(l => l.Id);
         var quoteLines = data.QuoteLines.Where(ql => quotations.ContainsKey(ql.QuotationId) && lines.ContainsKey(ql.RfqLineId)).ToList();
         var awarded = selection.GroupBy(a => a.QuotationLineId).ToDictionary(g => g.Key, g => g.Sum(a => a.Qty));
+        var reasons = selection.Where(a => !string.IsNullOrWhiteSpace(a.Reason)).GroupBy(a => a.QuotationLineId).ToDictionary(g => g.Key, g => g.First().Reason!.Trim());
         decimal Rate(string currency) => currency == "RON" ? 1m : rates[currency];
         static decimal Net(ComparisonQuoteLine ql) => ql.UnitPrice * (1 - ql.DiscountPct / 100m);
         decimal InQuoteUom(ComparisonQuoteLine ql, decimal rfqQty) => rfqQty * lines[ql.RfqLineId].UomFactor / ql.UomFactor;
@@ -118,7 +119,8 @@ public static class QuoteComparisonRules
                     var value = Comparable(c);
                     var isBest = best is not null && (c.Id == best.Id || (settings.Basis == 2 ? scores.GetValueOrDefault(c.Id) >= scores[best.Id] && !Expired(c) : value <= bestValue && !Expired(c)));
                     return new ComparisonCandidate(c.Id, c.QuotationId, q.Number, q.PartnerId, q.PartnerName, q.CurrencyCode, c.UnitPrice, c.DiscountPct, c.MinQty, c.IsAlternative,
-                        c.Description, Expired(c), value, scores.TryGetValue(c.Id, out var s) ? s : null, isBest, awarded.GetValueOrDefault(c.Id));
+                        c.Description, Expired(c), value, scores.TryGetValue(c.Id, out var s) ? s : null, isBest, awarded.GetValueOrDefault(c.Id),
+                        reasons.GetValueOrDefault(c.Id));
                 })]));
         }
 

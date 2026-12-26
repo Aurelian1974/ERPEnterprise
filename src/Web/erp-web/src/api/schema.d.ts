@@ -24779,6 +24779,7 @@ export interface components {
             isBest: boolean;
             /** Format: decimal */
             awardedQty: string;
+            awardReason: null | string;
         };
         ComparisonLine: {
             /** Format: int64 */

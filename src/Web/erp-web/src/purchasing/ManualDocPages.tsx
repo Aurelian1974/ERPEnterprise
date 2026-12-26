@@ -1,11 +1,11 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useLeave } from '../components/useLeave';
+import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
@@ -21,7 +21,6 @@ import {
   type ManualLine,
 } from './manualDocs';
 import { useOrderSupplierTerms } from './ordersApi';
-import { problemText } from './purchasingApi';
 import { SUPPLIER_DOC_NO_MAX, receiptApi, receiptKeys } from './receiptsApi';
 import { UomSelect } from './UomSelect';
 import { todayIso } from '../format/date';
@@ -45,17 +44,13 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
   const [params] = useSearchParams();
   const txParam = Number(params.get('tx'));
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const leave = useLeave();
   const currencies = useCurrencies();
   const [initial] = useState(() => newManualHeader(today(), Number.isInteger(txParam) && txParam > 0 ? txParam : null));
   const [header, setHeader] = useState<ManualHeader>(initial);
   const [lines, setLines] = useState<readonly ManualLine[]>(() => [emptyManualLine()]);
   const [showErrors, setShowErrors] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
+  const { error, busy, run } = useServerAction(isNote ? receiptKeys.notes : receiptKeys.all);
   const { markClean } = useUnsavedChanges(signature(header, lines) !== signature(initial, [emptyManualLine()]));
   const errors = validateManual(header, lines, kind);
   const set = (patch: Partial<ManualHeader>) => setHeader({ ...header, ...patch });
@@ -83,30 +78,22 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
   const save = async () => {
     setShowErrors(true);
     if (manualHasErrors(errors)) return;
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      if (isNote) {
-        const saved = await receiptApi.saveNote(toSaveManualNote(header, lines));
-        await queryClient.invalidateQueries({ queryKey: receiptKeys.notes });
-        markClean();
-        notify(t('purch.receipt.manual.noteSaved'));
-        void navigate(`/achizitii/receptii/avize/${saved.id}`);
-      } else {
-        const saved = await receiptApi.save(toSaveManualReceipt({ ...header, currencyCode: currency }, lines));
-        await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
-        markClean();
-        notify(saved.warnings.length > 0 ? `${t('purch.receipt.manual.receiptSaved')} ${saved.warnings.join(' · ')}` : t('purch.receipt.manual.receiptSaved'));
-        void navigate(`/achizitii/receptii/${saved.id}`);
-      }
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
+    let id = 0;
+    const onSaved = (saved: { readonly id: number }) => {
+      id = saved.id;
+      markClean();
+    };
+    if (isNote) {
+      const done = await run(() => receiptApi.saveNote(toSaveManualNote(header, lines)), 'purch.receipt.manual.noteSaved', onSaved);
+      if (done) void navigate(`/achizitii/receptii/avize/${id}`);
+      return;
     }
+    const done = await run(
+      () => receiptApi.save(toSaveManualReceipt({ ...header, currencyCode: currency }, lines)),
+      ({ warnings }) => [t('purch.receipt.manual.receiptSaved'), warnings.join(' · ')].filter((x) => x !== '').join(' '),
+      onSaved,
+    );
+    if (done) void navigate(`/achizitii/receptii/${id}`);
   };
 
   const title = t(isNote ? 'purch.receipt.manual.noteTitle' : 'purch.receipt.manual.receiptTitle');
@@ -309,9 +296,9 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
           </p>
         )}
         <div className="actions">
-          <Link className="btn ghost" to="/achizitii/receptii">
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => leave('/achizitii/receptii')}>
             {t('common.cancel')}
-          </Link>
+          </button>
           <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
             {t('common.save')}
           </button>

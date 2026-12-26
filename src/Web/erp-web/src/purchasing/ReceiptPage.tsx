@@ -1,17 +1,26 @@
 import { decimalOf } from '../format/money';
-import { useState, type ReactNode, useRef } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { ACTION_FORM, useActionForm } from '../components/useActionForm';
+import { useDocumentVersion } from '../components/useDocumentVersion';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useKeptTabs } from '../components/useKeptTabs';
+import { useLeave } from '../components/useLeave';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { ReceiptCostsPanel } from './ImportPages';
+import { importKeys } from './importApi';
+import { trailKeys } from './trailApi';
 import { transactionApi } from '../transactions/transactionsApi';
 import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, returnApi, returnKeys, returnLabel, returnPicks, useReturns } from './returnsApi';
 import { dateTimeText } from './OrderPage';
@@ -44,6 +53,7 @@ import {
   useReceiptRetail,
   type ReceiptRetailView,
   type DiscrepancyInput,
+  type ReceiptDiscrepancy,
   type ReceiptDetail,
   type ReceiptLine,
   type ReceiptReportMember,
@@ -53,6 +63,10 @@ import {
 import { LoadError } from '../components/LoadError';
 
 type Tab = 'lines' | 'discrepancies' | 'report' | 'trail';
+/** Taburile cu formulare raman montate dupa prima deschidere; liniile isi au schita in fisa, nu in tab. */
+const FORM_TABS: readonly Tab[] = ['discrepancies', 'report'];
+/** Raza formularelor de langa linii: deciziile, procesul-verbal si costurile de import. Liniile au raza `page`, fiindca validarea le salveaza. */
+const RECEIPT_FORMS: DiscardScope = 'card:receipt';
 
 /** Identificatorul NIR-ului din adresa (/achizitii/receptii/:id); numai numar intreg pozitiv. */
 export function useReceiptId(): number | undefined {
@@ -92,11 +106,11 @@ export function ReceiptScreen({ children }: { readonly children: (receipt: Recei
  * serverul nu trimite cantitatile de pe document, deci coloanele lipsesc.
  */
 export function ReceiptPage() {
-  return <ReceiptScreen>{(receipt) => <ReceiptBody key={receipt.header.rowVersion} receipt={receipt} />}</ReceiptScreen>;
+  return <ReceiptScreen>{(receipt) => <ReceiptBody key={receipt.header.id} receipt={receipt} />}</ReceiptScreen>;
 }
 
 interface TrackingDraft {
-  readonly key: number;
+  readonly key: string;
   readonly seq: number | null;
   readonly qty: string;
   readonly lot: string;
@@ -115,7 +129,7 @@ interface LineDraft {
 }
 
 let nextKey = 1;
-const newKey = () => nextKey++;
+const newKey = () => `n${nextKey++}`;
 const nz = (text: string) => (text.trim() === '' ? null : text.trim());
 
 function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
@@ -128,7 +142,7 @@ function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
     tracking: receipt.tracking
       .filter((x) => x.lineId === line.id)
       .map((x) => ({
-        key: newKey(),
+        key: `s${x.seq}`,
         seq: x.seq,
         qty: x.qty.replace('.', ','),
         lot: x.lotCode ?? '',
@@ -140,8 +154,11 @@ function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
   };
 }
 
+type LineDrafts = Readonly<Record<number, LineDraft>>;
+const draftsOf = (receipt: ReceiptDetail): LineDrafts => Object.fromEntries(receipt.lines.map((l) => [l.id, draftOfLine(receipt, l)]));
+
 /** Ce se trimite la salvare: cantitatile si urmarirea, cu pretul doar cand utilizatorul il poate modifica (altfel ramane cel al sursei). */
-export function toSaveReceipt(receipt: ReceiptDetail, drafts: Record<number, LineDraft>, canEditPrice: boolean): SaveReceipt {
+export function toSaveReceipt(receipt: ReceiptDetail, drafts: LineDrafts, canEditPrice: boolean, rowVersion: string): SaveReceipt {
   const h = receipt.header;
   return {
     id: h.id,
@@ -155,14 +172,16 @@ export function toSaveReceipt(receipt: ReceiptDetail, drafts: Record<number, Lin
     supplierDocNo: h.supplierDocNo,
     supplierDocDate: h.supplierDocDate,
     notes: h.notes,
-    rowVersion: h.rowVersion,
+    rowVersion,
     lines: receipt.lines.map((l) => {
       const d = drafts[l.id] ?? draftOfLine(receipt, l);
       const counted = parseDecimal(d.counted);
       const refused = parseDecimal(d.refused);
       const price = parseDecimal(d.price);
-      const tracking: ReceiptTrackingInput[] = d.tracking.map((x, i) => ({
-        seq: x.seq ?? i + 1,
+      // Rândul nou primește un număr nefolosit: numărul după poziție l-ar repeta pe al unui rând păstrat, dacă altul s-a șters înaintea lui.
+      let lastSeq = Math.max(0, ...d.tracking.map((x) => x.seq ?? 0));
+      const tracking: ReceiptTrackingInput[] = d.tracking.map((x) => ({
+        seq: x.seq ?? ++lastSeq,
         qty: decimalOf(Number.isNaN(parseDecimal(x.qty)) ? 0 : parseDecimal(x.qty)),
         lotCode: nz(x.lot),
         productionDate: nz(x.production),
@@ -192,9 +211,8 @@ export function toSaveReceipt(receipt: ReceiptDetail, drafts: Record<number, Lin
 
 function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const h = receipt.header;
-  const navigate = useNavigate();
+  const leave = useLeave();
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const user = useCurrentUser();
   const warehouses = useWarehouses('');
   const returns = useReturns(h.status === ReceiptStatus.validated ? h.id : -1);
@@ -202,63 +220,94 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
   const editable = isEditable(h) && can('Purch.Receipt.Edit');
   const counting = isCounting(h);
   const retail = useReceiptRetail(counting ? undefined : h.id);
-  const [confirmMarkup, setConfirmMarkup] = useState(false);
+  const { version, tracked } = useDocumentVersion(h.rowVersion);
+  const { busy, error, setError, run } = useServerAction(receiptKeys.all, returnKeys.all, importKeys.all, trailKeys.all);
+  // Eroarea si confirmarea adaosului negativ tin de NIR-ul de pe ecran atunci: la alta versiune dispar.
+  const [errorOn, setErrorOn] = useState(version);
+  const [markupConfirmedOn, setMarkupConfirmedOn] = useState<string | undefined>();
+  const confirmMarkup = markupConfirmedOn === version;
   const [tab, setTab] = useState<Tab>('lines');
-  const [drafts, setDrafts] = useState<Record<number, LineDraft>>({});
+  const isTabOpen = useKeptTabs(tab, FORM_TABS);
+  const [round, setRound] = useState(0);
+  const { form: action, open, close } = useActionForm<'reverse' | 'return'>();
   const [recount, setRecount] = useState<ReadonlySet<number>>(new Set());
-  const [reversing, setReversing] = useState(false);
-  const [returning, setReturning] = useState(false);
-  const [returnQty, setReturnQty] = useState<Record<number, string>>({});
-  const [returnReason, setReturnReason] = useState('');
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
-  const draftOf = (l: ReceiptLine) => drafts[l.id] ?? draftOfLine(receipt, l);
-  const setDraft = (l: ReceiptLine, patch: Partial<LineDraft>) => setDrafts({ ...drafts, [l.id]: { ...draftOf(l), ...patch } });
-  const dirty = Object.keys(drafts).length > 0;
+  const readDrafts = useMemo(() => draftsOf(receipt), [receipt]);
+  const lines = useMergedDraft(readDrafts, h.rowVersion, 'page', editable);
+  const dirty = lines.isDirty;
+  const draftOf = (l: ReceiptLine) => lines.draft[l.id] ?? draftOfLine(receipt, l);
+  const setDraft = (l: ReceiptLine, patch: Partial<LineDraft>) => lines.set({ [l.id]: { ...draftOf(l), ...patch } });
   const warehouse = warehouses.data?.warehouses.find((w) => w.id === h.warehouseId);
   const hidePrices = receipt.lines.length > 0 && counting && receipt.lines.every((l) => Number(l.unitPrice) === 0);
 
-  const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      await work();
-      await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
-      setDrafts({});
-      notify(done);
-      after?.();
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+  const act: typeof run = (work, done, onDone) => {
+    setErrorOn(version);
+    return run(work, done, onDone);
   };
-  const save = () => receiptApi.save(toSaveReceipt(receipt, drafts, can('Purch.Receipt.EditPrice')));
-  const saveThen = (next: () => Promise<unknown>) => async () => {
-    if (dirty) await save();
-    await next();
+  const fail = (text: string) => {
+    setErrorOn(version);
+    setError(text);
   };
+  const save = tracked(async () => {
+    const saved = await receiptApi.save(toSaveReceipt(receipt, lines.draft, can('Purch.Receipt.EditPrice'), lines.version ?? h.rowVersion));
+    lines.saved(lines.draft, saved.rowVersion);
+    return saved;
+  });
+  /** Liniile scrise si actiunea de dupa ele, intr-o singura scriere. Daca numai actiunea e refuzata, liniile sunt deja salvate: NIR-ul se reciteste, cu diferentele recalculate. */
+  const saveThen =
+    <T,>(next: () => Promise<T>) =>
+    async () => {
+      if (!dirty) return next();
+      const saved = await save();
+      try {
+        return await next();
+      } catch (e) {
+        await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
+        const read = queryClient.getQueryData<ReceiptDetail>(receiptKeys.detail(h.id))?.header.rowVersion;
+        setErrorOn(read === undefined || read === h.rowVersion ? saved.rowVersion : read);
+        throw e;
+      }
+    };
+  /** Actiunile dupa care formularele de langa linii nu se mai pot salva: se pierd numai cu acordul utilizatorului (UI-18). */
+  const leaveForms = (work: () => void, scope?: DiscardScope) =>
+    unsavedChanges.whenDiscarded(() => {
+      setRound((n) => n + 1);
+      work();
+    }, scope);
 
   const diffLines = receipt.lines.filter((l) => hasDifference(l));
   const returnable = receipt.lines.filter((l) => Number(l.acceptedQty) > 0 && !l.isReversed);
-  const picks = returnPicks(h.id, returnable, returnQty);
-  // Returul din NIR (A4 4.11): tranzactia din surse a utilizatorului (implicita lui, altfel prima RT-NIR), cantitatile alese pe linii si motivul.
-  const createReturn = async () => {
-    const transactions = await transactionApi.forDocument('Purchasing.SupplierReturn', new AbortController().signal);
-    const fromReceipt = transactions.filter((x) => x.mode === 2);
-    const transaction = fromReceipt.find((x) => x.isDefault) ?? fromReceipt[0];
-    if (transaction === undefined) throw new Error(t('purch.return.noTransaction'));
-    const saved = await returnApi.generate(transaction.id, picks, returnReason);
-    await queryClient.invalidateQueries({ queryKey: returnKeys.all });
-    void navigate(`/achizitii/retururi/${saved.id}`);
-  };
   const canRecount = !counting && h.isBlind && !h.recountUsed && h.status === ReceiptStatus.draft && diffLines.length > 0;
+  const toRecount = editable && canRecount ? diffLines.filter((l) => recount.has(l.id)).map((l) => l.id) : [];
+  const recountGuard = useDraftGuard(toRecount, 'card:recount');
+  const isActive = h.status === ReceiptStatus.validated && !h.isReversal;
+  const canReverse = isActive && can('Purch.Receipt.Reverse');
+  const canReturn = isActive && can('Purch.Return.Edit');
+
+  const validate = () => {
+    setRecount(new Set());
+    void act(saveThen(tracked(() => receiptApi.validate(h.id, confirmMarkup))), 'purch.receipt.validated');
+  };
+  const requestRecount = () =>
+    void act(saveThen(tracked(() => receiptApi.recount(h.id, toRecount))), 'purch.receipt.recountRequested', () => {
+      recountGuard.markClean();
+      setRecount(new Set());
+    });
+  const cancel = async () => {
+    lines.reset();
+    setRecount(new Set());
+    if (await act(() => receiptApi.cancel(h.id), 'purch.receipt.cancelled')) leave('/achizitii/receptii');
+  };
+  /** Deciziile se iau pe liniile salvate si le schimba cantitatea refuzata: liniile scrise se pierd numai cu acordul utilizatorului (UI-18). */
+  const decide = (work: () => void) => {
+    if (!dirty) {
+      work();
+      return;
+    }
+    unsavedChanges.whenDiscarded(() => {
+      lines.reset();
+      work();
+    });
+  };
 
   return (
     <div className="page wide purchasing-page">
@@ -312,10 +361,10 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
         </p>
         {counting && <p className="banner info">{t('purch.receipt.blindBanner')}</p>}
         {h.recountUsed && <p className="muted small">{t('purch.receipt.recountUsed')}</p>}
-        <ErrorBanner message={error} />
+        <ErrorBanner message={errorOn === version ? error : undefined} />
         <div className="actions">
           {editable && (
-            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void run(save, t('purch.receipt.saved'))}>
+            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void act(save, 'purch.receipt.saved')}>
               {t('purch.receipt.act.save')}
             </button>
           )}
@@ -324,43 +373,18 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() =>
-                void run(
-                  saveThen(() => receiptApi.finishCount(h.id)),
-                  t('purch.receipt.countFinished'),
-                )
-              }
+              onClick={() => void act(saveThen(tracked(() => receiptApi.finishCount(h.id))), 'purch.receipt.countFinished')}
             >
               {t('purch.receipt.act.finishCount')}
             </button>
           )}
           {editable && canRecount && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy || recount.size === 0}
-              onClick={() =>
-                void run(
-                  saveThen(() => receiptApi.recount(h.id, [...recount])),
-                  t('purch.receipt.recountRequested'),
-                )
-              }
-            >
-              {t('purch.receipt.act.recount', { count: recount.size })}
+            <button type="button" className="btn" disabled={busy || toRecount.length === 0} onClick={() => leaveForms(requestRecount, RECEIPT_FORMS)}>
+              {t('purch.receipt.act.recount', { count: toRecount.length })}
             </button>
           )}
           {h.status === ReceiptStatus.draft && can('Purch.Receipt.Validate') && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  saveThen(() => receiptApi.validate(h.id, confirmMarkup)),
-                  t('purch.receipt.validated'),
-                )
-              }
-            >
+            <button type="button" className="btn primary" disabled={busy} onClick={() => leaveForms(validate, 'form')}>
               {t('purch.receipt.act.validate')}
             </button>
           )}
@@ -369,122 +393,33 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
               {t('purch.receipt.act.print')}
             </Link>
           )}
-          {h.status === ReceiptStatus.validated && !h.isReversal && can('Purch.Receipt.Reverse') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setReversing(true)}>
+          {canReverse && (
+            <button type="button" className="btn" disabled={busy} onClick={() => open('reverse')}>
               {t('purch.receipt.act.reverse')}
             </button>
           )}
-          {h.status === ReceiptStatus.validated && !h.isReversal && can('Purch.Return.Edit') && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setReturning(true)}>
+          {canReturn && (
+            <button type="button" className="btn" disabled={busy} onClick={() => open('return')}>
               {t('purch.receipt.act.return')}
             </button>
           )}
           {isEditable(h) && can('Purch.Receipt.Edit') && (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => receiptApi.cancel(h.id),
-                  t('purch.receipt.cancelled'),
-                  () => void navigate('/achizitii/receptii'),
-                )
-              }
-            >
+            <button type="button" className="btn danger" disabled={busy} onClick={() => leaveForms(() => void cancel())}>
               {t('purch.receipt.act.cancel')}
             </button>
           )}
         </div>
-        {reversing && (
-          <div className="banner warn reason-form">
-            <label className="stacked">
-              {t('purch.receipt.reverse.reason')}
-              <textarea className="cell-input" rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-            </label>
-            <div className="actions">
-              <button type="button" className="btn" disabled={busy} onClick={() => setReversing(false)}>
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn danger"
-                disabled={busy || reason.trim() === ''}
-                onClick={() =>
-                  void run(
-                    () => receiptApi.reverse(h.id, null, reason),
-                    t('purch.receipt.reversed'),
-                    () => {
-                      setReversing(false);
-                      setReason('');
-                    },
-                  )
-                }
-              >
-                {t('purch.receipt.act.reverse')}
-              </button>
-            </div>
-            <p className="muted small">{t('purch.receipt.reverse.note')}</p>
-          </div>
-        )}
+        {action === 'reverse' && canReverse && <ReverseForm receiptId={h.id} act={act} busy={busy} onClose={close} />}
         {retail.data?.isRetail === true && (
-          <RetailPanel view={retail.data} receipt={receipt} draft={h.status === ReceiptStatus.draft} confirm={confirmMarkup} onConfirm={setConfirmMarkup} />
+          <RetailPanel
+            view={retail.data}
+            receipt={receipt}
+            draft={h.status === ReceiptStatus.draft}
+            confirm={confirmMarkup}
+            onConfirm={(on) => setMarkupConfirmedOn(on ? version : undefined)}
+          />
         )}
-        {returning && (
-          <div className="banner warn reason-form">
-            <table className="simple">
-              <thead>
-                <tr>
-                  <th scope="col">{t('purch.receipt.col.item')}</th>
-                  <th scope="col">{t('purch.receipt.col.uom')}</th>
-                  <th scope="col" className="num">
-                    {t('purch.return.col.received')}
-                  </th>
-                  <th scope="col" className="num">
-                    {t('purch.return.col.qty')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {returnable.map((l) => (
-                  <tr key={l.id}>
-                    <td>
-                      <strong>{l.variantCode}</strong> {l.variantName}
-                    </td>
-                    <td>{l.uomCode}</td>
-                    <td className="num">{qtyText(l.acceptedQty)}</td>
-                    <td className="num">
-                      <input
-                        className="cell-input num"
-                        inputMode="decimal"
-                        aria-label={t('purch.return.qtyOf', { item: l.variantCode })}
-                        value={returnQty[l.id] ?? ''}
-                        onChange={(e) => setReturnQty({ ...returnQty, [l.id]: e.target.value })}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <label className="stacked">
-              {t('purch.return.reasonLabel')}
-              <textarea className="cell-input" rows={2} value={returnReason} maxLength={500} onChange={(e) => setReturnReason(e.target.value)} />
-            </label>
-            <div className="actions">
-              <button type="button" className="btn" disabled={busy} onClick={() => setReturning(false)}>
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={busy || picks.length === 0 || returnReason.trim() === ''}
-                onClick={() => void run(createReturn, t('purch.return.created'))}
-              >
-                {t('purch.return.act.create')}
-              </button>
-            </div>
-          </div>
-        )}
+        {action === 'return' && canReturn && <ReturnForm receiptId={h.id} returnable={returnable} act={act} fail={fail} busy={busy} onClose={close} />}
         {returns.data !== undefined && returns.data.length > 0 && (
           <p className="small">
             {t('purch.return.linked')}:{' '}
@@ -523,12 +458,162 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
               onRecount={(id, on) => setRecount(on ? new Set([...recount, id]) : new Set([...recount].filter((x) => x !== id)))}
             />
           )}
-          {tab === 'discrepancies' && <DiscrepanciesTab receipt={receipt} editable={editable && !counting} run={run} busy={busy} />}
-          {tab === 'report' && <ReportTab receipt={receipt} editable={can('Purch.Receipt.Edit')} run={run} busy={busy} />}
+          {isTabOpen('discrepancies') && (
+            <div key={`discrepancies-${round}`} hidden={tab !== 'discrepancies'}>
+              <DiscrepanciesTab
+                receipt={receipt}
+                editable={editable && !counting}
+                version={version}
+                tracked={tracked}
+                act={act}
+                fail={fail}
+                busy={busy}
+                onDecide={decide}
+              />
+            </div>
+          )}
+          {isTabOpen('report') && (
+            <div key={`report-${round}`} hidden={tab !== 'report'}>
+              <ReportTab receipt={receipt} editable={can('Purch.Receipt.Edit')} act={act} fail={fail} busy={busy} />
+            </div>
+          )}
           {tab === 'trail' && <DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.GoodsReceipt', documentId: h.id }} />}
         </div>
       </section>
-      <ReceiptCostsPanel receiptId={h.id} draft={editable} />
+      <ReceiptCostsPanel key={round} receiptId={h.id} draft={editable} scope={RECEIPT_FORMS} />
+    </div>
+  );
+}
+
+type Act = ReturnType<typeof useServerAction>['run'];
+
+/** Stornarea are numai motivul: inchiderea formularului nu intreaba (UI-18). */
+function ReverseForm({
+  receiptId,
+  act,
+  busy,
+  onClose,
+}: {
+  readonly receiptId: number;
+  readonly act: Act;
+  readonly busy: boolean;
+  readonly onClose: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <div className="banner warn reason-form">
+      <label className="stacked">
+        {t('purch.receipt.reverse.reason')}
+        <textarea className="cell-input" rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn danger"
+          disabled={busy || reason.trim() === ''}
+          onClick={() => void act(() => receiptApi.reverse(receiptId, null, reason), 'purch.receipt.reversed', onClose)}
+        >
+          {t('purch.receipt.act.reverse')}
+        </button>
+      </div>
+      <p className="muted small">{t('purch.receipt.reverse.note')}</p>
+    </div>
+  );
+}
+
+/** Returul din NIR (A4 4.11): tranzactia din surse a utilizatorului (implicita lui, altfel prima RT-NIR), cantitatile alese pe linii si motivul. */
+function ReturnForm({
+  receiptId,
+  returnable,
+  act,
+  fail,
+  busy,
+  onClose,
+}: {
+  readonly receiptId: number;
+  readonly returnable: readonly ReceiptLine[];
+  readonly act: Act;
+  readonly fail: (text: string) => void;
+  readonly busy: boolean;
+  readonly onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const [reason, setReason] = useState('');
+  const guard = useDraftGuard([returnable.map((l) => quantities[l.id] ?? '').filter((q) => q !== ''), reason], ACTION_FORM);
+  const picks = returnPicks(receiptId, returnable, quantities);
+  const create = async () => {
+    let returnId = 0;
+    const done = await act(
+      async () => {
+        const transactions = await transactionApi.forDocument('Purchasing.SupplierReturn', new AbortController().signal);
+        const fromReceipt = transactions.filter((x) => x.mode === 2);
+        const transaction = fromReceipt.find((x) => x.isDefault) ?? fromReceipt[0];
+        if (transaction === undefined) {
+          fail(t('purch.return.noTransaction'));
+          return false;
+        }
+        return returnApi.generate(transaction.id, picks, reason);
+      },
+      'purch.return.created',
+      (saved) => {
+        returnId = saved.id;
+        guard.markClean();
+      },
+    );
+    if (done) void navigate(`/achizitii/retururi/${returnId}`);
+  };
+  return (
+    <div className="banner warn reason-form">
+      <table className="simple">
+        <thead>
+          <tr>
+            <th scope="col">{t('purch.receipt.col.item')}</th>
+            <th scope="col">{t('purch.receipt.col.uom')}</th>
+            <th scope="col" className="num">
+              {t('purch.return.col.received')}
+            </th>
+            <th scope="col" className="num">
+              {t('purch.return.col.qty')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {returnable.map((l) => (
+            <tr key={l.id}>
+              <td>
+                <strong>{l.variantCode}</strong> {l.variantName}
+              </td>
+              <td>{l.uomCode}</td>
+              <td className="num">{qtyText(l.acceptedQty)}</td>
+              <td className="num">
+                <input
+                  className="cell-input num"
+                  inputMode="decimal"
+                  aria-label={t('purch.return.qtyOf', { item: l.variantCode })}
+                  value={quantities[l.id] ?? ''}
+                  onChange={(e) => setQuantities({ ...quantities, [l.id]: e.target.value })}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label className="stacked">
+        {t('purch.return.reasonLabel')}
+        <textarea className="cell-input" rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="actions">
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+        <button type="button" className="btn primary" disabled={busy || picks.length === 0 || reason.trim() === ''} onClick={() => void create()}>
+          {t('purch.return.act.create')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -847,38 +932,86 @@ function LineRows({
   );
 }
 
+interface Choice {
+  readonly decision: number;
+  readonly notes: string;
+}
+/**
+ * Cheia unei diferente in schita: linia si felul, nu `id`-ul. Serverul rescrie diferentele la fiecare salvare a NIR-ului, deci dupa recitire
+ * au alte `id`-uri. Doua diferente de acelasi fel pe linie se deosebesc prin ordine.
+ */
+function choiceKeys(items: readonly ReceiptDiscrepancy[]): ReadonlyMap<number, string> {
+  const seen = new Map<string, number>();
+  return new Map(
+    items.map((d) => {
+      const same = `${d.lineId}:${d.kind}`;
+      const order = (seen.get(same) ?? 0) + 1;
+      seen.set(same, order);
+      return [d.id, `${same}:${order}`];
+    }),
+  );
+}
+
 function DiscrepanciesTab({
   receipt,
   editable,
-  run,
+  version,
+  tracked,
+  act,
+  fail,
   busy,
+  onDecide,
 }: {
   readonly receipt: ReceiptDetail;
   readonly editable: boolean;
+  /** Versiunea NIR-ului din fisa: ultima citita sau cea intoarsa de propria scriere. */
+  readonly version: string;
+  readonly tracked: ReturnType<typeof useDocumentVersion>['tracked'];
+  readonly act: Act;
+  readonly fail: (text: string) => void;
   readonly busy: boolean;
-  readonly run: (work: () => Promise<unknown>, done: string) => Promise<void>;
+  readonly onDecide: (work: () => void) => void;
 }) {
   const items = receipt.discrepancies ?? [];
-  const [choices, setChoices] = useState<Record<number, { decision: number; notes: string }>>({});
+  const keys = choiceKeys(items);
+  const keyOf = (d: ReceiptDiscrepancy) => keys.get(d.id) ?? '';
+  const read: Readonly<Record<string, Choice | undefined>> = Object.fromEntries(items.map((d) => [keyOf(d), { decision: d.decision, notes: d.notes ?? '' }]));
+  const form = useMergedDraft(read, receipt.header.rowVersion, RECEIPT_FORMS, editable);
+  // Ajustare la randare (UI-19): decizia unei diferente disparute (liniile s-au salvat cu alte cantitati) nu mai are pe ce se lua.
+  const gone = Object.keys(form.draft).filter((key) => form.draft[key] !== undefined && !(key in read));
+  if (gone.length > 0) form.set(Object.fromEntries(gone.map((key) => [key, undefined])));
   const lineOf = (id: number) => receipt.lines.find((l) => l.id === id);
-  const current = (d: (typeof items)[number]) => choices[d.id] ?? { decision: d.decision, notes: d.notes ?? '' };
+  const current = (d: ReceiptDiscrepancy): Choice => form.draft[keyOf(d)] ?? { decision: d.decision, notes: d.notes ?? '' };
+  const choose = (d: ReceiptDiscrepancy, patch: Partial<Choice>) => form.set({ [keyOf(d)]: { ...current(d), ...patch } });
   if (items.length === 0) return <p className="muted">{t('purch.receipt.diff.none')}</p>;
-  const submit = () =>
-    run(
+  // Serverul nu primeste versiunea la decizii, deci aceeasi decizie schimbata intre timp de altcineva se opreste aici, nu se suprascrie.
+  const isChanged = form.version !== receipt.header.rowVersion && form.version !== version;
+  const submit = () => {
+    if (isChanged) {
+      fail(t('app.changedByOther'));
+      return;
+    }
+    onDecide(
       () =>
-        receiptApi.decide(
-          receipt.header.id,
-          items.map<DiscrepancyInput>((d) => ({
-            lineId: d.lineId,
-            kind: d.kind,
-            qty: d.qty,
-            decision: current(d).decision,
-            reasonId: d.reasonId,
-            notes: nz(current(d).notes),
-          })),
+        void act(
+          tracked(() =>
+            receiptApi.decide(
+              receipt.header.id,
+              items.map<DiscrepancyInput>((d) => ({
+                lineId: d.lineId,
+                kind: d.kind,
+                qty: d.qty,
+                decision: current(d).decision,
+                reasonId: d.reasonId,
+                notes: nz(current(d).notes),
+              })),
+            ),
+          ),
+          'purch.receipt.diff.saved',
+          (saved) => form.saved(form.draft, saved.rowVersion),
         ),
-      t('purch.receipt.diff.saved'),
     );
+  };
   return (
     <>
       <table className="simple">
@@ -913,7 +1046,7 @@ function DiscrepanciesTab({
                       className="cell-input"
                       value={c.decision}
                       aria-label={t('purch.receipt.diff.decision')}
-                      onChange={(e) => setChoices({ ...choices, [d.id]: { ...c, decision: Number(e.target.value) } })}
+                      onChange={(e) => choose(d, { decision: Number(e.target.value) })}
                     >
                       {[Decision.accepted, Decision.refused, ...(d.kind === 1 ? [Decision.claimed] : [])].map((x) => (
                         <option key={x} value={x}>
@@ -934,7 +1067,7 @@ function DiscrepanciesTab({
                       value={c.notes}
                       maxLength={300}
                       aria-label={t('purch.receipt.diff.notes')}
-                      onChange={(e) => setChoices({ ...choices, [d.id]: { ...c, notes: e.target.value } })}
+                      onChange={(e) => choose(d, { notes: e.target.value })}
                     />
                   ) : (
                     (d.notes ?? '')
@@ -947,7 +1080,7 @@ function DiscrepanciesTab({
       </table>
       {editable && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy || Object.keys(choices).length === 0} onClick={() => void submit()}>
+          <button type="button" className="btn primary" disabled={busy || !form.isDirty} onClick={submit}>
             {t('purch.receipt.diff.save')}
           </button>
         </div>
@@ -960,46 +1093,82 @@ function DiscrepanciesTab({
 const memberLabel = (m: ReceiptReportMember) =>
   m.userId === null || m.userId === undefined ? (m.externalName ?? '—') : t('purch.receipt.report.user', { id: m.userId });
 
+interface ReportDraft {
+  readonly conclusion: string;
+  readonly members: readonly ReceiptReportMember[];
+}
+const NO_DELEGATE = { name: '', document: '', capacity: '' };
+
 function ReportTab({
   receipt,
   editable,
-  run,
+  act,
+  fail,
   busy,
 }: {
   readonly receipt: ReceiptDetail;
   readonly editable: boolean;
+  readonly act: Act;
+  readonly fail: (text: string) => void;
   readonly busy: boolean;
-  readonly run: (work: () => Promise<unknown>, done: string) => Promise<void>;
 }) {
   const h = receipt.header;
   const report = useReceiptReport(h.id, true);
   const committee = useReceiptCommittee(h.warehouseId);
-  const [conclusion, setConclusion] = useState<string | undefined>();
-  const [members, setMembers] = useState<readonly ReceiptReportMember[] | undefined>();
-  const [external, setExternal] = useState({ name: '', document: '', capacity: '' });
   const saved = report.data;
-  const shown =
-    members ??
-    saved?.members ??
-    (committee.data ?? []).map<ReceiptReportMember>((m) => ({
-      userId: m.userId,
-      externalName: null,
-      externalDocument: null,
-      externalCapacity: null,
-      role: m.role,
-      signed: false,
-    }));
-  const text = conclusion ?? saved?.conclusion ?? '';
-  const locked = h.status === ReceiptStatus.cancelled;
+  // Serverul primeste procesul-verbal numai pe ciorna; dupa validare el doar se trimite.
+  const locked = h.status !== ReceiptStatus.draft;
+  const readVersion = saved?.rowVersion ?? null;
+  const { version, tracked } = useDocumentVersion(readVersion ?? '');
+  const form = useMergedDraft<ReportDraft>(
+    {
+      conclusion: saved?.conclusion ?? '',
+      members:
+        saved?.members ??
+        (committee.data ?? []).map((m) => ({
+          userId: m.userId,
+          externalName: null,
+          externalDocument: null,
+          externalCapacity: null,
+          role: m.role,
+          signed: false,
+        })),
+    },
+    readVersion,
+    RECEIPT_FORMS,
+    editable && !locked,
+  );
+  const { conclusion, members: shown } = form.draft;
+  // Delegatul extern scris, inca neadaugat la membri, are garda lui: salvarea procesului-verbal nu il cuprinde.
+  const [external, setExternal] = useState(NO_DELEGATE);
+  const externalTexts = [external.name, external.document, external.capacity];
+  useDraftGuard(externalTexts, RECEIPT_FORMS);
+  // Ajustare la randare (UI-19): cand altcineva scoate NIR-ul din ciorna, delegatul nu mai are unde se adauga.
+  if ((!editable || locked) && externalTexts.some((x) => x !== '')) setExternal(NO_DELEGATE);
+  const setMembers = (members: readonly ReceiptReportMember[]) => form.set({ members });
   const chair = shown.some((m) => m.role === Role.chairperson);
   const internal = shown.filter((m) => m.role !== Role.external).length;
 
-  if (report.isLoading)
+  if (report.isLoadingError) return <LoadError message={problemText(report.error)} onRetry={() => void report.refetch()} />;
+  if (report.isLoading || (saved === null && committee.isLoading))
     return (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>
     );
+  // Serverul nu primeste versiunea procesului-verbal, deci acelasi camp schimbat intre timp de altcineva se opreste aici, nu se suprascrie.
+  const isChanged = form.version !== readVersion && form.version !== version;
+  const save = () => {
+    if (isChanged) {
+      fail(t('app.changedByOther'));
+      return;
+    }
+    void act(
+      tracked(async () => ({ rowVersion: await receiptApi.saveReport(h.id, conclusion, [...shown]) })),
+      'purch.receipt.report.saved',
+      ({ rowVersion }) => form.saved(form.draft, rowVersion),
+    );
+  };
   return (
     <>
       <p className="muted small">
@@ -1010,6 +1179,7 @@ function ReportTab({
           <> · {t('purch.receipt.report.sent', { when: dateTimeText(saved.sentToSupplierAt) })}</>
         )}
       </p>
+      {saved === null && committee.isLoadingError && <LoadError message={problemText(committee.error)} onRetry={() => void committee.refetch()} />}
       <table className="simple">
         <thead>
           <tr>
@@ -1086,7 +1256,7 @@ function ReportTab({
                   signed: false,
                 },
               ]);
-              setExternal({ name: '', document: '', capacity: '' });
+              setExternal(NO_DELEGATE);
             }}
           >
             {t('purch.receipt.report.addExternal')}
@@ -1098,24 +1268,26 @@ function ReportTab({
         <textarea
           className="cell-input"
           rows={3}
-          value={text}
+          value={conclusion}
           maxLength={2000}
           disabled={!editable || locked}
-          onChange={(e) => setConclusion(e.target.value)}
+          onChange={(e) => form.set({ conclusion: e.target.value })}
         />
       </label>
-      {editable && !locked && (
+      {editable && h.status !== ReceiptStatus.cancelled && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy}
-            onClick={() => void run(() => receiptApi.saveReport(h.id, text, [...shown]), t('purch.receipt.report.saved'))}
-          >
-            {t('purch.receipt.report.save')}
-          </button>
+          {!locked && (
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
+              {t('purch.receipt.report.save')}
+            </button>
+          )}
           {saved !== null && saved !== undefined && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void run(() => receiptApi.sendReport(h.id), t('purch.receipt.report.sentOk'))}>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || form.isDirty}
+              onClick={() => void act(() => receiptApi.sendReport(h.id), 'purch.receipt.report.sentOk')}
+            >
               {t('purch.receipt.report.send')}
             </button>
           )}

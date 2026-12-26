@@ -106,14 +106,13 @@ export function bestSelection(comparison: Comparison): AwardInput[] {
   );
 }
 
-/** Selecția salvată (cantitățile atribuite din comparare), sau cea mai bună ofertă dacă nu e nimic atribuit. */
-export function currentSelection(comparison: Comparison): AwardInput[] {
-  const saved = comparison.lines.flatMap((l) =>
+/** Atribuirea salvată, cu motivele ei; goală cât cererea nu e atribuită. */
+export function savedSelection(comparison: Comparison): AwardInput[] {
+  return comparison.lines.flatMap((l) =>
     l.candidates
       .filter((c) => Number(c.awardedQty) > 0)
-      .map((c) => ({ rfqLineId: l.rfqLineId, quotationLineId: c.quotationLineId, qty: c.awardedQty, reason: null })),
+      .map((c) => ({ rfqLineId: l.rfqLineId, quotationLineId: c.quotationLineId, qty: c.awardedQty, reason: c.awardReason })),
   );
-  return saved.length > 0 ? saved : bestSelection(comparison);
 }
 
 /** Alege o ofertă pe linie (toată cantitatea), păstrând motivul scris. */

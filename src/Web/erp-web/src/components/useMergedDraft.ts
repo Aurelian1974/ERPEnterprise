@@ -3,6 +3,23 @@ import { useUnsavedChanges, type ChangeScope } from './UnsavedChanges';
 
 type Values = Readonly<Record<string, unknown>>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Valoarea fără forma ei: textul fără spațiile de la capete, zecimalele fără zerourile de la sfârșit, listele indiferent de ordine.
+ * Fără versiune, numai așa se deosebește propria salvare curățată de server („250” → „250.0000”) de modificarea altcuiva.
+ */
+const canonical = (value: unknown): string => {
+  if (typeof value === 'string') {
+    const text = value.trim().replace(',', '.');
+    return JSON.stringify(/^-?\d+\.\d+$/.test(text) ? text.replace(/\.?0+$/, '') : value.trim());
+  }
+  if (Array.isArray(value)) return `[${value.map(canonical).sort().join()}]`;
+  if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? 'null';
+  const fields = Object.entries(value).filter(([, field]) => field !== undefined);
+  return `{${fields
+    .map(([key, field]) => `${key}:${canonical(field)}`)
+    .sort()
+    .join()}}`;
+};
 const keysOf = (...values: readonly Values[]) => [...new Set(values.flatMap((v) => Object.keys(v)))];
 
 interface State {
@@ -15,6 +32,7 @@ interface State {
   readonly conflicts: Readonly<Record<string, string | null>>;
   readonly seen: Values;
   readonly seenVersion: string | null;
+  readonly seenAt: number | undefined;
 }
 
 const isTouched = (state: Pick<State, 'draft' | 'base'>, key: string) => !same(state.draft[key], state.base[key]);
@@ -22,19 +40,20 @@ const isTouched = (state: Pick<State, 'draft' | 'base'>, key: string) => !same(s
 const unresolved = (conflicts: State['conflicts'], state: Pick<State, 'draft' | 'base'>) =>
   Object.fromEntries(Object.entries(conflicts).filter(([key]) => isTouched(state, key)));
 
-function merge(state: State, server: Values, version: string | null): State {
+function merge(state: State, server: Values, version: string | null, readAt: number | undefined): State {
   const draft: Record<string, unknown> = {};
   const conflicts: Record<string, string | null> = { ...state.conflicts };
   // La versiunea propriei salvări, diferențele față de schița trimisă sunt valorile curățate de server („12” → „12.00”), nu altcineva.
   const isOwn = version !== null && version === state.version;
+  const isEqual = version === null ? (a: unknown, b: unknown) => canonical(a) === canonical(b) : same;
   for (const key of keysOf(state.base, state.draft, server)) {
     const keeps = isTouched(state, key);
     draft[key] = keeps ? state.draft[key] : server[key];
-    if (keeps && !isOwn && !(key in conflicts) && !same(server[key], state.base[key])) {
+    if (keeps && !isOwn && !(key in conflicts) && !isEqual(server[key], state.base[key])) {
       conflicts[key] = state.version;
     }
   }
-  return { base: server, draft, version, conflicts: unresolved(conflicts, { draft, base: server }), seen: server, seenVersion: version };
+  return { base: server, draft, version, conflicts: unresolved(conflicts, { draft, base: server }), seen: server, seenVersion: version, seenAt: readAt };
 }
 
 /**
@@ -48,14 +67,24 @@ function merge(state: State, server: Values, version: string | null): State {
  * naviga imediat după el. `reset` („Anulează”, „Renunț”) revine la ultimele valori citite sau salvate și întoarce versiunea lor, pentru
  * o acțiune care pleacă pe loc de la înregistrarea salvată. `acted` reține versiunea întoarsă de o acțiune proprie care nu schimbă câmpurile
  * (activare, aprobare), înaintea recitirii; numai de la o acțiune căreia i s-a trimis versiunea, altfel ar ascunde modificarea altcuiva.
+ * Unde serverul nu ține o versiune, nu poate refuza salvarea: `isChanged` spune că un câmp scris aici a fost schimbat între timp și de
+ * altcineva, iar ecranul oprește singur trimiterea; valoarea citită se compară cu cea trimisă, fără forma ei. Ecranul dă și `readAt`, momentul
+ * citirii (`dataUpdatedAt`): dacă recitirea de după salvare eșuează și altcineva pune la loc valoarea dinainte, citirea următoare e identică cu cea
+ * de pe ecran și numai după moment se vede că e alta. `base` are ultimele valori citite sau salvate.
+ * `editable` false (altcineva a validat documentul ori a închis acordul): ce s-a scris nu se mai poate salva și nu mai e o modificare,
+ * deci schița revine la datele citite; altfel ecranul ar arăta și ar păzi valori care nu mai pleacă nicăieri.
  */
 export function useMergedDraft<T extends object>(
   server: T,
   version: string | null = null,
   scope?: ChangeScope,
+  editable = true,
+  readAt?: number,
 ): {
   readonly draft: T;
+  readonly base: T;
   readonly isDirty: boolean;
+  readonly isChanged: boolean;
   readonly set: (patch: Partial<T>) => void;
   readonly version: string | null;
   readonly saved: (sent: T, version?: string) => void;
@@ -63,12 +92,15 @@ export function useMergedDraft<T extends object>(
   readonly reset: () => string | null;
 } {
   const read = server as Values;
-  const [state, setState] = useState<State>({ base: read, draft: read, version, conflicts: {}, seen: read, seenVersion: version });
-  if (version !== state.seenVersion || !same(read, state.seen)) {
+  const [state, setState] = useState<State>({ base: read, draft: read, version, conflicts: {}, seen: read, seenVersion: version, seenAt: readAt });
+  if (readAt !== state.seenAt || version !== state.seenVersion || !same(read, state.seen)) {
     // Ajustare la randare (UI-19): datele recitite intră în aceeași desenare cu restul ecranului.
-    setState(merge(state, read, version));
+    setState(merge(state, read, version, readAt));
   }
   const isDirty = keysOf(state.base, state.draft).some((key) => isTouched(state, key));
+  if (!editable && isDirty) {
+    setState((s) => ({ ...s, draft: s.base, conflicts: {} }));
+  }
   const { markClean } = useUnsavedChanges(isDirty, scope);
   const set = useCallback(
     (patch: Partial<T>) =>
@@ -92,5 +124,15 @@ export function useMergedDraft<T extends object>(
     return current;
   }, [current]);
   const [first] = Object.values(state.conflicts);
-  return { draft: state.draft as T, isDirty, set, version: first === undefined ? state.version : first, saved, acted, reset };
+  return {
+    draft: state.draft as T,
+    base: state.base as T,
+    isDirty,
+    isChanged: first !== undefined,
+    set,
+    version: first === undefined ? state.version : first,
+    saved,
+    acted,
+    reset,
+  };
 }

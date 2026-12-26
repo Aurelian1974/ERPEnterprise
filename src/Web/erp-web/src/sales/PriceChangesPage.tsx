@@ -189,14 +189,16 @@ function ChangeEditor({
     notes: h?.notes ?? '',
     rows: (change?.lines ?? []).map(rowOf),
   };
-  const { draft: d, isDirty: dirty, set, version, saved: keepSaved, acted, reset } = useMergedDraft(initial, h?.rowVersion ?? null);
+  const draft = h === undefined || h.status === ChangeStatus.draft;
+  const editable = canPrepare && draft;
+  const { draft: d, isDirty: dirty, set, version, saved: keepSaved, acted, reset } = useMergedDraft(initial, h?.rowVersion ?? null, undefined, editable);
   const { rows } = d;
   const setRows = (next: Row[]) => set({ rows: next });
   const [adding, setAdding] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [error, setError] = useState<string | undefined>();
   useDraftGuard(adding?.id);
-  const draft = h === undefined || h.status === ChangeStatus.draft;
-  const editable = canPrepare && draft;
+  // Ajustare la randare (UI-19): dupa ce altcineva aproba modificarea, randul in curs de adaugare nu mai are buton, deci nu mai e pazit.
+  if (!editable && adding !== undefined) setAdding(undefined);
   const value = optionalNumber(d.value);
   const needsValue = d.method !== ChangeMethod.newPrice;
   const valueInvalid = needsValue && (value === null || Number.isNaN(value));

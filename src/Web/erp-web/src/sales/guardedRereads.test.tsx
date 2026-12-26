@@ -196,6 +196,8 @@ const staying: readonly Case[] = [
   ['setările facturării', <InvoicingSettingsTab key="i" user={user} />, { '/api/sales/invoicing-settings': invoicingSettings }, '37', '38'],
   ['setările rapoartelor', <ReportSettingsTab key="o" user={user} />, { '/api/sales/report-settings': reportSettings }, '37', '38'],
 ];
+/** Starea în care înregistrarea nu se mai poate modifica: regula expirată, modificarea aprobată, acordul închis. */
+const finalStatus = [4, 3, 3] as const;
 /** Formularele cu altă urmare a salvării: se închid sau au testul lor. */
 const others: readonly Case[] = [
   ['condițiile clientului', <CustomerTermsPanel key="t" partnerId={3} user={user} />, { '/api/sales/customers/{partnerId}/terms': terms }, OLD, 'Altă notă'],
@@ -306,6 +308,21 @@ describe('recitirea eșuată', () => {
     save();
     await waitFor(() => expect(writes.at(-1)?.body).toMatchObject({ rowVersion: 'V1' }));
   });
+
+  it.each(finalStatus.map((status, i) => [staying[i]?.[0], staying[i] as Case, status] as const))(
+    '%s: după ce altcineva o închide, ce s-a scris nu se mai poate salva, deci nu se mai vede și nu se mai întreabă de el',
+    async (_, scenario, status) => {
+      const { client, next } = await edit(scenario);
+      const [, , reads, value] = scenario;
+      const closed = (answer: unknown): unknown => JSON.parse(JSON.stringify(answer).replaceAll('"status":1', `"status":${status}`).replaceAll('"V1"', '"V2"'));
+      // Lista filtrată pe stare o mai are: altfel regula expirată iese din ea și fișa se închide oricum.
+      changeReads(Object.fromEntries(Object.entries(reads).map(([path, answer]) => [path, path.endsWith('{id}') ? closed(answer) : answer])));
+      await rereadAll(client);
+      expect(screen.queryByDisplayValue(next)).toBeNull();
+      expect(screen.getByDisplayValue(value)).toBeDisabled();
+      await expectClean();
+    },
+  );
 
   it.each(named(staying))('%s: a doua salvare, cu recitirea încă eșuată, pleacă de la versiunea primită', async (_, scenario) => {
     const { next } = await edit(scenario);

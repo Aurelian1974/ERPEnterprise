@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -19,6 +20,7 @@ import {
   useImportShipment,
   useTradeNomenclatures,
   type CustomsDetail,
+  type ImportShipment,
   type InvoiceTrade,
 } from './importApi';
 import {
@@ -48,37 +50,13 @@ import {
   type TradeDraft,
 } from './importFormModel';
 import { problemText } from './purchasingApi';
+import { trailKeys } from './trailApi';
 
 // Formularele de editare ale importului (02.04 A6): liniile DVI-ului (a6-01), comerțul exterior al facturii (a6-04), ratele vamale cu
 // grupurile de țări și fișa dosarului de import. Serverul recalculează taxele; formularul doar validează forma înainte de trimitere.
 
-/** Salvarea cu starea comună: ocupat, eroarea serverului, notificarea și reîmprospătarea datelor importului. */
-function useSave() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const running = useRef(false);
-  const save = async <T,>(work: () => Promise<T>, done: string, after?: (result: T) => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      const result = await work();
-      await queryClient.invalidateQueries({ queryKey: importKeys.all });
-      await queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
-      notify(done);
-      after?.(result);
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
-  return { error, setError, busy, save };
-}
+/** O scriere din formularele importului: recitește datele importului, facturile și drumul documentelor. */
+const useImportSave = () => useServerAction(importKeys.all, invoiceKeys.all, trailKeys.all);
 
 function FieldError({ problem }: { readonly problem: TextKey | undefined }) {
   return problem === undefined ? null : (
@@ -172,22 +150,24 @@ const CUSTOMS_LINE_FIELDS: readonly { key: keyof CustomsLineDraft; label: TextKe
 
 /** a6-01: editarea DVI-ului în ciornă: antetul și liniile; taxa sau TVA-ul lăsate goale se calculează pe server din rate. */
 export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsDetail; readonly onClose: () => void }) {
-  const [draft, setDraft] = useState<CustomsDraft>(() => customsDraft(detail));
+  const { rowVersion, ...read } = customsDraft(detail);
+  const form = useMergedDraft<Omit<CustomsDraft, 'rowVersion'>>(read, rowVersion);
+  const { set, version, draft: fields } = form;
+  const draft = useMemo<CustomsDraft>(() => ({ ...fields, rowVersion: version ?? rowVersion }), [fields, version, rowVersion]);
   const [touched, setTouched] = useState(false);
   const [warnings, setWarnings] = useState<readonly string[]>([]);
-  const { error, busy, save } = useSave();
+  const { error, busy, run } = useImportSave();
   const problems = useMemo(() => customsProblems(draft), [draft]);
   const shown = touched ? problems : {};
-  const set = (patch: Partial<CustomsDraft>) => setDraft((d) => ({ ...d, ...patch }));
-  const setLine = (index: number, patch: Partial<CustomsLineDraft>) =>
-    setDraft((d) => ({ ...d, lines: d.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
+  const setLine = (index: number, patch: Partial<CustomsLineDraft>) => set({ lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
   const submit = () => {
     setTouched(true);
     if (Object.keys(problems).length > 0) return;
-    void save(
+    void run(
       () => importApi.saveCustoms(customsPayload(detail.header.id, draft)),
-      t('purch.imp.customsSaved'),
+      'purch.imp.customsSaved',
       (r) => {
+        form.saved(fields, r.rowVersion);
         setWarnings(r.warnings);
         if (r.warnings.length === 0) onClose();
       },
@@ -304,7 +284,7 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
                     type="button"
                     className="btn ghost small"
                     aria-label={t('purch.imp.removeLine', { n: String(i + 1) })}
-                    onClick={() => setDraft((d) => ({ ...d, lines: d.lines.filter((_, x) => x !== i) }))}
+                    onClick={() => set({ lines: draft.lines.filter((_, x) => x !== i) })}
                   >
                     ✕
                   </button>
@@ -316,7 +296,7 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
       </div>
       <FieldError problem={shown.lines} />
       <div className="actions">
-        <button type="button" className="btn" onClick={() => setDraft((d) => ({ ...d, lines: [...d.lines, emptyCustomsLine()] }))}>
+        <button type="button" className="btn" onClick={() => set({ lines: [...draft.lines, emptyCustomsLine()] })}>
           {t('purch.imp.addLine')}
         </button>
         <span className="spacer" />
@@ -333,24 +313,36 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
 
 /** a6-04: editarea datelor de comerț exterior ale facturii în ciornă (livrarea, transportul, natura tranzacției, NC8, originea și masa pe linii). */
 export function InvoiceTradeForm({ invoiceId, trade, onClose }: { readonly invoiceId: number; readonly trade: InvoiceTrade; readonly onClose: () => void }) {
-  const [draft, setDraft] = useState<TradeDraft>(() => tradeDraft(trade));
+  const form = useMergedDraft<TradeDraft>(tradeDraft(trade), null, 'card:trade');
+  const { draft, set } = form;
   const [touched, setTouched] = useState(false);
   const nomenclatures = useTradeNomenclatures();
-  const { error, busy, save } = useSave();
+  const { error, setError, busy, run } = useImportSave();
   const problems = useMemo(() => tradeProblems(draft), [draft]);
   const shown = touched ? problems : {};
-  const set = (patch: Partial<TradeDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setLine = (index: number, patch: Partial<TradeDraft['lines'][number]>) =>
-    setDraft((d) => ({ ...d, lines: d.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
+    set({ lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
   const n = nomenclatures.data;
   const submit = () => {
     setTouched(true);
     if (Object.keys(problems).length > 0) return;
-    void save(() => importApi.saveTrade(invoiceId, tradePayload(draft)), t('purch.imp.tradeSaved'), onClose);
+    if (form.isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    void run(
+      () => importApi.saveTrade(invoiceId, tradePayload(draft)),
+      'purch.imp.tradeSaved',
+      () => {
+        form.saved(draft);
+        onClose();
+      },
+    );
   };
   return (
     <div aria-label={t('purch.imp.tradeEdit')}>
       {error !== undefined && <ErrorBanner message={error} />}
+      {nomenclatures.isLoadingError && <LoadError message={problemText(nomenclatures.error)} onRetry={() => void nomenclatures.refetch()} />}
       <div className="form-grid">
         <label className="field">
           <span>Incoterm</span>
@@ -481,6 +473,12 @@ export function InvoiceTradeForm({ invoiceId, trade, onClose }: { readonly invoi
 const MEASURE_LABEL: Record<number, TextKey> = { 1: 'purch.imp.measure.1', 2: 'purch.imp.measure.2', 3: 'purch.imp.measure.3' };
 const todayIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
 
+// Rata și grupul de țări au fiecare formularul lui: deschiderea altui rând întreabă numai de formularul pe care îl înlocuiește (UI-18).
+const RATE_FORM = 'card:rate';
+const GROUP_FORM = 'card:group';
+/** Rândul deschis în formular, pentru comparația cu cel ales; rata și grupul nu au versiune. */
+const opened = (row: { readonly id: number } | 'new') => ({ id: row === 'new' ? null : row.id });
+
 /** Formularul unei rate vamale (nouă sau existentă). */
 function DutyRateForm({
   rate,
@@ -491,16 +489,27 @@ function DutyRateForm({
   readonly groups: readonly CountryGroup[];
   readonly onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<DutyRateDraft>(() => dutyRateDraft(rate, todayIso()));
+  const form = useMergedDraft<DutyRateDraft>(dutyRateDraft(rate, todayIso()), null, RATE_FORM);
+  const { draft, set } = form;
   const [touched, setTouched] = useState(false);
-  const { error, busy, save } = useSave();
+  const { error, setError, busy, run } = useImportSave();
   const problems = useMemo(() => dutyRateProblems(draft), [draft]);
   const shown = touched ? problems : {};
-  const set = (patch: Partial<DutyRateDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const submit = () => {
     setTouched(true);
     if (Object.keys(problems).length > 0) return;
-    void save(() => importApi.saveDutyRate(dutyRatePayload(draft)), t('purch.imp.rateSaved'), onClose);
+    if (form.isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    void run(
+      () => importApi.saveDutyRate(dutyRatePayload(draft)),
+      'purch.imp.rateSaved',
+      () => {
+        form.saved(draft);
+        onClose();
+      },
+    );
   };
   return (
     <div className="card" aria-label={t(rate === undefined ? 'purch.imp.rateNew' : 'purch.imp.rateEdit')}>
@@ -585,20 +594,33 @@ function DutyRateForm({
 }
 
 function CountryGroupForm({ group, onClose }: { readonly group: CountryGroup | undefined; readonly onClose: () => void }) {
-  const [draft, setDraft] = useState<CountryGroupDraft>(() =>
+  const form = useMergedDraft<CountryGroupDraft>(
     group === undefined
       ? { id: null, code: '', name: '', isActive: true, countries: '' }
       : { id: group.id, code: group.code, name: group.name, isActive: group.isActive, countries: group.countries.join(', ') },
+    null,
+    GROUP_FORM,
   );
+  const { draft, set } = form;
   const [touched, setTouched] = useState(false);
-  const { error, busy, save } = useSave();
+  const { error, setError, busy, run } = useImportSave();
   const problems = useMemo(() => countryGroupProblems(draft), [draft]);
   const shown = touched ? problems : {};
-  const set = (patch: Partial<CountryGroupDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const submit = () => {
     setTouched(true);
     if (Object.keys(problems).length > 0) return;
-    void save(() => importApi.saveCountryGroup(countryGroupPayload(draft)), t('purch.imp.groupSaved'), onClose);
+    if (form.isChanged) {
+      setError(t('app.changedByOther'));
+      return;
+    }
+    void run(
+      () => importApi.saveCountryGroup(countryGroupPayload(draft)),
+      'purch.imp.groupSaved',
+      () => {
+        form.saved(draft);
+        onClose();
+      },
+    );
   };
   return (
     <div className="card" aria-label={t(group === undefined ? 'purch.imp.groupNew' : 'purch.imp.groupEdit')}>
@@ -635,6 +657,16 @@ export function CustomsTariffPage() {
   const [editingRate, setEditingRate] = useState<DutyRate | 'new' | undefined>();
   const [editingGroup, setEditingGroup] = useState<CountryGroup | 'new' | undefined>();
   const groupList = groups.data ?? [];
+  // Ajustare la randare (UI-19): formularul deschis urmează rândul recitit, ca salvarea să nu pornească de la valorile de la deschidere. Rata
+  // care nu mai e în lista filtrată rămâne cea citită ultima dată.
+  const readRate = editingRate === undefined || editingRate === 'new' ? undefined : rates.data?.find((r) => r.id === editingRate.id);
+  if (readRate !== undefined && readRate !== editingRate) setEditingRate(readRate);
+  const readGroup = editingGroup === undefined || editingGroup === 'new' ? undefined : groupList.find((g) => g.id === editingGroup.id);
+  if (readGroup !== undefined && readGroup !== editingGroup) setEditingGroup(readGroup);
+  const openRate = (next: DutyRate | 'new') =>
+    openRecord(editingRate === undefined ? undefined : opened(editingRate), opened(next), () => setEditingRate(next), RATE_FORM);
+  const openGroup = (next: CountryGroup | 'new') =>
+    openRecord(editingGroup === undefined ? undefined : opened(editingGroup), opened(next), () => setEditingGroup(next), GROUP_FORM);
   const groupName = (id: number | null | undefined) => groupList.find((g) => g.id === id)?.code ?? '';
   return (
     <div className="page wide purchasing-page">
@@ -661,7 +693,7 @@ export function CustomsTariffPage() {
             </button>
           </form>
           {canEdit && (
-            <button type="button" className="btn primary" onClick={() => setEditingRate('new')}>
+            <button type="button" className="btn primary" onClick={() => openRate('new')}>
               {t('purch.imp.rateNew')}
             </button>
           )}
@@ -706,7 +738,7 @@ export function CustomsTariffPage() {
                 <td>{t(r.source === 1 ? 'purch.imp.source.1' : 'purch.imp.source.2')}</td>
                 {canEdit && (
                   <td>
-                    <button type="button" className="btn ghost small" onClick={() => setEditingRate(r)}>
+                    <button type="button" className="btn ghost small" onClick={() => openRate(r)}>
                       {t('purch.imp.edit')}
                     </button>
                   </td>
@@ -728,7 +760,7 @@ export function CustomsTariffPage() {
           <h2>{t('purch.imp.groups')}</h2>
           <span className="spacer" />
           {canEdit && (
-            <button type="button" className="btn" onClick={() => setEditingGroup('new')}>
+            <button type="button" className="btn" onClick={() => openGroup('new')}>
               {t('purch.imp.groupNew')}
             </button>
           )}
@@ -760,7 +792,7 @@ export function CustomsTariffPage() {
                 <td>{g.isActive ? '✓' : '—'}</td>
                 {canEdit && (
                   <td>
-                    <button type="button" className="btn ghost small" onClick={() => setEditingGroup(g)}>
+                    <button type="button" className="btn ghost small" onClick={() => openGroup(g)}>
                       {t('purch.imp.edit')}
                     </button>
                   </td>
@@ -788,32 +820,39 @@ const DOCUMENT_LINK: Record<string, (id: number) => string> = {
   'Purchasing.ImportCustomsDeclaration': (id) => `/achizitii/dvi/${String(id)}`,
 };
 
-function ShipmentForm({ initial }: { readonly initial: ShipmentDraft }) {
+/** Formularul dosarului, nou (`shipment` lipsă) sau existent; serverul întoarce la salvare numai id-ul, deci versiunea nouă vine din recitire. */
+function ShipmentForm({ shipment }: { readonly shipment: ImportShipment | undefined }) {
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<ShipmentDraft>(initial);
+  const { rowVersion, ...read } = shipmentDraft(shipment);
+  const form = useMergedDraft<Omit<ShipmentDraft, 'rowVersion'>>(read, rowVersion);
+  const { set, version, draft: fields } = form;
+  const draft = useMemo<ShipmentDraft>(() => ({ ...fields, rowVersion: version }), [fields, version]);
   const [touched, setTouched] = useState(false);
   const nomenclatures = useTradeNomenclatures();
-  const { error, busy, save } = useSave();
+  const { error, busy, run } = useImportSave();
   const problems = useMemo(() => shipmentProblems(draft), [draft]);
   const shown = touched ? problems : {};
-  const set = (patch: Partial<ShipmentDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setCost = (index: number, patch: Partial<ShipmentDraft['expectedCosts'][number]>) =>
-    setDraft((d) => ({ ...d, expectedCosts: d.expectedCosts.map((c, i) => (i === index ? { ...c, ...patch } : c)) }));
+    set({ expectedCosts: draft.expectedCosts.map((c, i) => (i === index ? { ...c, ...patch } : c)) });
   const n = nomenclatures.data;
-  const submit = () => {
+  const submit = async () => {
     setTouched(true);
     if (Object.keys(problems).length > 0) return;
-    void save(
+    let id = 0;
+    const done = await run(
       () => importApi.saveShipment(shipmentPayload(draft)),
-      t('purch.imp.shipmentSaved'),
-      (id) => {
-        if (draft.id === null) void navigate(`/achizitii/importuri/${String(id)}`, { replace: true });
+      'purch.imp.shipmentSaved',
+      (saved) => {
+        id = saved;
+        form.saved(fields);
       },
     );
+    if (done === true && draft.id === null) void navigate(`/achizitii/importuri/${String(id)}`, { replace: true });
   };
   return (
     <>
       {error !== undefined && <ErrorBanner message={error} />}
+      {nomenclatures.isLoadingError && <LoadError message={problemText(nomenclatures.error)} onRetry={() => void nomenclatures.refetch()} />}
       <section className="card">
         <div className="form-grid">
           <LabeledInput label={t('purch.shipment.number')} value={draft.number} maxLength={30} onChange={(number) => set({ number })} />
@@ -930,7 +969,7 @@ function ShipmentForm({ initial }: { readonly initial: ShipmentDraft }) {
                       type="button"
                       className="btn ghost small"
                       aria-label={t('purch.imp.removeCost', { n: String(i + 1) })}
-                      onClick={() => setDraft((d) => ({ ...d, expectedCosts: d.expectedCosts.filter((_, x) => x !== i) }))}
+                      onClick={() => set({ expectedCosts: draft.expectedCosts.filter((_, x) => x !== i) })}
                     >
                       ✕
                     </button>
@@ -948,7 +987,7 @@ function ShipmentForm({ initial }: { readonly initial: ShipmentDraft }) {
           </tbody>
         </table>
         <div className="actions">
-          <button type="button" className="btn" onClick={() => setDraft((d) => ({ ...d, expectedCosts: [...d.expectedCosts, emptyExpectedCost()] }))}>
+          <button type="button" className="btn" onClick={() => set({ expectedCosts: [...draft.expectedCosts, emptyExpectedCost()] })}>
             {t('purch.imp.addCost')}
           </button>
         </div>
@@ -970,7 +1009,7 @@ function ShipmentForm({ initial }: { readonly initial: ShipmentDraft }) {
         <Link className="btn" to="/achizitii/importuri">
           {t('purch.imp.back')}
         </Link>
-        <button type="button" className="btn primary" disabled={busy} onClick={submit}>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void submit()}>
           {t('purch.imp.save')}
         </button>
       </div>
@@ -986,8 +1025,8 @@ export function ImportShipmentPage() {
   const detail = useImportShipment(valid ? shipmentId : undefined);
   const title = shipmentId === undefined ? t('purch.imp.shipmentNew') : t('purch.imp.shipmentHeading', { number: detail.data?.number ?? '' });
   let body;
-  if (shipmentId === undefined) body = <ShipmentForm key="new" initial={shipmentDraft(undefined)} />;
-  else if (detail.data !== undefined) body = <ShipmentForm key={`${String(detail.data.id)}:${detail.data.rowVersion}`} initial={shipmentDraft(detail.data)} />;
+  if (shipmentId === undefined) body = <ShipmentForm key="new" shipment={undefined} />;
+  else if (detail.data !== undefined) body = <ShipmentForm key={detail.data.id} shipment={detail.data} />;
   else
     body = detail.isError ? (
       <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} />

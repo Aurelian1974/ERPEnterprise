@@ -4,6 +4,8 @@ export const ro = {
   'app.loading': 'Se încarcă…',
   'app.loadError': 'Datele nu au putut fi încărcate. Reîncercați sau contactați administratorul.',
   'app.reloadError': 'Datele de pe ecran nu au putut fi reîncărcate, deci pot fi vechi. Reîncercați înainte de a continua.',
+  'app.changedByOther':
+    'Altcineva a schimbat între timp câmpuri modificate aici, deci salvarea nu se poate face peste acea modificare. Notați ce ați scris și redeschideți ecranul.',
   'app.retry': 'Reîncearcă',
   'app.skipToContent': 'Sari la conținut',
   'header.company': 'Firma curentă',
@@ -5956,6 +5958,8 @@ export const ro = {
   'purch.perfcfg.criteriaHelp':
     'Fiecare criteriu se notează 1–5 în evaluare. Un criteriu folosit nu se șterge, se dezactivează; evaluările deja create își păstrează criteriile.',
   'purch.perfcfg.criteriaSaved': 'Criteriile de evaluare au fost salvate.',
+  'purch.perfcfg.criteriaReread': 'Lista a fost recitită și are și modificările altcuiva. Verificați-o, apoi salvați din nou.',
+  'purch.perfcfg.criteriaChanged': 'Un criteriu modificat aici a fost schimbat între timp de altcineva. Apăsați „Anulează” ca să vedeți valorile salvate.',
   'purch.perfcfg.col.code': 'Cod',
   'purch.perfcfg.col.name': 'Criteriu',
   'purch.perfcfg.col.required': 'Obligatoriu',
@@ -6215,6 +6219,8 @@ export const ro = {
   'purch.order.confirm.journal': 'Jurnalul păstrează fiecare confirmare; dacă furnizorul revine cu altă dată, o înregistrezi la fel.',
   'purch.order.confirm.needsDecision':
     'Salvarea cere o decizie pe fiecare diferență, iar cantitățile și prețurile trebuie să fie valide (cantitatea confirmată nu depășește cea comandată).',
+  'purch.order.confirm.changed':
+    'Altcineva a schimbat între timp comanda în câmpuri completate aici, deci confirmarea nu se poate salva peste acea modificare. Renunțați și deschideți din nou confirmarea.',
   'purch.order.confirm.cancel': 'Renunță',
   'purch.order.confirm.save': 'Salvează confirmarea',
   'purch.order.confirm.saved': 'Confirmarea a fost salvată.',
@@ -7195,6 +7201,7 @@ export const ro = {
   'purch.req.lineStatus': 'Linie',
   'purch.req.reject': 'Respinge linia',
   'purch.req.rejectedLine': 'Respinsă',
+  'purch.req.qtyReason': 'Scrieți în comentariu motivul pentru care ați schimbat cantitatea aprobată.',
   'purch.req.activeLine': 'Activă',
   'purch.req.decision': 'Decizie',
   'purch.req.decision.1': 'Aprobat',

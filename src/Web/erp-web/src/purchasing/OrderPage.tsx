@@ -1,12 +1,15 @@
-import { useState, type ReactNode, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router';
 import { openPdf } from '../api/download';
 import { Printer } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { PageHelp } from '../components/PageHelp';
-import { useNotifier } from '../components/Notifier';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { ACTION_FORM, useActionForm } from '../components/useActionForm';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useLeave } from '../components/useLeave';
+import { useServerAction } from '../components/useServerAction';
 import { timeZone } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -33,6 +36,7 @@ import {
 } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
+import { trailKeys } from './trailApi';
 import { LoadError } from '../components/LoadError';
 
 export const dateTimeText = (iso: string) => new Date(iso).toLocaleString('ro-RO', { timeZone, dateStyle: 'short', timeStyle: 'short' });
@@ -125,6 +129,8 @@ function ReasonForm({
 }) {
   const [reason, setReason] = useState('');
   const [supplierFault, setSupplierFault] = useState(true);
+  // Motivul singur ramane fara confirmare; cu bifa vinei formularul are doua campuri, deci e pazit (UI-18).
+  useDraftGuard(askFault === true ? [reason, supplierFault] : null, ACTION_FORM);
   const missing = required && reason.trim() === '';
   return (
     <div className="banner warn reason-form">
@@ -157,7 +163,8 @@ function ReasonForm({
 const APPROVER_LABEL: Record<number, TextKey> = { 1: 'purch.order.approver.1', 2: 'purch.order.approver.2', 3: 'purch.order.approver.3' };
 const DECISION_LABEL: Record<number, TextKey> = { 1: 'purch.order.decision.1', 2: 'purch.order.decision.2', 3: 'purch.order.decision.3' };
 
-type Action = 'withdraw' | 'cancel' | 'close' | 'reject' | 'return';
+/** Formularul de actiune deschis; inchiderea restului e pe toata comanda (`close:all`) sau pe linia cu acest id. */
+type Action = 'withdraw' | 'cancel' | 'close:all' | `close:${number}`;
 type Tab = 'lines' | 'deliveries' | 'trail';
 
 /**
@@ -167,53 +174,63 @@ type Tab = 'lines' | 'deliveries' | 'trail';
 export function OrderPage() {
   return (
     <OrderScreen title={(o) => t('purch.order.heading', { number: orderLabel(o.header.number, o.header.id) })}>
-      {(order) => <OrderBody order={order} />}
+      {(order) => <OrderBody key={order.header.id} order={order} />}
     </OrderScreen>
   );
 }
 
 function OrderBody({ order }: { readonly order: OrderDetail }) {
   const h = order.header;
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const leave = useLeave();
   const user = useCurrentUser();
   const pending = usePendingApprovals();
   const plan = useApprovalPlan(h.id, h.status === OrderStatus.pendingApproval || h.status === OrderStatus.approved);
   const [tab, setTab] = useState<Tab>('lines');
-  const [action, setAction] = useState<Action | undefined>();
-  const [lineToClose, setLineToClose] = useState<number | null>(null);
+  const { form: action, open, close } = useActionForm<Action>();
   const [comment, setComment] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
+  const { busy, error, setError, run } = useServerAction(orderKeys.all, orderKeys.pending, trailKeys.all);
   const can = (permission: string) => user.data?.permissions.includes(permission) ?? false;
   const canManage = can('Purch.Order.Manage');
   const mine = (pending.data ?? []).some((p) => p.documentType === 'PurchaseOrder' && p.documentId === h.id);
 
-  const run = async (work: () => Promise<unknown>, done: string, after?: () => void) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      await work();
-      await Promise.all([queryClient.invalidateQueries({ queryKey: orderKeys.all }), queryClient.invalidateQueries({ queryKey: orderKeys.pending })]);
-      setAction(undefined);
-      setComment('');
-      notify(done);
-      after?.();
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+  const isOpen = (l: OrderLine) => !l.isClosed && hasOpenQty(l);
+  const rest = order.lines.some(isOpen);
+  const pendingApproval = h.status === OrderStatus.pendingApproval;
+  const canClose = isAfterSend(h.status) && canManage;
+  const allowed: Record<'withdraw' | 'cancel' | 'closeRest', boolean> = {
+    withdraw: canWithdraw(h.status) && canManage,
+    cancel: !isTerminal(h.status) && h.number !== null && can('Purch.Order.Cancel'),
+    closeRest: canClose && rest,
   };
+  const closing = action?.startsWith('close:') === true;
+  const lineToClose = !closing || action === 'close:all' ? null : Number(action?.slice('close:'.length));
+  const isStillAllowed =
+    action === undefined ||
+    (action === 'withdraw' || action === 'cancel'
+      ? allowed[action]
+      : allowed.closeRest && (lineToClose === null || order.lines.some((l) => l.id === lineToClose && isOpen(l))));
+  // Ajustari la randare (UI-19): cand altcineva schimba starea comenzii, formularul si comentariul actiunii care nu se mai poate face dispar.
+  if (!isStillAllowed) close();
+  if (!pendingApproval && comment !== '') setComment('');
 
-  const decide = (decision: 1 | 2 | 3) => run(() => orderApi.decide(h.id, decision, comment), t(`purch.order.decided.${decision}`));
-  const rest = order.lines.some((l) => !l.isClosed && hasOpenQty(l));
+  /** Actiunile fara formular pleaca de la comanda salvata: inchiderea inceputa a restului se pierde numai cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
+      if (closing) close();
+      work();
+    }, 'form');
+  const decide = (decision: 1 | 2 | 3) =>
+    actOnSaved(
+      () =>
+        void run(
+          () => orderApi.decide(h.id, decision, comment),
+          `purch.order.decided.${decision}`,
+          () => setComment(''),
+        ),
+    );
+  const remove = async () => {
+    if (await run(() => orderApi.remove(h.id), 'purch.order.deleted')) leave('/achizitii/comenzi');
+  };
 
   return (
     <>
@@ -278,29 +295,23 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
           )}
           {h.status === OrderStatus.draft && canManage && (
             <>
-              <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => orderApi.submit(h.id), t('purch.order.submitted'))}>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy}
+                onClick={() => actOnSaved(() => void run(() => orderApi.submit(h.id), 'purch.order.submitted'))}
+              >
                 {t('purch.order.act.submit')}
               </button>
               {h.number === null && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => orderApi.remove(h.id),
-                      t('purch.order.deleted'),
-                      () => void navigate('/achizitii/comenzi'),
-                    )
-                  }
-                >
+                <button type="button" className="btn" disabled={busy} onClick={() => actOnSaved(() => void remove())}>
                   {t('purch.order.act.delete')}
                 </button>
               )}
             </>
           )}
-          {canWithdraw(h.status) && canManage && (
-            <button type="button" className="btn" disabled={busy} onClick={() => setAction('withdraw')}>
+          {allowed.withdraw && (
+            <button type="button" className="btn" disabled={busy} onClick={() => open('withdraw')}>
               {t('purch.order.act.withdraw')}
             </button>
           )}
@@ -309,7 +320,7 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
               {t('purch.order.act.send')}
             </Link>
           )}
-          {isAfterSend(h.status) && canManage && (
+          {canClose && (
             <Link className="btn" to={`/achizitii/comenzi/${h.id}/confirmare`}>
               {t('purch.order.act.confirmation')}
             </Link>
@@ -319,21 +330,13 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
               {t('purch.order.act.revisions')}
             </Link>
           )}
-          {isAfterSend(h.status) && canManage && rest && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => {
-                setLineToClose(null);
-                setAction('close');
-              }}
-            >
+          {allowed.closeRest && (
+            <button type="button" className="btn" disabled={busy} onClick={() => open('close:all')}>
               {t('purch.order.act.closeRest')}
             </button>
           )}
-          {!isTerminal(h.status) && h.number !== null && can('Purch.Order.Cancel') && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => setAction('cancel')}>
+          {allowed.cancel && (
+            <button type="button" className="btn danger" disabled={busy} onClick={() => open('cancel')}>
               {t('purch.order.act.cancel')}
             </button>
           )}
@@ -344,8 +347,8 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
             action={t('purch.order.act.withdraw')}
             required={false}
             busy={busy}
-            onCancel={() => setAction(undefined)}
-            onSubmit={(reason) => void run(() => orderApi.withdraw(h.id, reason), t('purch.order.withdrawn'))}
+            onCancel={close}
+            onSubmit={(reason) => void run(() => orderApi.withdraw(h.id, reason), 'purch.order.withdrawn', close)}
           />
         )}
         {action === 'cancel' && (
@@ -355,24 +358,25 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
             required
             danger
             busy={busy}
-            onCancel={() => setAction(undefined)}
-            onSubmit={(reason) => void run(() => orderApi.cancel(h.id, reason), t('purch.order.cancelled'))}
+            onCancel={close}
+            onSubmit={(reason) => void run(() => orderApi.cancel(h.id, reason), 'purch.order.cancelled', close)}
           />
         )}
-        {action === 'close' && (
+        {closing && (
           <ReasonForm
+            key={action}
             label={t(lineToClose === null ? 'purch.order.reason.closeAll' : 'purch.order.reason.closeLine')}
             action={t('purch.order.act.closeRest')}
             required
             busy={busy}
             askFault
-            onCancel={() => setAction(undefined)}
-            onSubmit={(reason, fault) => void run(() => orderApi.closeRest(h.id, lineToClose, reason, fault), t('purch.order.closedRest'))}
+            onCancel={close}
+            onSubmit={(reason, fault) => void run(() => orderApi.closeRest(h.id, lineToClose, reason, fault), 'purch.order.closedRest', close)}
           />
         )}
       </section>
 
-      {h.status === OrderStatus.pendingApproval && (
+      {pendingApproval && (
         <section className="card" aria-labelledby="appr-title">
           <h2 id="appr-title">{t('purch.order.approval')}</h2>
           {plan.data !== undefined && (
@@ -402,13 +406,13 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
                 <textarea className="cell-input" rows={2} value={comment} maxLength={1000} onChange={(e) => setComment(e.target.value)} />
               </label>
               <div className="actions">
-                <button type="button" className="btn danger" disabled={busy || comment.trim() === ''} onClick={() => void decide(3)}>
+                <button type="button" className="btn danger" disabled={busy || comment.trim() === ''} onClick={() => decide(3)}>
                   {t('purch.order.act.reject')}
                 </button>
-                <button type="button" className="btn" disabled={busy || comment.trim() === ''} onClick={() => void decide(2)}>
+                <button type="button" className="btn" disabled={busy || comment.trim() === ''} onClick={() => decide(2)}>
                   {t('purch.order.act.return')}
                 </button>
-                <button type="button" className="btn primary" disabled={busy} onClick={() => void decide(1)}>
+                <button type="button" className="btn primary" disabled={busy} onClick={() => decide(1)}>
                   {t('purch.order.act.approve')}
                 </button>
               </div>
@@ -433,12 +437,9 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
           {tab === 'lines' && (
             <LinesTable
               order={order}
-              canClose={canManage && isAfterSend(h.status)}
-              onClose={(lineId) => {
-                setLineToClose(lineId);
-                setAction('close');
-              }}
-              onReopen={(lineId) => void run(() => orderApi.reopenLine(h.id, lineId), t('purch.order.reopened'))}
+              canClose={canClose}
+              onClose={(lineId) => open(`close:${lineId}`)}
+              onReopen={(lineId) => actOnSaved(() => void run(() => orderApi.reopenLine(h.id, lineId), 'purch.order.reopened'))}
             />
           )}
           {tab === 'deliveries' && <DeliveriesTable order={order} />}

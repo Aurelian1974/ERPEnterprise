@@ -119868,7 +119868,8 @@
           "comparablePriceRon",
           "score",
           "isBest",
-          "awardedQty"
+          "awardedQty",
+          "awardReason"
         ],
         "type": "object",
         "properties": {
@@ -119937,6 +119938,12 @@
           "awardedQty": {
             "type": "string",
             "format": "decimal"
+          },
+          "awardReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

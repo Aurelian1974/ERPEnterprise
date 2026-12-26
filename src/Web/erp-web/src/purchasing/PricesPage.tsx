@@ -1,12 +1,14 @@
-import { useMemo, useState, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -31,6 +33,7 @@ import {
   type LineDraft,
   type ListDraft,
   type ListErrors,
+  type PriceListDetail,
   type PriceListRow,
   type ProposedPrice,
 } from './pricesApi';
@@ -38,8 +41,13 @@ import { parseDecimal, problemText } from './purchasingApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 
-/** Starea formularului fara campurile de ajutor (cheia liniei, articolul din selector), ca sa nu conteze ca modificare completarea lor automata. */
-const signature = (d: ListDraft) => JSON.stringify({ header: d.header, lines: d.lines.map((line) => ({ ...line, key: 0, itemId: null })) });
+/** Lista citită, cu cheile liniilor date de locul lor (negative, deci altele decât ale liniilor adăugate): recitirea ei nu e o modificare. */
+const savedList = (detail: PriceListDetail): ListDraft => {
+  const list = draftOfList(detail);
+  return { ...list, lines: list.lines.map((line, index) => ({ ...line, key: -(index + 1) })) };
+};
+/** Textul liniei fără cheie: spune dacă o linie din formular e una dintre cele salvate. */
+const lineText = (line: LineDraft) => JSON.stringify({ ...line, key: 0 });
 
 const today = () => todayIso();
 
@@ -216,9 +224,7 @@ function OpenedList({ id, onCopy, onGone }: { readonly id: number | undefined; r
       </section>
     );
   }
-  return (
-    <ListEditor key={`${id}-${detail.data.header.rowVersion}`} initial={draftOfList(detail.data)} onSaved={() => undefined} onGone={onGone} onCopy={onCopy} />
-  );
+  return <ListEditor key={id} initial={savedList(detail.data)} onSaved={() => undefined} onGone={onGone} onCopy={onCopy} />;
 }
 
 function ListEditor({
@@ -235,82 +241,81 @@ function ListEditor({
   readonly onCopy?: (d: ListDraft) => void;
 }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const currencies = useCurrencies();
-  const [draft, setDraft] = useState<ListDraft>(initial);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
+  const { id, status, rowVersion, ...fields } = initial.header;
+  const isNew = id === null;
+  const editable = status === PriceListStatus.draft;
+  const server = { ...fields, lines: initial.lines };
+  const { draft: values, base, isDirty: dirty, set, version, saved, reset } = useMergedDraft(server, rowVersion, undefined, editable);
+  const { lines, ...header } = values;
+  const h = { ...header, id, status, rowVersion: version };
+  const draft: ListDraft = { header: h, lines };
+  // Articolul variantelor alese aici, pentru setul de UM: completarea lui nu e o modificare a listei.
+  const [itemOfVariant, setItemOfVariant] = useState<Readonly<Record<number, number>>>(() =>
+    Object.fromEntries(initial.lines.flatMap((l) => (l.itemVariantId === null || l.itemId === null ? [] : [[l.itemVariantId, l.itemId]]))),
+  );
+  const itemOf = (l: LineDraft) => (l.itemVariantId === null ? null : (itemOfVariant[l.itemVariantId] ?? null));
+  const { busy, error, setError, run } = useServerAction(priceKeys.all);
   const [tab, setTab] = useState<'lines' | 'header'>('lines');
-  const [closing, setClosing] = useState<string | undefined>();
-  const h = draft.header;
-  const isNew = h.id === null;
-  const editable = h.status === PriceListStatus.draft;
-  const dirty = signature(draft) !== signature(initial);
-  useUnsavedChanges(dirty);
+  const [closingDate, setClosing] = useState<string | undefined>();
+  // Lista închisă între timp de altcineva nu se mai închide o dată.
+  const closing = status === PriceListStatus.active ? closingDate : undefined;
+  const savedLines = new Set(initial.lines.map(lineText));
+  /** Importul scrie antetul din formular și liniile din fișier: liniile și notele nesalvate s-ar pierde. */
+  const importLoses = dirty && (h.notes !== initial.header.notes || lines.some((l) => !savedLines.has(lineText(l))));
   const errors = validateList(draft);
   const [showErrors, setShowErrors] = useState(false);
   const shown: ListErrors = showErrors ? errors : { header: {}, lines: new Map() };
-  const setHeader = (patch: Partial<ListDraft['header']>) => setDraft({ ...draft, header: { ...h, ...patch } });
-  const setLine = (key: number, patch: Partial<LineDraft>) => setDraft({ ...draft, lines: draft.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
+  const setLine = (key: number, patch: Partial<LineDraft>) => set({ lines: lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: priceKeys.all });
 
   // Selectorul isi declanseaza onChange si la montare: alegerea aceleiasi variante doar completeaza articolul (pentru setul de UM), fara sa
   // goleasca UM-ul si fara sa conteze ca modificare; abia o alta varianta reseteaza UM-ul.
   const pickVariant = (l: LineDraft, v: { id: number; label: string; itemId?: number } | undefined) => {
-    if (v !== undefined && v.id === l.itemVariantId) {
-      if (l.itemId !== (v.itemId ?? null)) setLine(l.key, { itemId: v.itemId ?? null });
-      return;
-    }
-    setLine(l.key, { itemVariantId: v?.id ?? null, itemId: v?.itemId ?? null, variantLabel: v?.label ?? '', uomId: null });
-  };
-
-  const run = async (action: () => Promise<void>) => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      await action();
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    if (v?.itemId !== undefined) setItemOfVariant({ ...itemOfVariant, [v.id]: v.itemId });
+    if (v !== undefined && v.id === l.itemVariantId) return;
+    setLine(l.key, { itemVariantId: v?.id ?? null, variantLabel: v?.label ?? '', uomId: null });
   };
 
   const save = () => {
     setShowErrors(true);
     if (hasErrors(errors)) return;
-    void run(async () => {
-      const saved = await priceApi.save(toSaveList(draft));
-      await refresh();
-      notify(t('purch.price.saved'));
-      onSaved(saved.id);
-    });
+    void run(
+      async () => {
+        const answer = await priceApi.save(toSaveList(draft));
+        saved(values, answer.rowVersion);
+        return answer;
+      },
+      'purch.price.saved',
+      (answer) => {
+        setShowErrors(false);
+        onSaved(answer.id);
+      },
+    );
+  };
+  const cancel = () => {
+    reset();
+    setError(undefined);
+    setShowErrors(false);
   };
   const activate = () =>
-    void run(async () => {
-      const change = await priceApi.activate(h.id ?? 0);
-      await refresh();
-      notify(change.replacedLists > 0 ? t('purch.price.activatedReplaced', { count: change.replacedLists }) : t('purch.price.activated'));
-    });
+    void run(
+      () => priceApi.activate(id ?? 0),
+      (change) => (change.replacedLists > 0 ? t('purch.price.activatedReplaced', { count: change.replacedLists }) : t('purch.price.activated')),
+    );
   const close = () =>
-    void run(async () => {
-      await priceApi.close(h.id ?? 0, closing ?? today());
-      setClosing(undefined);
-      await refresh();
-      notify(t('purch.price.closed'));
-    });
+    void run(
+      () => priceApi.close(id ?? 0, closing ?? today()),
+      'purch.price.closed',
+      () => setClosing(undefined),
+    );
+  /** Se șterge lista salvată: de ce e scris și nesalvat în fișă se întreabă întâi (UI-18). */
   const remove = () =>
-    void run(async () => {
-      await priceApi.remove(h.id ?? 0);
-      await refresh();
-      notify(t('purch.price.deleted'));
-      onGone?.();
-    });
+    unsavedChanges.whenDiscarded(() => {
+      cancel();
+      // Fișa trece pe altă listă numai după recitirea lor: altfel s-ar putea redeschide chiar cea ștearsă.
+      void run(() => priceApi.remove(id ?? 0), 'purch.price.deleted').then((done) => done === true && onGone?.());
+    }, 'form');
 
   const headerError = (key: keyof ListErrors['header']) =>
     shown.header[key] === undefined ? null : (
@@ -354,7 +359,7 @@ function ListEditor({
               <PartnerPicker
                 value={h.partnerId === null ? undefined : { id: h.partnerId, name: h.partnerName }}
                 placeholder={t('purch.price.partner')}
-                onChange={(p) => setHeader({ partnerId: p?.id ?? null, partnerName: p?.name ?? '' })}
+                onChange={(p) => set({ partnerId: p?.id ?? null, partnerName: p?.name ?? '' })}
               />
             ) : (
               <input className="cell-input" value={h.partnerName} disabled readOnly />
@@ -363,17 +368,17 @@ function ListEditor({
           </label>
           <label>
             {t('purch.price.code')}
-            <input className="cell-input" value={h.code} maxLength={30} disabled={!editable} onChange={(e) => setHeader({ code: e.target.value })} />
+            <input className="cell-input" value={h.code} maxLength={30} disabled={!editable} onChange={(e) => set({ code: e.target.value })} />
             {headerError('code')}
           </label>
           <label>
             {t('purch.price.name')}
-            <input className="cell-input" value={h.name} maxLength={200} disabled={!editable} onChange={(e) => setHeader({ name: e.target.value })} />
+            <input className="cell-input" value={h.name} maxLength={200} disabled={!editable} onChange={(e) => set({ name: e.target.value })} />
             {headerError('name')}
           </label>
           <label>
             {t('purch.price.currency')}
-            <select className="cell-input" value={h.currencyCode} disabled={!editable} onChange={(e) => setHeader({ currencyCode: e.target.value })}>
+            <select className="cell-input" value={h.currencyCode} disabled={!editable} onChange={(e) => set({ currencyCode: e.target.value })}>
               {currencyOptions(currencies.data, h.currencyCode).map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.text}
@@ -382,35 +387,22 @@ function ListEditor({
             </select>
           </label>
           <label className="check">
-            <input type="checkbox" checked={h.pricesIncludeVat} disabled={!editable} onChange={(e) => setHeader({ pricesIncludeVat: e.target.checked })} />
+            <input type="checkbox" checked={h.pricesIncludeVat} disabled={!editable} onChange={(e) => set({ pricesIncludeVat: e.target.checked })} />
             {t('purch.price.includesVat')}
           </label>
           <label>
             {t('purch.price.validFrom')}
-            <DateInput
-              value={h.validFrom}
-              required
-              disabled={!editable}
-              onChange={(v) => setHeader({ validFrom: v })}
-              aria-label={t('purch.price.validFrom')}
-            />
+            <DateInput value={h.validFrom} required disabled={!editable} onChange={(v) => set({ validFrom: v })} aria-label={t('purch.price.validFrom')} />
             {headerError('validFrom')}
           </label>
           <label>
             {t('purch.price.validTo')}
-            <DateInput value={h.validTo} disabled={!editable} onChange={(v) => setHeader({ validTo: v })} aria-label={t('purch.price.validTo')} />
+            <DateInput value={h.validTo} disabled={!editable} onChange={(v) => set({ validTo: v })} aria-label={t('purch.price.validTo')} />
             {headerError('validTo')}
           </label>
           <label className="wide">
             {t('purch.price.notes')}
-            <textarea
-              className="cell-input"
-              rows={2}
-              value={h.notes}
-              maxLength={1000}
-              disabled={!editable}
-              onChange={(e) => setHeader({ notes: e.target.value })}
-            />
+            <textarea className="cell-input" rows={2} value={h.notes} maxLength={1000} disabled={!editable} onChange={(e) => set({ notes: e.target.value })} />
           </label>
         </div>
       )}
@@ -457,7 +449,7 @@ function ListEditor({
                     </td>
                     <td>
                       <UomSelect
-                        itemId={l.itemId}
+                        itemId={itemOf(l)}
                         value={l.uomId}
                         disabled={!editable}
                         invalid={e?.uom === true}
@@ -504,7 +496,7 @@ function ListEditor({
                           type="button"
                           className="icon-btn"
                           aria-label={t('purch.price.removeLine')}
-                          onClick={() => setDraft({ ...draft, lines: draft.lines.filter((x) => x.key !== l.key) })}
+                          onClick={() => set({ lines: lines.filter((x) => x.key !== l.key) })}
                         >
                           <Trash2 size={16} aria-hidden="true" />
                         </button>
@@ -516,7 +508,7 @@ function ListEditor({
             </tbody>
           </table>
           {editable && (
-            <button type="button" className="btn ghost" onClick={() => setDraft({ ...draft, lines: [...draft.lines, emptyLine()] })}>
+            <button type="button" className="btn ghost" onClick={() => set({ lines: [...lines, emptyLine()] })}>
               <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
             </button>
           )}
@@ -549,8 +541,21 @@ function ListEditor({
             {t('common.cancel')}
           </button>
         )}
+        {!isNew && editable && (
+          <button type="button" className="btn ghost" disabled={busy || !dirty} onClick={cancel}>
+            {t('common.cancel')}
+          </button>
+        )}
         {!isNew && onCopy !== undefined && (
-          <button type="button" className="btn ghost" onClick={() => onCopy(draft)}>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              // Cu modificări, copia pornește de la lista salvată: ultima citită sau cea trimisă de ultima salvare.
+              const { lines: savedLines, ...savedHeader } = dirty ? base : values;
+              onCopy({ header: { ...h, ...savedHeader }, lines: savedLines.map((l) => ({ ...l, itemId: itemOf(l) })) });
+            }}
+          >
             {t('purch.price.copy')}
           </button>
         )}
@@ -575,15 +580,26 @@ function ListEditor({
           </button>
         )}
       </div>
-      {!isNew && <Simulation draft={draft} />}
+      {!isNew && <Simulation key={rowVersion} draft={draft} />}
       {editable && (
-        <ImportPanel
-          header={draft.header}
-          onDone={(id) => {
-            void refresh();
-            if (id !== null) onSaved(id);
-          }}
-        />
+        <>
+          <div hidden={importLoses}>
+            <ImportPanel
+              header={h}
+              onDone={(importedId) => {
+                const reread = refresh();
+                if (importedId !== null) onSaved(importedId);
+                return reread;
+              }}
+            />
+          </div>
+          {importLoses && (
+            <div className="simulation">
+              <h3>{t('purch.import.priceTitle')}</h3>
+              <p className="muted small">{t('purch.price.saveFirst')}</p>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -602,7 +618,8 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
   const quantity = parseDecimal(qty);
   const ready = h.partnerId !== null && variant !== undefined && uomId !== undefined && !Number.isNaN(quantity) && quantity > 0 && date !== '';
 
-  const run = async () => {
+  const exclusive = useExclusive({ blocksScreen: false });
+  const run = exclusive(async () => {
     setError(undefined);
     try {
       setResult(
@@ -612,7 +629,7 @@ function Simulation({ draft }: { readonly draft: ListDraft }) {
       setResult(undefined);
       setError(problemText(e));
     }
-  };
+  });
 
   return (
     <div className="simulation">

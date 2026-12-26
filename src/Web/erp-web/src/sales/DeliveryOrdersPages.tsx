@@ -328,22 +328,17 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
   const reasons = useReasons(DeliveryReason.difference);
   const notes = useDeliveryNotes({ deliveryOrderId: h.id });
   const keys = pickKeys(order.picks);
-  const picked = useMergedDraft(pickValues(order, keys), h.rowVersion);
-  const draft = pickDraft(order, keys, picked.draft);
-  const [show, setShow] = useState(false);
-  const date = useMergedDraft({ planned: h.plannedDate }, h.rowVersion);
-  const { planned } = date.draft;
   const s = h.status;
   const picking = s === DoStatus.released || s === DoStatus.picking;
   const canPick = picking && can('Sales.DeliveryOrder.Pick');
   const canPlan = s === DoStatus.draft && can('Sales.DeliveryOrder.Edit');
-  // Ajustare la randare (UI-19): cand alt utilizator schimba starea, campurile ei dispar, deci ce s-a scris in ele nu se mai poate salva
-  // si nu mai e o modificare; altfel ecranul ar intreba la plecare de ceva ce nu se mai vede.
-  if (!canPick && picked.isDirty) {
-    picked.reset();
-    setShow(false);
-  }
-  if (!canPlan && date.isDirty) date.reset();
+  const picked = useMergedDraft(pickValues(order, keys), h.rowVersion, undefined, canPick);
+  const draft = pickDraft(order, keys, picked.draft);
+  const [show, setShow] = useState(false);
+  const date = useMergedDraft({ planned: h.plannedDate }, h.rowVersion, undefined, canPlan);
+  const { planned } = date.draft;
+  // Ajustare la randare (UI-19): cand alt utilizator schimba starea, erorile cantitatilor golite nu mai au rost.
+  if (!canPick && show) setShow(false);
   const payload = pickPayload(order, draft);
   const pickErrors = payload.invalid.length > 0 || payload.over.length > 0;
   /** Actiunile pe dispozitia salvata: data si cantitatile nesalvate se pierd numai cu acordul utilizatorului (UI-18). */

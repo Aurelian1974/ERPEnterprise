@@ -1,15 +1,15 @@
-import { useState, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { useLeave } from '../components/useLeave';
+import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { dateTimeText } from './OrderPage';
 import { qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
 import { NOTE_LABEL, NoteStatus, STATUS_LABEL, STATUS_PILL, receiptApi, receiptKeys, receiptLabel, useDeliveryNote } from './receiptsApi';
+import { trailKeys } from './trailApi';
 import { LoadError } from '../components/LoadError';
 
 /**
@@ -21,14 +21,6 @@ export function DeliveryNotePage() {
   const noteId = Number(id);
   const valid = Number.isInteger(noteId) && noteId > 0;
   const note = useDeliveryNote(valid ? noteId : undefined);
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const can = useCurrentUser().data?.permissions.includes('Purch.DeliveryNote.Manage') ?? false;
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
   if (!valid)
     return (
       <div className="page">
@@ -47,23 +39,16 @@ export function DeliveryNotePage() {
         )}
       </div>
     );
-  const { header: h, lines, orders, receipts } = note.data;
+  return <NoteBody key={note.data.header.id} note={note.data} />;
+}
+
+function NoteBody({ note }: { readonly note: NonNullable<ReturnType<typeof useDeliveryNote>['data']> }) {
+  const { header: h, lines, orders, receipts } = note;
+  const leave = useLeave();
+  const can = useCurrentUser().data?.permissions.includes('Purch.DeliveryNote.Manage') ?? false;
+  const { error, busy, run } = useServerAction(receiptKeys.notes, trailKeys.all);
   const cancel = async () => {
-    if (running.current) return;
-    running.current = true;
-    setError(undefined);
-    setBusy(true);
-    try {
-      await receiptApi.cancelNote(h.id);
-      await queryClient.invalidateQueries({ queryKey: receiptKeys.notes });
-      notify(t('purch.note.cancelled'));
-      void navigate('/achizitii/receptii');
-    } catch (e) {
-      setError(problemText(e));
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    if (await run(() => receiptApi.cancelNote(h.id), 'purch.note.cancelled')) leave('/achizitii/receptii');
   };
   return (
     <div className="page wide purchasing-page">

@@ -1,11 +1,9 @@
-import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { VariantPicker } from '../inventory/LotPickers';
 import { t, type TextKey } from '../i18n';
@@ -61,42 +59,35 @@ export function PurchaseSettingsTab({ user }: { readonly user: CurrentUser }) {
       </p>
     );
   }
-  return <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={user.permissions.includes('Purch.Settings.Manage')} />;
+  return <SettingsForm initial={settings.data} canSave={user.permissions.includes('Purch.Settings.Manage')} />;
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings; readonly canSave: boolean }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const warehouses = useWarehouses('');
-  const baseline = useMemo(() => draftOfSettings(initial), [initial]);
-  const [draft, setDraft] = useState<SettingsDraft>(baseline);
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
+  const { rowVersion, ...server } = draftOfSettings(initial);
+  const { draft: values, isDirty, set, version, saved, reset } = useMergedDraft(server, rowVersion, undefined, canSave);
+  const draft: SettingsDraft = { ...values, rowVersion: version ?? rowVersion };
+  const { busy, error, setError, run } = useServerAction();
   const errors = settingsErrors(draft);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty);
-  const set = (patch: Partial<SettingsDraft>) => setDraft({ ...draft, ...patch });
   const invalid = Object.keys(errors).length > 0;
 
-  const save = async () => {
-    setError(undefined);
-    setSaving(true);
-    try {
+  const save = () =>
+    void run(async () => {
       const body = toSaveSettings(draft);
-      const saved = await savePurchaseSettings(body);
-      // Versiunea noua inlocuieste citirea; formularul se reinitializeaza din ea, fara reincarcare vizibila (UI-12).
+      const answer = await savePurchaseSettings(body);
+      saved(values, answer.rowVersion);
+      // Versiunea noua inlocuieste citirea, fara reincarcare vizibila (UI-12).
       queryClient.setQueryData(purchasingKeys.settings, {
         ...body,
-        rowVersion: saved.rowVersion,
+        rowVersion: answer.rowVersion,
         freightItemVariantId: draft.freightItem?.id ?? null,
         freightItemLabel: draft.freightItem?.label ?? null,
       });
-      notify(t('purch.cfg.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
-    }
+    }, 'purch.cfg.saved');
+  const cancel = () => {
+    reset();
+    setError(undefined);
   };
 
   const toggle = (label: TextKey, help: TextKey, key: ToggleKey) => (
@@ -257,10 +248,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn" disabled={!isDirty || busy} onClick={cancel}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || invalid} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || busy || invalid} onClick={save}>
             {t('common.save')}
           </button>
         </div>

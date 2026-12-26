@@ -170,6 +170,9 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         award[2] = award[2] with { Reason = "960 × 0,79 EUR e sub valoarea minimă de comandă a Ambalaje Vest" };
         var saved = await Send(new SaveRfqAward(rfqId, award, ThankRejectedSuppliers: true));
         Assert.Equal((34426.00m, 35520.00m), (saved.AwardedValueRon, saved.IncumbentValueRon!.Value));
+        // La redeschiderea compararii, motivul scris vine inapoi numai pe linia lui.
+        Assert.Equal([null, null, award[2].Reason], (await Send(new GetQuotationComparison(rfqId))).Lines
+            .Select((l, i) => l.Candidates.Single(c => c.QuotationLineId == award[i].QuotationLineId).AwardReason));
         Assert.Equal(new[] { true, true, false }, await QueryList<bool>("SELECT IsBest FROM purch.RfqAward WHERE RfqId = @rfqId ORDER BY RfqLineId", new { rfqId }));
         Assert.Equal(RfqStatus.Awarded, (await Send(new GetRfq(rfqId))).Header.Status);
         Assert.Equal(QuotationStatus.Rejected, (await Send(new GetSupplierQuotation(imported.Header.Id))).Header.Status);
