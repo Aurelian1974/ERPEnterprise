@@ -1,29 +1,21 @@
-import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { errorMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 
 type Page = components['schemas']['DefaultDimensionPageDto'];
-type Row = { dimensionType: string; typeName: string; valueId: number | null; posting: number | null };
+type Rule = { readonly valueId: number | null; readonly posting: number | null };
+type Row = Rule & { readonly dimensionType: string; readonly typeName: string };
 
 /** Sursa dimensiunilor implicite: 1 partener, 2 articol, 3 locatie. */
 export type DimensionSource = 1 | 2 | 3;
 
 const key = (source: DimensionSource, id: number) => ['core', 'default-dimensions', source, id] as const;
-
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
 
 /** Randurile de trimis: doar tipurile cu regula; regula fixa fara valoare intoarce tipul care o incalca. */
 export function defaultsToSave(rows: readonly Row[]): { dimensionType: string; dimensionValueId: number | null; valuePosting: number }[] | string {
@@ -57,62 +49,62 @@ export function DefaultDimensionsTab({
   });
   if (query.data === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>
     );
   }
-  return <Editor key={JSON.stringify(query.data.rows)} source={source} sourceId={sourceId} page={query.data} canManage={canManage} />;
+  return <Editor key={`${source}-${sourceId}`} source={source} sourceId={sourceId} page={query.data} readAt={query.dataUpdatedAt} canManage={canManage} />;
 }
 
 function Editor({
   source,
   sourceId,
   page,
+  readAt,
   canManage,
 }: {
   readonly source: DimensionSource;
   readonly sourceId: number;
   readonly page: Page;
+  readonly readAt: number;
   readonly canManage: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const initial: Row[] = page.rows.map((r) => ({
-    dimensionType: r.dimensionType,
-    typeName: r.typeName,
-    valueId: r.dimensionValueId ?? null,
-    posting: r.valuePosting ?? null,
-  }));
-  const [rows, setRows] = useState(initial);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
-  const set = (index: number, change: Partial<Row>) => setRows(rows.map((r, i) => (i === index ? { ...r, ...change } : r)));
+  const rules: Record<string, Rule> = Object.fromEntries(
+    page.rows.map((r) => [r.dimensionType, { valueId: r.dimensionValueId ?? null, posting: r.valuePosting ?? null }]),
+  );
+  // Serverul nu tine o versiune a regulilor si le inlocuieste pe toate, deci ecranul opreste salvarea peste modificarea altcuiva (UI-18).
+  const { draft, isDirty, isChanged, set, saved, reset } = useMergedDraft(rules, null, undefined, canManage, readAt);
+  const { busy, error, setError, run } = useServerAction(key(source, sourceId));
+  const rows: Row[] = page.rows.map((r) => {
+    const rule = draft[r.dimensionType];
+    return { dimensionType: r.dimensionType, typeName: r.typeName, valueId: rule?.valueId ?? null, posting: rule?.posting ?? null };
+  });
+  const change = ({ dimensionType, valueId, posting }: Row) => set({ [dimensionType]: { valueId, posting } });
 
-  const save = async () => {
+  const save = () => {
     const body = defaultsToSave(rows);
     if (typeof body === 'string') {
       setError(t('defdim.fixedNeedsValue', { type: body }));
       return;
     }
-    setError(undefined);
-    setBusy(true);
-    try {
-      unwrap(
-        await api.PUT('/api/core/default-dimensions/{source}/{sourceId}', { params: { path: { source, sourceId } }, body: { source, sourceId, rows: body } }),
-      );
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: key(source, sourceId) });
-      notify(t('common.saved'));
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
     }
+    void run(
+      async () =>
+        unwrap(
+          await api.PUT('/api/core/default-dimensions/{source}/{sourceId}', {
+            params: { path: { source, sourceId } },
+            body: { source, sourceId, rows: body },
+          }),
+        ),
+      'common.saved',
+      () => saved(draft),
+    );
   };
 
   return (
@@ -127,7 +119,7 @@ function Editor({
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, index) => (
+          {rows.map((r) => (
             <tr key={r.dimensionType}>
               <td>{r.typeName}</td>
               <td>
@@ -136,7 +128,7 @@ function Editor({
                   aria-label={`${r.typeName}: ${t('defdim.value')}`}
                   value={r.valueId ?? ''}
                   disabled={!canManage}
-                  onChange={(e) => set(index, { valueId: e.target.value === '' ? null : Number(e.target.value), posting: r.posting ?? 1 })}
+                  onChange={(e) => change({ ...r, valueId: e.target.value === '' ? null : Number(e.target.value), posting: r.posting ?? 1 })}
                 >
                   <option value="">{t('defdim.noValue')}</option>
                   {page.values
@@ -154,7 +146,7 @@ function Editor({
                   aria-label={`${r.typeName}: ${t('defdim.rule')}`}
                   value={r.posting ?? ''}
                   disabled={!canManage}
-                  onChange={(e) => set(index, { posting: e.target.value === '' ? null : Number(e.target.value) })}
+                  onChange={(e) => change({ ...r, posting: e.target.value === '' ? null : Number(e.target.value) })}
                 >
                   <option value="">{t('defdim.posting.none')}</option>
                   {[1, 2, 3].map((p) => (
@@ -172,9 +164,24 @@ function Editor({
       {canManage && (
         <div className="form-footer">
           <span />
-          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
-            {t('common.save')}
-          </button>
+          <div className="actions">
+            {isDirty && (
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={busy}
+                onClick={() => {
+                  reset();
+                  setError(undefined);
+                }}
+              >
+                {t('common.cancel')}
+              </button>
+            )}
+            <button type="button" className="btn primary" disabled={busy || !isDirty} onClick={save}>
+              {t('common.save')}
+            </button>
+          </div>
         </div>
       )}
     </div>

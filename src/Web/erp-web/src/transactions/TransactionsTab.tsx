@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useGuardedSelection } from '../components/useGuardedSelection';
 import { Lock } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { ApiError } from '../api/problem';
+import { errorMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import {
   asDate,
+  bySource,
   copyOf,
   draftOf,
   setRole,
@@ -29,14 +29,6 @@ import {
 
 /** Modul „copie” al selecției: formularul pornește de la o tranzacție existentă. */
 const COPY_MODE = ['copy'] as const;
-
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
 
 type FormTab = 'general' | 'sources' | 'roles' | 'history';
 
@@ -73,7 +65,7 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
 
   if (page === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
@@ -154,7 +146,7 @@ export function TransactionsTab({ user }: { readonly user: CurrentUser }) {
         </section>
       ) : (
         <TransactionForm
-          key={selected === 'copy' ? `copy-${copyFrom?.id}` : `${current?.id}-${current?.rowVersion}`}
+          key={selected === 'copy' ? `copy-${copyFrom?.id}` : current?.id}
           page={page}
           user={user}
           source={current ?? copyFrom}
@@ -185,37 +177,29 @@ function TransactionForm({
   readonly onCopy: () => void;
   readonly onSaved: (id: number) => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [draft, setDraft] = useState(initial);
+  const { draft, isDirty, set: patch, version, saved, reset } = useMergedDraft(initial, initial.rowVersion);
   const [tab, setTab] = useState<FormTab>('general');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, setError, run } = useServerAction(transactionKeys.all);
   const isNew = initial.id === null;
   const shipped = source?.isSystem === true;
   const used = (source?.usedDocuments ?? 0) > 0;
   const behaviors = page.behaviors.filter((b) => b.documentType === draft.documentType);
   const behavior: TransactionBehavior | undefined = page.behaviors.find((b) => b.behavior === draft.behavior);
   const toleranceLocked = shipped || behavior === undefined || behavior.forbidsTolerance || !behavior.limitsConsumption || behavior.mode === 1;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty || isNew);
-
-  const patch = (change: Partial<TransactionDraft>) => setDraft((d) => ({ ...d, ...change }));
 
   const save = async (isActive = draft.isActive) => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const saved = await transactionApi.save(toSaveBody({ ...draft, isActive }));
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: transactionKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
-    }
+    const sent = { ...draft, isActive };
+    const answers: number[] = [];
+    await run(
+      () => transactionApi.save(toSaveBody({ ...sent, rowVersion: version })),
+      'common.saved',
+      (answer) => {
+        patch({ isActive });
+        saved(sent, answer.rowVersion);
+        answers.push(answer.id);
+      },
+    );
+    answers.forEach(onSaved);
   };
 
   const tabs: readonly [FormTab, string][] = [
@@ -279,12 +263,7 @@ function TransactionForm({
               <span className="label">
                 {t('tx.behavior')} {(shipped || used) && <Lock size={13} aria-label={t('tx.locked')} />}
               </span>
-              <select
-                className="cell-input"
-                value={draft.behavior}
-                disabled={shipped || used}
-                onChange={(e) => setDraft((d) => withBehavior(d, e.target.value))}
-              >
+              <select className="cell-input" value={draft.behavior} disabled={shipped || used} onChange={(e) => patch(withBehavior(draft, e.target.value))}>
                 {behaviors.some((b) => b.behavior === draft.behavior) ? null : <option value={draft.behavior}>{draft.behavior}</option>}
                 {behaviors.map((b) => (
                   <option key={b.behavior} value={b.behavior}>
@@ -346,7 +325,7 @@ function TransactionForm({
         </>
       )}
 
-      {tab === 'sources' && <SourcesPanel draft={draft} behavior={behavior} shipped={shipped} setDraft={setDraft} />}
+      {tab === 'sources' && <SourcesPanel draft={draft} behavior={behavior} shipped={shipped} patch={patch} />}
 
       {tab === 'roles' && (
         <>
@@ -407,8 +386,21 @@ function TransactionForm({
       <div className="form-footer">
         <span className="muted small">{shipped ? t('tx.shippedHint') : ''}</span>
         <div className="actions">
+          {isDirty && (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={busy}
+              onClick={() => {
+                reset();
+                setError(undefined);
+              }}
+            >
+              {t('common.cancel')}
+            </button>
+          )}
           {!isNew && (
-            <button type="button" className="btn ghost" disabled={busy || dirty} onClick={onCopy}>
+            <button type="button" className="btn ghost" disabled={busy || isDirty} onClick={onCopy}>
               {t('tx.copy')}
             </button>
           )}
@@ -420,7 +412,7 @@ function TransactionForm({
           <button
             type="button"
             className="btn primary"
-            disabled={busy || (!dirty && !isNew) || draft.code.trim() === '' || draft.name.trim() === ''}
+            disabled={busy || (!isDirty && !isNew) || draft.code.trim() === '' || draft.name.trim() === ''}
             onClick={() => void save()}
           >
             {t('common.save')}
@@ -435,28 +427,29 @@ function SourcesPanel({
   draft,
   behavior,
   shipped,
-  setDraft,
+  patch,
 }: {
   readonly draft: TransactionDraft;
   readonly behavior: TransactionBehavior | undefined;
   readonly shipped: boolean;
-  readonly setDraft: (update: (d: TransactionDraft) => TransactionDraft) => void;
+  readonly patch: (change: Partial<TransactionDraft>) => void;
 }) {
   if (behavior === undefined || behavior.sources.length === 0) {
     return <p className="muted">{t('tx.noSources')}</p>;
   }
   const change = (type: string, update: (s: TransactionDraft['sources'][number]) => TransactionDraft['sources'][number]) =>
-    setDraft((d) => ({
-      ...d,
-      sources: behavior.sources.map((spec) => {
-        const row = d.sources.find((s) => s.sourceDocumentType === spec.sourceDocumentType) ?? {
-          sourceDocumentType: spec.sourceDocumentType,
-          allowedStatuses: spec.defaultStatuses,
-          filterCode: '',
-        };
-        return spec.sourceDocumentType === type ? update(row) : row;
-      }),
-    }));
+    patch({
+      sources: bySource(
+        behavior.sources.map((spec) => {
+          const row = draft.sources.find((s) => s.sourceDocumentType === spec.sourceDocumentType) ?? {
+            sourceDocumentType: spec.sourceDocumentType,
+            allowedStatuses: spec.defaultStatuses,
+            filterCode: '',
+          };
+          return spec.sourceDocumentType === type ? update(row) : row;
+        }),
+      ),
+    });
   return (
     <>
       <table className="simple">

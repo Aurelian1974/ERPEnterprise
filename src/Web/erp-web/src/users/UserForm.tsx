@@ -1,23 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { SearchSelectField } from '../components/SearchSelectField';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
+import { useFormSave, useMergedForm } from '../components/recordForms';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { UserKind, externalAccessTypes, userApi, userKeys, type UserDetail, type UserLookups, type UserSaved } from './userApi';
 import { accessTypeLabel, INSTALLATION, isoToday, kindOf, nodeGroups, nodeInput, nodeKey, scopeText, type NodeGroup } from './userModel';
-
-import { useFormReset } from '../components/useFormReset';
 
 const roDate = z
   .string()
@@ -173,6 +170,10 @@ function defaultsFor(user: UserDetail | undefined, lookups: UserLookups): UserIn
   };
 }
 
+/** Preferintele au alta alegere decat cele de comparat; tipurile stau mereu in ordinea catalogului. */
+const preferencesChanged = (before: UserInput['notificationPreferences'], after: UserInput['notificationPreferences']) =>
+  JSON.stringify(before) !== JSON.stringify(after);
+
 /** Rolurile difera de cele incarcate (adaugate, scoase sau schimbate). */
 export function rolesChanged(before: readonly { roleId: number | null; node: string }[], after: readonly { roleId: number | null; node: string }[]): boolean {
   const key = (rows: readonly { roleId: number | null; node: string }[]) =>
@@ -225,58 +226,63 @@ export function UserForm({
   const schema = useMemo(() => userSchema(lookups.externalAccessMaxMonths), [lookups.externalAccessMaxMonths]);
   const defaults = useMemo(() => defaultsFor(user, lookups), [user, lookups]);
   const form = useForm<UserInput, unknown, UserValues>({ resolver: zodResolver(schema), defaultValues: defaults });
-  useFormReset(form, defaults, [user?.id, user?.rowVersion]);
+  // Fisa ramane pe ecran dupa salvare si la recitiri: ce e scris in ea se pastreaza peste valorile noi, cu versiunea potrivita (UI-18).
+  const merged = useMergedForm(form, defaults, user?.rowVersion ?? null, true);
+  const save = useFormSave(form, fields, [userKeys.all]);
   const roles = useFieldArray({ control: form.control, name: 'roles' });
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const guard = useUnsavedChanges(form.formState.isDirty);
   const [kind, accessType] = useWatch({ control: form.control, name: ['kind', 'externalAccessType'] });
   const self = user?.id === currentUserId;
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      const external = values.kind === UserKind.External;
-      try {
-        const saved = await userApi.save({
-          id: user?.id ?? null,
-          rowVersion: user?.rowVersion ?? null,
-          userName: values.userName,
-          kind: values.kind,
-          employeeId: values.kind === UserKind.Employee ? values.employeeId : null,
-          firstName: values.kind === UserKind.Employee ? null : values.firstName,
-          lastName: values.kind === UserKind.Employee ? null : values.lastName,
-          email: values.kind === UserKind.Employee ? null : values.email,
-          phone: external ? values.phone : null,
-          externalAccessType: external ? values.externalAccessType : null,
-          externalPartnerId: external ? values.externalPartnerId : null,
-          sponsorUserId: external ? values.sponsorUserId : null,
-          accessReason: external ? values.accessReason : null,
-          validFrom: external ? (roToIso(values.validFrom) ?? null) : null,
-          validUntil: external ? (roToIso(values.validUntil) ?? null) : null,
-          language: values.language,
-          lastCompanyId: values.lastCompanyId,
-          isActive: values.isActive,
-          // Propriile roluri nu se trimit: serverul refuza schimbarea lor (separarea drepturilor, 02.01, 8).
-          // Rolurile neschimbate nu se trimit: nu se rescriu peste schimbarile facute intre timp de alt administrator.
-          roles: self || !rolesChanged(defaults.roles, values.roles) ? null : values.roles.map((r) => ({ roleId: r.roleId ?? 0, ...nodeInput(r.node) })),
-          // Preferintele se trimit doar daca s-au schimbat: tipurile neatinse raman pe implicitele catalogului.
-          notificationPreferences: form.formState.dirtyFields.notificationPreferences === undefined ? null : values.notificationPreferences,
-        });
-        form.reset(form.getValues());
-        guard.markClean();
-        await queryClient.invalidateQueries({ queryKey: userKeys.all });
-        notify(t('common.saved'));
+  const send = (values: UserValues) => {
+    const external = values.kind === UserKind.External;
+    // Ultimele valori citite sau salvate de aici: fata de ele se hotaraste daca rolurile si preferintele s-au schimbat.
+    const stored = merged.base();
+    return userApi.save({
+      id: user?.id ?? null,
+      rowVersion: merged.version(),
+      userName: values.userName,
+      kind: values.kind,
+      employeeId: values.kind === UserKind.Employee ? values.employeeId : null,
+      firstName: values.kind === UserKind.Employee ? null : values.firstName,
+      lastName: values.kind === UserKind.Employee ? null : values.lastName,
+      email: values.kind === UserKind.Employee ? null : values.email,
+      phone: external ? values.phone : null,
+      externalAccessType: external ? values.externalAccessType : null,
+      externalPartnerId: external ? values.externalPartnerId : null,
+      sponsorUserId: external ? values.sponsorUserId : null,
+      accessReason: external ? values.accessReason : null,
+      validFrom: external ? (roToIso(values.validFrom) ?? null) : null,
+      validUntil: external ? (roToIso(values.validUntil) ?? null) : null,
+      language: values.language,
+      lastCompanyId: values.lastCompanyId,
+      isActive: values.isActive,
+      // Propriile roluri nu se trimit: serverul refuza schimbarea lor (separarea drepturilor, 02.01, 8).
+      // Rolurile neschimbate nu se trimit: nu se rescriu peste schimbarile facute intre timp de alt administrator.
+      roles: self || !rolesChanged(stored.roles, values.roles) ? null : values.roles.map((r) => ({ roleId: r.roleId ?? 0, ...nodeInput(r.node) })),
+      // Preferintele se trimit doar daca s-au schimbat: tipurile neatinse raman pe implicitele catalogului.
+      notificationPreferences: preferencesChanged(stored.notificationPreferences, values.notificationPreferences) ? values.notificationPreferences : null,
+    });
+  };
+
+  const submit = form.handleSubmit(async (values) => {
+    await save.send(
+      () => send(values),
+      (saved) => {
+        merged.saved(saved.rowVersion);
         onSaved(saved, values.userName.trim().toLowerCase());
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, fields);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
-  );
+      },
+    );
+  }, save.invalid);
+  const cancel = () => {
+    if (isNew) {
+      // „Anulează” e o renuntare voita, iar fisa se inchide prin adresa: garda ar intreba.
+      unsavedChanges.clear();
+      onCancel();
+      return;
+    }
+    merged.cancel();
+    save.setError(undefined);
+  };
 
   const companies = useMemo<Option[]>(() => lookups.companies.map((c) => ({ value: String(c.id), text: c.name })), [lookups.companies]);
   const sponsors = useMemo<Option[]>(
@@ -321,7 +327,7 @@ export function UserForm({
       aria-label={user?.displayName ?? t('user.newTitle')}
     >
       {isNew && <h2 className="form-title">{t('user.newTitle')}</h2>}
-      <ErrorBanner message={error} />
+      <ErrorBanner message={save.error} />
       <fieldset className="form-body plain" hidden={section !== 'account'}>
         {kind !== UserKind.System && (
           <Controller
@@ -469,7 +475,7 @@ export function UserForm({
       <div className="form-footer">
         <span className="muted">{info}</span>
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={() => (isNew ? onCancel() : form.reset(defaults))}>
+          <button type="button" className="btn ghost" onClick={cancel}>
             {t('common.cancel')}
           </button>
           <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>

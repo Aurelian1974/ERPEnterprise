@@ -31,6 +31,9 @@ export function applyServerErrors<T extends FieldValues>(error: unknown, setErro
   return unmatched.length === 0 ? undefined : [...new Set(unmatched)].join(' · ');
 }
 
+/** Câmpul golit la loc revine la felul lui de gol (null, nu „”), altfel formularul ar rămâne modificat fără nicio schimbare. */
+export const emptyLike = (text: string, initial: unknown): string | null => (text === '' && initial === null ? null : text);
+
 export const required = z.string().trim().min(1, t('common.required'));
 export const optionalText = z
   .string()

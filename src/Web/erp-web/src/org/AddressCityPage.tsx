@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { problemMessage } from '../api/problem';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useToastAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { addressCityKeys, setAddressCity, useUnresolvedAddresses, type AddressArea, type UnresolvedAddress } from './addressCityApi';
 import { cityLabel, searchCities } from './cityApi';
@@ -36,7 +36,7 @@ function AddressSection({ area, title }: { readonly area: AddressArea; readonly 
   return (
     <section className="card">
       <h2>{title}</h2>
-      {list.isError && <LoadError message={problemMessage(list.error)} onRetry={() => void list.refetch()} />}
+      {list.isLoadingError && <LoadError message={problemMessage(list.error)} onRetry={() => void list.refetch()} />}
       <table className="simple compact">
         <thead>
           <tr>
@@ -77,12 +77,8 @@ function AddressSection({ area, title }: { readonly area: AddressArea; readonly 
 }
 
 function CityChooser({ address }: { readonly address: UnresolvedAddress }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, run } = useToastAction(addressCityKeys.all);
   const [search, setSearch] = useState('');
-  const [busy, setBusy] = useState(false);
-  // Un dublu clic nu trimite cererea de doua ori: starea „ocupat” se aplica abia la urmatoarea randare.
-  const running = useRef(false);
   const county = address.countyCode ?? '';
   const term = search.trim();
   const found = useQuery({
@@ -92,28 +88,12 @@ function CityChooser({ address }: { readonly address: UnresolvedAddress }) {
     queryFn: () => searchCities(county, term),
   });
 
-  const choose = async (sirutaCode: number) => {
-    if (running.current) {
-      return;
-    }
-    running.current = true;
-    setBusy(true);
-    try {
-      await setAddressCity(address, sirutaCode);
-      notify(t('addressCity.saved'));
-      await queryClient.invalidateQueries({ queryKey: addressCityKeys.all });
-    } catch (error) {
-      notify(problemMessage(error), 'error');
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
+  const choose = (sirutaCode: number) => void run(() => setAddressCity(address, sirutaCode), 'addressCity.saved');
 
   return (
     <div className="actions">
       {address.proposals.map((p) => (
-        <button key={p.sirutaCode} type="button" className="btn" disabled={busy} onClick={() => void choose(p.sirutaCode)}>
+        <button key={p.sirutaCode} type="button" className="btn" disabled={busy} onClick={() => choose(p.sirutaCode)}>
           {p.name}
         </button>
       ))}
@@ -126,7 +106,7 @@ function CityChooser({ address }: { readonly address: UnresolvedAddress }) {
       />
       {term.length >= 2 &&
         (found.data ?? []).slice(0, 10).map((c) => (
-          <button key={c.sirutaCode} type="button" className="btn link" disabled={busy} onClick={() => void choose(c.sirutaCode)}>
+          <button key={c.sirutaCode} type="button" className="btn link" disabled={busy} onClick={() => choose(c.sirutaCode)}>
             {cityLabel(c)}
           </button>
         ))}

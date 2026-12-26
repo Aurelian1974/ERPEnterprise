@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useDownload } from '../components/useServerAction';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import type { CurrentUser } from '../api/session';
 import { tabKeyTarget } from '../components/tabs';
@@ -68,8 +68,7 @@ export function PartnersPage() {
   const paging = useListPage(JSON.stringify([debounced, chip, showInactive, propertyId, propertyValue, owner, context]));
   const canManage = user.permissions.includes('Core.Partner.Manage');
   const canImport = user.permissions.includes('Core.Import.Run');
-  const { notify } = useNotifier();
-  const [exporting, setExporting] = useState(false);
+  const { busy: exporting, run: download } = useDownload();
 
   const property = lookups.data?.properties.find((p) => p.id === propertyId);
   const criteria: PartnerCriteria = {
@@ -90,18 +89,10 @@ export function PartnersPage() {
   const empty = settleList(list, paging, PAGE_SIZE);
 
   /** Exportul Excel al listei filtrate (toate paginile), cu coloanele sablonului de import. */
-  async function exportExcel() {
-    setExporting(true);
-    try {
-      const query = Object.fromEntries(Object.entries(searchQuery(criteria)).filter(([key]) => key !== 'Page' && key !== 'PageSize'));
-      await downloadFile('/api/core/partners/export', query, 'parteneri.xlsx');
-      notify(t('partner.exportDone'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
-    } finally {
-      setExporting(false);
-    }
-  }
+  const exportExcel = () => {
+    const query = Object.fromEntries(Object.entries(searchQuery(criteria)).filter(([key]) => key !== 'Page' && key !== 'PageSize'));
+    void download(() => downloadFile('/api/core/partners/export', query, 'parteneri.xlsx'), 'partner.exportDone');
+  };
 
   if (lookups.data === undefined || orgLookups.data === undefined) {
     return lookups.isError || orgLookups.isError ? (
@@ -142,7 +133,7 @@ export function PartnersPage() {
           <div className="sub2">{t('partner.subtitle', { count: (data?.activeCount ?? 0).toLocaleString('ro-RO') })}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={exporting} onClick={() => void exportExcel()}>
+          <button type="button" className="btn ghost" disabled={exporting} onClick={exportExcel}>
             <Download size={14} aria-hidden="true" /> {t('partner.export')}
           </button>
           {canImport && (
@@ -450,7 +441,8 @@ function PartnerPanel({
     return partner.isError ? <LoadError message={partner.error.message} onRetry={() => void partner.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = partner.data;
-  const canSeeTerms = data.isCustomer && user.modules.includes('Sales') && user.permissions.includes('Sales.CustomerTerms.View');
+  // Un tab deschis rămâne până la închiderea fișei, și după debifarea clientului sau a furnizorului: altfel ce e scris în el nu mai e la vedere.
+  const canSeeTerms = (data.isCustomer || visited.has('sales')) && user.modules.includes('Sales') && user.permissions.includes('Sales.CustomerTerms.View');
   const tabs: [PartnerTab, string][] = [
     ['general', t('partner.tab.general')],
     ['properties', t('partner.tab.properties')],
@@ -461,7 +453,7 @@ function PartnerPanel({
     // Vanzari (02.03, V1 3.1; v1-03): conditiile clientului in firma, doar cu modulul licentiat si dreptul de vizualizare.
     ...(canSeeTerms ? [['sales', t('partner.tab.sales')] as [PartnerTab, string]] : []),
     // Achizitii (02.04, A1 3.4): conditiile furnizorului in firma, doar cu modulul licentiat si dreptul de vizualizare.
-    ...(data.isSupplier && user.modules.includes('Purchasing') && user.permissions.includes('Purch.SupplierTerms.View')
+    ...((data.isSupplier || visited.has('purchasing')) && user.modules.includes('Purchasing') && user.permissions.includes('Purch.SupplierTerms.View')
       ? [['purchasing', t('partner.tab.purchasing')] as [PartnerTab, string]]
       : []),
     ['dimensions', t('tab.dimensions')],

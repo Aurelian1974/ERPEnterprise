@@ -83,6 +83,11 @@ export interface TransactionDraft {
   readonly rowVersion: string | null;
 }
 
+// Ordine fixa, ca un rol sau o sursa schimbata si adusa inapoi sa nu ramana modificare nesalvata (UI-18).
+const byRole = (roles: readonly TransactionRole[]): TransactionRole[] => [...roles].sort((a, b) => a.roleId - b.roleId);
+export const bySource = (sources: TransactionDraft['sources']): TransactionDraft['sources'] =>
+  [...sources].sort((a, b) => (a.sourceDocumentType < b.sourceDocumentType ? -1 : 1));
+
 export function draftOf(t: TransactionAdmin): TransactionDraft {
   return {
     id: t.id,
@@ -100,23 +105,30 @@ export function draftOf(t: TransactionAdmin): TransactionDraft {
     description: t.description ?? '',
     isActive: t.isActive,
     sortOrder: t.sortOrder,
-    sources: t.sources.map((s) => ({ sourceDocumentType: s.sourceDocumentType, allowedStatuses: s.allowedStatuses, filterCode: s.filterCode ?? '' })),
-    roles: t.roles,
+    sources: bySource(
+      t.sources.map((s) => ({
+        sourceDocumentType: s.sourceDocumentType,
+        allowedStatuses: [...s.allowedStatuses].sort((a, b) => a - b),
+        filterCode: s.filterCode ?? '',
+      })),
+    ),
+    roles: byRole(t.roles),
     rowVersion: t.rowVersion,
   };
 }
 
 /** „Copiaza”: aceeasi tranzactie, fara cod, cu denumirea de completat; drepturile si implicitele nu se mostenesc (o implicita ar fi dubla, 50048). */
 export function copyOf(t: TransactionAdmin): TransactionDraft {
+  const draft = draftOf(t);
   return {
-    ...draftOf(t),
+    ...draft,
     id: null,
     copiedFromId: t.id,
     code: '',
     name: `${t.name} (copie)`,
     isActive: true,
     rowVersion: null,
-    roles: t.roles.map((r) => ({ roleId: r.roleId, isDefault: false })),
+    roles: draft.roles.map((r) => ({ roleId: r.roleId, isDefault: false })),
   };
 }
 
@@ -170,7 +182,7 @@ export function setRole(
   if (!allowed) {
     return others;
   }
-  return [...others, { roleId, isDefault: change.isDefault ?? current?.isDefault ?? false }];
+  return byRole([...others, { roleId, isDefault: change.isDefault ?? current?.isDefault ?? false }]);
 }
 
 /** Starile permise ale sursei, dupa o bifare: nu se poate ramane fara nicio stare (gol ar insemna „toate”). */

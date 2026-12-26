@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { problemMessage } from '../api/problem';
-import { useNotifier } from '../components/Notifier';
+import { LoadError } from '../components/LoadError';
+import { useToastAction } from '../components/useServerAction';
 import { nomenclatureApi, useCpvSearch } from '../config/eInvoiceNomenclatureApi';
 import { t } from '../i18n';
 import { itemKeys } from './itemApi';
 
 /**
  * Codul CPV al articolului (V5.5, BT-158 cu schema STI pe e-Factura catre autoritati): cautare in vocabularul CPV 2008 si salvare imediata, separat de
- * restul fisei (articolul nu trebuie sa aiba modificari nesalvate: reincarcarea fisei le-ar pierde).
+ * restul fisei: ce e scris si nesalvat in ea ramane peste reincarcare (`useMergedForm`).
  */
 export function ItemCpvField({
   itemId,
@@ -22,24 +22,15 @@ export function ItemCpvField({
   readonly disabled: boolean;
 }) {
   const [query, setQuery] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useToastAction(itemKeys.detail(itemId));
   const found = useCpvSearch(query);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
 
-  const save = async (value: string | null) => {
-    setBusy(true);
-    try {
-      await nomenclatureApi.setItemCpv(itemId, value);
-      setQuery('');
-      await queryClient.invalidateQueries({ queryKey: itemKeys.detail(itemId) });
-      notify(t('item.cpvSet'));
-    } catch (e) {
-      notify(problemMessage(e), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = (value: string | null) =>
+    run(
+      () => nomenclatureApi.setItemCpv(itemId, value),
+      'item.cpvSet',
+      () => setQuery(''),
+    );
 
   return (
     <div className="field span2">
@@ -67,6 +58,7 @@ export function ItemCpvField({
             aria-label={t('item.cpvSearch')}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {found.isLoadingError && <LoadError message={problemMessage(found.error)} onRetry={() => void found.refetch()} />}
           {query.trim().length >= 2 &&
             found.data !== undefined &&
             (found.data.length === 0 ? (

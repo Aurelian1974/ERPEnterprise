@@ -1,22 +1,25 @@
 import { Fragment, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { errorMessage } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useAnnouncedAction } from '../components/useServerAction';
 import { moduleName, t, type TextKey } from '../i18n';
 import { ro } from '../i18n/ro';
 import { nodeName } from '../users/userModel';
 import { roleApi, roleKeys, useRoleMatrix, type MatrixUser, type Permission, type Role, type RoleMatrix } from './roleApi';
 import {
   cellState,
+  changedOverrides,
   globalOverrides,
   groupPermissions,
   localOverrides,
-  sameDraft,
+  overrideKey,
+  overridesByUser,
   splitCode,
   STANDARD_ACTIONS,
   toggle,
@@ -36,13 +39,7 @@ const resourceLabel = (code: string) => label('role.res', code);
 const actionLabel = (action: string) => label('role.act', action);
 const actionShort = (action: string) => label('role.actShort', action);
 
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
+const problem = (error: unknown) => errorMessage(error, t('app.loadError'));
 
 /**
  * Configurare › Roluri (02.01, 8 si 11): „Pe rol” (macheta 07e, drepturile unui rol) si „Roluri și utilizatori” (rolurile cu
@@ -53,20 +50,26 @@ export function RolesTab({ user }: { readonly user: CurrentUser }) {
   const [companyId, setCompanyId] = useState<number | null>(user.companyId > 0 ? user.companyId : null);
   const [creating, setCreating] = useState(0);
   const matrix = useRoleMatrix(view === 'role' ? null : companyId);
+  // Cealaltă vedere și rolul nou înlocuiesc fișa deschisă, deci întreabă de modificările ei (UI-18).
+  const show = (next: 'role' | 'users') => {
+    if (next !== view) {
+      unsavedChanges.whenDiscarded(() => setView(next), 'form');
+    }
+  };
 
   return (
     <div className="roles-tab">
       <div className="roles-head">
         <div className="segmented two" role="tablist" aria-label={t('config.tab.roles')}>
-          <button type="button" role="tab" aria-selected={view === 'role'} className={view === 'role' ? 'on' : ''} onClick={() => setView('role')}>
+          <button type="button" role="tab" aria-selected={view === 'role'} className={view === 'role' ? 'on' : ''} onClick={() => show('role')}>
             {t('role.view.byRole')}
           </button>
-          <button type="button" role="tab" aria-selected={view === 'users'} className={view === 'users' ? 'on' : ''} onClick={() => setView('users')}>
+          <button type="button" role="tab" aria-selected={view === 'users'} className={view === 'users' ? 'on' : ''} onClick={() => show('users')}>
             {t('role.view.users')}
           </button>
         </div>
         {view === 'role' && (
-          <button type="button" className="btn primary" onClick={() => setCreating((n) => n + 1)}>
+          <button type="button" className="btn primary" onClick={() => unsavedChanges.whenDiscarded(() => setCreating((n) => n + 1), 'form')}>
             {t('role.new')}
           </button>
         )}
@@ -124,8 +127,12 @@ function RolesByRole({ matrix, creating }: { readonly matrix: RoleMatrix; readon
                 className={r.id === selected ? 'current' : ''}
                 aria-current={r.id === selected ? 'true' : undefined}
                 onClick={() => {
-                  setCopyOf(undefined);
-                  setSelected(r.id);
+                  if (r.id !== selected) {
+                    unsavedChanges.whenDiscarded(() => {
+                      setCopyOf(undefined);
+                      setSelected(r.id);
+                    }, 'form');
+                  }
                 }}
               >
                 <span>{r.name}</span>
@@ -139,7 +146,7 @@ function RolesByRole({ matrix, creating }: { readonly matrix: RoleMatrix; readon
       <section className="card role-detail">
         {selected === 'new' || role !== undefined ? (
           <RoleEditor
-            key={role === undefined ? `new-${copyOf?.id ?? 0}-${creating}` : `${role.id}-${role.rowVersion}`}
+            key={role === undefined ? `new-${copyOf?.id ?? 0}-${creating}` : role.id}
             role={selected === 'new' ? undefined : role}
             copyOf={copyOf}
             permissions={matrix.permissions}
@@ -147,10 +154,12 @@ function RolesByRole({ matrix, creating }: { readonly matrix: RoleMatrix; readon
               setCopyOf(undefined);
               setSelected(id);
             }}
-            onCopy={(r) => {
-              setCopyOf(r);
-              setSelected('new');
-            }}
+            onCopy={(r) =>
+              unsavedChanges.whenDiscarded(() => {
+                setCopyOf(r);
+                setSelected('new');
+              }, 'form')
+            }
             onDeleted={() => setSelected(undefined)}
           />
         ) : (
@@ -160,6 +169,8 @@ function RolesByRole({ matrix, creating }: { readonly matrix: RoleMatrix; readon
     </div>
   );
 }
+
+const sortedIds = (ids: readonly number[]) => [...ids].sort((a, b) => a - b);
 
 function RoleEditor({
   role,
@@ -176,38 +187,24 @@ function RoleEditor({
   readonly onCopy: (role: Role) => void;
   readonly onDeleted: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const source = role ?? copyOf;
-  const initial = useMemo(
+  const server = useMemo(
     () => ({
       code: role?.code ?? '',
       name: role?.name ?? (copyOf === undefined ? '' : `${copyOf.name} ${t('role.copySuffix')}`),
       description: source?.description ?? '',
-      permissionIds: new Set(source?.hasAllPermissions ? permissions.map((p) => p.id) : (source?.permissionIds ?? [])),
+      permissionIds: sortedIds(source?.hasAllPermissions ? permissions.map((p) => p.id) : (source?.permissionIds ?? [])),
     }),
     [role, copyOf, source, permissions],
   );
-  const [code, setCode] = useState(initial.code);
-  const [name, setName] = useState(initial.name);
-  const [description, setDescription] = useState(initial.description);
-  const [checked, setChecked] = useState<ReadonlySet<number>>(initial.permissionIds);
+  const readOnly = role?.hasAllPermissions === true;
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(server, role?.rowVersion ?? null, 'form', !readOnly);
+  const { code, name, description } = draft;
+  const checked = useMemo(() => new Set(draft.permissionIds), [draft.permissionIds]);
   const [search, setSearch] = useState('');
   const [onlyChecked, setOnlyChecked] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, setError, run } = useAnnouncedAction(roleKeys.all, ['core', 'me']);
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  const readOnly = role?.hasAllPermissions === true;
-  const dirty =
-    !readOnly &&
-    (code !== initial.code ||
-      name !== initial.name ||
-      description !== initial.description ||
-      checked.size !== initial.permissionIds.size ||
-      [...checked].some((id) => !initial.permissionIds.has(id)) ||
-      role === undefined);
-  const guard = useUnsavedChanges(dirty && (role !== undefined || code !== '' || name !== '' || checked.size > 0));
 
   const groups = groupPermissions(permissions);
   const needle = search.trim().toLowerCase();
@@ -218,64 +215,46 @@ function RoleEditor({
       resource.toLowerCase().includes(needle) ||
       list.some((p) => p.description.toLowerCase().includes(needle)));
 
-  const flip = (id: number) =>
-    setChecked((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) {
-        next.add(id);
-      }
-      return next;
-    });
+  const flip = (id: number) => set({ permissionIds: checked.has(id) ? draft.permissionIds.filter((x) => x !== id) : sortedIds([...draft.permissionIds, id]) });
 
   const save = async () => {
-    setError(undefined);
     if (code.trim() === '' || name.trim() === '') {
       setError(t('common.required'));
       return;
     }
-    setBusy(true);
-    try {
-      const saved = await roleApi.save({
-        id: role?.id ?? null,
-        code: code.trim(),
-        name: name.trim(),
-        description: description.trim() === '' ? null : description.trim(),
-        permissionIds: [...checked],
-        rowVersion: role?.rowVersion ?? null,
-      });
-      guard.markClean();
-      await Promise.all([queryClient.invalidateQueries({ queryKey: roleKeys.all }), queryClient.invalidateQueries({ queryKey: ['core', 'me'] })]);
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      const message = problem(e);
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      setBusy(false);
-    }
+    const answers: number[] = [];
+    await run(
+      () =>
+        roleApi.save({
+          id: role?.id ?? null,
+          code: code.trim(),
+          name: name.trim(),
+          description: description.trim() === '' ? null : description.trim(),
+          permissionIds: [...draft.permissionIds],
+          rowVersion: version,
+        }),
+      'common.saved',
+      (answer) => {
+        saved(draft, answer.rowVersion);
+        setConfirmDelete(false);
+        answers.push(answer.id);
+      },
+    );
+    // După recitire: până atunci lista nu are rolul nou, iar fișa lui s-ar arăta goală.
+    answers.forEach(onSaved);
   };
 
-  const remove = async () => {
-    if (role === undefined) {
-      return;
-    }
-    setBusy(true);
-    try {
-      await roleApi.remove(role.id, role.rowVersion);
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: roleKeys.all });
-      notify(t('role.deleted'));
-      onDeleted();
-    } catch (e) {
-      const message = problem(e);
-      setError(message);
-      setConfirmDelete(false);
-      notify(message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const remove = (id: number) =>
+    unsavedChanges.whenDiscarded(() => {
+      const current = reset();
+      void run(() => roleApi.remove(id, current ?? ''), 'role.deleted').then((done) => {
+        if (done === true) {
+          onDeleted();
+        } else {
+          setConfirmDelete(false);
+        }
+      });
+    }, 'form');
 
   return (
     <div className="role-editor">
@@ -296,16 +275,16 @@ function RoleEditor({
               value={code}
               disabled={role?.isSystem === true}
               maxLength={50}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onChange={(e) => set({ code: e.target.value.toUpperCase() })}
             />
           </label>
           <label className="field">
             <span className="label">{t('field.name')}</span>
-            <input className="cell-input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+            <input className="cell-input" value={name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
           </label>
           <label className="field">
             <span className="label">{t('role.description')}</span>
-            <input className="cell-input" value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} />
+            <input className="cell-input" value={description} maxLength={500} onChange={(e) => set({ description: e.target.value })} />
           </label>
         </div>
       )}
@@ -400,7 +379,7 @@ function RoleEditor({
           {role !== undefined &&
             !role.isSystem &&
             (confirmDelete ? (
-              <button type="button" className="btn danger" disabled={busy} onClick={() => void remove()}>
+              <button type="button" className="btn danger" disabled={busy} onClick={() => remove(role.id)}>
                 {t('role.confirmDelete')}
               </button>
             ) : (
@@ -414,7 +393,7 @@ function RoleEditor({
             </button>
           )}
           {!readOnly && (
-            <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
+            <button type="button" className="btn primary" disabled={busy || (role !== undefined && !isDirty)} onClick={() => void save()}>
               {t('common.save')}
             </button>
           )}
@@ -461,17 +440,16 @@ export function RolesByUser({
   readonly readOnly?: boolean;
 }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const allGroups = useMemo(() => groupPermissions(matrix.permissions), [matrix.permissions]);
   const [module, setModule] = useState<string>(allGroups[0]?.module ?? '');
   const [search, setSearch] = useState('');
   const [onlyOverrides, setOnlyOverrides] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
-  const [drafts, setDrafts] = useState<ReadonlyMap<number, ReadonlyMap<number, DraftOverride>>>(new Map());
+  // Serverul înlocuiește întreg setul utilizatorului și nu primește o versiune: ce nu s-a atins aici se ia din ultima citire.
+  const server = useMemo(() => localOverrides(matrix.overrides, companyId), [matrix.overrides, companyId]);
+  const { draft, base, isDirty, isChanged, set, reset } = useMergedDraft(server, null, 'form', !readOnly);
   const [status, setStatus] = useState<string>(t('role.hint.users'));
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const guard = useUnsavedChanges(drafts.size > 0);
+  const { busy, error, setError, run } = useAnnouncedAction(roleKeys.all);
 
   const groups = allGroups.filter((g) => module === '' || g.module === module);
   const columns = columnsOf(groups);
@@ -481,8 +459,11 @@ export function RolesByUser({
 
   const isAdmin = (u: MatrixUser) => u.roleIds.some((id) => adminRoles.has(id));
   const inherited = (u: MatrixUser, permissionId: number) => isAdmin(u) || u.roleIds.some((id) => rolePermissions.get(id)?.has(permissionId) === true);
-  const serverDraft = (u: MatrixUser) => localOverrides(matrix.overrides, u.id, companyId);
-  const draftOf = (u: MatrixUser) => drafts.get(u.id) ?? serverDraft(u);
+  const read = useMemo(() => overridesByUser(base), [base]);
+  const drafts = useMemo(() => overridesByUser(draft), [draft]);
+  const none: ReadonlyMap<number, DraftOverride> = new Map();
+  const serverDraft = (u: MatrixUser) => read.get(u.id) ?? none;
+  const draftOf = (u: MatrixUser) => drafts.get(u.id) ?? none;
   const overrideCount = (u: MatrixUser) => draftOf(u).size + globalOverrides(matrix.overrides, u.id, companyId).size;
 
   const stateOf = (u: MatrixUser, permissionId: number): CellState =>
@@ -505,65 +486,60 @@ export function RolesByUser({
       setStatus(t('role.lock.global'));
       return;
     }
-    const draft = new Map(draftOf(u));
-    if (next === null) {
-      draft.delete(p.id);
-    } else {
-      const before = serverDraft(u).get(p.id);
-      draft.set(p.id, { effect: next, reason: before?.effect === next ? before.reason : '' });
-    }
-    setDrafts((current) => {
-      const all = new Map(current);
-      if (sameDraft(draft, serverDraft(u))) {
-        all.delete(u.id);
-      } else {
-        all.set(u.id, draft);
-      }
-      return all;
-    });
+    const before = serverDraft(u).get(p.id);
+    set({ [overrideKey(u.id, p.id)]: next === null ? undefined : before?.effect === next ? before : { effect: next, reason: '' } });
     const what = next === null ? t('role.pending.inherit') : next === 'G' ? t('role.pending.grant') : t('role.pending.revoke');
     setStatus(`${u.displayName} · ${resourceLabel(splitCode(p.code).resource)} · ${actionLabel(splitCode(p.code).action)}: ${what}`);
   };
 
-  const setReason = (userId: number, permissionId: number, reason: string) =>
-    setDrafts((current) => {
-      const draft = current.get(userId);
-      const entry = draft?.get(permissionId);
-      if (draft === undefined || entry === undefined) {
-        return current;
-      }
-      return new Map(current).set(userId, new Map(draft).set(permissionId, { ...entry, reason }));
-    });
+  const changes = changedOverrides(base, draft);
+  // Modificările unui utilizator ieșit din vedere sau devenit administrator nu se mai arată, deci se uită (ajustare la randare, UI-19).
+  const lost = changes.filter(({ userId }) => {
+    const u = usersById.get(userId);
+    return u === undefined || isAdmin(u);
+  });
+  if (lost.length > 0) {
+    set(Object.fromEntries(lost.map(({ key }) => [key, base[key]])));
+  }
+  const pending = changes.flatMap((change) => {
+    const u = usersById.get(change.userId);
+    return u === undefined ? [] : [{ ...change, u, code: matrix.permissions.find((p) => p.id === change.permissionId)?.code ?? String(change.permissionId) }];
+  });
 
-  const save = async () => {
-    setError(undefined);
-    const missing = [...drafts.values()].some((d) => [...d.values()].some((o) => o.effect === 'G' && o.reason.trim() === ''));
-    if (missing) {
+  // Setul trimis intră pe loc în matricea din memorie, ca și cum ar fi fost citit: modificările utilizatorului se încheie, ale celorlalți rămân, iar cu
+  // recitirea eșuată salvarea următoare nu îl pune la loc pe cel vechi.
+  const store = (userId: number, sent: ReturnType<typeof toInput>) => {
+    const overrides = sent.map((o) => ({ ...o, userId, companyId }));
+    // Motivul curățat la trimitere, altfel ar diferi de cel păstrat și ar arăta ca o modificare a altcuiva.
+    set(localOverrides(overrides, companyId));
+    queryClient.setQueryData<RoleMatrix>(roleKeys.matrix(companyId), (m) =>
+      m === undefined ? m : { ...m, overrides: [...m.overrides.filter((o) => o.userId !== userId || o.companyId !== companyId), ...overrides] },
+    );
+  };
+
+  const save = () => {
+    if (pending.some(({ now }) => now?.effect === 'G' && now.reason.trim() === '')) {
       setError(t('role.pending.reasonRequired'));
       return;
     }
-    setBusy(true);
-    const remaining = new Map(drafts);
-    try {
-      for (const [userId, draft] of drafts) {
-        try {
-          await roleApi.saveOverrides(userId, companyId, toInput(draft));
-          remaining.delete(userId);
-        } catch (e) {
-          throw new Error(t('role.userFailed', { user: usersById.get(userId)?.displayName ?? String(userId), message: problem(e) }), { cause: e });
-        }
-      }
-      guard.markClean();
-      notify(t('role.savedOverrides'));
-    } catch (e) {
-      const message = problem(e);
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      setDrafts(remaining);
-      setBusy(false);
-      await queryClient.invalidateQueries({ queryKey: roleKeys.all });
+    if (isChanged) {
+      setError(t('app.changedByOther'));
+      return;
     }
+    const changed = [...new Map(pending.map(({ u }) => [u.id, u])).values()];
+    void run(async () => {
+      for (const u of changed) {
+        const overrides = toInput(draftOf(u));
+        try {
+          await roleApi.saveOverrides(u.id, companyId, overrides);
+        } catch (e) {
+          // Refuzul poate veni din ce s-a schimbat între timp, deci matricea se recitește și acum.
+          await queryClient.invalidateQueries({ queryKey: roleKeys.all });
+          throw new Error(t('role.userFailed', { user: u.displayName, message: problem(e) }), { cause: e });
+        }
+        store(u.id, overrides);
+      }
+    }, 'role.savedOverrides');
   };
 
   const needle = search.trim().toLowerCase();
@@ -580,24 +556,6 @@ export function RolesByUser({
   const allCollapsed = rows.length > 0 && rows.every((r) => collapsed.has(r.role.id));
   const roleNames = new Map(matrix.roles.map((r) => [r.id, r.name]));
 
-  const pending = [...drafts].flatMap(([userId, draft]) => {
-    const u = usersById.get(userId);
-    if (u === undefined) {
-      return [];
-    }
-    const server = serverDraft(u);
-    const ids = new Set([...draft.keys(), ...server.keys()]);
-    return [...ids].flatMap((permissionId) => {
-      const now = draft.get(permissionId);
-      const before = server.get(permissionId);
-      if (now?.effect === before?.effect && (now === undefined || now.reason.trim() === before?.reason.trim())) {
-        return [];
-      }
-      const p = matrix.permissions.find((x) => x.id === permissionId);
-      return [{ u, permissionId, now, code: p?.code ?? String(permissionId) }];
-    });
-  });
-
   return (
     <section className="card user-matrix">
       <div className="matrix-toolbar">
@@ -607,8 +565,8 @@ export function RolesByUser({
             <select
               className="cell-input"
               value={companyId ?? ''}
-              disabled={drafts.size > 0}
-              title={drafts.size > 0 ? t('role.lock.company') : undefined}
+              disabled={isDirty}
+              title={isDirty ? t('role.lock.company') : undefined}
               onChange={(e) => onCompany(e.target.value === '' ? null : Number(e.target.value))}
             >
               <option value="">{t('role.allCompanies')}</option>
@@ -734,8 +692,8 @@ export function RolesByUser({
                         const nodes = u.assignments.filter((a) => a.roleId === role.id).map(nodeName);
                         const count = overrideCount(u);
                         const locked = isAdmin(u) || u.id === currentUserId;
-                        const edited = drafts.get(u.id);
-                        const server = serverDraft(u);
+                        const shown = draftOf(u);
+                        const stored = serverDraft(u);
                         return (
                           <tr key={u.id} className={u.isActive ? 'matrix-user-row' : 'matrix-user-row inactive'}>
                             <th scope="row" className="name">
@@ -752,7 +710,7 @@ export function RolesByUser({
                             </th>
                             {columns.map((c) => {
                               const s = stateOf(u, c.permission.id);
-                              const changed = edited !== undefined && edited.get(c.permission.id)?.effect !== server.get(c.permission.id)?.effect;
+                              const changed = shown.get(c.permission.id)?.effect !== stored.get(c.permission.id)?.effect;
                               const kind =
                                 s.local === 'G'
                                   ? 'grant'
@@ -842,8 +800,8 @@ export function RolesByUser({
           <h3 className="section">{t('role.pending.title')}</h3>
           <table className="simple">
             <tbody>
-              {pending.map(({ u, permissionId, now, code }) => (
-                <tr key={`${u.id}-${permissionId}`}>
+              {pending.map(({ key, u, now, code }) => (
+                <tr key={key}>
                   <td>{u.displayName}</td>
                   <td>
                     {resourceLabel(splitCode(code).resource)} · {actionLabel(splitCode(code).action)}
@@ -858,7 +816,7 @@ export function RolesByUser({
                         aria-invalid={now.effect === 'G' && now.reason.trim() === ''}
                         maxLength={500}
                         value={now.reason}
-                        onChange={(e) => setReason(u.id, permissionId, e.target.value)}
+                        onChange={(e) => set({ [key]: { ...now, reason: e.target.value } })}
                       />
                     )}
                   </td>
@@ -872,14 +830,13 @@ export function RolesByUser({
               className="btn ghost"
               disabled={busy}
               onClick={() => {
-                setDrafts(new Map());
+                reset();
                 setError(undefined);
-                guard.markClean();
               }}
             >
               {t('common.cancel')}
             </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
               {t('common.save')}
             </button>
           </div>

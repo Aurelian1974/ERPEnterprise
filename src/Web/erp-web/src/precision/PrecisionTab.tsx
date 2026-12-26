@@ -1,12 +1,10 @@
-import { useState } from 'react';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { Lock } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { errorMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import {
   formatNumber,
@@ -18,14 +16,6 @@ import {
   type PrecisionPage,
   type PrecisionPolicy,
 } from './precisionApi';
-
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6] as const;
 const EXAMPLE = { quantity: 3.25, price: 12.345678 };
@@ -40,7 +30,7 @@ export function PrecisionTab() {
   const { selected, current: currentId, select, set } = useGuardedSelection<number, 'new'>(data?.policies.map((p) => p.id) ?? [], NEW_MODE);
   if (data === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
@@ -75,7 +65,14 @@ export function PrecisionTab() {
         </ul>
         <p className="muted small">{t('precision.legend')}</p>
       </section>
-      <PolicyForm key={selected === 'new' ? 'new' : `${policy?.id}-${policy?.rowVersion}`} page={data} policy={policy} onSaved={set} />
+      {policy === undefined && currentId !== undefined ? (
+        // Politica tocmai creata, cat lista nu s-a putut reciti: formularul „nou” ar crea-o inca o data.
+        <p className="muted" role="status">
+          {t('app.loading')}
+        </p>
+      ) : (
+        <PolicyForm key={policy?.id ?? 'new'} page={data} policy={policy} onSaved={set} />
+      )}
     </div>
   );
 }
@@ -89,57 +86,51 @@ function PolicyForm({
   readonly policy: PrecisionPolicy | undefined;
   readonly onSaved: (id: number) => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [code, setCode] = useState(policy?.code ?? '');
-  const [name, setName] = useState(policy?.name ?? '');
-  const [price, setPrice] = useState(policy?.pricePrecision ?? 4);
-  const [quantity, setQuantity] = useState(policy?.quantityPrecision ?? 3);
-  const [rounding, setRounding] = useState(policy?.roundingMode ?? 1);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const dirty =
-    policy === undefined
-      ? code !== '' || name !== ''
-      : code !== policy.code ||
-        name !== policy.name ||
-        price !== policy.pricePrecision ||
-        quantity !== policy.quantityPrecision ||
-        rounding !== policy.roundingMode;
-  const guard = useUnsavedChanges(dirty);
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(
+    {
+      code: policy?.code ?? '',
+      name: policy?.name ?? '',
+      price: policy?.pricePrecision ?? 4,
+      quantity: policy?.quantityPrecision ?? 3,
+      rounding: policy?.roundingMode ?? 1,
+      isActive: policy?.isActive ?? true,
+    },
+    policy?.rowVersion ?? null,
+  );
+  const { code, name, price, quantity, rounding, isActive } = draft;
+  const { busy, error, setError, run } = useServerAction(precisionKeys.all);
   const companies = page.companies.filter((c) => c.policyId === policy?.id);
 
-  const save = async (isActive: boolean) => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const saved = await precisionApi.save({
-        id: policy?.id ?? null,
-        code: code.trim(),
-        name: name.trim(),
-        pricePrecision: price,
-        quantityPrecision: quantity,
-        roundingMode: rounding,
-        isActive,
-        rowVersion: policy?.rowVersion ?? null,
-      });
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: precisionKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
-    }
+  const save = async (active: boolean) => {
+    const answers: number[] = [];
+    await run(
+      () =>
+        precisionApi.save({
+          id: policy?.id ?? null,
+          code: code.trim(),
+          name: name.trim(),
+          pricePrecision: price,
+          quantityPrecision: quantity,
+          roundingMode: rounding,
+          isActive: active,
+          rowVersion: version,
+        }),
+      'common.saved',
+      (answer) => {
+        set({ isActive: active });
+        saved({ ...draft, isActive: active }, answer.rowVersion);
+        answers.push(answer.id);
+      },
+    );
+    answers.forEach(onSaved);
   };
 
-  const digits = (label: string, value: number, set: (n: number) => void) => (
+  const digits = (label: string, value: number, change: (n: number) => void) => (
     <div className="field">
       <span className="label">{label}</span>
       <div className="segmented digits" role="radiogroup" aria-label={label}>
         {DIGITS.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? 'on' : ''} onClick={() => set(n)}>
+          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? 'on' : ''} onClick={() => change(n)}>
             {n}
           </button>
         ))}
@@ -160,16 +151,16 @@ function PolicyForm({
         <div className="grid g2">
           <label className="field">
             <span className="label">{t('field.code')}</span>
-            <input className="cell-input" value={code} maxLength={20} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <input className="cell-input" value={code} maxLength={20} onChange={(e) => set({ code: e.target.value.toUpperCase() })} />
           </label>
           <label className="field">
             <span className="label">{t('field.name')}</span>
-            <input className="cell-input" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+            <input className="cell-input" value={name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
           </label>
         </div>
         <div className="grid g2">
-          {digits(t('precision.price'), price, setPrice)}
-          {digits(t('precision.quantity'), quantity, setQuantity)}
+          {digits(t('precision.price'), price, (n) => set({ price: n }))}
+          {digits(t('precision.quantity'), quantity, (n) => set({ quantity: n }))}
           <div className="field">
             <span className="label">{t('precision.amount')}</span>
             <span className="readonly-value">
@@ -178,7 +169,7 @@ function PolicyForm({
           </div>
           <label className="field">
             <span className="label">{t('precision.rounding')}</span>
-            <select className="cell-input" value={rounding} onChange={(e) => setRounding(Number(e.target.value))}>
+            <select className="cell-input" value={rounding} onChange={(e) => set({ rounding: Number(e.target.value) })}>
               {ROUNDING_MODES.map((m) => (
                 <option key={m} value={m}>
                   {t(`precision.mode.${m}` as TextKey)}
@@ -217,12 +208,25 @@ function PolicyForm({
         <div className="form-footer">
           <span className="muted small">{policy === undefined ? '' : t('precision.usedBy', { count: policy.companyCount })}</span>
           <div className="actions">
-            {policy !== undefined && (
-              <button type="button" className="btn ghost" disabled={busy} onClick={() => void save(!policy.isActive)}>
-                {policy.isActive ? t('dim.deactivate') : t('dim.activate')}
+            {isDirty && (
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={busy}
+                onClick={() => {
+                  reset();
+                  setError(undefined);
+                }}
+              >
+                {t('common.cancel')}
               </button>
             )}
-            <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save(policy?.isActive ?? true)}>
+            {policy !== undefined && (
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => void save(!isActive)}>
+                {isActive ? t('dim.deactivate') : t('dim.activate')}
+              </button>
+            )}
+            <button type="button" className="btn primary" disabled={busy || !isDirty} onClick={() => void save(isActive)}>
               {t('common.save')}
             </button>
           </div>

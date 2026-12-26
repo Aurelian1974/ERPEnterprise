@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
+import { optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { HistoryView } from '../partners/PartnerTabs';
@@ -30,8 +27,7 @@ import {
   type EmployeeDetail,
   type EmployeeLookups,
 } from './employeeApi';
-
-import { useFormReset } from '../components/useFormReset';
+import { useRecordForm } from '../components/recordForms';
 
 function useSelection() {
   const [params, setParams] = useSearchParams();
@@ -313,21 +309,6 @@ const employeeSchema = z
 type EmployeeInput = z.input<typeof employeeSchema>;
 type EmployeeValues = z.output<typeof employeeSchema>;
 
-const fields = [
-  'companyId',
-  'branchId',
-  'employeeNo',
-  'firstName',
-  'lastName',
-  'department',
-  'jobTitle',
-  'workEmail',
-  'phone',
-  'hireDate',
-  'leaveDate',
-  'isActive',
-];
-
 function defaultsFor(employee: EmployeeDetail | undefined, lookups: EmployeeLookups): EmployeeInput {
   return employee === undefined
     ? {
@@ -374,54 +355,44 @@ function EmployeeForm({
   readonly onCancel: () => void;
 }) {
   const isNew = employee === undefined;
-  const defaults = useMemo(() => defaultsFor(employee, lookups), [employee, lookups]);
-  const form = useForm<EmployeeInput, unknown, EmployeeValues>({
+  const { form, error, submitWith, reset, leaving, isSubmitting } = useRecordForm<EmployeeInput, EmployeeValues>({
+    values: defaultsFor(employee, lookups),
+    version: employee?.rowVersion ?? null,
     resolver: zodResolver(employeeSchema),
-    defaultValues: defaults,
+    queryKeys: [employeeKeys.all, ['core', 'users']],
+    canEdit: canManage,
   });
-  useFormReset(form, defaults, [employee?.id, employee?.rowVersion]);
-  const guard = useUnsavedChanges(form.formState.isDirty);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
   const companyId = useWatch({ control: form.control, name: 'companyId' });
   const companies = useMemo<Option[]>(() => lookups.companies.map((c) => ({ value: String(c.id), text: c.name })), [lookups.companies]);
-  const branches = useMemo<Option[]>(
-    () => lookups.branches.filter((b) => b.companyId === companyId).map((b) => ({ value: String(b.id), text: b.name })),
-    [lookups.branches, companyId],
-  );
-  // Punctul de lucru apartine firmei: la schimbarea firmei se goleste.
+  const branches = useMemo<Option[]>(() => {
+    const active = lookups.branches.filter((b) => b.companyId === companyId).map((b) => ({ value: String(b.id), text: b.name }));
+    // Punctul de lucru al angajatului, dezactivat între timp, rămâne ales: lista le are numai pe cele active.
+    const isMissing = employee?.branchId != null && employee.companyId === companyId && !active.some((b) => b.value === String(employee.branchId));
+    return isMissing ? [...active, { value: String(employee.branchId), text: employee.branchName ?? '' }] : active;
+  }, [lookups.branches, companyId, employee]);
+  // Punctul de lucru apartine firmei: la schimbarea firmei se goleste. Dupa o recitire care muta angajatul la alta firma, formularul are deja
+  // firma si punctul noi, iar `branches` e inca al celei vechi: se verifica abia cand lista e a firmei din formular.
   useEffect(() => {
     const branchId = form.getValues('branchId');
-    if (branchId !== null && !lookups.branches.some((b) => b.id === branchId && b.companyId === companyId)) {
+    if (form.getValues('companyId') !== companyId) {
+      return;
+    }
+    if (branchId !== null && !branches.some((b) => b.value === String(branchId))) {
       form.setValue('branchId', null, { shouldDirty: true });
     }
-  }, [companyId, form, lookups.branches]);
+  }, [branches, companyId, form]);
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      try {
-        const saved = await employeeApi.save({
-          ...values,
-          id: employee?.id ?? null,
-          rowVersion: employee?.rowVersion ?? null,
-          companyId: values.companyId ?? 0,
-          hireDate: roToIso(values.hireDate) ?? null,
-          leaveDate: roToIso(values.leaveDate) ?? null,
-        });
-        form.reset(form.getValues());
-        guard.markClean();
-        await Promise.all([queryClient.invalidateQueries({ queryKey: employeeKeys.all }), queryClient.invalidateQueries({ queryKey: ['core', 'users'] })]);
-        notify(t('common.saved'));
-        onSaved(saved.id);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, fields);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
+  const submit = submitWith(
+    (values, rowVersion) =>
+      employeeApi.save({
+        ...values,
+        id: employee?.id ?? null,
+        rowVersion,
+        companyId: values.companyId ?? 0,
+        hireDate: roToIso(values.hireDate) ?? null,
+        leaveDate: roToIso(values.leaveDate) ?? null,
+      }),
+    { after: (saved) => onSaved(saved.id) },
   );
 
   const info =
@@ -458,10 +429,10 @@ function EmployeeForm({
         <span className="muted">{info}</span>
         {canManage && (
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => (isNew ? onCancel() : form.reset(defaults))}>
+            <button type="button" className="btn ghost" onClick={isNew ? leaving(onCancel) : reset}>
               {t('common.cancel')}
             </button>
-            <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+            <button type="submit" className="btn primary" disabled={isSubmitting}>
               {t('common.save')}
             </button>
           </div>

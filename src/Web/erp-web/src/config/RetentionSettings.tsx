@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,9 +9,10 @@ import type { components } from '../api/schema';
 import { ErrorBanner, NumberField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
+import { useMergedForm } from '../components/recordForms';
 
 type Retention = components['schemas']['RetentionSettingsDto'];
 const retentionKey = ['core', 'settings', 'retention'] as const;
@@ -53,22 +54,7 @@ const toValues = (data: Retention): Values => ({
 /** Păstrarea datelor tehnice (02.01, 4.9): duratele după care jobul zilnic din Worker șterge datele, cu valorile implicite din specificație. */
 export function RetentionSettings() {
   const query = useQuery({ queryKey: retentionKey, queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/settings/retention', { signal })) });
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const form = useForm<Values>({
-    resolver: zodResolver(schema) as Resolver<Values>,
-    defaultValues: { outboxDays: 30, idempotencyHours: 24, loginEventDays: 365, readNotificationDays: 90, reportAttachmentDays: 30 },
-  });
-  const data = query.data;
-  useEffect(() => {
-    if (data !== undefined) {
-      form.reset(toValues(data));
-    }
-  }, [data, form]);
-  const guard = useUnsavedChanges(form.formState.isDirty);
-
-  if (data === undefined) {
+  if (query.data === undefined) {
     return query.isError ? (
       <LoadError message={query.error.message} onRetry={() => void query.refetch()} />
     ) : (
@@ -77,14 +63,23 @@ export function RetentionSettings() {
       </p>
     );
   }
+  return <RetentionForm read={query.data} />;
+}
+
+function RetentionForm({ read }: { readonly read: Retention }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const exclusive = useExclusive();
+  const [error, setError] = useState<string | undefined>();
+  const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: toValues(read) });
+  const merged = useMergedForm(form, toValues(read), read.rowVersion ?? null, true);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
-        const saved = unwrap(await api.PUT('/api/core/settings/retention', { body: { ...values, rowVersion: data.rowVersion ?? null } }));
-        form.reset(toValues(saved));
-        guard.markClean();
+        const saved = unwrap(await api.PUT('/api/core/settings/retention', { body: { ...values, rowVersion: merged.version() } }));
+        merged.saved(saved.rowVersion ?? null, toValues(saved));
         queryClient.setQueryData(retentionKey, saved);
         notify(t('common.saved'));
       } catch (e) {
@@ -92,7 +87,7 @@ export function RetentionSettings() {
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
@@ -108,14 +103,14 @@ export function RetentionSettings() {
           {fields.map((field) => (
             <div key={field}>
               <NumberField control={form.control} name={field} label={t(`settings.retention.${field}`)} min={limits[field][0]} max={limits[field][1]} />
-              <span className="muted small">{t('settings.retention.default', { value: data.defaults[field] })}</span>
+              <span className="muted small">{t('settings.retention.default', { value: read.defaults[field] })}</span>
             </div>
           ))}
         </div>
         <div className="form-footer">
           <span className="muted" />
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => form.reset(toValues(data))}>
+            <button type="button" className="btn ghost" onClick={merged.cancel}>
               {t('common.cancel')}
             </button>
             <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>

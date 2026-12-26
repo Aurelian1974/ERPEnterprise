@@ -11,7 +11,11 @@ import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useAnnouncedAction } from '../components/useServerAction';
 import { applyServerErrors, code as codeRule, required } from '../components/forms';
 import { t } from '../i18n';
 import { groupPath, itemKeys, toRo, useItemLookups, type ItemGroup, type ItemLookups, type UnitOfMeasure, type UomSet, type VatRate } from '../items/itemApi';
@@ -32,6 +36,10 @@ export function NomenclaturesTab() {
   const [params, setParams] = useSearchParams();
   const list = (params.get('lista') as List | null) ?? 'vat';
   const data = lookups.data;
+  const reread = async () => {
+    const answer = await lookups.refetch();
+    return answer.isError ? undefined : answer.data;
+  };
   const counts: Record<List, number> = {
     vat: data?.vatRates.filter((v) => v.validTo == null).length ?? 0,
     units: data?.units.length ?? 0,
@@ -43,7 +51,12 @@ export function NomenclaturesTab() {
       type="button"
       className={list === key ? 'nom-entry on' : 'nom-entry'}
       aria-current={list === key ? 'page' : undefined}
-      onClick={() => setParams({ lista: key })}
+      onClick={() => {
+        // Lista deja deschisa nu se redeschide: altfel garda ar intreba de un formular care ramane pe ecran.
+        if (key !== list) {
+          setParams({ lista: key });
+        }
+      }}
     >
       <span>{label}</span>
       <span className="muted small">{counts[key]}</span>
@@ -75,9 +88,9 @@ export function NomenclaturesTab() {
             </p>
           )
         ) : list === 'vat' ? (
-          <VatRatesEditor key={JSON.stringify(data.vatRates.map((v) => v.rowVersion))} rates={data.vatRates} />
+          <VatRatesEditor rates={data.vatRates} onReread={async () => (await reread())?.vatRates} />
         ) : list === 'units' ? (
-          <UnitsEditor key={JSON.stringify(data.units.map((u) => u.rowVersion))} units={data.units} />
+          <UnitsEditor units={data.units} onReread={async () => (await reread())?.units} />
         ) : list === 'sets' ? (
           <UomSetsEditor lookups={data} />
         ) : (
@@ -92,7 +105,7 @@ export function NomenclaturesTab() {
  * Erorile pe randuri ale salvarii in tabel („rows[2].percent”) ca mesaje „Randul N: …”. Serverul numara doar randurile trimise (cele
  * modificate); `rowNumber` le traduce in numarul randului din tabel.
  */
-function rowErrors(error: unknown, rowNumber: (sentIndex: number) => number): string | undefined {
+function rowErrors(error: unknown, rowNumber: (sentIndex: number) => number): string {
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : t('app.loadError');
   }
@@ -101,6 +114,87 @@ function rowErrors(error: unknown, rowNumber: (sentIndex: number) => number): st
     return match === null ? list.join(' ') : t('nom.invalidRow', { row: rowNumber(Number(match[1])), message: list.join(' ') });
   });
   return messages.length === 0 ? error.message : messages.join(' · ');
+}
+
+/** Numarul din tabel al randului trimis pe pozitia `i`. */
+const sentRow =
+  <R,>(rows: readonly R[], changed: readonly R[]) =>
+  (i: number) => {
+    const row = changed[i];
+    return row === undefined ? i + 1 : rows.indexOf(row) + 1;
+  };
+
+interface TableRow {
+  readonly key: string;
+  readonly id: number | null;
+  readonly rowVersion: string | null;
+}
+
+const sameRow = (a: TableRow | undefined, b: TableRow | undefined) => JSON.stringify(a) === JSON.stringify(b);
+
+const byRowKey = <R extends TableRow>(rows: readonly R[]): Readonly<Record<string, R>> => Object.fromEntries(rows.map((r) => [r.key, r]));
+
+/** Randurile trimise si tabelul citit de la care au plecat. */
+interface SentRows<R> {
+  readonly rows: readonly R[];
+  readonly read: readonly R[];
+}
+
+/**
+ * Randurile unui nomenclator editat in tabel si salvat impreuna, care ramane pe ecran dupa salvare (UI-18). La recitire randurile
+ * neatinse iau datele noi, iar cele scrise raman cu versiunea lor: daca le-a schimbat altcineva intre timp, serverul refuza salvarea.
+ *
+ * Serverul nu intoarce versiunile noi, numai recitirea. Pana la ea, un rand nou tocmai salvat (`isCreated`) nu are id si nu se mai poate
+ * scrie in el, ca sa nu fie adaugat a doua oara. Cat timp recitirea a esuat, salvarea urmatoare reciteste intai (`toSend`); un rand
+ * salvat, scris din nou intre timp, ia versiunea propriei salvari cand datele citite sunt cele trimise (`sameValues`).
+ */
+function useTableRows<R extends TableRow>(original: readonly R[], sameValues: (sent: R, read: R) => boolean) {
+  const server = useMemo<Readonly<Record<string, R | undefined>>>(() => byRowKey(original), [original]);
+  const { draft, set, saved, reset } = useMergedDraft(server);
+  const [sent, setSent] = useState<Readonly<Record<string, R>>>({});
+  const startOf = (key: string): R | undefined => {
+    const own = sent[key];
+    const read = server[key];
+    return own !== undefined && (read === undefined || read.rowVersion === own.rowVersion) ? own : read;
+  };
+  // Ordinea citita, apoi randurile adaugate aici.
+  const rows = [...new Set([...Object.keys(server), ...Object.keys(draft)])].map((key) => draft[key]).filter((r) => r !== undefined);
+  const changed = rows.filter((r) => !sameRow(r, startOf(r.key)));
+  const isUnread = rows.some((r) => {
+    const own = sent[r.key];
+    const read = server[r.key];
+    return own !== undefined && (read === undefined || read.rowVersion === own.rowVersion);
+  });
+  return {
+    rows,
+    changed,
+    isCreated: (row: R) => row.id === null && sent[row.key] !== undefined,
+    /** Randurile modificate, cu versiunea cu care pleaca. */
+    toSend: async (onReread: () => Promise<readonly R[] | undefined>, clean: (row: R) => R): Promise<SentRows<R>> => {
+      const read = isUnread ? await onReread() : original;
+      if (read === undefined) {
+        throw new Error(t('app.reloadError'));
+      }
+      const byKey = new Map(read.map((r) => [r.key, r]));
+      const sentRows = changed.map((row) => {
+        const own = sent[row.key];
+        const now = byKey.get(row.key);
+        const isOwn = own !== undefined && now !== undefined && row.rowVersion === own.rowVersion && sameValues(own, now);
+        return clean(isOwn ? { ...row, rowVersion: now.rowVersion } : row);
+      });
+      return { rows: sentRows, read };
+    },
+    put: (row: R) => set({ [row.key]: row }),
+    /** Randurile trimise, asa cum au plecat: devin punctul de pornire al modificarilor urmatoare. */
+    markSaved: ({ rows: rowsSent, read }: SentRows<R>) => {
+      const patch = byRowKey(rowsSent);
+      set(patch);
+      // Tabelul citit, nu cel de la apasare: cand salvarea a recitit intai, randul nou are deja cheia lui de pe server.
+      saved({ ...byRowKey(read), ...patch });
+      setSent((current) => ({ ...current, ...patch }));
+    },
+    discard: () => void reset(),
+  };
 }
 
 const today = () => todayIso();
@@ -134,18 +228,29 @@ const toVatRow = (v: VatRate): VatRow => ({
 
 const categories = ['S', 'Z', 'E', 'AE', 'K', 'G', 'O'];
 
+/** Aceeasi cota: procentul se compara ca numar („9” scris, „9,00” intors de server). */
+const sameVatRate = (a: VatRow, b: VatRow) =>
+  Number(a.percent.replace(',', '.')) === Number(b.percent.replace(',', '.')) &&
+  a.code === b.code &&
+  a.name === b.name &&
+  a.category === b.category &&
+  a.validFrom === b.validFrom &&
+  a.validTo === b.validTo;
+
 /** Cotele TVA editate in tabel (P6): o cota folosita nu se modifica, doar primeste „valabil pana la”. */
-function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
+function VatRatesEditor({
+  rates,
+  onReread,
+}: {
+  readonly rates: readonly VatRate[];
+  /** Cotele citite din nou; lipsesc cand citirea esueaza. */
+  readonly onReread: () => Promise<readonly VatRate[] | undefined>;
+}) {
   const original = useMemo(() => rates.map(toVatRow), [rates]);
-  const [rows, setRows] = useState<VatRow[]>(original);
+  const { rows, changed, isCreated, toSend, put, markSaved, discard } = useTableRows(original, sameVatRate);
+  const { busy, error, run } = useAnnouncedAction(itemKeys.lookups);
   const [filter, setFilter] = useState<'current' | 'historic' | 'all'>('all');
   const [search, setSearch] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const changed = rows.filter((r) => r.id === null || JSON.stringify(r) !== JSON.stringify(original.find((o) => o.key === r.key)));
-  const guard = useUnsavedChanges(changed.length > 0);
   const now = today();
   const iso = (value: string) => roToIso(value) ?? value;
   const state = (r: VatRow) => (r.validTo !== '' && iso(r.validTo) < now ? 'closed' : iso(r.validFrom) > now ? 'future' : 'active');
@@ -154,49 +259,43 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
       (filter === 'all' || r.id === null || (filter === 'current' ? state(r) !== 'closed' : state(r) === 'closed')) &&
       (search.trim() === '' || `${r.code} ${r.name}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO'))),
   );
-  const update = (key: string, patch: Partial<VatRow>) => setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
-  async function save() {
-    const badDate = changed.find((r) => roToIso(r.validFrom) === undefined || (r.validTo !== '' && roToIso(r.validTo) === undefined));
-    if (badDate !== undefined) {
-      const message = t('nom.invalidRow', { row: rows.indexOf(badDate) + 1, message: t('validation.date') });
-      setError(message);
-      notify(message, 'error');
-      return;
-    }
-    setBusy(true);
-    setError(undefined);
-    try {
-      unwrap(
-        await api.PUT('/api/core/vat-rates', {
-          body: {
-            rows: changed.map((r) => ({
-              id: r.id,
-              code: r.code.trim(),
-              name: r.name.trim(),
-              percent: r.percent.trim().replace(',', '.'),
-              category: r.category,
-              validFrom: roToIso(r.validFrom) ?? '',
-              validTo: r.validTo === '' ? null : (roToIso(r.validTo) ?? null),
-              rowVersion: r.rowVersion,
-            })),
-          },
-        }),
-      );
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
-      notify(t('common.saved'));
-    } catch (e) {
-      const message = rowErrors(e, (i) => {
-        const row = changed[i];
-        return row === undefined ? i + 1 : rows.indexOf(row) + 1;
-      });
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        const badDate = changed.find((r) => roToIso(r.validFrom) === undefined || (r.validTo !== '' && roToIso(r.validTo) === undefined));
+        if (badDate !== undefined) {
+          throw new Error(t('nom.invalidRow', { row: rows.indexOf(badDate) + 1, message: t('validation.date') }));
+        }
+        const sent = await toSend(
+          async () => (await onReread())?.map(toVatRow),
+          (r) => ({ ...r, code: r.code.trim(), name: r.name.trim(), percent: r.percent.trim() }),
+        );
+        try {
+          unwrap(
+            await api.PUT('/api/core/vat-rates', {
+              body: {
+                rows: sent.rows.map((r) => ({
+                  id: r.id,
+                  code: r.code,
+                  name: r.name,
+                  percent: r.percent.replace(',', '.'),
+                  category: r.category,
+                  validFrom: roToIso(r.validFrom) ?? '',
+                  validTo: r.validTo === '' ? null : (roToIso(r.validTo) ?? null),
+                  rowVersion: r.rowVersion,
+                })),
+              },
+            }),
+          );
+        } catch (e) {
+          throw new Error(rowErrors(e, sentRow(rows, changed)), { cause: e });
+        }
+        return sent;
+      },
+      'common.saved',
+      markSaved,
+    );
 
   return (
     <div className="nom-editor">
@@ -249,18 +348,19 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
         </thead>
         <tbody>
           {visible.map((r) => {
+            const created = isCreated(r);
             const locked = r.usageCount > 0;
             const isNew = r.id === null;
             const dirty = !isNew && changed.includes(r);
             return (
-              <tr key={r.key} className={isNew || dirty ? 'pending' : undefined}>
+              <tr key={r.key} className={changed.includes(r) ? 'pending' : undefined}>
                 <td>
                   <input
                     className="cell-input mono"
                     aria-label={`${t('nom.vat.code')} ${r.code}`}
                     value={r.code}
-                    disabled={locked}
-                    onChange={(e) => update(r.key, { code: e.target.value.toUpperCase() })}
+                    disabled={locked || created}
+                    onChange={(e) => put({ ...r, code: e.target.value.toUpperCase() })}
                   />
                 </td>
                 <td>
@@ -268,7 +368,8 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
                     className="cell-input"
                     aria-label={`${t('nom.vat.name')} ${r.code}`}
                     value={r.name}
-                    onChange={(e) => update(r.key, { name: e.target.value })}
+                    disabled={created}
+                    onChange={(e) => put({ ...r, name: e.target.value })}
                   />
                 </td>
                 <td>
@@ -276,8 +377,8 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
                     className="cell-input num"
                     aria-label={`${t('nom.vat.percent')} ${r.code}`}
                     value={r.percent}
-                    disabled={locked}
-                    onChange={(e) => update(r.key, { percent: e.target.value })}
+                    disabled={locked || created}
+                    onChange={(e) => put({ ...r, percent: e.target.value })}
                   />
                 </td>
                 <td>
@@ -285,8 +386,8 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
                     className="cell-input"
                     aria-label={`${t('nom.vat.category')} ${r.code}`}
                     value={r.category}
-                    disabled={locked}
-                    onChange={(e) => update(r.key, { category: e.target.value })}
+                    disabled={locked || created}
+                    onChange={(e) => put({ ...r, category: e.target.value })}
                   >
                     <option value="">{t('common.select')}</option>
                     {categories.map((c) => (
@@ -302,12 +403,18 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
                     required
                     aria-label={`${t('nom.vat.validFrom')} ${r.code}`}
                     value={r.validFrom}
-                    disabled={locked}
-                    onChange={(v) => update(r.key, { validFrom: v })}
+                    disabled={locked || created}
+                    onChange={(v) => put({ ...r, validFrom: v })}
                   />
                 </td>
                 <td className="date">
-                  <DateInput format="ro" aria-label={`${t('nom.vat.validTo')} ${r.code}`} value={r.validTo} onChange={(v) => update(r.key, { validTo: v })} />
+                  <DateInput
+                    format="ro"
+                    aria-label={`${t('nom.vat.validTo')} ${r.code}`}
+                    value={r.validTo}
+                    disabled={created}
+                    onChange={(v) => put({ ...r, validTo: v })}
+                  />
                 </td>
                 <td className="nowrap">
                   {isNew ? (
@@ -338,26 +445,23 @@ function VatRatesEditor({ rates }: { readonly rates: readonly VatRate[] }) {
             type="button"
             className="btn ghost"
             onClick={() =>
-              setRows((current) => [
-                ...current,
-                {
-                  key: `n${Date.now()}`,
-                  id: null,
-                  code: '',
-                  name: '',
-                  percent: '',
-                  category: '',
-                  validFrom: isoToRo(now),
-                  validTo: '',
-                  usageCount: 0,
-                  rowVersion: null,
-                },
-              ])
+              put({
+                key: `n${Date.now()}`,
+                id: null,
+                code: '',
+                name: '',
+                percent: '',
+                category: '',
+                validFrom: isoToRo(now),
+                validTo: '',
+                usageCount: 0,
+                rowVersion: null,
+              })
             }
           >
             {t('nom.addRow')}
           </button>
-          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={() => setRows(original)}>
+          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={discard}>
             {t('nom.discard')}
           </button>
           <button type="button" className="btn primary" disabled={changed.length === 0 || busy} onClick={() => void save()}>
@@ -380,31 +484,32 @@ interface UnitRow {
   readonly rowVersion: string | null;
 }
 
+const toUnitRow = (u: UnitOfMeasure): UnitRow => ({
+  key: `u${u.id}`,
+  id: u.id,
+  code: u.code,
+  name: u.name,
+  uneceCode: u.uneceCode,
+  isActive: u.isActive,
+  usageCount: u.usageCount,
+  rowVersion: u.rowVersion,
+});
+
+const sameUnit = (a: UnitRow, b: UnitRow) => a.code === b.code && a.name === b.name && a.uneceCode === b.uneceCode && a.isActive === b.isActive;
+
 /** Unitatile de masura editate in tabel; codul UN/ECE e obligatoriu (e-Factura), iar o UM folosita nu-si schimba codurile. */
-function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
-  const original = useMemo<UnitRow[]>(
-    () =>
-      units.map((u) => ({
-        key: `u${u.id}`,
-        id: u.id,
-        code: u.code,
-        name: u.name,
-        uneceCode: u.uneceCode,
-        isActive: u.isActive,
-        usageCount: u.usageCount,
-        rowVersion: u.rowVersion,
-      })),
-    [units],
-  );
-  const [rows, setRows] = useState<UnitRow[]>(original);
+function UnitsEditor({
+  units,
+  onReread,
+}: {
+  readonly units: readonly UnitOfMeasure[];
+  /** Unitatile citite din nou; lipsesc cand citirea esueaza. */
+  readonly onReread: () => Promise<readonly UnitOfMeasure[] | undefined>;
+}) {
+  const original = useMemo(() => units.map(toUnitRow), [units]);
+  const { rows, changed, isCreated, toSend, put, markSaved, discard } = useTableRows(original, sameUnit);
+  const { busy, error, run } = useAnnouncedAction(itemKeys.lookups);
   const [search, setSearch] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const changed = rows.filter((r) => r.id === null || JSON.stringify(r) !== JSON.stringify(original.find((o) => o.key === r.key)));
-  const guard = useUnsavedChanges(changed.length > 0);
-  const update = (key: string, patch: Partial<UnitRow>) => setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const visible = rows.filter(
     (r) =>
       r.id === null ||
@@ -412,38 +517,36 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
       `${r.code} ${r.name} ${r.uneceCode}`.toLocaleLowerCase('ro-RO').includes(search.trim().toLocaleLowerCase('ro-RO')),
   );
 
-  async function save() {
-    setBusy(true);
-    setError(undefined);
-    try {
-      unwrap(
-        await api.PUT('/api/core/units-of-measure', {
-          body: {
-            rows: changed.map((r) => ({
-              id: r.id,
-              code: r.code.trim(),
-              name: r.name.trim(),
-              uneceCode: r.uneceCode.trim(),
-              isActive: r.isActive,
-              rowVersion: r.rowVersion,
-            })),
-          },
-        }),
-      );
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: itemKeys.lookups });
-      notify(t('common.saved'));
-    } catch (e) {
-      const message = rowErrors(e, (i) => {
-        const row = changed[i];
-        return row === undefined ? i + 1 : rows.indexOf(row) + 1;
-      });
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const save = () =>
+    run(
+      async () => {
+        const sent = await toSend(
+          async () => (await onReread())?.map(toUnitRow),
+          (r) => ({ ...r, code: r.code.trim(), name: r.name.trim(), uneceCode: r.uneceCode.trim() }),
+        );
+        try {
+          unwrap(
+            await api.PUT('/api/core/units-of-measure', {
+              body: {
+                rows: sent.rows.map((r) => ({
+                  id: r.id,
+                  code: r.code,
+                  name: r.name,
+                  uneceCode: r.uneceCode,
+                  isActive: r.isActive,
+                  rowVersion: r.rowVersion,
+                })),
+              },
+            }),
+          );
+        } catch (e) {
+          throw new Error(rowErrors(e, sentRow(rows, changed)), { cause: e });
+        }
+        return sent;
+      },
+      'common.saved',
+      markSaved,
+    );
 
   return (
     <div className="nom-editor">
@@ -476,6 +579,7 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
         </thead>
         <tbody>
           {visible.map((r) => {
+            const created = isCreated(r);
             const locked = r.usageCount > 0;
             return (
               <tr key={r.key} className={changed.includes(r) ? 'pending' : undefined}>
@@ -484,8 +588,8 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
                     className="cell-input mono"
                     aria-label={`${t('nom.unit.code')} ${r.code}`}
                     value={r.code}
-                    disabled={locked}
-                    onChange={(e) => update(r.key, { code: e.target.value })}
+                    disabled={locked || created}
+                    onChange={(e) => put({ ...r, code: e.target.value })}
                   />
                 </td>
                 <td>
@@ -493,7 +597,8 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
                     className="cell-input"
                     aria-label={`${t('nom.unit.name')} ${r.code}`}
                     value={r.name}
-                    onChange={(e) => update(r.key, { name: e.target.value })}
+                    disabled={created}
+                    onChange={(e) => put({ ...r, name: e.target.value })}
                   />
                 </td>
                 <td>
@@ -501,9 +606,9 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
                     className="cell-input mono"
                     aria-label={`${t('nom.unit.unece')} ${r.code}`}
                     value={r.uneceCode}
-                    disabled={locked}
+                    disabled={locked || created}
                     maxLength={3}
-                    onChange={(e) => update(r.key, { uneceCode: e.target.value.toUpperCase() })}
+                    onChange={(e) => put({ ...r, uneceCode: e.target.value.toUpperCase() })}
                   />
                 </td>
                 <td>
@@ -511,7 +616,8 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
                     type="checkbox"
                     aria-label={`${t('common.active')} ${r.code}`}
                     checked={r.isActive}
-                    onChange={(e) => update(r.key, { isActive: e.target.checked })}
+                    disabled={created}
+                    onChange={(e) => put({ ...r, isActive: e.target.checked })}
                   />
                 </td>
                 <td className="nowrap">
@@ -533,24 +639,21 @@ function UnitsEditor({ units }: { readonly units: readonly UnitOfMeasure[] }) {
             type="button"
             className="btn ghost"
             onClick={() =>
-              setRows((current) => [
-                ...current,
-                {
-                  key: `n${Date.now()}`,
-                  id: null,
-                  code: '',
-                  name: '',
-                  uneceCode: '',
-                  isActive: true,
-                  usageCount: 0,
-                  rowVersion: null,
-                },
-              ])
+              put({
+                key: `n${Date.now()}`,
+                id: null,
+                code: '',
+                name: '',
+                uneceCode: '',
+                isActive: true,
+                usageCount: 0,
+                rowVersion: null,
+              })
             }
           >
             {t('nom.addRow')}
           </button>
-          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={() => setRows(original)}>
+          <button type="button" className="btn ghost" disabled={changed.length === 0} onClick={discard}>
             {t('nom.discard')}
           </button>
           <button type="button" className="btn primary" disabled={changed.length === 0 || busy} onClick={() => void save()}>
@@ -605,14 +708,14 @@ type SetValues = z.infer<typeof setSchema>;
 /** Seturile de UM: lista si fisa cu liniile (o singura UM de baza cu factor 1, cel mult o implicita pe circuit). */
 function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
   const [selected, setSelected] = useState<UomSet | 'new' | undefined>();
+  const open = (next: UomSet | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   const units = useMemo(() => new Map(lookups.units.map((u) => [u.id, u])), [lookups.units]);
-  const current = selected === 'new' || selected === undefined ? selected : lookups.uomSets.find((s) => s.id === selected.id);
   return (
     <div className="nom-split">
       <div>
         <div className="card-head">
           <h2>{t('nom.uomSets')}</h2>
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          <button type="button" className="btn primary" onClick={() => open('new')}>
             {t('nom.set.new')}
           </button>
         </div>
@@ -632,8 +735,8 @@ function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
             {lookups.uomSets.map((s) => (
               <tr
                 key={s.id}
-                className={[current !== 'new' && current?.id === s.id ? 'current' : '', s.isActive ? '' : 'inactive'].join(' ').trim()}
-                onClick={() => setSelected(s)}
+                className={[selected !== 'new' && selected?.id === s.id ? 'current' : '', s.isActive ? '' : 'inactive'].join(' ').trim()}
+                onClick={() => open(s)}
               >
                 <td className="mono">
                   <button
@@ -641,7 +744,7 @@ function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
                     className="row-link"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelected(s);
+                      open(s);
                     }}
                   >
                     {s.code}
@@ -658,12 +761,12 @@ function UomSetsEditor({ lookups }: { readonly lookups: ItemLookups }) {
         </table>
       </div>
       <div>
-        {current === undefined ? (
+        {selected === undefined ? (
           <p className="muted empty-detail">{t('org.selectNode')}</p>
         ) : (
           <UomSetForm
-            key={current === 'new' ? 'new' : `${current.id}-${current.rowVersion}`}
-            set={current === 'new' ? undefined : current}
+            key={selected === 'new' ? 'new' : `${selected.id}-${selected.rowVersion}`}
+            set={selected === 'new' ? undefined : selected}
             units={lookups.units}
             onDone={() => setSelected(undefined)}
           />
@@ -678,6 +781,7 @@ const flagLabel = { isBase: 'nom.set.base', isDefaultSales: 'item.uom.sales', is
 function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; readonly units: readonly UnitOfMeasure[]; readonly onDone: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const sending = useExclusive();
   const [error, setError] = useState<string | undefined>();
   const defaults: SetValues =
     set === undefined
@@ -712,7 +816,7 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
   };
 
   const submit = form.handleSubmit(
-    async (values) => {
+    sending(async (values) => {
       setError(undefined);
       const body = {
         ...values,
@@ -736,7 +840,7 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
@@ -876,13 +980,14 @@ export function flattenGroups(groups: readonly ItemGroup[]): { group: ItemGroup;
 
 function ItemGroupsEditor({ groups }: { readonly groups: readonly ItemGroup[] }) {
   const [selected, setSelected] = useState<ItemGroup | 'new' | undefined>();
+  const open = (next: ItemGroup | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   const tree = useMemo(() => flattenGroups(groups), [groups]);
   return (
     <div className="nom-split">
       <div>
         <div className="card-head">
           <h2>{t('nom.itemGroups')}</h2>
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          <button type="button" className="btn primary" onClick={() => open('new')}>
             {t('nom.group.new')}
           </button>
         </div>
@@ -902,7 +1007,7 @@ function ItemGroupsEditor({ groups }: { readonly groups: readonly ItemGroup[] })
               <tr
                 key={group.id}
                 className={[selected !== 'new' && selected?.id === group.id ? 'current' : '', group.isActive ? '' : 'inactive'].join(' ').trim()}
-                onClick={() => setSelected(group)}
+                onClick={() => open(group)}
               >
                 <td style={{ paddingLeft: `${8 + depth * 18}px` }}>
                   <button
@@ -910,7 +1015,7 @@ function ItemGroupsEditor({ groups }: { readonly groups: readonly ItemGroup[] })
                     className="row-link"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelected(group);
+                      open(group);
                     }}
                   >
                     {depth > 0 ? '› ' : ''}
@@ -951,6 +1056,7 @@ function ItemGroupForm({
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const exclusive = useExclusive();
   const [error, setError] = useState<string | undefined>();
   const defaults: GroupValues =
     group === undefined
@@ -979,7 +1085,7 @@ function ItemGroupForm({
   }, [groups, group]);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       const body = { ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null };
       try {
@@ -998,7 +1104,7 @@ function ItemGroupForm({
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 

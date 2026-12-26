@@ -83,13 +83,43 @@ export interface DraftOverride {
   readonly reason: string;
 }
 
-/** Exceptiile editabile ale utilizatorului in vedere: pe firma aleasa sau, pe „toate firmele”, cele cu CompanyId null. */
-export function localOverrides(overrides: readonly PermissionOverride[], userId: number, companyId: number | null): Map<number, DraftOverride> {
-  return new Map(
+/** Excepțiile editabile ale tuturor utilizatorilor, într-o singură schiță: câte un câmp pentru fiecare utilizator și drept (undefined = fără excepție). */
+export type OverrideDraft = Readonly<Record<string, DraftOverride | undefined>>;
+
+export const overrideKey = (userId: number, permissionId: number) => `${userId}:${permissionId}`;
+
+/** Exceptiile editabile in vedere: pe firma aleasa sau, pe „toate firmele”, cele cu CompanyId null. */
+export function localOverrides(overrides: readonly PermissionOverride[], companyId: number | null): OverrideDraft {
+  return Object.fromEntries(
     overrides
-      .filter((o) => o.userId === userId && o.companyId === companyId)
-      .map((o) => [o.permissionId, { effect: o.effect as Effect, reason: o.reason ?? '' }]),
+      .filter((o) => o.companyId === companyId)
+      .map((o) => [overrideKey(o.userId, o.permissionId), { effect: o.effect as Effect, reason: o.reason ?? '' }]),
   );
+}
+
+/** Excepțiile din schiță, pe utilizator și drept. */
+export function overridesByUser(draft: OverrideDraft): ReadonlyMap<number, ReadonlyMap<number, DraftOverride>> {
+  const all = new Map<number, Map<number, DraftOverride>>();
+  for (const [key, override] of Object.entries(draft)) {
+    if (override !== undefined) {
+      const [userId = 0, permissionId = 0] = key.split(':').map(Number);
+      all.set(userId, (all.get(userId) ?? new Map<number, DraftOverride>()).set(permissionId, override));
+    }
+  }
+  return all;
+}
+
+/** Excepțiile din schiță care diferă de cele citite. */
+export function changedOverrides(base: OverrideDraft, draft: OverrideDraft) {
+  return [...new Set([...Object.keys(base), ...Object.keys(draft)])].flatMap((key) => {
+    const before = base[key];
+    const now = draft[key];
+    if (before?.effect === now?.effect && before?.reason === now?.reason) {
+      return [];
+    }
+    const [userId = 0, permissionId = 0] = key.split(':').map(Number);
+    return [{ key, userId, permissionId, now }];
+  });
 }
 
 /** Exceptiile pentru toate firmele vazute dintr-o firma (pe „toate firmele” ele sunt chiar cele locale). */
@@ -107,6 +137,3 @@ export function toInput(draft: ReadonlyMap<number, DraftOverride>) {
     reason: o.reason.trim() === '' ? null : o.reason.trim(),
   }));
 }
-
-export const sameDraft = (a: ReadonlyMap<number, DraftOverride>, b: ReadonlyMap<number, DraftOverride>) =>
-  a.size === b.size && [...a].every(([id, o]) => b.get(id)?.effect === o.effect && b.get(id)?.reason.trim() === o.reason.trim());

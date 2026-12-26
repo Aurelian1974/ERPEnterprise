@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Check, Download } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { downloadFile, fileToBase64 } from '../api/download';
-import { problemMessage, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useAnnouncedAction, useDownload, useToastAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { partnerKeys } from '../partners/partnerApi';
@@ -130,45 +131,44 @@ function UploadStep({
   readonly onEntity: (entity: Entity) => void;
   readonly onValidated: (job: ImportJob) => void;
 }) {
-  const { notify } = useNotifier();
-  const input = useRef<HTMLInputElement | null>(null);
+  const { busy, error, run } = useAnnouncedAction();
+  const { run: download } = useDownload();
   const [file, setFile] = useState<File | undefined>();
   const [anafCheck, setAnafCheck] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
+  // Fisierul nu intra in garda (UI-18); bifa verificarii ANAF, da.
+  const guard = useDraftGuard(anafCheck);
 
-  async function template() {
-    try {
-      await downloadFile(
-        entity === 'Item' ? '/api/core/import/items/template' : '/api/core/import/partners/template',
-        {},
-        entity === 'Item' ? 'sablon-import-articole.xlsx' : 'sablon-import-parteneri.xlsx',
-      );
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
-    }
-  }
+  const template = () =>
+    download(
+      () =>
+        downloadFile(
+          entity === 'Item' ? '/api/core/import/items/template' : '/api/core/import/partners/template',
+          {},
+          entity === 'Item' ? 'sablon-import-articole.xlsx' : 'sablon-import-parteneri.xlsx',
+        ),
+      'opening.templateDone',
+    );
 
   async function validate() {
     if (file === undefined) {
       return;
     }
-    setBusy(true);
-    setError(undefined);
-    try {
-      const fileBase64 = await fileToBase64(file);
-      const job =
-        entity === 'Item'
+    await run(
+      async () => {
+        const fileBase64 = await fileToBase64(file).catch(() => {
+          throw new Error(t('purch.import.unreadable'));
+        });
+        return entity === 'Item'
           ? unwrap(await api.POST('/api/core/import/items', { body: { fileName: file.name, fileBase64 } }))
           : unwrap(await api.POST('/api/core/import/partners', { body: { fileName: file.name, fileBase64, anafCheck } }));
-      onValidated(job);
-    } catch (e) {
-      const message = problemMessage(e);
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      setBusy(false);
-    }
+      },
+      (job) => t(statusKey(job.status)),
+      (job) => {
+        // Raportul se deschide prin adresa: garda trebuie sa fie curata inaintea navigarii.
+        guard.markClean();
+        onValidated(job);
+      },
+    );
   }
 
   return (
@@ -196,7 +196,6 @@ function UploadStep({
         <label htmlFor="import-file">{t('import.file')}</label>
         <input
           id="import-file"
-          ref={input}
           type="file"
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={(e) => setFile(e.target.files?.[0])}
@@ -221,39 +220,34 @@ function UploadStep({
 }
 
 function Report({ job, onChanged }: { readonly job: ImportJob; readonly onChanged: (job: ImportJob) => void }) {
-  const { notify } = useNotifier();
   const queryClient = useQueryClient();
+  const { busy, run: send } = useToastAction();
+  const { run: download } = useDownload();
   const [list, setList] = useState<'errors' | 'warnings'>(job.errors.length > 0 ? 'errors' : 'warnings');
-  const [busy, setBusy] = useState(false);
   const issues: readonly Issue[] = list === 'errors' ? job.errors : job.warnings;
   const pending = job.status === 1;
 
-  async function run(action: () => Promise<ImportJob>) {
-    setBusy(true);
-    try {
-      const next = await action();
-      onChanged(next);
-      if (next.status === 2) {
-        await queryClient.invalidateQueries({ queryKey: next.entityType === 'Item' ? itemKeys.all : partnerKeys.all });
-        notify(t('import.doneText', { count: next.importedRows.toLocaleString('ro-RO'), total: next.totalRows.toLocaleString('ro-RO') }));
-      } else if (next.status === 4) {
-        await queryClient.invalidateQueries({ queryKey: next.entityType === 'Item' ? itemKeys.all : partnerKeys.all });
-        notify(next.lastError ?? t(statusKey(4)), 'error');
-      }
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
+  /** Confirmarea sau renuntarea: datele importate se recitesc si la importul oprit la jumatate (4), anuntat ca eroare. */
+  const settle = (action: () => Promise<ImportJob>) =>
+    send(
+      async () => {
+        const next = await action();
+        onChanged(next);
+        if (next.status === 2 || next.status === 4) {
+          await queryClient.invalidateQueries({ queryKey: next.entityType === 'Item' ? itemKeys.all : partnerKeys.all });
+        }
+        if (next.status === 4) {
+          throw new Error(next.lastError ?? t(statusKey(4)));
+        }
+        return next;
+      },
+      (next) =>
+        next.status === 2
+          ? t('import.doneText', { count: next.importedRows.toLocaleString('ro-RO'), total: next.totalRows.toLocaleString('ro-RO') })
+          : t(statusKey(next.status)),
+    );
 
-  async function errorsFile() {
-    try {
-      await downloadFile(`/api/core/import/${job.id}/errors`, {}, 'erori-import.xlsx');
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
-    }
-  }
+  const errorsFile = () => download(() => downloadFile(`/api/core/import/${job.id}/errors`, {}, 'erori-import.xlsx'), 'comp.downloaded');
 
   return (
     <div className="import-report">
@@ -358,7 +352,7 @@ function Report({ job, onChanged }: { readonly job: ImportJob; readonly onChange
               type="button"
               className="btn primary wide"
               disabled={busy || job.validRows === 0}
-              onClick={() => void run(async () => unwrap(await api.POST('/api/core/import/{id}/confirm', { params: { path: { id: job.id } } })))}
+              onClick={() => void settle(async () => unwrap(await api.POST('/api/core/import/{id}/confirm', { params: { path: { id: job.id } } })))}
             >
               {busy ? t('import.confirming') : t('import.confirm', { count: job.validRows.toLocaleString('ro-RO') })}
             </button>
@@ -366,7 +360,7 @@ function Report({ job, onChanged }: { readonly job: ImportJob; readonly onChange
               type="button"
               className="btn ghost wide"
               disabled={busy}
-              onClick={() => void run(async () => unwrap(await api.POST('/api/core/import/{id}/cancel', { params: { path: { id: job.id } } })))}
+              onClick={() => void settle(async () => unwrap(await api.POST('/api/core/import/{id}/cancel', { params: { path: { id: job.id } } })))}
             >
               {t('import.cancel')}
             </button>

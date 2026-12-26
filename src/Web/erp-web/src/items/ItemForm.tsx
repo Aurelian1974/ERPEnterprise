@@ -1,21 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { OWNER_COMPANY, ownerFields, ownerLabel } from '../org/owner';
 import { OwnerDisplay, type NewOwner } from '../org/OwnerFilter';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError } from '../api/problem';
 import { DateField, ErrorBanner, MultiSelectField, type Option, SelectField, SwitchField, TextField } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalText, required } from '../components/forms';
+import { LoadError } from '../components/LoadError';
+import { optionalText, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { addDecimals, compareDecimals, isDecimalText } from '../format/money';
 import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps } from '../partners/partnerModel';
+import { useFormSave, useMergedForm } from '../components/recordForms';
 import {
   fromRo,
   groupPath,
@@ -32,7 +31,6 @@ import {
 } from './itemApi';
 import { CnCodePicker } from './CnCodePicker';
 import { ItemCpvField } from './ItemCpvField';
-import { useFormReset } from '../components/useFormReset';
 
 const measure = z
   .string()
@@ -204,11 +202,9 @@ export function ItemForm({
   const schema = useMemo(() => itemSchema(definitions, isNew), [definitions, isNew]);
   const defaults = useMemo(() => defaultsFor(item, lookups), [item, lookups]);
   const form = useForm<ItemInput, unknown, ItemValues>({ resolver: zodResolver(schema), defaultValues: defaults });
-  useFormReset(form, defaults, [item?.id, item?.rowVersion]);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const guard = useUnsavedChanges(form.formState.isDirty);
+  // Codul CPV, familia si modelul schimba si ele versiunea articolului: ce s-a scris aici ramane peste recitire (UI-18).
+  const merged = useMergedForm(form, defaults, item?.rowVersion ?? null, canManage);
+  const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [itemKeys.all], remapPropertyErrors);
   const [itemType, uomSetId, uoms] = useWatch({ control: form.control, name: ['itemType', 'uomSetId', 'uoms'] });
   const exceptions = useFieldArray({ control: form.control, name: 'uoms' });
   const packaging = usePackagingItems();
@@ -255,15 +251,14 @@ export function ItemForm({
     .filter((u) => u.isActive && u.id !== baseLine?.uomId)
     .map((u) => ({ value: String(u.id), text: `${u.code} · ${u.name}` }));
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      const { props, uoms: exceptionValues, ...rest } = values;
-      try {
-        const saved = await itemApi.save({
+  const submit = form.handleSubmit(async (values) => {
+    const { props, uoms: exceptionValues, ...rest } = values;
+    const saved = await save.send(
+      () =>
+        itemApi.save({
           ...rest,
           id: item?.id ?? null,
-          rowVersion: item?.rowVersion ?? null,
+          rowVersion: merged.version(),
           // Proprietarul unui articol nou vine din nodul din antet; unul existent il pastreaza (21.11.2026).
           ...(item === undefined ? ownerFields(newOwner?.key ?? OWNER_COMPANY) : {}),
           netWeightKg: fromRo(rest.netWeightKg),
@@ -272,21 +267,19 @@ export function ItemForm({
           cnCode: rest.cnCode === null ? null : rest.cnCode.replace(/ /g, ''),
           uoms: exceptionValues.map((u) => ({ ...u, factorToBase: fromRo(u.factorToBase) ?? '0', isBase: false })),
           properties: fromFormProps(definitions, props),
-        });
-        form.reset(form.getValues());
-        guard.markClean();
-        await queryClient.invalidateQueries({ queryKey: itemKeys.all });
-        notify(t('common.saved'));
-        onSaved(saved);
-      } catch (e) {
-        const propFields = definitions.map((d) => `props.${propKey(d.id)}`);
-        const message = applyServerErrors(remapPropertyErrors(e), form.setError, [...fields, ...propFields]);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
-  );
+        }),
+      (result) => merged.saved(result.rowVersion),
+    );
+    if (saved !== undefined) {
+      onSaved(saved);
+    }
+  }, save.invalid);
+  const cancel = () => {
+    merged.cancel();
+    if (isNew) {
+      onCancel();
+    }
+  };
 
   const readOnly = !canManage;
   const info = item === undefined ? undefined : t('common.lastChanged', { name: item.modifiedByName, date: formatDate(new Date(item.lastChangedAt)) });
@@ -302,7 +295,8 @@ export function ItemForm({
       aria-label={item?.name ?? t('item.newTitle')}
     >
       {isNew && <h2 className="form-title">{t('item.newTitle')}</h2>}
-      <ErrorBanner message={error} />
+      <ErrorBanner message={save.error} />
+      {packaging.isLoadingError && <LoadError message={packaging.error.message} onRetry={() => void packaging.refetch()} />}
       <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'general'}>
         <div className="grid g3">
           <TextField control={form.control} name="code" label={isNew ? t('item.field.codeAuto') : t('item.field.code')} upper />
@@ -498,7 +492,7 @@ export function ItemForm({
         <span className="muted">{info}</span>
         {canManage && (
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => (isNew ? onCancel() : form.reset(defaults))}>
+            <button type="button" className="btn ghost" onClick={cancel}>
               {t('common.cancel')}
             </button>
             <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>

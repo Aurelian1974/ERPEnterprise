@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { errorMessage, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 
 type Entity = 1 | 2;
@@ -21,14 +21,6 @@ export const MERGE_EFFECTS: Readonly<Record<Entity, { readonly moves: readonly T
     stays: ['dup.stays.items.1', 'dup.stays.items.2'],
   },
 };
-
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
 
 /** Motivele perechii in romana („denumire, e-mail”). */
 export function reasonsText(reasons: string): string {
@@ -48,46 +40,31 @@ export function DuplicatesTab({ user }: { readonly user: CurrentUser }) {
   const canItems = user.permissions.includes('Core.Item.Manage');
   const [entity, setEntity] = useState<Entity>(canPartners ? 1 : 2);
   const [confirm, setConfirm] = useState<{ keep: number; remove: number; keepName: string; removeName: string } | undefined>();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, error, setError, run } = useServerAction(['core', 'duplicates', entity], entity === 1 ? ['core', 'partners'] : ['core', 'items']);
   const query = useQuery({
     queryKey: ['core', 'duplicates', entity],
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/duplicates/{entityType}', { params: { path: { entityType: entity } }, signal })),
   });
 
-  const run = async (action: () => Promise<unknown>, message: string) => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await action();
-      setConfirm(undefined);
-      await queryClient.invalidateQueries({ queryKey: ['core', 'duplicates', entity] });
-      await queryClient.invalidateQueries({ queryKey: entity === 1 ? ['core', 'partners'] : ['core', 'items'] });
-      notify(message);
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const closeConfirm = () => setConfirm(undefined);
   const merge = (keep: number, remove: number) =>
-    run(async () => {
-      if (entity === 1) {
-        unwrap(await api.POST('/api/core/duplicates/1/merge', { body: { keepId: keep, removeId: remove } }));
-      } else {
-        unwrap(await api.POST('/api/core/duplicates/2/merge', { body: { keepId: keep, removeId: remove } }));
-      }
-    }, t('dup.merged'));
+    run(
+      async () => {
+        const body = { keepId: keep, removeId: remove };
+        return unwrap(entity === 1 ? await api.POST('/api/core/duplicates/1/merge', { body }) : await api.POST('/api/core/duplicates/2/merge', { body }));
+      },
+      'dup.merged',
+      closeConfirm,
+    );
   const ignore = (first: number, second: number) =>
-    run(async () => {
-      if (entity === 1) {
-        unwrap(await api.POST('/api/core/duplicates/1/ignore', { body: { firstId: first, secondId: second } }));
-      } else {
-        unwrap(await api.POST('/api/core/duplicates/2/ignore', { body: { firstId: first, secondId: second } }));
-      }
-    }, t('dup.ignored'));
+    run(
+      async () => {
+        const body = { firstId: first, secondId: second };
+        return unwrap(entity === 1 ? await api.POST('/api/core/duplicates/1/ignore', { body }) : await api.POST('/api/core/duplicates/2/ignore', { body }));
+      },
+      'dup.ignored',
+      closeConfirm,
+    );
 
   return (
     <section className="card duplicates" aria-labelledby="dup-title">
@@ -124,7 +101,7 @@ export function DuplicatesTab({ user }: { readonly user: CurrentUser }) {
       </div>
       <p className="muted small">{t(entity === 1 ? 'dup.hint.partners' : 'dup.hint.items')}</p>
       {confirm === undefined && <ErrorBanner message={error} />}
-      {query.isError && <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />}
+      {query.isError && <LoadError message={errorMessage(query.error, t('app.loadError'))} onRetry={() => void query.refetch()} />}
       {confirm !== undefined && (
         <div className="banner warn" role="alertdialog" aria-label={t('dup.confirmTitle')}>
           <p>{t('dup.confirm', { remove: confirm.removeName, keep: confirm.keepName })}</p>

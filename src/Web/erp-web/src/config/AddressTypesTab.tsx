@@ -3,11 +3,14 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Sort } from '@syncfusion/ej2-react-grids';
+import { opensOnEveryClick } from '../components/gridSelection';
 import { z } from 'zod';
 import { ErrorBanner, NumberField, SwitchField, TextField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, required } from '../components/forms';
 import { t } from '../i18n';
 import { orgApi, orgKeys, useOrgLookups, type AddressType } from '../org/orgApi';
@@ -26,6 +29,7 @@ type AddressTypeValues = z.infer<typeof addressTypeSchema>;
 export function AddressTypesTab() {
   const lookups = useOrgLookups();
   const [selected, setSelected] = useState<AddressType | 'new' | undefined>();
+  const open = (next: AddressType | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   const rows = useMemo(
     () => (lookups.data?.addressTypes ?? []).map((x) => ({ ...x, systemText: x.isSystem ? t('addressType.system') : t('common.none') })),
     [lookups.data],
@@ -36,17 +40,23 @@ export function AddressTypesTab() {
       <section className="card" aria-labelledby="address-types-title">
         <div className="card-head">
           <h2 id="address-types-title">{t('addressType.title')}</h2>
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          <button type="button" className="btn primary" onClick={() => open('new')}>
             {t('addressType.new')}
           </button>
         </div>
         <p className="muted">{t('addressType.hint')}</p>
-        {lookups.isError ? (
+        {lookups.isLoadingError ? (
           <LoadError onRetry={() => void lookups.refetch()} />
         ) : rows.length === 0 ? (
           <p className="muted">{lookups.isPending ? t('app.loading') : t('addressType.empty')}</p>
         ) : (
-          <GridComponent dataSource={rows} allowSorting height="auto" rowSelected={(args: { data: AddressType }) => setSelected(args.data)}>
+          <GridComponent
+            dataSource={rows}
+            allowSorting
+            height="auto"
+            selectionSettings={opensOnEveryClick}
+            rowSelected={(args: { data: AddressType }) => open(args.data)}
+          >
             <ColumnsDirective>
               <ColumnDirective field="name" headerText={t('addressType.name')} />
               <ColumnDirective field="code" headerText={t('addressType.code')} width="180" />
@@ -76,6 +86,7 @@ export function AddressTypesTab() {
 function AddressTypeForm({ type, onDone }: { readonly type: AddressType | undefined; readonly onDone: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const exclusive = useExclusive();
   const [error, setError] = useState<string | undefined>();
   const defaults: AddressTypeValues =
     type === undefined
@@ -86,7 +97,7 @@ function AddressTypeForm({ type, onDone }: { readonly type: AddressType | undefi
   const guard = useUnsavedChanges(form.formState.isDirty);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         await orgApi.saveAddressType({ ...values, id: type?.id ?? null, rowVersion: type?.rowVersion ?? null });
@@ -99,7 +110,7 @@ function AddressTypeForm({ type, onDone }: { readonly type: AddressType | undefi
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 

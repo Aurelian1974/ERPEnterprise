@@ -156,9 +156,12 @@ function Detail({
   const parent = parseNode(selection.parent);
   const onSaved = (kind: NodeKind) => (saved: Saved) => selection.select(nodeId(kind, saved.id));
 
+  // Fiecare inregistrare noua sau existenta isi are formularul ei: starea lui (valori, versiune, eroare) nu trece la alt nod.
+  const newKey = `${selection.create ?? ''}-${selection.parent ?? ''}`;
   if (selection.create === 'group') {
     return (
       <GroupForm
+        key={newKey}
         tree={tree}
         groupId={undefined}
         parentGroupId={parent?.kind === 'group' ? parent.id : undefined}
@@ -170,6 +173,7 @@ function Detail({
   if (selection.create === 'company') {
     return (
       <CompanyForm
+        key={newKey}
         company={undefined}
         lookups={lookups}
         tree={tree}
@@ -182,6 +186,7 @@ function Detail({
   if (selection.create === 'branch' && parent?.kind === 'company') {
     return (
       <BranchForm
+        key={newKey}
         tree={tree}
         lookups={lookups}
         companyId={parent.id}
@@ -197,6 +202,7 @@ function Detail({
   if (parentSubsidiary !== undefined) {
     return (
       <BranchForm
+        key={newKey}
         tree={tree}
         lookups={lookups}
         companyId={parentSubsidiary.companyId}
@@ -212,6 +218,7 @@ function Detail({
     if (companyId !== undefined) {
       return (
         <LocationForm
+          key={newKey}
           tree={tree}
           lookups={lookups}
           companyId={companyId}
@@ -227,7 +234,7 @@ function Detail({
   const node = parseNode(selection.node);
   switch (node?.kind) {
     case 'group':
-      return <GroupForm tree={tree} groupId={node.id} onSaved={onSaved('group')} onCancel={selection.clear} />;
+      return <GroupForm key={node.id} tree={tree} groupId={node.id} onSaved={onSaved('group')} onCancel={selection.clear} />;
     case 'company':
       // Cheia pe firma: tab-ul ales, panourile vizitate si data „se aplica de la” nu trec de la o firma la alta.
       return <CompanyPanel key={node.id} tree={tree} lookups={lookups} companyId={node.id} selection={selection} canManage={canManage} />;
@@ -235,6 +242,7 @@ function Detail({
       const branch = tree.branches.find((b) => b.id === node.id);
       return branch === undefined ? null : (
         <BranchForm
+          key={branch.id}
           tree={tree}
           lookups={lookups}
           companyId={branch.companyId}
@@ -267,6 +275,7 @@ function Detail({
       const location = tree.locations.find((l) => l.id === node.id);
       return location === undefined ? null : (
         <LocationForm
+          key={location.id}
           tree={tree}
           lookups={lookups}
           companyId={location.companyId}

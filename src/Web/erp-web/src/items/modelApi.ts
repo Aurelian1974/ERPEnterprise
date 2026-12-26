@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -92,88 +92,64 @@ export function useGroupPalette(groupId: number | undefined) {
   });
 }
 
-/** Salvarile listelor de valori, grupelor, valorilor si atributelor; dupa fiecare se reincarca listele afectate (fara golirea ecranului). */
-export function useModelActions() {
-  const queryClient = useQueryClient();
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['core', 'value-lists'] });
-    await queryClient.invalidateQueries({ queryKey: modelKeys.attributes });
-    await queryClient.invalidateQueries({ queryKey: familyKeys.all });
-  };
-  const saveList = useMutation({
-    mutationFn: async (body: Schemas['SaveValueList']) =>
-      unwrap(
-        body.id === null || body.id === undefined
-          ? await api.POST('/api/core/value-lists', { body })
-          : await api.PUT('/api/core/value-lists/{id}', { params: { path: { id: body.id } }, body }),
-      ),
-    onSuccess: refresh,
-  });
-  const saveGroup = useMutation({
-    mutationFn: async (body: Schemas['SaveValueListGroup']) =>
-      unwrap(
-        body.id === null || body.id === undefined
-          ? await api.POST('/api/core/value-lists/{id}/groups', { params: { path: { id: body.valueListId } }, body })
-          : await api.PUT('/api/core/value-lists/{id}/groups/{groupId}', { params: { path: { id: body.valueListId, groupId: body.id } }, body }),
-      ),
-    onSuccess: refresh,
-  });
-  const saveValue = useMutation({
-    mutationFn: async (body: Schemas['SaveValueListValue']) =>
-      unwrap(
-        body.id === null || body.id === undefined
-          ? await api.POST('/api/core/value-lists/{id}/values', { params: { path: { id: body.valueListId } }, body })
-          : await api.PUT('/api/core/value-lists/{id}/values/{valueId}', { params: { path: { id: body.valueListId, valueId: body.id } }, body }),
-      ),
-    onSuccess: refresh,
-  });
-  const saveAttribute = useMutation({
-    mutationFn: async (body: Schemas['SaveItemAttributeDefinition']) =>
-      unwrap(
-        body.id === null || body.id === undefined
-          ? await api.POST('/api/core/item-attributes', { body })
-          : await api.PUT('/api/core/item-attributes/{id}', { params: { path: { id: body.id } }, body }),
-      ),
-    onSuccess: refresh,
-  });
-  const savePalette = useMutation({
-    mutationFn: async (v: { readonly groupId: number; readonly valueIds: readonly number[] }) =>
-      unwrap(
-        await api.PUT('/api/core/item-groups/{id}/palette', {
-          params: { path: { id: v.groupId } },
-          body: { itemGroupId: v.groupId, valueIds: [...v.valueIds] },
-        }),
-      ),
-    onSuccess: async (_, v) => {
-      await queryClient.invalidateQueries({ queryKey: modelKeys.palette(v.groupId) });
-    },
-  });
-  return { saveList, saveGroup, saveValue, saveAttribute, savePalette };
-}
+/** Ce se reciteste dupa salvarea unei liste de valori, a unei grupe, a unei valori sau a unui atribut. */
+export const valueListKeys = [modelKeys.lists, modelKeys.attributes, familyKeys.all] as const;
 
-/** Modelul articolului si variantele lui: dupa o salvare se reincarca fisa, modelul si variantele. */
-export function useItemModelActions(itemId: number) {
-  const queryClient = useQueryClient();
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: modelKeys.model(itemId) });
-    await queryClient.invalidateQueries({ queryKey: modelKeys.variants(itemId) });
-    await queryClient.invalidateQueries({ queryKey: itemKeys.detail(itemId) });
-  };
-  const saveModel = useMutation({
-    mutationFn: async (body: Schemas['SaveItemModel']) => unwrap(await api.PUT('/api/core/items/{id}/model', { params: { path: { id: itemId } }, body })),
-    onSuccess: refresh,
-  });
-  const generate = useMutation({
-    mutationFn: async () => unwrap(await api.POST('/api/core/items/{id}/variants/generate', { params: { path: { id: itemId } } })),
-    onSuccess: refresh,
-  });
-  const saveVariant = useMutation({
-    mutationFn: async (body: Schemas['SaveItemVariant']) =>
-      unwrap(await api.PUT('/api/core/items/{id}/variants/{variantId}', { params: { path: { id: itemId, variantId: body.id } }, body })),
-    onSuccess: refresh,
-  });
-  return { saveModel, generate, saveVariant };
-}
+/** Scrierile listelor de valori, grupelor, valorilor, atributelor si ale paletei unei grupe de articole; recitirea o face ecranul (`useServerAction`). */
+export const valueListApi = {
+  async saveList(body: Schemas['SaveValueList']) {
+    return unwrap(
+      body.id === null || body.id === undefined
+        ? await api.POST('/api/core/value-lists', { body })
+        : await api.PUT('/api/core/value-lists/{id}', { params: { path: { id: body.id } }, body }),
+    );
+  },
+  async saveGroup(body: Schemas['SaveValueListGroup']) {
+    return unwrap(
+      body.id === null || body.id === undefined
+        ? await api.POST('/api/core/value-lists/{id}/groups', { params: { path: { id: body.valueListId } }, body })
+        : await api.PUT('/api/core/value-lists/{id}/groups/{groupId}', { params: { path: { id: body.valueListId, groupId: body.id } }, body }),
+    );
+  },
+  async saveValue(body: Schemas['SaveValueListValue']) {
+    return unwrap(
+      body.id === null || body.id === undefined
+        ? await api.POST('/api/core/value-lists/{id}/values', { params: { path: { id: body.valueListId } }, body })
+        : await api.PUT('/api/core/value-lists/{id}/values/{valueId}', { params: { path: { id: body.valueListId, valueId: body.id } }, body }),
+    );
+  },
+  async saveAttribute(body: Schemas['SaveItemAttributeDefinition']) {
+    return unwrap(
+      body.id === null || body.id === undefined
+        ? await api.POST('/api/core/item-attributes', { body })
+        : await api.PUT('/api/core/item-attributes/{id}', { params: { path: { id: body.id } }, body }),
+    );
+  },
+  async savePalette(groupId: number, valueIds: readonly number[]) {
+    return unwrap(
+      await api.PUT('/api/core/item-groups/{id}/palette', { params: { path: { id: groupId } }, body: { itemGroupId: groupId, valueIds: [...valueIds] } }),
+    );
+  },
+};
+
+/** Raza garzii pentru modelul articolului: schimbarea familiei intreaba numai de el. */
+export const MODEL_FORM = 'card:model';
+
+/** Ce se reciteste dupa o scriere a modelului sau a variantelor: modelul, variantele si fisa articolului. */
+export const itemModelKeys = (itemId: number) => [modelKeys.model(itemId), modelKeys.variants(itemId), itemKeys.detail(itemId)] as const;
+
+/** Modelul articolului si variantele lui. Serverul nu primeste o versiune pentru model; varianta are versiunea ei. */
+export const itemModelApi = {
+  async saveModel(body: Schemas['SaveItemModel']) {
+    return unwrap(await api.PUT('/api/core/items/{id}/model', { params: { path: { id: body.itemId } }, body }));
+  },
+  async generate(itemId: number) {
+    return unwrap(await api.POST('/api/core/items/{id}/variants/generate', { params: { path: { id: itemId } } }));
+  },
+  async saveVariant(body: Schemas['SaveItemVariant']) {
+    return unwrap(await api.PUT('/api/core/items/{id}/variants/{variantId}', { params: { path: { id: body.itemId, variantId: body.id } }, body }));
+  },
+};
 
 /** Numarul combinatiilor pe care le-ar crea valorile permise (produsul numarului de valori pe slot) fara cele existente. */
 export function combinationCount(slots: readonly { readonly slot: number }[], allowed: readonly SlotValue[], existing: number): number {

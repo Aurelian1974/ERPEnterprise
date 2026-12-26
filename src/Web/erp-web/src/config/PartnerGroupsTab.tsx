@@ -3,11 +3,14 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Sort } from '@syncfusion/ej2-react-grids';
+import { opensOnEveryClick } from '../components/gridSelection';
 import { z } from 'zod';
 import { ErrorBanner, NumberField, SwitchField, TextField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, code, required } from '../components/forms';
 import { t } from '../i18n';
 import { partnerApi, partnerKeys, usePartnerLookups, type PartnerGroup } from '../partners/partnerApi';
@@ -26,6 +29,7 @@ type GroupValues = z.infer<typeof groupSchema>;
 export function PartnerGroupsTab() {
   const lookups = usePartnerLookups();
   const [selected, setSelected] = useState<PartnerGroup | 'new' | undefined>();
+  const open = (next: PartnerGroup | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next));
   const rows = lookups.data?.groups ?? [];
 
   return (
@@ -33,17 +37,23 @@ export function PartnerGroupsTab() {
       <section className="card" aria-labelledby="partner-groups-title">
         <div className="card-head">
           <h2 id="partner-groups-title">{t('partnerGroup.title')}</h2>
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          <button type="button" className="btn primary" onClick={() => open('new')}>
             {t('partnerGroup.new')}
           </button>
         </div>
         <p className="muted">{t('partnerGroup.hint')}</p>
-        {lookups.isError ? (
+        {lookups.isLoadingError ? (
           <LoadError onRetry={() => void lookups.refetch()} />
         ) : rows.length === 0 ? (
           <p className="muted">{lookups.isPending ? t('app.loading') : t('partnerGroup.empty')}</p>
         ) : (
-          <GridComponent dataSource={rows} allowSorting height="auto" rowSelected={(args: { data: PartnerGroup }) => setSelected(args.data)}>
+          <GridComponent
+            dataSource={rows}
+            allowSorting
+            height="auto"
+            selectionSettings={opensOnEveryClick}
+            rowSelected={(args: { data: PartnerGroup }) => open(args.data)}
+          >
             <ColumnsDirective>
               <ColumnDirective field="name" headerText={t('field.name')} />
               <ColumnDirective field="code" headerText={t('field.code')} width="160" />
@@ -72,6 +82,7 @@ export function PartnerGroupsTab() {
 function GroupForm({ group, onDone }: { readonly group: PartnerGroup | undefined; readonly onDone: () => void }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const exclusive = useExclusive();
   const [error, setError] = useState<string | undefined>();
   const defaults: GroupValues =
     group === undefined
@@ -82,7 +93,7 @@ function GroupForm({ group, onDone }: { readonly group: PartnerGroup | undefined
   const guard = useUnsavedChanges(form.formState.isDirty);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         await partnerApi.saveGroup({ ...values, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null });
@@ -95,7 +106,7 @@ function GroupForm({ group, onDone }: { readonly group: PartnerGroup | undefined
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 

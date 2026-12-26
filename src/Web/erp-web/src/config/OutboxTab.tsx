@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { RotateCw } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { problemMessage } from '../api/problem';
 import { whenLongText, whenText } from '../audit/auditModel';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useToastAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import {
   durationText,
@@ -40,14 +39,12 @@ export function OutboxBadge() {
  * mesajului (eroarea, consumatorii care l-au procesat, continutul) si reluarea celor esuate. Se actualizeaza singur la 10 secunde.
  */
 export function OutboxTab() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, run } = useToastAction(outboxKeys.all);
   const [status, setStatus] = useState<OutboxStatus | undefined>();
   const [eventType, setEventType] = useState<string | undefined>();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number | undefined>();
-  const [busy, setBusy] = useState(false);
   const summary = useOutboxSummary();
   const list = useOutboxPage({ status, eventType, search, page });
   const data = list.data;
@@ -60,18 +57,11 @@ export function OutboxTab() {
       setSelected(undefined);
     };
 
-  const retry = async (ids: readonly number[] | null) => {
-    setBusy(true);
-    try {
-      const count = await retryOutbox(ids);
-      notify(t('outbox.retried', { count }));
-      await queryClient.invalidateQueries({ queryKey: outboxKeys.all });
-    } catch (e) {
-      notify(problemMessage(e), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const retry = (ids: readonly number[] | null) =>
+    run(
+      () => retryOutbox(ids),
+      (count) => t('outbox.retried', { count }),
+    );
 
   const total = data?.total ?? 0;
   const rows = data?.items.length ?? 0;

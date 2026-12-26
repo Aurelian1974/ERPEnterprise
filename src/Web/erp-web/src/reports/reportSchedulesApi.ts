@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -29,24 +29,13 @@ export function useReportSchedules(viewId: number, enabled: boolean) {
   });
 }
 
-export function useScheduleActions() {
-  const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
-  const save = useMutation({
-    mutationFn: async (body: SaveSchedule) => unwrap(await api.PUT('/api/core/report-schedules', { body })),
-    onSuccess: refresh,
-  });
-  const setActive = useMutation({
-    mutationFn: async (v: { readonly id: number; readonly isActive: boolean }) =>
-      unwrap(await api.POST('/api/core/report-schedules/{id}/active', { params: { path: { id: v.id } }, body: { isActive: v.isActive } })),
-    onSuccess: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: async (id: number) => unwrap(await api.DELETE('/api/core/report-schedules/{id}', { params: { path: { id } } })),
-    onSuccess: refresh,
-  });
-  return { save, setActive, remove };
-}
+/** Scrierile programărilor; ecranul le trimite prin `useServerAction`, care recitește `scheduleKeys.all`. */
+export const scheduleApi = {
+  save: async (body: SaveSchedule) => unwrap(await api.PUT('/api/core/report-schedules', { body })),
+  setActive: async (id: number, isActive: boolean) =>
+    unwrap(await api.POST('/api/core/report-schedules/{id}/active', { params: { path: { id } }, body: { isActive } })),
+  remove: async (id: number) => unwrap(await api.DELETE('/api/core/report-schedules/{id}', { params: { path: { id } } })),
+};
 
 const dateTime = new Intl.DateTimeFormat('ro-RO', { timeZone, hour: '2-digit', minute: '2-digit' });
 

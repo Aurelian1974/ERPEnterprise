@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { forCompany, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -41,25 +41,11 @@ export interface SaveView {
   readonly rowVersion: string | null;
 }
 
-/** Salvarea (creare sau suprascriere) si stergerea; lista se reincarca dupa raspuns. */
-export function useReportViewActions(reportCode: string) {
-  const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: reportViewKeys.report(reportCode) });
-  const save = useMutation({
-    mutationFn: async (view: SaveView) =>
-      unwrap(
-        await api.PUT('/api/core/report-views', {
-          body: { ...view, columnsJson: null, sortJson: null },
-        }),
-      ),
-    onSuccess: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: async (id: number) => unwrap(await api.DELETE('/api/core/report-views/{id}', { params: { path: { id } } })),
-    onSuccess: refresh,
-  });
-  return { save, remove };
-}
+/** Salvarea (creare sau suprascriere) si stergerea; ecranul le trimite prin `useServerAction`, care reciteste lista. */
+export const reportViewApi = {
+  save: async (view: SaveView) => unwrap(await api.PUT('/api/core/report-views', { body: { ...view, columnsJson: null, sortJson: null } })),
+  remove: async (id: number) => unwrap(await api.DELETE('/api/core/report-views/{id}', { params: { path: { id } } })),
+};
 
 /** Starea unui raport din JSON-ul salvat; un JSON stricat sau de alta forma nu strica ecranul (se ignora). */
 export function parseViewState<T>(json: string | null | undefined, valid: (value: unknown) => value is T): T | undefined {

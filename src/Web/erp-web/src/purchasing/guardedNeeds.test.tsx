@@ -240,6 +240,21 @@ describe('decizia pe referat', () => {
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(lastBody().lines).toEqual([{ lineId: 2, approvedQty: '3', reject: false, reason: 'în tranzit' }]);
   });
+
+  it('decizie reușită cu recitirea eșuată, apoi referatul returnat și retrimis de altcineva: se vede cantitatea cerută din nou', async () => {
+    const { client } = await open();
+    type(qty(), '7');
+    type(comment(), 'stoc suficient');
+    changeReads({ [REQUEST]: down });
+    press('purch.req.act.approve');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    await expectClean();
+    expect(qty().value).toBe('7');
+    changeReads({ [REQUEST]: request() });
+    await rereadAll(client);
+    expect(qty().value).toBe('10');
+    await expectClean();
+  });
 });
 
 describe('formularele care pleacă după salvare', () => {

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -25,38 +25,18 @@ export async function previewFamilyCn(id: number, cnCode: string | null): Promis
   return unwrap(await api.GET('/api/core/item-families/{id}/cn-preview', { params: { path: { id }, query: cnCode === null ? {} : { cnCode } } }));
 }
 
-export function useFamilyActions(itemId?: number) {
-  const queryClient = useQueryClient();
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: familyKeys.all });
-    await queryClient.invalidateQueries({ queryKey: ['core', 'items'] });
-    if (itemId !== undefined) {
-      await queryClient.invalidateQueries({ queryKey: itemKeys.detail(itemId) });
-    }
-  };
-  const save = useMutation({
-    mutationFn: async (body: SaveFamily) => unwrap(await api.PUT('/api/core/item-families', { body })),
-    onSuccess: refresh,
-  });
-  const setFamily = useMutation({
-    mutationFn: async (v: { readonly itemId: number; readonly familyId: number | null; readonly resetCnCode: boolean }) =>
-      unwrap(
-        await api.PUT('/api/core/items/{id}/family', {
-          params: { path: { id: v.itemId } },
-          body: { itemId: v.itemId, familyId: v.familyId, resetCnCode: v.resetCnCode },
-        }),
-      ),
-    onSuccess: refresh,
-  });
-  const saveTradeInfo = useMutation({
-    mutationFn: async (v: { readonly itemId: number; readonly country: string | null; readonly rowVersion: string | null }) =>
-      unwrap(
-        await api.PUT('/api/core/items/{id}/trade-info', {
-          params: { path: { id: v.itemId } },
-          body: { itemId: v.itemId, countryOfOriginCode: v.country, rowVersion: v.rowVersion },
-        }),
-      ),
-    onSuccess: refresh,
-  });
-  return { save, setFamily, saveTradeInfo };
-}
+/** Ce se reciteste dupa o scriere a familiilor: familiile si articolele, care mostenesc codul NC8. */
+export const familyWriteKeys = [familyKeys.all, itemKeys.all] as const;
+
+/** Scrierile familiilor de articole; recitirea o face ecranul (`useServerAction`). */
+export const familyApi = {
+  async save(body: SaveFamily) {
+    return unwrap(await api.PUT('/api/core/item-families', { body }));
+  },
+  async setFamily(itemId: number, familyId: number | null, resetCnCode: boolean) {
+    return unwrap(await api.PUT('/api/core/items/{id}/family', { params: { path: { id: itemId } }, body: { itemId, familyId, resetCnCode } }));
+  },
+  async saveTradeInfo(itemId: number, countryOfOriginCode: string | null, rowVersion: string | null) {
+    return unwrap(await api.PUT('/api/core/items/{id}/trade-info', { params: { path: { id: itemId } }, body: { itemId, countryOfOriginCode, rowVersion } }));
+  },
+};

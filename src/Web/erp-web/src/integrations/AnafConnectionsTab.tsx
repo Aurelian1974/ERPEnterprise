@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { ApiError, problemMessage } from '../api/problem';
+import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
@@ -33,6 +37,9 @@ const statusLabels: Record<number, TextKey> = {
   4: 'intg.status.4',
   5: 'intg.status.5',
 };
+
+/** Raza formularului conexiunii: alt rând deschis întreabă numai de el, nu și de firma curentă sau de setări, care rămân pe ecran (UI-18). */
+const CONNECTION_FORM: DiscardScope = 'card:anaf-connection';
 
 const date = (value: string | null) => (value === null ? '—' : formatDate(new Date(value)));
 
@@ -99,38 +106,39 @@ export function AnafConnectionsTab({ user }: { readonly user: CurrentUser }) {
 
 function ConnectionsSection({ connections, canManage }: { readonly connections: readonly AnafConnection[]; readonly canManage: boolean }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [editing, setEditing] = useState<AnafConnection | 'new' | undefined>();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-
-  const run = async (work: () => Promise<void>) => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await work();
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
+  // Conexiunea deschisă se ține după id: oprită sau pornită din listă, formularul ei ia versiunea nouă fără să se refacă.
+  const [editing, setEditing] = useState<number | 'new' | undefined>();
+  const { busy, error, run } = useServerAction();
+  const opened = connections.find((c) => c.id === editing);
+  // Răspunsul scrierii intră direct în listă, deci versiunea ei e cea nouă fără o recitire.
+  const store = (saved: AnafConnection) => {
+    queryClient.setQueryData<readonly AnafConnection[]>(integrationsKeys.connections, (list = []) =>
+      list.some((x) => x.id === saved.id) ? list.map((x) => (x.id === saved.id ? saved : x)) : [...list, saved],
+    );
+    // Tabelul firmelor arată numele conexiunii.
+    void queryClient.invalidateQueries({ queryKey: integrationsKeys.companies });
   };
 
   const toggle = (c: AnafConnection) =>
-    run(async () => {
-      const saved = await setAnafConnectionEnabled(c.id, c.status === AnafStatus.Disabled);
-      queryClient.setQueryData(
-        integrationsKeys.connections,
-        connections.map((x) => (x.id === saved.id ? saved : x)),
-      );
-      notify(t(saved.status === AnafStatus.Disabled ? 'intg.connection.disabled' : 'intg.connection.enabled'));
-    });
+    run(
+      () => setAnafConnectionEnabled(c.id, c.status === AnafStatus.Disabled),
+      (saved) => t(saved.status === AnafStatus.Disabled ? 'intg.connection.disabled' : 'intg.connection.enabled'),
+      store,
+    );
 
+  // Browserul pleacă la ANAF, deci se pierde tot ce e nesalvat pe ecran, nu numai formularul conexiunii.
   const authorize = (c: AnafConnection) =>
-    run(async () => {
-      const start = await startAnafAuthorization(c.id);
-      browser.go(start.authorizeUrl);
-    });
+    unsavedChanges.whenDiscarded(
+      () =>
+        void run(async () => {
+          const start = await startAnafAuthorization(c.id);
+          // Formularele rămase pe ecran se anunță din nou după „Renunț”; browserul ar întreba a doua oară.
+          unsavedChanges.clear();
+          browser.go(start.authorizeUrl);
+          // Nimic de anunțat: ecranul se părăsește.
+          return false;
+        }, 'intg.connection.authorize'),
+    );
 
   return (
     <fieldset>
@@ -165,11 +173,11 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
                 <td className="num">{c.companyCount}</td>
                 {canManage && (
                   <td className="actions">
-                    <button type="button" className="btn small" disabled={busy} onClick={() => setEditing(c)}>
+                    <button type="button" className="btn small" disabled={busy} onClick={() => openRecord(opened, c, () => setEditing(c.id), CONNECTION_FORM)}>
                       {t('common.edit')}
                     </button>
                     {c.status !== AnafStatus.Disabled && (
-                      <button type="button" className="btn small primary" disabled={busy} onClick={() => void authorize(c)}>
+                      <button type="button" className="btn small primary" disabled={busy} onClick={() => authorize(c)}>
                         {t('intg.connection.authorize')}
                       </button>
                     )}
@@ -190,17 +198,14 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
           </button>
         </div>
       )}
-      {editing !== undefined && (
+      {(editing === 'new' || opened !== undefined) && (
         <ConnectionForm
-          key={editing === 'new' ? 'new' : editing.rowVersion}
-          connection={editing === 'new' ? undefined : editing}
+          key={editing}
+          connection={opened}
           onDone={(saved) => {
             setEditing(undefined);
             if (saved !== undefined) {
-              queryClient.setQueryData(
-                integrationsKeys.connections,
-                connections.some((x) => x.id === saved.id) ? connections.map((x) => (x.id === saved.id ? saved : x)) : [...connections, saved],
-              );
+              store(saved);
             }
           }}
         />
@@ -211,41 +216,47 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
 
 function ConnectionForm({ connection, onDone }: { readonly connection: AnafConnection | undefined; readonly onDone: (saved?: AnafConnection) => void }) {
   const { notify } = useNotifier();
-  const [name, setName] = useState(connection?.name ?? '');
-  const [environment, setEnvironment] = useState(connection?.environment ?? 1);
-  const [clientId, setClientId] = useState(connection?.clientId ?? '');
-  const [secret, setSecret] = useState('');
-  const [redirectUri, setRedirectUri] = useState(connection?.redirectUri ?? callbackUrl());
-  const [error, setError] = useState<string | undefined>();
+  const server = {
+    name: connection?.name ?? '',
+    environment: connection?.environment ?? 1,
+    clientId: connection?.clientId ?? '',
+    // Serverul nu trimite niciodată secretul; gol = rămâne cel salvat.
+    secret: '',
+    redirectUri: connection?.redirectUri ?? callbackUrl(),
+  };
+  const { draft, set, version, saved } = useMergedDraft(server, connection?.rowVersion ?? null, CONNECTION_FORM, undefined, undefined, ['secret']);
+  const { name, environment, clientId, secret, redirectUri } = draft;
+  const { busy, error, run } = useServerAction();
   const [fields, setFields] = useState<Readonly<Record<string, readonly string[]>>>({});
-  const [busy, setBusy] = useState(false);
   const fieldError = (key: string) => fields[key]?.join(' ');
 
-  const save = async () => {
-    setError(undefined);
-    setFields({});
-    setBusy(true);
-    try {
-      const saved = await saveAnafConnection({
-        id: connection?.id ?? null,
-        name,
-        environment,
-        clientId,
-        clientSecret: secret === '' ? null : secret,
-        redirectUri,
-        rowVersion: connection?.rowVersion ?? null,
-      });
-      notify(t('intg.connection.saved'));
-      onDone(saved);
-    } catch (e) {
-      setError(problemMessage(e));
-      if (e instanceof ApiError) {
-        setFields(e.fieldErrors);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = () =>
+    run(
+      async () => {
+        setFields({});
+        try {
+          return await saveAnafConnection({
+            id: connection?.id ?? null,
+            name,
+            environment,
+            clientId,
+            clientSecret: secret === '' ? null : secret,
+            redirectUri,
+            rowVersion: version,
+          });
+        } catch (e) {
+          if (e instanceof ApiError) {
+            setFields(e.fieldErrors);
+          }
+          throw e;
+        }
+      },
+      'intg.connection.saved',
+      (answer) => {
+        saved(draft, answer.rowVersion);
+        onDone(answer);
+      },
+    );
 
   return (
     <div className="card">
@@ -260,7 +271,7 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
             className="cell-input"
             value={name}
             maxLength={100}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => set({ name: e.target.value })}
             aria-invalid={fieldError('Name') !== undefined}
           />
         </label>
@@ -269,7 +280,7 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
             <strong>{t('intg.connection.environment')}</strong>
             <span className="muted small block">{t('intg.connection.environmentHelp')}</span>
           </span>
-          <select className="cell-input" value={environment} onChange={(e) => setEnvironment(Number(e.target.value))}>
+          <select className="cell-input" value={environment} onChange={(e) => set({ environment: Number(e.target.value) })}>
             <option value={1}>{t('intg.env.1')}</option>
             <option value={2}>{t('intg.env.2')}</option>
           </select>
@@ -278,7 +289,7 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
           <span>
             <strong>{t('intg.connection.clientId')}</strong>
           </span>
-          <input className="cell-input" value={clientId} maxLength={200} onChange={(e) => setClientId(e.target.value)} />
+          <input className="cell-input" value={clientId} maxLength={200} onChange={(e) => set({ clientId: e.target.value })} />
         </label>
         <label className="setting-row">
           <span>
@@ -291,7 +302,7 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
             autoComplete="new-password"
             value={secret}
             maxLength={500}
-            onChange={(e) => setSecret(e.target.value)}
+            onChange={(e) => set({ secret: e.target.value })}
           />
         </label>
         <label className="setting-row">
@@ -299,7 +310,7 @@ function ConnectionForm({ connection, onDone }: { readonly connection: AnafConne
             <strong>{t('intg.connection.callback')}</strong>
             <span className="muted small block">{t('intg.connection.callbackHelp')}</span>
           </span>
-          <input className="cell-input" value={redirectUri} maxLength={400} onChange={(e) => setRedirectUri(e.target.value)} />
+          <input className="cell-input" value={redirectUri} maxLength={400} onChange={(e) => set({ redirectUri: e.target.value })} />
         </label>
         {[fieldError('Name'), fieldError('ClientId'), fieldError('ClientSecret'), fieldError('RedirectUri')]
           .filter((m) => m !== undefined)
@@ -346,9 +357,7 @@ function CompaniesSection({
   return (
     <fieldset>
       <legend>{t('intg.companies')}</legend>
-      {current !== undefined && (
-        <CompanyForm key={current.rowVersion ?? 'none'} company={current} companies={companies.data} connections={connections} canManage={canManage} />
-      )}
+      {current !== undefined && <CompanyForm key={current.companyId} company={current} connections={connections} canManage={canManage} />}
       <table className="simple">
         <thead>
           <tr>
@@ -384,55 +393,42 @@ function services(c: AnafServedCompany): string {
 
 function CompanyForm({
   company,
-  companies,
   connections,
   canManage,
 }: {
   readonly company: AnafServedCompany;
-  readonly companies: readonly AnafServedCompany[];
   readonly connections: readonly AnafConnection[];
   readonly canManage: boolean;
 }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [connectionId, setConnectionId] = useState<number | null>(company.connectionId);
-  const [send, setSend] = useState(company.eInvoiceSendEnabled);
-  const [inbox, setInbox] = useState(company.eInvoiceInboxEnabled);
-  const [transport, setTransport] = useState(company.eTransportEnabled);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const dirty =
-    connectionId !== company.connectionId ||
-    send !== company.eInvoiceSendEnabled ||
-    inbox !== company.eInvoiceInboxEnabled ||
-    transport !== company.eTransportEnabled;
-
-  const save = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const saved = await saveAnafCompany({
-        connectionId,
-        eInvoiceSendEnabled: send,
-        eInvoiceInboxEnabled: inbox,
-        eTransportEnabled: transport,
-        rowVersion: company.rowVersion,
-      });
-      queryClient.setQueryData(
-        integrationsKeys.companies,
-        companies.map((c) => (c.companyId === saved.companyId ? saved : c)),
-      );
-      notify(t('intg.company.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
+  const server = {
+    connectionId: company.connectionId,
+    eInvoiceSendEnabled: company.eInvoiceSendEnabled,
+    eInvoiceInboxEnabled: company.eInvoiceInboxEnabled,
+    eTransportEnabled: company.eTransportEnabled,
   };
+  // Cardul rămâne pe ecran când se deschide sau se salvează o conexiune, deci numai plecarea de pe ecran întreabă de el.
+  const { draft, isDirty, set, version, saved } = useMergedDraft(server, company.rowVersion, 'page', canManage);
+  const { connectionId } = draft;
+  const { busy, error, run } = useServerAction();
 
-  const check = (label: TextKey, value: boolean, set: (v: boolean) => void) => (
+  const save = () =>
+    run(
+      () => saveAnafCompany({ ...draft, rowVersion: version }),
+      'intg.company.saved',
+      (answer) => {
+        saved(draft, answer.rowVersion ?? undefined);
+        queryClient.setQueryData<readonly AnafServedCompany[]>(integrationsKeys.companies, (list) =>
+          list?.map((c) => (c.companyId === answer.companyId ? answer : c)),
+        );
+        // Tabelul conexiunilor arată câte firme le folosesc.
+        void queryClient.invalidateQueries({ queryKey: integrationsKeys.connections });
+      },
+    );
+
+  const check = (label: TextKey, key: 'eInvoiceSendEnabled' | 'eInvoiceInboxEnabled' | 'eTransportEnabled') => (
     <label className="check setting-row">
-      <input type="checkbox" checked={value} disabled={connectionId === null} onChange={(e) => set(e.target.checked)} /> {t(label)}
+      <input type="checkbox" checked={draft[key]} disabled={connectionId === null} onChange={(e) => set({ [key]: e.target.checked })} /> {t(label)}
     </label>
   );
 
@@ -446,7 +442,11 @@ function CompanyForm({
           <span>
             <strong>{t('intg.company.connection')}</strong>
           </span>
-          <select className="cell-input" value={connectionId ?? ''} onChange={(e) => setConnectionId(e.target.value === '' ? null : Number(e.target.value))}>
+          <select
+            className="cell-input"
+            value={connectionId ?? ''}
+            onChange={(e) => set({ connectionId: e.target.value === '' ? null : Number(e.target.value) })}
+          >
             <option value="">{t('intg.company.manual')}</option>
             {connections.map((c) => (
               <option key={c.id} value={c.id}>
@@ -455,13 +455,13 @@ function CompanyForm({
             ))}
           </select>
         </label>
-        {check('intg.company.send', send, setSend)}
-        {check('intg.company.inbox', inbox, setInbox)}
-        {check('intg.company.etransport', transport, setTransport)}
+        {check('intg.company.send', 'eInvoiceSendEnabled')}
+        {check('intg.company.inbox', 'eInvoiceInboxEnabled')}
+        {check('intg.company.etransport', 'eTransportEnabled')}
       </fieldset>
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || busy} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>
@@ -475,31 +475,29 @@ function SettingsSection({ canManage }: { readonly canManage: boolean }) {
   if (settings.data === undefined) {
     return settings.isError ? <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} /> : null;
   }
-  return <SettingsForm key={settings.data.rowVersion} initial={settings.data} canManage={canManage} />;
+  return <SettingsForm initial={settings.data} canManage={canManage} />;
 }
 
 type NumberKey = 'callsPerMinute' | 'accessRefreshDays' | 'reauthorizeAlertDays' | 'maxAttempts' | 'dukTimeoutSeconds';
 
 function SettingsForm({ initial, canManage }: { readonly initial: IntegrationSettings; readonly canManage: boolean }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [draft, setDraft] = useState(initial);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const { rowVersion, ...server } = initial;
+  const { draft, isDirty, set, version, saved, reset } = useMergedDraft(server, rowVersion, 'page', canManage);
+  const { busy, error, setError, run } = useServerAction();
 
-  const save = async () => {
+  const save = () =>
+    run(
+      () => saveIntegrationSettings({ ...draft, rowVersion: version ?? rowVersion }),
+      'intg.settings.saved',
+      (answer) => {
+        saved(draft, answer.rowVersion);
+        queryClient.setQueryData(integrationsKeys.settings, answer);
+      },
+    );
+  const cancel = () => {
+    reset();
     setError(undefined);
-    setBusy(true);
-    try {
-      const saved = await saveIntegrationSettings(draft);
-      queryClient.setQueryData(integrationsKeys.settings, saved);
-      notify(t('intg.settings.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
   };
 
   const number = (label: TextKey, help: TextKey, key: NumberKey) => (
@@ -508,7 +506,7 @@ function SettingsForm({ initial, canManage }: { readonly initial: IntegrationSet
         <strong>{t(label)}</strong>
         <span className="muted small block">{t(help)}</span>
       </span>
-      <input className="cell-input num" type="number" min={1} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })} />
+      <input className="cell-input num" type="number" min={1} value={draft[key]} onChange={(e) => set({ [key]: Number(e.target.value) })} />
     </label>
   );
   const text = (label: TextKey, help: TextKey, key: 'javaPath' | 'dukIntegratorFolder') => (
@@ -517,12 +515,7 @@ function SettingsForm({ initial, canManage }: { readonly initial: IntegrationSet
         <strong>{t(label)}</strong>
         <span className="muted small block">{t(help)}</span>
       </span>
-      <input
-        className="cell-input"
-        value={draft[key] ?? ''}
-        maxLength={400}
-        onChange={(e) => setDraft({ ...draft, [key]: e.target.value === '' ? null : e.target.value })}
-      />
+      <input className="cell-input" value={draft[key] ?? ''} maxLength={400} onChange={(e) => set({ [key]: e.target.value === '' ? null : e.target.value })} />
     </label>
   );
 
@@ -541,10 +534,10 @@ function SettingsForm({ initial, canManage }: { readonly initial: IntegrationSet
       </fieldset>
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn" disabled={!dirty || busy} onClick={() => setDraft(initial)}>
+          <button type="button" className="btn" disabled={!isDirty || busy} onClick={cancel}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || busy} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>

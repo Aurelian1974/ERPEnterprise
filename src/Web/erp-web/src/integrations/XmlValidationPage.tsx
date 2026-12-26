@@ -1,7 +1,6 @@
-import { useId, useRef, useState } from 'react';
-import { problemMessage } from '../api/problem';
+import { useId, useState } from 'react';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { useAnnouncedAction, useDownload } from '../components/useServerAction';
 import { t } from '../i18n';
 import { EInvoiceStandard, downloadEInvoicePdf, standardOf, validateEInvoiceXml, type EInvoiceStandardValue, type EInvoiceValidation } from './integrationsApi';
 
@@ -10,61 +9,47 @@ import { EInvoiceStandard, downloadEInvoicePdf, standardOf, validateEInvoiceXml,
  * cere PDF-ul (validat sau, pentru afisare, fara validare). Nimic nu se salveaza in aplicatie.
  */
 export function XmlValidationPage() {
-  const { notify } = useNotifier();
   const fileId = useId();
   const standardId = useId();
   const [fileName, setFileName] = useState<string>();
   const [xml, setXml] = useState<string>();
   const [standard, setStandard] = useState<EInvoiceStandardValue>(EInvoiceStandard.Fact1);
   const [result, setResult] = useState<EInvoiceValidation>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const running = useRef(false);
+  // Validarea blochează ecranul, deși nu salvează nimic: rezultatul ei e al fișierului ales la pornire.
+  const validation = useAnnouncedAction();
+  const file = useDownload();
+  const busy = validation.busy || file.busy;
+  const clearErrors = () => {
+    validation.setError(undefined);
+    file.setError(undefined);
+  };
 
-  const choose = async (file: File | undefined) => {
-    setResult(undefined);
-    setError(undefined);
-    if (file === undefined) {
-      setFileName(undefined);
-      setXml(undefined);
+  const choose = async (chosen: File | undefined) => {
+    if (chosen === undefined) {
       return;
     }
-    const text = await file.text();
-    setFileName(file.name);
+    setResult(undefined);
+    clearErrors();
+    const text = await chosen.text();
+    setFileName(chosen.name);
     setXml(text);
     setStandard(standardOf(text));
   };
 
-  const run = async (work: () => Promise<string>) => {
-    if (running.current || xml === undefined) return;
-    running.current = true;
-    setBusy(true);
-    setError(undefined);
-    try {
-      notify(await work());
-    } catch (e) {
-      const message = problemMessage(e);
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+  const validate = () => {
+    clearErrors();
+    void validation.run(
+      () => validateEInvoiceXml(standard, xml ?? ''),
+      (r) => (r.isValid ? t('intg.xml.valid') : t('intg.xml.invalidCount', { count: r.messages.length })),
+      setResult,
+    );
   };
 
-  const validate = () =>
-    run(async () => {
-      const r = await validateEInvoiceXml(standard, xml ?? '');
-      setResult(r);
-      return r.isValid ? t('intg.xml.valid') : t('intg.xml.invalidCount', { count: r.messages.length });
-    });
-
-  const pdf = (validated: boolean) =>
-    run(async () => {
-      const base = (fileName ?? 'factura').replace(/\.xml$/i, '');
-      await downloadEInvoicePdf(standard, xml ?? '', validated, `${base}${validated ? '' : '-nevalidat'}.pdf`);
-      return t('intg.xml.pdfReady');
-    });
+  const pdf = (validated: boolean) => {
+    const base = (fileName ?? 'factura').replace(/\.xml$/i, '');
+    clearErrors();
+    void file.run(() => downloadEInvoicePdf(standard, xml ?? '', validated, `${base}${validated ? '' : '-nevalidat'}.pdf`), 'intg.xml.pdfReady');
+  };
 
   return (
     <div className="page">
@@ -77,12 +62,23 @@ export function XmlValidationPage() {
           <div className="sub2">{t('intg.xml.subtitle')}</div>
         </div>
       </div>
-      <ErrorBanner message={error} />
+      <ErrorBanner message={validation.error ?? file.error} />
       <section className="card">
         <div className="field-row">
           <div className="field">
             <label htmlFor={fileId}>{t('intg.xml.file')}</label>
-            <input id={fileId} type="file" accept=".xml,application/xml,text/xml" onChange={(e) => void choose(e.target.files?.[0])} />
+            <input
+              id={fileId}
+              type="file"
+              accept=".xml,application/xml,text/xml"
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                // Altfel același fișier, corectat și ales din nou, nu mai pornește citirea; numele lui se arată dedesubt.
+                e.target.value = '';
+                void choose(chosen);
+              }}
+            />
+            {fileName !== undefined && <span className="muted small">{fileName}</span>}
           </div>
           <div className="field">
             <label htmlFor={standardId}>{t('intg.xml.standard')}</label>
@@ -93,13 +89,13 @@ export function XmlValidationPage() {
           </div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" disabled={busy || xml === undefined} onClick={() => void validate()}>
+          <button type="button" className="btn primary" disabled={busy || xml === undefined} onClick={validate}>
             {t('intg.xml.validate')}
           </button>
-          <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => void pdf(true)}>
+          <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => pdf(true)}>
             {t('intg.xml.pdf')}
           </button>
-          <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => void pdf(false)} title={t('intg.xml.pdfUnvalidatedHint')}>
+          <button type="button" className="btn" disabled={busy || xml === undefined} onClick={() => pdf(false)} title={t('intg.xml.pdfUnvalidatedHint')}>
             {t('intg.xml.pdfUnvalidated')}
           </button>
         </div>

@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
@@ -21,16 +21,8 @@ export function useSubstitutes(userId: number, enabled: boolean) {
   });
 }
 
-export function useSubstituteActions() {
-  const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: substituteKeys.all });
-  const save = useMutation({
-    mutationFn: async (body: SaveSubstitute) => unwrap(await api.PUT('/api/core/approver-substitutes', { body })),
-    onSuccess: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: async (id: number) => unwrap(await api.DELETE('/api/core/approver-substitutes/{id}', { params: { path: { id } } })),
-    onSuccess: refresh,
-  });
-  return { save, remove };
-}
+/** Scrierile înlocuitorilor; ecranul le trimite prin `useServerAction`, care recitește `substituteKeys.all`. */
+export const substituteApi = {
+  save: async (body: SaveSubstitute) => unwrap(await api.PUT('/api/core/approver-substitutes', { body })),
+  remove: async (id: number) => unwrap(await api.DELETE('/api/core/approver-substitutes/{id}', { params: { path: { id } } })),
+};

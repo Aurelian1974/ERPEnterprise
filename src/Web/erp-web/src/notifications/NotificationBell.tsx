@@ -19,7 +19,7 @@ export function NotificationBell({ enabled }: { readonly enabled: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { data } = useNotifications(enabled);
-  const mark = useMarkNotificationsRead();
+  const { busy, mark } = useMarkNotificationsRead();
   const unread = data?.unread ?? 0;
   const items = data?.items ?? [];
 
@@ -45,14 +45,9 @@ export function NotificationBell({ enabled }: { readonly enabled: boolean }) {
     };
   }, [open]);
 
-  const openItem = (item: NotificationItem) => {
-    if (item.readAt === null || item.readAt === undefined) {
-      mark.mutate(item.id);
-    }
-    if (item.link !== null && item.link !== undefined && item.link.startsWith('/')) {
-      setOpen(false);
-      void navigate(item.link);
-    }
+  const openLink = (link: string) => {
+    setOpen(false);
+    void navigate(link);
   };
 
   const label = unread > 0 ? t('notifications.unread', { count: unread }) : t('header.notifications');
@@ -79,7 +74,7 @@ export function NotificationBell({ enabled }: { readonly enabled: boolean }) {
         <div className="notif-panel" role="dialog" aria-label={t('header.notifications')}>
           <div className="notif-head">
             <strong>{t('header.notifications')}</strong>
-            <button type="button" className="notif-mark" disabled={unread === 0 || mark.isPending} onClick={() => mark.mutate(null)}>
+            <button type="button" className="notif-mark" disabled={unread === 0 || busy} onClick={() => void mark(null)}>
               {t('notifications.markAll')}
             </button>
           </div>
@@ -88,18 +83,34 @@ export function NotificationBell({ enabled }: { readonly enabled: boolean }) {
           ) : (
             <ul className="notif-list">
               {items.map((item) => (
-                <li key={item.id}>
-                  <button type="button" className={item.readAt ? 'notif-item' : 'notif-item notif-unread'} onClick={() => openItem(item)}>
-                    <span className="notif-title">{item.title}</span>
-                    {item.body ? <span className="notif-body">{item.body}</span> : null}
-                    <span className="notif-time">{notificationTime(item.createdAt)}</span>
-                  </button>
-                </li>
+                <NotificationRow key={item.id} item={item} onOpen={openLink} />
               ))}
             </ul>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** O notificare din lista. Are propria marcare, ca doua apasate una dupa alta sa se marcheze amandoua. */
+function NotificationRow({ item, onOpen }: { readonly item: NotificationItem; readonly onOpen: (link: string) => void }) {
+  const { mark } = useMarkNotificationsRead();
+  const open = () => {
+    if (item.readAt === null || item.readAt === undefined) {
+      void mark(item.id);
+    }
+    if (item.link !== null && item.link !== undefined && item.link.startsWith('/')) {
+      onOpen(item.link);
+    }
+  };
+  return (
+    <li>
+      <button type="button" className={item.readAt ? 'notif-item' : 'notif-item notif-unread'} onClick={open}>
+        <span className="notif-title">{item.title}</span>
+        {item.body ? <span className="notif-body">{item.body}</span> : null}
+        <span className="notif-time">{notificationTime(item.createdAt)}</span>
+      </button>
+    </li>
   );
 }

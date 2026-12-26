@@ -40,7 +40,7 @@ const isTouched = (state: Pick<State, 'draft' | 'base'>, key: string) => !same(s
 const unresolved = (conflicts: State['conflicts'], state: Pick<State, 'draft' | 'base'>) =>
   Object.fromEntries(Object.entries(conflicts).filter(([key]) => isTouched(state, key)));
 
-function merge(state: State, server: Values, version: string | null, readAt: number | undefined): State {
+function merge(state: State, server: Values, version: string | null, readAt: number | undefined, unseen: readonly string[]): State {
   const draft: Record<string, unknown> = {};
   const conflicts: Record<string, string | null> = { ...state.conflicts };
   // La versiunea propriei salvări, diferențele față de schița trimisă sunt valorile curățate de server („12” → „12.00”), nu altcineva.
@@ -49,7 +49,7 @@ function merge(state: State, server: Values, version: string | null, readAt: num
   for (const key of keysOf(state.base, state.draft, server)) {
     const keeps = isTouched(state, key);
     draft[key] = keeps ? state.draft[key] : server[key];
-    if (keeps && !isOwn && !(key in conflicts) && !isEqual(server[key], state.base[key])) {
+    if (keeps && !isOwn && !(key in conflicts) && (unseen.includes(key) || !isEqual(server[key], state.base[key]))) {
       conflicts[key] = state.version;
     }
   }
@@ -71,6 +71,8 @@ function merge(state: State, server: Values, version: string | null, readAt: num
  * altcineva, iar ecranul oprește singur trimiterea; valoarea citită se compară cu cea trimisă, fără forma ei. Ecranul dă și `readAt`, momentul
  * citirii (`dataUpdatedAt`): dacă recitirea de după salvare eșuează și altcineva pune la loc valoarea dinainte, citirea următoare e identică cu cea
  * de pe ecran și numai după moment se vede că e alta. `base` are ultimele valori citite sau salvate.
+ * `unseen` = câmpurile pe care serverul nu le întoarce niciodată (parole, secrete): schimbarea lor de altcineva nu se vede din valoare, deci cât
+ * sunt scrise aici, orice versiune nouă a altcuiva e un conflict.
  * `editable` false (altcineva a validat documentul ori a închis acordul): ce s-a scris nu se mai poate salva și nu mai e o modificare,
  * deci schița revine la datele citite; altfel ecranul ar arăta și ar păzi valori care nu mai pleacă nicăieri.
  */
@@ -80,6 +82,7 @@ export function useMergedDraft<T extends object>(
   scope?: ChangeScope,
   editable = true,
   readAt?: number,
+  unseen: readonly (keyof T & string)[] = [],
 ): {
   readonly draft: T;
   readonly base: T;
@@ -95,7 +98,7 @@ export function useMergedDraft<T extends object>(
   const [state, setState] = useState<State>({ base: read, draft: read, version, conflicts: {}, seen: read, seenVersion: version, seenAt: readAt });
   if (readAt !== state.seenAt || version !== state.seenVersion || !same(read, state.seen)) {
     // Ajustare la randare (UI-19): datele recitite intră în aceeași desenare cu restul ecranului.
-    setState(merge(state, read, version, readAt));
+    setState(merge(state, read, version, readAt, unseen));
   }
   const isDirty = keysOf(state.base, state.draft).some((key) => isTouched(state, key));
   if (!editable && isDirty) {

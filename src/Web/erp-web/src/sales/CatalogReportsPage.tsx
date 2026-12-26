@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
@@ -21,7 +22,7 @@ import {
   usePromotionsReport,
   type CatalogReport,
 } from './analysisApi';
-import { SavedViews } from '../reports/SavedViews';
+import { SAVED_VIEWS, SavedViews } from '../reports/SavedViews';
 import { dateText, errorText, moneyText, numberText } from './salesApi';
 
 // Vânzări › Rapoarte › Alte rapoarte (02.03, V7 10): comenzile deschise, livrat nefacturat, clienții ABC, clienții inactivi și în scădere, istoricul
@@ -446,7 +447,14 @@ export function SalesCatalogReportsPage() {
       </div>
       <div className="tabs" role="tablist" aria-label={t('menu.salesCatalogReports')}>
         {CATALOG_REPORTS.map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            className={tab === key ? 'tab on' : 'tab'}
+            onClick={() => unsavedChanges.whenDiscarded(() => setTab(key), SAVED_VIEWS)}
+          >
             {t(`sales.cr.tab.${key}` as TextKey)}
           </button>
         ))}

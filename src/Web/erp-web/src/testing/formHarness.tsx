@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
+import { Controller, get, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, expect } from 'vitest';
 import { t } from '../i18n';
+import { emptyLike } from '../components/forms';
 import { screenLock } from '../components/screenLock';
 import { ReloadError } from '../components/ReloadError';
 import { unsavedChanges, UnsavedChangesGuard } from '../components/UnsavedChanges';
@@ -93,8 +94,12 @@ const nativeField = <T extends FieldValues>({ control, name, label, numeric }: N
   <Controller
     control={control}
     name={name}
-    render={({ field }) => (
-      <input aria-label={label} value={field.value ?? ''} onChange={(e) => field.onChange(numeric === true ? Number(e.target.value) : e.target.value)} />
+    render={({ field, formState }) => (
+      <input
+        aria-label={label}
+        value={field.value ?? ''}
+        onChange={(e) => field.onChange(numeric === true ? Number(e.target.value) : emptyLike(e.target.value, get(formState.defaultValues, name)))}
+      />
     )}
   />
 );

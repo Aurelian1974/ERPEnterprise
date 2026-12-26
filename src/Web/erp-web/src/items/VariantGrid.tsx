@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
+import { LoadError } from '../components/LoadError';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { problemText } from '../purchasing/purchasingApi';
 import { useItemVariants } from './modelApi';
@@ -32,6 +35,8 @@ export function VariantGrid({
   const [third, setThird] = useState<number | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const exclusive = useExclusive();
+  const guard = useDraftGuard(quantities);
 
   const slots = page.data?.slots ?? [];
   const allowed = useMemo(() => page.data?.allowed ?? [], [page.data]);
@@ -39,7 +44,9 @@ export function VariantGrid({
   const columns = useMemo(() => allowed.filter((a) => a.slot === 2), [allowed]);
   const thirds = useMemo(() => allowed.filter((a) => a.slot === 3), [allowed]);
   if (page.data === undefined) {
-    return (
+    return page.isError ? (
+      <LoadError message={problemText(page.error)} onRetry={() => void page.refetch()} />
+    ) : (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>
@@ -49,7 +56,7 @@ export function VariantGrid({
   const key = (row: number, column: number | null) => `${row}:${column ?? 0}:${thirdValue ?? 0}`;
   const filled = Object.entries(quantities).filter(([, q]) => q.trim() !== '' && Number(q.replace(',', '.')) > 0);
 
-  const apply = async () => {
+  const apply = exclusive(async () => {
     setError(undefined);
     setBusy(true);
     try {
@@ -70,13 +77,14 @@ export function VariantGrid({
           quantity: quantity.trim().replace(',', '.'),
         });
       }
+      guard.markClean();
       onApply(lines);
     } catch (e) {
       setError(problemText(e));
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const nameOf = (slot: number, valueId: number) => allowed.find((a) => a.slot === slot && a.valueId === valueId)?.name ?? String(valueId);
 

@@ -1,18 +1,16 @@
-import { useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useMemo } from 'react';
+import { useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ErrorBanner, FieldIdPrefix, SelectField, TextField, type Option } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalText } from '../components/forms';
+import { optionalText } from '../components/forms';
+import { useToastAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { buildLegalStructure, percentValue, type LegalNode } from './legalStructure';
 import { orgApi, orgKeys, type OrgLookups, type Shareholding } from './orgApi';
 import { countryOptions } from './OrgForms';
 import type { OrgTree } from './orgTree';
-import { useFormReset } from '../components/useFormReset';
+import { useRowForm } from '../components/recordForms';
 
 function LegalTree({ nodes }: { readonly nodes: readonly LegalNode[] }) {
   return (
@@ -82,35 +80,40 @@ export function LegalStructureTab({
 }) {
   const nodes = useMemo(() => buildLegalStructure(tree, companyId), [tree, companyId]);
   const holders = tree.shareholdings.filter((s) => s.heldCompanyId === companyId);
-  const [selected, setSelected] = useState<Shareholding | 'new' | undefined>();
-  const current = selected === 'new' ? undefined : selected;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const defaults: ShareholdingInput =
-    current === undefined
-      ? {
-          holderKind: 'company',
-          holderCompanyId: null,
-          externalHolderName: null,
-          externalHolderCountryCode: null,
-          externalHolderFiscalCode: null,
-          capitalPercent: '',
-        }
-      : {
-          holderKind: current.holderCompanyId === null ? 'external' : 'company',
-          holderCompanyId: current.holderCompanyId,
-          externalHolderName: current.holderCompanyId === null ? current.holderName : null,
-          externalHolderCountryCode: current.externalHolderCountryCode,
-          externalHolderFiscalCode: current.externalHolderFiscalCode,
-          capitalPercent: current.capitalPercent.replace('.', ','),
-        };
-  const form = useForm<ShareholdingInput, unknown, ShareholdingValues>({
+  const {
+    isOpen,
+    record: current,
+    form,
+    error,
+    open,
+    close,
+    submitWith,
+    isSubmitting,
+  } = useRowForm<Shareholding, ShareholdingInput, ShareholdingValues>({
+    scope: 'card:shareholding',
+    valuesOf: (row) =>
+      row === undefined
+        ? {
+            holderKind: 'company',
+            holderCompanyId: null,
+            externalHolderName: null,
+            externalHolderCountryCode: null,
+            externalHolderFiscalCode: null,
+            capitalPercent: '',
+          }
+        : {
+            holderKind: row.holderCompanyId === null ? 'external' : 'company',
+            holderCompanyId: row.holderCompanyId,
+            externalHolderName: row.holderCompanyId === null ? row.holderName : null,
+            externalHolderCountryCode: row.externalHolderCountryCode,
+            externalHolderFiscalCode: row.externalHolderFiscalCode,
+            capitalPercent: row.capitalPercent.replace('.', ','),
+          },
     resolver: zodResolver(shareholdingSchema),
-    defaultValues: defaults,
+    queryKeys: [orgKeys.tree],
+    canManage,
   });
-  useFormReset(form, defaults, [selected]);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
+  const { run } = useToastAction(orgKeys.tree);
   const holderKind = useWatch({ control: form.control, name: 'holderKind' });
   const kindOptions: Option[] = [
     { value: 'company', text: t('shareholding.holderKind.company') },
@@ -118,48 +121,34 @@ export function LegalStructureTab({
   ];
   const companyOptions: Option[] = tree.companies.filter((c) => c.id !== companyId).map((c) => ({ value: String(c.id), text: c.name }));
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: orgKeys.tree });
-  const submit = form.handleSubmit(
-    async (v) => {
-      setError(undefined);
-      const external = v.holderKind === 'external';
-      try {
-        await orgApi.saveShareholding({
-          id: current?.id ?? null,
-          heldCompanyId: companyId,
-          holderCompanyId: external ? null : v.holderCompanyId,
-          externalHolderName: external ? v.externalHolderName : null,
-          externalHolderCountryCode: external ? v.externalHolderCountryCode : null,
-          externalHolderFiscalCode: external ? v.externalHolderFiscalCode : null,
-          capitalPercent: v.capitalPercent,
-          rowVersion: current?.rowVersion ?? null,
-        });
-        form.reset(form.getValues());
-        guard.markClean();
-        await refresh();
-        notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
-  );
+  const submit = submitWith((v) => {
+    const external = v.holderKind === 'external';
+    return orgApi.saveShareholding({
+      id: current?.id ?? null,
+      heldCompanyId: companyId,
+      holderCompanyId: external ? null : v.holderCompanyId,
+      externalHolderName: external ? v.externalHolderName : null,
+      externalHolderCountryCode: external ? v.externalHolderCountryCode : null,
+      externalHolderFiscalCode: external ? v.externalHolderFiscalCode : null,
+      capitalPercent: v.capitalPercent,
+      rowVersion: current?.rowVersion ?? null,
+    });
+  });
 
-  const remove = async (s: Shareholding) => {
+  const remove = (s: Shareholding) => {
     if (!window.confirm(t('shareholding.deleteConfirm', { holder: s.holderName }))) {
       return;
     }
-    try {
-      await orgApi.deleteShareholding(companyId, s.id, s.rowVersion);
-      await refresh();
-      notify(t('common.saved'));
-      setSelected(undefined);
-    } catch (e) {
-      notify(applyServerErrors(e, () => undefined, []) ?? t('common.notSaved'), 'error');
-    }
+    void run(
+      () => orgApi.deleteShareholding(companyId, s.id, s.rowVersion),
+      'common.saved',
+      () => {
+        // Formularul altui asociat sau al unuia nou ramane deschis, cu ce s-a scris in el (UI-18).
+        if (current?.id === s.id) {
+          close();
+        }
+      },
+    );
   };
 
   return (
@@ -170,7 +159,7 @@ export function LegalStructureTab({
       <h3>{t('shareholding.title')}</h3>
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('shareholding.add')}
           </button>
         )}
@@ -199,10 +188,10 @@ export function LegalStructureTab({
                 <td>{s.holderCompanyId !== null && percentValue(s) > 50 ? t('shareholding.kind.subsidiary') : t('shareholding.kind.participation')}</td>
                 {canManage && (
                   <td className="actions">
-                    <button type="button" className="btn ghost" onClick={() => setSelected(s)}>
+                    <button type="button" className="btn ghost" onClick={() => open(s)}>
                       {t('common.edit')}
                     </button>
-                    <button type="button" className="btn ghost" onClick={() => void remove(s)}>
+                    <button type="button" className="btn ghost" onClick={() => remove(s)}>
                       {t('common.delete')}
                     </button>
                   </td>
@@ -212,7 +201,7 @@ export function LegalStructureTab({
           </tbody>
         </table>
       )}
-      {selected !== undefined && (
+      {isOpen && (
         <FieldIdPrefix.Provider value="share">
           <form className="subform" noValidate onSubmit={(e) => void submit(e)} aria-label={t('shareholding.edit')}>
             <ErrorBanner message={error} />
@@ -237,10 +226,10 @@ export function LegalStructureTab({
               <TextField control={form.control} name="capitalPercent" label={t('shareholding.percent')} />
             </div>
             <div className="actions end">
-              <button type="button" className="btn ghost" onClick={() => setSelected(undefined)}>
+              <button type="button" className="btn ghost" onClick={close}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+              <button type="submit" className="btn primary" disabled={isSubmitting}>
                 {t('common.save')}
               </button>
             </div>

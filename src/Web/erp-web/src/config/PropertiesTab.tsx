@@ -11,11 +11,13 @@ import { useCurrentUser } from '../api/session';
 import { LoadError } from '../components/LoadError';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, required } from '../components/forms';
 import { t, type TextKey } from '../i18n';
 import { partnerKeys, usePartnerLookups } from '../partners/partnerApi';
-import { useFormReset } from '../components/useFormReset';
+import { useMergedForm } from '../components/recordForms';
 
 type Definition = components['schemas']['PropertyDefinitionAdminDto'];
 
@@ -83,7 +85,13 @@ export function PropertiesTab() {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/property-definitions', { params: { query: { entityType: entity } }, signal })),
   });
   const lookups = usePartnerLookups();
-  const [selected, setSelected] = useState<Definition | 'new' | undefined>();
+  const [selected, setSelected] = useState<number | 'new' | undefined>();
+  const open = (next: number | 'new') =>
+    openRecord(selected === undefined ? undefined : { id: selected === 'new' ? null : selected }, { id: next === 'new' ? null : next }, () =>
+      setSelected(next),
+    );
+  // Fisa ramane pe ecran dupa salvare, cu datele recitite; una noua, inca nerecitita, se deschide cand soseste.
+  const opened = definitions.data?.find((d) => d.id === selected);
   const [search, setSearch] = useState('');
   const [showInactive, setShowInactive] = useState(false);
   const companies = useMemo(() => new Map((lookups.data?.companies ?? []).map((c) => [c.id, c.name])), [lookups.data]);
@@ -108,8 +116,12 @@ export function PropertiesTab() {
                 aria-selected={entity === key}
                 className={entity === key ? 'on' : ''}
                 onClick={() => {
-                  setEntity(key);
-                  setSelected(undefined);
+                  if (key !== entity) {
+                    unsavedChanges.whenDiscarded(() => {
+                      setEntity(key);
+                      setSelected(undefined);
+                    }, 'form');
+                  }
                 }}
               >
                 {t(`property.entity.${key}`, { count: all[index]?.data?.length ?? 0 })}
@@ -128,7 +140,7 @@ export function PropertiesTab() {
             <button type="button" className={showInactive ? 'chip on' : 'chip'} aria-pressed={showInactive} onClick={() => setShowInactive(!showInactive)}>
               {t('property.showInactive')}
             </button>
-            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" onClick={() => open('new')}>
               {t('property.new')}
             </button>
           </div>
@@ -136,7 +148,7 @@ export function PropertiesTab() {
         <h2 id="properties-title" className="sr-only">
           {t('property.title')}
         </h2>
-        {definitions.isError ? (
+        {definitions.isLoadingError ? (
           <LoadError onRetry={() => void definitions.refetch()} />
         ) : visible.length === 0 ? (
           <p className="muted">{definitions.isPending ? t('app.loading') : t('property.empty')}</p>
@@ -163,9 +175,9 @@ export function PropertiesTab() {
                 {visible
                   .filter((d) => d.section === section)
                   .map((d) => {
-                    const current = selected !== 'new' && selected?.id === d.id;
+                    const current = selected === d.id;
                     return (
-                      <tr key={d.id} className={[current ? 'current' : '', d.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => setSelected(d)}>
+                      <tr key={d.id} className={[current ? 'current' : '', d.isActive ? '' : 'inactive'].join(' ').trim()} onClick={() => open(d.id)}>
                         <td className="mono">
                           <button
                             type="button"
@@ -173,7 +185,7 @@ export function PropertiesTab() {
                             aria-current={current ? 'true' : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelected(d);
+                              open(d.id);
                             }}
                           >
                             {d.code}
@@ -197,16 +209,20 @@ export function PropertiesTab() {
         <p className="muted small">{t('property.footer')}</p>
       </section>
       <section className="card detail-card">
-        {selected === undefined ? (
+        {selected !== 'new' && opened === undefined ? (
           <p className="muted empty-detail">{t('org.selectNode')}</p>
         ) : (
           <DefinitionForm
-            key={selected === 'new' ? `new-${entity}` : `${selected.id}-${selected.rowVersion}`}
+            key={`${entity}-${selected}`}
             entity={entity}
-            definition={selected === 'new' ? undefined : selected}
+            read={opened}
             sections={[...new Set((definitions.data ?? []).map((d) => d.section))]}
             companies={(lookups.data?.companies ?? []).map((c) => ({ value: String(c.id), text: c.name }))}
-            onDone={(next) => setSelected(next)}
+            onSaved={setSelected}
+            onReread={async () => {
+              const answer = await definitions.refetch();
+              return answer.isError ? undefined : answer.data?.find((d) => d.id === selected);
+            }}
           />
         )}
       </section>
@@ -214,23 +230,12 @@ export function PropertiesTab() {
   );
 }
 
-function DefinitionForm({
-  entity,
-  definition,
-  sections,
-  companies,
-  onDone,
-}: {
-  readonly entity: Entity;
-  readonly definition: Definition | undefined;
-  readonly sections: readonly string[];
-  readonly companies: readonly Option[];
-  readonly onDone: (next: Definition | undefined) => void;
-}) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const defaults: Values =
+/** Definitia de la care porneste formularul: cea citita sau cea salvata, ale carei optiuni noi nu au inca id-ul de pe server. */
+type Source = Omit<Definition, 'options'> & { readonly options: Values['options'] };
+
+const toValues =
+  (sections: readonly string[]) =>
+  (definition: Source | undefined): Values =>
     definition === undefined
       ? {
           code: '',
@@ -258,12 +263,34 @@ function DefinitionForm({
           isActive: definition.isActive,
           options: definition.options.map((o) => ({ id: o.id, code: o.code, label: o.label, isActive: o.isActive })),
         };
-  const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: defaults });
-  useFormReset(form, defaults, [definition?.id]);
-  const guard = useUnsavedChanges(form.formState.isDirty);
+
+function DefinitionForm({
+  entity,
+  read,
+  sections,
+  companies,
+  onSaved,
+  onReread,
+}: {
+  readonly entity: Entity;
+  readonly read: Definition | undefined;
+  readonly sections: readonly string[];
+  readonly companies: readonly Option[];
+  readonly onSaved: (id: number) => void;
+  /** Proprietatea citită din nou; lipsește când citirea eșuează. */
+  readonly onReread: () => Promise<Definition | undefined>;
+}) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const exclusive = useExclusive();
+  const [error, setError] = useState<string | undefined>();
+  // Sectiunea propusa la o proprietate noua e cea de la deschidere: lista recitita nu o schimba sub mana.
+  const [valuesOf] = useState(() => toValues(sections));
+  const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: valuesOf(read) });
+  const merged = useMergedForm(form, valuesOf(read), read?.rowVersion ?? null, true);
   const options = useFieldArray({ control: form.control, name: 'options' });
   const dataType = useWatch({ control: form.control, name: 'dataType' });
-  const used = (definition?.usageCount ?? 0) > 0;
+  const used = (read?.usageCount ?? 0) > 0;
   const isList = listTypes.includes(dataType);
   const canFilter = filterableTypes.includes(dataType);
 
@@ -278,49 +305,61 @@ function DefinitionForm({
   const appliesOptions = useMemo<Option[]>(() => [1, 2, 3].map((value) => ({ value: String(value), text: t(appliesKey(value)) })), []);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
+      // O optiune adaugata la salvarea dinainte are deja id pe server, dar formularul nu il stie: il ia din recitirea sosita dupa ce s-a scris
+      // din nou in el sau, daca aceea a esuat, dintr-una facuta acum.
+      let now = read;
+      const version = merged.version();
+      if (merged.base().options.some((o) => o.id === null) && read?.rowVersion !== version) {
+        now = await onReread();
+        if (now === undefined) {
+          setError(t('app.reloadError'));
+          notify(t('app.reloadError'), 'error');
+          return;
+        }
+      }
+      const savedOptions = now !== undefined && now.rowVersion === version ? now.options : [];
+      const idOf = (code: string) => savedOptions.find((o) => o.code.toUpperCase() === code.toUpperCase())?.id ?? null;
       const body = {
         ...values,
-        id: definition?.id ?? null,
+        id: read?.id ?? null,
         entityType: entity,
         appliesTo: entity === 'Partner' ? values.appliesTo : 3,
         isFilterable: entity === 'Asset' ? false : values.isFilterable,
-        rowVersion: definition?.rowVersion ?? null,
-        options: isList ? values.options.map((o, index) => ({ ...o, sortOrder: (index + 1) * 10 })) : [],
+        rowVersion: version,
+        options: isList ? values.options.map((o, index) => ({ ...o, id: o.id ?? idOf(o.code), sortOrder: (index + 1) * 10 })) : [],
       };
       try {
         const saved =
-          definition === undefined
+          read === undefined
             ? unwrap(await api.POST('/api/core/property-definitions', { body }))
-            : unwrap(await api.PUT('/api/core/property-definitions/{id}', { params: { path: { id: definition.id } }, body }));
-        form.reset(form.getValues());
-        guard.markClean();
+            : unwrap(await api.PUT('/api/core/property-definitions/{id}', { params: { path: { id: read.id } }, body }));
+        merged.saved(saved.rowVersion);
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: definitionsKey(entity) }),
           queryClient.invalidateQueries({ queryKey: partnerKeys.lookups }),
           queryClient.invalidateQueries({ queryKey: ['core', 'items', 'lookups'] }),
         ]);
         notify(t('common.saved'));
-        const fresh = queryClient.getQueryData<Definition[]>(definitionsKey(entity))?.find((d) => d.id === saved.id);
-        onDone(fresh);
+        onSaved(saved.id);
       } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
+        const message = applyServerErrors(e, form.setError, Object.keys(form.getValues()));
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>
       <h2 className="form-title">
-        {definition === undefined ? t('property.newTitle') : definition.name}{' '}
-        {definition !== undefined && (
+        {read === undefined ? t('property.newTitle') : read.name}{' '}
+        {read !== undefined && (
           <>
-            <span className="tag type">{t(typeKey(definition.dataType))}</span>{' '}
-            <span className={definition.isActive ? 'pill ok' : 'pill off'}>{definition.isActive ? t('common.activeF') : t('common.inactiveF')}</span>
+            <span className="tag type">{t(typeKey(read.dataType))}</span>{' '}
+            <span className={read.isActive ? 'pill ok' : 'pill off'}>{read.isActive ? t('common.activeF') : t('common.inactiveF')}</span>
           </>
         )}
       </h2>
@@ -330,9 +369,9 @@ function DefinitionForm({
           <TextField
             control={form.control}
             name="code"
-            label={definition === undefined ? t('property.field.code') : t('property.field.code')}
+            label={read === undefined ? t('property.field.code') : t('property.field.code')}
             upper
-            disabled={definition !== undefined}
+            disabled={read !== undefined}
           />
           <SelectField
             control={form.control}
@@ -438,8 +477,8 @@ function DefinitionForm({
             )}
           </section>
         )}
-        {definition !== undefined && (
-          <p className="banner dashed small">{used ? t('property.usage', { count: definition.usageCount.toLocaleString('ro-RO') }) : t('property.unused')}</p>
+        {read !== undefined && (
+          <p className="banner dashed small">{used ? t('property.usage', { count: read.usageCount.toLocaleString('ro-RO') }) : t('property.unused')}</p>
         )}
       </div>
       <div className="form-footer">

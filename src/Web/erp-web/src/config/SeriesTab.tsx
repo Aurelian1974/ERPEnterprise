@@ -4,12 +4,15 @@ import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent, Inject, Sort } from '@syncfusion/ej2-react-grids';
+import { opensOnEveryClick } from '../components/gridSelection';
 import { z } from 'zod';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges, useUnsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, required } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
@@ -17,6 +20,9 @@ import { orgApi, orgKeys, useNumberSeries, useOrgLookups, useOrgTree, type Numbe
 import { SeriesRules } from './SeriesRules';
 
 import { useFormReset } from '../components/useFormReset';
+
+/** Sub fisa seriei sta formularul unei reguli: alta serie sau inchiderea ei intreaba numai de fisa seriei. */
+const SERIES_FORM: DiscardScope = 'card:series';
 
 const fiscalPill = (series: NumberSeries) => (series.isFiscal ? t('series.fiscal') : t('common.none'));
 
@@ -27,6 +33,13 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
   const lookups = useOrgLookups();
   const tree = useOrgTree();
   const [selected, setSelected] = useState<NumberSeries | 'new' | undefined>();
+  const open = (next: NumberSeries | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next), SERIES_FORM);
+  const [shownCompany, setShownCompany] = useState(companyId);
+  if (companyId !== shownCompany) {
+    // Ajustare la randare (UI-19): seria aleasa e a firmei dinainte, iar salvata aici ar pleca pe firma noua.
+    setShownCompany(companyId);
+    setSelected(undefined);
+  }
   const [year, setYear] = useState<number | undefined>(new Date().getFullYear());
   const [onlyFiscal, setOnlyFiscal] = useState(false);
 
@@ -73,17 +86,23 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
             <button type="button" className={onlyFiscal ? 'chip on' : 'chip'} aria-pressed={onlyFiscal} onClick={() => setOnlyFiscal(!onlyFiscal)}>
               {t('series.onlyFiscal')}
             </button>
-            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" onClick={() => open('new')}>
               {t('series.new')}
             </button>
           </div>
         </div>
-        {series.isError ? (
+        {series.isLoadingError ? (
           <LoadError message={series.error.message} onRetry={() => void series.refetch()} />
         ) : rows.length === 0 ? (
           <p className="muted">{series.isPending ? t('app.loading') : t('series.empty')}</p>
         ) : (
-          <GridComponent dataSource={rows} allowSorting height="auto" rowSelected={(args: { data: NumberSeries }) => setSelected(args.data)}>
+          <GridComponent
+            dataSource={rows}
+            allowSorting
+            height="auto"
+            selectionSettings={opensOnEveryClick}
+            rowSelected={(args: { data: NumberSeries }) => open(args.data)}
+          >
             <ColumnsDirective>
               <ColumnDirective field="documentTypeName" headerText={t('series.documentType')} width="160" />
               <ColumnDirective field="branchText" headerText={t('series.branch')} width="130" />
@@ -99,7 +118,7 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
         )}
       </section>
       <section className="card detail-card">
-        {lookups.isError || tree.isError ? (
+        {lookups.isLoadingError || tree.isLoadingError ? (
           <LoadError
             onRetry={() => {
               void lookups.refetch();
@@ -121,6 +140,7 @@ export function SeriesTab({ user }: { readonly user: CurrentUser }) {
       </section>
       {companyId !== undefined && tree.data !== undefined && lookups.data !== undefined && (
         <SeriesRules
+          key={companyId}
           companyId={companyId}
           series={series.data ?? []}
           tree={tree.data}
@@ -161,6 +181,7 @@ function SeriesForm({
 }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
+  const exclusive = useExclusive();
   const [error, setError] = useState<string | undefined>();
   const defaults: SeriesValues =
     series === undefined
@@ -192,14 +213,14 @@ function SeriesForm({
   const closed = series?.closedAt !== null && series?.closedAt !== undefined;
   const used = series !== undefined && series.usedCount > 0;
   const locked = closed || (used && series.isFiscal);
-  const guard = useUnsavedChanges(form.formState.isDirty);
+  const guard = useUnsavedChanges(form.formState.isDirty, SERIES_FORM);
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: orgKeys.series(companyId) });
   }
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
         await orgApi.saveSeries({ ...values, id: series?.id ?? null, companyId, rowVersion: series?.rowVersion ?? null });
@@ -212,12 +233,16 @@ function SeriesForm({
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
-  async function close() {
-    if (series === undefined || !window.confirm(t('series.closeConfirm', { name: `${series.prefix} ${series.year}` }))) {
+  const close = exclusive(async () => {
+    // Inchiderea pleaca de la seria salvata: ce e scris in fisa si nesalvat se pierde numai cu acord (UI-18).
+    if (series === undefined || !(await unsavedChanges.confirmDiscard(SERIES_FORM))) {
+      return;
+    }
+    if (!window.confirm(t('series.closeConfirm', { name: `${series.prefix} ${series.year}` }))) {
       return;
     }
     setError(undefined);
@@ -232,7 +257,7 @@ function SeriesForm({
       setError(message);
       notify(message ?? t('common.notSaved'), 'error');
     }
-  }
+  });
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>

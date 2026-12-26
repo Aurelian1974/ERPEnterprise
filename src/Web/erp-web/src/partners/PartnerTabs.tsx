@@ -1,14 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent } from '@syncfusion/ej2-react-grids';
+import { opensOnEveryClick } from '../components/gridSelection';
 import { z } from 'zod';
 import { ErrorBanner, FieldIdPrefix, SelectField, SwitchField, TextField, type Option } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { LoadError } from '../components/LoadError';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, ROMANIA } from '../components/forms';
+import { optionalEmail, optionalPhone, optionalText, required, ROMANIA } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { CityField } from '../org/CityField';
@@ -27,26 +28,11 @@ import {
   type PartnerContact,
   type PartnerDetail,
 } from './partnerApi';
-
+import { useFormSave, useOpenRow } from '../components/recordForms';
 import { useFormReset } from '../components/useFormReset';
 
-/** Salvarea unui rand copil: erori pe camp, notificare, reincarcarea fisei si a istoricului (UI-11). */
-function useChildSave(partnerId: number) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  return {
-    error,
-    setError,
-    notify,
-    async refresh() {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: partnerKeys.detail(partnerId) }),
-        queryClient.invalidateQueries({ queryKey: partnerKeys.history(partnerId) }),
-      ]);
-    },
-  };
-}
+/** Dupa salvarea unui rand din fisa se recitesc fisa si istoricul ei (UI-11). */
+const rowKeys = (partnerId: number) => [partnerKeys.detail(partnerId), partnerKeys.history(partnerId)] as const;
 
 function SubformActions({ onCancel, submitting }: { readonly onCancel: () => void; readonly submitting: boolean }) {
   return (
@@ -74,9 +60,7 @@ export function PartnerAddressesTab({
   readonly orgLookups: OrgLookups;
   readonly canManage: boolean;
 }) {
-  const [selected, setSelected] = useState<PartnerAddress | 'new' | undefined>();
-  const address = selected === 'new' ? undefined : selected;
-  const save = useChildSave(partner.id);
+  const { selected, row: address, open, close } = useOpenRow<PartnerAddress>('card:address');
   const types = orgLookups.addressTypes;
   const defaults: AddressInput =
     address === undefined
@@ -114,7 +98,8 @@ export function PartnerAddressesTab({
   });
   useFormReset(form, defaults, [selected]);
   const country = useCountyFollowsCountry(form as never, orgLookups);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
+  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty, 'card:address');
+  const save = useFormSave(form, Object.keys(defaults), rowKeys(partner.id), undefined, selected);
   const rows = useMemo(() => {
     const names = new Map(types.map((x) => [x.id, x.name]));
     return partner.addresses.map((a) => ({ ...a, typeName: names.get(a.addressType) ?? String(a.addressType) }));
@@ -126,37 +111,28 @@ export function PartnerAddressesTab({
   const onRowSelected = useCallback(
     (args: { data: PartnerAddress }) => {
       if (canManage) {
-        setSelected(args.data);
+        open(args.data);
       }
     },
-    [canManage],
+    [canManage, open],
   );
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      save.setError(undefined);
-      try {
-        await partnerApi.saveAddress({ ...values, id: address?.id ?? null, partnerId: partner.id, rowVersion: address?.rowVersion ?? null });
-        form.reset(form.getValues());
+  const submit = form.handleSubmit(async (values) => {
+    await save.send(
+      () => partnerApi.saveAddress({ ...values, id: address?.id ?? null, partnerId: partner.id, rowVersion: address?.rowVersion ?? null }),
+      () => {
         guard.markClean();
-        await save.refresh();
-        save.notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        save.setError(message);
-        save.notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => save.notify(t('common.notSaved'), 'error'),
-  );
+        close();
+      },
+    );
+  }, save.invalid);
 
   return (
     <div className="tab-body">
       <div className="toolbar">
         <span className="muted">{t('partner.address.hint')}</span>
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('address.add')}
           </button>
         )}
@@ -164,7 +140,7 @@ export function PartnerAddressesTab({
       {rows.length === 0 ? (
         <p className="muted">{t('partner.address.empty')}</p>
       ) : (
-        <GridComponent dataSource={rows} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={rows} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="typeName" headerText={t('field.addressType')} width="140" />
             <ColumnDirective field="name" headerText={t('field.addressName')} width="150" />
@@ -198,7 +174,7 @@ export function PartnerAddressesTab({
               <SwitchField control={form.control} name="isDefault" label={t('field.isDefaultAddress')} />
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
-            <SubformActions onCancel={() => setSelected(undefined)} submitting={form.formState.isSubmitting} />
+            <SubformActions onCancel={close} submitting={form.formState.isSubmitting} />
           </form>
         </FieldIdPrefix.Provider>
       )}
@@ -217,9 +193,7 @@ type BankValues = z.infer<typeof bankSchema>;
 
 /** Conturile bancare ale partenerului: un singur cont implicit pe moneda, cel copiat pe documente. */
 export function PartnerBankAccountsTab({ partner, canManage }: { readonly partner: PartnerDetail; readonly canManage: boolean }) {
-  const [selected, setSelected] = useState<PartnerBankAccount | 'new' | undefined>();
-  const account = selected === 'new' ? undefined : selected;
-  const save = useChildSave(partner.id);
+  const { selected, row: account, open, close } = useOpenRow<PartnerBankAccount>('card:bank');
   const defaults: BankValues =
     account === undefined
       ? { iban: '', bankName: '', currency: partner.countryCode === ROMANIA ? 'RON' : 'EUR', isDefault: partner.bankAccounts.length === 0, isActive: true }
@@ -229,40 +203,32 @@ export function PartnerBankAccountsTab({ partner, canManage }: { readonly partne
   // Moneda din nomenclatorul de valute (02.01, 3.5): cele active, plus cea a contului.
   const currencies = useCurrencies();
   const currencyChoices = useMemo(() => currencyOptions(currencies.data, defaults.currency), [currencies.data, defaults.currency]);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
+  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty, 'card:bank');
+  const save = useFormSave(form, Object.keys(defaults), rowKeys(partner.id), undefined, selected);
   const onRowSelected = useCallback(
     (args: { data: PartnerBankAccount }) => {
       if (canManage) {
-        setSelected(args.data);
+        open(args.data);
       }
     },
-    [canManage],
+    [canManage, open],
   );
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      save.setError(undefined);
-      try {
-        await partnerApi.saveBankAccount({ ...values, id: account?.id ?? null, partnerId: partner.id, rowVersion: account?.rowVersion ?? null });
-        form.reset(form.getValues());
+  const submit = form.handleSubmit(async (values) => {
+    await save.send(
+      () => partnerApi.saveBankAccount({ ...values, id: account?.id ?? null, partnerId: partner.id, rowVersion: account?.rowVersion ?? null }),
+      () => {
         guard.markClean();
-        await save.refresh();
-        save.notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        save.setError(message);
-        save.notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => save.notify(t('common.notSaved'), 'error'),
-  );
+        close();
+      },
+    );
+  }, save.invalid);
 
   return (
     <div className="tab-body">
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('bank.add')}
           </button>
         )}
@@ -270,7 +236,7 @@ export function PartnerBankAccountsTab({ partner, canManage }: { readonly partne
       {partner.bankAccounts.length === 0 ? (
         <p className="muted">{t('partner.bank.empty')}</p>
       ) : (
-        <GridComponent dataSource={partner.bankAccounts} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={partner.bankAccounts} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="iban" headerText={t('field.iban')} width="260" />
             <ColumnDirective field="bankName" headerText={t('field.bank')} />
@@ -284,6 +250,7 @@ export function PartnerBankAccountsTab({ partner, canManage }: { readonly partne
         <FieldIdPrefix.Provider value="pbank">
           <form className="subform" noValidate onSubmit={(e) => void submit(e)} aria-label={t('bank.edit')}>
             <ErrorBanner message={save.error} />
+            {currencies.isLoadingError && <LoadError message={currencies.error.message} onRetry={() => void currencies.refetch()} />}
             <div className="grid g3">
               <TextField control={form.control} name="iban" label={t('field.iban')} upper className="span2" />
               <SelectField control={form.control} name="currency" label={t('field.currency')} options={currencyChoices} />
@@ -291,7 +258,7 @@ export function PartnerBankAccountsTab({ partner, canManage }: { readonly partne
               <SwitchField control={form.control} name="isDefault" label={t('partner.bank.isDefault')} />
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
-            <SubformActions onCancel={() => setSelected(undefined)} submitting={form.formState.isSubmitting} />
+            <SubformActions onCancel={close} submitting={form.formState.isSubmitting} />
           </form>
         </FieldIdPrefix.Provider>
       )}
@@ -314,9 +281,7 @@ type ContactValues = z.output<typeof contactSchema>;
 
 /** Persoanele de contact ale partenerului: cel putin un telefon sau un e-mail. */
 export function PartnerContactsTab({ partner, canManage }: { readonly partner: PartnerDetail; readonly canManage: boolean }) {
-  const [selected, setSelected] = useState<PartnerContact | 'new' | undefined>();
-  const contact = selected === 'new' ? undefined : selected;
-  const save = useChildSave(partner.id);
+  const { selected, row: contact, open, close } = useOpenRow<PartnerContact>('card:contact');
   const defaults: ContactInput =
     contact === undefined
       ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
@@ -333,40 +298,32 @@ export function PartnerContactsTab({ partner, canManage }: { readonly partner: P
     defaultValues: defaults,
   });
   useFormReset(form, defaults, [selected]);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
+  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty, 'card:contact');
+  const save = useFormSave(form, Object.keys(defaults), rowKeys(partner.id), undefined, selected);
   const onRowSelected = useCallback(
     (args: { data: PartnerContact }) => {
       if (canManage) {
-        setSelected(args.data);
+        open(args.data);
       }
     },
-    [canManage],
+    [canManage, open],
   );
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      save.setError(undefined);
-      try {
-        await partnerApi.saveContact({ ...values, id: contact?.id ?? null, partnerId: partner.id, rowVersion: contact?.rowVersion ?? null });
-        form.reset(form.getValues());
+  const submit = form.handleSubmit(async (values) => {
+    await save.send(
+      () => partnerApi.saveContact({ ...values, id: contact?.id ?? null, partnerId: partner.id, rowVersion: contact?.rowVersion ?? null }),
+      () => {
         guard.markClean();
-        await save.refresh();
-        save.notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        save.setError(message);
-        save.notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => save.notify(t('common.notSaved'), 'error'),
-  );
+        close();
+      },
+    );
+  }, save.invalid);
 
   return (
     <div className="tab-body">
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('contact.add')}
           </button>
         )}
@@ -374,7 +331,7 @@ export function PartnerContactsTab({ partner, canManage }: { readonly partner: P
       {partner.contacts.length === 0 ? (
         <p className="muted">{t('partner.contact.empty')}</p>
       ) : (
-        <GridComponent dataSource={partner.contacts} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={partner.contacts} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="name" headerText={t('field.contactName')} width="200" />
             <ColumnDirective field="role" headerText={t('field.contactRole')} width="160" />
@@ -396,7 +353,7 @@ export function PartnerContactsTab({ partner, canManage }: { readonly partner: P
               <TextField control={form.control} name="notes" label={t('field.notes')} className="span3" />
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
-            <SubformActions onCancel={() => setSelected(undefined)} submitting={form.formState.isSubmitting} />
+            <SubformActions onCancel={close} submitting={form.formState.isSubmitting} />
           </form>
         </FieldIdPrefix.Provider>
       )}

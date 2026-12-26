@@ -1,14 +1,18 @@
-import { useState } from 'react';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction, useToastAction } from '../components/useServerAction';
+import { addDecimals, isDecimalText } from '../format/money';
 import { t } from '../i18n';
 import type { components } from '../api/schema';
 import { problemText } from '../purchasing/purchasingApi';
 import {
   combinationCount,
+  itemModelApi,
+  itemModelKeys,
+  MODEL_FORM,
   useItemModel,
-  useItemModelActions,
   useItemVariants,
   useValueList,
   type ItemModel,
@@ -51,9 +55,10 @@ export function ItemModelTab({ itemId, canManage, active }: { readonly itemId: n
         <p className="muted">{t('model.noFamily')}</p>
       ) : (
         <ModelEditor
-          key={JSON.stringify(model.data.allowed) + JSON.stringify(model.data.attributes)}
+          key={model.data.header.itemFamilyId}
           itemId={itemId}
           model={model.data}
+          readAt={model.dataUpdatedAt}
           variants={variants.data}
           canManage={canManage}
         />
@@ -63,47 +68,76 @@ export function ItemModelTab({ itemId, canManage, active }: { readonly itemId: n
   );
 }
 
+interface AttributeValue {
+  readonly number: string;
+  readonly text: string;
+  readonly valueId: number | null;
+}
+const noValue: AttributeValue = { number: '', text: '', valueId: null };
+type AttributeValues = Readonly<Record<string, AttributeValue>>;
+/** Valorile permise, fiecare un camp („slot:valoare”): bifele puse intre timp de altcineva raman langa cele de aici, deci nu au ce contrazice. */
+type AllowedValues = Readonly<Record<string, true | undefined>>;
+
+/** Numarul scris cu virgula sau cu zerouri la coada („2,50”), ca pe server („2.5”). */
+const cleanNumber = (value: string) => {
+  const text = value.trim().replace(',', '.');
+  return isDecimalText(text) ? addDecimals(text) : text;
+};
+const attributesOf = (model: ItemModel): AttributeValues =>
+  Object.fromEntries(
+    model.attributes.map((a) => [
+      String(a.attributeId),
+      { number: a.numberValue == null ? '' : cleanNumber(a.numberValue), text: a.textValue ?? '', valueId: a.valueId ?? null },
+    ]),
+  );
+const allowedKey = (slot: number, valueId: number) => `${String(slot)}:${String(valueId)}`;
+const allowedOf = (model: ItemModel): AllowedValues =>
+  Object.fromEntries((model.allowed.length > 0 ? model.allowed : model.palette).map((a) => [allowedKey(a.slot, a.valueId), true]));
+const slotValues = (allowed: AllowedValues): SlotValue[] =>
+  Object.keys(allowed)
+    .filter((key) => allowed[key] === true)
+    .map((key) => {
+      const [slot, valueId] = key.split(':');
+      return { slot: Number(slot), valueId: Number(valueId) };
+    });
+
+/**
+ * Modelul ramane pe ecran dupa salvare: ce se scrie dupa ea se pastreaza peste recitire (UI-18). Serverul nu primeste o versiune la salvare,
+ * deci acelasi atribut schimbat intre timp de altcineva se opreste aici.
+ */
 function ModelEditor({
   itemId,
   model,
+  readAt,
   variants,
   canManage,
 }: {
   readonly itemId: number;
   readonly model: ItemModel;
+  readonly readAt: number;
   readonly variants: VariantPage;
   readonly canManage: boolean;
 }) {
-  const { saveModel, generate } = useItemModelActions(itemId);
-  const { notify } = useNotifier();
+  const { busy, error, setError, run } = useServerAction(...itemModelKeys(itemId));
   const locked = model.header.firstUsedAt != null;
-  const [values, setValues] = useState<Record<number, { number: string; text: string; valueId: number | null }>>(() =>
-    Object.fromEntries(
-      model.attributes.map((a) => [
-        a.attributeId,
-        {
-          number: a.numberValue == null ? '' : a.numberValue,
-          text: a.textValue ?? '',
-          valueId: a.valueId ?? null,
-        },
-      ]),
-    ),
-  );
-  const [allowed, setAllowed] = useState<SlotValue[]>(() => (model.allowed.length > 0 ? model.allowed : model.palette).map((a) => ({ ...a })));
-  const [error, setError] = useState<string | undefined>();
+  // Dupa prima folosire atributele nu se mai schimba, dar valorile permise se mai adauga: schite separate.
+  const attributes = useMergedDraft(attributesOf(model), null, MODEL_FORM, canManage && !locked, readAt);
+  const permitted = useMergedDraft(allowedOf(model), null, MODEL_FORM, canManage, readAt);
+  const values = attributes.draft;
+  const allowed = slotValues(permitted.draft);
   const proposed = model.allowed.length === 0 && model.palette.length > 0;
 
   const body = (): SaveModel => ({
     itemId,
     attributes: model.attributes.flatMap((a): ModelValue[] => {
-      const v = values[a.attributeId];
+      const v = values[String(a.attributeId)];
       if (v === undefined) {
         return [];
       }
       if (a.dataType === 1) {
         return v.number.trim() === ''
           ? []
-          : [{ attributeId: a.attributeId, numberValue: v.number.trim().replace(',', '.'), textValue: null, valueId: null, measureSystemValueId: null }];
+          : [{ attributeId: a.attributeId, numberValue: cleanNumber(v.number), textValue: null, valueId: null, measureSystemValueId: null }];
       }
       if (a.dataType === 2) {
         return v.text.trim() === ''
@@ -117,31 +151,37 @@ function ModelEditor({
   });
 
   const save = async () => {
-    setError(undefined);
-    try {
-      await saveModel.mutateAsync(body());
-      notify(t('common.saved'));
-    } catch (e) {
-      setError(problemText(e));
+    if (attributes.isChanged) {
+      setError(t('app.changedByOther'));
+      return false;
     }
+    return run(
+      () => itemModelApi.saveModel(body()),
+      'common.saved',
+      () => {
+        const sent: AttributeValues = Object.fromEntries(
+          Object.entries(values).map(([key, v]) => [key, { number: cleanNumber(v.number), text: v.text.trim(), valueId: v.valueId }]),
+        );
+        attributes.set(sent);
+        attributes.saved(sent);
+        permitted.saved(permitted.draft);
+      },
+    );
   };
+  // Doua cereri, fiecare cu recitirea ei: daca generarea e refuzata, modelul ramane salvat, iar ecranul arata asta.
   const create = async () => {
-    setError(undefined);
-    try {
-      await saveModel.mutateAsync(body());
-      const created = await generate.mutateAsync();
-      notify(t('variant.generated', { count: created }));
-    } catch (e) {
-      setError(problemText(e));
+    if ((await save()) === true) {
+      await run(
+        () => itemModelApi.generate(itemId),
+        (created) => t('variant.generated', { count: created }),
+      );
     }
   };
   const count = combinationCount(model.slots, allowed, variants.variants.filter((v) => v.axis1ValueId != null).length);
-  const toggle = (slot: number, valueId: number) =>
-    setAllowed((current) =>
-      current.some((a) => a.slot === slot && a.valueId === valueId)
-        ? current.filter((a) => !(a.slot === slot && a.valueId === valueId))
-        : [...current, { slot, valueId }],
-    );
+  const toggle = (slot: number, valueId: number) => {
+    const key = allowedKey(slot, valueId);
+    permitted.set({ [key]: permitted.draft[key] === true ? undefined : true });
+  };
 
   return (
     <section className="card" aria-labelledby="model-title">
@@ -163,9 +203,9 @@ function ModelEditor({
             <AttributeInput
               key={a.attributeId}
               attribute={a}
-              value={values[a.attributeId] ?? { number: '', text: '', valueId: null }}
+              value={values[String(a.attributeId)] ?? noValue}
               disabled={!canManage || locked}
-              onChange={(next) => setValues({ ...values, [a.attributeId]: next })}
+              onChange={(next) => attributes.set({ [String(a.attributeId)]: next })}
             />
           ))}
         </div>
@@ -176,11 +216,16 @@ function ModelEditor({
       {canManage && (
         <div className="form-footer">
           <span className="muted small">{model.header.variantCreationMode === 2 ? t('model.modeImmediate') : t('model.modeFirstUse')}</span>
-          <button type="button" className="btn ghost" disabled={saveModel.isPending} onClick={() => void save()}>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => void save()}>
             {t('common.save')}
           </button>
           {model.slots.length > 0 && (
-            <button type="button" className="btn primary" disabled={saveModel.isPending || generate.isPending || count === 0} onClick={() => void create()}>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || count === 0}
+              onClick={() => unsavedChanges.whenDiscarded(() => void create(), DEFAULT_VARIANT)}
+            >
               {t('variant.generateCount', { count })}
             </button>
           )}
@@ -197,12 +242,15 @@ function AttributeInput({
   onChange,
 }: {
   readonly attribute: ModelAttribute;
-  readonly value: { number: string; text: string; valueId: number | null };
+  readonly value: AttributeValue;
   readonly disabled: boolean;
-  readonly onChange: (next: { number: string; text: string; valueId: number | null }) => void;
+  readonly onChange: (next: AttributeValue) => void;
 }) {
   const list = useValueList(attribute.valueListId ?? undefined);
   const label = `${attribute.name}${attribute.isRequired ? ' *' : ''}`;
+  if (list.isLoadingError) {
+    return <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />;
+  }
   return (
     <label className="field">
       <span className="label">{label}</span>
@@ -256,6 +304,7 @@ function SlotPicker({
   return (
     <fieldset>
       <legend>{t('model.allowed', { name })}</legend>
+      {list.isLoadingError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
       {(list.data?.values ?? [])
         .filter((v) => v.isActive)
         .map((v) => (
@@ -273,6 +322,9 @@ function SlotPicker({
     </fieldset>
   );
 }
+
+/** Varianta implicita, fara valori pe axe: generarea combinatiilor o inlocuieste, deci intreaba de ce e scris in randul ei. */
+const DEFAULT_VARIANT = 'card:default-variant';
 
 function VariantsTable({ itemId, page, canManage }: { readonly itemId: number; readonly page: VariantPage; readonly canManage: boolean }) {
   if (page.variants.length === 0) {
@@ -292,7 +344,7 @@ function VariantsTable({ itemId, page, canManage }: { readonly itemId: number; r
       </thead>
       <tbody>
         {page.variants.map((v) => (
-          <VariantRow key={`${v.id}-${v.rowVersion}`} itemId={itemId} variant={v} canManage={canManage} />
+          <VariantRow key={v.id} itemId={itemId} variant={v} canManage={canManage} />
         ))}
       </tbody>
     </table>
@@ -300,21 +352,31 @@ function VariantsTable({ itemId, page, canManage }: { readonly itemId: number; r
 }
 
 function VariantRow({ itemId, variant, canManage }: { readonly itemId: number; readonly variant: Variant; readonly canManage: boolean }) {
-  const { saveVariant } = useItemModelActions(itemId);
-  const { notify } = useNotifier();
-  const [code, setCode] = useState(variant.code);
-  const [name, setName] = useState(variant.name);
-  const [isActive, setIsActive] = useState(variant.isActive);
+  const { busy, run } = useToastAction(...itemModelKeys(itemId));
+  const isDefault = variant.axis1ValueId == null;
+  const form = useMergedDraft(
+    { code: variant.code, name: variant.name, isActive: variant.isActive },
+    variant.rowVersion,
+    isDefault ? DEFAULT_VARIANT : undefined,
+    canManage,
+  );
+  const { code, name, isActive } = form.draft;
   const used = variant.firstUsedAt != null;
-  const dirty = code !== variant.code || name !== variant.name || isActive !== variant.isActive;
+  if (used && code !== variant.code) {
+    // Ajustare la randare (UI-19): SKU-ul unei variante folosite intre timp nu se mai schimba, iar campul lui nu se mai poate corecta.
+    form.set({ code: variant.code });
+  }
 
-  const save = async () => {
-    try {
-      await saveVariant.mutateAsync({ id: variant.id, itemId, code: code.trim(), name: name.trim(), isActive, rowVersion: variant.rowVersion });
-      notify(t('common.saved'));
-    } catch (e) {
-      notify(problemText(e), 'error');
-    }
+  const save = () => {
+    const sent = { code: code.trim(), name: name.trim(), isActive };
+    return run(
+      () => itemModelApi.saveVariant({ id: variant.id, itemId, ...sent, rowVersion: form.version ?? variant.rowVersion }),
+      'common.saved',
+      (saved) => {
+        form.set(sent);
+        form.saved(sent, saved.rowVersion);
+      },
+    );
   };
 
   return (
@@ -326,7 +388,7 @@ function VariantRow({ itemId, variant, canManage }: { readonly itemId: number; r
           maxLength={50}
           disabled={!canManage || used}
           aria-label={t('variant.sku')}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => form.set({ code: e.target.value })}
         />
       </td>
       <td>
@@ -336,14 +398,14 @@ function VariantRow({ itemId, variant, canManage }: { readonly itemId: number; r
           maxLength={250}
           disabled={!canManage}
           aria-label={t('field.name')}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => form.set({ name: e.target.value })}
         />
       </td>
       <td>{variant.axisText ?? t('common.none')}</td>
       <td className="num">{variant.barcodeCount}</td>
       <td>
         <label className="check">
-          <input type="checkbox" checked={isActive} disabled={!canManage} onChange={(e) => setIsActive(e.target.checked)} />
+          <input type="checkbox" checked={isActive} disabled={!canManage} onChange={(e) => form.set({ isActive: e.target.checked })} />
           {t('common.active')}
         </label>
       </td>
@@ -352,7 +414,7 @@ function VariantRow({ itemId, variant, canManage }: { readonly itemId: number; r
           <button
             type="button"
             className="btn ghost small"
-            disabled={saveVariant.isPending || !dirty || code.trim() === '' || name.trim() === ''}
+            disabled={busy || !form.isDirty || code.trim() === '' || name.trim() === ''}
             onClick={() => void save()}
           >
             {t('common.save')}

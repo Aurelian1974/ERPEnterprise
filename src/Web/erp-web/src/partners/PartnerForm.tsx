@@ -6,11 +6,11 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ApiError } from '../api/problem';
+import { ApiError, errorMessage } from '../api/problem';
 import { DateField, ErrorBanner, MultiSelectField, type Option, SelectField, SwitchField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
+import { useExclusive } from '../components/useExclusive';
+import { optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { CityField } from '../org/CityField';
@@ -31,8 +31,7 @@ import {
   type Saved,
 } from './partnerApi';
 import { anafToForm, applies, fromFormProps, propError, propKey, toFormProps } from './partnerModel';
-
-import { useFormReset } from '../components/useFormReset';
+import { useFormSave, useMergedForm } from '../components/recordForms';
 
 const propValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
 
@@ -76,7 +75,7 @@ function partnerSchema(definitions: readonly PropertyDefinition[], isNew: boolea
       if (v.partnerType !== PartnerType.Individual && v.fiscalCode === null) {
         ctx.addIssue({ code: 'custom', path: ['fiscalCode'], message: t('common.required') });
       }
-      if (v.partnerType === PartnerType.Individual && v.changePersonalId && v.personalId !== null && !/^\d{13}$/.test(v.personalId.replace(/ /g, ''))) {
+      if (v.partnerType === PartnerType.Individual && v.personalId !== null && !/^\d{13}$/.test(v.personalId.replace(/ /g, ''))) {
         ctx.addIssue({ code: 'custom', path: ['personalId'], message: t('validation.personalId') });
       }
       requireRomanianAddress(v, ctx);
@@ -117,6 +116,8 @@ const fields = [
   'isActive',
   'personalId',
 ];
+/** Serverul spune numai daca exista un CNP, nu si care e. */
+const unseen = ['changePersonalId', 'personalId'];
 
 function defaultsFor(partner: PartnerDetail | undefined, definitions: readonly PropertyDefinition[]): PartnerInput {
   if (partner === undefined) {
@@ -143,7 +144,7 @@ function defaultsFor(partner: PartnerDetail | undefined, definitions: readonly P
       intraGroupCompanyId: null,
       documentLanguage: null,
       isActive: true,
-      changePersonalId: true,
+      changePersonalId: false,
       personalId: null,
       anafCheckedAt: null,
       props: toFormProps(definitions, []),
@@ -172,7 +173,7 @@ function defaultsFor(partner: PartnerDetail | undefined, definitions: readonly P
     intraGroupCompanyId: partner.intraGroupCompanyId ?? null,
     documentLanguage: partner.documentLanguage ?? null,
     isActive: partner.isActive,
-    changePersonalId: !partner.hasPersonalId,
+    changePersonalId: false,
     personalId: null,
     anafCheckedAt: null,
     props: toFormProps(definitions, partner.properties),
@@ -229,20 +230,22 @@ export function PartnerForm({
     resolver: zodResolver(schema),
     defaultValues: defaults,
   });
-  // Dupa salvare sau reincarcare (alt RowVersion) formularul preia datele serverului.
-  useFormReset(form, defaults, [partner?.id, partner?.rowVersion]);
+  // Dupa salvare sau reincarcare formularul preia datele serverului; ce s-a scris intre timp ramane (UI-18).
+  const merged = useMergedForm(form, defaults, partner?.rowVersion ?? null, canManage, unseen);
+  const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [partnerKeys.all], remapPropertyErrors);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
+  const exclusive = useExclusive();
   const [revealed, setRevealed] = useState<string | null | undefined>();
   const [anaf, setAnaf] = useState<AnafCompany | undefined>();
   const [anafBusy, setAnafBusy] = useState(false);
-  const guard = useUnsavedChanges(form.formState.isDirty);
   const country = useCountyFollowsCountry(form as never, orgLookups);
-  const [partnerType, vatPayer, isCustomer, isSupplier, changePersonalId] = useWatch({
+  const [partnerType, vatPayer, isCustomer, isSupplier, replacesPersonalId, personalId] = useWatch({
     control: form.control,
-    name: ['partnerType', 'vatPayer', 'isCustomer', 'isSupplier', 'changePersonalId'],
+    name: ['partnerType', 'vatPayer', 'isCustomer', 'isSupplier', 'changePersonalId', 'personalId'],
   });
+  // CNP-ul se scrie daca nu exista unul sau daca s-a apasat „schimba”; cel inceput ramane, chiar daca intre timp altcineva a adaugat unul.
+  const changePersonalId = replacesPersonalId || partner?.hasPersonalId !== true || (personalId ?? '') !== '';
 
   // Tipul conduce tara si codurile: juridica RO are sediul in Romania; persoana fizica nu are CUI; TVA la incasare cere platitor.
   useEffect(() => {
@@ -263,49 +266,52 @@ export function PartnerForm({
     }
   }, [form, vatPayer]);
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      const { props, ...rest } = values;
-      const individual = rest.partnerType === PartnerType.Individual;
-      try {
-        const saved = await partnerApi.save({
+  const submit = form.handleSubmit(async (values) => {
+    const { props, ...rest } = values;
+    const individual = rest.partnerType === PartnerType.Individual;
+    const saved = await save.send(
+      () =>
+        partnerApi.save({
           ...rest,
           id: partner?.id ?? null,
-          rowVersion: partner?.rowVersion ?? null,
+          rowVersion: merged.version(),
           // Proprietarul unui partener nou vine din nodul din antet; unul existent il pastreaza (21.11.2026).
           ...(partner === undefined ? ownerFields(newOwner?.key ?? OWNER_COMPANY) : {}),
           fiscalCode: individual ? null : rest.fiscalCode,
-          changePersonalId: individual && rest.changePersonalId,
-          personalId: individual && rest.changePersonalId ? rest.personalId : null,
+          changePersonalId: individual && changePersonalId,
+          personalId: individual && changePersonalId ? rest.personalId : null,
           properties: fromFormProps(definitions, props),
-        });
-        form.reset(form.getValues());
-        guard.markClean();
+        }),
+      (result) => {
+        merged.saved(result.rowVersion);
         setRevealed(undefined);
         setAnaf(undefined);
-        await queryClient.invalidateQueries({ queryKey: partnerKeys.all });
-        notify(t('common.saved'));
-        onSaved(saved);
-      } catch (e) {
-        const propFields = definitions.map((d) => `props.${propKey(d.id)}`);
-        const message = applyServerErrors(remapPropertyErrors(e), form.setError, [...fields, ...propFields]);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
-  );
+      },
+    );
+    if (saved !== undefined) {
+      onSaved(saved);
+    }
+  }, save.invalid);
+  const cancel = () => {
+    merged.cancel();
+    setAnaf(undefined);
+    if (isNew) {
+      onCancel();
+    }
+  };
 
-  /** „Preia de la ANAF” (02.01, 11): completeaza formularul cu datele ANAF; utilizatorul le verifica si salveaza fisa. */
-  async function fetchAnaf() {
+  /**
+   * „Preia de la ANAF” (02.01, 11): completeaza formularul cu datele ANAF; utilizatorul le verifica si salveaza fisa. Raspunsul scrie peste campuri, deci ecranul e
+   * blocat cat se asteapta: altfel ce s-ar scrie intre timp s-ar pierde.
+   */
+  const fetchAnaf = exclusive(async () => {
     const fiscalCode = form.getValues('fiscalCode');
     if (fiscalCode === null || fiscalCode.trim() === '') {
       form.setError('fiscalCode', { type: 'manual', message: t('partner.anaf.needCui') });
       return;
     }
     setAnafBusy(true);
-    setError(undefined);
+    save.setError(undefined);
     try {
       const company = await partnerApi.lookupAnaf(fiscalCode.trim());
       for (const [field, value] of Object.entries(anafToForm(company, orgLookups.counties))) {
@@ -319,15 +325,14 @@ export function PartnerForm({
       }
       notify(t('partner.anaf.filled'));
     } catch (e) {
-      const message = applyServerErrors(e, form.setError, ['fiscalCode']);
-      setError(message);
-      notify(message ?? t('common.notSaved'), 'error');
+      save.refuse(e);
     } finally {
       setAnafBusy(false);
     }
-  }
+  });
 
-  async function reveal() {
+  // Afisarea CNP-ului se jurnalizeaza (A13), deci e o scriere: un dublu clic ar lasa doua intrari in istoric.
+  const reveal = exclusive(async () => {
     if (partner === undefined) {
       return;
     }
@@ -335,9 +340,9 @@ export function PartnerForm({
       setRevealed(await partnerApi.revealPersonalId(partner.id));
       await queryClient.invalidateQueries({ queryKey: partnerKeys.history(partner.id) });
     } catch (e) {
-      notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
+      notify(errorMessage(e, t('app.loadError')), 'error');
     }
-  }
+  });
 
   const readOnly = !canManage;
   const groups = useMemo<Option[]>(
@@ -357,7 +362,7 @@ export function PartnerForm({
       aria-label={partner?.name ?? t('partner.newTitle')}
     >
       {isNew && <h2 className="form-title">{t('partner.newTitle')}</h2>}
-      <ErrorBanner message={error} />
+      <ErrorBanner message={save.error} />
       <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'general'}>
         <Controller
           control={form.control}
@@ -511,7 +516,7 @@ export function PartnerForm({
         <span className="muted">{info}</span>
         {canManage && (
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => (isNew ? onCancel() : form.reset(defaults))}>
+            <button type="button" className="btn ghost" onClick={cancel}>
               {t('common.cancel')}
             </button>
             <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
@@ -590,7 +595,7 @@ function PersonalIdField({
   readonly onReveal: () => void;
 }) {
   const existing = partner?.hasPersonalId === true;
-  if (change || !existing) {
+  if (change) {
     return (
       <TextField
         control={form.control}

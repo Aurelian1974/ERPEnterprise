@@ -60,6 +60,15 @@ describe('tranzactiile (a1-01)', () => {
   });
 
   it('un rol bifat ca implicit poate folosi tranzactia; debifat dispare, odata cu implicita lui', () => {
+    // Copia pornește de la aceeași ordine: un rol scos și pus la loc nu rămâne modificare nesalvată.
+    const { roles: copied } = copyOf({
+      ...nirCf,
+      roles: [
+        { roleId: 9, isDefault: true },
+        { roleId: 2, isDefault: false },
+      ],
+    });
+    expect(setRole(setRole(copied, 9, { allowed: false }), 9, { allowed: true })).toEqual(copied);
     let roles = setRole([], 5, { isDefault: true });
     expect(roles).toEqual([{ roleId: 5, isDefault: true }]);
     roles = setRole(roles, 5, { allowed: true, isDefault: false });

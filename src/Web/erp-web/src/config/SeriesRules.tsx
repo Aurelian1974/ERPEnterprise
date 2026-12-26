@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { forCompany, problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useUnsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import type { NumberSeries } from '../org/orgApi';
 import type { OrgTree } from '../org/orgTree';
@@ -15,6 +16,9 @@ type Rule = components['schemas']['NumberSeriesRuleDto'];
 type RulePage = components['schemas']['NumberSeriesRulePageDto'];
 
 const rulesKey = (companyId: number) => ['core', 'number-series-rules', companyId] as const;
+
+/** Regula sta sub fisa seriei: alta regula intreaba numai de formularul ei. */
+const RULE_FORM: DiscardScope = 'card:seriesRule';
 
 /** Textul conditiilor unei reguli („Utilizator: Ion Popescu · Partener: non-UE”). */
 export function ruleConditions(rule: Pick<Rule, 'userName' | 'branchName' | 'locationName' | 'partnerScope'>): string {
@@ -50,12 +54,13 @@ export function SeriesRules({
       unwrap(await api.GET('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, signal, ...forCompany(companyId) })),
   });
   const [selected, setSelected] = useState<Rule | 'new' | undefined>();
+  const open = (next: Rule | 'new') => openRecord(selected === 'new' ? {} : selected, next === 'new' ? {} : next, () => setSelected(next), RULE_FORM);
 
   return (
     <section className="card series-rules" aria-labelledby="series-rules-title">
       <div className="card-head">
         <h2 id="series-rules-title">{t('seriesRule.title')}</h2>
-        <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>
+        <button type="button" className="btn ghost small" onClick={() => open('new')}>
           {t('seriesRule.add')}
         </button>
       </div>
@@ -75,7 +80,7 @@ export function SeriesRules({
           </thead>
           <tbody>
             {query.data.rules.map((r) => (
-              <tr key={r.id} className={selected !== 'new' && selected?.id === r.id ? 'current' : ''} onClick={() => setSelected(r)}>
+              <tr key={r.id} className={selected !== 'new' && selected?.id === r.id ? 'current' : ''} onClick={() => open(r)}>
                 <td>{r.documentTypeName}</td>
                 <td>{r.priority}</td>
                 <td>{ruleConditions(r)}</td>
@@ -123,8 +128,7 @@ function RuleForm({
   readonly documentTypes: readonly { value: string; text: string }[];
   readonly onDone: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useServerAction(rulesKey(companyId));
   const [documentType, setDocumentType] = useState(documentTypeInitial(rule, documentTypes));
   const [priority, setPriority] = useState(String(rule?.priority ?? 10));
   const [userId, setUserId] = useState<number | null>(rule?.userId ?? null);
@@ -133,8 +137,6 @@ function RuleForm({
   const [scope, setScope] = useState<number | null>(rule?.partnerScope ?? null);
   const [prefix, setPrefix] = useState(rule?.prefix.toUpperCase() ?? '');
   const [isActive, setIsActive] = useState(rule?.isActive ?? true);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
   const initial = JSON.stringify([
     documentTypeInitial(rule, documentTypes),
     String(rule?.priority ?? 10),
@@ -146,7 +148,7 @@ function RuleForm({
     rule?.isActive ?? true,
   ]);
   const dirty = JSON.stringify([documentType, priority, userId, branchId, locationId, scope, prefix, isActive]) !== initial;
-  const guard = useUnsavedChanges(dirty);
+  const guard = useUnsavedChanges(dirty, RULE_FORM);
   // Utilizatorul unei reguli existente care nu mai e in lista (inactiv sau fara acces la firma) ramane vizibil, ca sa poata fi schimbat.
   const users =
     rule?.userId == null || page.users.some((u) => u.id === rule.userId)
@@ -157,41 +159,35 @@ function RuleForm({
   const number = (v: string) => (v === '' ? null : Number(v));
 
   const save = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const body = {
-        id: rule?.id ?? null,
-        companyId,
-        documentTypeCode: documentType,
-        priority: Number(priority),
-        userId,
-        branchId,
-        locationId,
-        partnerScope: scope,
-        prefix,
-        isActive,
-        rowVersion: rule?.rowVersion ?? null,
-      };
-      if (rule === undefined) {
-        unwrap(await api.POST('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, body, ...forCompany(companyId) }));
-      } else {
-        unwrap(
-          await api.PUT('/api/core/companies/{companyId}/number-series-rules/{id}', {
-            params: { path: { companyId, id: rule.id } },
-            body,
-            ...forCompany(companyId),
-          }),
-        );
-      }
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: rulesKey(companyId) });
-      notify(t('common.saved'));
+    const body = {
+      id: rule?.id ?? null,
+      companyId,
+      documentTypeCode: documentType,
+      priority: Number(priority),
+      userId,
+      branchId,
+      locationId,
+      partnerScope: scope,
+      prefix,
+      isActive,
+      rowVersion: rule?.rowVersion ?? null,
+    };
+    const isSaved = await run(
+      async () =>
+        rule === undefined
+          ? unwrap(await api.POST('/api/core/companies/{companyId}/number-series-rules', { params: { path: { companyId } }, body, ...forCompany(companyId) }))
+          : unwrap(
+              await api.PUT('/api/core/companies/{companyId}/number-series-rules/{id}', {
+                params: { path: { companyId, id: rule.id } },
+                body,
+                ...forCompany(companyId),
+              }),
+            ),
+      'common.saved',
+      guard.markClean,
+    );
+    if (isSaved) {
       onDone();
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
     }
   };
 

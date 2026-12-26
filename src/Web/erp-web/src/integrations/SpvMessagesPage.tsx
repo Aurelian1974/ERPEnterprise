@@ -1,12 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { problemMessage } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useAnnouncedAction, useDownload } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import { dateTimeText } from '../users/UserTabs';
 import {
@@ -81,40 +80,25 @@ function SourceDocument({
 export function SpvMessagesPage() {
   const user = useCurrentUser();
   const canRetry = user.data?.permissions.includes('Intg.Message.Retry') ?? false;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [kind, setKind] = useState<MessageKind | undefined>();
   const [messageStatus, setMessageStatus] = useState<number | undefined>();
   const [requestStatus, setRequestStatus] = useState<number | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const running = useRef(false);
+  const { busy, error, setError, run } = useAnnouncedAction(integrationsKeys.messages, integrationsKeys.requests);
+  const zip = useDownload();
   const range = { ...(from === '' ? {} : { from }), ...(to === '' ? {} : { to }) };
   const messages = useAnafMessages({ ...range, ...(kind === undefined ? {} : { kind }), ...(messageStatus === undefined ? {} : { status: messageStatus }) });
   const requests = useAnafRequests({ ...range, ...(requestStatus === undefined ? {} : { status: requestStatus }) });
 
-  const run = async <T,>(work: () => Promise<T>, done: (result: T) => string) => {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
+  // Un singur mesaj pe pagină: acțiunea nouă scoate eroarea celeilalte.
+  const start: typeof run = (action, done) => {
+    zip.setError(undefined);
+    return run(action, done);
+  };
+  const downloadZip = (message: AnafMessage) => {
     setError(undefined);
-    try {
-      const result = await work();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: integrationsKeys.messages }),
-        queryClient.invalidateQueries({ queryKey: integrationsKeys.requests }),
-      ]);
-      notify(done(result));
-    } catch (e) {
-      const message = problemMessage(e);
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    void zip.run(() => downloadMessageZip(message), 'comp.downloaded');
   };
 
   return (
@@ -134,7 +118,7 @@ export function SpvMessagesPage() {
               className="btn primary"
               disabled={busy}
               onClick={() =>
-                void run(syncAnafInbox, (r) =>
+                void start(syncAnafInbox, (r) =>
                   r.error == null ? t('intg.spv.synced', { listed: r.listed, handed: r.handedOver }) : t('intg.spv.syncFailed', { error: r.error }),
                 )
               }
@@ -144,7 +128,7 @@ export function SpvMessagesPage() {
           </div>
         )}
       </div>
-      <ErrorBanner message={error} />
+      <ErrorBanner message={error ?? zip.error} />
       <section className="card">
         <div className="toolbar-row">
           <label className="inline">
@@ -194,7 +178,7 @@ export function SpvMessagesPage() {
         ) : messages.data.length === 0 ? (
           <p className="muted">{t('intg.spv.noMessages')}</p>
         ) : (
-          <MessagesTable rows={messages.data} onError={(m) => notify(m, 'error')} />
+          <MessagesTable rows={messages.data} busy={zip.busy} onDownload={downloadZip} />
         )}
       </section>
 
@@ -231,7 +215,7 @@ export function SpvMessagesPage() {
             canRetry={canRetry}
             busy={busy}
             onRetry={(r) =>
-              void run(
+              void start(
                 () => retryAnafRequest(r.id),
                 () => t('intg.spv.retried', { id: r.sourceDocumentId }),
               )
@@ -244,7 +228,15 @@ export function SpvMessagesPage() {
   );
 }
 
-function MessagesTable({ rows, onError }: { readonly rows: readonly AnafMessage[]; readonly onError: (message: string) => void }) {
+function MessagesTable({
+  rows,
+  busy,
+  onDownload,
+}: {
+  readonly rows: readonly AnafMessage[];
+  readonly busy: boolean;
+  readonly onDownload: (message: AnafMessage) => void;
+}) {
   return (
     <table className="simple">
       <thead>
@@ -284,7 +276,7 @@ function MessagesTable({ rows, onError }: { readonly rows: readonly AnafMessage[
             </td>
             <td>
               {m.zipAttachmentId != null && (
-                <button type="button" className="btn small" onClick={() => void downloadMessageZip(m).catch((e: unknown) => onError(problemMessage(e)))}>
+                <button type="button" className="btn small" disabled={busy} onClick={() => onDownload(m)}>
                   {t('intg.spv.zip')}
                 </button>
               )}

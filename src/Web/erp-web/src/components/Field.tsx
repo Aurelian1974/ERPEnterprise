@@ -1,10 +1,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
+import { Controller, get, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { NumericTextBoxComponent, TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import { DropDownListComponent, MultiSelectComponent } from '@syncfusion/ej2-react-dropdowns';
 import { SwitchComponent } from '@syncfusion/ej2-react-buttons';
 import { t } from '../i18n';
 import { DateInput, type DateValueFormat } from './DateInput';
+import { emptyLike } from './forms';
 
 // Campurile comune ale formularelor ERP (ST4: componente Syncfusion folosite prin componente proprii): eticheta,
 // mesajul de eroare legat prin aria-describedby, starea dezactivata. Valorile sunt cele ale formularului (React Hook Form).
@@ -78,14 +79,16 @@ export function TextField<T extends FieldValues>({
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
+      render={({ field, fieldState, formState }) => (
         <Shell id={id} label={label} error={fieldState.error?.message} className={className}>
           <div className="field-row">
             <TextBoxComponent
               id={id}
               type={password === true ? 'password' : 'text'}
               value={field.value ?? ''}
-              input={(args: { value: string }) => field.onChange(upper === true ? args.value.toUpperCase() : args.value)}
+              input={(args: { value: string }) =>
+                field.onChange(emptyLike(upper === true ? args.value.toUpperCase() : args.value, get(formState.defaultValues, name)))
+              }
               blur={field.onBlur}
               enabled={disabled !== true}
               cssClass={fieldState.error === undefined ? '' : 'e-error'}
@@ -123,13 +126,13 @@ export function DateField<T extends FieldValues>({
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
+      render={({ field, fieldState, formState }) => (
         <Shell id={id} label={label} error={fieldState.error?.message} className={className}>
           <DateInput
             id={id}
             format={format}
             value={field.value}
-            onChange={field.onChange}
+            onChange={(text) => field.onChange(emptyLike(text, get(formState.defaultValues, name)))}
             onBlur={field.onBlur}
             {...(disabled === undefined ? {} : { disabled })}
             {...(required === undefined ? {} : { required })}

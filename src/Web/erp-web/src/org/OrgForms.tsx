@@ -1,31 +1,17 @@
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
-import { useForm, useWatch, type DefaultValues, type FieldValues, type Path, type PathValue, type UseFormReturn } from 'react-hook-form';
+import { useWatch, type FieldValues, type Path, type PathValue, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import {
-  applyServerErrors,
-  code,
-  money,
-  moneyForInput,
-  optionalEmail,
-  optionalPhone,
-  optionalText,
-  required,
-  requireRomanianAddress,
-  ROMANIA,
-} from '../components/forms';
+import { code, money, moneyForInput, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { CityField } from './CityField';
 import { orgApi, orgKeys, type CompanyDetail, type OrgLookups, type Saved } from './orgApi';
 import type { OrgTree } from './orgTree';
 import { DateInput } from '../components/DateInput';
-
-import { useFormReset } from '../components/useFormReset';
+import { useRecordForm } from '../components/recordForms';
 
 type Lookups = OrgLookups;
 
@@ -58,48 +44,10 @@ export function useCountyFollowsCountry<T extends FieldValues & { countryCode: s
 }
 
 /**
- * Salvarea comuna: erorile pe camp merg la campuri, restul in banner; dupa salvare se reincarca arborele si fisa.
- * Dupa o salvare reusita formularul se marcheaza curat inainte de onSaved, care navigheaza spre inregistrarea salvata:
- * altfel garda modificarilor nesalvate (UI-18) ar opri chiar navigarea de dupa salvare.
+ * Ce reciteste salvarea unui nod: arborele, firmele utilizatorului si istoricul firmei, care cuprinde si punctele de lucru, locatiile si
+ * contactele ei.
  */
-function useSave<TInput extends FieldValues, TOutput>(
-  form: UseFormReturn<TInput, unknown, TOutput>,
-  fields: readonly string[],
-  save: (values: TOutput) => Promise<Saved>,
-  onSaved: (saved: Saved) => void,
-  companyId?: number,
-) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const guard = useUnsavedChanges(form.formState.isDirty);
-  return {
-    error,
-    /** Validarea din browser a esuat: campurile sunt marcate, iar mesajul confirma ca nu s-a salvat nimic. */
-    invalid: () => notify(t('common.notSaved'), 'error'),
-    async submit(values: TOutput) {
-      setError(undefined);
-      try {
-        const saved = await save(values);
-        form.reset(form.getValues());
-        guard.markClean();
-        await queryClient.invalidateQueries({ queryKey: orgKeys.tree });
-        await queryClient.invalidateQueries({ queryKey: ['core', 'me'] });
-        // Istoricul firmei cuprinde si punctele de lucru, locatiile si contactele ei.
-        await queryClient.invalidateQueries({ queryKey: ['core', 'audit', 'company'] });
-        if (companyId !== undefined) {
-          await queryClient.invalidateQueries({ queryKey: orgKeys.company(companyId) });
-        }
-        notify(t('common.saved'));
-        onSaved(saved);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, fields);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-  };
-}
+const nodeKeys: readonly QueryKey[] = [orgKeys.tree, ['core', 'me'], ['core', 'audit', 'company']];
 
 const FormIdContext = createContext<string | undefined>(undefined);
 
@@ -195,9 +143,14 @@ export function GroupForm({
     group === undefined
       ? { code: '', name: '', parentGroupId: parentGroupId ?? null, parentCompanyId: null, isActive: true }
       : { code: group.code, name: group.name, parentGroupId: group.parentGroupId, parentCompanyId: group.parentCompanyId, isActive: group.isActive };
-  const form = useForm<GroupValues>({ resolver: zodResolver(groupSchema), defaultValues: defaults });
-  useFormReset(form, defaults, [groupId]);
-  const save = useSave(form, Object.keys(defaults), (v) => orgApi.saveGroup({ ...v, id: group?.id ?? null, rowVersion: group?.rowVersion ?? null }), onSaved);
+  const { form, error, submitWith, reset, leaving, isSubmitting } = useRecordForm<GroupValues, GroupValues>({
+    values: defaults,
+    version: group?.rowVersion ?? null,
+    resolver: zodResolver(groupSchema),
+    queryKeys: nodeKeys,
+    canEdit: !useContext(OrgReadOnly),
+  });
+  const submit = submitWith((v, rowVersion) => orgApi.saveGroup({ ...v, id: group?.id ?? null, rowVersion }), { after: onSaved });
 
   const groups = tree.groups.filter((g) => g.id !== groupId).map((g) => ({ value: String(g.id), text: g.name }));
   const companies = tree.companies.filter((c) => c.groupId === groupId).map((c) => ({ value: String(c.id), text: c.name }));
@@ -205,9 +158,9 @@ export function GroupForm({
   return (
     <FormShell
       title={<h2 className="form-title">{group?.name ?? t('org.newGroup')}</h2>}
-      error={save.error}
-      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
-      footer={<Footer onCancel={() => (group === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
+      error={error}
+      onSubmit={() => void submit()}
+      footer={<Footer onCancel={group === undefined ? leaving(onCancel) : reset} submitting={isSubmitting} />}
     >
       <div className="grid g3">
         <TextField control={form.control} name="code" label={t('field.code')} upper />
@@ -255,6 +208,21 @@ export const companySchema = z
   .superRefine(requireRomanianAddress);
 type CompanyInput = z.input<typeof companySchema>;
 type CompanyValues = z.output<typeof companySchema>;
+
+/** Datele cu istoric (02.01, 3.6 punctul 2): firma le ia numai de la data versiunii lor. */
+const legalValues = (v: CompanyInput) => ({
+  name: v.name,
+  vatPayer: v.vatPayer,
+  vatOnCollection: v.vatOnCollection,
+  tradeRegisterNo: v.tradeRegisterNo,
+  shareCapital: v.shareCapital,
+  address: v.address,
+  city: v.city,
+  citySirutaCode: v.citySirutaCode,
+  countyCode: v.countyCode,
+  countryCode: v.countryCode,
+  postalCode: v.postalCode,
+});
 
 export function CompanyForm({
   company,
@@ -315,11 +283,18 @@ export function CompanyForm({
           includeInConsolidation: company.includeInConsolidation,
           isActive: company.isActive,
         };
-  const form = useForm<CompanyInput, unknown, CompanyValues>({
+  // Data de la care se aplica modificarile datelor legale (3.6 punctul 2); implicit azi, iar o data viitoare le programeaza.
+  const [chosenDay, setChosenDay] = useState<string | undefined>();
+  const effectiveFrom = chosenDay ?? todayIso();
+  const hasOtherDay = effectiveFrom !== '' && effectiveFrom !== todayIso();
+  const { form, error, submitWith, reset, leaving, isSubmitting } = useRecordForm<CompanyInput, CompanyValues>({
+    values: defaults,
+    version: company?.rowVersion ?? null,
     resolver: zodResolver(companySchema),
-    defaultValues: defaults as DefaultValues<CompanyInput>,
+    queryKeys: company === undefined ? nodeKeys : [...nodeKeys, orgKeys.company(company.id)],
+    canEdit: !useContext(OrgReadOnly),
+    hasMore: hasOtherDay,
   });
-  useFormReset(form, defaults, [company?.id, company?.rowVersion]);
   const country = useCountyFollowsCountry(form, lookups);
   const vatPayer = useWatch({ control: form.control, name: 'vatPayer' });
   // TVA la incasare se aplica doar platitorilor (A2): oprirea platitorului il opreste si pe el. Altfel ramanea pornit
@@ -329,40 +304,44 @@ export function CompanyForm({
       form.setValue('vatOnCollection', false, { shouldDirty: true });
     }
   }, [form, vatPayer]);
-  // Data de la care se aplica modificarile datelor legale (3.6 punctul 2); implicit azi, iar o data viitoare le programeaza.
-  const [effectiveFrom, setEffectiveFrom] = useState(todayIso);
-  const save = useSave(
-    form,
-    Object.keys(defaults),
-    (v) =>
-      orgApi.saveCompany({
+  const submit = submitWith(
+    async (v, rowVersion) => {
+      const saved = await orgApi.saveCompany({
         ...v,
         id: company?.id ?? null,
-        rowVersion: company?.rowVersion ?? null,
+        rowVersion,
         // Azi = ziua serverului (UTC, ca jobul CompanyVersionJob): trimisa explicit, dupa miezul noptii ora Romaniei ar fi iesit „programata”.
-        effectiveFrom: company === undefined || effectiveFrom === '' || effectiveFrom === todayIso() ? null : effectiveFrom,
-      }),
-    (saved) => {
-      setEffectiveFrom(todayIso());
-      onSaved(saved);
+        effectiveFrom: company === undefined || !hasOtherDay ? null : effectiveFrom,
+      });
+      setChosenDay(undefined);
+      return saved;
     },
-    company?.id,
+    {
+      after: onSaved,
+      // Datele legale programate nu se aplica inca: daca recitirea esueaza, a doua salvare le-ar pune de azi.
+      kept: (sent, before) => (company !== undefined && effectiveFrom > todayIso() ? { ...sent, ...legalValues(before) } : sent),
+    },
   );
+
+  const cancel = () => {
+    reset();
+    setChosenDay(undefined);
+  };
 
   const info = company === undefined ? undefined : t('common.lastChanged', { name: company.modifiedByName, date: formatDate(new Date(company.lastChangedAt)) });
   const groups = tree.groups.filter((g) => g.isActive || g.id === company?.groupId).map((g) => ({ value: String(g.id), text: g.name }));
 
   return (
     <FormShell
-      error={save.error}
-      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
-      footer={<Footer info={info} onCancel={() => (company === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
+      error={error}
+      onSubmit={() => void submit()}
+      footer={<Footer info={info} onCancel={company === undefined ? leaving(onCancel) : cancel} submitting={isSubmitting} />}
     >
       {company === undefined && <h2 className="form-title">{t('org.newCompany')}</h2>}
       {company !== undefined && (
         <div className="banner dashed small effective-from">
           <label>
-            {t('company.effectiveFrom')} <DateInput value={effectiveFrom} onChange={setEffectiveFrom} aria-label={t('company.effectiveFrom')} />
+            {t('company.effectiveFrom')} <DateInput value={effectiveFrom} onChange={setChosenDay} aria-label={t('company.effectiveFrom')} />
           </label>
           <span>{effectiveFrom > todayIso() ? t('company.effectiveLater') : t('company.effectiveHint')}</span>
         </div>
@@ -517,16 +496,16 @@ export function BranchForm({
           employeeCount: branch.employeeCount,
           isDesignatedSeat: branch.isDesignatedSeat,
         };
-  const form = useForm<BranchInput, unknown, BranchValues>({
+  const { form, error, submitWith, reset, leaving, isSubmitting } = useRecordForm<BranchInput, BranchValues>({
+    values: defaults,
+    version: branch?.rowVersion ?? null,
     resolver: zodResolver(branchSchema),
-    defaultValues: defaults as DefaultValues<BranchInput>,
+    queryKeys: nodeKeys,
+    canEdit: !useContext(OrgReadOnly),
   });
-  useFormReset(form, defaults, [branchId, branch?.rowVersion]);
   const country = useCountyFollowsCountry(form, lookups);
-  const save = useSave(
-    form,
-    Object.keys(defaults),
-    (v) => {
+  const submit = submitWith(
+    (v, rowVersion) => {
       const subsidiary = v.branchKind === 1;
       return orgApi.saveBranch({
         ...v,
@@ -535,10 +514,10 @@ export function BranchForm({
         tradeRegisterNo: subsidiary ? v.tradeRegisterNo : null,
         id: branch?.id ?? null,
         companyId,
-        rowVersion: branch?.rowVersion ?? null,
+        rowVersion,
       });
     },
-    onSaved,
+    { after: onSaved },
   );
   const company = tree.companies.find((c) => c.id === companyId);
   const kind = useWatch({ control: form.control, name: 'branchKind' });
@@ -555,9 +534,9 @@ export function BranchForm({
           {branch?.name ?? t('org.newBranch')} <span className="muted">· {company?.name}</span>
         </h2>
       }
-      error={save.error}
-      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
-      footer={<Footer onCancel={() => (branch === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
+      error={error}
+      onSubmit={() => void submit()}
+      footer={<Footer onCancel={branch === undefined ? leaving(onCancel) : reset} submitting={isSubmitting} />}
       after={after}
     >
       <div className="grid g3">
@@ -686,18 +665,15 @@ export function LocationForm({
           isActive: location.isActive,
           isInUseStorage: location.isInUseStorage,
         };
-  const form = useForm<LocationInput, unknown, LocationValues>({
+  const { form, error, submitWith, reset, leaving, isSubmitting } = useRecordForm<LocationInput, LocationValues>({
+    values: defaults,
+    version: location?.rowVersion ?? null,
     resolver: zodResolver(locationSchema),
-    defaultValues: defaults as DefaultValues<LocationInput>,
+    queryKeys: nodeKeys,
+    canEdit: !useContext(OrgReadOnly),
   });
-  useFormReset(form, defaults, [locationId, location?.rowVersion]);
   const country = useCountyFollowsCountry(form, lookups);
-  const save = useSave(
-    form,
-    Object.keys(defaults),
-    (v) => orgApi.saveLocation({ ...v, id: location?.id ?? null, companyId, rowVersion: location?.rowVersion ?? null }),
-    onSaved,
-  );
+  const submit = submitWith((v, rowVersion) => orgApi.saveLocation({ ...v, id: location?.id ?? null, companyId, rowVersion }), { after: onSaved });
   const branches = tree.branches
     .filter((b) => b.companyId === companyId && (b.isActive || b.id === location?.branchId))
     .map((b) => ({ value: String(b.id), text: b.name }));
@@ -705,9 +681,9 @@ export function LocationForm({
   return (
     <FormShell
       title={<h2 className="form-title">{location?.name ?? t('org.newLocation')}</h2>}
-      error={save.error}
-      onSubmit={() => void form.handleSubmit((v) => save.submit(v), save.invalid)()}
-      footer={<Footer onCancel={() => (location === undefined ? onCancel() : form.reset(defaults))} submitting={form.formState.isSubmitting} />}
+      error={error}
+      onSubmit={() => void submit()}
+      footer={<Footer onCancel={location === undefined ? leaving(onCancel) : reset} submitting={isSubmitting} />}
       after={after}
     >
       <div className="grid g3">

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 import { problemMessage } from '../api/problem';
 import { dateText } from '../sales/salesApi';
 import { t } from '../i18n';
@@ -18,27 +18,10 @@ const currentYear = () => Number(new Date().toLocaleDateString('sv-SE', { timeZo
 export function PublicHolidaysTab({ canSave }: { readonly canSave: boolean }) {
   const [year, setYear] = useState(currentYear);
   const holidays = usePublicHolidays(year);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useServerAction(['core', 'public-holidays']);
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-
-  const run = async (action: () => Promise<unknown>, after?: () => void) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['core', 'public-holidays'] });
-      notify(t('common.saved'));
-      after?.();
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const guard = useDraftGuard(canSave ? [date, name] : null);
   const invalid = date === '' || name.trim() === '';
 
   return (
@@ -88,7 +71,7 @@ export function PublicHolidaysTab({ canSave }: { readonly canSave: boolean }) {
                       className="btn ghost small"
                       disabled={busy}
                       aria-label={t('holiday.deleteOf', { name: h.name })}
-                      onClick={() => void run(() => nomenclatureApi.deleteHoliday(h.holidayDate.slice(0, 10)))}
+                      onClick={() => void run(() => nomenclatureApi.deleteHoliday(h.holidayDate.slice(0, 10)), 'common.saved')}
                     >
                       {t('common.delete')}
                     </button>
@@ -118,9 +101,11 @@ export function PublicHolidaysTab({ canSave }: { readonly canSave: boolean }) {
               onClick={() =>
                 void run(
                   () => nomenclatureApi.saveHoliday(date, name.trim()),
+                  'common.saved',
                   () => {
                     setDate('');
                     setName('');
+                    guard.markClean();
                   },
                 )
               }

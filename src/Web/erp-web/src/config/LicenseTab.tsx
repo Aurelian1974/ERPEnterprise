@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Upload } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useAnnouncedAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { moduleName, t } from '../i18n';
 import { licenseApi, licenseKeys, useLicense, type License } from './licenseApi';
@@ -80,39 +79,22 @@ export function LicenseTab() {
 
 function CurrentLicense({ license }: { readonly license: License }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, setError, run } = useAnnouncedAction(['core', 'me']);
 
-  async function upload(file: File | undefined) {
+  function upload(file: File | undefined) {
     if (file === undefined) {
       return;
     }
     if (file.size > maxFileBytes) {
       setError(t('license.fileTooLarge'));
-      if (input.current !== null) {
-        input.current.value = '';
-      }
       return;
     }
-    setBusy(true);
-    setError(undefined);
-    try {
-      const saved = await licenseApi.upload(file);
-      queryClient.setQueryData(licenseKeys.current, saved);
-      await queryClient.invalidateQueries({ queryKey: ['core', 'me'] });
-      notify(t('license.uploaded', { id: saved.licenseId ?? '' }));
-    } catch (e) {
-      const message = e instanceof ApiError ? (e.fieldErrors.fileBase64?.[0] ?? e.message) : t('common.notSaved');
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      setBusy(false);
-      if (input.current !== null) {
-        input.current.value = '';
-      }
-    }
+    void run(
+      () => licenseApi.upload(file),
+      (saved) => t('license.uploaded', { id: saved.licenseId ?? '' }),
+      (saved) => queryClient.setQueryData(licenseKeys.current, saved),
+    );
   }
 
   return (
@@ -145,7 +127,18 @@ function CurrentLicense({ license }: { readonly license: License }) {
       )}
       <p className="muted">{t('license.explain')}</p>
       <div className="actions">
-        <input ref={input} type="file" accept=".lic" hidden aria-label={t('license.file')} onChange={(e) => void upload(e.target.files?.[0])} />
+        <input
+          ref={input}
+          type="file"
+          accept=".lic"
+          hidden
+          aria-label={t('license.file')}
+          onChange={(e) => {
+            upload(e.target.files?.[0]);
+            // Acelasi fisier, corectat, se poate alege din nou.
+            e.target.value = '';
+          }}
+        />
         <button type="button" className="btn primary" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? (
             t('app.loading')

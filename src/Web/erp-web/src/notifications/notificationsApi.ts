@@ -1,7 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { useNotifier } from '../components/Notifier';
+import { useExclusive } from '../components/useExclusive';
 
 export type NotificationItem = components['schemas']['NotificationItemDto'];
 export type NotificationList = components['schemas']['NotificationListDto'];
@@ -23,14 +26,29 @@ export function useNotifications(enabled: boolean) {
   });
 }
 
-/** Marcarea ca citita (una sau toate); lista si insigna se reincarca dupa raspuns. */
+/**
+ * Marcarea ca citita (una sau toate, cu `null`); lista si insigna se reincarca dupa raspuns, si dupa un refuz. Nu blocheaza zona de lucru: porneste
+ * din antet, care ramane activ, si nu schimba nimic pe ecranul deschis. Reusita se vede in insigna, deci se anunta numai eroarea.
+ */
 export function useMarkNotificationsRead() {
+  const exclusive = useExclusive({ blocksScreen: false });
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: number | null) =>
-      id === null
-        ? unwrap(await api.POST('/api/core/notifications/read-all'))
-        : unwrap(await api.POST('/api/core/notifications/{id}/read', { params: { path: { id } } })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
+  const { notify } = useNotifier();
+  const [busy, setBusy] = useState(false);
+  const mark = exclusive(async (id: number | null) => {
+    setBusy(true);
+    try {
+      if (id === null) {
+        unwrap(await api.POST('/api/core/notifications/read-all'));
+      } else {
+        unwrap(await api.POST('/api/core/notifications/{id}/read', { params: { path: { id } } }));
+      }
+    } catch (e) {
+      notify(problemMessage(e), 'error');
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+      setBusy(false);
+    }
   });
+  return { busy, mark };
 }

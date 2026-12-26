@@ -1,31 +1,26 @@
 import { useMemo, useState } from 'react';
 import { Lock, RefreshCw, X } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { errorMessage } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useAnnouncedAction, useServerAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { ratesApi, rateKeys, useExchangeRates, type Currency, type ManualRate } from './ratesApi';
 import { addDays, dayLabel, formatRate, importTime, nextBankingDay, rateRows, shortDay } from './ratesModel';
 import { DateInput } from '../components/DateInput';
 
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
-
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
 
 /** Ordinea monedelor uzuale in tabel (macheta 07b); celelalte urmeaza alfabetic. */
 const COMMON = ['EUR', 'USD', 'GBP', 'CHF'];
 const rank = (code: string) => (COMMON.includes(code) ? COMMON.indexOf(code) : COMMON.length);
+
+/** Raza garzii cursului manual: alt curs deschis in formular intreaba numai de el (UI-18). */
+const MANUAL_FORM = 'card:manual';
 
 /** Monedele afisate implicit in tabelul BNR (macheta 07b): primele active, fara leu. */
 const DEFAULT_COLUMNS = 5;
@@ -43,12 +38,14 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
   const rates = useExchangeRates(from, to);
   const [shown, setShown] = useState<readonly string[] | undefined>();
   const [editing, setEditing] = useState<ManualRate | 'new' | undefined>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useAnnouncedAction(rateKeys.all);
 
-  const data = rates.data;
+  // La un interval citit fara succes raman ultimele date: formularul cursului manual nu dispare de pe ecran (UI-18).
+  const [lastRead, setLastRead] = useState(rates.data);
+  if (rates.data !== undefined && rates.data !== lastRead) {
+    setLastRead(rates.data);
+  }
+  const data = rates.data ?? lastRead;
   const active = useMemo(
     () => (data?.currencies ?? []).filter((c) => c.isActive && c.code !== 'RON').sort((a, b) => rank(a.code) - rank(b.code) || a.code.localeCompare(b.code)),
     [data],
@@ -57,37 +54,24 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
   const rows = useMemo(() => (data === undefined ? [] : rateRows(data)), [data]);
   const multipliers = useMemo(() => new Map((data?.bnrRates ?? []).map((r) => [r.currencyCode, r.multiplier])), [data]);
 
-  const importBnr = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await ratesApi.importBnr();
-      await queryClient.invalidateQueries({ queryKey: rateKeys.all });
-      notify(result.added === 0 ? t('rates.importNothing') : t('rates.importDone', { count: result.added, days: result.days }));
-    } catch (e) {
-      const message = problem(e);
-      setError(message);
-      notify(message, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const importBnr = () =>
+    void run(
+      () => ratesApi.importBnr(),
+      (result) => (result.added === 0 ? t('rates.importNothing') : t('rates.importDone', { count: result.added, days: result.days })),
+    );
 
   const toggleColumn = (code: string) => setShown(columns.includes(code) ? columns.filter((c) => c !== code) : [...columns, code]);
 
-  const setActive = async (currency: Currency, isActive: boolean) => {
-    setError(undefined);
-    try {
-      await ratesApi.setActive(currency.code, isActive, currency.rowVersion);
-      await queryClient.invalidateQueries({ queryKey: rateKeys.all });
-    } catch (e) {
-      setError(problem(e));
-    }
+  const setActive = (currency: Currency, isActive: boolean) => void run(() => ratesApi.setActive(currency.code, isActive, currency.rowVersion), 'common.saved');
+
+  const edit = (next: ManualRate | 'new') => {
+    const rowOf = (row: ManualRate | 'new') => (row === 'new' ? {} : row);
+    openRecord(editing === undefined ? undefined : rowOf(editing), rowOf(next), () => setEditing(next), MANUAL_FORM);
   };
 
   if (data === undefined) {
     return rates.isError ? (
-      <LoadError message={problem(rates.error)} onRetry={() => void rates.refetch()} />
+      <LoadError message={errorMessage(rates.error)} onRetry={() => void rates.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
@@ -126,6 +110,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
           </div>
         </div>
         <ErrorBanner message={error} />
+        {rates.isError && rates.data === undefined && <LoadError message={errorMessage(rates.error)} onRetry={() => void rates.refetch()} />}
         <div className="matrix-scroll">
           <table className="simple rates-table">
             <thead>
@@ -180,7 +165,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
                 })}
           </span>
           {canManual && (
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => void importBnr()}>
+            <button type="button" className="btn ghost" disabled={busy} onClick={importBnr}>
               <RefreshCw size={14} aria-hidden="true" /> {t('rates.importNow')}
             </button>
           )}
@@ -191,12 +176,12 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
         <div className="card-head">
           <h2 id="rates-manual-title">{t('rates.manual.title')}</h2>
           {canManual && (
-            <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+            <button type="button" className="btn primary" onClick={() => edit('new')}>
               {t('rates.manual.new')}
             </button>
           )}
         </div>
-        {editing !== undefined && (
+        {canManual && editing !== undefined && (
           <ManualRateForm
             key={editing === 'new' ? 'new' : `${editing.id}-${editing.rowVersion}`}
             rate={editing === 'new' ? undefined : editing}
@@ -224,7 +209,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
               </tr>
             )}
             {data.manualRates.map((m) => (
-              <tr key={m.id} className={canManual ? 'clickable' : ''} onClick={canManual ? () => setEditing(m) : undefined}>
+              <tr key={m.id} className={canManual ? 'clickable' : ''} onClick={canManual ? () => edit(m) : undefined}>
                 <td>
                   <strong>{m.currencyCode}</strong>
                 </td>
@@ -255,7 +240,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
                       type="button"
                       className="chip-remove"
                       aria-label={t('rates.currencies.deactivate', { code: c.code })}
-                      onClick={() => void setActive(c, false)}
+                      onClick={() => setActive(c, false)}
                     >
                       <X size={14} aria-hidden="true" />
                     </button>
@@ -271,7 +256,7 @@ export function ExchangeRatesTab({ user }: { readonly user: CurrentUser }) {
               onChange={(e) => {
                 const c = inactive.find((x) => x.code === e.target.value);
                 if (c !== undefined) {
-                  void setActive(c, true);
+                  setActive(c, true);
                 }
               }}
             >
@@ -298,44 +283,36 @@ function ManualRateForm({
   readonly currencies: readonly Currency[];
   readonly onDone: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [currency, setCurrency] = useState(rate?.currencyCode ?? currencies[0]?.code ?? '');
   const [date, setDate] = useState(rate?.rateDate ?? today());
   const [value, setValue] = useState(rate === undefined ? '' : formatRate(rate.rate));
   const [multiplier, setMultiplier] = useState(rate?.multiplier ?? 1);
   const [note, setNote] = useState(rate?.note ?? '');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const initial = useState(() => JSON.stringify([currency, date, value, multiplier, note]))[0];
-  const guard = useUnsavedChanges(JSON.stringify([currency, date, value, multiplier, note]) !== initial);
+  const guard = useDraftGuard([currency, date, value, multiplier, note], MANUAL_FORM);
+  const { busy, error, setError, run } = useServerAction(rateKeys.all);
 
-  const save = async () => {
-    setError(undefined);
+  const save = () => {
     if (note.trim() === '') {
       setError(t('rates.manual.reasonRequired'));
       return;
     }
-    setBusy(true);
-    try {
-      await ratesApi.saveManual({
-        id: rate?.id ?? null,
-        currencyCode: currency,
-        rateDate: date,
-        rate: value.trim().replace(',', '.'),
-        multiplier,
-        note: note.trim(),
-        rowVersion: rate?.rowVersion ?? null,
-      });
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: rateKeys.all });
-      notify(t('common.saved'));
-      onDone();
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
-    }
+    void run(
+      () =>
+        ratesApi.saveManual({
+          id: rate?.id ?? null,
+          currencyCode: currency,
+          rateDate: date,
+          rate: value.trim().replace(',', '.'),
+          multiplier,
+          note: note.trim(),
+          rowVersion: rate?.rowVersion ?? null,
+        }),
+      'common.saved',
+      () => {
+        guard.markClean();
+        onDone();
+      },
+    );
   };
 
   return (
@@ -385,7 +362,7 @@ function ManualRateForm({
         <button type="button" className="btn ghost" disabled={busy} onClick={onDone}>
           {t('common.cancel')}
         </button>
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
+        <button type="button" className="btn primary" disabled={busy} onClick={save}>
           {t('common.save')}
         </button>
       </div>

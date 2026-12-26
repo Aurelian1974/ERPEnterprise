@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useForm, type Resolver } from 'react-hook-form';
+import { useForm, type Resolver, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -10,7 +10,8 @@ import { ErrorBanner, TextField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { applyServerErrors, required } from '../components/forms';
-import { t } from '../i18n';
+import { useServerAction } from '../components/useServerAction';
+import { t, type TextKey } from '../i18n';
 
 type TwoFactorStatus = components['schemas']['TwoFactorStatusDto'];
 
@@ -28,6 +29,33 @@ function downloadCodes(codes: readonly string[]) {
   link.click();
   // Revocarea imediata poate anula descarcarea in unele browsere.
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+/**
+ * Trimiterea comuna a celor trei formulare: o singura cerere odata, starea recitita (`refreshes`), eroarea pe camp sau in banner si parola golita
+ * dupa un refuz.
+ */
+function useConfirmedAction(form: UseFormReturn<ConfirmValues>, refreshes: boolean) {
+  const { notify } = useNotifier();
+  const { error, setError, run } = useServerAction(...(refreshes ? [statusKey] : []));
+  const send = async <R,>(action: () => Promise<R>, done: TextKey, onDone: (result: R) => void) => {
+    await run<R>(
+      async () => {
+        try {
+          return await action();
+        } catch (e) {
+          const message = applyServerErrors(e, form.setError, ['password', 'code']);
+          setError(message);
+          notify(message ?? t('common.notSaved'), 'error');
+          form.resetField('password');
+          return false;
+        }
+      },
+      done,
+      onDone,
+    );
+  };
+  return { error, send };
 }
 
 /** Contul meu › Autentificare în doi pași (02.01, 11.2): activare si dezactivare cu parola contului, coduri de rezerva noi. */
@@ -94,7 +122,7 @@ export function TwoFactorPage() {
         ) : data.enabled ? (
           <>
             <RecoveryCodesForm onGenerated={setCodes} />
-            <DisableForm required={data.required} onDone={refresh} />
+            <DisableForm required={data.required} />
           </>
         ) : (
           <EnableForm status={data} onEnabled={setCodes} />
@@ -106,23 +134,16 @@ export function TwoFactorPage() {
 
 function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; readonly onEnabled: (codes: readonly string[]) => void }) {
   const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
   const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) as Resolver<ConfirmValues>, defaultValues: { password: '', code: '' } });
+  const { error, send } = useConfirmedAction(form, false);
 
   const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      try {
-        const result = unwrap(await api.POST('/api/account/two-factor/enable', { body: values }));
-        notify(t('twoFactor.enabledNotice'));
-        onEnabled(result.codes);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, ['password', 'code']);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-        form.resetField('password');
-      }
-    },
+    (values) =>
+      send(
+        async () => unwrap(await api.POST('/api/account/two-factor/enable', { body: values })),
+        'twoFactor.enabledNotice',
+        (result) => onEnabled(result.codes),
+      ),
     () => notify(t('common.notSaved'), 'error'),
   );
 
@@ -157,26 +178,22 @@ function EnableForm({ status, onEnabled }: { readonly status: TwoFactorStatus; r
 /** Coduri de rezervă noi fără dezactivarea 2FA: cu parola contului și cu un cod din aplicație; cele vechi nu mai sunt valabile. */
 function RecoveryCodesForm({ onGenerated }: { readonly onGenerated: (codes: readonly string[]) => void }) {
   const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
   const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) as Resolver<ConfirmValues>, defaultValues: { password: '', code: '' } });
+  const { error, send } = useConfirmedAction(form, false);
 
   const submit = form.handleSubmit(
     async (values) => {
       if (!window.confirm(t('twoFactor.regenConfirm'))) {
         return;
       }
-      setError(undefined);
-      try {
-        const result = unwrap(await api.POST('/api/account/two-factor/recovery-codes', { body: values }));
-        notify(t('twoFactor.regeneratedNotice'));
-        form.reset();
-        onGenerated(result.codes);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, ['password', 'code']);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-        form.resetField('password');
-      }
+      await send(
+        async () => unwrap(await api.POST('/api/account/two-factor/recovery-codes', { body: values })),
+        'twoFactor.regeneratedNotice',
+        (result) => {
+          form.reset();
+          onGenerated(result.codes);
+        },
+      );
     },
     () => notify(t('common.notSaved'), 'error'),
   );
@@ -204,31 +221,26 @@ function RecoveryCodesForm({ onGenerated }: { readonly onGenerated: (codes: read
   );
 }
 
-function DisableForm({ required: mandatory, onDone }: { readonly required: boolean; readonly onDone: () => Promise<unknown> }) {
+function DisableForm({ required: mandatory }: { readonly required: boolean }) {
   const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
   const form = useForm<ConfirmValues>({ resolver: zodResolver(confirmSchema) as Resolver<ConfirmValues>, defaultValues: { password: '', code: '' } });
+  const { error, send } = useConfirmedAction(form, true);
 
   const submit = form.handleSubmit(
     async (values) => {
       if (!window.confirm(t('twoFactor.disableConfirm'))) {
         return;
       }
-      setError(undefined);
-      try {
-        const result = await api.POST('/api/account/two-factor/disable', { body: values });
-        if (!result.response.ok) {
-          throw new ApiError(result.response.status, (result as { error?: unknown }).error);
-        }
-        notify(t('twoFactor.disabledNotice'));
-        form.reset();
-        await onDone();
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, ['password', 'code']);
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-        form.resetField('password');
-      }
+      await send(
+        async () => {
+          const result = await api.POST('/api/account/two-factor/disable', { body: values });
+          if (!result.response.ok) {
+            throw new ApiError(result.response.status, (result as { error?: unknown }).error);
+          }
+        },
+        'twoFactor.disabledNotice',
+        () => form.reset(),
+      );
     },
     () => notify(t('common.notSaved'), 'error'),
   );

@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { errorMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import {
@@ -20,14 +19,6 @@ import {
 } from './blockApi';
 import { partnerKeys } from './partnerApi';
 import { moneyText, useCustomerTerms } from '../sales/salesApi';
-
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
 
 const flagLabel = (kind: 'partner' | 'item', flag: number) => t(`block.${kind}.${flag}` as TextKey);
 
@@ -53,7 +44,7 @@ export function PartnerBlockTab({
   const query = usePartnerBlock(partnerId, active);
   if (query.data === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
@@ -62,14 +53,7 @@ export function PartnerBlockTab({
   }
   return (
     <div className="tab-body block-tab">
-      <BlockForm
-        key={`b-${query.data.blockRowVersion ?? 'nou'}`}
-        kind="partner"
-        id={partnerId}
-        block={query.data}
-        rowVersion={query.data.blockRowVersion}
-        canManage={canManage}
-      />
+      <BlockForm key={partnerId} kind="partner" id={partnerId} block={query.data} rowVersion={query.data.blockRowVersion} canManage={canManage} />
       {credit && <CreditSummary partnerId={partnerId} onOpenSales={onOpenSales} />}
     </div>
   );
@@ -80,7 +64,7 @@ export function ItemBlockTab({ itemId, active, canManage }: { readonly itemId: n
   const query = useItemBlock(itemId, active);
   if (query.data === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
@@ -89,7 +73,7 @@ export function ItemBlockTab({ itemId, active, canManage }: { readonly itemId: n
   }
   return (
     <div className="tab-body block-tab">
-      <BlockForm key={query.data.rowVersion ?? 'nou'} kind="item" id={itemId} block={query.data} rowVersion={query.data.rowVersion} canManage={canManage} />
+      <BlockForm key={itemId} kind="item" id={itemId} block={query.data} rowVersion={query.data.rowVersion} canManage={canManage} />
     </div>
   );
 }
@@ -104,41 +88,44 @@ function BlockForm({
   readonly kind: 'partner' | 'item';
   readonly id: number;
   readonly block: PartnerBlock | ItemBlock;
-  readonly rowVersion: string | null | undefined;
+  readonly rowVersion: string | null;
   readonly canManage: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useServerAction(...(kind === 'partner' ? [blockKeys.partner(id), partnerKeys.all] : [blockKeys.item(id)]));
   const flags = kind === 'partner' ? PARTNER_BLOCK_FLAGS : ITEM_BLOCK_FLAGS;
-  const [mask, setMask] = useState(block.blockedFor);
-  const [reason, setReason] = useState(block.reason ?? '');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const dirty = mask !== block.blockedFor || (mask > 0 && reason !== (block.reason ?? ''));
-  const guard = useUnsavedChanges(dirty);
+  const { draft, base, isDirty, isChanged, set, version, saved } = useMergedDraft(
+    { mask: block.blockedFor, reason: block.reason ?? '' },
+    rowVersion,
+    undefined,
+    canManage,
+  );
+  const { mask, reason } = draft;
+  /** Motivul scris inainte de scoaterea ultimei bife si cel citit peste care s-a scris: fara blocare nu se salveaza, dar revine la bifa urmatoare. */
+  const [setAside, setSetAside] = useState<{ readonly reason: string; readonly over: string } | undefined>();
   const all = maskOf(flags);
-
-  const save = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const value = mask === 0 ? null : reason.trim();
-      if (kind === 'partner') {
-        await blockApi.setPartner(id, mask, value, rowVersion ?? null);
-      } else {
-        await blockApi.setItem(id, mask, value, rowVersion ?? null);
-      }
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: kind === 'partner' ? blockKeys.partner(id) : blockKeys.item(id) });
-      if (kind === 'partner') {
-        await queryClient.invalidateQueries({ queryKey: partnerKeys.all });
-      }
-      notify(mask === 0 ? t('block.unblocked') : t('block.saved'));
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
+  const choose = (next: number) => {
+    if (next === 0) {
+      // Peste schimbarea unui coleg nu se mai pune la loc: conflictul dispare odata cu motivul scris, deci serverul nu ar mai refuza.
+      setSetAside(isChanged || reason === base.reason ? undefined : { reason, over: base.reason });
+      // Salvarea goleste si motivul, deci si el e scris aici: daca un coleg il schimba intre timp, serverul refuza salvarea.
+      set({ mask: next, reason: '' });
+    } else {
+      set({ mask: next, ...(mask === 0 ? { reason: setAside?.over === base.reason ? setAside.reason : base.reason } : {}) });
     }
+  };
+
+  const save = () => {
+    const value = mask === 0 ? null : reason.trim();
+    return run(
+      () => (kind === 'partner' ? blockApi.setPartner(id, mask, value, version) : blockApi.setItem(id, mask, value, version)),
+      mask === 0 ? 'block.unblocked' : 'block.saved',
+      (result) => {
+        const sent = { mask, reason: value ?? '' };
+        set(sent);
+        saved(sent, result.rowVersion);
+        setSetAside(undefined);
+      },
+    );
   };
 
   return (
@@ -152,19 +139,26 @@ function BlockForm({
         <legend className="label">{t(`block.${kind}.legend` as TextKey)}</legend>
         {flags.map((flag) => (
           <label key={flag} className="check">
-            <input type="checkbox" checked={(mask & flag) !== 0} onChange={(e) => setMask(e.target.checked ? mask | flag : mask & ~flag)} />
+            <input type="checkbox" checked={(mask & flag) !== 0} onChange={(e) => choose(e.target.checked ? mask | flag : mask & ~flag)} />
             {flagLabel(kind, flag)}
           </label>
         ))}
         <label className="check">
-          <input type="checkbox" checked={mask === all} onChange={(e) => setMask(e.target.checked ? all : 0)} />
+          <input type="checkbox" checked={mask === all} onChange={(e) => choose(e.target.checked ? all : 0)} />
           <strong>{t('block.all')}</strong>
         </label>
       </fieldset>
       {mask > 0 && (
         <label className="field">
           <span className="label">{t('block.reason')} *</span>
-          <textarea className="cell-input" rows={2} maxLength={300} value={reason} disabled={!canManage || busy} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            className="cell-input"
+            rows={2}
+            maxLength={300}
+            value={reason}
+            disabled={!canManage || busy}
+            onChange={(e) => set({ reason: e.target.value })}
+          />
         </label>
       )}
       {block.blockedFor > 0 && block.blockedAt != null && (
@@ -174,7 +168,7 @@ function BlockForm({
       {canManage && (
         <div className="form-footer">
           <span />
-          <button type="button" className="btn primary" disabled={busy || !dirty || (mask > 0 && reason.trim() === '')} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={busy || !isDirty || (mask > 0 && reason.trim() === '')} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>
@@ -196,7 +190,7 @@ function CreditSummary({ partnerId, onOpenSales }: { readonly partnerId: number;
         <p className="muted">{t('credit.noAccess')}</p>
       ) : terms.data === undefined ? (
         terms.isError ? (
-          <LoadError message={problem(terms.error)} onRetry={() => void terms.refetch()} />
+          <LoadError message={errorMessage(terms.error)} onRetry={() => void terms.refetch()} />
         ) : (
           <p className="muted" role="status">
             {t('app.loading')}

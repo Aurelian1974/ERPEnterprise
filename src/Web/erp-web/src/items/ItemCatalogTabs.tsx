@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { errorMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useDebounced } from '../components/useDebounced';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
+import { useOpenRow } from '../components/recordForms';
 import {
   catalogApi,
   catalogKeys,
@@ -22,13 +24,7 @@ import type { ItemDetail, ItemLookups } from './itemApi';
 import { itemKeys } from './itemApi';
 import { effectiveLines } from './ItemForm';
 
-function problem(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
+const REFERENCE_FORM = 'card:reference';
 
 /**
  * Tab-ul „Coduri la parteneri” al articolului (02.01, 3.6 punctul 11): codul, denumirea si UM la fiecare client sau furnizor.
@@ -46,14 +42,14 @@ export function ItemReferencesTab({
   readonly active: boolean;
 }) {
   const query = useItemReferences(item.id, active);
-  const [selected, setSelected] = useState<ItemReference | 'new' | undefined>();
+  const { selected, row, open, close } = useOpenRow<ItemReference>(REFERENCE_FORM);
   const units = new Map(lookups.units.map((u) => [u.id, u.code]));
   const set = lookups.uomSets.find((s) => s.id === item.uomSetId);
   const uoms = effectiveLines(set?.lines ?? [], item.uoms).map((l) => ({ id: l.uomId, code: units.get(l.uomId) ?? '' }));
 
   if (query.data === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
@@ -64,7 +60,7 @@ export function ItemReferencesTab({
     <div className="tab-body">
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('itemRef.add')}
           </button>
         )}
@@ -85,7 +81,7 @@ export function ItemReferencesTab({
           </thead>
           <tbody>
             {query.data.map((r) => (
-              <tr key={r.id} className={selected !== 'new' && selected?.id === r.id ? 'current' : ''} onClick={() => canManage && setSelected(r)}>
+              <tr key={r.id} className={row?.id === r.id ? 'current' : ''} onClick={() => canManage && open(r)}>
                 <td>{t(`itemRef.type.${r.referenceType as 1 | 2}`)}</td>
                 <td>
                   {r.partnerName} <span className="muted small">{r.partnerCode}</span>
@@ -102,13 +98,7 @@ export function ItemReferencesTab({
         </table>
       )}
       {selected !== undefined && (
-        <ReferenceForm
-          key={selected === 'new' ? 'new' : `${selected.id}-${selected.rowVersion}`}
-          itemId={item.id}
-          reference={selected === 'new' ? undefined : selected}
-          uoms={uoms}
-          onDone={() => setSelected(undefined)}
-        />
+        <ReferenceForm key={row === undefined ? 'new' : `${row.id}-${row.rowVersion}`} itemId={item.id} reference={row} uoms={uoms} onDone={close} />
       )}
     </div>
   );
@@ -131,8 +121,7 @@ function ReferenceForm({
   readonly uoms: readonly { id: number; code: string }[];
   readonly onDone: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useServerAction(catalogKeys.references(itemId), itemKeys.history(itemId));
   const [type, setType] = useState<1 | 2>((reference?.referenceType ?? 2) as 1 | 2);
   const [partnerId, setPartnerId] = useState<number | null>(reference?.partnerId ?? null);
   const [search, setSearch] = useState('');
@@ -144,27 +133,17 @@ function ReferenceForm({
   const [description, setDescription] = useState(reference?.description ?? '');
   const [uomId, setUomId] = useState<number | null>(reference?.uomId ?? null);
   const [isActive, setIsActive] = useState(reference?.isActive ?? true);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const guard = useUnsavedChanges(
-    reference === undefined
-      ? code !== '' || partnerId !== null
-      : code !== reference.code ||
-          partnerId !== reference.partnerId ||
-          type !== reference.referenceType ||
-          description !== (reference.description ?? '') ||
-          uomId !== (reference.uomId ?? null) ||
-          isActive !== reference.isActive,
-  );
+  const guard = useDraftGuard([type, partnerId, code, description, uomId, isActive], REFERENCE_FORM);
 
   // Partenerii cu rolul ales care incep cu textul cautat (UI-03a); cel deja ales ramane in lista.
   const text = useDebounced(search).trim();
-  const found = useQuery({
+  const lookup = useQuery({
     queryKey: catalogKeys.partnersByRole(type, text),
     queryFn: () => searchPartnersByRole(text, type),
     placeholderData: keepPreviousData,
     retry: false,
-  }).data;
+  });
+  const found = lookup.data;
   const partners = useMemo<PartnerChoice[]>(() => {
     const list = (found ?? []).map((p) => ({ id: p.id, name: p.name, code: p.code }));
     const kept = partnerId === null || chosen?.id !== partnerId ? undefined : chosen;
@@ -175,34 +154,26 @@ function ReferenceForm({
     setChosen(id === null ? undefined : partners.find((p) => p.id === id));
   };
 
-  const save = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await catalogApi.saveReference(itemId, {
-        id: reference?.id ?? null,
-        itemId,
-        partnerId: partnerId ?? 0,
-        referenceType: type,
-        code: code.trim(),
-        description: description.trim() === '' ? null : description.trim(),
-        uomId,
-        isActive,
-        rowVersion: reference?.rowVersion ?? null,
-      });
-      guard.markClean();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: catalogKeys.references(itemId) }),
-        queryClient.invalidateQueries({ queryKey: itemKeys.history(itemId) }),
-      ]);
-      notify(t('common.saved'));
-      onDone();
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = () =>
+    run(
+      () =>
+        catalogApi.saveReference(itemId, {
+          id: reference?.id ?? null,
+          itemId,
+          partnerId: partnerId ?? 0,
+          referenceType: type,
+          code: code.trim(),
+          description: description.trim() === '' ? null : description.trim(),
+          uomId,
+          isActive,
+          rowVersion: reference?.rowVersion ?? null,
+        }),
+      'common.saved',
+      () => {
+        guard.markClean();
+        onDone();
+      },
+    );
 
   return (
     <form
@@ -215,6 +186,7 @@ function ReferenceForm({
       aria-label={t('itemRef.edit')}
     >
       <ErrorBanner message={error} />
+      {lookup.isLoadingError && <LoadError message={errorMessage(lookup.error)} onRetry={() => void lookup.refetch()} />}
       <div className="grid g3">
         <label className="field">
           <span className="label">{t('itemRef.type')}</span>
@@ -299,57 +271,60 @@ export function ItemTranslationsTab({
   const query = useItemTranslations(itemId, active);
   if (query.data === undefined) {
     return query.isError ? (
-      <LoadError message={problem(query.error)} onRetry={() => void query.refetch()} />
+      <LoadError message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>
     );
   }
-  return <TranslationsForm key={JSON.stringify(query.data)} itemId={itemId} itemName={itemName} initial={query.data} canManage={canManage} />;
+  return <TranslationsForm key={itemId} itemId={itemId} itemName={itemName} initial={query.data} readAt={query.dataUpdatedAt} canManage={canManage} />;
 }
+
+/** Traducerile pe limba; o limba fara valoare e scoasa din lista. */
+type Translations = Readonly<Record<string, string | undefined>>;
+const byLanguage = (list: readonly ItemTranslation[]): Translations => Object.fromEntries(list.map((r) => [r.languageCode, r.name]));
 
 function TranslationsForm({
   itemId,
   itemName,
   initial,
+  readAt,
   canManage,
 }: {
   readonly itemId: number;
   readonly itemName: string;
   readonly initial: readonly ItemTranslation[];
+  readonly readAt: number;
   readonly canManage: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [rows, setRows] = useState<ItemTranslation[]>([...initial]);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
+  const { busy, error, setError, run } = useServerAction(catalogKeys.translations(itemId), itemKeys.history(itemId));
+  // Fiecare limba e un camp: traducerea adaugata intre timp de altcineva intra in lista, altfel salvarea (lista intreaga) ar sterge-o.
+  const form = useMergedDraft(byLanguage(initial), null, undefined, canManage, readAt);
+  const { draft, isDirty: dirty, set } = form;
+  const rows: readonly ItemTranslation[] = Object.entries(draft).flatMap(([languageCode, name]) => (name === undefined ? [] : [{ languageCode, name }]));
   const free = LANGUAGES.filter((l) => !rows.some((r) => r.languageCode === l));
 
-  const save = async () => {
+  const save = () => {
     const list = cleanTranslations(rows);
     if (list === 'duplicate') {
       setError(t('itemTr.duplicate'));
       return;
     }
-    setError(undefined);
-    setBusy(true);
-    try {
-      await catalogApi.saveTranslations(itemId, list);
-      guard.markClean();
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: catalogKeys.translations(itemId) }),
-        queryClient.invalidateQueries({ queryKey: itemKeys.history(itemId) }),
-      ]);
-      notify(t('common.saved'));
-    } catch (e) {
-      setError(problem(e));
-    } finally {
-      setBusy(false);
+    if (form.isChanged) {
+      setError(t('app.changedByOther'));
+      return;
     }
+    void run(
+      () => catalogApi.saveTranslations(itemId, list),
+      'common.saved',
+      () => {
+        // Randurile goale nu s-au trimis: ies si din formular, ca numele curatat sa fie punctul de pornire al modificarilor urmatoare.
+        const sent: Translations = { ...Object.fromEntries(rows.map((r) => [r.languageCode, undefined])), ...byLanguage(list) };
+        set(sent);
+        form.saved(sent);
+      },
+    );
   };
 
   return (
@@ -369,7 +344,7 @@ function TranslationsForm({
             <td>{itemName}</td>
             <td />
           </tr>
-          {rows.map((r, index) => (
+          {rows.map((r) => (
             <tr key={r.languageCode}>
               <td>{t(`lang.${r.languageCode}` as TextKey)}</td>
               <td>
@@ -379,12 +354,12 @@ function TranslationsForm({
                   maxLength={250}
                   disabled={!canManage}
                   aria-label={t('itemTr.name')}
-                  onChange={(e) => setRows(rows.map((x, i) => (i === index ? { ...x, name: e.target.value } : x)))}
+                  onChange={(e) => set({ [r.languageCode]: e.target.value })}
                 />
               </td>
               <td>
                 {canManage && (
-                  <button type="button" className="btn ghost small" onClick={() => setRows(rows.filter((_, i) => i !== index))}>
+                  <button type="button" className="btn ghost small" onClick={() => set({ [r.languageCode]: undefined })}>
                     {t('itemTr.remove')}
                   </button>
                 )}
@@ -400,7 +375,7 @@ function TranslationsForm({
             aria-label={t('itemTr.add')}
             value=""
             disabled={free.length === 0}
-            onChange={(e) => e.target.value !== '' && setRows([...rows, { languageCode: e.target.value, name: '' }])}
+            onChange={(e) => e.target.value !== '' && set({ [e.target.value]: '' })}
           >
             <option value="">{t('itemTr.add')}</option>
             {free.map((l) => (
@@ -409,7 +384,7 @@ function TranslationsForm({
               </option>
             ))}
           </select>
-          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>
             {t('common.save')}
           </button>
         </div>

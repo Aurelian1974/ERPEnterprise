@@ -8,22 +8,23 @@ import { ItemStockTab } from '../inventory/ItemStockTab';
 import { ItemPurchaseTab } from '../purchasing/ItemPurchaseTab';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { TextBoxComponent } from '@syncfusion/ej2-react-inputs';
 import { ColumnDirective, ColumnsDirective, GridComponent } from '@syncfusion/ej2-react-grids';
+import { opensOnEveryClick } from '../components/gridSelection';
 import { z } from 'zod';
 import { downloadFile } from '../api/download';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, FieldIdPrefix, SelectField, SwitchField, TextField, type Option } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
+import { useDownload } from '../components/useServerAction';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, required } from '../components/forms';
+import { required } from '../components/forms';
 import { tabKeyTarget } from '../components/tabs';
 import { t, type TextKey } from '../i18n';
 import { DataType } from '../partners/partnerApi';
 import { HistoryView } from '../partners/PartnerTabs';
 import { ItemBlockTab } from '../partners/BlockTab';
+import { useFormSave, useOpenRow } from '../components/recordForms';
 import { ItemReferencesTab, ItemTranslationsTab } from './ItemCatalogTabs';
 import { ItemTradeTab } from './ItemTradeTab';
 import { ItemModelTab } from './ItemModelTab';
@@ -88,8 +89,7 @@ export function ItemsPage() {
   const paging = useListPage(JSON.stringify([debounced, chip, groupId, itemType, showInactive, propertyId, propertyValue, owner, context]));
   const canManage = user.permissions.includes('Core.Item.Manage');
   const canImport = user.permissions.includes('Core.Import.Run');
-  const { notify } = useNotifier();
-  const [exporting, setExporting] = useState(false);
+  const { busy: exporting, run: download } = useDownload();
 
   const property = lookups.data?.properties.find((p) => p.id === propertyId);
   const criteria: ItemCriteria = {
@@ -108,18 +108,10 @@ export function ItemsPage() {
   const list = useItems(criteria);
   const empty = settleList(list, paging, PAGE_SIZE);
 
-  async function exportExcel() {
-    setExporting(true);
-    try {
-      const query = Object.fromEntries(Object.entries(itemSearchQuery(criteria)).filter(([key]) => key !== 'Page' && key !== 'PageSize'));
-      await downloadFile('/api/core/items/export', query, 'articole.xlsx');
-      notify(t('item.exportDone'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
-    } finally {
-      setExporting(false);
-    }
-  }
+  const exportExcel = () => {
+    const query = Object.fromEntries(Object.entries(itemSearchQuery(criteria)).filter(([key]) => key !== 'Page' && key !== 'PageSize'));
+    void download(() => downloadFile('/api/core/items/export', query, 'articole.xlsx'), 'item.exportDone');
+  };
 
   if (lookups.data === undefined) {
     return lookups.isError ? (
@@ -152,7 +144,7 @@ export function ItemsPage() {
           <div className="sub2">{t('item.subtitle', { count: (data?.activeCount ?? 0).toLocaleString('ro-RO') })}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={exporting} onClick={() => void exportExcel()}>
+          <button type="button" className="btn ghost" disabled={exporting} onClick={exportExcel}>
             <Download size={14} aria-hidden="true" /> {t('partner.export')}
           </button>
           {canImport && (
@@ -422,12 +414,14 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
   const user = useOutletContext<CurrentUser>();
   const canManageDimensions = user.permissions.includes('Core.Dimension.Manage');
   const item = useItem(itemId);
-  // Tab-ul Stoc (02.05, S1 3.4) apare doar cu modulul Stocuri licentiat si dreptul de consultare a gestiunilor (UI-07).
-  const showStock = user.modules.includes('Inventory') && user.permissions.includes('Inv.Warehouse.View') && item.data?.isStockable === true;
-  // Tab-ul Achizitii (A5 regula 3, A6 4.3): felul liniei de factura propus pentru un serviciu nestocabil, cu modulul Achizitii licentiat.
-  const showPurchasing = user.modules.includes('Purchasing') && item.data?.isStockable === false;
   const [tab, setTab] = useState<ItemTab>('general');
   const [visited, setVisited] = useState<ReadonlySet<ItemTab>>(() => new Set<ItemTab>(['general']));
+  // Un tab deschis rămâne până la închiderea fișei, și dacă o salvare schimbă felul articolului: altfel s-ar pierde ce e scris în el.
+  const isStockable = item.data?.isStockable;
+  // Tab-ul Stoc (02.05, S1 3.4) apare doar cu modulul Stocuri licentiat si dreptul de consultare a gestiunilor (UI-07).
+  const showStock = user.modules.includes('Inventory') && user.permissions.includes('Inv.Warehouse.View') && (isStockable === true || visited.has('stock'));
+  // Tab-ul Achizitii (A5 regula 3, A6 4.3): felul liniei de factura propus pentru un serviciu nestocabil, cu modulul Achizitii licentiat.
+  const showPurchasing = user.modules.includes('Purchasing') && (isStockable === false || visited.has('purchasing'));
   const tabButtons = useRef(new Map<ItemTab, HTMLButtonElement>());
   const history = useItemHistory(itemId, tab === 'history');
 
@@ -543,11 +537,7 @@ type BarcodeValues = z.infer<typeof barcodeSchema>;
 
 /** Codurile de bare ale articolului; unul legat de o UM aduce la scanare UM respectiva (de exemplu baxul). */
 function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; readonly lookups: ItemLookups; readonly canManage: boolean }) {
-  const [selected, setSelected] = useState<ItemBarcode | 'new' | undefined>();
-  const barcode = selected === 'new' ? undefined : selected;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
+  const { selected, row: barcode, open, close } = useOpenRow<ItemBarcode>('card:barcode');
   const defaults: BarcodeValues =
     barcode === undefined
       ? { barcode: '', barcodeType: 1, uomId: null, variantId: null, isActive: true }
@@ -560,7 +550,8 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
         };
   const form = useForm<BarcodeValues>({ resolver: zodResolver(barcodeSchema) as Resolver<BarcodeValues>, defaultValues: defaults });
   useFormReset(form, defaults, [selected]);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
+  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty, 'card:barcode');
+  const save = useFormSave(form, Object.keys(defaults), [itemKeys.detail(item.id), itemKeys.history(item.id)], undefined, selected);
   const units = useMemo(() => new Map(lookups.units.map((u) => [u.id, u])), [lookups.units]);
   const set = lookups.uomSets.find((s) => s.id === item.uomSetId);
   const uomOptions = useMemo<Option[]>(
@@ -591,39 +582,27 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
   const onRowSelected = useCallback(
     (args: { data: ItemBarcode }) => {
       if (canManage) {
-        setSelected(args.data);
+        open(args.data);
       }
     },
-    [canManage],
+    [canManage, open],
   );
 
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      try {
-        await itemApi.saveBarcode({ ...values, id: barcode?.id ?? null, itemId: item.id, rowVersion: barcode?.rowVersion ?? null });
-        form.reset(form.getValues());
+  const submit = form.handleSubmit(async (values) => {
+    await save.send(
+      () => itemApi.saveBarcode({ ...values, id: barcode?.id ?? null, itemId: item.id, rowVersion: barcode?.rowVersion ?? null }),
+      () => {
         guard.markClean();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: itemKeys.detail(item.id) }),
-          queryClient.invalidateQueries({ queryKey: itemKeys.history(item.id) }),
-        ]);
-        notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
-  );
+        close();
+      },
+    );
+  }, save.invalid);
 
   return (
     <div className="tab-body">
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('item.barcode.add')}
           </button>
         )}
@@ -631,7 +610,7 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
       {rows.length === 0 ? (
         <p className="muted">{t('item.barcode.empty')}</p>
       ) : (
-        <GridComponent dataSource={rows} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={rows} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="barcode" headerText={t('item.barcode.code')} width="200" />
             <ColumnDirective field="typeText" headerText={t('item.barcode.type')} width="110" />
@@ -643,7 +622,8 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
       {selected !== undefined && (
         <FieldIdPrefix.Provider value="barcode">
           <form className="subform" noValidate onSubmit={(e) => void submit(e)} aria-label={t('item.barcode.edit')}>
-            <ErrorBanner message={error} />
+            <ErrorBanner message={save.error} />
+            {variants.isLoadingError && <LoadError message={variants.error.message} onRetry={() => void variants.refetch()} />}
             <div className="grid g3">
               <TextField control={form.control} name="barcode" label={t('item.barcode.code')} />
               <SelectField control={form.control} name="barcodeType" label={t('item.barcode.type')} options={typeOptions} numeric />
@@ -668,7 +648,7 @@ function BarcodesTab({ item, lookups, canManage }: { readonly item: ItemDetail; 
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
             <div className="actions end">
-              <button type="button" className="btn ghost" onClick={() => setSelected(undefined)}>
+              <button type="button" className="btn ghost" onClick={close}>
                 {t('common.cancel')}
               </button>
               <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>

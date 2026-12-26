@@ -4,11 +4,13 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { PageHelp } from '../components/PageHelp';
-import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { problemText } from '../purchasing/purchasingApi';
 import { CnCodePicker } from './CnCodePicker';
-import { previewFamilyCn, useFamilyActions, useItemFamilies, type ItemFamily } from './familyApi';
+import { familyApi, familyWriteKeys, previewFamilyCn, useItemFamilies, type ItemFamily } from './familyApi';
 import { useAttributeDefinitions, useFamilyDetail, useValueList, type AttributeDefinition, type FamilyDetail } from './modelApi';
 
 const isCn = (value: string) => value === '' || /^\d{8}$/.test(value);
@@ -27,6 +29,7 @@ export function ItemFamiliesPage() {
   const canManage = user.permissions.includes('Core.ItemFamily.Manage');
   const families = useItemFamilies();
   const [editing, setEditing] = useState<number | 'new' | undefined>();
+  const edit = (id: number) => openRecord(editing === undefined ? undefined : { id: editing === 'new' ? null : editing }, { id }, () => setEditing(id));
 
   if (families.data === undefined) {
     return families.isError ? <LoadError message={families.error.message} onRetry={() => void families.refetch()} /> : <p role="status">{t('app.loading')}</p>;
@@ -72,7 +75,7 @@ export function ItemFamiliesPage() {
               <td>{t('item.family.itemsCount', { total: f.activeItems, following: f.followingItems })}</td>
               <td>
                 {canManage && (
-                  <button type="button" className="btn small ghost" onClick={() => setEditing(f.id)}>
+                  <button type="button" className="btn small ghost" onClick={() => edit(f.id)}>
                     {t('common.edit')}
                   </button>
                 )}
@@ -90,7 +93,18 @@ function FamilyLoader({ id, onClose }: { readonly id: number | 'new'; readonly o
   const detail = useFamilyDetail(id === 'new' ? undefined : id);
   const attributes = useAttributeDefinitions();
   if (attributes.data === undefined || (id !== 'new' && detail.data === undefined)) {
-    return (
+    const failed = attributes.error ?? detail.error;
+    return failed !== null ? (
+      <LoadError
+        message={problemText(failed)}
+        onRetry={() => {
+          void attributes.refetch();
+          if (id !== 'new') {
+            void detail.refetch();
+          }
+        }}
+      />
+    ) : (
       <p role="status" className="muted">
         {t('app.loading')}
       </p>
@@ -98,6 +112,40 @@ function FamilyLoader({ id, onClose }: { readonly id: number | 'new'; readonly o
   }
   return <FamilyForm family={id === 'new' ? undefined : detail.data} attributes={attributes.data} onClose={onClose} />;
 }
+
+/** Axele, nivelurile stocului si valorile implicite se citesc impreuna: nivelurile si valorile trimit la axe dupa locul lor. */
+interface FamilyDraft {
+  readonly code: string;
+  readonly name: string;
+  readonly cn: string;
+  readonly active: boolean;
+  readonly structure: { readonly axes: readonly (number | null)[]; readonly levels: readonly LevelRow[]; readonly defaults: readonly DefaultRow[] };
+  readonly mode: number;
+  readonly collapse: boolean;
+  readonly nameTemplate: string;
+  readonly skuTemplate: string;
+  readonly rows: readonly AttributeRow[];
+}
+
+/** Ordinea fixa a valorilor implicite, ca o bifa scoasa si pusa la loc sa nu para o modificare. */
+const sortedDefaults = (rows: readonly DefaultRow[]) => [...rows].sort((a, b) => a.slot - b.slot || a.valueId - b.valueId);
+
+const draftOf = (family: FamilyDetail | undefined): FamilyDraft => ({
+  code: family?.code ?? '',
+  name: family?.name ?? '',
+  cn: family?.cnCode ?? '',
+  active: family?.isActive ?? true,
+  structure: {
+    axes: [family?.axis1AttributeId ?? null, family?.axis2AttributeId ?? null, family?.axis3AttributeId ?? null],
+    levels: (family?.stockLevels ?? []).map((l) => ({ slot: l.slot, source: l.source, groupDepth: l.groupDepth ?? null })),
+    defaults: sortedDefaults(family?.defaults ?? []),
+  },
+  mode: family?.variantCreationMode ?? 1,
+  collapse: family?.collapseSingleGroup ?? false,
+  nameTemplate: family?.nameTemplate ?? '',
+  skuTemplate: family?.skuTemplate ?? '',
+  rows: (family?.attributes ?? []).map((a) => ({ ...a })),
+});
 
 function FamilyForm({
   family,
@@ -108,75 +156,72 @@ function FamilyForm({
   readonly attributes: readonly AttributeDefinition[];
   readonly onClose: () => void;
 }) {
-  const { save } = useFamilyActions();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useServerAction(...familyWriteKeys);
   const locked = family?.lockedAt != null;
-  const [code, setCode] = useState(family?.code ?? '');
-  const [name, setName] = useState(family?.name ?? '');
-  const [cn, setCn] = useState(family?.cnCode ?? '');
-  const [active, setActive] = useState(family?.isActive ?? true);
-  const [axes, setAxes] = useState<(number | null)[]>([family?.axis1AttributeId ?? null, family?.axis2AttributeId ?? null, family?.axis3AttributeId ?? null]);
-  const [mode, setMode] = useState<number>(family?.variantCreationMode ?? 1);
-  const [collapse, setCollapse] = useState(family?.collapseSingleGroup ?? false);
-  const [nameTemplate, setNameTemplate] = useState(family?.nameTemplate ?? '');
-  const [skuTemplate, setSkuTemplate] = useState(family?.skuTemplate ?? '');
-  const [rows, setRows] = useState<AttributeRow[]>((family?.attributes ?? []).map((a) => ({ ...a })));
-  const [levels, setLevels] = useState<LevelRow[]>(
-    (family?.stockLevels ?? []).map((l) => ({ slot: l.slot, source: l.source, groupDepth: l.groupDepth ?? null })),
-  );
-  const [defaults, setDefaults] = useState<DefaultRow[]>((family?.defaults ?? []).map((d) => ({ ...d })));
-  const [error, setError] = useState<string | undefined>();
-  const [preview, setPreview] = useState<string | undefined>();
+  // Datele familiei redeschise vin intai din cele citite data trecuta, apoi de pe server: ce s-a scris intre timp ramane (UI-18).
+  const { draft, set, version, saved } = useMergedDraft(draftOf(family), family?.rowVersion ?? null);
+  const { code, name, cn, active, mode, collapse, nameTemplate, skuTemplate, rows } = draft;
+  const { axes, levels, defaults } = draft.structure;
+  const setRows = (next: readonly AttributeRow[]) => set({ rows: next });
+  const setLevels = (next: readonly LevelRow[]) => set({ structure: { ...draft.structure, levels: next } });
+  const setDefaults = (next: readonly DefaultRow[]) => set({ structure: { ...draft.structure, defaults: next } });
+  /** Efectul codului NC8 ales, cu codul vechi si cel nou pentru care s-a calculat: la alt cod se cere din nou. */
+  const [effect, setEffect] = useState<{ readonly codes: string; readonly text: string } | undefined>();
 
   const listAttributes = attributes.filter((a) => a.dataType === 3 && (a.isActive || axes.includes(a.id)));
   const axisIds = axes.filter((a): a is number => a !== null);
   const normalizedCn = cn.replace(/ /g, '');
+  const codes = `${family?.cnCode ?? ''}>${normalizedCn}`;
+  const preview = effect?.codes === codes ? effect.text : undefined;
   const setAxis = (index: number, value: number | null) => {
     const next = [...axes];
     next[index] = value;
     // Un slot gol nu poate precede unul completat: golul muta axele urmatoare in sus.
     const filled = next.filter((a) => a !== null);
-    setAxes([filled[0] ?? null, filled[1] ?? null, filled[2] ?? null]);
-    setLevels(levels.filter((l) => l.slot <= filled.length));
-    setDefaults([]);
+    set({
+      structure: { axes: [filled[0] ?? null, filled[1] ?? null, filled[2] ?? null], levels: levels.filter((l) => l.slot <= filled.length), defaults: [] },
+    });
   };
 
   const submit = async () => {
-    setError(undefined);
-    try {
-      // La un cod NC8 schimbat pe o familie existenta, utilizatorul vede intai efectul; a doua apasare il aplica.
-      if (family !== undefined && (family.cnCode ?? '') !== normalizedCn && preview === undefined) {
-        const result = await previewFamilyCn(family.id, normalizedCn === '' ? null : normalizedCn);
-        setPreview(t('item.family.preview', { change: result.willChange, keep: result.keepOwn }));
-        return;
-      }
-      const saved = await save.mutateAsync({
-        id: family?.id ?? null,
-        code: code.trim(),
-        name: name.trim(),
-        cnCode: normalizedCn === '' ? null : normalizedCn,
-        isActive: active,
-        rowVersion: family?.rowVersion ?? null,
-        axis1AttributeId: axes[0] ?? null,
-        axis2AttributeId: axes[1] ?? null,
-        axis3AttributeId: axes[2] ?? null,
-        variantCreationMode: mode,
-        collapseSingleGroup: collapse,
-        nameTemplate: nameTemplate.trim() === '' ? null : nameTemplate.trim(),
-        skuTemplate: skuTemplate.trim() === '' ? null : skuTemplate.trim(),
-        attributes: rows.map((r, i) => ({
-          attributeId: r.attributeId,
-          sortOrder: (i + 1) * 10,
-          isRequired: r.isRequired,
-          templateCode: r.templateCode.trim(),
-        })),
-        stockLevels: levels.map((l, i) => ({ level: i + 1, slot: l.slot, source: l.source, groupDepth: l.source === 1 ? (l.groupDepth ?? 1) : null })),
-        defaults,
-      });
-      notify(saved.updatedItems > 0 ? t('item.family.savedWith', { count: saved.updatedItems }) : t('item.family.saved'));
+    const done = await run(
+      async () => {
+        // La un cod NC8 schimbat pe o familie existenta, utilizatorul vede intai efectul; a doua apasare il aplica.
+        if (family !== undefined && (family.cnCode ?? '') !== normalizedCn && preview === undefined) {
+          const result = await previewFamilyCn(family.id, normalizedCn === '' ? null : normalizedCn);
+          setEffect({ codes, text: t('item.family.preview', { change: result.willChange, keep: result.keepOwn }) });
+          return false;
+        }
+        return familyApi.save({
+          id: family?.id ?? null,
+          code: code.trim(),
+          name: name.trim(),
+          cnCode: normalizedCn === '' ? null : normalizedCn,
+          isActive: active,
+          rowVersion: version,
+          axis1AttributeId: axes[0] ?? null,
+          axis2AttributeId: axes[1] ?? null,
+          axis3AttributeId: axes[2] ?? null,
+          variantCreationMode: mode,
+          collapseSingleGroup: collapse,
+          nameTemplate: nameTemplate.trim() === '' ? null : nameTemplate.trim(),
+          skuTemplate: skuTemplate.trim() === '' ? null : skuTemplate.trim(),
+          attributes: rows.map((r, i) => ({
+            attributeId: r.attributeId,
+            sortOrder: (i + 1) * 10,
+            isRequired: r.isRequired,
+            templateCode: r.templateCode.trim(),
+          })),
+          stockLevels: levels.map((l, i) => ({ level: i + 1, slot: l.slot, source: l.source, groupDepth: l.source === 1 ? (l.groupDepth ?? 1) : null })),
+          defaults: [...defaults],
+        });
+      },
+      (result) => (result.updatedItems > 0 ? t('item.family.savedWith', { count: result.updatedItems }) : t('item.family.saved')),
+      (result) => saved(draft, result.rowVersion),
+    );
+    // Se inchide dupa recitire: datele familiei se recitesc numai cat formularul e deschis, altfel redeschiderea le-ar arata intai pe cele vechi.
+    if (done === true) {
       onClose();
-    } catch (e) {
-      setError(problemText(e));
     }
   };
 
@@ -203,24 +248,18 @@ function FamilyForm({
       <div className="grid g3">
         <label className="field">
           <span className="label">{t('item.family.code')}</span>
-          <input className="cell-input" value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} />
+          <input className="cell-input" value={code} maxLength={30} onChange={(e) => set({ code: e.target.value })} />
         </label>
         <label className="field">
           <span className="label">{t('item.family.name')}</span>
-          <input className="cell-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          <input className="cell-input" value={name} maxLength={120} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <div className="field">
           <span className="label">{t('item.family.cn')}</span>
-          <CnCodePicker
-            value={normalizedCn === '' ? null : normalizedCn}
-            onChange={(code) => {
-              setCn(code ?? '');
-              setPreview(undefined);
-            }}
-          />
+          <CnCodePicker value={normalizedCn === '' ? null : normalizedCn} onChange={(next) => set({ cn: next ?? '' })} />
         </div>
         <label className="check">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+          <input type="checkbox" checked={active} onChange={(e) => set({ active: e.target.checked })} />
           {t('common.active')}
         </label>
       </div>
@@ -251,16 +290,16 @@ function FamilyForm({
       <fieldset className="field">
         <legend className="label">{t('item.family.mode')}</legend>
         <label className="check">
-          <input type="radio" name="mode" checked={mode === 1} onChange={() => setMode(1)} />
+          <input type="radio" name="mode" checked={mode === 1} onChange={() => set({ mode: 1 })} />
           {t('item.family.mode1')}
         </label>
         <label className="check">
-          <input type="radio" name="mode" checked={mode === 2} onChange={() => setMode(2)} />
+          <input type="radio" name="mode" checked={mode === 2} onChange={() => set({ mode: 2 })} />
           {t('item.family.mode2')}
         </label>
       </fieldset>
       <label className="check">
-        <input type="checkbox" checked={collapse} onChange={(e) => setCollapse(e.target.checked)} />
+        <input type="checkbox" checked={collapse} onChange={(e) => set({ collapse: e.target.checked })} />
         {t('item.family.collapse')}
       </label>
       <div className="grid g3">
@@ -271,12 +310,18 @@ function FamilyForm({
             value={nameTemplate}
             maxLength={250}
             placeholder="{ITEM} {AX1} {AX2}"
-            onChange={(e) => setNameTemplate(e.target.value)}
+            onChange={(e) => set({ nameTemplate: e.target.value })}
           />
         </label>
         <label className="field">
           <span className="label">{t('item.family.skuTemplate')}</span>
-          <input className="cell-input" value={skuTemplate} maxLength={100} placeholder="{ITEM}-{AX1}-{AX2}" onChange={(e) => setSkuTemplate(e.target.value)} />
+          <input
+            className="cell-input"
+            value={skuTemplate}
+            maxLength={100}
+            placeholder="{ITEM}-{AX1}-{AX2}"
+            onChange={(e) => set({ skuTemplate: e.target.value })}
+          />
         </label>
       </div>
       <p className="muted small">{t('item.family.templateHint', { codes: rows.map((r) => `{${r.templateCode}}`).join(' ') })}</p>
@@ -427,7 +472,7 @@ function FamilyForm({
 
       {preview !== undefined && <p role="status">{preview}</p>}
       <div className="form-footer">
-        <button type="submit" className="btn primary" disabled={save.isPending || !valid}>
+        <button type="submit" className="btn primary" disabled={busy || !valid}>
           {preview === undefined ? t('common.save') : t('item.family.confirm')}
         </button>
         <button type="button" className="btn ghost" onClick={onClose}>
@@ -452,11 +497,12 @@ function DefaultsPicker({
   const list = useValueList(attribute?.valueListId ?? undefined);
   const chosen = new Set(defaults.filter((d) => d.slot === slot).map((d) => d.valueId));
   const toggle = (valueId: number) => {
-    onChange(chosen.has(valueId) ? defaults.filter((d) => !(d.slot === slot && d.valueId === valueId)) : [...defaults, { slot, valueId }]);
+    onChange(chosen.has(valueId) ? defaults.filter((d) => !(d.slot === slot && d.valueId === valueId)) : sortedDefaults([...defaults, { slot, valueId }]));
   };
   return (
     <fieldset>
       <legend>{attribute?.name}</legend>
+      {list.isLoadingError && <LoadError message={problemText(list.error)} onRetry={() => void list.refetch()} />}
       {(list.data?.values ?? [])
         .filter((v) => v.isActive)
         .map((v) => (

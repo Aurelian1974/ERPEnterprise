@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Mail } from 'lucide-react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
-import { problemMessage, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner, TextField } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
 import { RetentionSettings } from './RetentionSettings';
+import { useMergedForm } from '../components/recordForms';
 
 const settingsKey = ['core', 'settings'] as const;
 
@@ -31,6 +34,8 @@ const schema = z.object({
     }, t('validation.httpsUrl')),
 });
 type Values = z.infer<typeof schema>;
+type Anaf = components['schemas']['InstallationSettingsDto'];
+const toValues = (data: Anaf): Values => ({ anafVatRegistryUrl: data.anafVatRegistryUrl });
 
 /** Configurare › Setari (macheta 07f, familia Sistem): adresa serviciului web ANAF, emailul SMTP si pastrarea datelor tehnice; celelalte setari vin cu etapele lor. */
 export function SettingsTab() {
@@ -45,19 +50,7 @@ export function SettingsTab() {
 
 function AnafSettings() {
   const settings = useQuery({ queryKey: settingsKey, queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/settings', { signal })) });
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: { anafVatRegistryUrl: '' } });
-  const data = settings.data;
-  useEffect(() => {
-    if (data !== undefined) {
-      form.reset({ anafVatRegistryUrl: data.anafVatRegistryUrl });
-    }
-  }, [data, form]);
-  const guard = useUnsavedChanges(form.formState.isDirty);
-
-  if (data === undefined) {
+  if (settings.data === undefined) {
     return settings.isError ? (
       <LoadError message={settings.error.message} onRetry={() => void settings.refetch()} />
     ) : (
@@ -66,16 +59,23 @@ function AnafSettings() {
       </p>
     );
   }
+  return <AnafForm read={settings.data} />;
+}
+
+function AnafForm({ read }: { readonly read: Anaf }) {
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const exclusive = useExclusive();
+  const [error, setError] = useState<string | undefined>();
+  const form = useForm<Values>({ resolver: zodResolver(schema) as Resolver<Values>, defaultValues: toValues(read) });
+  const merged = useMergedForm(form, toValues(read), read.rowVersion ?? null, true);
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
-        const saved = unwrap(
-          await api.PUT('/api/core/settings', { body: { anafVatRegistryUrl: values.anafVatRegistryUrl, rowVersion: data.rowVersion ?? null } }),
-        );
-        form.reset({ anafVatRegistryUrl: saved.anafVatRegistryUrl });
-        guard.markClean();
+        const saved = unwrap(await api.PUT('/api/core/settings', { body: { anafVatRegistryUrl: values.anafVatRegistryUrl, rowVersion: merged.version() } }));
+        merged.saved(saved.rowVersion ?? null, toValues(saved));
         queryClient.setQueryData(settingsKey, saved);
         notify(t('common.saved'));
       } catch (e) {
@@ -83,7 +83,7 @@ function AnafSettings() {
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 
@@ -98,11 +98,11 @@ function AnafSettings() {
           <p className="muted">{t('settings.anaf.hint')}</p>
           <TextField control={form.control} name="anafVatRegistryUrl" label={t('settings.anaf.url')} />
           <div className="field-row">
-            <span className="muted small">{t('settings.anaf.default', { url: data.defaultAnafVatRegistryUrl })}</span>
+            <span className="muted small">{t('settings.anaf.default', { url: read.defaultAnafVatRegistryUrl })}</span>
             <button
               type="button"
               className="btn ghost small"
-              onClick={() => form.setValue('anafVatRegistryUrl', data.defaultAnafVatRegistryUrl, { shouldDirty: true, shouldValidate: true })}
+              onClick={() => form.setValue('anafVatRegistryUrl', read.defaultAnafVatRegistryUrl, { shouldDirty: true, shouldValidate: true })}
             >
               {t('settings.anaf.useDefault')}
             </button>
@@ -114,7 +114,7 @@ function AnafSettings() {
         <div className="form-footer">
           <span className="muted" />
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => form.reset({ anafVatRegistryUrl: data.anafVatRegistryUrl })}>
+            <button type="button" className="btn ghost" onClick={merged.cancel}>
               {t('common.cancel')}
             </button>
             <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
@@ -145,13 +145,13 @@ function SmtpSettings() {
       </p>
     );
   }
-  return <SmtpForm key={smtp.data.rowVersion ?? 'new'} value={smtp.data} />;
+  return <SmtpForm value={smtp.data} />;
 }
 
 function SmtpForm({ value }: { readonly value: Smtp }) {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const initial = {
+  const { busy, error, run } = useServerAction();
+  const server = {
     host: value.host ?? '',
     port: value.port,
     security: value.security,
@@ -161,58 +161,55 @@ function SmtpForm({ value }: { readonly value: Smtp }) {
     fromName: value.fromName ?? '',
     replyTo: value.replyTo ?? '',
   };
-  const [draft, setDraft] = useState(initial);
-  const [busy, setBusy] = useState(false);
   // Testul trimite cu setarile salvate: cu modificari nesalvate, intai „Salvează”.
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const guard = useUnsavedChanges(dirty);
+  const {
+    draft,
+    isDirty: dirty,
+    set,
+    version,
+    saved: markSaved,
+    reset,
+  } = useMergedDraft(server, value.rowVersion ?? null, undefined, undefined, undefined, ['password']);
   const [testTo, setTestTo] = useState('');
-  const [error, setError] = useState<string | undefined>();
   const [result, setResult] = useState<string | undefined>();
-  const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   const optional = (text: string) => (text.trim() === '' ? null : text.trim());
 
-  const save = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const saved = unwrap(
-        await api.PUT('/api/core/settings/smtp', {
-          body: {
-            host: draft.host,
-            port: draft.port,
-            security: draft.security,
-            userName: optional(draft.userName),
-            password: draft.password === '' ? null : draft.password,
-            fromAddress: draft.fromAddress,
-            fromName: optional(draft.fromName),
-            replyTo: optional(draft.replyTo),
-            rowVersion: value.rowVersion ?? null,
-          },
-        }),
-      );
-      guard.markClean();
-      queryClient.setQueryData(smtpKey, saved);
-      notify(t('common.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = () =>
+    run(
+      async () =>
+        unwrap(
+          await api.PUT('/api/core/settings/smtp', {
+            body: {
+              host: draft.host,
+              port: draft.port,
+              security: draft.security,
+              userName: optional(draft.userName),
+              password: draft.password === '' ? null : draft.password,
+              fromAddress: draft.fromAddress,
+              fromName: optional(draft.fromName),
+              replyTo: optional(draft.replyTo),
+              rowVersion: version,
+            },
+          }),
+        ),
+      'common.saved',
+      (saved) => {
+        markSaved(draft, saved.rowVersion ?? undefined);
+        // Testul dinainte a fost trimis cu setarile vechi.
+        setResult(undefined);
+        // Raspunsul inlocuieste datele citite: valorile curatate de server si parola golita intra in formular.
+        queryClient.setQueryData(smtpKey, saved);
+      },
+    );
 
-  const test = async () => {
-    setError(undefined);
+  const test = () => {
     setResult(undefined);
-    setBusy(true);
-    try {
-      const sent = unwrap(await api.POST('/api/core/settings/smtp/test', { body: { to: testTo } }));
-      setResult(t('settings.smtp.testOk', { to: sent.to, ms: sent.elapsedMilliseconds }));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    const text = (sent: components['schemas']['SmtpTestResultDto']) => t('settings.smtp.testOk', { to: sent.to, ms: sent.elapsedMilliseconds });
+    return run(
+      async () => unwrap(await api.POST('/api/core/settings/smtp/test', { body: { to: testTo } })),
+      text,
+      (sent) => setResult(text(sent)),
+    );
   };
 
   return (
@@ -299,7 +296,7 @@ function SmtpForm({ value }: { readonly value: Smtp }) {
             </button>
           </span>
           <div className="actions">
-            <button type="button" className="btn ghost" disabled={!dirty} onClick={() => setDraft(initial)}>
+            <button type="button" className="btn ghost" disabled={!dirty} onClick={() => void reset()}>
               {t('common.cancel')}
             </button>
             <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>

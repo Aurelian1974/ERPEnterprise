@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
+import { useToastAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
 import { HistoryView } from '../partners/PartnerTabs';
@@ -19,29 +17,12 @@ export function dateTimeText(value: string | null | undefined): string {
 
 /** O actiune de securitate: confirmare, apel, reincarcarea fisei, a sesiunilor si a istoricului, notificare (UI-11). */
 function useSecurityAction(userId: number) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
+  const { busy, run } = useToastAction(userKeys.detail(userId), userKeys.sessions(userId), userKeys.history(userId), [...userKeys.all, 'list']);
   return {
     busy,
-    async run(confirmText: string | undefined, action: () => Promise<void>, done: string) {
-      if (confirmText !== undefined && !window.confirm(confirmText)) {
-        return;
-      }
-      setBusy(true);
-      try {
-        await action();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: userKeys.detail(userId) }),
-          queryClient.invalidateQueries({ queryKey: userKeys.sessions(userId) }),
-          queryClient.invalidateQueries({ queryKey: userKeys.history(userId) }),
-          queryClient.invalidateQueries({ queryKey: [...userKeys.all, 'list'] }),
-        ]);
-        notify(done);
-      } catch (e) {
-        notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
-      } finally {
-        setBusy(false);
+    run: <R,>(confirmText: string | undefined, ...action: Parameters<typeof run<R>>) => {
+      if (confirmText === undefined || window.confirm(confirmText)) {
+        void run(...action);
       }
     },
   };
@@ -79,12 +60,11 @@ export function UserSecurityTab({ user, onPassword }: { readonly user: UserDetai
             className="btn ghost"
             disabled={action.busy}
             onClick={() =>
-              void action.run(
+              action.run(
                 t('user.security.resetPasswordConfirm', { name: user.displayName }),
-                async () => {
-                  onPassword(await userApi.resetPassword(user.id));
-                },
-                t('user.security.passwordReset'),
+                () => userApi.resetPassword(user.id),
+                'user.security.passwordReset',
+                onPassword,
               )
             }
           >
@@ -96,7 +76,7 @@ export function UserSecurityTab({ user, onPassword }: { readonly user: UserDetai
             type="button"
             className="btn ghost"
             disabled={action.busy}
-            onClick={() => void action.run(undefined, () => userApi.unlock(user.id), t('user.security.unlocked'))}
+            onClick={() => action.run(undefined, () => userApi.unlock(user.id), 'user.security.unlocked')}
           >
             {t('user.security.unlock')}
           </button>
@@ -107,10 +87,10 @@ export function UserSecurityTab({ user, onPassword }: { readonly user: UserDetai
             className="btn ghost"
             disabled={action.busy}
             onClick={() =>
-              void action.run(
+              action.run(
                 t('user.security.resetTwoFactorConfirm', { name: user.displayName }),
                 () => userApi.resetTwoFactor(user.id),
-                t('user.security.twoFactorReset'),
+                'user.security.twoFactorReset',
               )
             }
           >
@@ -171,7 +151,7 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
                       type="button"
                       className="btn ghost small"
                       disabled={action.busy}
-                      onClick={() => void action.run(undefined, () => userApi.revokeSessions(user.id, s.sessionId), t('user.sessions.revoked'))}
+                      onClick={() => action.run(undefined, () => userApi.revokeSessions(user.id, s.sessionId), 'user.sessions.revoked')}
                     >
                       {t('user.sessions.revoke')}
                     </button>
@@ -185,11 +165,7 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
             className="btn ghost"
             disabled={action.busy}
             onClick={() =>
-              void action.run(
-                t('user.sessions.revokeAllConfirm', { name: user.displayName }),
-                () => userApi.revokeSessions(user.id, null),
-                t('user.sessions.revoked'),
-              )
+              action.run(t('user.sessions.revokeAllConfirm', { name: user.displayName }), () => userApi.revokeSessions(user.id, null), 'user.sessions.revoked')
             }
           >
             {t('user.sessions.revokeAll')}

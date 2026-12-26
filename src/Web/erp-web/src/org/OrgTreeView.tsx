@@ -90,10 +90,15 @@ export const OrgTreeView = memo(function OrgTreeView({
           view.selectedNodes = [selected.current];
         }
       },
-      nodeSelected: (args: NodeSelectEventArgs) => {
+      // Nodul se marcheaza numai dupa ce se deschide fisa lui (selectia din URL): la „Rămân” (UI-18) marcajul ar trece altfel pe nodul
+      // refuzat, iar al doilea clic pe el n-ar mai face nimic.
+      nodeSelecting: (args: NodeSelectEventArgs) => {
         const id = (args.nodeData as { id?: unknown }).id;
-        if (args.isInteracted && typeof id === 'string' && id !== selected.current) {
-          select.current(id);
+        if (args.isInteracted && typeof id === 'string') {
+          args.cancel = true;
+          if (id !== selected.current) {
+            select.current(id);
+          }
         }
       },
       nodeCollapsed: (args: NodeExpandEventArgs) => {
@@ -119,7 +124,7 @@ export const OrgTreeView = memo(function OrgTreeView({
       nodeTemplate={nodeTemplate}
       fullRowSelect
       dataBound={events.dataBound}
-      nodeSelected={events.nodeSelected}
+      nodeSelecting={events.nodeSelecting}
       nodeCollapsed={events.nodeCollapsed}
       nodeExpanded={events.nodeExpanded}
     />

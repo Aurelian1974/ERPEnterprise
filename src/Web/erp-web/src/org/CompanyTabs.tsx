@@ -1,15 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
-import { useForm, type Resolver } from 'react-hook-form';
+import { useCallback, useMemo } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ColumnDirective, ColumnsDirective, GridComponent } from '@syncfusion/ej2-react-grids';
+import { opensOnEveryClick } from '../components/gridSelection';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { ErrorBanner, FieldIdPrefix, SelectField, SwitchField, TextField, type Option } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
-import { applyServerErrors, optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
+import { optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { t } from '../i18n';
 import { api } from '../api/client';
 import { forCompany, unwrap } from '../api/problem';
@@ -20,8 +18,7 @@ import { useCompanyHistory } from '../audit/auditApi';
 import { HistoryView } from '../partners/PartnerTabs';
 import { countryOptions, countyOptions, useCountyFollowsCountry } from './OrgForms';
 import { orgApi, orgKeys, useNumberSeries, type BankAccount, type CompanyAddress, type CompanyContact, type CompanyDetail, type OrgLookups } from './orgApi';
-
-import { useFormReset } from '../components/useFormReset';
+import { useRowForm } from '../components/recordForms';
 
 const bankSchema = z.object({
   iban: required.max(42),
@@ -34,56 +31,40 @@ type BankValues = z.infer<typeof bankSchema>;
 
 /** Conturile bancare ale firmei (macheta 03): un singur cont implicit pe moneda, cel tiparit pe facturi. */
 export function BankAccountsTab({ company, canManage }: { readonly company: CompanyDetail; readonly canManage: boolean }) {
-  const [selected, setSelected] = useState<BankAccount | 'new' | undefined>();
-  const account = selected === 'new' ? undefined : selected;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const defaults: BankValues =
-    account === undefined
-      ? { iban: '', bankName: '', currency: 'RON', isDefault: company.bankAccounts.length === 0, isActive: true }
-      : { iban: account.iban, bankName: account.bankName, currency: account.currency, isDefault: account.isDefault, isActive: account.isActive };
-  const form = useForm<BankValues>({ resolver: zodResolver(bankSchema) as Resolver<BankValues>, defaultValues: defaults });
-  useFormReset(form, defaults, [selected]);
+  const {
+    isOpen,
+    record: account,
+    form,
+    error,
+    open,
+    close,
+    submitWith,
+    isSubmitting,
+  } = useRowForm<BankAccount, BankValues, BankValues>({
+    scope: 'card:bank',
+    valuesOf: (row) =>
+      row === undefined
+        ? { iban: '', bankName: '', currency: 'RON', isDefault: company.bankAccounts.length === 0, isActive: true }
+        : { iban: row.iban, bankName: row.bankName, currency: row.currency, isDefault: row.isDefault, isActive: row.isActive },
+    resolver: zodResolver(bankSchema),
+    queryKeys: [orgKeys.company(company.id)],
+    canManage,
+  });
   // Moneda din nomenclatorul de valute (02.01, 3.5): cele active, plus cea a contului.
   const currencies = useCurrencies();
-  const currencyChoices = useMemo(() => currencyOptions(currencies.data, defaults.currency), [currencies.data, defaults.currency]);
-  // Contul deschis in editare intra in garda modificarilor nesalvate (UI-18) cat timp formularul exista.
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
+  const accountCurrency = account?.currency ?? 'RON';
+  const currencyChoices = useMemo(() => currencyOptions(currencies.data, accountCurrency), [currencies.data, accountCurrency]);
   // Handler stabil (UI-12): o functie noua la fiecare randare face grila sa se relege.
-  const onRowSelected = useCallback(
-    (args: { data: BankAccount }) => {
-      if (canManage) {
-        setSelected(args.data);
-      }
-    },
-    [canManage],
-  );
-
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      try {
-        await orgApi.saveBankAccount({ ...values, id: account?.id ?? null, companyId: company.id, rowVersion: account?.rowVersion ?? null });
-        form.reset(form.getValues());
-        guard.markClean();
-        await queryClient.invalidateQueries({ queryKey: orgKeys.company(company.id) });
-        notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
+  const onRowSelected = useCallback((args: { data: BankAccount }) => open(args.data), [open]);
+  const submit = submitWith((values) =>
+    orgApi.saveBankAccount({ ...values, id: account?.id ?? null, companyId: company.id, rowVersion: account?.rowVersion ?? null }),
   );
 
   return (
     <div className="tab-body">
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('bank.add')}
           </button>
         )}
@@ -91,7 +72,7 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
       {company.bankAccounts.length === 0 ? (
         <p className="muted">{t('bank.empty')}</p>
       ) : (
-        <GridComponent dataSource={company.bankAccounts} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={company.bankAccounts} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="iban" headerText={t('field.iban')} width="260" />
             <ColumnDirective field="bankName" headerText={t('field.bank')} />
@@ -101,7 +82,7 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
           </ColumnsDirective>
         </GridComponent>
       )}
-      {selected !== undefined && (
+      {isOpen && (
         // Prefix propriu de id-uri: fisa firmei ramane montata alaturi si are si ea un camp isActive.
         <FieldIdPrefix.Provider value="bank">
           <form className="subform" noValidate onSubmit={(e) => void submit(e)} aria-label={t('bank.edit')}>
@@ -114,10 +95,10 @@ export function BankAccountsTab({ company, canManage }: { readonly company: Comp
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
             <div className="actions end">
-              <button type="button" className="btn ghost" onClick={() => setSelected(undefined)}>
+              <button type="button" className="btn ghost" onClick={close}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+              <button type="submit" className="btn primary" disabled={isSubmitting}>
                 {t('common.save')}
               </button>
             </div>
@@ -149,50 +130,54 @@ type AddressValues = z.output<typeof addressSchema>;
 
 /** Adresele firmei pe tip (macheta 03): livrare, facturare, corespondenta; sediul social ramane unic, in Date generale. */
 export function AddressesTab({ company, lookups, canManage }: { readonly company: CompanyDetail; readonly lookups: OrgLookups; readonly canManage: boolean }) {
-  const [selected, setSelected] = useState<CompanyAddress | 'new' | undefined>();
-  const address = selected === 'new' ? undefined : selected;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
   const types = lookups.addressTypes;
   const defaultType = types.find((x) => x.isActive)?.id ?? 0;
-  const defaults: AddressInput =
-    address === undefined
-      ? {
-          addressType: defaultType,
-          name: null,
-          address: '',
-          countryCode: ROMANIA,
-          countyCode: null,
-          city: '',
-          citySirutaCode: null,
-          postalCode: null,
-          phone: null,
-          email: null,
-          isDefault: false,
-          isActive: true,
-        }
-      : {
-          addressType: address.addressType,
-          name: address.name ?? null,
-          address: address.address,
-          countryCode: address.countryCode,
-          countyCode: address.countyCode ?? null,
-          city: address.city,
-          citySirutaCode: address.citySirutaCode,
-          postalCode: address.postalCode ?? null,
-          phone: address.phone ?? null,
-          email: address.email ?? null,
-          isDefault: address.isDefault,
-          isActive: address.isActive,
-        };
-  const form = useForm<AddressInput, unknown, AddressValues>({
+  const {
+    isOpen,
+    record: address,
+    form,
+    error,
+    open,
+    close,
+    submitWith,
+    isSubmitting,
+  } = useRowForm<CompanyAddress, AddressInput, AddressValues>({
+    scope: 'card:address',
+    valuesOf: (row) =>
+      row === undefined
+        ? {
+            addressType: defaultType,
+            name: null,
+            address: '',
+            countryCode: ROMANIA,
+            countyCode: null,
+            city: '',
+            citySirutaCode: null,
+            postalCode: null,
+            phone: null,
+            email: null,
+            isDefault: false,
+            isActive: true,
+          }
+        : {
+            addressType: row.addressType,
+            name: row.name ?? null,
+            address: row.address,
+            countryCode: row.countryCode,
+            countyCode: row.countyCode ?? null,
+            city: row.city,
+            citySirutaCode: row.citySirutaCode,
+            postalCode: row.postalCode ?? null,
+            phone: row.phone ?? null,
+            email: row.email ?? null,
+            isDefault: row.isDefault,
+            isActive: row.isActive,
+          },
     resolver: zodResolver(addressSchema),
-    defaultValues: defaults,
+    queryKeys: [orgKeys.company(company.id)],
+    canManage,
   });
-  useFormReset(form, defaults, [selected]);
   const country = useCountyFollowsCountry(form as never, lookups);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
   // Randurile cu tipul afisat ca text, memoizate (UI-12): o lista noua la fiecare randare face grila sa se relege.
   const rows = useMemo(() => {
     const names = new Map(types.map((x) => [x.id, x.name]));
@@ -203,32 +188,9 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
     () => types.filter((x) => x.isActive || x.id === address?.addressType).map((x) => ({ value: String(x.id), text: x.name })),
     [types, address?.addressType],
   );
-  const onRowSelected = useCallback(
-    (args: { data: CompanyAddress }) => {
-      if (canManage) {
-        setSelected(args.data);
-      }
-    },
-    [canManage],
-  );
-
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      try {
-        await orgApi.saveAddress({ ...values, id: address?.id ?? null, companyId: company.id, rowVersion: address?.rowVersion ?? null });
-        form.reset(form.getValues());
-        guard.markClean();
-        await queryClient.invalidateQueries({ queryKey: orgKeys.company(company.id) });
-        notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
+  const onRowSelected = useCallback((args: { data: CompanyAddress }) => open(args.data), [open]);
+  const submit = submitWith((values) =>
+    orgApi.saveAddress({ ...values, id: address?.id ?? null, companyId: company.id, rowVersion: address?.rowVersion ?? null }),
   );
 
   return (
@@ -236,7 +198,7 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
       <div className="toolbar">
         <span className="muted">{t('address.hint')}</span>
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('address.add')}
           </button>
         )}
@@ -244,7 +206,7 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
       {rows.length === 0 ? (
         <p className="muted">{t('address.empty')}</p>
       ) : (
-        <GridComponent dataSource={rows} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={rows} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="typeName" headerText={t('field.addressType')} width="150" />
             <ColumnDirective field="name" headerText={t('field.addressName')} width="160" />
@@ -257,7 +219,7 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
           </ColumnsDirective>
         </GridComponent>
       )}
-      {selected !== undefined && (
+      {isOpen && (
         <FieldIdPrefix.Provider value="addr">
           <form className="subform" noValidate onSubmit={(e) => void submit(e)} aria-label={t('address.edit')}>
             <ErrorBanner message={error} />
@@ -281,10 +243,10 @@ export function AddressesTab({ company, lookups, canManage }: { readonly company
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
             <div className="actions end">
-              <button type="button" className="btn ghost" onClick={() => setSelected(undefined)}>
+              <button type="button" className="btn ghost" onClick={close}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+              <button type="submit" className="btn primary" disabled={isSubmitting}>
                 {t('common.save')}
               </button>
             </div>
@@ -322,68 +284,49 @@ export function ContactsSection({
   readonly branchId?: number | undefined;
   readonly locationId?: number | undefined;
 }) {
-  const [selected, setSelected] = useState<CompanyContact | 'new' | undefined>();
-  const contact = selected === 'new' ? undefined : selected;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const defaults: ContactInput =
-    contact === undefined
-      ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
-      : {
-          name: contact.name,
-          role: contact.role ?? null,
-          phone: contact.phone ?? null,
-          email: contact.email ?? null,
-          notes: contact.notes ?? null,
-          isActive: contact.isActive,
-        };
-  const form = useForm<ContactInput, unknown, ContactValues>({
+  const {
+    isOpen,
+    record: contact,
+    form,
+    error,
+    open,
+    close,
+    submitWith,
+    isSubmitting,
+  } = useRowForm<CompanyContact, ContactInput, ContactValues>({
+    scope: 'card:contact',
+    valuesOf: (row) =>
+      row === undefined
+        ? { name: '', role: null, phone: null, email: null, notes: null, isActive: true }
+        : {
+            name: row.name,
+            role: row.role ?? null,
+            phone: row.phone ?? null,
+            email: row.email ?? null,
+            notes: row.notes ?? null,
+            isActive: row.isActive,
+          },
     resolver: zodResolver(contactSchema),
-    defaultValues: defaults,
+    queryKeys: [orgKeys.company(companyId), orgKeys.tree],
+    canManage,
   });
-  useFormReset(form, defaults, [selected]);
-  const guard = useUnsavedChanges(selected !== undefined && form.formState.isDirty);
-  const onRowSelected = useCallback(
-    (args: { data: CompanyContact }) => {
-      if (canManage) {
-        setSelected(args.data);
-      }
-    },
-    [canManage],
-  );
-
-  const submit = form.handleSubmit(
-    async (values) => {
-      setError(undefined);
-      try {
-        await orgApi.saveContact({
-          ...values,
-          id: contact?.id ?? null,
-          companyId,
-          branchId: branchId ?? null,
-          locationId: locationId ?? null,
-          rowVersion: contact?.rowVersion ?? null,
-        });
-        form.reset(form.getValues());
-        guard.markClean();
-        await Promise.all([queryClient.invalidateQueries({ queryKey: orgKeys.company(companyId) }), queryClient.invalidateQueries({ queryKey: orgKeys.tree })]);
-        notify(t('common.saved'));
-        setSelected(undefined);
-      } catch (e) {
-        const message = applyServerErrors(e, form.setError, Object.keys(defaults));
-        setError(message);
-        notify(message ?? t('common.notSaved'), 'error');
-      }
-    },
-    () => notify(t('common.notSaved'), 'error'),
+  const onRowSelected = useCallback((args: { data: CompanyContact }) => open(args.data), [open]);
+  const submit = submitWith((values) =>
+    orgApi.saveContact({
+      ...values,
+      id: contact?.id ?? null,
+      companyId,
+      branchId: branchId ?? null,
+      locationId: locationId ?? null,
+      rowVersion: contact?.rowVersion ?? null,
+    }),
   );
 
   return (
     <div className="tab-body">
       <div className="toolbar">
         {canManage && (
-          <button type="button" className="btn ghost" onClick={() => setSelected('new')}>
+          <button type="button" className="btn ghost" onClick={() => open('new')}>
             {t('contact.add')}
           </button>
         )}
@@ -391,7 +334,7 @@ export function ContactsSection({
       {contacts.length === 0 ? (
         <p className="muted">{t('contact.empty')}</p>
       ) : (
-        <GridComponent dataSource={contacts} rowSelected={onRowSelected} allowSorting height="auto">
+        <GridComponent dataSource={contacts} selectionSettings={opensOnEveryClick} rowSelected={onRowSelected} allowSorting height="auto">
           <ColumnsDirective>
             <ColumnDirective field="name" headerText={t('field.contactName')} width="200" />
             <ColumnDirective field="role" headerText={t('field.contactRole')} width="160" />
@@ -401,7 +344,7 @@ export function ContactsSection({
           </ColumnsDirective>
         </GridComponent>
       )}
-      {selected !== undefined && (
+      {isOpen && (
         <FieldIdPrefix.Provider value="contact">
           <form className="subform" noValidate onSubmit={(e) => void submit(e)} aria-label={t('contact.edit')}>
             <ErrorBanner message={error} />
@@ -414,10 +357,10 @@ export function ContactsSection({
               <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
             </div>
             <div className="actions end">
-              <button type="button" className="btn ghost" onClick={() => setSelected(undefined)}>
+              <button type="button" className="btn ghost" onClick={close}>
                 {t('common.cancel')}
               </button>
-              <button type="submit" className="btn primary" disabled={form.formState.isSubmitting}>
+              <button type="submit" className="btn primary" disabled={isSubmitting}>
                 {t('common.save')}
               </button>
             </div>

@@ -2,19 +2,29 @@ import { useState } from 'react';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { PageHelp } from '../components/PageHelp';
-import { useNotifier } from '../components/Notifier';
+import { openRecord } from '../components/openRecord';
+import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction, useToastAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { useItemLookups } from '../items/itemApi';
 import {
+  modelKeys,
   useGroupPalette,
-  useModelActions,
   useValueList,
   useValueLists,
+  valueListApi,
+  valueListKeys,
+  type PaletteValue,
   type ValueListDetail,
   type ValueListGroup,
   type ValueListValue,
 } from '../items/modelApi';
 import { problemText } from '../purchasing/purchasingApi';
+
+/** Paleta sta sub fisa listei si ramane deschisa la alegerea altei liste: fiecare intreaba numai de ce se pierde din ea. */
+const LIST_FORM: DiscardScope = 'card:valueList';
+const PALETTE_FORM: DiscardScope = 'card:palette';
 
 /**
  * Configurare › Liste de valori (02.01, 3.3.1; A3): listele (mărimi, culori, sisteme de măsură), grupele lor în arbore de cel mult 3 niveluri și valorile
@@ -23,6 +33,13 @@ import { problemText } from '../purchasing/purchasingApi';
 export function ValueListsTab() {
   const lists = useValueLists();
   const [selected, setSelected] = useState<number | 'new' | undefined>();
+  const open = (next: number | 'new') =>
+    openRecord(
+      selected === undefined ? undefined : { id: selected === 'new' ? null : selected },
+      { id: next === 'new' ? null : next },
+      () => setSelected(next),
+      LIST_FORM,
+    );
   if (lists.data === undefined) {
     return lists.isError ? (
       <LoadError message={problemText(lists.error)} onRetry={() => void lists.refetch()} />
@@ -40,7 +57,7 @@ export function ValueListsTab() {
             <h2 id="vl-title">{t('vl.title')}</h2>
             <span className="actions">
               <PageHelp chapter="liste-valori" small />
-              <button type="button" className="btn ghost small" onClick={() => setSelected('new')}>
+              <button type="button" className="btn ghost small" onClick={() => open('new')}>
                 {t('vl.add')}
               </button>
             </span>
@@ -48,7 +65,7 @@ export function ValueListsTab() {
           <ul>
             {lists.data.map((l) => (
               <li key={l.id}>
-                <button type="button" className={l.id === selected ? 'current' : ''} onClick={() => setSelected(l.id)}>
+                <button type="button" className={l.id === selected ? 'current' : ''} onClick={() => open(l.id)}>
                   <span>
                     {l.name}
                     {l.isActive ? '' : ` · ${t('dim.inactiveOne')}`}
@@ -88,29 +105,27 @@ function ListEditor({ id, onSaved }: { readonly id: number | 'new'; readonly onS
 }
 
 function ListForm({ detail, onSaved }: { readonly detail: ValueListDetail | undefined; readonly onSaved: (id: number) => void }) {
-  const { saveList } = useModelActions();
-  const { notify } = useNotifier();
+  const { busy, error, run } = useServerAction(...valueListKeys);
   const list = detail?.list;
-  const [code, setCode] = useState(list?.code ?? '');
-  const [name, setName] = useState(list?.name ?? '');
-  const [isActive, setIsActive] = useState(list?.isActive ?? true);
-  const [error, setError] = useState<string | undefined>();
+  const { draft, set, version, saved } = useMergedDraft(
+    { code: list?.code ?? '', name: list?.name ?? '', isActive: list?.isActive ?? true },
+    list?.rowVersion ?? null,
+    LIST_FORM,
+  );
+  const { code, name, isActive } = draft;
 
   const submit = async () => {
-    setError(undefined);
-    try {
-      const saved = await saveList.mutateAsync({
-        id: list?.id ?? null,
-        code,
-        name,
-        producerPartnerId: list?.producerPartnerId ?? null,
-        isActive,
-        rowVersion: list?.rowVersion ?? null,
-      });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      setError(problemText(e));
+    let id: number | undefined;
+    const isSaved = await run(
+      () => valueListApi.saveList({ id: list?.id ?? null, code, name, producerPartnerId: list?.producerPartnerId ?? null, isActive, rowVersion: version }),
+      'common.saved',
+      (answer) => {
+        saved(draft, answer.rowVersion);
+        id = answer.id;
+      },
+    );
+    if (isSaved && id !== undefined) {
+      onSaved(id);
     }
   };
 
@@ -128,19 +143,19 @@ function ListForm({ detail, onSaved }: { readonly detail: ValueListDetail | unde
         <div className="grid g3">
           <label className="field">
             <span className="label">{t('field.code')}</span>
-            <input className="cell-input" value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} />
+            <input className="cell-input" value={code} maxLength={30} onChange={(e) => set({ code: e.target.value })} />
           </label>
           <label className="field">
             <span className="label">{t('field.name')}</span>
-            <input className="cell-input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+            <input className="cell-input" value={name} maxLength={120} onChange={(e) => set({ name: e.target.value })} />
           </label>
           <label className="check">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+            <input type="checkbox" checked={isActive} onChange={(e) => set({ isActive: e.target.checked })} />
             {t('field.isActive')}
           </label>
         </div>
         <div className="form-footer">
-          <button type="submit" className="btn primary" disabled={saveList.isPending || code.trim() === '' || name.trim() === ''}>
+          <button type="submit" className="btn primary" disabled={busy || code.trim() === '' || name.trim() === ''}>
             {t('common.save')}
           </button>
         </div>
@@ -169,7 +184,7 @@ function GroupsAndValues({ detail }: { readonly detail: ValueListDetail }) {
         </thead>
         <tbody>
           {detail.groups.map((g) => (
-            <GroupRow key={`${g.id}-${g.rowVersion}`} listId={detail.list.id} group={g} groups={detail.groups} />
+            <GroupRow key={g.id} listId={detail.list.id} group={g} groups={detail.groups} />
           ))}
           {newGroup && <GroupRow listId={detail.list.id} group={undefined} groups={detail.groups} onDone={() => setNewGroup(false)} />}
         </tbody>
@@ -194,7 +209,7 @@ function GroupsAndValues({ detail }: { readonly detail: ValueListDetail }) {
         </thead>
         <tbody>
           {detail.values.map((v) => (
-            <ValueRow key={`${v.id}-${v.rowVersion}`} listId={detail.list.id} value={v} groups={detail.groups} />
+            <ValueRow key={v.id} listId={detail.list.id} value={v} groups={detail.groups} />
           ))}
           {newValue && <ValueRow listId={detail.list.id} value={undefined} groups={detail.groups} onDone={() => setNewValue(false)} />}
         </tbody>
@@ -221,54 +236,55 @@ function GroupRow({
   readonly groups: readonly ValueListGroup[];
   readonly onDone?: () => void;
 }) {
-  const { saveGroup } = useModelActions();
-  const { notify } = useNotifier();
-  const [code, setCode] = useState(group?.code ?? '');
-  const [name, setName] = useState(group?.name ?? '');
-  const [parentId, setParentId] = useState<number | null>(group?.parentId ?? null);
-  const [sortOrder, setSortOrder] = useState(group?.sortOrder ?? 100);
-  const [isActive, setIsActive] = useState(group?.isActive ?? true);
-  const dirty =
-    group === undefined ||
-    code !== group.code ||
-    name !== group.name ||
-    parentId !== (group.parentId ?? null) ||
-    sortOrder !== group.sortOrder ||
-    isActive !== group.isActive;
+  const { busy, run } = useToastAction(...valueListKeys);
+  const { draft, isDirty, set, version, saved } = useMergedDraft(
+    {
+      code: group?.code ?? '',
+      name: group?.name ?? '',
+      parentId: group?.parentId ?? null,
+      sortOrder: group?.sortOrder ?? 100,
+      isActive: group?.isActive ?? true,
+    },
+    group?.rowVersion ?? null,
+    LIST_FORM,
+  );
+  const { code, name, parentId, sortOrder, isActive } = draft;
 
   const save = async () => {
-    try {
-      await saveGroup.mutateAsync({
-        id: group?.id ?? null,
-        valueListId: listId,
-        parentId,
-        code: code.trim(),
-        name: name.trim(),
-        sortOrder,
-        isActive,
-        rowVersion: group?.rowVersion ?? null,
-      });
-      notify(t('common.saved'));
+    const isSaved = await run(
+      () =>
+        valueListApi.saveGroup({
+          id: group?.id ?? null,
+          valueListId: listId,
+          parentId,
+          code: code.trim(),
+          name: name.trim(),
+          sortOrder,
+          isActive,
+          rowVersion: version,
+        }),
+      'common.saved',
+      (answer) => saved(draft, answer.rowVersion),
+    );
+    if (isSaved) {
       onDone?.();
-    } catch (e) {
-      notify(problemText(e), 'error');
     }
   };
 
   return (
     <tr className={isActive ? '' : 'inactive'}>
       <td>
-        <input className="cell-input" value={code} maxLength={30} aria-label={t('field.code')} onChange={(e) => setCode(e.target.value)} />
+        <input className="cell-input" value={code} maxLength={30} aria-label={t('field.code')} onChange={(e) => set({ code: e.target.value })} />
       </td>
       <td>
-        <input className="cell-input" value={name} maxLength={120} aria-label={t('field.name')} onChange={(e) => setName(e.target.value)} />
+        <input className="cell-input" value={name} maxLength={120} aria-label={t('field.name')} onChange={(e) => set({ name: e.target.value })} />
       </td>
       <td>
         <select
           className="cell-input"
           value={parentId ?? ''}
           aria-label={t('vl.parent')}
-          onChange={(e) => setParentId(e.target.value === '' ? null : Number(e.target.value))}
+          onChange={(e) => set({ parentId: e.target.value === '' ? null : Number(e.target.value) })}
         >
           <option value="">{t('common.none')}</option>
           {groups
@@ -286,19 +302,14 @@ function GroupRow({
           type="number"
           value={sortOrder}
           aria-label={t('dimType.order')}
-          onChange={(e) => setSortOrder(Number(e.target.value))}
+          onChange={(e) => set({ sortOrder: Number(e.target.value) })}
         />
       </td>
       <td>
-        <input type="checkbox" checked={isActive} aria-label={t('common.active')} onChange={(e) => setIsActive(e.target.checked)} />
+        <input type="checkbox" checked={isActive} aria-label={t('common.active')} onChange={(e) => set({ isActive: e.target.checked })} />
       </td>
       <td>
-        <button
-          type="button"
-          className="btn ghost small"
-          disabled={saveGroup.isPending || !dirty || code.trim() === '' || name.trim() === ''}
-          onClick={() => void save()}
-        >
+        <button type="button" className="btn ghost small" disabled={busy || !isDirty || code.trim() === '' || name.trim() === ''} onClick={() => void save()}>
           {t('common.save')}
         </button>
       </td>
@@ -317,57 +328,57 @@ function ValueRow({
   readonly groups: readonly ValueListGroup[];
   readonly onDone?: () => void;
 }) {
-  const { saveValue } = useModelActions();
-  const { notify } = useNotifier();
-  const [code, setCode] = useState(value?.code ?? '');
-  const [name, setName] = useState(value?.name ?? '');
-  const [groupId, setGroupId] = useState<number | null>(value?.groupId ?? null);
-  const [color, setColor] = useState(value?.colorHex ?? '');
-  const [sortOrder, setSortOrder] = useState(value?.sortOrder ?? 100);
-  const [isActive, setIsActive] = useState(value?.isActive ?? true);
-  const dirty =
-    value === undefined ||
-    code !== value.code ||
-    name !== value.name ||
-    groupId !== (value.groupId ?? null) ||
-    color !== (value.colorHex ?? '') ||
-    sortOrder !== value.sortOrder ||
-    isActive !== value.isActive;
+  const { busy, run } = useToastAction(...valueListKeys);
+  const { draft, isDirty, set, version, saved } = useMergedDraft(
+    {
+      code: value?.code ?? '',
+      name: value?.name ?? '',
+      groupId: value?.groupId ?? null,
+      color: value?.colorHex ?? '',
+      sortOrder: value?.sortOrder ?? 100,
+      isActive: value?.isActive ?? true,
+    },
+    value?.rowVersion ?? null,
+    LIST_FORM,
+  );
+  const { code, name, groupId, color, sortOrder, isActive } = draft;
 
   const save = async () => {
-    try {
-      await saveValue.mutateAsync({
-        id: value?.id ?? null,
-        valueListId: listId,
-        groupId,
-        code: code.trim(),
-        name: name.trim(),
-        colorHex: color.trim() === '' ? null : color.trim(),
-        sortOrder,
-        isActive,
-        rowVersion: value?.rowVersion ?? null,
-      });
-      notify(t('common.saved'));
+    const isSaved = await run(
+      () =>
+        valueListApi.saveValue({
+          id: value?.id ?? null,
+          valueListId: listId,
+          groupId,
+          code: code.trim(),
+          name: name.trim(),
+          colorHex: color.trim() === '' ? null : color.trim(),
+          sortOrder,
+          isActive,
+          rowVersion: version,
+        }),
+      'common.saved',
+      (answer) => saved(draft, answer.rowVersion),
+    );
+    if (isSaved) {
       onDone?.();
-    } catch (e) {
-      notify(problemText(e), 'error');
     }
   };
 
   return (
     <tr className={isActive ? '' : 'inactive'}>
       <td>
-        <input className="cell-input" value={code} maxLength={30} aria-label={t('field.code')} onChange={(e) => setCode(e.target.value)} />
+        <input className="cell-input" value={code} maxLength={30} aria-label={t('field.code')} onChange={(e) => set({ code: e.target.value })} />
       </td>
       <td>
-        <input className="cell-input" value={name} maxLength={120} aria-label={t('field.name')} onChange={(e) => setName(e.target.value)} />
+        <input className="cell-input" value={name} maxLength={120} aria-label={t('field.name')} onChange={(e) => set({ name: e.target.value })} />
       </td>
       <td>
         <select
           className="cell-input"
           value={groupId ?? ''}
           aria-label={t('vl.group')}
-          onChange={(e) => setGroupId(e.target.value === '' ? null : Number(e.target.value))}
+          onChange={(e) => set({ groupId: e.target.value === '' ? null : Number(e.target.value) })}
         >
           <option value="">{t('common.none')}</option>
           {groups
@@ -387,7 +398,7 @@ function ValueRow({
             maxLength={7}
             placeholder="#RRGGBB"
             aria-label={t('vl.color')}
-            onChange={(e) => setColor(e.target.value)}
+            onChange={(e) => set({ color: e.target.value })}
           />
           {/^#[0-9A-Fa-f]{6}$/.test(color) && <span className="color-swatch" style={{ background: color }} aria-hidden="true" />}
         </span>
@@ -398,19 +409,14 @@ function ValueRow({
           type="number"
           value={sortOrder}
           aria-label={t('dimType.order')}
-          onChange={(e) => setSortOrder(Number(e.target.value))}
+          onChange={(e) => set({ sortOrder: Number(e.target.value) })}
         />
       </td>
       <td>
-        <input type="checkbox" checked={isActive} aria-label={t('common.active')} onChange={(e) => setIsActive(e.target.checked)} />
+        <input type="checkbox" checked={isActive} aria-label={t('common.active')} onChange={(e) => set({ isActive: e.target.checked })} />
       </td>
       <td>
-        <button
-          type="button"
-          className="btn ghost small"
-          disabled={saveValue.isPending || !dirty || code.trim() === '' || name.trim() === ''}
-          onClick={() => void save()}
-        >
+        <button type="button" className="btn ghost small" disabled={busy || !isDirty || code.trim() === '' || name.trim() === ''} onClick={() => void save()}>
           {t('common.save')}
         </button>
       </td>
@@ -421,33 +427,7 @@ function ValueRow({
 /** Paleta unei grupe de articole: valorile implicite (din orice listă) ale modelelor din grupă. */
 function PalettePanel() {
   const lookups = useItemLookups();
-  const lists = useValueLists();
   const [groupId, setGroupId] = useState<number | undefined>();
-  const palette = useGroupPalette(groupId);
-  const { savePalette } = useModelActions();
-  const { notify } = useNotifier();
-  const [chosen, setChosen] = useState<ReadonlySet<number> | undefined>();
-  const current = chosen ?? new Set((palette.data ?? []).map((p) => p.valueId));
-
-  const toggle = (id: number) => {
-    const next = new Set(current);
-    if (!next.delete(id)) {
-      next.add(id);
-    }
-    setChosen(next);
-  };
-  const save = async () => {
-    if (groupId === undefined) {
-      return;
-    }
-    try {
-      await savePalette.mutateAsync({ groupId, valueIds: [...current] });
-      setChosen(undefined);
-      notify(t('common.saved'));
-    } catch (e) {
-      notify(problemText(e), 'error');
-    }
-  };
 
   return (
     <section aria-labelledby="palette-title">
@@ -461,8 +441,8 @@ function PalettePanel() {
           className="cell-input"
           value={groupId ?? ''}
           onChange={(e) => {
-            setGroupId(e.target.value === '' ? undefined : Number(e.target.value));
-            setChosen(undefined);
+            const next = e.target.value === '' ? undefined : Number(e.target.value);
+            unsavedChanges.whenDiscarded(() => setGroupId(next), PALETTE_FORM);
           }}
         >
           <option value="">{t('common.none')}</option>
@@ -473,14 +453,59 @@ function PalettePanel() {
           ))}
         </select>
       </label>
-      {groupId !== undefined &&
-        (lists.data ?? []).filter((l) => l.isActive).map((l) => <PaletteList key={l.id} listId={l.id} name={l.name} current={current} onToggle={toggle} />)}
-      {groupId !== undefined && (
-        <button type="button" className="btn primary" disabled={savePalette.isPending || chosen === undefined} onClick={() => void save()}>
-          {t('common.save')}
-        </button>
-      )}
+      {lookups.isLoadingError && <LoadError message={problemText(lookups.error)} onRetry={() => void lookups.refetch()} />}
+      {groupId !== undefined && <PaletteEditor key={groupId} groupId={groupId} />}
     </section>
+  );
+}
+
+/** Salvarea inlocuieste toata paleta: fara cea citita, a grupei alese, nu se poate bifa nimic (altfel s-ar sterge valorile necitite). */
+function PaletteEditor({ groupId }: { readonly groupId: number }) {
+  const palette = useGroupPalette(groupId);
+  if (palette.data === undefined) {
+    return palette.isError ? (
+      <LoadError message={problemText(palette.error)} onRetry={() => void palette.refetch()} />
+    ) : (
+      <p className="muted" role="status">
+        {t('app.loading')}
+      </p>
+    );
+  }
+  return <PaletteForm groupId={groupId} values={palette.data} readAt={palette.dataUpdatedAt} />;
+}
+
+/** Bifele, cate un camp pe valoare: cele ale altcuiva, recitite, raman langa cele de aici. */
+type PaletteDraft = Readonly<Record<string, true | undefined>>;
+
+function PaletteForm({ groupId, values, readAt }: { readonly groupId: number; readonly values: readonly PaletteValue[]; readonly readAt: number }) {
+  const lists = useValueLists();
+  const { busy, run } = useToastAction(modelKeys.palette(groupId));
+  const server: PaletteDraft = Object.fromEntries(values.map((p) => [String(p.valueId), true as const]));
+  const { draft, isDirty, set, saved } = useMergedDraft<PaletteDraft>(server, null, PALETTE_FORM, true, readAt);
+  const current = new Set(
+    Object.entries(draft)
+      .filter(([, on]) => on === true)
+      .map(([id]) => Number(id)),
+  );
+  const toggle = (id: number) => set({ [String(id)]: current.has(id) ? undefined : true });
+  const save = () =>
+    run(
+      () => valueListApi.savePalette(groupId, [...current]),
+      'common.saved',
+      () => saved(draft),
+    );
+
+  return (
+    <>
+      {(lists.data ?? [])
+        .filter((l) => l.isActive)
+        .map((l) => (
+          <PaletteList key={l.id} listId={l.id} name={l.name} current={current} onToggle={toggle} />
+        ))}
+      <button type="button" className="btn primary" disabled={busy || !isDirty} onClick={() => void save()}>
+        {t('common.save')}
+      </button>
+    </>
   );
 }
 
@@ -499,6 +524,7 @@ function PaletteList({
   return (
     <fieldset>
       <legend>{name}</legend>
+      {detail.isLoadingError && <LoadError message={problemText(detail.error)} onRetry={() => void detail.refetch()} />}
       {(detail.data?.values ?? [])
         .filter((v) => v.isActive)
         .map((v) => (
