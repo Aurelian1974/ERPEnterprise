@@ -7,7 +7,6 @@ import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { tabKeyTarget } from '../components/tabs';
 import { formatAmount } from '../finance/cashApi';
 import { isTextKey, t, type TextKey } from '../i18n';
@@ -37,6 +36,9 @@ import {
 } from './registerApi';
 import { useDebounced } from '../components/useDebounced';
 import { settleList, useListPage } from '../components/useListPage';
+import { useExclusive } from '../components/useExclusive';
+import { useKeptTabs } from '../components/useKeptTabs';
+import { useMergedDraft } from '../components/useMergedDraft';
 
 const statusKey = (status: number) => `fa.asset.status.${status}` as TextKey;
 const statusPill = (status: number) => (status === 2 ? 'pill ok' : status === 1 ? 'pill warn' : status >= 7 ? 'pill off' : 'pill violet');
@@ -238,6 +240,7 @@ export function AssetsPage() {
 
 /** Etichetele fiselor active din pagina curenta (PDF, cate un exemplar), cu dreptul FixedAssets.Label.Print. */
 function PageLabels({ items }: { readonly items: readonly { readonly id: number; readonly inventoryNumber: string; readonly status: number }[] }) {
+  const exclusive = useExclusive();
   const user = useCurrentUser();
   const { notify } = useNotifier();
   const [busy, setBusy] = useState(false);
@@ -246,7 +249,7 @@ function PageLabels({ items }: { readonly items: readonly { readonly id: number;
   if (!(user.data?.permissions.includes('FixedAssets.Label.Print') ?? false) || printable.length === 0) {
     return null;
   }
-  const print = async () => {
+  const print = exclusive(async () => {
     setBusy(true);
     setError(undefined);
     try {
@@ -262,7 +265,7 @@ function PageLabels({ items }: { readonly items: readonly { readonly id: number;
     } finally {
       setBusy(false);
     }
-  };
+  });
   return (
     <div className="toolbar">
       <button type="button" className="btn ghost" disabled={busy} onClick={() => void print()}>
@@ -308,6 +311,9 @@ const ALL_TABS: readonly [AssetTab, TextKey][] = [
 /** Tab-ul planului de amortizare apare numai cu dreptul FixedAssets.Depreciation.View (M3 8). */
 const WITHOUT_PLAN = ALL_TABS.filter(([key]) => key !== 'plan');
 
+/** Taburile cu formulare, tinute in pagina dupa prima deschidere (UI-18). */
+const FORM_TABS: readonly AssetTab[] = ['general', 'technical', 'subsidies'];
+
 function AssetPanel({ assetId }: { readonly assetId: number }) {
   const asset = useAsset(assetId);
   const user = useCurrentUser();
@@ -317,6 +323,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
   // Subventiile au valori: tab-ul apare numai cu dreptul FixedAssets.Asset.ViewValues.
   const TABS = canViewValues ? byPlan : byPlan.filter(([key]) => key !== 'subsidies');
   const [tab, setTab] = useState<AssetTab>('general');
+  const keeps = useKeptTabs(tab, FORM_TABS);
   const buttons = useRef(new Map<AssetTab, HTMLButtonElement>());
   if (asset.data === undefined) {
     return asset.isError ? (
@@ -336,7 +343,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
   };
   const panel = (key: AssetTab, content: ReactNode) => (
     <div role="tabpanel" id={`fa-panel-${key}`} aria-labelledby={`fa-tab-${key}`} hidden={tab !== key}>
-      {tab === key && content}
+      {keeps(key) && content}
     </div>
   );
 
@@ -403,7 +410,7 @@ function AssetPanel({ assetId }: { readonly assetId: number }) {
       {panel('books', <BooksTab asset={data} />)}
       {panel('plan', <DepreciationPlanTab assetId={data.id} />)}
       {panel('components', <ComponentsTab asset={data} />)}
-      {panel('technical', <TechnicalDataTab key={data.rowVersion} asset={data} />)}
+      {panel('technical', <TechnicalDataTab asset={data} />)}
       {panel('placement', <PlacementTab asset={data} />)}
       {panel('history', <HistoryTab asset={data} />)}
       {panel('labels', <AssetLabelsTab asset={data} canPrint={canPrint} />)}
@@ -423,25 +430,25 @@ function Fact({ label, children }: { readonly label: TextKey; readonly children:
 
 /** Tab-ul General: datele din intrare (doar citire) si campurile descriptive, editabile cu dreptul FixedAssets.Asset.EditDescriptive cat fisa nu e anulata. */
 function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
+  const exclusive = useExclusive();
   const user = useCurrentUser();
   const canEdit = (user.data?.permissions.includes('FixedAssets.Asset.EditDescriptive') ?? false) && asset.status !== 9;
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const baseline = useMemo(() => descriptiveOf(asset), [asset]);
-  const [draft, setDraft] = useState<DescriptiveDraft>(baseline);
+  // Fisa are trei formulare cu aceeasi versiune: salvarea unuia nu sterge ce e scris in celelalte (UI-18).
+  const { draft, isDirty, set, version, saved } = useMergedDraft<DescriptiveDraft>(baseline, asset.rowVersion);
   const [serverErrors, setServerErrors] = useState<Partial<Record<keyof DescriptiveDraft, string>>>({});
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const errors = descriptiveErrors(draft, asset.serialRequired);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canEdit);
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setServerErrors({});
     setSaving(true);
     try {
-      await registerApi.saveDescriptive(asset, draft);
+      saved(draft, await registerApi.saveDescriptive(asset.id, draft, version ?? asset.rowVersion));
       await queryClient.invalidateQueries({ queryKey: assetKeys.all });
       notify(t('fa.asset.saved'));
     } catch (e) {
@@ -461,7 +468,7 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const field = (label: TextKey, key: keyof DescriptiveDraft, input: ReactNode) => {
     const message = serverErrors[key] ?? (errors[key] === undefined ? undefined : t(errors[key]));
@@ -485,7 +492,7 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
       maxLength={maxLength}
       aria-invalid={errors[key] !== undefined || serverErrors[key] !== undefined}
       inputMode={key === 'manufactureYear' ? 'numeric' : undefined}
-      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+      onChange={(e) => set({ [key]: e.target.value })}
     />
   );
 
@@ -518,21 +525,21 @@ function GeneralTab({ asset }: { readonly asset: AssetDetail }) {
         {field(
           'fa.asset.notes',
           'notes',
-          <textarea className="cell-input" rows={3} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />,
+          <textarea className="cell-input" rows={3} maxLength={1000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />,
         )}
       </fieldset>
       <ErrorBanner message={error} />
       {canEdit && (
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn ghost" disabled={!isDirty || saving} onClick={() => set(baseline)}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>
       )}
-      {asset.isProperty && <PropertyVatSection key={asset.rowVersion} asset={asset} />}
+      {asset.isProperty && <PropertyVatSection asset={asset} />}
     </>
   );
 }

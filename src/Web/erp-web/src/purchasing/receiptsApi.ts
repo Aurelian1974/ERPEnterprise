@@ -40,6 +40,9 @@ export const STATUS_LABEL: Record<number, TextKey> = {
 };
 export const STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 9: 'pill bad' };
 
+/** Numarul documentului furnizorului pe aviz si pe NIR: limita din validarile serverului. */
+export const SUPPLIER_DOC_NO_MAX = 40;
+
 /** Starile avizului (A4 3.1). */
 export const NoteStatus = { arrived: 1, inReceipt: 2, received: 3, cancelled: 9 } as const;
 export const NOTE_LABEL: Record<number, TextKey> = {

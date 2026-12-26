@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Outlet } from 'react-router';
 import { antiforgeryToken } from '../api/client';
 import { useCurrentUser } from '../api/session';
+import { ReloadError } from '../components/ReloadError';
 import { UnsavedChangesGuard } from '../components/UnsavedChanges';
 import { WorkArea } from '../components/WorkArea';
 import { t } from '../i18n';
@@ -47,6 +48,7 @@ export function AppShell() {
       <div className="layout">
         <Sidebar user={user.data} />
         <WorkArea>
+          <ReloadError />
           <Outlet context={user.data} />
         </WorkArea>
       </div>

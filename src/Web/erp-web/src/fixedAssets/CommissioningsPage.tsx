@@ -7,13 +7,15 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { GenerationWizard } from '../transactions/GenerationWizard';
 import { ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { documentPill, DocumentTypes, faDocumentApi, faDocumentKeys, useCommissioning, useCommissionings, type Commissioning } from './documentsApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const STATUSES = [1, 2, 3, 4] as const;
 const statusKey = (status: number) => `fa.doc.status.${status}` as TextKey;
@@ -99,15 +101,17 @@ export function CommissioningsPage() {
         <GenerationWizard
           documentType={DocumentTypes.commissioning}
           onManual={() => setWizard(false)}
-          onGenerate={async (transaction, picks) => {
-            const saved = await faDocumentApi.generateCommissioning({
+          onGenerate={(transaction, picks) =>
+            faDocumentApi.generateCommissioning({
               transactionTypeId: transaction.id,
               picks: [...picks],
               commissioningDate: todayIso(),
               notes: null,
               members: [],
               findings: null,
-            });
+            })
+          }
+          onGenerated={async (saved) => {
             await queryClient.invalidateQueries({ queryKey: faDocumentKeys.commissionings });
             notify(t('fa.pif.generated'));
             setWizard(false);
@@ -223,6 +227,7 @@ function CommissioningPanel({ id, options, canManage }: { readonly id: number; r
 }
 
 function CommissioningForm({ pif, options, canSave }: { readonly pif: Commissioning; readonly options: DocumentOptions; readonly canSave: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const baseline = useMemo<CommissioningDraft>(
@@ -240,7 +245,7 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
   const errors = commissioningErrors(draft);
   const custodies = useMemo(() => options.reasons.filter((r) => r.kind === 'CUSTODY' && r.isActive), [options]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setMember = (index: number, patch: Partial<MemberDraft>) =>
     setDraft({
       ...draft,
@@ -249,7 +254,7 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
   const setFinding = (index: number, patch: Partial<FindingDraft>) =>
     setDraft({ ...draft, findings: draft.findings.map((f, i) => (i === index ? { ...f, ...patch } : f)) });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
@@ -265,6 +270,7 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
           custodyId: f.custodyId,
         })),
       });
+      markClean();
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.commissionings });
       notify(t('fa.doc.saved'));
     } catch (e) {
@@ -272,7 +278,7 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   return (
     <>
@@ -419,23 +425,7 @@ function CommissioningForm({ pif, options, canSave }: { readonly pif: Commission
 }
 
 function CommissioningActions({ pif }: { readonly pif: Commissioning }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />

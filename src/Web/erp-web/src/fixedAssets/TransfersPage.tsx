@@ -8,9 +8,8 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { PdfButton } from './PdfButton';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
-import { t, type TextKey } from '../i18n';
+import { t } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { ReversePanel, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { RunningCountWarning } from './RunningCountWarning';
@@ -32,6 +31,9 @@ import {
   type TransferDraft,
   type TransferLineDraft,
 } from './transfersApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 
@@ -272,6 +274,7 @@ function TransferForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transactions = useMemo(() => options.lookups.transactions.filter((x) => x.documentType === TRANSFER_DOCUMENT_TYPE), [options]);
@@ -320,11 +323,11 @@ function TransferForm({
   const [byLocation, setByLocation] = useState<number | null>(null);
   const errors = transferErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (index: number, patch: Partial<TransferLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -334,7 +337,7 @@ function TransferForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addByPlace = () =>
     guarded(async () => {
@@ -378,9 +381,9 @@ function TransferForm({
   const save = () =>
     guarded(async () => {
       const saved = transfer === undefined ? await transferApi.create(draft) : await transferApi.save(transfer.id, draft, transfer.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: transferKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -632,25 +635,9 @@ function TransferActions({
   readonly canValidate: boolean;
   readonly canReceive: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
+  const { busy, error, setError, run } = useDocumentAction(['fixed-assets']);
   const [scan, setScan] = useState('');
   const pending = transfer.lines.filter((l) => l.receivedAt == null).length;
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
   const receiveScanned = () => {
     const found = scannedLine(transfer.lines, scan);
     if ('error' in found) {

@@ -6,9 +6,11 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
 import { t, type TextKey } from '../i18n';
 import { money } from './DocumentParts';
 import { fixedAssetApi, fixedAssetKeys, useDepreciationPreview, useDepreciationProfiles, type DepreciationProfile } from './fixedAssetsApi';
+import { useExclusive } from '../components/useExclusive';
 
 const METHODS = [1, 2, 3, 4, 5] as const;
 const BOOKS = [
@@ -97,7 +99,7 @@ export function DepreciationProfilesPage() {
       <div className="head">
         <h1>{t('menu.faProfiles')}</h1>
         {canSave && (
-          <button type="button" className="btn primary" onClick={() => setCurrent(newProfile())}>
+          <button type="button" className="btn primary" onClick={() => openRecord(current, newProfile(), setCurrent)}>
             {t('fa.prof.new')}
           </button>
         )}
@@ -123,7 +125,7 @@ export function DepreciationProfilesPage() {
               {list.map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <button type="button" className="link-button" aria-current={p.id === current?.id} onClick={() => setCurrent(p)}>
+                    <button type="button" className="link-button" aria-current={p.id === current?.id} onClick={() => openRecord(current, p, setCurrent)}>
                       <span className="mono">{p.code}</span>
                     </button>
                     {p.isSystem && <span className="pill">{t('fa.nom.system')}</span>}
@@ -146,11 +148,11 @@ export function DepreciationProfilesPage() {
             <p className="muted">{t('fa.prof.pick')}</p>
           ) : (
             <ProfileForm
-              key={`${current.id ?? 'new'}-${current.code}`}
+              key={`${current.id ?? 'new'}-${current.code}-${current.rowVersion ?? ''}`}
               initial={current}
               canSave={canSave}
               onSaved={setCurrent}
-              onCopy={(p) => setCurrent(copyOf(p))}
+              onCopy={(p) => openRecord(current, copyOf(p), setCurrent)}
             />
           )}
         </section>
@@ -170,6 +172,7 @@ function ProfileForm({
   readonly onSaved: (p: DepreciationProfile) => void;
   readonly onCopy: (p: DepreciationProfile) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState<ProfileDraft>(() => draftOf(initial));
@@ -184,7 +187,7 @@ function ProfileForm({
   const p = draft.profile;
   const set = (patch: Partial<DepreciationProfile>) => setDraft({ ...draft, profile: { ...p, ...patch } });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
@@ -205,7 +208,7 @@ function ProfileForm({
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const fieldError = (key: keyof ReturnType<typeof profileErrors>) =>
     errors[key] !== undefined && (

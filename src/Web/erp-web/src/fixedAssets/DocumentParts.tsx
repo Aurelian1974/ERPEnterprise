@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { DateInput } from '../components/DateInput';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { formatAmount } from '../finance/cashApi';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
@@ -322,15 +323,30 @@ export function ReversePanel({
   readonly label?: TextKey;
 }) {
   const [open, setOpen] = useState(false);
+  return open ? (
+    <ReverseForm busy={busy} label={label} onReverse={onReverse} onClose={() => setOpen(false)} />
+  ) : (
+    <button type="button" className="btn ghost" onClick={() => setOpen(true)}>
+      {t(label)}
+    </button>
+  );
+}
+
+function ReverseForm({
+  busy,
+  label,
+  onReverse,
+  onClose,
+}: {
+  readonly busy: boolean;
+  readonly label: TextKey;
+  readonly onReverse: (reason: string, date: string | null) => void;
+  readonly onClose: () => void;
+}) {
   const [reason, setReason] = useState('');
   const [date, setDate] = useState(todayIso());
-  if (!open) {
-    return (
-      <button type="button" className="btn ghost" onClick={() => setOpen(true)}>
-        {t(label)}
-      </button>
-    );
-  }
+  // Raza `page`: stornarea insasi intreaba de modificarile fisei, nu de motivul pe care il trimite.
+  useDraftGuard([reason, date], 'page');
   return (
     <fieldset>
       <legend>{t(label)}</legend>
@@ -345,7 +361,7 @@ export function ReversePanel({
         </label>
       </div>
       <div className="actions">
-        <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
+        <button type="button" className="btn ghost" onClick={onClose}>
           {t('common.cancel')}
         </button>
         <button

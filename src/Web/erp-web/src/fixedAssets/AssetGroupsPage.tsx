@@ -6,7 +6,8 @@ import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { t, type TextKey } from '../i18n';
 import {
   fixedAssetApi,
@@ -24,6 +25,7 @@ import {
   type ClassificationNode,
   type DepreciationProfile,
 } from './fixedAssetsApi';
+import { useExclusive } from '../components/useExclusive';
 
 const NATURES = [1, 2, 3, 4, 5] as const;
 export const BOOK_BITS: Readonly<Record<string, number>> = { BOOK: 1, TAX: 2, IFRS: 4 };
@@ -135,6 +137,9 @@ export function AssetGroupsPage() {
   const canSave = user.data?.permissions.includes('FixedAssets.Configuration.Manage') === true;
   const [selected, setSelected] = useState<number | 'new' | undefined>();
   const [search, setSearch] = useState('');
+  const open = (next: number | 'new') => {
+    if (next !== selected) unsavedChanges.whenDiscarded(() => setSelected(next), 'form');
+  };
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (groups.data ?? []).filter((g) => term === '' || g.code.toLowerCase().includes(term) || g.name.toLowerCase().includes(term));
@@ -148,7 +153,7 @@ export function AssetGroupsPage() {
       <div className="head">
         <h1>{t('menu.faGroups')}</h1>
         {canSave && (
-          <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+          <button type="button" className="btn primary" onClick={() => open('new')}>
             {t('fa.grp.new')}
           </button>
         )}
@@ -184,7 +189,7 @@ export function AssetGroupsPage() {
               {rows.map((g) => (
                 <tr key={g.id}>
                   <td>
-                    <button type="button" className="link-button" aria-current={g.id === selected} onClick={() => setSelected(g.id)}>
+                    <button type="button" className="link-button" aria-current={g.id === selected} onClick={() => open(g.id)}>
                       <span className="mono">{g.code}</span>
                     </button>
                     {!g.isActive && <span className="pill bad">{t('common.inactive')}</span>}
@@ -257,6 +262,7 @@ function GroupForm({
   readonly onSaved: (id: number) => void;
   readonly classifications: readonly ClassificationNode[];
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const profiles = useDepreciationProfiles();
@@ -269,30 +275,30 @@ function GroupForm({
   const errors = groupErrors(draft, classifications);
   const invalid = Object.keys(errors).length > 0;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const g = draft.group;
   const set = (patch: Partial<AssetGroupEdit>) => setDraft({ ...draft, group: { ...g, ...patch } });
   const node = classifications.find((c) => c.code === draft.classificationCode.trim());
   const bookCodes = settings.data?.ifrsBookEnabled === true ? ['BOOK', 'TAX', 'IFRS'] : ['BOOK', 'TAX'];
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
       const saved = await fixedAssetApi.saveGroup(groupBody(draft, classifications));
+      markClean();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedAssetKeys.groups }),
         queryClient.invalidateQueries({ queryKey: fixedAssetKeys.group(saved.id) }),
       ]);
       notify(t('fa.grp.saved'));
-      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const text = (
     label: TextKey,

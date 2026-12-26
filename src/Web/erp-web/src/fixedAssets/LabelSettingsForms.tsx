@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { problemMessage, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
-import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import { fixedAssetKeys } from './fixedAssetsApi';
 import { PdfButton } from './PdfButton';
@@ -90,33 +90,12 @@ const saveSeries = async (body: InventoryNumberSeries) =>
     ? unwrap(await api.POST('/api/fixed-assets/inventory-number-series', { body }))
     : unwrap(await api.PUT('/api/fixed-assets/inventory-number-series/{id}', { params: { path: { id: body.id } }, body }));
 
-function useSave<T>(save: (body: T) => Promise<unknown>, onDone: () => void) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
-  const run = async (body: T) => {
-    setError(undefined);
-    setSaving(true);
-    try {
-      await save(body);
-      await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.nomenclatures });
-      notify(t('fa.nom.saved'));
-      onDone();
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return { error, saving, run };
-}
-
 const numberOf = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.replace(',', '.')));
 
 export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFormat; readonly onDone: () => void }) {
   const [draft, setDraft] = useState(initial);
-  const { error, saving, run } = useSave(saveLabelFormat, onDone);
+  const { busy: saving, error, run } = useServerAction(fixedAssetKeys.nomenclatures);
+  useDraftGuard(draft);
   const errors = labelFormatErrors(draft);
   const set = (patch: Partial<LabelFormat>) => setDraft({ ...draft, ...patch });
   const chosen = splitFields(draft.fields);
@@ -237,7 +216,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
           type="button"
           className="btn primary"
           disabled={saving || Object.keys(errors).length > 0}
-          onClick={() => void run({ ...draft, code: draft.code.trim(), name: draft.name.trim() })}
+          onClick={() => void run(() => saveLabelFormat({ ...draft, code: draft.code.trim(), name: draft.name.trim() }), 'fa.nom.saved', onDone)}
         >
           {t('common.save')}
         </button>
@@ -248,7 +227,8 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
 
 export function SeriesForm({ initial, onDone }: { readonly initial: InventoryNumberSeries; readonly onDone: () => void }) {
   const [draft, setDraft] = useState(initial);
-  const { error, saving, run } = useSave(saveSeries, onDone);
+  const { busy: saving, error, run } = useServerAction(fixedAssetKeys.nomenclatures);
+  useDraftGuard(draft);
   const errors = seriesErrors(draft, initial.id === 0 ? null : initial.nextNumber);
   const set = (patch: Partial<InventoryNumberSeries>) => setDraft({ ...draft, ...patch });
   const preview =
@@ -334,7 +314,7 @@ export function SeriesForm({ initial, onDone }: { readonly initial: InventoryNum
           type="button"
           className="btn primary"
           disabled={saving || Object.keys(errors).length > 0}
-          onClick={() => void run({ ...draft, prefix: draft.prefix.trimStart() })}
+          onClick={() => void run(() => saveSeries({ ...draft, prefix: draft.prefix.trimStart() }), 'fa.nom.saved', onDone)}
         >
           {t('common.save')}
         </button>

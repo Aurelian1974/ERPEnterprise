@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -33,6 +32,9 @@ import {
   type InUseLineDraft,
 } from './inUseApi';
 import { operationPill, operationStatusKey } from './transfersApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 type Lookups = NonNullable<ReturnType<typeof useDocumentLookups>['data']>;
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -274,6 +276,7 @@ function InUseForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -291,7 +294,7 @@ function InUseForm({
   const errors = inUseErrors(draft);
   const pending = pendingLines(draft.lines);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (lineNumber: number, patch: Partial<InUseLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l) => (l.lineNumber === lineNumber ? { ...l, ...patch } : l)) });
 
@@ -319,21 +322,21 @@ function InUseForm({
     setSearch('');
   };
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setBusy(true);
     try {
       const saved = document === undefined ? await inUseApi.create(transaction?.id ?? 0, draft) : await inUseApi.save(document.id, draft, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <>
@@ -508,46 +511,22 @@ function InUseForm({
 }
 
 function InUseActions({ document, canIssue }: { readonly document: InUseIssue; readonly canIssue: boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(inUseKeys.all);
   const opening = document.behavior === IN_USE_OPENING_BEHAVIOR && document.status === 1;
   const check = useInUseOpeningCheck(document.documentDate, document.id, opening && canIssue);
   // Preluarea nepotrivită cu soldul 8035 (65790) se validează numai cu motivul diferenței, cerut la confirmare.
-  const validate = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
+  const validate = () =>
+    run(async () => {
       try {
         await inUseApi.validate(document.id, document.rowVersion);
       } catch (e) {
         if (!(e instanceof ApiError) || e.code !== OPENING_MISMATCH) throw e;
         const reason = window.prompt(`${e.message}\n\n${t('fa.inuse.openingReason')}`);
-        if (reason == null || reason.trim() === '') return;
+        if (reason == null || reason.trim() === '') return false;
         await inUseApi.validate(document.id, document.rowVersion, reason.trim());
       }
-      await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
-      notify(t('fa.doc.validated'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+      return true;
+    }, 'fa.doc.validated');
   if (document.status !== 1 || !canIssue) {
     return null;
   }
@@ -587,6 +566,7 @@ function InUseActions({ document, canIssue }: { readonly document: InUseIssue; r
 
 /** Importul CSV al preluării inițiale (pasul M6.4): un rând pe poziție; cu erori nu se creează ciorna, se arată rândurile greșite. */
 function OpeningImport({ lookups, onImported }: { readonly lookups: Lookups; readonly onImported: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -598,7 +578,7 @@ function OpeningImport({ lookups, onImported }: { readonly lookups: Lookups; rea
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const submit = async () => {
+  const submit = exclusive(async () => {
     if (transaction === undefined || file === undefined) return;
     setBusy(true);
     setError(undefined);
@@ -615,7 +595,7 @@ function OpeningImport({ lookups, onImported }: { readonly lookups: Lookups; rea
     } finally {
       setBusy(false);
     }
-  };
+  });
   return (
     <div className="company-panel">
       <h2>{t('fa.inuse.importOpening')}</h2>

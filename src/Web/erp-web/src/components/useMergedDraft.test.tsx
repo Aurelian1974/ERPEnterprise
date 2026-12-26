@@ -82,6 +82,15 @@ describe('schița care rămâne pe ecran la reîncărcare (UI-18)', () => {
     expect(result.current).toMatchObject({ draft: { name: '13' }, version: 'B' });
   });
 
+  it('garda află de salvare pe loc, ca formularul să poată pleca imediat după ea', () => {
+    const { result } = show({ name: 'Unu', days: 1 });
+    act(() => result.current.set({ name: 'Scris' }));
+    act(() => {
+      result.current.saved(result.current.draft, 'B');
+      expect(unsavedChanges.any()).toBe(false);
+    });
+  });
+
   it('după salvare, câmpul neatins ia valoarea curățată de server', () => {
     const { result, rerender } = show({ name: 'Unu', days: 1 });
     act(() => result.current.set({ name: 'Doi  ' }));

@@ -8,7 +8,6 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { PdfButton } from './PdfButton';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -32,6 +31,9 @@ import {
   type RestructureKind,
   type RestructureTargetDraft,
 } from './restructuresApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string | null | undefined) => (iso != null && iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
@@ -278,6 +280,7 @@ function RestructureForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -294,9 +297,9 @@ function RestructureForm({
   const split = kind === SPLIT;
   const errors = restructureErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -306,7 +309,7 @@ function RestructureForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addSource = () =>
     guarded(async () => {
@@ -349,9 +352,9 @@ function RestructureForm({
         document === undefined
           ? await restructureApi.create({ ...draft, transactionTypeId: transaction?.id ?? null })
           : await restructureApi.save(document.id, draft, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: restructureKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -644,23 +647,7 @@ function RestructureActions({
   readonly canCancel: boolean;
   readonly canReverse: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />

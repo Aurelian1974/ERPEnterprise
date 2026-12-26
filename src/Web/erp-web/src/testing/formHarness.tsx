@@ -6,6 +6,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, expect } from 'vitest';
 import { t } from '../i18n';
 import { screenLock } from '../components/screenLock';
+import { ReloadError } from '../components/ReloadError';
 import { unsavedChanges, UnsavedChangesGuard } from '../components/UnsavedChanges';
 
 /**
@@ -123,6 +124,7 @@ export function showScreen(element: ReactElement, screenOf: Screen) {
         element: (
           <>
             <UnsavedChangesGuard />
+            <ReloadError />
             <Outlet context={user} />
           </>
         ),

@@ -1,0 +1,62 @@
+import { useState } from 'react';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { problemMessage } from '../api/problem';
+import { t, type TextKey } from '../i18n';
+import { useNotifier } from './Notifier';
+import { unsavedChanges } from './UnsavedChanges';
+import { useExclusive } from './useExclusive';
+
+type Ask = () => Promise<boolean>;
+/** Textul notificarii: cheia lui sau textul facut din raspunsul serverului. */
+type DoneText = TextKey | ((result: unknown) => string);
+
+function useAction(ask: Ask | undefined, queryKeys: readonly QueryKey[]) {
+  const exclusive = useExclusive();
+  const queryClient = useQueryClient();
+  const { notify } = useNotifier();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const run = exclusive(async (action: () => Promise<unknown>, done: DoneText, onDone?: () => void): Promise<boolean> => {
+    if (ask !== undefined && !(await ask())) {
+      return false;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const result = await action();
+      if (result === false) {
+        return false;
+      }
+      onDone?.();
+      for (const queryKey of queryKeys) {
+        await queryClient.invalidateQueries({ queryKey });
+      }
+      notify(typeof done === 'function' ? done(result) : t(done));
+      return true;
+    } catch (e) {
+      setError(problemMessage(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  });
+  return { busy, error, setError, run };
+}
+
+/**
+ * O scriere pe server cu tot ce o însoțește: o singură cerere odată și zona de lucru blocată (`useExclusive`), eroarea, recitirea
+ * datelor (`queryKeys`) și notificarea. `run` întoarce true numai la reușită; o acțiune care întoarce `false` e renunțarea
+ * utilizatorului, deci nu se reîncarcă și nu se anunță nimic.
+ *
+ * `onDone` rulează imediat după răspunsul reușit, înaintea recitirii: acolo se golesc câmpurile salvate și se marchează garda curată,
+ * altfel o recitire eșuată le-ar lăsa ca nesalvate și a doua apăsare le-ar trimite din nou.
+ */
+export const useServerAction = (...queryKeys: readonly QueryKey[]) => useAction(undefined, queryKeys);
+
+const discardForm: Ask = () => unsavedChanges.confirmDiscard('form');
+
+/**
+ * Acțiunile unui document salvat: validare, aprobare, anulare, stornare. Pleacă întotdeauna versiunea de pe server, deci ce e scris și
+ * nesalvat în fișă se pierde numai cu acordul utilizatorului (UI-18). Salvarea schiței din fișă folosește `useServerAction`.
+ */
+export const useDocumentAction = (...queryKeys: readonly QueryKey[]) => useAction(discardForm, queryKeys);

@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -35,6 +34,9 @@ import {
   type RevaluationLineDraft,
   type ValueChange,
 } from './valueChangesApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useDocumentAction } from '../components/useServerAction';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string) => (iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
@@ -334,6 +336,7 @@ function RevaluationForm({
   readonly allowMissing?: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -360,11 +363,11 @@ function RevaluationForm({
   const [busy, setBusy] = useState(false);
   const errors = revaluationErrors(draft.date, draft.lines, allowMissing);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (index: number, patch: Partial<RevaluationLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -374,7 +377,7 @@ function RevaluationForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addAsset = () =>
     guarded(async () => {
@@ -405,9 +408,9 @@ function RevaluationForm({
         document === undefined
           ? await revaluationApi.create(header, draft.lines)
           : await revaluationApi.save(document.id, header, draft.lines, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -563,24 +566,18 @@ function RevaluationForm({
 
 /** Importul raportului evaluatorului (CSV): completeaza liniile documentului; o fisa din afara lui sau o valoare gresita opreste tot importul. */
 function RevaluationImport({ document }: { readonly document: ValueChange }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
+  const { busy, error, run } = useDocumentAction(valueChangeKeys.all);
   const send = async (file: File) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await massRevaluationApi.importReport(document.id, file, document.rowVersion);
-      await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
-      notify(t('fa.rev.imported', { rows: result.importedRows, missing: result.linesWithoutValue }));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-      if (input.current !== null) input.current.value = '';
-    }
+    let text = '';
+    await run(
+      async () => {
+        const result = await massRevaluationApi.importReport(document.id, file, document.rowVersion);
+        text = t('fa.rev.imported', { rows: result.importedRows, missing: result.linesWithoutValue });
+      },
+      () => text,
+    );
+    if (input.current !== null) input.current.value = '';
   };
   return (
     <fieldset>
@@ -724,6 +721,7 @@ function RevaluationPreviewPanel({ document }: { readonly document: ValueChange 
 
 /** Ciorna reevaluarii in masa (MVM-REVM): antetul si filtrul (grupa, locul, gestiunea); fisele filtrului devin liniile, fara valori. */
 function MassRevaluationForm({ options, onCreated }: { readonly options: DocumentOptions; readonly onCreated: (id: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -743,13 +741,15 @@ function MassRevaluationForm({ options, onCreated }: { readonly options: Documen
     custodyId: null,
     classificationCode: '',
   });
+  const guard = useDraftGuard(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const create = async () => {
+  const create = exclusive(async () => {
     setBusy(true);
     setError(undefined);
     try {
       const saved = await massRevaluationApi.create({ ...draft, transactionTypeId: transaction?.id ?? 0 });
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
       notify(t('fa.doc.saved'));
       onCreated(saved.id);
@@ -758,7 +758,7 @@ function MassRevaluationForm({ options, onCreated }: { readonly options: Documen
     } finally {
       setBusy(false);
     }
-  };
+  });
   return (
     <>
       <h2>{t('fa.rev.kindMass')}</h2>
@@ -853,23 +853,7 @@ function RevaluationActions({
   readonly canValidate: boolean;
   readonly canReverse: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />

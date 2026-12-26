@@ -6,13 +6,16 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { amountText, fixedAssetApi, fixedAssetKeys, parseAmount, useAssetThresholds, useFixedAssetSettings, type FixedAssetSettings } from './fixedAssetsApi';
 import { AnalyticAllocationSection } from './AnalyticAllocationSection';
 import { handoverApi, handoverKeys, useMinimumWages } from './handoverApi';
 import { money } from './DocumentParts';
+import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 
 /** Documentele care pot trece prin „De aprobat” (M1 3.11 RequireApprovalKinds), in ordinea ecranului. */
 export const APPROVAL_KINDS = ['INTAKE', 'DISPOSAL', 'REVALUATION', 'IMPAIRMENT', 'RESTRUCTURE', 'TRANSFER', 'CONSERVATION', 'INUSE'] as const;
@@ -66,7 +69,7 @@ export function FixedAssetSettingsTab({ user }: { readonly user: CurrentUser }) 
   }
   return (
     <>
-      <SettingsForm key={settings.data.rowVersion} initial={settings.data} canSave={canSave} />
+      <SettingsForm initial={settings.data} canSave={canSave} />
       <ThresholdsSection canSave={canSave} />
       <MinimumWagesSection canSave={canSave} />
       {(settings.data.placementAccountAnalytics > 0 || settings.data.custodyAccountAnalytics) && <AnalyticAllocationSection canSave={canSave} />}
@@ -75,30 +78,32 @@ export function FixedAssetSettingsTab({ user }: { readonly user: CurrentUser }) 
 }
 
 function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettings; readonly canSave: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [draft, setDraft] = useState<FixedAssetSettings>(initial);
-  const [runDay, setRunDay] = useState(String(initial.depreciationRunDay));
+  const { rowVersion, ...values } = initial;
+  const server = { ...values, runDay: String(initial.depreciationRunDay) };
+  const { draft, isDirty, set, version, saved } = useMergedDraft(server, rowVersion);
+  const { runDay, ...body } = draft;
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const approvals = useMemo(() => approvalSet(draft.requireApprovalKinds), [draft.requireApprovalKinds]);
   const day = /^\d{1,2}$/.test(runDay) ? Number(runDay) : Number.NaN;
   const dayInvalid = !(day >= 0 && day <= 28);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || runDay !== String(initial.depreciationRunDay);
-  useUnsavedChanges(dirty);
-  const set = (patch: Partial<FixedAssetSettings>) => setDraft({ ...draft, ...patch });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
       // Textul gol se trimite gol (sters pe server); null ar insemna „neschimbat”.
-      await fixedAssetApi.saveSettings({
-        ...draft,
+      const answer = await fixedAssetApi.saveSettings({
+        ...body,
+        rowVersion: version ?? rowVersion,
         depreciationRunDay: day,
         revaluationPolicyText: draft.revaluationPolicyText ?? '',
         labelLinkBaseUrl: draft.labelLinkBaseUrl ?? '',
       });
+      saved(draft, answer);
       // Activarea IFRS se fixeaza pe server (IfrsEnabledAt): citirea noua aduce data si versiunea; datele vechi raman pe ecran pana atunci (UI-12).
       await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.settings });
       notify(t('fa.cfg.saved'));
@@ -107,7 +112,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const toggle = (label: TextKey, help: TextKey, key: ToggleKey, disabled = false) => (
     <label className="check setting-row">
@@ -182,7 +187,7 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
               value={runDay}
               disabled={!canSave}
               aria-invalid={dayInvalid}
-              onChange={(e) => setRunDay(e.target.value)}
+              onChange={(e) => set({ runDay: e.target.value })}
             />
             {dayInvalid && (
               <span className="field-error" role="alert">
@@ -281,18 +286,10 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
       <ErrorBanner message={error} />
       {canSave && (
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            disabled={!dirty || saving}
-            onClick={() => {
-              setDraft(initial);
-              setRunDay(String(initial.depreciationRunDay));
-            }}
-          >
+          <button type="button" className="btn" disabled={!isDirty || saving} onClick={() => set(server)}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || dayInvalid} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || saving || dayInvalid} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>
@@ -305,31 +302,24 @@ function SettingsForm({ initial, canSave }: { readonly initial: FixedAssetSettin
 /** Salariul minim brut pe tara, versionat (plan 5.3, punctul 1, D1): plafonul retinerii din salariu cu acordul angajatului la predarea la plecare. */
 function MinimumWagesSection({ canSave }: { readonly canSave: boolean }) {
   const wages = useMinimumWages();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy: saving, error, run } = useServerAction(handoverKeys.wages);
   const [validFrom, setValidFrom] = useState('');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
+  const guard = useDraftGuard([validFrom, amount, reference]);
   const value = parseAmount(amount);
   const invalid = validFrom === '' || value === undefined || value <= 0 || reference.trim() === '';
-  const add = async () => {
-    setError(undefined);
-    setSaving(true);
-    try {
-      await handoverApi.addWage(validFrom, value ?? 0, reference);
-      await queryClient.invalidateQueries({ queryKey: handoverKeys.wages });
-      setValidFrom('');
-      setAmount('');
-      setReference('');
-      notify(t('fa.cfg.wageAdded'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const add = () =>
+    run(
+      () => handoverApi.addWage(validFrom, value ?? 0, reference),
+      'fa.cfg.wageAdded',
+      () => {
+        setValidFrom('');
+        setAmount('');
+        setReference('');
+        guard.markClean();
+      },
+    );
   return (
     <section className="card">
       <h2>{t('fa.cfg.wages')}</h2>
@@ -381,13 +371,11 @@ function MinimumWagesSection({ canSave }: { readonly canSave: boolean }) {
 
 function ThresholdsSection({ canSave }: { readonly canSave: boolean }) {
   const thresholds = useAssetThresholds();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { busy: saving, error, run } = useServerAction(fixedAssetKeys.thresholds);
   const [validFrom, setValidFrom] = useState('');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
+  const guard = useDraftGuard([validFrom, amount, reference]);
   const value = parseAmount(amount);
   const errors = {
     validFrom: validFrom === '' ? t('fa.threshold.dateRequired') : undefined,
@@ -397,22 +385,17 @@ function ThresholdsSection({ canSave }: { readonly canSave: boolean }) {
   const invalid = Object.values(errors).some((e) => e !== undefined);
   const touched = validFrom !== '' || amount !== '' || reference !== '';
 
-  const add = async () => {
-    setError(undefined);
-    setSaving(true);
-    try {
-      await fixedAssetApi.addThreshold({ validFrom, amount: value ?? 0, legalReference: reference.trim() });
-      await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.thresholds });
-      setValidFrom('');
-      setAmount('');
-      setReference('');
-      notify(t('fa.threshold.added'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const add = () =>
+    run(
+      () => fixedAssetApi.addThreshold({ validFrom, amount: value ?? 0, legalReference: reference.trim() }),
+      'fa.threshold.added',
+      () => {
+        setValidFrom('');
+        setAmount('');
+        setReference('');
+        guard.markClean();
+      },
+    );
 
   const rows = thresholds.data ?? [];
   return (

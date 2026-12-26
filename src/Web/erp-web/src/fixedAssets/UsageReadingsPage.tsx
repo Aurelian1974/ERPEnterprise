@@ -20,6 +20,8 @@ import {
   type UsageReadingInput,
   type UsageReadingRow,
 } from './depreciationApi';
+import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 
 const number = (value: string | null | undefined) => (value == null ? '—' : Number(value).toLocaleString('ro-RO', { maximumFractionDigits: 4 }));
 const sourceKey = (source: number | null | undefined): TextKey =>
@@ -36,6 +38,7 @@ interface Draft {
  * tabel sau importate din CSV. Salvarea rescrie cota lunii in planul fisei; fara citire cota e 0. Lunile deja amortizate raman doar citire.
  */
 export function UsageReadingsPage() {
+  const exclusive = useExclusive();
   const user = useCurrentUser();
   const canEnter = user.data?.permissions.includes('FixedAssets.UsageReading.Enter') ?? false;
   const [month, setMonth] = useState(() => previousMonth(todayIso()));
@@ -56,17 +59,19 @@ export function UsageReadingsPage() {
     const d = drafts.get(r.assetId);
     return d !== undefined && !r.isLocked && (d.units !== (r.units?.replace('.', ',') ?? '') || d.meter !== (r.meterValue?.replace('.', ',') ?? ''));
   });
+  const guard = useUnsavedChanges(canEnter && changed.length > 0);
   const invalid = changed.some((r) => {
     const d = draftOf(r);
     return unitsOf(d.units) === undefined || (d.meter !== '' && unitsOf(d.meter) === undefined);
   });
 
-  const save = async (items: UsageReadingInput[], source: 1 | 2, message: TextKey) => {
+  const save = exclusive(async (items: UsageReadingInput[], source: 1 | 2, message: TextKey) => {
     setBusy(true);
     setError(undefined);
     try {
       const count = await saveUsageReadings(items, source);
       setDrafts(new Map());
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'usage-readings'] });
       await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'assets', 'depreciation-plan'] });
       notify(t(message, { count }));
@@ -75,7 +80,7 @@ export function UsageReadingsPage() {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const onSave = () =>
     void save(
@@ -104,7 +109,8 @@ export function UsageReadingsPage() {
       setError(parsed.readings.length === 0 ? t('fa.reading.importEmpty') : t('fa.reading.importRejected', { rows: parsed.rejected.join(', ') }));
       return;
     }
-    await save(parsed.readings, 2, 'fa.reading.imported');
+    // Fisierul reincarca tabelul: citirile scrise si nesalvate se pierd numai cu acordul utilizatorului (UI-18).
+    unsavedChanges.whenDiscarded(() => void save(parsed.readings, 2, 'fa.reading.imported'), 'form');
   };
 
   return (
@@ -138,8 +144,11 @@ export function UsageReadingsPage() {
             value={month.slice(0, 7)}
             onChange={(e) => {
               if (e.target.value !== '') {
-                setMonth(`${e.target.value}-01`);
-                setDrafts(new Map());
+                const next = `${e.target.value}-01`;
+                unsavedChanges.whenDiscarded(() => {
+                  setMonth(next);
+                  setDrafts(new Map());
+                }, 'form');
               }
             }}
           />
@@ -185,7 +194,8 @@ export function UsageReadingsPage() {
           <tbody>
             {rows.map((r) => {
               const d = draftOf(r);
-              const editable = canEnter && !r.isLocked;
+              // Randurile lunii vechi raman pe ecran pana sosesc cele noi: pe ele nu se scrie, s-ar salva pe luna noua.
+              const editable = canEnter && !r.isLocked && !readings.isPlaceholderData;
               const badUnits = d.units !== '' && unitsOf(d.units) === undefined;
               const badMeter = d.meter !== '' && unitsOf(d.meter) === undefined;
               return (

@@ -119,18 +119,18 @@ export function descriptiveErrors(
 const blank = (text: string) => (text.trim() === '' ? null : text.trim());
 
 export const registerApi = {
-  async saveDescriptive(asset: AssetDetail, draft: DescriptiveDraft) {
+  async saveDescriptive(id: number, draft: DescriptiveDraft, rowVersion: string) {
     return unwrap(
       await api.PUT('/api/fixed-assets/assets/{id}/descriptive', {
-        params: { path: { id: asset.id } },
+        params: { path: { id } },
         body: {
-          id: asset.id,
+          id,
           name: draft.name.trim(),
           serialNumber: blank(draft.serialNumber),
           manufactureYear: blank(draft.manufactureYear) === null ? null : Number(draft.manufactureYear.trim()),
           warrantyUntil: blank(draft.warrantyUntil),
           notes: blank(draft.notes),
-          rowVersion: asset.rowVersion,
+          rowVersion,
         },
       }),
     );

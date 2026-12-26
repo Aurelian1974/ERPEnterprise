@@ -106,6 +106,15 @@ test('Ecranele M2 se deschid; fișa nouă apare în rapoarte și își tipăreș
   await expect(page.getByRole('heading', { name: 'Fișe mijloace fixe' })).toBeVisible();
   await expect(page.locator('.detail-card').getByText(name).first()).toBeVisible();
   await page.screenshot({ path: `${shots}/m2-01-02-fise.png`, fullPage: true });
+  // UI-18 (R236): trecerea prin alt tab nu pierde ce s-a scris în fișă.
+  const serial = page.locator('.detail-card').getByLabel(/^Serie de fabricație/);
+  const savedSerial = await serial.inputValue();
+  await serial.fill('SN-NESALVAT');
+  await page.getByRole('tab', { name: 'Istoric' }).click();
+  await expect(serial).toBeHidden();
+  await page.getByRole('tab', { name: 'General' }).click();
+  await expect(serial).toHaveValue('SN-NESALVAT');
+  await serial.fill(savedSerial);
   for (const [tab, file] of [
     ['Regimuri', 'regimuri'],
     ['Date tehnice', 'date-tehnice'],

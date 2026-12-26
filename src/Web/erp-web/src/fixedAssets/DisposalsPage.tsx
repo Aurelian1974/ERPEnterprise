@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { formatDate, todayIso } from '../format/date';
 import { decimalText, quantityText } from '../format/money';
 import { t, type TextKey } from '../i18n';
@@ -43,6 +42,9 @@ import {
   type DisposalMemberDraft,
   type ManualKind,
 } from './disposalsApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const kindKey = (kind: string) => `fa.imf.kind.${kind}` as TextKey;
@@ -471,6 +473,7 @@ function DisposalForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const scrap = kind === 'SCRAP';
@@ -490,9 +493,9 @@ function DisposalForm({
   const [busy, setBusy] = useState(false);
   const errors = disposalErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -502,7 +505,7 @@ function DisposalForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addAsset = () =>
     guarded(async () => {
@@ -881,23 +884,7 @@ function DisposalForm({
 }
 
 function DisposalActions({ document, permissions }: { readonly document: Disposal; readonly permissions: readonly string[] }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   const draft = document.status === 1;
   const manual = isManualKind(document.disposalKind);
   return (

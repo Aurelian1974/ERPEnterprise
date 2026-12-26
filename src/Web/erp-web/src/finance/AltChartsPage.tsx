@@ -14,6 +14,7 @@ import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useKeptTabs } from '../components/useKeptTabs';
 import { useMergedDraft } from '../components/useMergedDraft';
 
 type Chart = components['schemas']['ChartDto'];
@@ -128,7 +129,7 @@ export function AltChartsPage() {
 function ChartDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const [tab, setTab] = useState<'accounts' | 'data'>('accounts');
   // Datele rămân montate după prima deschidere: trecerea la conturi nu pierde ce s-a scris în ele (UI-18).
-  const [dataOpened, setDataOpened] = useState(false);
+  const keeps = useKeptTabs(tab, ['accounts', 'data']);
   const chart = useQuery({
     queryKey: [...chartKeys.all, id],
     queryFn: async () => unwrap(await api.GET('/api/finance/charts/{id}', { params: { path: { id } } })),
@@ -163,23 +164,14 @@ function ChartDetail({ id, canManage }: { readonly id: number; readonly canManag
         >
           {t('alt.tab.accounts')}
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'data'}
-          className={tab === 'data' ? 'tab on' : 'tab'}
-          onClick={() => {
-            setTab('data');
-            setDataOpened(true);
-          }}
-        >
+        <button type="button" role="tab" aria-selected={tab === 'data'} className={tab === 'data' ? 'tab on' : 'tab'} onClick={() => setTab('data')}>
           {t('alt.tab.data')}
         </button>
       </div>
       <div hidden={tab !== 'accounts'}>
         <ChartAccounts chart={c} canManage={canManage} />
       </div>
-      {dataOpened && (
+      {keeps('data') && (
         <div hidden={tab !== 'data'}>
           <ChartForm chart={c} canManage={canManage} onSaved={() => undefined} />
         </div>

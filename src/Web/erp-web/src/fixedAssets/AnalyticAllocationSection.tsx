@@ -1,45 +1,28 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { todayIso } from '../format/date';
 import { t } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money, ReversePanel } from './DocumentParts';
 import { analyticAllocationApi, analyticAllocationKeys, previewCounts, useAllocationPreview, useAnalyticAllocations } from './analyticAllocationsApi';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 
 /**
  * Nota de repartizare pe analitice (02.15 M4 3.1, pasul M4.1c; decizia din 10.12.2026): dupa activarea analiticelor de loc si gestiune, soldurile
  * mijloacelor fixe de pe contul sintetic trec pe analiticul fiecarei fise. O singura repartizare nestornata; stornarea o anuleaza.
  */
 export function AnalyticAllocationSection({ canSave }: { readonly canSave: boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [date, setDate] = useState(todayIso());
   const [notes, setNotes] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run } = useServerAction(analyticAllocationKeys.all);
+  const guard = useDraftGuard(canSave ? [date, notes] : null);
   const list = useAnalyticAllocations();
   const preview = useAllocationPreview(date);
   const active = list.data?.find((a) => a.status === 3);
   const counts = previewCounts(preview.data ?? []);
-
-  const run = async (action: () => Promise<unknown>, message: 'fa.alloc.created' | 'fa.alloc.reversed') => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: analyticAllocationKeys.all });
-      notify(t(message));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <section aria-labelledby="fa-alloc-title">
@@ -144,7 +127,16 @@ export function AnalyticAllocationSection({ canSave }: { readonly canSave: boole
               type="button"
               className="btn primary"
               disabled={busy || date === '' || counts.ready === 0}
-              onClick={() => void run(() => analyticAllocationApi.create(date, notes.trim() === '' ? null : notes.trim()), 'fa.alloc.created')}
+              onClick={() =>
+                void run(
+                  () => analyticAllocationApi.create(date, notes.trim() === '' ? null : notes.trim()),
+                  'fa.alloc.created',
+                  () => {
+                    setNotes('');
+                    guard.markClean();
+                  },
+                )
+              }
             >
               {t('fa.alloc.create')}
             </button>

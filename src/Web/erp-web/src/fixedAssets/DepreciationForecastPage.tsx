@@ -21,6 +21,9 @@ import {
   useDepreciationForecast,
   type ForecastConstruction,
 } from './depreciationApi';
+import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useMergedDraft } from '../components/useMergedDraft';
 
 const BOOKS = ['BOOK', 'TAX', 'IFRS'] as const;
 const YEARS = [1, 2, 3, 4, 5] as const;
@@ -78,14 +81,21 @@ export function DepreciationForecastPage() {
               value={fromMonth.slice(0, 7)}
               onChange={(e) => {
                 if (e.target.value !== '') {
-                  setFromMonth(`${e.target.value}-01`);
+                  const next = `${e.target.value}-01`;
+                  unsavedChanges.whenDiscarded(() => setFromMonth(next), 'form');
                 }
               }}
             />
           </label>
           <label>
             {t('fa.forecast.book')}{' '}
-            <select value={bookCode} onChange={(e) => setBookCode(e.target.value)}>
+            <select
+              value={bookCode}
+              onChange={(e) => {
+                const next = e.target.value;
+                unsavedChanges.whenDiscarded(() => setBookCode(next), 'form');
+              }}
+            >
               {BOOKS.map((b) => (
                 <option key={b} value={b}>
                   {b}
@@ -95,7 +105,13 @@ export function DepreciationForecastPage() {
           </label>
           <label>
             {t('fa.forecast.years')}{' '}
-            <select value={years} onChange={(e) => setYears(Number(e.target.value))}>
+            <select
+              value={years}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                unsavedChanges.whenDiscarded(() => setYears(next), 'form');
+              }}
+            >
               {YEARS.map((y) => (
                 <option key={y} value={y}>
                   {t('fa.forecast.yearsOption', { count: y })}
@@ -104,7 +120,14 @@ export function DepreciationForecastPage() {
             </select>
           </label>
           <label>
-            <input type="checkbox" checked={includeConstructions} onChange={(e) => setIncludeConstructions(e.target.checked)} />{' '}
+            <input
+              type="checkbox"
+              checked={includeConstructions}
+              onChange={(e) => {
+                const next = e.target.checked;
+                unsavedChanges.whenDiscarded(() => setIncludeConstructions(next), 'form');
+              }}
+            />{' '}
             {t('fa.forecast.includeConstructions')}
           </label>
           <span className="muted small">{t('fa.forecast.purchasesNote')}</span>
@@ -216,7 +239,8 @@ export function DepreciationForecastPage() {
                   </thead>
                   <tbody>
                     {data.constructions.map((c) => (
-                      <ConstructionRow key={c.constructionId} construction={c} canEdit={canEdit} />
+                      // Alta prognoza, dupa „Renunt”, porneste de la data de pe server, nu de la cea la care s-a renuntat (UI-18).
+                      <ConstructionRow key={`${String(c.constructionId)}-${fromMonth}-${String(years)}-${bookCode}`} construction={c} canEdit={canEdit} />
                     ))}
                   </tbody>
                 </table>
@@ -230,18 +254,20 @@ export function DepreciationForecastPage() {
 }
 
 function ConstructionRow({ construction: c, canEdit }: { readonly construction: ForecastConstruction; readonly canEdit: boolean }) {
-  const [value, setValue] = useState(c.estimatedCommissioningDate ?? '');
+  const exclusive = useExclusive();
+  const { draft, isDirty, set, saved } = useMergedDraft({ value: c.estimatedCommissioningDate ?? '' });
+  const { value } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const changed = value !== (c.estimatedCommissioningDate ?? '');
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setBusy(true);
     setError(undefined);
     try {
       await forecastApi.setEstimatedCommissioning(c.constructionId, value === '' ? null : value);
+      saved(draft);
       await queryClient.invalidateQueries({ queryKey: forecastKeys.all });
       notify(t('fa.forecast.dateSaved', { number: c.number }));
     } catch (e) {
@@ -249,7 +275,7 @@ function ConstructionRow({ construction: c, canEdit }: { readonly construction: 
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <tr>
@@ -262,8 +288,8 @@ function ConstructionRow({ construction: c, canEdit }: { readonly construction: 
       <td>
         {canEdit ? (
           <>
-            <DateInput aria-label={t('fa.forecast.estimatedDateFor', { number: c.number })} value={value} onChange={setValue} />{' '}
-            {changed && (
+            <DateInput aria-label={t('fa.forecast.estimatedDateFor', { number: c.number })} value={value} onChange={(next) => set({ value: next })} />{' '}
+            {isDirty && (
               <button type="button" className="btn ghost" disabled={busy} onClick={() => void save()}>
                 {t('common.save')}
               </button>

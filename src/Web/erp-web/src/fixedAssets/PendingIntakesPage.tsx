@@ -13,6 +13,8 @@ import { dateText } from '../sales/salesApi';
 import { money, useDocumentOptions, type DocumentOptions } from './DocumentParts';
 import { GroupInvoiceMatches } from './GroupTransferPanels';
 import { DocumentTypes, faDocumentApi, usePendingIntakes, wholePieces, type PendingLine, type PendingPick } from './documentsApi';
+import { useExclusive } from '../components/useExclusive';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 
 /** Alegerea pe o linie a cozii: bucatile de generat (implicit tot restul intreg) si grupa (implicit propunerea). */
 interface Choice {
@@ -66,6 +68,7 @@ export function picksByTransaction(lines: readonly PendingLine[], chosen: Readon
  * genereaza ciornele MFI-FF / MFI-NIR (completate apoi in ecranul intrarii) sau linia se trimite inapoi pe cheltuiala („Nu e imobilizare”, cu motiv).
  */
 export function PendingIntakesPage() {
+  const exclusive = useExclusive();
   const queue = usePendingIntakes();
   const options = useDocumentOptions();
   const user = useCurrentUser();
@@ -74,13 +77,17 @@ export function PendingIntakesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { notify } = useNotifier();
-  const [chosen, setChosen] = useState<ReadonlyMap<string, Choice>>(new Map());
+  const [picked, setChosen] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [date, setDate] = useState('');
   const [commission, setCommission] = useState(false);
   const [releasing, setReleasing] = useState<PendingLine | undefined>();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const lines = (queue.data ?? []).filter((l) => l.kind === 1);
+  // Numai liniile inca in coada: una trimisa pe cheltuiala sau preluata de altcineva nu mai tine alegerea nesalvata.
+  const chosen = new Map([...picked].filter(([key]) => lines.some((l) => lineKey(l) === key)));
+  const guard = useUnsavedChanges(canCreate && chosen.size > 0);
 
   if (queue.data === undefined || options.data === undefined) {
     return (
@@ -101,7 +108,6 @@ export function PendingIntakesPage() {
       </div>
     );
   }
-  const lines = queue.data.filter((l) => l.kind === 1);
   const opts = options.data;
   const groups = opts.groups.filter((g) => g.isActive && [1, 2, 3].includes(g.nature));
   const toggle = (line: PendingLine, on: boolean) => {
@@ -127,11 +133,11 @@ export function PendingIntakesPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
 
-  const generate = async () => {
+  const generate = exclusive(async () => {
     setBusy(true);
     setError(undefined);
+    const ids: number[] = [];
     try {
-      const ids: number[] = [];
       for (const group of picksByTransaction(lines, chosen, opts)) {
         const result = await faDocumentApi.generateFromQueue({
           transactionTypeId: group.transactionTypeId,
@@ -141,21 +147,28 @@ export function PendingIntakesPage() {
           sourceDocumentType: group.sourceDocumentType,
         });
         ids.push(...result.intakes.map((x) => x.id));
+        // Ce s-a generat iese pe loc din alegere: daca urmatoarea cerere pica, reincercarea le trimite numai pe celelalte.
+        const sent = new Set(group.lines.map((l) => `${group.sourceDocumentType}:${l.invoiceLineId}`));
+        setChosen((current) => new Map([...current].filter(([key]) => !sent.has(key))));
       }
+      guard.markClean();
       await refresh();
-      setChosen(new Map());
       notify(t('fa.pending.generated', { count: ids.length }));
       if (ids.length > 0) {
         void navigate(`/mijloace-fixe/intrari?id=${ids[0]}`);
       }
     } catch (e) {
       setError(problemMessage(e));
+      if (ids.length > 0) {
+        // O parte din ciorne s-a generat: coada arata ce a ramas de preluat.
+        await refresh();
+      }
     } finally {
       setBusy(false);
     }
-  };
+  });
 
-  const release = async (line: PendingLine) => {
+  const release = exclusive(async (line: PendingLine) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -169,7 +182,7 @@ export function PendingIntakesPage() {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <div className="page wide">
@@ -217,6 +230,7 @@ export function PendingIntakesPage() {
               {lines.map((line) => {
                 const choice = chosen.get(lineKey(line));
                 const whole = wholePieces(line.remainingQty);
+                const hasTransaction = transactionFor(line, opts) !== undefined;
                 return (
                   <tr key={lineKey(line)} className={choice === undefined ? undefined : 'current'}>
                     {canCreate && (
@@ -224,7 +238,7 @@ export function PendingIntakesPage() {
                         <input
                           type="checkbox"
                           checked={choice !== undefined}
-                          disabled={whole === 0}
+                          disabled={whole === 0 || !hasTransaction}
                           aria-label={t('fa.pending.pickLine', { number: line.invoiceNumber })}
                           onChange={(e) => toggle(line, e.target.checked)}
                         />
@@ -251,6 +265,7 @@ export function PendingIntakesPage() {
                           onChange={(e) => update(line, { pieces: e.target.value })}
                         />
                       )}
+                      {!hasTransaction && <div className="muted small">{t('fa.pending.noTransaction')}</div>}
                       {whole === 0 && <div className="muted small">{t('fa.pending.notWhole')}</div>}
                     </td>
                     <td className="num">{money(line.unitValueRon)}</td>

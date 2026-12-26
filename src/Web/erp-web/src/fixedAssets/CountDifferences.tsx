@@ -25,6 +25,8 @@ import {
   type ResolutionDraft,
 } from './differencesApi';
 import { useAssetGroups } from './fixedAssetsApi';
+import { useExclusive } from '../components/useExclusive';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 
 const diffKey = (k: number) => `fa.diff.kind.${String(k)}` as TextKey;
 const resKey = (k: number) => `fa.diff.res.${String(k)}` as TextKey;
@@ -35,6 +37,7 @@ const resKey = (k: number) => `fa.diff.res.${String(k)}` as TextKey;
  * Validarea cere locațiile încheiate (plan 5.3, punctul 6); cu dreptul de forțare, după refuz se poate valida cu motiv.
  */
 export function CountDifferences({ count }: { readonly count: AssetCount }) {
+  const exclusive = useExclusive();
   const editable = count.status === 2;
   const differences = useDifferences(count.id, count.status >= 2 && count.status <= 4);
   const lookups = useDocumentLookups();
@@ -53,7 +56,12 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
   const groupList = useMemo(() => (groups.data ?? []).filter((g) => g.isActive), [groups.data]);
   const rows = differences.data ?? [];
   const draftFor = (d: Difference) => drafts[differenceKey(d)] ?? draftOf(d);
-  const changed = rows.filter((d) => drafts[differenceKey(d)] !== undefined);
+  const changed = rows.filter((d) => {
+    const mine = drafts[differenceKey(d)];
+    // O rezolvare aleasa si apoi scoasa, pe un rand nerezolvat, nu e o modificare: nu are ce se trimite.
+    return mine !== undefined && !(mine.resolutionKind === null && d.resolutionKind === null) && JSON.stringify(mine) !== JSON.stringify(draftOf(d));
+  });
+  const guard = useUnsavedChanges(editable && changed.length > 0);
   const problems = changed.map((d) => resolutionProblem(d, draftFor(d))).filter((p) => p !== undefined);
   const open = rows.filter((d) => draftFor(d).resolutionKind === null).length;
   const shown = rows.filter(
@@ -61,11 +69,12 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
   );
   const set = (d: Difference, change: Partial<ResolutionDraft>) => setDrafts({ ...drafts, [differenceKey(d)]: { ...draftFor(d), ...change } });
 
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
+  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
     setBusy(true);
     setError(undefined);
     try {
       await action();
+      guard.markClean();
       setUnfinished(false);
       setUnfinishedReason('');
       setDrafts({});
@@ -77,7 +86,7 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   if (differences.isError && differences.data === undefined) {
     return <LoadError message={differences.error.message} onRetry={() => void differences.refetch()} />;
@@ -253,7 +262,7 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
                 () =>
                   differencesApi.resolve(
                     count.id,
-                    changed.filter((d) => draftFor(d).resolutionKind !== null).map((d) => resolutionBody(d, draftFor(d))),
+                    changed.map((d) => resolutionBody(d, draftFor(d))),
                   ),
                 'fa.diff.saved',
               )
@@ -293,7 +302,7 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
           <button
             type="button"
             className="btn"
-            disabled={busy || unfinishedReason.trim() === ''}
+            disabled={busy || changed.length > 0 || unfinishedReason.trim() === ''}
             onClick={() => void run(() => differencesApi.validate(count.id, count.rowVersion, unfinishedReason.trim()), 'fa.diff.validated')}
           >
             {t('fa.diff.validateUnfinished')}

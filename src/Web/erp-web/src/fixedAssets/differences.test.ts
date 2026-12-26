@@ -54,6 +54,9 @@ describe('rezolvările diferențelor', () => {
     expect(resolutionProblem(missing, { ...draftOf(missing), resolutionKind: RES.CHARGED, chargeEmployeeId: 3 })).toBe('fa.diff.problem.charge');
     expect(resolutionProblem(missing, { ...draftOf(missing), resolutionKind: RES.CHARGED, chargeEmployeeId: 3, chargeAmount: '1.200,50' })).toBeUndefined();
     expect(resolutionProblem(missing, { ...draftOf(missing), resolutionKind: RES.SCAN_ERROR })).toBe('fa.diff.problem.reason');
+    const resolved = diff({ resolutionKind: RES.SCAN_ERROR, reason: 'x' });
+    expect(resolutionProblem(missing, { ...draftOf(missing), resolutionKind: null })).toBeUndefined();
+    expect(resolutionProblem(resolved, { ...draftOf(resolved), resolutionKind: null })).toBe('fa.diff.problem.cleared');
     const extra = diff({ assetCountLineId: null, assetCountScanId: 44, differenceKind: DIFF.EXTRA, lineKind: null });
     expect(resolutionProblem(extra, { ...draftOf(extra), resolutionKind: RES.SURPLUS, fairValue: '600' })).toBe('fa.diff.problem.surplus');
     expect(resolutionProblem(extra, { ...draftOf(extra), resolutionKind: RES.SURPLUS, fairValue: '600', assetGroupId: 2 })).toBeUndefined();

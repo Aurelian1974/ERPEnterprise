@@ -33,6 +33,10 @@ import {
   type Construction,
 } from './documentsApi';
 import { parseAmount } from './fixedAssetsApi';
+import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useDocumentAction, useServerAction } from '../components/useServerAction';
 
 const STATUSES = [1, 2, 3, 9] as const;
 const statusKey = (status: number) => `fa.inc.status.${status}` as TextKey;
@@ -187,7 +191,7 @@ function ConstructionPanel({ id, options, canManage }: { readonly id: number; re
           </div>
         </div>
       </div>
-      <ConstructionForm key={data.rowVersion} construction={data} options={options} canSave={canManage && open} onSaved={() => undefined} />
+      <ConstructionForm construction={data} options={options} canSave={canManage && open} onSaved={() => undefined} />
       <CostsTable construction={data} canManage={canManage && open} />
       {canManage && open && (
         <>
@@ -224,6 +228,7 @@ function ConstructionForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const baseline = useMemo<HeaderDraft>(
@@ -238,16 +243,15 @@ function ConstructionForm({
     }),
     [construction, options.groups],
   );
-  const [draft, setDraft] = useState(baseline);
+  // Costurile adaugate mai jos schimba versiunea investitiei; antetul scris si nesalvat ramane (UI-18).
+  const { draft, isDirty, set, version, saved: keep } = useMergedDraft<HeaderDraft>(baseline, construction?.rowVersion ?? null);
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
   const budget = draft.budget.trim() === '' ? null : parseAmount(draft.budget);
   const invalid = draft.name.trim() === '' || draft.assetGroupId === null || draft.projectId === null || budget === undefined;
   const projects = options.lookups.dimensions.filter((d) => d.dimensionType === 'PROJECT');
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
@@ -261,18 +265,18 @@ function ConstructionForm({
         targetClassificationId: construction?.targetClassificationId ?? null,
         budget: decimalOrNull(budget),
         notes: draft.notes.trim() === '' ? null : draft.notes.trim(),
-        rowVersion: construction?.rowVersion ?? null,
+        rowVersion: version,
       });
+      keep(draft, saved.rowVersion);
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.constructions });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   return (
     <fieldset disabled={!canSave}>
@@ -280,18 +284,18 @@ function ConstructionForm({
       <div className="cols3">
         <label className="stacked">
           {t('fa.asset.name')}
-          <input className="cell-input" value={draft.name} maxLength={200} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <input className="cell-input" value={draft.name} maxLength={200} onChange={(e) => set({ name: e.target.value })} />
         </label>
         <label className="stacked">
           {t('fa.inc.startDate')}
-          <DateInput value={draft.startDate} required onChange={(value) => setDraft({ ...draft, startDate: value })} aria-label={t('fa.inc.startDate')} />
+          <DateInput value={draft.startDate} required onChange={(value) => set({ startDate: value })} aria-label={t('fa.inc.startDate')} />
         </label>
         <label className="stacked">
           {t('fa.doc.group')}
           <select
             className="cell-input"
             value={draft.assetGroupId ?? ''}
-            onChange={(e) => setDraft({ ...draft, assetGroupId: e.target.value === '' ? null : Number(e.target.value) })}
+            onChange={(e) => set({ assetGroupId: e.target.value === '' ? null : Number(e.target.value) })}
           >
             <option value="">{t('common.select')}</option>
             {options.groups
@@ -306,7 +310,7 @@ function ConstructionForm({
           <select
             className="cell-input"
             value={draft.projectId ?? ''}
-            onChange={(e) => setDraft({ ...draft, projectId: e.target.value === '' ? null : Number(e.target.value) })}
+            onChange={(e) => set({ projectId: e.target.value === '' ? null : Number(e.target.value) })}
           >
             <option value="">{t('common.select')}</option>
             {projects.map((p) => (
@@ -319,7 +323,7 @@ function ConstructionForm({
           <select
             className="cell-input"
             value={draft.targetAssetGroupId ?? ''}
-            onChange={(e) => setDraft({ ...draft, targetAssetGroupId: e.target.value === '' ? null : Number(e.target.value) })}
+            onChange={(e) => set({ targetAssetGroupId: e.target.value === '' ? null : Number(e.target.value) })}
           >
             <option value="">—</option>
             {options.groups
@@ -336,19 +340,19 @@ function ConstructionForm({
             inputMode="decimal"
             value={draft.budget}
             aria-invalid={budget === undefined}
-            onChange={(e) => setDraft({ ...draft, budget: e.target.value })}
+            onChange={(e) => set({ budget: e.target.value })}
           />
         </label>
       </div>
       <label className="stacked">
         {t('fa.asset.notes')}
-        <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+        <textarea className="cell-input" rows={2} maxLength={1000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
       </label>
       {canSave && (
         <>
           <ErrorBanner message={error} />
           <div className="actions">
-            <button type="button" className="btn primary" disabled={(!dirty && construction !== undefined) || saving || invalid} onClick={() => void save()}>
+            <button type="button" className="btn primary" disabled={(!isDirty && construction !== undefined) || saving || invalid} onClick={() => void save()}>
               {t('common.save')}
             </button>
           </div>
@@ -358,31 +362,8 @@ function ConstructionForm({
   );
 }
 
-function useRun() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey): Promise<boolean> => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-      return true;
-    } catch (e) {
-      setError(problemMessage(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, run };
-}
-
 function CancelConstruction({ construction }: { readonly construction: Construction }) {
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />
@@ -407,7 +388,7 @@ function CancelConstruction({ construction }: { readonly construction: Construct
 const costKindKey = (kind: number) => `fa.inc.costKind.${kind}` as TextKey;
 
 function CostsTable({ construction, canManage }: { readonly construction: Construction; readonly canManage: boolean }) {
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useServerAction(['fixed-assets']);
   const [reversing, setReversing] = useState<number | undefined>();
   return (
     <fieldset>
@@ -479,11 +460,12 @@ function CostsTable({ construction, canManage }: { readonly construction: Constr
 
 /** Dobanda capitalizabila (M2.5b): cu politica firmei si in BOOK („231.INV = 722”, cu centrul de cost), altfel doar in IFRS; serverul alege dupa setari. */
 function InterestForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useServerAction(['fixed-assets']);
   const [date, setDate] = useState(todayIso());
   const [amount, setAmount] = useState('');
   const [costCenterId, setCostCenterId] = useState<number | null>(null);
   const [description, setDescription] = useState('');
+  const guard = useDraftGuard([date, amount, costCenterId, description]);
   const value = parseAmount(amount);
   return (
     <fieldset>
@@ -531,12 +513,12 @@ function InterestForm({ construction, options }: { readonly construction: Constr
                   description: description.trim() === '' ? null : description.trim(),
                 }),
               'fa.inc.interestAdded',
-            ).then((ok) => {
-              if (ok) {
+              () => {
                 setAmount('');
                 setDescription('');
-              }
-            })
+                guard.markClean();
+              },
+            )
           }
         >
           {t('fa.inc.addInterest')}
@@ -548,11 +530,12 @@ function InterestForm({ construction, options }: { readonly construction: Constr
 
 /** Manopera si regia proprie a lunii: „231.INV = 722”, cu centrul de cost. */
 function LaborForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useServerAction(['fixed-assets']);
   const [date, setDate] = useState(todayIso());
   const [amount, setAmount] = useState('');
   const [costCenterId, setCostCenterId] = useState<number | null>(null);
   const [description, setDescription] = useState('');
+  const guard = useDraftGuard([date, amount, costCenterId, description]);
   const value = parseAmount(amount);
   return (
     <fieldset>
@@ -599,12 +582,12 @@ function LaborForm({ construction, options }: { readonly construction: Construct
                   description: description.trim() === '' ? null : description.trim(),
                 }),
               'fa.inc.laborAdded',
-            ).then((ok) => {
-              if (ok) {
+              () => {
                 setAmount('');
                 setDescription('');
-              }
-            })
+                guard.markClean();
+              },
+            )
           }
         >
           {t('fa.inc.addLabor')}
@@ -617,9 +600,10 @@ function LaborForm({ construction, options }: { readonly construction: Construct
 /** „Adaugă la investiție”: liniile de investitie din coada (Kind 2) ale proiectului investitiei, cu tot restul. */
 function InvoicesForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
   const queue = usePendingIntakes();
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useServerAction(['fixed-assets']);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const lines = (queue.data ?? []).filter((l) => l.kind === 2 && l.projectId === construction.projectId);
+  const guard = useUnsavedChanges(lines.some((l) => chosen.has(l.lineId)));
   const transaction = options.lookups.transactions.find((x) => x.documentType === 'FixedAssets.ConstructionCost' && x.behavior === 'Construction.AddInvoice');
   if (lines.length === 0 || transaction === undefined) {
     return null;
@@ -674,7 +658,11 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
                   lines: lines.filter((l) => chosen.has(l.lineId)).map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: l.remainingQty })),
                 }),
               'fa.inc.invoicesAdded',
-            ).then((ok) => ok && setChosen(new Set()))
+              () => {
+                setChosen(new Set());
+                guard.markClean();
+              },
+            )
           }
         >
           {t('fa.inc.addInvoices')}
@@ -687,9 +675,10 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
 /** Bonurile de consum validate pe proiectul investitiei (INC-BC): materialele contate deja „231.INV = 3xx”; adaugarea nu mai face nota, doar acumuleaza costul. */
 function StockIssuesForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
   const queue = useConstructionStockIssues(construction.id);
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useServerAction(['fixed-assets']);
   const [picked, setPicked] = useState<ReadonlyMap<number, string>>(new Map());
   const lines = queue.data ?? [];
+  const guard = useUnsavedChanges(lines.some((l) => picked.has(l.lineId)));
   const transaction = options.lookups.transactions.find(
     (x) => x.documentType === 'FixedAssets.ConstructionCost' && x.behavior === 'Construction.AddStockIssue',
   );
@@ -781,7 +770,11 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
                     .map((l) => ({ documentId: l.documentId, lineId: l.lineId, qty: decimalOf(parseAmount(picked.get(l.lineId) ?? '') ?? 0) })),
                 }),
               'fa.inc.stockIssuesAdded',
-            ).then((ok) => ok && setPicked(new Map()))
+              () => {
+                setPicked(new Map());
+                guard.markClean();
+              },
+            )
           }
         >
           {t('fa.inc.addInvoices')}
@@ -798,13 +791,15 @@ interface SettleLine {
 
 /** Decontarea (MFI-INC): fisele noi cu partea fiecareia dupa metoda; serverul repartizeaza si creeaza ciorna de intrare, completata apoi in ecranul intrarii. */
 function SettleForm({ construction, options }: { readonly construction: Construction; readonly options: DocumentOptions }) {
+  const exclusive = useExclusive();
   const navigate = useNavigate();
-  const { busy, error, run } = useRun();
+  const { busy, error, run } = useServerAction(['fixed-assets']);
   const [date, setDate] = useState(todayIso());
   const [method, setMethod] = useState<number>(1);
   const [amount, setAmount] = useState('');
   const [commission, setCommission] = useState(false);
   const [lines, setLines] = useState<readonly SettleLine[]>([{ line: emptyLine(construction.targetAssetGroupId), share: '100' }]);
+  const guard = useDraftGuard([date, method, amount, commission, lines]);
   const partial = amount.trim() === '' ? null : parseAmount(amount);
   const invalid =
     partial === undefined ||
@@ -813,9 +808,9 @@ function SettleForm({ construction, options }: { readonly construction: Construc
     );
   const setLine = (index: number, patch: Partial<SettleLine>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
 
-  const settle = async () => {
+  const settle = exclusive(async () => {
     let intakeId: number | undefined;
-    const ok = await run(async () => {
+    const action = async () => {
       const saved = await faDocumentApi.settle({
         constructionId: construction.id,
         documentDate: date,
@@ -832,11 +827,11 @@ function SettleForm({ construction, options }: { readonly construction: Construc
         })),
       });
       intakeId = saved.id;
-    }, 'fa.inc.settledDone');
-    if (ok && intakeId !== undefined) {
+    };
+    if ((await run(action, 'fa.inc.settledDone', guard.markClean)) && intakeId !== undefined) {
       void navigate(`/mijloace-fixe/intrari?id=${intakeId}`);
     }
-  };
+  });
 
   return (
     <fieldset>

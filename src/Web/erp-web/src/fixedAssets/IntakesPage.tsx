@@ -8,7 +8,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -42,6 +41,9 @@ import {
 } from './documentsApi';
 import { parseAmount } from './fixedAssetsApi';
 import { GroupTransferOrigin } from './GroupTransferPanels';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const STATUSES = [1, 2, 3, 4] as const;
 const statusKey = (status: number) => `fa.doc.status.${status}` as TextKey;
@@ -236,23 +238,7 @@ function IntakePanel({
 
 /** Actiunile dupa stare si drepturi: validarea si anularea ciornei, stornarea intrarii validate. */
 function IntakeActions({ intake, can }: { readonly intake: Intake; readonly can: (permission: string) => boolean }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />
@@ -368,6 +354,7 @@ function ManualIntakeForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const codeOf = (id: number | null) => (id == null ? '' : (options.classifications.find((c) => c.id === id)?.code ?? ''));
@@ -398,7 +385,7 @@ function ManualIntakeForm({
   const [saving, setSaving] = useState(false);
   const errors = manualErrors(draft.lines, options);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const transaction = options.lookups.transactions.find((x) => x.id === transactionId);
   const fieldError = (key: string) => {
     const message = errors[key];
@@ -411,7 +398,7 @@ function ManualIntakeForm({
   const setLine = (index: number, patch: Partial<ManualLine>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
@@ -441,16 +428,16 @@ function ManualIntakeForm({
           books: manualBooks(l),
         })),
       });
+      markClean();
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.intakes });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   return (
     <>
@@ -597,6 +584,7 @@ function ManualIntakeForm({
 
 /** Ciorna generata din sursa (coada, decontarea): se completeaza pe loc fiecare fisa; valorile si bucatile raman cele generate. */
 function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: DocumentOptions; readonly intake: Intake; readonly canSave: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const codeOf = (id: number | null) => (id == null ? '' : (options.classifications.find((c) => c.id === id)?.code ?? ''));
@@ -633,9 +621,9 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
     (l, i) => Object.keys(lineErrors(l, options.classifications)).length > 0 || (sameGroup(i) && Object.keys(bookErrors(draft.books[i] ?? [])).length > 0),
   );
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
     try {
@@ -658,6 +646,7 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
           };
         }),
       });
+      markClean();
       await queryClient.invalidateQueries({ queryKey: faDocumentKeys.intakes });
       notify(t('fa.doc.saved'));
     } catch (e) {
@@ -665,7 +654,7 @@ function GeneratedIntakeForm({ options, intake, canSave }: { readonly options: D
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   return (
     <>

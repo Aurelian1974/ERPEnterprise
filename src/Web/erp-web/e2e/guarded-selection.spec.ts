@@ -216,3 +216,61 @@ test('Alocare: „Rămân” la alt partener readuce partenerul în câmp, cu li
   await expect(field).toHaveValue('Partener 8');
   await expect(mark).not.toBeChecked();
 });
+
+// Selectorul de dată Syncfusion își arată singur data scrisă: când filtrul e refuzat, trebuie să revină la cea a listei.
+test('Obiecte în folosință: „Rămân” la altă dată readuce data listei și păstrează seria scrisă', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  const row = {
+    id: 1,
+    itemId: 1,
+    itemCode: 'BOR',
+    itemName: 'Bormașină',
+    uomCode: 'BUC',
+    individualNumber: 'OF-1',
+    quantity: '1',
+    unitValue: '500.00',
+    value: '500.00',
+    issuedOn: '2026-12-01',
+    placedOn: '2026-12-01',
+    employeeId: null,
+    employeeName: null,
+    locationId: null,
+    locationName: null,
+    costCenterId: null,
+    costCenterName: null,
+    issueId: 1,
+    issueNumber: 'BDF-1',
+    transactionCode: 'BDF',
+    serialNumber: null,
+  };
+  const asked: (string | null)[] = [];
+  await page.route('**/api/fixed-assets/in-use/records*', (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get('atDate'));
+    return route.fulfill({ json: { rows: [row], total: 1, value: '500.00' } });
+  });
+  await page.goto('/mijloace-fixe/obiecte-folosinta');
+  const date = page.getByRole('combobox', { name: 'La data' });
+  await expect(date).toHaveValue(/^\d\d\.\d\d\.\d{4}$/);
+  const listDate = await date.inputValue();
+  await page
+    .getByRole('row', { name: /Bormașină/ })
+    .getByRole('button', { name: 'Modifică' })
+    .click();
+  const serial = page.getByRole('textbox', { name: 'Serie' });
+  await serial.fill('SN-1');
+  const before = asked.length;
+
+  await date.fill('01.02.2026');
+  await date.press('Tab');
+  const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
+  await unsaved.getByRole('button', { name: 'Rămân' }).click();
+  await expect(date).toHaveValue(listDate);
+  await expect(serial).toHaveValue('SN-1');
+  expect(asked).toHaveLength(before);
+
+  await date.fill('01.02.2026');
+  await date.press('Tab');
+  await unsaved.getByRole('button', { name: 'Renunț la modificări' }).click();
+  await expect.poll(() => asked.at(-1)).toBe('2026-02-01');
+  await expect(date).toHaveValue('01.02.2026');
+});

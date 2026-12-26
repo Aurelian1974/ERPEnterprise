@@ -13,6 +13,8 @@ import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import { printInUseLabels } from './labelsApi';
 import { IN_USE_PAGE_SIZE, inUseApi, inUseKeys, useInUseRecords, type InUseFilters, type InUseRecordRow } from './inUseApi';
+import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 
@@ -21,6 +23,7 @@ const idOf = (value: string) => (value === '' ? null : Number(value));
  * Cantitatea și valoarea vin din jurnalul mișcărilor; lista e paginată pe server.
  */
 export function InUsePage() {
+  const exclusive = useExclusive();
   const user = useCurrentUser();
   const canIssue = (user.data?.permissions ?? []).includes('FixedAssets.InUse.Issue');
   const canPrint = (user.data?.permissions ?? []).includes('FixedAssets.Label.Print');
@@ -34,7 +37,7 @@ export function InUsePage() {
     else next.set(r.id, r.individualNumber ?? r.itemCode);
     setSelected(next);
   };
-  const printSelected = async () => {
+  const printSelected = exclusive(async () => {
     setPrinting(true);
     try {
       await printInUseLabels([...selected.keys()], [...selected.values()], 1, 1);
@@ -45,11 +48,12 @@ export function InUsePage() {
     } finally {
       setPrinting(false);
     }
-  };
+  });
   const lookups = useDocumentLookups();
   const [filters, setFilters] = useState<InUseFilters>({ atDate: todayIso(), employeeId: null, locationId: null, search: '', skip: 0 });
   const records = useInUseRecords(filters);
-  const update = (patch: Partial<InUseFilters>) => setFilters({ ...filters, ...patch, skip: patch.skip ?? 0 });
+  // Alt filtru sau alta pagina scoate randul din lista, cu seria scrisa si nesalvata in el (UI-18).
+  const update = (patch: Partial<InUseFilters>) => unsavedChanges.whenDiscarded(() => setFilters({ ...filters, ...patch, skip: patch.skip ?? 0 }), 'form');
   const data = records.data;
 
   return (
@@ -163,7 +167,7 @@ export function InUsePage() {
                     <span className="mono">{r.itemCode}</span> {r.itemName}
                   </td>
                   <td>
-                    <SerialCell row={r} canEdit={canIssue} />
+                    <SerialCell key={JSON.stringify(filters)} row={r} canEdit={canIssue} />
                   </td>
                   <td>{r.employeeName ?? '—'}</td>
                   <td>
@@ -217,13 +221,15 @@ export function InUsePage() {
 
 /** Seria pozitiei (plan 5.1, E9): afișată; cu dreptul de dare în folosință se modifică pe loc. */
 function SerialCell({ row, canEdit }: { readonly row: InUseRecordRow; readonly canEdit: boolean }) {
+  const exclusive = useExclusive();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(row.serialNumber ?? '');
+  useUnsavedChanges(editing && value !== (row.serialNumber ?? ''));
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setBusy(true);
     try {
       await inUseApi.setSerialNumber(row.id, value);
@@ -235,7 +241,7 @@ function SerialCell({ row, canEdit }: { readonly row: InUseRecordRow; readonly c
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   if (!editing) {
     return (

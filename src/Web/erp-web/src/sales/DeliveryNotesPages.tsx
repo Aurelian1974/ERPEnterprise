@@ -121,10 +121,8 @@ export function DeliveryNotesPage() {
           <GenerationWizard
             documentType="Sales.DeliveryNote"
             onManual={(tx) => void navigate(`/vanzari/avize/nou?tx=${tx.id}${tx.behavior === CONSIGNMENT ? '&consignatie=1' : ''}`)}
-            onGenerate={async (tx, picks) => {
-              const saved = await deliveryApi.generateNote(tx.id, picks);
-              void navigate(`/vanzari/avize/${saved.id}`);
-            }}
+            onGenerate={(tx, picks) => deliveryApi.generateNote(tx.id, picks)}
+            onGenerated={(saved) => void navigate(`/vanzari/avize/${saved.id}`)}
             onClose={() => setWizard(false)}
           />
         </section>

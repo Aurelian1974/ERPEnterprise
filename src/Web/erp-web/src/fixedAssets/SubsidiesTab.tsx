@@ -1,18 +1,19 @@
 import { decimalOf } from '../format/money';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { problemMessage, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { formatAmount } from '../finance/cashApi';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { parseAmount } from './fixedAssetsApi';
 import { assetKeys, type AssetDetail } from './registerApi';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useServerAction } from '../components/useServerAction';
 
 // Tab-ul „Subvenții” al fisei (M7, raspunsul 14 al contabilului): subventiile pentru investitii 4751/4752/4758 urmarite pe fisa;
 // incasarea o inregistreaza Finantele, iar rularea de amortizare le reia pe venituri (7584) proportional cu amortizarea.
@@ -61,34 +62,17 @@ const subsidyKey = (assetId: number) => [...assetKeys.detail(assetId), 'subsidie
 export function SubsidiesTab({ asset }: { readonly asset: AssetDetail }) {
   const user = useCurrentUser();
   const canEdit = (user.data?.permissions.includes('FixedAssets.Intake.Validate') ?? false) && asset.status >= 1 && asset.status <= 3;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const query = useQuery({
     queryKey: subsidyKey(asset.id),
     queryFn: async () => unwrap(await api.GET('/api/fixed-assets/assets/{id}/subsidies', { params: { path: { id: asset.id } } })),
   });
   const [draft, setDraft] = useState<SubsidyDraft>(emptySubsidy);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run } = useServerAction(subsidyKey(asset.id));
+  const guard = useUnsavedChanges(canEdit && JSON.stringify(draft) !== JSON.stringify(emptySubsidy));
   const errors = subsidyErrors(draft);
 
-  const run = async (action: () => Promise<unknown>, message: TextKey) => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: subsidyKey(asset.id) });
-      notify(t(message));
-      return true;
-    } catch (e) {
-      setError(problemMessage(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const add = async () => {
-    const ok = await run(
+  const add = () =>
+    run(
       async () =>
         unwrap(
           await api.POST('/api/fixed-assets/assets/{id}/subsidies', {
@@ -97,11 +81,11 @@ export function SubsidiesTab({ asset }: { readonly asset: AssetDetail }) {
           }),
         ),
       'fa.subsidy.added',
+      () => {
+        setDraft(emptySubsidy);
+        guard.markClean();
+      },
     );
-    if (ok) {
-      setDraft(emptySubsidy);
-    }
-  };
   const remove = (id: number) =>
     run(
       async () =>

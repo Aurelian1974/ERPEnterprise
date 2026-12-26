@@ -18,6 +18,7 @@ export function useNotifications(enabled: boolean) {
     enabled,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/notifications', { params: { query: { Take: 20 } }, signal })),
     refetchInterval: notificationPollMs,
+    meta: { background: true },
     placeholderData: (previous) => previous,
   });
 }

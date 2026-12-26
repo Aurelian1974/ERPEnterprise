@@ -7,9 +7,10 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { assetKeys, type AssetDetail } from './registerApi';
+import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 
 // Tab-ul „Date tehnice” al fisei (M2 3.1, pasul M2.7e): proprietatile configurabile ale Nucleului cu EntityType = Asset (Configurare › Proprietati),
 // grupate pe sectiuni; regulile de tip si proprietatile obligatorii se verifica si pe server (02.01 3.2).
@@ -127,36 +128,36 @@ export function technicalErrors(draft: TechnicalDraft, definitions: readonly Def
 
 /** Tab-ul „Date tehnice”: editabil cu dreptul FixedAssets.Asset.EditDescriptive cat fisa nu e anulata. */
 export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
+  const exclusive = useExclusive();
   const data = asset.technicalData;
   const user = useCurrentUser();
   const canEdit = (user.data?.permissions.includes('FixedAssets.Asset.EditDescriptive') ?? false) && asset.status !== 9 && asset.status !== 0;
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const baseline = useMemo(() => (data == null ? {} : technicalDraftOf(data)), [data]);
-  const [draft, setDraft] = useState<TechnicalDraft>(baseline);
+  const { draft, isDirty, set: setDraft, version, saved } = useMergedDraft<TechnicalDraft>(baseline, asset.rowVersion);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
   const definitions = useMemo(() => data?.definitions ?? [], [data]);
   const errors = technicalErrors(draft, definitions);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  useUnsavedChanges(dirty && canEdit);
 
   if (data == null || definitions.length === 0) {
     return <p className="muted">{t('fa.tech.empty')}</p>;
   }
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setServerErrors({});
     setSaving(true);
     try {
-      unwrap(
+      const newVersion = unwrap(
         await api.PUT('/api/fixed-assets/assets/{id}/technical-data', {
           params: { path: { id: asset.id } },
-          body: { id: asset.id, values: technicalValues(draft, definitions), rowVersion: asset.rowVersion },
+          body: { id: asset.id, values: technicalValues(draft, definitions), rowVersion: version ?? asset.rowVersion },
         }),
       );
+      saved(draft, newVersion);
       await queryClient.invalidateQueries({ queryKey: assetKeys.all });
       notify(t('fa.tech.saved'));
     } catch (e) {
@@ -175,9 +176,9 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
     } finally {
       setSaving(false);
     }
-  };
+  });
 
-  const set = (id: number, value: string | readonly string[]) => setDraft({ ...draft, [id]: value });
+  const set = (id: number, value: string | readonly string[]) => setDraft({ [id]: value });
   const input = (d: Definition) => {
     const raw = draft[d.id];
     const value = scalar(raw);
@@ -286,10 +287,10 @@ export function TechnicalDataTab({ asset }: { readonly asset: AssetDetail }) {
       <ErrorBanner message={error} />
       {canEdit && (
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={!dirty || saving} onClick={() => setDraft(baseline)}>
+          <button type="button" className="btn ghost" disabled={!isDirty || saving} onClick={() => setDraft(baseline)}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!dirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
+          <button type="button" className="btn primary" disabled={!isDirty || saving || Object.keys(errors).length > 0} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>

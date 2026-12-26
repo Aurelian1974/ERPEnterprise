@@ -1,11 +1,8 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { problemMessage } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
@@ -15,6 +12,9 @@ import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import { parseAmount } from './fixedAssetsApi';
 import { thirdPartyApi, thirdPartyKeys, totalsByAccount, useThirdPartyAssets, type ThirdPartyAsset, type ThirdPartyDraft } from './thirdPartyApi';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 
 const kindKey = (kind: number) => `fa.bt.kind.${String(kind)}` as TextKey;
 const statusKey = (status: number) => `fa.bt.status.${String(status)}` as TextKey;
@@ -72,39 +72,24 @@ export function ThirdPartyAssetsPage() {
     ...(expiring ? { days: 90 } : {}),
   };
   const lookups = useDocumentLookups();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [draft, setDraft] = useState<ThirdPartyDraft | undefined>();
   const [valueText, setValueText] = useState('');
   const [closing, setClosing] = useState<{ row: ThirdPartyAsset; returnedOn: string } | undefined>();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, setError, run } = useServerAction(thirdPartyKeys.all);
+  const guard = useDraftGuard([draft, valueText, closing?.returnedOn]);
   const rows = list.data ?? [];
   const employees = lookups.data?.employees ?? [];
   const locations = lookups.data?.locations ?? [];
 
-  const edit = (d: ThirdPartyDraft) => {
+  /** Fisa sau restituirea deschisa e punctul de pornire al modificarilor; fara argument, se inchid amandoua. */
+  const show = (d?: ThirdPartyDraft, close?: { row: ThirdPartyAsset; returnedOn: string }) => {
     setError(undefined);
-    setClosing(undefined);
     setDraft(d);
-    setValueText(d.declaredValue === 0 ? '' : String(d.declaredValue).replace('.', ','));
+    setValueText(d === undefined || d.declaredValue === 0 ? '' : String(d.declaredValue).replace('.', ','));
+    setClosing(close);
+    guard.markClean();
   };
-
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: thirdPartyKeys.all });
-      notify(t(done));
-      setDraft(undefined);
-      setClosing(undefined);
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const finish = () => show();
 
   const value = parseAmount(valueText);
   const valid = draft !== undefined && draft.name.trim() !== '' && draft.owner !== undefined && draft.locationId > 0 && value !== undefined && value >= 0;
@@ -121,7 +106,7 @@ export function ThirdPartyAssetsPage() {
         </div>
         <div className="actions">
           <ReportExport path="/api/fixed-assets/reports/third-party/export" query={exportQuery} fileName="bunuri-terti.xlsx" />
-          <button type="button" className="btn primary" onClick={() => edit(emptyDraft())}>
+          <button type="button" className="btn primary" onClick={() => openRecord(draft, emptyDraft(), show)}>
             {t('fa.bt.new')}
           </button>
         </div>
@@ -256,11 +241,11 @@ export function ThirdPartyAssetsPage() {
               type="button"
               className="btn primary"
               disabled={!valid || busy}
-              onClick={() => void run(() => thirdPartyApi.save({ ...draft, declaredValue: value ?? 0 }), 'fa.bt.saved')}
+              onClick={() => void run(() => thirdPartyApi.save({ ...draft, declaredValue: value ?? 0 }), 'fa.bt.saved', finish)}
             >
               {t('common.save')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>
+            <button type="button" className="btn ghost" onClick={finish}>
               {t('common.cancel')}
             </button>
           </div>
@@ -281,7 +266,7 @@ export function ThirdPartyAssetsPage() {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => thirdPartyApi.close(closing.row.id, false, closing.returnedOn, closing.row.rowVersion), 'fa.bt.returned')}
+              onClick={() => void run(() => thirdPartyApi.close(closing.row.id, false, closing.returnedOn, closing.row.rowVersion), 'fa.bt.returned', finish)}
             >
               {t('fa.bt.return')}
             </button>
@@ -289,11 +274,11 @@ export function ThirdPartyAssetsPage() {
               type="button"
               className="btn danger"
               disabled={busy}
-              onClick={() => void run(() => thirdPartyApi.close(closing.row.id, true, null, closing.row.rowVersion), 'fa.bt.cancelled')}
+              onClick={() => void run(() => thirdPartyApi.close(closing.row.id, true, null, closing.row.rowVersion), 'fa.bt.cancelled', finish)}
             >
               {t('fa.bt.cancel')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => setClosing(undefined)}>
+            <button type="button" className="btn ghost" onClick={finish}>
               {t('common.cancel')}
             </button>
           </div>
@@ -336,17 +321,13 @@ export function ThirdPartyAssetsPage() {
                   <td>
                     {r.status === 1 && (
                       <>
-                        <button type="button" className="btn ghost small" onClick={() => edit(fromRow(r))}>
+                        <button type="button" className="btn ghost small" onClick={() => openRecord(draft, fromRow(r), show)}>
                           {t('common.edit')}
                         </button>
                         <button
                           type="button"
                           className="btn ghost small"
-                          onClick={() => {
-                            setDraft(undefined);
-                            setError(undefined);
-                            setClosing({ row: r, returnedOn: todayIso() });
-                          }}
+                          onClick={() => openRecord(closing?.row, r, (row) => show(undefined, { row, returnedOn: todayIso() }))}
                         >
                           {t('fa.bt.return')}
                         </button>

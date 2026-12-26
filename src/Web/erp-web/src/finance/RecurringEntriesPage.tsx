@@ -136,7 +136,13 @@ export function RecurringEntriesPage() {
               </thead>
               <tbody>
                 {templates.map((x) => (
-                  <tr key={x.id} className="clickable" tabIndex={0} onClick={() => open(x)} onKeyDown={(e) => e.key === 'Enter' && open(x)}>
+                  <tr
+                    key={x.id}
+                    className="clickable"
+                    tabIndex={0}
+                    onClick={() => open(x)}
+                    onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && open(x)}
+                  >
                     <td>
                       {x.name}
                       <div className="muted small">

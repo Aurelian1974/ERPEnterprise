@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -32,6 +31,9 @@ import {
   type ImpairmentLineDraft,
   type ValueChange,
 } from './valueChangesApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string) => (iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
@@ -298,13 +300,14 @@ function ImpairmentBooks({ document }: { readonly document: ValueChange }) {
 
 /** Documentele justificative (raportul de evaluare): lista, descarcarea si atasarea cat timp documentul e ciorna (65430 la validare fara ele). */
 export function JustificationAttachments({ document, canAttach }: { readonly document: ValueChange; readonly canAttach: boolean }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const list = useValueChangeAttachments(document.id);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const attach = async (file: File) => {
+  const attach = exclusive(async (file: File) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -317,7 +320,7 @@ export function JustificationAttachments({ document, canAttach }: { readonly doc
       setBusy(false);
       if (input.current !== null) input.current.value = '';
     }
-  };
+  });
   return (
     <fieldset>
       <legend>{t('fa.dep.attachments')}</legend>
@@ -384,6 +387,7 @@ function ImpairmentForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -411,11 +415,11 @@ function ImpairmentForm({
   const reversal = document?.changeKind === IMPAIRMENT_REVERSAL;
   const errors = impairmentErrors(draft.date, draft.lines);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (index: number, patch: Partial<ImpairmentLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -425,7 +429,7 @@ function ImpairmentForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addAsset = () =>
     guarded(async () => {
@@ -456,9 +460,9 @@ function ImpairmentForm({
         document === undefined
           ? await impairmentApi.create(header, draft.lines, null)
           : await impairmentApi.save(document.id, header, draft.lines, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -615,26 +619,10 @@ function ImpairmentActions({
   readonly canReverse: boolean;
   readonly onCreated: (id: number) => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   const reversalTransaction = options.lookups.transactions.find(
     (x) => x.documentType === VALUE_CHANGE_DOCUMENT_TYPE && x.behavior === IMPAIRMENT_REVERSAL_BEHAVIOR,
   );
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
   // Reluarea pleaca din deprecierea validata: ciorna MVM-DEPR cu fisele ei, fara valori (se completeaza din raportul nou).
   const startReversal = () =>
     run(async () => {

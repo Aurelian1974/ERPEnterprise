@@ -24,6 +24,7 @@ import {
   useDepreciationSimulation,
   type DepreciationRun,
 } from './depreciationApi';
+import { useExclusive } from '../components/useExclusive';
 
 const TABS = [
   ['groups', 'fa.run.tab.groups'],
@@ -45,6 +46,7 @@ function monthFrom(param: string | null): string {
  * stornarea si anularea ciornei. Cotele vin din planuri si nu se editeaza; sumele vin ca text de pe server (UI-05).
  */
 export function DepreciationRunsPage() {
+  const exclusive = useExclusive();
   const user = useCurrentUser();
   const can = (permission: string) => user.data?.permissions.includes(permission) ?? false;
   const [params, setParams] = useSearchParams();
@@ -77,7 +79,7 @@ export function DepreciationRunsPage() {
     setReversing(false);
   };
 
-  const act = async (work: () => Promise<unknown>, message: TextKey) => {
+  const act = exclusive(async (work: () => Promise<unknown>, message: TextKey) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -91,7 +93,7 @@ export function DepreciationRunsPage() {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const open = (key: Tab, focus = false) => {
     setTab(key);

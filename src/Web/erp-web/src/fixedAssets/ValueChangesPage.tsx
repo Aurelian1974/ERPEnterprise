@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -30,6 +29,9 @@ import {
   type ValueChangeDraft,
   type ValueChangeLineDraft,
 } from './valueChangesApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string) => (iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
@@ -306,6 +308,7 @@ function ValueChangeForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const pending = usePendingIntakes();
@@ -368,11 +371,11 @@ function ValueChangeForm({
       ? sources.find((s) => s.lineId === presetSourceLineId)
       : undefined;
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (index: number, patch: Partial<ValueChangeLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -382,7 +385,7 @@ function ValueChangeForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addAsset = () =>
     guarded(async () => {
@@ -420,9 +423,9 @@ function ValueChangeForm({
         document === undefined
           ? await valueChangeApi.create(draft, fromInvoice)
           : await valueChangeApi.save(document.id, draft, fromInvoice, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -634,23 +637,7 @@ function ValueChangeActions({
   readonly canValidate: boolean;
   readonly canReverse: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />

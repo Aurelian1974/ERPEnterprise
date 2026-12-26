@@ -8,7 +8,6 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { PdfButton } from './PdfButton';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -32,6 +31,9 @@ import {
   type ConservationDraft,
   type ConservationLine,
 } from './conservationsApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const idOf = (value: string) => (value === '' ? null : Number(value));
 const monthText = (iso: string | null | undefined) => (iso != null && iso.length >= 7 ? `${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '—');
@@ -288,6 +290,7 @@ function ConservationForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transaction = useMemo(
@@ -306,9 +309,9 @@ function ConservationForm({
   const end = document?.conservationKind === CONSERVATION_END;
   const errors = conservationErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -318,7 +321,7 @@ function ConservationForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addAsset = () =>
     guarded(async () => {
@@ -341,9 +344,9 @@ function ConservationForm({
         document === undefined
           ? await conservationApi.create({ ...draft, transactionTypeId: transaction?.id ?? null })
           : await conservationApi.save(document.id, draft, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: conservationKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -475,23 +478,7 @@ function ConservationActions({
   readonly canReverse: boolean;
   readonly onCreated: (id: number) => void;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   const open = document.conservationKind === CONSERVATION_START && document.status === 3 && document.lines.some((l) => l.isOpen);
   return (
     <>

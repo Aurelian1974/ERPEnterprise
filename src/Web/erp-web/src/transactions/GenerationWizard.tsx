@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { ApiError } from '../api/problem';
+import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useExclusive } from '../components/useExclusive';
 import { formatDate } from '../format/date';
 import { decimalOrNull, inputNumber } from '../format/money';
 import { t } from '../i18n';
@@ -34,18 +36,21 @@ export interface GenerationHeader {
   readonly currencyCode?: string;
 }
 
-interface Props {
+interface Props<T> {
   /** Tipul documentului destinatie (acelasi cod ca la serii si in contare), de exemplu „Purchasing.GoodsReceipt”. */
   readonly documentType: string;
   readonly header?: GenerationHeader;
   /** Pasul 1 pe o tranzactie manuala: asistentul se inchide, documentul se completeaza direct. */
   readonly onManual: (transaction: TransactionType) => void;
   /** „Genereaza”: modulul destinatie trimite comanda sa de generare (GenerateFromSourcesCommand) cu tranzactia si liniile alese. */
-  readonly onGenerate: (transaction: TransactionType, picks: readonly GenerationPickInput[]) => void | Promise<void>;
+  readonly onGenerate: (transaction: TransactionType, picks: readonly GenerationPickInput[]) => Promise<T>;
+  /** Dupa generare, cu alegerile asistentului incheiate: modulul deschide documentul nou. */
+  readonly onGenerated: (saved: T) => void | Promise<void>;
   readonly onClose: () => void;
 }
 
-const message = (error: unknown) => (error instanceof ApiError ? error.message : error instanceof Error ? error.message : t('app.loadError'));
+/** Erorile pe câmp ale serverului spun cauza; textul lor general, nu. Erorile proprii ale apelantului (câmp obligatoriu) rămân cu textul lor. */
+const message = (error: unknown) => problemMessage(error, error instanceof Error ? error.message : t('app.loadError'));
 const number = (value: number | string) => Number(value).toLocaleString('ro-RO', { maximumFractionDigits: 6 });
 const percent = (value: string | null | undefined) =>
   value == null ? '—' : Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
@@ -59,7 +64,8 @@ const parseQty = (text: string): number | null => {
  * preluat. La depasirea restului, randul se coloreaza si arata cat din toleranta s-a folosit; peste maxim, „Genereaza” e blocat
  * (serverul valideaza oricum, 50045).
  */
-export function GenerationWizard({ documentType, header, onManual, onGenerate, onClose }: Props) {
+export function GenerationWizard<T>({ documentType, header, onManual, onGenerate, onGenerated, onClose }: Props<T>) {
+  const exclusive = useExclusive();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [chosenTransaction, setTransactionId] = useState<number | undefined>();
   const [chosen, setChosen] = useState<Record<string, readonly number[]>>({});
@@ -67,6 +73,11 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  // Raza `page`: asistentul sta deasupra listei si ramane deschis la alegerea altui document.
+  const guard = useUnsavedChanges(
+    Object.values(chosen).some((ids) => ids.length > 0),
+    'page',
+  );
 
   const transactions = useQuery({
     queryKey: ['core', 'generation', 'transactions', documentType],
@@ -144,14 +155,14 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
     }
   };
 
-  const generate = async () => {
+  const generate = exclusive(async () => {
     if (transaction === undefined) {
       return;
     }
     setBusy(true);
     setError(undefined);
     try {
-      await onGenerate(
+      const saved = await onGenerate(
         transaction,
         selected.map(({ spec, line }) => {
           const value = decimalOrNull(qtyOf(spec, line));
@@ -165,12 +176,14 @@ export function GenerationWizard({ documentType, header, onManual, onGenerate, o
           };
         }),
       );
+      guard.markClean();
+      await onGenerated(saved);
     } catch (e) {
       setError(message(e));
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const toggleDocument = (type: string, id: number, on: boolean) =>
     setChosen((c) => ({ ...c, [type]: on ? [...new Set([...(c[type] ?? []), id])] : (c[type] ?? []).filter((x) => x !== id) }));

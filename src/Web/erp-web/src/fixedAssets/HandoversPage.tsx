@@ -1,12 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
 import { downloadFile } from '../api/download';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -29,6 +26,10 @@ import {
   type HandoverItem,
   type Resolution,
 } from './handoverApi';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 
 const statusKey = (status: number) => `fa.plp.status.${String(status)}` as TextKey;
 
@@ -42,26 +43,14 @@ export function HandoversPage() {
   // Din tabloul de bord (plan 5.1, E9): ?deschise=1 arată numai predările deschise.
   const openOnly = params.get('deschise') === '1';
   const list = useHandovers(openOnly ? 1 : undefined);
-  const lookups = useDocumentLookups();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [opening, setOpening] = useState(false);
-  const [draft, setDraft] = useState({ employeeId: 0, successorId: 0, leaveDate: todayIso(), notes: '' });
-  const [error, setError] = useState<string | undefined>();
-  const employees = lookups.data?.employees ?? [];
-
-  const open = async () => {
-    setError(undefined);
-    try {
-      const saved = await handoverApi.open(draft.employeeId, draft.leaveDate, draft.successorId === 0 ? null : draft.successorId, draft.notes);
-      await queryClient.invalidateQueries({ queryKey: handoverKeys.all });
-      notify(t('fa.plp.opened'));
-      setOpening(false);
-      setParams({ id: String(saved.id) });
-    } catch (e) {
-      setError(problemMessage(e));
-    }
-  };
+  const at = params.toString();
+  const [openedAt, setOpenedAt] = useState(at);
+  if (openedAt !== at) {
+    // Ajustare la randare (UI-19): alta predare sau alt filtru (dupa confirmare, daca era ceva nesalvat) inchide deschiderea inceputa.
+    setOpenedAt(at);
+    setOpening(false);
+  }
 
   return (
     <div className="page wide">
@@ -83,48 +72,13 @@ export function HandoversPage() {
         </div>
       </div>
       {opening && (
-        <section className="card">
-          <h2>{t('fa.plp.new')}</h2>
-          <div className="cols3">
-            <label className="stacked">
-              {t('fa.plp.person')}
-              <select className="cell-input" value={draft.employeeId} onChange={(e) => setDraft({ ...draft, employeeId: Number(e.target.value) })}>
-                <option value={0}>{t('fa.sheet.choose')}</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
-                ))}
-              </select>
-            </label>
-            <label className="stacked">
-              {t('fa.plp.leaveDate')}
-              <DateInput value={draft.leaveDate} onChange={(value) => setDraft({ ...draft, leaveDate: value })} aria-label={t('fa.plp.leaveDate')} />
-            </label>
-            <label className="stacked">
-              {t('fa.plp.successor')}
-              <select className="cell-input" value={draft.successorId} onChange={(e) => setDraft({ ...draft, successorId: Number(e.target.value) })}>
-                <option value={0}>—</option>
-                {employees
-                  .filter((e) => e.id !== draft.employeeId)
-                  .map((e) => (
-                    <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
-                  ))}
-              </select>
-            </label>
-            <label className="stacked span2">
-              {t('fa.asset.notes')}
-              <input className="cell-input" value={draft.notes} maxLength={500} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
-            </label>
-          </div>
-          <ErrorBanner message={error} />
-          <div className="actions">
-            <button type="button" className="btn primary" disabled={draft.employeeId === 0} onClick={() => void open()}>
-              {t('fa.plp.open')}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => setOpening(false)}>
-              {t('common.cancel')}
-            </button>
-          </div>
-        </section>
+        <OpenForm
+          onClose={() => setOpening(false)}
+          onOpened={(id) => {
+            setOpening(false);
+            setParams({ id: String(id) });
+          }}
+        />
       )}
       <section className="card">
         {list.isError && list.data === undefined && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
@@ -160,32 +114,82 @@ export function HandoversPage() {
           </table>
         )}
       </section>
-      {selected !== undefined && <HandoverPanel id={selected} />}
+      {selected !== undefined && <HandoverPanel key={selected} id={selected} />}
     </div>
+  );
+}
+
+/** Deschiderea manuala a predarii pentru persoana care pleaca. */
+function OpenForm({ onClose, onOpened }: { readonly onClose: () => void; readonly onOpened: (id: number) => void }) {
+  const lookups = useDocumentLookups();
+  const { error, run } = useServerAction(handoverKeys.all);
+  const [draft, setDraft] = useState({ employeeId: 0, successorId: 0, leaveDate: todayIso(), notes: '' });
+  const guard = useDraftGuard(draft);
+  const employees = lookups.data?.employees ?? [];
+
+  const open = async () => {
+    let id: number | undefined;
+    const action = async () => {
+      id = (await handoverApi.open(draft.employeeId, draft.leaveDate, draft.successorId === 0 ? null : draft.successorId, draft.notes)).id;
+    };
+    if ((await run(action, 'fa.plp.opened', guard.markClean)) === true && id !== undefined) {
+      onOpened(id);
+    }
+  };
+
+  return (
+    <section className="card">
+      <h2>{t('fa.plp.new')}</h2>
+      <div className="cols3">
+        <label className="stacked">
+          {t('fa.plp.person')}
+          <select className="cell-input" value={draft.employeeId} onChange={(e) => setDraft({ ...draft, employeeId: Number(e.target.value) })}>
+            <option value={0}>{t('fa.sheet.choose')}</option>
+            {employees.map((e) => (
+              <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+            ))}
+          </select>
+        </label>
+        <label className="stacked">
+          {t('fa.plp.leaveDate')}
+          <DateInput value={draft.leaveDate} onChange={(value) => setDraft({ ...draft, leaveDate: value })} aria-label={t('fa.plp.leaveDate')} />
+        </label>
+        <label className="stacked">
+          {t('fa.plp.successor')}
+          <select className="cell-input" value={draft.successorId} onChange={(e) => setDraft({ ...draft, successorId: Number(e.target.value) })}>
+            <option value={0}>—</option>
+            {employees
+              .filter((e) => e.id !== draft.employeeId)
+              .map((e) => (
+                <option key={e.id} value={e.id}>{`${e.name} (${e.employeeNo})`}</option>
+              ))}
+          </select>
+        </label>
+        <label className="stacked span2">
+          {t('fa.asset.notes')}
+          <input className="cell-input" value={draft.notes} maxLength={500} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+        </label>
+      </div>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn primary" disabled={draft.employeeId === 0} onClick={() => void open()}>
+          {t('fa.plp.open')}
+        </button>
+        <button type="button" className="btn ghost" onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+      </div>
+    </section>
   );
 }
 
 function HandoverPanel({ id }: { readonly id: number }) {
   const handover = useHandover(id);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run } = useServerAction(handoverKeys.all);
   const [basis, setBasis] = useState<number | null>(null);
   const attachments = useHandoverAttachments(id);
-  const run = async (action: () => Promise<unknown>, done: TextKey | ((result: unknown) => string)) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await action();
-      await queryClient.invalidateQueries({ queryKey: handoverKeys.all });
-      notify(typeof done === 'function' ? done(result) : t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  // Raza `page`: inchiderea intreaba de pozitiile nesalvate, nu de temeiul pe care il trimite.
+  const guard = useUnsavedChanges(handover.data?.status === 1 && basis !== null, 'page');
   const h = handover.data;
   if (h === undefined) {
     return handover.isError ? <LoadError message={handover.error.message} onRetry={() => void handover.refetch()} /> : null;
@@ -223,7 +227,7 @@ function HandoverPanel({ id }: { readonly id: number }) {
         </thead>
         <tbody>
           {h.items.map((item) => (
-            <ItemRow key={item.id} handover={h} item={item} editable={editable && !busy} run={run} />
+            <ItemRow key={`${String(item.id)}-${String(editable)}`} handover={h} item={item} editable={editable && !busy} run={run} />
           ))}
         </tbody>
       </table>
@@ -279,7 +283,9 @@ function HandoverPanel({ id }: { readonly id: number }) {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed')}
+              onClick={() =>
+                unsavedChanges.whenDiscarded(() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed', guard.markClean), 'form')
+              }
             >
               {t('fa.plp.close')}
             </button>
@@ -300,7 +306,9 @@ function HandoverPanel({ id }: { readonly id: number }) {
               type="button"
               className="btn ghost"
               disabled={busy}
-              onClick={() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled')}
+              onClick={() =>
+                unsavedChanges.whenDiscarded(() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled', guard.markClean), 'form')
+              }
             >
               {t('fa.plp.cancel')}
             </button>
@@ -320,11 +328,12 @@ function ItemRow({
   readonly handover: Handover;
   readonly item: HandoverItem;
   readonly editable: boolean;
-  readonly run: (action: () => Promise<unknown>, done: TextKey | ((result: unknown) => string)) => Promise<void>;
+  readonly run: ReturnType<typeof useServerAction>['run'];
 }) {
   const lookups = useDocumentLookups();
-  const [resolution, setResolution] = useState<Resolution | 0>((item.resolution ?? 0) as Resolution | 0);
-  const [locationId, setLocationId] = useState(0);
+  // Rezolvarea altei pozitii reciteste predarea; alegerile de pe acest rand raman (UI-18).
+  const { draft, set, saved } = useMergedDraft({ resolution: (item.resolution ?? 0) as Resolution | 0, locationId: 0 });
+  const { resolution, locationId } = draft;
   const thirdParty = isThirdParty(item.kind);
   const plan = resolution === 0 || thirdParty ? undefined : documentPlan(item.kind, resolution);
   const transaction = useMemo(
@@ -333,7 +342,7 @@ function ItemRow({
   );
   const link = documentLink(item.resolutionDocumentType, item.resolutionDocumentId);
   const generate = async () => {
-    if (plan === undefined || transaction === undefined || resolution === 0) return;
+    if (plan === undefined || transaction === undefined || resolution === 0) return false;
     const documentId = await handoverApi.generate(item, resolution, {
       transactionId: transaction.id,
       date: todayIso(),
@@ -342,6 +351,7 @@ function ItemRow({
       locationId: locationId === 0 ? null : locationId,
     });
     await handoverApi.resolve(handover.id, item.id, resolution, plan.documentType, documentId, handover.rowVersion);
+    return true;
   };
   return (
     <tr>
@@ -359,7 +369,7 @@ function ItemRow({
               className="cell-input"
               value={resolution}
               aria-label={t('fa.plp.resolution')}
-              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}
+              onChange={(e) => set({ resolution: Number(e.target.value) as Resolution | 0 })}
             >
               <option value={0}>{t('fa.sheet.choose')}</option>
               {resolutionsFor(item.kind).map((r) => (
@@ -372,7 +382,13 @@ function ItemRow({
               type="button"
               className="btn ghost sm"
               disabled={resolution === 0 || resolution === item.resolution}
-              onClick={() => void run(() => handoverApi.resolve(handover.id, item.id, resolution, null, null, handover.rowVersion), 'fa.plp.noted')}
+              onClick={() =>
+                void run(
+                  () => handoverApi.resolve(handover.id, item.id, resolution, null, null, handover.rowVersion),
+                  'fa.plp.noted',
+                  () => saved(draft),
+                )
+              }
             >
               {t('fa.plp.setResolution')}
             </button>
@@ -383,7 +399,7 @@ function ItemRow({
               className="cell-input"
               value={resolution}
               aria-label={t('fa.plp.resolution')}
-              onChange={(e) => setResolution(Number(e.target.value) as Resolution | 0)}
+              onChange={(e) => set({ resolution: Number(e.target.value) as Resolution | 0 })}
             >
               <option value={0}>{t('fa.sheet.choose')}</option>
               {resolutionsFor(item.kind).map((r) => (
@@ -393,14 +409,24 @@ function ItemRow({
               ))}
             </select>
             {plan?.needsLocation === true && (
-              <select className="cell-input" value={locationId} aria-label={t('fa.inuse.location')} onChange={(e) => setLocationId(Number(e.target.value))}>
+              <select
+                className="cell-input"
+                value={locationId}
+                aria-label={t('fa.inuse.location')}
+                onChange={(e) => set({ locationId: Number(e.target.value) })}
+              >
                 <option value={0}>{t('fa.inuse.location')}</option>
                 {locationsFor(resolution as Resolution, lookups.data?.locations ?? []).map((l) => (
                   <option key={l.id} value={l.id}>{`${l.code} · ${l.name}`}</option>
                 ))}
               </select>
             )}
-            <button type="button" className="btn ghost sm" disabled={transaction === undefined} onClick={() => void run(generate, 'fa.plp.generated')}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={transaction === undefined}
+              onClick={() => void run(generate, 'fa.plp.generated', () => saved(draft))}
+            >
               {t('fa.plp.generate')}
             </button>
           </div>

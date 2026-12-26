@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { L10n, loadCldr } from '@syncfusion/ej2-base';
 import { DatePickerComponent, type ChangedEventArgs } from '@syncfusion/ej2-react-calendars';
 import { t } from '../i18n';
+import { unsavedChanges } from './UnsavedChanges';
 
 // Campul de data comun (ST4: DatePicker Syncfusion printr-o componenta proprie). Afiseaza si accepta zz.ll.aaaa (UI-06),
 // calendarul e in romana, cu saptamana de luni. Valoarea ramane text, ca in formulare: „aaaa-ll-zz” (format „iso”, ca vechiul
@@ -149,10 +150,33 @@ export interface DateInputProps {
 export function DateInput({ value, onChange, format = 'iso', id, disabled, required, invalid, onBlur, className, ...aria }: DateInputProps) {
   loadRomanianCulture();
   const date = useMemo(() => parseDateValue(value, format), [value, format]);
+  const picker = useRef<DatePickerComponent>(null);
+  const shown = useRef(date);
+  useEffect(() => {
+    shown.current = date;
+  }, [date]);
+  /** Filtrul care intreaba de modificarile nesalvate (UI-18): la „Raman” valoarea nu se schimba, deci campul nu s-ar redesena singur. */
+  const restoreIfRefused = () => {
+    if (!unsavedChanges.isAsking()) {
+      return;
+    }
+    const stop = unsavedChanges.subscribe(() => {
+      if (!unsavedChanges.isAsking()) {
+        stop();
+        // Dupa raspuns, ecranul isi pune intai valoarea noua, daca a acceptat-o.
+        setTimeout(() => {
+          if (picker.current !== null) {
+            picker.current.value = shown.current as Date;
+          }
+        }, 0);
+      }
+    });
+  };
   const classes = ['erp-date', className, invalid === true ? 'e-error' : undefined].filter(Boolean).join(' ');
 
   return (
     <DatePickerComponent
+      ref={picker}
       {...(id === undefined ? {} : { id })}
       locale={LOCALE}
       format="dd.MM.yyyy"
@@ -172,6 +196,7 @@ export function DateInput({ value, onChange, format = 'iso', id, disabled, requi
         const next = formatDateValue(args.value ?? null, format);
         if (next !== (value ?? '')) {
           onChange(next);
+          restoreIfRefused();
         }
       }}
       blur={() => onBlur?.()}

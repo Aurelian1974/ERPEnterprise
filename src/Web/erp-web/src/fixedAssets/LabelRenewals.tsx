@@ -7,6 +7,7 @@ import { useNotifier } from '../components/Notifier';
 import { formatDateTime } from '../format/date';
 import { t } from '../i18n';
 import { printInUseLabels, printLabels } from './labelsApi';
+import { useExclusive } from '../components/useExclusive';
 
 // Coada etichetelor de reînnoit a unui inventar (M7 4.3, pasul M7.7a): mijloacele fixe și obiectele de inventar (plan 5.1, E9b) găsite cu eticheta
 // deteriorată (marcate pe telefon), până la tipărirea etichetei; tipărirea din coadă (PDF, cu dreptul de etichetare) le scoate din ea.
@@ -21,6 +22,7 @@ export function useLabelRenewals(countId: number) {
 }
 
 export function LabelRenewals({ countId }: { readonly countId: number }) {
+  const exclusive = useExclusive();
   const renewals = useLabelRenewals(countId);
   const user = useCurrentUser();
   const canPrint = user.data?.permissions.includes('FixedAssets.Label.Print') ?? false;
@@ -30,7 +32,7 @@ export function LabelRenewals({ countId }: { readonly countId: number }) {
   const rows = renewals.data ?? [];
   if (renewals.data === undefined) return null;
 
-  const print = async () => {
+  const print = exclusive(async () => {
     setBusy(true);
     try {
       const assets = rows.flatMap((r) => (r.assetId == null ? [] : [{ id: r.assetId, code: r.inventoryNumber }]));
@@ -56,7 +58,7 @@ export function LabelRenewals({ countId }: { readonly countId: number }) {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <>

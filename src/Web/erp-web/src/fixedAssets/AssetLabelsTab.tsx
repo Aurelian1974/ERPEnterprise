@@ -7,9 +7,11 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { canLabel, copiesOf, labelKeys, printLabels, useLabelHistory, type LabelOutput } from './labelsApi';
 import type { AssetDetail } from './registerApi';
+import { useExclusive } from '../components/useExclusive';
 
 /** Tab-ul „Etichete” al fisei (M2 3.10): tiparirea in formatul grupei (PDF sau ZPL) si jurnalul tiparirilor. */
 export function AssetLabelsTab({ asset, canPrint }: { readonly asset: AssetDetail; readonly canPrint: boolean }) {
+  const exclusive = useExclusive();
   const history = useLabelHistory(asset.id);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -19,7 +21,7 @@ export function AssetLabelsTab({ asset, canPrint }: { readonly asset: AssetDetai
   const count = copiesOf(copies);
   const printable = canPrint && canLabel(asset.status) && asset.inventoryNumber != null;
 
-  const print = async (output: LabelOutput) => {
+  const print = exclusive(async (output: LabelOutput) => {
     if (count === undefined || asset.inventoryNumber == null) {
       return;
     }
@@ -34,7 +36,7 @@ export function AssetLabelsTab({ asset, canPrint }: { readonly asset: AssetDetai
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <div className="stack">

@@ -74,7 +74,8 @@ const amount = (v: string): number | null => {
 
 /** Cheia textului de eroare al rezolvării incomplete, sau undefined. */
 export function resolutionProblem(d: Difference, r: ResolutionDraft): string | undefined {
-  if (r.resolutionKind === null) return undefined;
+  // Serverul nu sterge o rezolvare salvata: randul golit opreste salvarea, altfel vechea rezolvare ar reaparea fara niciun mesaj.
+  if (r.resolutionKind === null) return d.resolutionKind === null ? undefined : 'fa.diff.problem.cleared';
   if (!allowedResolutions(d).includes(r.resolutionKind)) return 'fa.diff.problem.kind';
   if (r.resolutionKind === RES.CHARGED && (r.chargeEmployeeId === null || (amount(r.chargeAmount) ?? 0) <= 0)) return 'fa.diff.problem.charge';
   if ((r.resolutionKind === RES.NO_ACTION || r.resolutionKind === RES.SCAN_ERROR) && r.reason.trim() === '') return 'fa.diff.problem.reason';

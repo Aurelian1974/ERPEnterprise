@@ -142,10 +142,8 @@ export function InvoicesPage() {
                   `/vanzari/facturi/nou?tx=${tx.id}${tx.behavior === WITH_DELIVERY ? '&livrare=1' : ''}${tx.behavior === ASSET_SALE ? '&mf=1' : ''}`,
                 );
             }}
-            onGenerate={async (tx, picks) => {
-              const saved = await invoicesApi.generate(tx.id, picks);
-              void navigate(`/vanzari/facturi/${saved.id}`);
-            }}
+            onGenerate={(tx, picks) => invoicesApi.generate(tx.id, picks)}
+            onGenerated={(saved) => void navigate(`/vanzari/facturi/${saved.id}`)}
             onClose={() => setWizard(false)}
           />
         </section>

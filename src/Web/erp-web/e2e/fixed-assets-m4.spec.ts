@@ -153,7 +153,20 @@ test('Conservarea din m4-06 → raportul „Bunuri în conservare” și istoric
   await page.getByRole('button', { name: 'Salvează' }).click();
   await expect(page.locator('.pill').filter({ hasText: 'Ciornă' }).first()).toBeVisible();
   await page.screenshot({ path: `${shots}/m4-06-ciorna.png`, fullPage: true });
+
+  // UI-18 (R236): validarea pleacă de la ciorna salvată, deci cu un text nesalvat întreabă; „Rămân” nu validează și păstrează textul.
+  const notes = page.getByLabel('Constatări și condiții');
+  const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
+  await notes.fill('Depozitată în magazie');
   await page.getByRole('button', { name: 'Validează' }).click();
+  await unsaved.getByRole('button', { name: 'Rămân' }).click();
+  await expect(unsaved).toBeHidden();
+  await expect(notes).toHaveValue('Depozitată în magazie');
+  await expect(page.locator('h2 .pill').filter({ hasText: 'Ciornă' })).toBeVisible();
+  await page.getByRole('button', { name: 'Salvează' }).click();
+  await expect(page.getByRole('button', { name: 'Salvează' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Validează' }).click();
+  await expect(unsaved).toBeHidden();
   await expect(page.locator('h2 .pill').filter({ hasText: 'Validat' })).toBeVisible();
   await page.screenshot({ path: `${shots}/m4-06-validat.png`, fullPage: true });
 

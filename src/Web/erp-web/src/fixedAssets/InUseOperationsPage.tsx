@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
@@ -34,6 +33,9 @@ import {
 import { operationPill, operationStatusKey } from './transfersApi';
 import { RunningCountWarning } from './RunningCountWarning';
 import { RecoveryEditor } from './RecoveryParts';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 type Lookups = NonNullable<ReturnType<typeof useDocumentLookups>['data']>;
 const idOf = (value: string) => (value === '' ? null : Number(value));
@@ -336,6 +338,7 @@ function OperationForm({
   readonly permissions: ReadonlySet<string>;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transactions = useMemo(
@@ -360,7 +363,7 @@ function OperationForm({
   const canSave = permissions.has(IN_USE_KIND_PERMISSION[draft.kind] ?? '') || document === undefined;
   const errors = inUseOperationErrors(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (lineNumber: number, patch: Partial<InUseOperationLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l) => (l.lineNumber === lineNumber ? { ...l, ...patch } : l)) });
 
@@ -396,21 +399,21 @@ function OperationForm({
     setSearch('');
   };
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setError(undefined);
     setBusy(true);
     try {
       const saved = document === undefined ? await inUseOperationApi.create(draft) : await inUseOperationApi.save(document.id, draft, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: inUseOperationKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     } catch (e) {
       setError(problemMessage(e));
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   return (
     <>
@@ -709,24 +712,7 @@ function OperationForm({
 }
 
 function OperationActions({ document }: { readonly document: InUseOperation }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: inUseOperationKeys.all });
-      await queryClient.invalidateQueries({ queryKey: inUseKeys.all });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(inUseOperationKeys.all, inUseKeys.all);
   if (document.status !== 1 && document.status !== 3) {
     return null;
   }

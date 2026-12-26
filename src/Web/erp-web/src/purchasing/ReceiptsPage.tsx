@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
-import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { t } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { WarehouseSelect } from '../inventory/LotPickers';
@@ -15,6 +16,7 @@ import { problemText } from './purchasingApi';
 import {
   STATUS_LABEL,
   STATUS_PILL,
+  SUPPLIER_DOC_NO_MAX,
   receiptKeys,
   receiptApi,
   receiptLabel,
@@ -69,6 +71,11 @@ export function PurchaseReceiptsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [wizard, setWizard] = useState<Wizard | undefined>();
+  // Celălalt document pornește de la capăt: tranzacția și documentele alese sunt ale felului din asistentul deschis (UI-18).
+  const openWizard = (next: Wizard) => {
+    if (next === wizard) return;
+    unsavedChanges.whenDiscarded(() => setWizard(next));
+  };
   const day = today();
 
   const all = useMemo(() => todayRows(orders.data ?? [], notes.data ?? [], receipts.data?.working ?? [], day), [orders.data, notes.data, receipts.data, day]);
@@ -103,12 +110,12 @@ export function PurchaseReceiptsPage() {
         </div>
         <div className="actions">
           {can('Purch.DeliveryNote.Manage') && (
-            <button type="button" className="btn" onClick={() => setWizard('note')}>
+            <button type="button" className="btn" onClick={() => openWizard('note')}>
               {t('purch.receipt.today.newNote')}
             </button>
           )}
           {can('Purch.Receipt.Edit') && (
-            <button type="button" className="btn primary" onClick={() => setWizard('receipt')}>
+            <button type="button" className="btn primary" onClick={() => openWizard('receipt')}>
               {t('purch.receipt.today.newReceipt')}
             </button>
           )}
@@ -144,7 +151,7 @@ export function PurchaseReceiptsPage() {
         </div>
       </div>
 
-      {wizard !== undefined && <ReceiptWizard kind={wizard} onClose={() => setWizard(undefined)} />}
+      {wizard !== undefined && <ReceiptWizard key={wizard} kind={wizard} onClose={() => setWizard(undefined)} />}
 
       <section className="card">
         <div className="toolbar-row">
@@ -175,12 +182,12 @@ export function PurchaseReceiptsPage() {
             {all.length === 0 && (
               <div className="actions">
                 {can('Purch.DeliveryNote.Manage') && (
-                  <button type="button" className="btn" onClick={() => setWizard('note')}>
+                  <button type="button" className="btn" onClick={() => openWizard('note')}>
                     {t('purch.receipt.today.newNote')}
                   </button>
                 )}
                 {can('Purch.Receipt.Edit') && (
-                  <button type="button" className="btn primary" onClick={() => setWizard('receipt')}>
+                  <button type="button" className="btn primary" onClick={() => openWizard('receipt')}>
                     {t('purch.receipt.today.newReceipt')}
                   </button>
                 )}
@@ -310,39 +317,29 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
   const [docDate, setDocDate] = useState(today());
   // Gestiunea in care intra marfa; goala = cea a comenzii sau a avizului. O comanda poate intra, pe NIR-uri diferite, in gestiuni diferite.
   const [warehouseId, setWarehouseId] = useState<number | undefined>();
-  const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard([docNo, docDate, warehouseId], 'page');
   const isNote = kind === 'note';
   const missingDoc = isNote && (docNo.trim() === '' || docDate === '');
 
   const generate = async (transaction: { id: number }, picks: readonly GenerationPickInput[]) => {
-    setError(undefined);
     if (missingDoc) {
-      setError(t('purch.receipt.wizard.docRequired'));
-      return;
+      throw new Error(t('purch.receipt.wizard.docRequired'));
     }
-    try {
-      const body = picks.map((p) => ({
-        sourceDocumentType: p.sourceDocumentType,
-        sourceDocumentId: p.sourceDocumentId,
-        sourceLineId: p.sourceLineId,
-        qty: p.qty,
-        amount: p.amount,
-        amountRon: p.amountRon,
-      }));
-      if (isNote) {
-        const created = await receiptApi.generateNote(transaction.id, body, docNo.trim(), docDate, warehouseId ?? null);
-        notify(t('purch.receipt.wizard.noteCreated'));
-        await queryClient.invalidateQueries({ queryKey: receiptKeys.notes });
-        void navigate(`/achizitii/receptii/avize/${created.id}`);
-      } else {
-        const created = await receiptApi.generate(transaction.id, body, null, warehouseId ?? null);
-        notify(t('purch.receipt.wizard.receiptCreated'));
-        await queryClient.invalidateQueries({ queryKey: receiptKeys.all });
-        void navigate(created[0] === undefined ? '/achizitii/receptii' : `/achizitii/receptii/${created[0].id}`);
-      }
-    } catch (e) {
-      setError(problemText(e));
+    const body = picks.map((p) => ({
+      sourceDocumentType: p.sourceDocumentType,
+      sourceDocumentId: p.sourceDocumentId,
+      sourceLineId: p.sourceLineId,
+      qty: p.qty,
+      amount: p.amount,
+      amountRon: p.amountRon,
+    }));
+    if (isNote) {
+      const created = await receiptApi.generateNote(transaction.id, body, docNo.trim(), docDate, warehouseId ?? null);
+      return { text: 'purch.receipt.wizard.noteCreated', queryKey: receiptKeys.notes, path: `/achizitii/receptii/avize/${created.id}` } as const;
     }
+    const created = await receiptApi.generate(transaction.id, body, null, warehouseId ?? null);
+    const path = created[0] === undefined ? '/achizitii/receptii' : `/achizitii/receptii/${created[0].id}`;
+    return { text: 'purch.receipt.wizard.receiptCreated', queryKey: receiptKeys.all, path } as const;
   };
 
   return (
@@ -357,7 +354,7 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
           <>
             <label className="stacked">
               {t('purch.receipt.wizard.docNo')}
-              <input className="cell-input" value={docNo} maxLength={50} onChange={(e) => setDocNo(e.target.value)} />
+              <input className="cell-input" value={docNo} maxLength={SUPPLIER_DOC_NO_MAX} onChange={(e) => setDocNo(e.target.value)} />
             </label>
             <label className="stacked">
               {t('purch.receipt.wizard.docDate')}
@@ -366,11 +363,16 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
           </>
         )}
       </div>
-      <ErrorBanner message={error} />
       <GenerationWizard
         documentType={isNote ? 'Purchasing.SupplierDeliveryNote' : 'Purchasing.GoodsReceipt'}
         onManual={(transaction) => void navigate(`/achizitii/receptii/${isNote ? 'avize/' : ''}nou?tx=${transaction.id}`)}
         onGenerate={generate}
+        onGenerated={async (created) => {
+          guard.markClean();
+          notify(t(created.text));
+          await queryClient.invalidateQueries({ queryKey: created.queryKey });
+          void navigate(created.path);
+        }}
         onClose={onClose}
       />
     </section>

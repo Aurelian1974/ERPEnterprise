@@ -8,8 +8,8 @@ import { optionAllowed, propertyVatBody } from './PropertyVatSection';
 describe('clasificarea imobilului pentru TVA', () => {
   it('trimite opțiunea numai pentru construcția veche și terenul neconstruibil', () => {
     expect([1, 2, 3, 4, null].map(optionAllowed)).toEqual([false, false, true, true, false]);
-    expect(propertyVatBody({ id: 5, rowVersion: 'AA==' }, 1, true)).toEqual({ id: 5, propertyVatClass: 1, propertyVatOption: false, rowVersion: 'AA==' });
-    expect(propertyVatBody({ id: 5, rowVersion: 'AA==' }, 4, true).propertyVatOption).toBe(true);
+    expect(propertyVatBody(5, 'AA==', 1, true)).toEqual({ id: 5, propertyVatClass: 1, propertyVatOption: false, rowVersion: 'AA==' });
+    expect(propertyVatBody(5, 'AA==', 4, true).propertyVatOption).toBe(true);
   });
 
   it('arată regimul propus pe linia facturii', () => {

@@ -28,6 +28,9 @@ import {
   type ScanList,
   type ScanScope,
 } from './scanApi';
+import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const conditionKey = (c: number) => `fa.scan.condition.${String(c)}` as TextKey;
 
@@ -123,6 +126,7 @@ export function AssetCountScanPage() {
 }
 
 function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly onBack: () => void }) {
+  const exclusive = useExclusive();
   const countId = place.assetCountId;
   const locationId = place.locationId;
   const queryClient = useQueryClient();
@@ -140,6 +144,9 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   const [searching, setSearching] = useState(false);
   const [finishedAt, setFinishedAt] = useState(place.finishedAt ?? null);
   const [finishing, setFinishing] = useState(false);
+  // Cantitatile scrise si netrimise, pe linie: stau aici, nu in rand, ca nici cautarea din lista sa nu le piarda (UI-18).
+  const [quantities, setQuantities] = useState<ReadonlyMap<number, string>>(new Map());
+  useUnsavedChanges([...quantities.values()].some((v) => v.trim() !== ''));
   const input = useRef<HTMLInputElement>(null);
   // Trimiterea în curs: „Încheie locația” o așteaptă, altfel ar găsi coada încă plină (scanarea tocmai trimisă) și ar refuza ca offline.
   const sending = useRef<Promise<void> | null>(null);
@@ -322,6 +329,7 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
     input.current?.focus();
   };
 
+  // Fara `useExclusive`: poza si coada pleaca in fundal, iar scanarea trebuie sa continue cat raspunde serverul.
   const photo = async (scan: QueuedScan, file: File) => {
     await flush();
     if (readQueue().some((q) => q.scanId === scan.scanId)) {
@@ -338,6 +346,8 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
   };
 
   const finish = async () => {
+    if (!(await unsavedChanges.confirmDiscard('form'))) return;
+    setQuantities(new Map());
     if (counters !== undefined && counters.missing > 0 && !window.confirm(t('fa.scan.finishConfirm', { count: counters.missing }))) return;
     setFinishing(true);
     try {
@@ -372,7 +382,7 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
             {finishedAt !== null && ` · ${t('fa.scan.finishedAt', { time: formatDateTime(finishedAt) })}`}
           </div>
         </div>
-        <button type="button" className="btn small" onClick={onBack}>
+        <button type="button" className="btn small" onClick={() => unsavedChanges.whenDiscarded(onBack, 'form')}>
           {t('fa.scan.otherPlace')}
         </button>
       </div>
@@ -457,6 +467,8 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
               line={l}
               locationId={locationId}
               open={open === l.id}
+              qty={quantities.get(l.id) ?? ''}
+              onQty={(text) => setQuantities((current) => new Map(current).set(l.id, text))}
               onToggle={() => setOpen(open === l.id ? undefined : l.id)}
               onRecord={record}
               onPhoto={(s, f) => void photo(s, f)}
@@ -492,7 +504,7 @@ function ScanLocation({ place, onBack }: { readonly place: ScanScope; readonly o
           <button type="button" className="btn ghost" onClick={() => setExtra(true)}>
             {t('fa.scan.addUnlabeled')}
           </button>
-          <button type="button" className="btn" disabled={finishing} onClick={() => void finish()}>
+          <button type="button" className="btn" disabled={finishing} onClick={() => void exclusive(finish)()}>
             {t('fa.scan.finish')}
           </button>
         </div>
@@ -505,6 +517,8 @@ function ScanRow({
   line,
   locationId,
   open,
+  qty,
+  onQty,
   onToggle,
   onRecord,
   onPhoto,
@@ -512,11 +526,13 @@ function ScanRow({
   readonly line: ScanLine;
   readonly locationId: number;
   readonly open: boolean;
+  /** Cantitatea scrisa si netrimisa a liniei. */
+  readonly qty: string;
+  readonly onQty: (text: string) => void;
   readonly onToggle: () => void;
   readonly onRecord: (fields: Parameters<typeof newScan>[2]) => QueuedScan;
   readonly onPhoto: (scan: QueuedScan, file: File) => void;
 }) {
-  const [qty, setQty] = useState('');
   const here = line.expectedLocationId === locationId;
   const scanned = line.scannedAt !== null;
   const elsewhere = scanned && line.foundLocationId !== null && line.foundLocationId !== locationId;
@@ -573,7 +589,7 @@ function ScanRow({
                 placeholder={t('fa.scan.countedQty')}
                 aria-label={t('fa.scan.countedQty')}
                 value={qty}
-                onChange={(e) => setQty(e.target.value)}
+                onChange={(e) => onQty(e.target.value)}
               />
               <button
                 type="button"
@@ -581,7 +597,7 @@ function ScanRow({
                 disabled={!/^\d+([.,]\d+)?$/.test(qty.trim()) || Number.isNaN(inputNumber(Number(qty.trim().replace(',', '.'))))}
                 onClick={() => {
                   onRecord({ code: line.labelCode, quantity: Number(qty.trim().replace(',', '.')) });
-                  setQty('');
+                  onQty('');
                 }}
               >
                 {t('fa.scan.setQty')}
@@ -618,6 +634,8 @@ function UnlabeledForm({
   const [description, setDescription] = useState('');
   const [condition, setCondition] = useState<number | null>(null);
   const [file, setFile] = useState<File | undefined>();
+  // Poza facuta la fata locului nu se mai poate reface dupa plecare, deci intra si ea in garda.
+  useDraftGuard([description, condition, file?.name]);
   return (
     <section className="card">
       <h2 className="form-title">{t('fa.scan.addUnlabeled')}</h2>

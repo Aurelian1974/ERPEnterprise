@@ -22,7 +22,7 @@ import {
 } from './manualDocs';
 import { useOrderSupplierTerms } from './ordersApi';
 import { problemText } from './purchasingApi';
-import { receiptApi, receiptKeys } from './receiptsApi';
+import { SUPPLIER_DOC_NO_MAX, receiptApi, receiptKeys } from './receiptsApi';
 import { UomSelect } from './UomSelect';
 import { todayIso } from '../format/date';
 
@@ -161,7 +161,7 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
             <>
               <label>
                 {t('purch.receipt.wizard.docNo')}
-                <input className="cell-input" value={header.docNo} maxLength={50} onChange={(e) => set({ docNo: e.target.value })} />
+                <input className="cell-input" value={header.docNo} maxLength={SUPPLIER_DOC_NO_MAX} onChange={(e) => set({ docNo: e.target.value })} />
                 {fieldError('docNo')}
               </label>
               <label>

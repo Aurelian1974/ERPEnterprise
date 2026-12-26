@@ -29,6 +29,10 @@ import {
   type CommitteeDraft,
   type CountDraft,
 } from './countApi';
+import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 
 const statusKey = (status: number) => `fa.inv.status.${String(status)}` as TextKey;
 const kindKey = (kind: number) => `fa.inv.kind.${String(kind)}` as TextKey;
@@ -43,6 +47,18 @@ export function AssetCountsPage() {
   const selected = Number(params.get('id')) || undefined;
   const list = useAssetCounts(undefined);
   const [draft, setDraft] = useState<CountDraft | undefined>();
+  const [formKey, setFormKey] = useState(0);
+  const [formAt, setFormAt] = useState(selected);
+  if (formAt !== selected) {
+    // Ajustare la randare (UI-19): alt inventar ales (dupa confirmare, daca era ceva nesalvat) inchide ciorna deschisa.
+    setFormAt(selected);
+    setDraft(undefined);
+  }
+  const open = (next: CountDraft) =>
+    unsavedChanges.whenDiscarded(() => {
+      setFormKey((k) => k + 1);
+      setDraft(next);
+    }, 'form');
   const lookups = useDocumentLookups();
   const transactions = (lookups.data?.transactions ?? []).filter((x) => x.documentType === 'FixedAssets.AssetCount');
 
@@ -73,13 +89,14 @@ export function AssetCountsPage() {
           <div className="sub2">{t('fa.inv.subtitle')}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => setDraft(newDraft())}>
+          <button type="button" className="btn primary" disabled={lookups.data === undefined} onClick={() => open(newDraft())}>
             {t('fa.inv.new')}
           </button>
         </div>
       </div>
       {draft !== undefined && (
         <CountForm
+          key={formKey}
           draft={draft}
           onChange={setDraft}
           onClose={() => setDraft(undefined)}
@@ -90,6 +107,7 @@ export function AssetCountsPage() {
         />
       )}
       <section className="card">
+        {lookups.isError && lookups.data === undefined && <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />}
         {list.isError && list.data === undefined && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
         {list.data?.length === 0 && <p className="muted">{t('fa.inv.empty')}</p>}
         {list.data !== undefined && list.data.length > 0 && (
@@ -123,7 +141,7 @@ export function AssetCountsPage() {
           </table>
         )}
       </section>
-      {selected !== undefined && draft === undefined && <CountPanel id={selected} onEdit={(c) => setDraft(draftFromCount(c))} />}
+      {selected !== undefined && draft === undefined && <CountPanel key={selected} id={selected} onEdit={(c) => open(draftFromCount(c))} />}
     </div>
   );
 }
@@ -139,11 +157,13 @@ function CountForm({
   readonly onClose: () => void;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const lookups = useDocumentLookups();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const guard = useDraftGuard(draft);
   const transactions = (lookups.data?.transactions ?? []).filter((x) => x.documentType === 'FixedAssets.AssetCount');
   const locations = lookups.data?.locations ?? [];
   const groups = useAssetGroups();
@@ -153,11 +173,12 @@ function CountForm({
   const setCommittee = (no: number, change: (c: CommitteeDraft) => CommitteeDraft) =>
     onChange({ ...draft, committees: draft.committees.map((c) => (c.committeeNo === no ? change(c) : c)) });
 
-  const save = async () => {
+  const save = exclusive(async () => {
     setBusy(true);
     setError(undefined);
     try {
       const saved = await countApi.save(draft);
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: countKeys.all });
       notify(t('fa.inv.saved'));
       onSaved(saved.id);
@@ -166,7 +187,7 @@ function CountForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const nextNo = Math.max(0, ...draft.committees.map((c) => c.committeeNo)) + 1;
   return (
@@ -361,26 +382,10 @@ function CountForm({
 
 function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: AssetCount) => void }) {
   const count = useAssetCount(id);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
+  const { busy, error, run } = useServerAction(countKeys.all);
   const [location, setLocation] = useState<number | null | undefined>();
   const c = count.data;
   const lines = useAssetCountLines(id, location ?? undefined, location !== undefined && c !== undefined && c.status !== 1);
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
   if (c === undefined) {
     return count.isError ? <LoadError message={count.error.message} onRetry={() => void count.refetch()} /> : null;
   }
@@ -487,7 +492,12 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
           </label>
         )}
         {(c.status === 1 || c.status === 2) && (
-          <button type="button" className="btn danger" disabled={busy} onClick={() => void run(() => countApi.cancel(c.id, c.rowVersion), 'fa.inv.cancelled')}>
+          <button
+            type="button"
+            className="btn danger"
+            disabled={busy}
+            onClick={() => unsavedChanges.whenDiscarded(() => void run(() => countApi.cancel(c.id, c.rowVersion), 'fa.inv.cancelled'), 'form')}
+          >
             {t('fa.inv.cancel')}
           </button>
         )}

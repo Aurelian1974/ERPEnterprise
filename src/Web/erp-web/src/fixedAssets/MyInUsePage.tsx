@@ -7,18 +7,20 @@ import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { inUseKeys, inUseSheetApi, unconfirmedIds, useMyInUseItems } from './inUseApi';
 import { SheetBody } from './InUseSheetPage';
+import { useExclusive } from '../components/useExclusive';
 
 /**
  * „Bunurile mele” (pasul M6.5, decizia 8 din M6): obiectele de inventar și mijloacele fixe ale angajatului utilizatorului, cu confirmarea primirii
  * (o confirmare pe poziție și pe an, folosită la inventariere).
  */
 export function MyInUsePage() {
+  const exclusive = useExclusive();
   const mine = useMyInUseItems();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const confirm = async (ids: readonly number[] | null) => {
+  const confirm = exclusive(async (ids: readonly number[] | null) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -30,7 +32,7 @@ export function MyInUsePage() {
     } finally {
       setBusy(false);
     }
-  };
+  });
   const open = mine.data === undefined ? [] : unconfirmedIds(mine.data.positions);
 
   return (

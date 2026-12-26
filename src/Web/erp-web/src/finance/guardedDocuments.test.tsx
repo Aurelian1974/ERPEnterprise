@@ -961,6 +961,32 @@ describe('notele recurente', () => {
     expect(writes.at(-1)?.body).toMatchObject({ name: 'Chirie sediu', rowVersion: 'B' });
   });
 
+  it('Enter pe butonul din rând îl activează numai pe el; Enter pe rând deschide șablonul', async () => {
+    const template = {
+      id: 1,
+      name: 'Chirie',
+      journalId: 5,
+      journalCode: 'DV',
+      periodicity: 1,
+      nextDate: '2027-01-31',
+      endDate: null,
+      isActive: true,
+      lines: [],
+    };
+    showScreen(<RecurringEntriesPage />, {
+      reads: { ...books, '/api/finance/recurring-entries': [{ ...template, rowVersion: 'A' }] },
+      permissions: ['Fin.ManualEntry.Create'],
+    });
+    const button = await screen.findByRole('button', { name: t('rec.deactivate') });
+    fireEvent.keyDown(button, { key: 'Enter' });
+    // Deschiderea vine după întrebarea gărzii, deci nu în același pas.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    // Panoul apare înaintea câmpurilor, care își așteaptă conturile și jurnalele.
+    expect(screen.queryByRole('complementary')).toBeNull();
+    fireEvent.keyDown(button.closest('tr') as HTMLElement, { key: 'Enter' });
+    expect(await screen.findByLabelText(t('rec.name'))).toHaveValue('Chirie');
+  });
+
   it('salvarea unui șablon: ecranul e blocat până la recitirea listei, apoi formularul se închide', async () => {
     const template = (id: number, name: string) => ({
       id,

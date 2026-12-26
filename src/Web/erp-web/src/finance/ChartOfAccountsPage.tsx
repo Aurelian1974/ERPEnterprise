@@ -18,6 +18,7 @@ import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useKeptTabs } from '../components/useKeptTabs';
 import { useMergedDraft } from '../components/useMergedDraft';
 
 type Detail = components['schemas']['GlAccountDetailDto'];
@@ -417,7 +418,7 @@ function SplitPanel({
 function AccountDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const [tab, setTab] = useState<'general' | 'dimensions' | 'roles' | 'history'>('general');
   // Taburile cu formulare rămân montate după prima deschidere: trecerea la alt tab nu pierde ce s-a scris (UI-18).
-  const [dimensionsOpened, setDimensionsOpened] = useState(false);
+  const keeps = useKeptTabs(tab, ['general', 'dimensions']);
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts/{id}', { params: { path: { id } } })),
@@ -458,10 +459,7 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
             role="tab"
             aria-selected={tab === x.value}
             className={tab === x.value ? 'tab on' : 'tab'}
-            onClick={() => {
-              setTab(x.value);
-              if (x.value === 'dimensions') setDimensionsOpened(true);
-            }}
+            onClick={() => setTab(x.value)}
           >
             {t(x.label)}
           </button>
@@ -470,7 +468,7 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
       <div hidden={tab !== 'general'}>
         <General a={a} canManage={canManage} />
       </div>
-      {dimensionsOpened && (
+      {keeps('dimensions') && (
         <div hidden={tab !== 'dimensions'}>
           <Dimensions a={a} canManage={canManage} />
         </div>

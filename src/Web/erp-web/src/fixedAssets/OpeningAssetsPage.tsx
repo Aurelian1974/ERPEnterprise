@@ -12,6 +12,8 @@ import { downloadFile } from '../finance/paymentOrderApi';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
 import { money } from './DocumentParts';
+import { useExclusive } from '../components/useExclusive';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 
 type ImportResult = components['schemas']['OpeningAssetImportDto'];
 type ExportedFile = components['schemas']['ExportedFile'];
@@ -70,6 +72,7 @@ const download = (file: ExportedFile) => downloadFile({ fileName: file.fileName,
  * Ciornele se valideaza din ecranul intrarilor.
  */
 export function OpeningAssetsPage() {
+  const exclusive = useExclusive();
   const user = useCurrentUser();
   const canImport = user.data?.permissions.includes('FixedAssets.Opening.Import') ?? false;
   const queryClient = useQueryClient();
@@ -78,6 +81,8 @@ export function OpeningAssetsPage() {
   const [source, setSource] = useState<'file' | 'manual'>('file');
   const [picked, setPicked] = useState<File | undefined>();
   const [rows, setRows] = useState<string[][]>(() => [emptyRow()]);
+  // Randurile scrise raman si cat e aleasa sursa „fisier”.
+  useUnsavedChanges(canImport && typedRows(rows).length > 0);
   const [result, setResult] = useState<ImportResult | undefined>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -90,7 +95,7 @@ export function OpeningAssetsPage() {
     placeholderData: (previous) => previous,
   });
 
-  const run = async (action: () => Promise<void>) => {
+  const run = exclusive(async (action: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -100,7 +105,7 @@ export function OpeningAssetsPage() {
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const send = (confirm: boolean) =>
     run(async () => {
@@ -114,9 +119,12 @@ export function OpeningAssetsPage() {
         await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
         notify(t('fa.open.imported', { rows: outcome.importedRows, intakes: outcome.intakeIds.length }));
         if (outcome.errorRows === 0) {
-          setPicked(undefined);
-          setRows([emptyRow()]);
-          if (fileInput.current !== null) fileInput.current.value = '';
+          if (manual) {
+            setRows([emptyRow()]);
+          } else {
+            setPicked(undefined);
+            if (fileInput.current !== null) fileInput.current.value = '';
+          }
         }
       } else {
         notify(t('fa.open.checked', { valid: outcome.validRows, errors: outcome.errorRows }));

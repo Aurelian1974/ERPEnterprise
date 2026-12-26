@@ -7,7 +7,6 @@ import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
@@ -32,6 +31,9 @@ import {
   type ImpairmentHeader,
   type ValueChange,
 } from './valueChangesApi';
+import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction } from '../components/useServerAction';
+import { useDraftGuard } from '../components/useDraftGuard';
 
 const BOOKS = ['BOOK', 'TAX', 'IFRS'] as const;
 const BOOK_BITS: Record<string, number> = { BOOK: 1, TAX: 2, IFRS: 4 };
@@ -348,6 +350,7 @@ function EstimateForm({
   readonly canSave: boolean;
   readonly onSaved: (id: number) => void;
 }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const transactions = useMemo(
@@ -379,12 +382,12 @@ function EstimateForm({
   const transaction = transactions[reclass ? RECLASS : ESTIMATE];
   const errors = estimateErrors(draft.kind, draft.date, draft.lines);
   const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
-  const { markClean } = useUnsavedChanges(dirty && canSave);
+  const { markClean } = useDraftGuard(canSave ? draft : null);
   const setLine = (index: number, patch: Partial<EstimateLineDraft>) =>
     setDraft({ ...draft, lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
   const profilesFor = (book: string) => options.profiles.filter((p) => p.isActive && (p.allowedBooks & (BOOK_BITS[book] ?? 0)) !== 0);
 
-  const guarded = async (work: () => Promise<void>) => {
+  const guarded = exclusive(async (work: () => Promise<void>) => {
     setError(undefined);
     setBusy(true);
     try {
@@ -394,7 +397,7 @@ function EstimateForm({
     } finally {
       setBusy(false);
     }
-  };
+  });
 
   const addAsset = () =>
     guarded(async () => {
@@ -440,9 +443,9 @@ function EstimateForm({
         document === undefined
           ? await estimateApi.create(draft.kind, header, draft.lines)
           : await estimateApi.save(draft.kind, document.id, header, draft.lines, document.rowVersion);
+      markClean();
       await queryClient.invalidateQueries({ queryKey: valueChangeKeys.all });
       notify(t('fa.doc.saved'));
-      markClean();
       onSaved(saved.id);
     });
 
@@ -714,23 +717,7 @@ function EstimateActions({
   readonly canValidate: boolean;
   readonly canReverse: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const run = async (action: () => Promise<unknown>, done: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets'] });
-      notify(t(done));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, run } = useDocumentAction(['fixed-assets']);
   return (
     <>
       <ErrorBanner message={error} />

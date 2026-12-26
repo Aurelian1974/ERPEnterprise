@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { LabelFormatForm, SeriesForm, blankLabelFormat, blankSeries, type InventoryNumberSeries, type LabelFormat } from './LabelSettingsForms';
 import { fixedAssetApi, fixedAssetKeys, useFixedAssetNomenclatures, type NomenclatureItem } from './fixedAssetsApi';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { openRecord } from '../components/openRecord';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useServerAction } from '../components/useServerAction';
 
 /** Nomenclatoarele editabile (M1 3.10), in ordinea ecranului m1-06. */
 /** CUSTODY = gestiunile de mijloace fixe ale firmei (M4.1b): codul e segmentul analiticului 21x/28xx/29x. */
@@ -66,10 +67,13 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
   }
 
   const pick = (next: Section) => {
-    setSection(next);
-    setEditing(undefined);
-    setEditingFormat(undefined);
-    setEditingSeries(undefined);
+    if (next === section) return;
+    unsavedChanges.whenDiscarded(() => {
+      setSection(next);
+      setEditing(undefined);
+      setEditingFormat(undefined);
+      setEditingSeries(undefined);
+    }, 'form');
   };
 
   return (
@@ -91,8 +95,11 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
             className="cell-input"
             value={reasonKind}
             onChange={(e) => {
-              setReasonKind(Number(e.target.value));
-              setEditing(undefined);
+              const next = Number(e.target.value);
+              unsavedChanges.whenDiscarded(() => {
+                setReasonKind(next);
+                setEditing(undefined);
+              }, 'form');
             }}
           >
             {REASON_KINDS.map((k) => (
@@ -137,7 +144,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                 <td>{t(l.isActive ? 'common.active' : 'common.inactive')}</td>
                 {canSave && (
                   <td>
-                    <button type="button" className="link-button" onClick={() => setEditingFormat(l)}>
+                    <button type="button" className="link-button" onClick={() => openRecord(editingFormat, l, setEditingFormat)}>
                       {t('common.edit')}
                     </button>
                   </td>
@@ -156,7 +163,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
             </button>
           </div>
         ) : (
-          <LabelFormatForm key={editingFormat.id} initial={editingFormat} onDone={() => setEditingFormat(undefined)} />
+          <LabelFormatForm key={`${editingFormat.id}-${editingFormat.rowVersion ?? ''}`} initial={editingFormat} onDone={() => setEditingFormat(undefined)} />
         ))}
 
       {section === 'SERIES' && (
@@ -186,7 +193,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                 <td>{t(s.isActive ? 'common.active' : 'common.inactive')}</td>
                 {canSave && (
                   <td>
-                    <button type="button" className="link-button" onClick={() => setEditingSeries(s)}>
+                    <button type="button" className="link-button" onClick={() => openRecord(editingSeries, s, setEditingSeries)}>
                       {t('common.edit')}
                     </button>
                   </td>
@@ -205,7 +212,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
             </button>
           </div>
         ) : (
-          <SeriesForm key={editingSeries.id} initial={editingSeries} onDone={() => setEditingSeries(undefined)} />
+          <SeriesForm key={`${editingSeries.id}-${editingSeries.rowVersion ?? ''}`} initial={editingSeries} onDone={() => setEditingSeries(undefined)} />
         ))}
 
       {(section === 'MODE' || section === 'REASON' || section === 'CONDITION' || section === 'CUSTODY') && (
@@ -240,7 +247,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
                   <td>{t(i.isActive ? 'common.active' : 'common.inactive')}</td>
                   {canSave && (
                     <td>
-                      <button type="button" className="link-button" onClick={() => setEditing(i)}>
+                      <button type="button" className="link-button" onClick={() => openRecord(editing, i, setEditing)}>
                         {t('common.edit')}
                       </button>
                     </td>
@@ -259,7 +266,7 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
           )}
           {canSave && editing !== undefined && (
             <NomenclatureForm
-              key={`${editing.kind}-${editing.id ?? 'new'}-${editing.reasonKind ?? 0}`}
+              key={`${editing.kind}-${editing.id ?? 'new'}-${editing.reasonKind ?? 0}-${editing.rowVersion ?? ''}`}
               initial={editing}
               onDone={() => setEditing(undefined)}
             />
@@ -271,29 +278,14 @@ export function FixedAssetNomenclaturesTab({ user }: { readonly user: CurrentUse
 }
 
 function NomenclatureForm({ initial, onDone }: { readonly initial: NomenclatureItem; readonly onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [draft, setDraft] = useState(initial);
-  const [error, setError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, error, run } = useServerAction(fixedAssetKeys.nomenclatures);
+  useDraftGuard(draft);
   const errors = nomenclatureErrors(draft);
   const invalid = Object.keys(errors).length > 0;
   const set = (patch: Partial<NomenclatureItem>) => setDraft({ ...draft, ...patch });
 
-  const save = async () => {
-    setError(undefined);
-    setSaving(true);
-    try {
-      await fixedAssetApi.saveNomenclature({ ...draft, code: draft.code.trim(), name: draft.name.trim() });
-      await queryClient.invalidateQueries({ queryKey: fixedAssetKeys.nomenclatures });
-      notify(t('fa.nom.saved'));
-      onDone();
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const save = () => run(() => fixedAssetApi.saveNomenclature({ ...draft, code: draft.code.trim(), name: draft.name.trim() }), 'fa.nom.saved', onDone);
 
   const flagLabel: TextKey = draft.kind === 'REASON' ? 'fa.nom.requiresAttachment' : 'fa.nom.suggestsImpairment';
   return (
