@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -16,7 +14,8 @@ import {
 } from './documentsApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 /**
  * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit spre gestiunile permise; nota de primire cu cantitatile
@@ -26,8 +25,8 @@ export function ReceiptsPage() {
   const [openOnly, setOpenOnly] = useState(true);
   const shipments = useTransitShipments(openOnly);
   const [receiptId, setReceiptId] = useState<number | undefined>();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  // Nota nouă ia locul celei deschise, deci întreabă de cantitățile nesalvate din ea.
+  const { run: receive } = useToastDocumentAction(documentKeys.all);
 
   return (
     <div className="page wide">
@@ -76,15 +75,11 @@ export function ReceiptsPage() {
                           type="button"
                           className="btn ghost small"
                           onClick={() =>
-                            void (async () => {
-                              try {
-                                const created = await documentsApi.createReceipt(s.id, todayIso());
-                                await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-                                setReceiptId(created.id);
-                              } catch (e) {
-                                notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-                              }
-                            })()
+                            void receive(
+                              () => documentsApi.createReceipt(s.id, todayIso()),
+                              'common.saved',
+                              (created) => setReceiptId(created.id),
+                            )
                           }
                         >
                           {t('inv.receipts.receive')}
@@ -114,9 +109,6 @@ function ReceiptPanel({ id }: { readonly id: number }) {
 }
 
 function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const draft = receipt.status === DocumentStatus.Draft;
   const [rows, setRows] = useState(() =>
     receipt.lines.map((l) => ({
@@ -125,15 +117,8 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
       resolution: l.differenceResolution ?? null,
     })),
   );
-  const run = exclusive(async (action: () => Promise<unknown>) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: ['inventory'] });
-      notify(t('common.saved'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const guard = useDraftGuard(draft ? rows : null);
+  const { run } = useToastAction(['inventory']);
   const body = () => rows.map((r) => ({ lineId: r.lineId, receivedQtyBase: r.received.trim().replace(',', '.'), resolution: r.resolution }));
 
   return (
@@ -202,17 +187,25 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
         <div className="form-footer">
           <span className="muted">{t('inv.receipts.hint')}</span>
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion))}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void run(() => documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion), 'common.saved', guard.markClean)}
+            >
               {t('common.save')}
             </button>
             <button
               type="button"
               className="btn primary"
               onClick={() =>
-                void run(async () => {
-                  const saved = await documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion);
-                  await documentsApi.validate(receipt.id, saved.rowVersion);
-                })
+                void run(
+                  async () => {
+                    const saved = await documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion);
+                    await documentsApi.validate(receipt.id, saved.rowVersion);
+                  },
+                  'common.saved',
+                  guard.markClean,
+                )
               }
             >
               {t('inv.doc.validate')}

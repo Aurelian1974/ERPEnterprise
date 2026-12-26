@@ -3,18 +3,20 @@ import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
-import { problemMessage, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
-import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import { methodLabel } from './inventoryApi';
 import { PartnerPicker, VariantPicker } from './LotPickers';
 import {
   bucketsError,
-  saveStockSettings,
   stockConfigKeys,
+  toSaveCommand,
   useAgingBuckets,
   useMovementReasons,
   useStockConfiguration,
@@ -55,7 +57,7 @@ function SettingsCard({
       <p className="muted">{t('app.loading')}</p>
     );
   return (
-    <SettingsForm key={settings.data.rowVersion} initial={settings.data} title={title}>
+    <SettingsForm initial={settings.data} title={title}>
       {children}
     </SettingsForm>
   );
@@ -75,39 +77,23 @@ function SettingsForm({
     setExtras: (patch: Partial<StockSettingsExtras>) => void,
   ) => ReactNode;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [start] = useState<StockSettings>(() => ({ ...initial, extras: initial.extras ?? defaultExtras }));
-  const [draft, setDraft] = useState<StockSettings>(start);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(start));
+  // Formularul ramane pe ecran la recitire: metoda de descarcare de sub el, salvata separat, schimba si versiunea setarilor.
+  const { rowVersion, ...values } = initial;
+  const { draft, set, version, saved } = useMergedDraft<Omit<StockSettings, 'rowVersion'>>({ ...values, extras: values.extras ?? defaultExtras }, rowVersion);
   const extras = draft.extras ?? defaultExtras;
+  const { busy, error, run } = useServerAction(stockConfigKeys.settings);
 
-  const save = async () => {
-    setError(undefined);
-    setBusy(true);
-    try {
-      const saved = await saveStockSettings(draft);
-      guard.markClean();
-      queryClient.setQueryData(stockConfigKeys.settings, saved);
-      notify(t('inv.cfg.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const save = () =>
+    run(
+      async () => unwrap(await api.PUT('/api/inventory/settings', { body: toSaveCommand({ ...draft, rowVersion: version ?? rowVersion }) })),
+      'inv.cfg.saved',
+      (answer) => saved(draft, answer.rowVersion),
+    );
 
   return (
     <section className="card settings-form">
       <h2>{t(title)}</h2>
-      {children(
-        draft,
-        (patch) => setDraft({ ...draft, ...patch }),
-        extras,
-        (patch) => setDraft({ ...draft, extras: { ...extras, ...patch } }),
-      )}
+      {children({ ...draft, rowVersion }, set, extras, (patch) => set({ extras: { ...extras, ...patch } }))}
       <ErrorBanner message={error} />
       <div className="actions">
         <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>
@@ -165,21 +151,11 @@ const int = (v: string) => (v.trim() === '' ? 0 : Math.trunc(Number(v)));
 
 /** Configurare › Stocuri › Generale (S7 3.8; macheta s7-05): evaluarea, stocul negativ, datarea in trecut, transferurile, costul, amanuntul. */
 export function StockGeneralTab() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [dischargeError, setDischargeError] = useState<string | undefined>();
+  const { error: dischargeError, run } = useServerAction(stockConfigKeys.settings);
   const settings = useStockSettings();
 
-  const setDischarge = async (method: number) => {
-    setDischargeError(undefined);
-    try {
-      unwrap(await api.PUT('/api/inventory/retail-discharge-method', { body: { warehouseId: null, method } }));
-      await queryClient.invalidateQueries({ queryKey: stockConfigKeys.settings });
-      notify(t('inv.cfg.saved'));
-    } catch (e) {
-      setDischargeError(problemMessage(e));
-    }
-  };
+  const setDischarge = (method: number) =>
+    run(async () => unwrap(await api.PUT('/api/inventory/retail-discharge-method', { body: { warehouseId: null, method } })), 'inv.cfg.saved');
 
   return (
     <>
@@ -305,15 +281,14 @@ export function StockReasonsTab() {
 
 /** Configurare › Stocuri › Loturi si serii (S7 3.8): alegerea loturilor, avertizarea, loturile neidentificate, identificatorii pe unitate. */
 export function StockLotsTab() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { error, run } = useServerAction(stockConfigKeys.configuration);
   const configuration = useStockConfiguration();
   const [item, setItem] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [type, setType] = useState('');
   const [rule, setRule] = useState({ sortOrder: '100', requiredAtReceipt: true, requiredAtIssue: false, isUnique: true, onDocuments: false });
-  const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard([item?.id, type, rule]);
 
-  const saveRule = async (body: {
+  const saveRule = (body: {
     itemId: number | null;
     itemGroupId: number | null;
     typeCode: string;
@@ -323,16 +298,12 @@ export function StockLotsTab() {
     isUnique: boolean;
     onDocuments: boolean;
     delete: boolean;
-  }) => {
-    setError(undefined);
-    try {
-      unwrap(await api.PUT('/api/inventory/serial-identifier-rules', { body }));
-      await queryClient.invalidateQueries({ queryKey: stockConfigKeys.configuration });
-      notify(t(body.delete ? 'inv.cfg.deleted' : 'inv.cfg.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    }
-  };
+  }) =>
+    run(
+      async () => unwrap(await api.PUT('/api/inventory/serial-identifier-rules', { body })),
+      body.delete ? 'inv.cfg.deleted' : 'inv.cfg.saved',
+      body.delete ? undefined : guard.markClean,
+    );
 
   return (
     <>
@@ -469,10 +440,8 @@ export function StockLotsTab() {
 
 /** Configurare › Stocuri › Clienti (S7 3.8): rezervarile (durata, avertizarea, alocarea automata), valabilitatea minima si regulile pe client. */
 export function StockCustomersTab() {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { error, run } = useServerAction(stockConfigKeys.configuration);
   const configuration = useStockConfiguration();
-  const [error, setError] = useState<string | undefined>();
   const [shelfPartner, setShelfPartner] = useState<{ id: number; name: string } | undefined>();
   const [shelfItem, setShelfItem] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [shelfDays, setShelfDays] = useState('');
@@ -480,20 +449,20 @@ export function StockCustomersTab() {
   const [resDays, setResDays] = useState('');
   const [resPriority, setResPriority] = useState('');
 
-  const run = async (call: () => Promise<unknown>, deleted = false) => {
-    setError(undefined);
-    try {
-      await call();
-      await queryClient.invalidateQueries({ queryKey: stockConfigKeys.configuration });
-      notify(t(deleted ? 'inv.cfg.deleted' : 'inv.cfg.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    }
-  };
+  const shelfGuard = useDraftGuard([shelfPartner?.id, shelfItem?.id, shelfDays]);
+  const resGuard = useDraftGuard([resPartner?.id, resDays, resPriority]);
+
+  /** Fara valori, regula clientului se sterge: formularul de adaugare de langa lista ramane cum e. */
+  const send = (call: () => Promise<unknown>, deleted: boolean, added: () => void) =>
+    run(call, deleted ? 'inv.cfg.deleted' : 'inv.cfg.saved', deleted ? undefined : added);
   const shelf = (body: { partnerId: number; itemId: number | null; itemGroupId: number | null; minRemainingDays: number | null }) =>
-    run(async () => unwrap(await api.PUT('/api/inventory/partner-shelf-life-rules', { body })), body.minRemainingDays === null);
+    send(async () => unwrap(await api.PUT('/api/inventory/partner-shelf-life-rules', { body })), body.minRemainingDays === null, shelfGuard.markClean);
   const reservation = (body: { partnerId: number; expiryDays: number | null; priority: number | null }) =>
-    run(async () => unwrap(await api.PUT('/api/inventory/partner-reservation-rules', { body })), body.expiryDays === null && body.priority === null);
+    send(
+      async () => unwrap(await api.PUT('/api/inventory/partner-reservation-rules', { body })),
+      body.expiryDays === null && body.priority === null,
+      resGuard.markClean,
+    );
   const optional = (v: string) => (v.trim() === '' ? null : int(v));
 
   return (
@@ -676,11 +645,10 @@ export function StockCountTab() {
 /** Configurare › Stocuri › Rapoarte si declaratii (S7 3.8): intervalele de vechime, zilele fara miscare, ora concordantei. */
 export function StockReportsTab() {
   const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { error, setError, run } = useServerAction();
   const buckets = useAgingBuckets();
   const [draft, setDraft] = useState<AgingBucketInput[] | undefined>();
   useUnsavedChanges(draft !== undefined);
-  const [error, setError] = useState<string | undefined>();
   const rows: AgingBucketInput[] = draft ?? (buckets.data ?? []).map((b) => ({ fromDays: b.fromDays, depreciationPct: b.depreciationPct }));
 
   const saveBuckets = async () => {
@@ -689,15 +657,14 @@ export function StockReportsTab() {
       setError(t(`inv.cfg.buckets.${invalid}` as TextKey));
       return;
     }
-    setError(undefined);
-    try {
-      const saved = unwrap(await api.PUT('/api/inventory/aging-buckets', { body: { buckets: [...rows].sort((a, b) => a.fromDays - b.fromDays) } }));
-      queryClient.setQueryData(stockConfigKeys.buckets, saved);
-      setDraft(undefined);
-      notify(t('inv.cfg.saved'));
-    } catch (e) {
-      setError(problemMessage(e));
-    }
+    await run(
+      async () => unwrap(await api.PUT('/api/inventory/aging-buckets', { body: { buckets: [...rows].sort((a, b) => a.fromDays - b.fromDays) } })),
+      'inv.cfg.saved',
+      (saved) => {
+        queryClient.setQueryData(stockConfigKeys.buckets, saved);
+        setDraft(undefined);
+      },
+    );
   };
   const edit = (i: number, patch: Partial<AgingBucketInput>) => setDraft(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -762,12 +729,13 @@ export function StockReportsTab() {
           <button
             type="button"
             className="btn ghost"
-            disabled={rows.length >= 10}
+            disabled={buckets.data === undefined || rows.length >= 10}
             onClick={() => setDraft([...rows, { fromDays: (rows.at(-1)?.fromDays ?? 0) + 30, depreciationPct: '0' }])}
           >
             {t('inv.cfg.addBucket')}
           </button>
-          <button type="button" className="btn primary" onClick={() => void saveBuckets()}>
+          {/* Se trimite toata lista: fara cea citita, salvarea ar sterge intervalele de pe server. */}
+          <button type="button" className="btn primary" disabled={buckets.data === undefined} onClick={() => void saveBuckets()}>
             {t('common.save')}
           </button>
         </div>

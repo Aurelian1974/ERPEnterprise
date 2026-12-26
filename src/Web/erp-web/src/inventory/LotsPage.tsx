@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
@@ -20,7 +18,9 @@ import {
 } from './lotsApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Stoc › Loturi (02.05, S4 3.1–3.3; macheta s4-01): loturile unei variante pe gestiuni, cu termenul, zilele ramase, starea si cantitatea;
@@ -33,7 +33,8 @@ export function LotsPage() {
   const [status, setStatus] = useState<number | undefined>();
   const lots = useLots(variant?.id, warehouse, search);
   const rows = (lots.data ?? []).filter((r) => status === undefined || r.status === status);
-  const [selected, setSelected] = useState<number | undefined>();
+  // Nicio fișă deschisă implicit: lista de chei e goală.
+  const { selected, select } = useGuardedSelection<number>([]);
   const totals = lotTotals(rows);
 
   return (
@@ -80,7 +81,7 @@ export function LotsPage() {
               {rows.map((r) => {
                 const tone = expiryTone(r.daysLeft);
                 return (
-                  <tr key={`${r.lotId}-${r.warehouseId}`} className={selected === r.lotId ? 'selected' : undefined} onClick={() => setSelected(r.lotId)}>
+                  <tr key={`${r.lotId}-${r.warehouseId}`} className={selected === r.lotId ? 'selected' : undefined} onClick={() => void select(r.lotId)}>
                     <td>
                       <code>{r.lotCode}</code>{' '}
                       {r.status === LotStatus.Available && tone !== undefined ? (
@@ -128,25 +129,20 @@ function LotPanel({ id }: { readonly id: number }) {
 }
 
 function LotCard({ lot }: { readonly lot: Lot }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [supplierLot, setSupplierLot] = useState(lot.supplierLotCode ?? '');
   const [production, setProduction] = useState(lot.productionDate ?? '');
   const [expiry, setExpiry] = useState(lot.expiryDate ?? '');
   const [reason, setReason] = useState('');
   const changed = supplierLot !== (lot.supplierLotCode ?? '') || production !== (lot.productionDate ?? '') || expiry !== (lot.expiryDate ?? '');
-  const run = exclusive(async (action: () => Promise<unknown>) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: lotKeys.all });
-      setReason('');
-      notify(t('common.saved'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
-  const status = (to: number) => run(() => lotsApi.changeStatus(lot.lotId, to, reason.trim() === '' ? null : reason.trim(), lot.rowVersion));
+  const guard = useDraftGuard(lot.isTechnical ? null : [supplierLot, production, expiry]);
+  const saving = useToastAction(lotKeys.all);
+  const action = useToastDocumentAction(lotKeys.all);
+  const done = () => {
+    setReason('');
+    guard.markClean();
+  };
+  const status = (to: number) =>
+    action.run(() => lotsApi.changeStatus(lot.lotId, to, reason.trim() === '' ? null : reason.trim(), lot.rowVersion), 'common.saved', done);
   const canRelease = lot.status === LotStatus.Quarantine || lot.status === LotStatus.Blocked;
   const canBlock = lot.status === LotStatus.Available || lot.status === LotStatus.Quarantine;
 
@@ -269,16 +265,19 @@ function LotCard({ lot }: { readonly lot: Lot }) {
                 className="btn ghost"
                 disabled={reason.trim() === ''}
                 onClick={() =>
-                  void run(() =>
-                    lotsApi.update({
-                      id: lot.lotId,
-                      supplierLotCode: supplierLot.trim() === '' ? null : supplierLot.trim(),
-                      countryOfOriginCode: lot.countryOfOriginCode ?? null,
-                      productionDate: production === '' ? null : production,
-                      expiryDate: expiry === '' ? null : expiry,
-                      reason: reason.trim(),
-                      rowVersion: lot.rowVersion,
-                    }),
+                  void saving.run(
+                    () =>
+                      lotsApi.update({
+                        id: lot.lotId,
+                        supplierLotCode: supplierLot.trim() === '' ? null : supplierLot.trim(),
+                        countryOfOriginCode: lot.countryOfOriginCode ?? null,
+                        productionDate: production === '' ? null : production,
+                        expiryDate: expiry === '' ? null : expiry,
+                        reason: reason.trim(),
+                        rowVersion: lot.rowVersion,
+                      }),
+                    'common.saved',
+                    done,
                   )
                 }
               >

@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useQuery } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { ApiError, unwrap } from '../api/problem';
 import { t } from '../i18n';
 import {
   answerLeave,
@@ -19,7 +19,7 @@ import {
 } from '../testing/formHarness';
 import { unsavedChanges } from './UnsavedChanges';
 import { useDraftGuard } from './useDraftGuard';
-import { useDocumentAction, useServerAction } from './useServerAction';
+import { useDocumentAction, useServerAction, useToastAction, useToastDocumentAction } from './useServerAction';
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
@@ -126,5 +126,58 @@ describe('acțiunea unui document salvat', () => {
     press('validează');
     await waitFor(() => expect(writes).toHaveLength(1));
     noQuestion();
+  });
+});
+
+/** Aceeași fișă, cu erorile ca notificări. */
+function ToastSheet({ send }: { readonly send: () => Promise<{ id: number }> }) {
+  const [text, setText] = useState('');
+  const [opened, setOpened] = useState(0);
+  const guard = useDraftGuard(text);
+  const saving = useToastAction(KEY);
+  const document = useToastDocumentAction(KEY);
+  const done = (saved: { id: number }) => {
+    setOpened(saved.id);
+    guard.markClean();
+  };
+  return (
+    <>
+      <output>{opened}</output>
+      <input aria-label="text" value={text} onChange={(e) => setText(e.target.value)} />
+      <button onClick={() => void saving.run(send, 'common.saved', done)}>salvează</button>
+      <button onClick={() => void document.run(send, (saved) => `Validat ${saved.id}`, done)}>validează</button>
+    </>
+  );
+}
+
+describe('acțiunile cu eroarea ca notificare', () => {
+  const refused = new ApiError(400, { detail: 'Datele trimise nu sunt valide.', errors: { Qty: ['Cantitatea e obligatorie.'] } });
+
+  it('arată erorile pe câmp ale serverului și textul erorilor proprii ale ecranului; schița rămâne', async () => {
+    const send = vi.fn<() => Promise<{ id: number }>>().mockRejectedValueOnce(refused).mockRejectedValueOnce(new Error('Suma nu e validă.'));
+    showScreen(<ToastSheet send={send} />, { reads: {} });
+    write('ceva');
+    press('salvează');
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Cantitatea e obligatorie.', 'error'));
+    await waitFor(() => {
+      press('salvează');
+      expect(notify).toHaveBeenLastCalledWith('Suma nu e validă.', 'error');
+    });
+    expect(screen.getByLabelText('text')).toHaveValue('ceva');
+    await expectDirty();
+  });
+
+  it('`onDone` primește răspunsul; acțiunea documentului întreabă întâi', async () => {
+    const send = vi.fn(() => Promise.resolve({ id: 7 }));
+    showScreen(<ToastSheet send={send} />, { reads: {} });
+    write('ceva');
+    press('validează');
+    await answerLeave(false);
+    expect(send).not.toHaveBeenCalled();
+    press('validează');
+    await answerLeave(true);
+    expect(await screen.findByText('7')).toBeInTheDocument();
+    await waitFor(() => expect(notify).toHaveBeenCalledExactlyOnceWith('Validat 7'));
+    await expectClean();
   });
 });

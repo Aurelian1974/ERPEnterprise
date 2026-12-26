@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { useWarehouses, ValuationBasis } from './inventoryApi';
 import { monthStart, moneyToRo, useDischargeSimulation, useRetailDischarges, valuationApi, valuationKeys, type RetailDischarge } from './valuationApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
+import { useToastAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Evaluare › Descarcare la pret cu amanuntul (02.05, S3 3.7, 4.4; macheta s3-03): pentru o gestiune la pret cu amanuntul si o luna,
@@ -13,6 +12,7 @@ import { todayIso } from '../format/date';
  */
 export function RetailDischargePage() {
   const warehouses = useWarehouses('');
+  const storesFailed = warehouses.data === undefined && warehouses.isError;
   const stores = (warehouses.data?.warehouses ?? []).filter((w) => w.valuationBasis === ValuationBasis.RetailPrice);
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const [month, setMonth] = useState(todayIso().slice(0, 7));
@@ -21,8 +21,7 @@ export function RetailDischargePage() {
   const simulation = useDischargeSimulation(current, periodStart);
   const discharges = useRetailDischarges(current);
   const validated = (discharges.data ?? []).find((d) => d.periodStart === periodStart);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(valuationKeys.all);
   const shown = validated ?? simulation.data;
 
   return (
@@ -46,7 +45,9 @@ export function RetailDischargePage() {
             </select>
             <input className="chip" type="month" aria-label={t('inv.da.month')} value={month} onChange={(e) => setMonth(e.target.value)} />
           </div>
-          {stores.length === 0 && <p className="muted">{t('inv.da.noStores')}</p>}
+          {storesFailed && <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />}
+          {stores.length === 0 && !storesFailed && <p className="muted">{t('inv.da.noStores')}</p>}
+          {discharges.data === undefined && discharges.isError && <LoadError message={discharges.error.message} onRetry={() => void discharges.refetch()} />}
           <table className="partner-list">
             <tbody>
               {(discharges.data ?? []).map((d) => (
@@ -62,7 +63,7 @@ export function RetailDischargePage() {
           </table>
         </section>
         <section className="card detail-card">
-          {current === undefined && <p className="muted empty-detail">{t('inv.da.noStores')}</p>}
+          {current === undefined && !storesFailed && <p className="muted empty-detail">{t('inv.da.noStores')}</p>}
           {current !== undefined &&
             shown === undefined &&
             (simulation.isError ? (
@@ -88,17 +89,7 @@ export function RetailDischargePage() {
                     <button
                       type="button"
                       className="btn primary"
-                      onClick={() =>
-                        void (async () => {
-                          try {
-                            await valuationApi.validateDischarge(current, periodStart);
-                            await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
-                            notify(t('common.saved'));
-                          } catch (e) {
-                            notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-                          }
-                        })()
-                      }
+                      onClick={() => void run(() => valuationApi.validateDischarge(current, periodStart), 'common.saved')}
                     >
                       {t('inv.doc.validate')}
                     </button>

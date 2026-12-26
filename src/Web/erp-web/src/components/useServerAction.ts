@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { errorMessage, problemMessage } from '../api/problem';
 import { t, type TextKey } from '../i18n';
 import { useNotifier } from './Notifier';
 import { unsavedChanges } from './UnsavedChanges';
@@ -8,15 +8,18 @@ import { useExclusive } from './useExclusive';
 
 type Ask = () => Promise<boolean>;
 /** Textul notificarii: cheia lui sau textul facut din raspunsul serverului. */
-type DoneText = TextKey | ((result: unknown) => string);
+type DoneText<R> = TextKey | ((result: R) => string);
 
-function useAction(ask: Ask | undefined, queryKeys: readonly QueryKey[]) {
+/** Unde se arată eroarea: în pagină (`error`, pusă de ecran lângă butoane) sau ca notificare, ca la ecranele fără loc pentru ea. */
+type ErrorPlace = 'page' | 'toast';
+
+function useAction(place: ErrorPlace, ask: Ask | undefined, queryKeys: readonly QueryKey[]) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const run = exclusive(async (action: () => Promise<unknown>, done: DoneText, onDone?: () => void): Promise<boolean> => {
+  const locked = exclusive(async (action: () => Promise<unknown>, done: DoneText<unknown>, onDone?: (result: unknown) => void): Promise<boolean> => {
     if (ask !== undefined && !(await ask())) {
       return false;
     }
@@ -27,19 +30,25 @@ function useAction(ask: Ask | undefined, queryKeys: readonly QueryKey[]) {
       if (result === false) {
         return false;
       }
-      onDone?.();
+      onDone?.(result);
       for (const queryKey of queryKeys) {
         await queryClient.invalidateQueries({ queryKey });
       }
       notify(typeof done === 'function' ? done(result) : t(done));
       return true;
     } catch (e) {
-      setError(problemMessage(e));
+      if (place === 'toast') {
+        notify(errorMessage(e), 'error');
+      } else {
+        setError(problemMessage(e));
+      }
       return false;
     } finally {
       setBusy(false);
     }
   });
+  const run = <R>(action: () => Promise<R | false>, done: DoneText<R>, onDone?: (result: R) => void) =>
+    locked(action, done as DoneText<unknown>, onDone as ((result: unknown) => void) | undefined);
   return { busy, error, setError, run };
 }
 
@@ -48,10 +57,10 @@ function useAction(ask: Ask | undefined, queryKeys: readonly QueryKey[]) {
  * datelor (`queryKeys`) și notificarea. `run` întoarce true numai la reușită; o acțiune care întoarce `false` e renunțarea
  * utilizatorului, deci nu se reîncarcă și nu se anunță nimic.
  *
- * `onDone` rulează imediat după răspunsul reușit, înaintea recitirii: acolo se golesc câmpurile salvate și se marchează garda curată,
- * altfel o recitire eșuată le-ar lăsa ca nesalvate și a doua apăsare le-ar trimite din nou.
+ * `onDone` rulează imediat după răspunsul reușit, cu rezultatul lui, înaintea recitirii: acolo se golesc câmpurile salvate și se
+ * marchează garda curată, altfel o recitire eșuată le-ar lăsa ca nesalvate și a doua apăsare le-ar trimite din nou.
  */
-export const useServerAction = (...queryKeys: readonly QueryKey[]) => useAction(undefined, queryKeys);
+export const useServerAction = (...queryKeys: readonly QueryKey[]) => useAction('page', undefined, queryKeys);
 
 const discardForm: Ask = () => unsavedChanges.confirmDiscard('form');
 
@@ -59,4 +68,16 @@ const discardForm: Ask = () => unsavedChanges.confirmDiscard('form');
  * Acțiunile unui document salvat: validare, aprobare, anulare, stornare. Pleacă întotdeauna versiunea de pe server, deci ce e scris și
  * nesalvat în fișă se pierde numai cu acordul utilizatorului (UI-18). Salvarea schiței din fișă folosește `useServerAction`.
  */
-export const useDocumentAction = (...queryKeys: readonly QueryKey[]) => useAction(discardForm, queryKeys);
+export const useDocumentAction = (...queryKeys: readonly QueryKey[]) => useAction('page', discardForm, queryKeys);
+
+/** Ca `useServerAction`, pentru ecranele care arată eroarea ca notificare: cu erorile pe câmp ale serverului, nu numai textul general. */
+export const useToastAction = (...queryKeys: readonly QueryKey[]) => {
+  const { busy, run } = useAction('toast', undefined, queryKeys);
+  return { busy, run };
+};
+
+/** Ca `useDocumentAction`, cu eroarea ca notificare. */
+export const useToastDocumentAction = (...queryKeys: readonly QueryKey[]) => {
+  const { busy, run } = useAction('toast', discardForm, queryKeys);
+  return { busy, run };
+};

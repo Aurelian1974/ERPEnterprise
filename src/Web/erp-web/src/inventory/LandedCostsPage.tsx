@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { errorMessage } from '../api/problem';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -21,7 +21,9 @@ import {
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Evaluare › Costuri adaugate (02.05, S3 3.3; macheta s3-01): documentele CA; documentul cu tipul, baza de repartizare si intrarile
@@ -30,7 +32,8 @@ import { useExclusive } from '../components/useExclusive';
 export function LandedCostsPage() {
   const [status, setStatus] = useState<number | undefined>();
   const list = useLandedCosts(status);
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
+  // Nicio fișă deschisă implicit: lista de chei e goală.
+  const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
 
   return (
     <div className="page wide">
@@ -42,7 +45,7 @@ export function LandedCostsPage() {
           <h1>{t('menu.landedCosts')}</h1>
           <div className="sub2">{t('inv.landed.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+        <button type="button" className="btn primary" onClick={() => void select('new')}>
           {t('inv.landed.new')}
         </button>
       </div>
@@ -61,7 +64,7 @@ export function LandedCostsPage() {
           <table className="partner-list">
             <tbody>
               {(list.data ?? []).map((d) => (
-                <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => setSelected(d.id)}>
+                <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => void select(d.id)}>
                   <td>
                     {`CA ${d.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(valuationStatusLabel(d.status))}</span>
                     <div className="muted small">{`${isoToRo(d.documentDate)} · ${t(landedSourceLabel(d.sourceKind))} · ${t(allocationBasisLabel(d.allocationBasis))}`}</div>
@@ -98,8 +101,6 @@ interface Target {
 }
 
 function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost | undefined; readonly onSaved: (id: number) => void }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [sourceKind, setSourceKind] = useState(document?.sourceKind ?? 1);
@@ -120,16 +121,13 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
   const [variant, setVariant] = useState<VariantOption | undefined>();
   const receipts = useStockMovements(undefined, variant?.id, undefined);
 
-  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
-    try {
-      const saved = await action();
-      await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const guard = useDraftGuard(draft ? [sourceKind, basis, date, amount, notes, targets] : null);
+  const saving = useToastAction(valuationKeys.all);
+  const action = useToastDocumentAction(valuationKeys.all);
+  const done = (saved: { id: number }) => {
+    guard.markClean();
+    onSaved(saved.id);
+  };
   const save = () => {
     const value = moneyForApi(amount);
     if (value === null) {
@@ -247,7 +245,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
             onClick={() =>
               void searchVariants(search, undefined).then(setOptions, (e: unknown) => {
                 setOptions([]);
-                notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
+                notify(errorMessage(e, t('app.loadError')), 'error');
               })
             }
           >
@@ -263,6 +261,9 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
           ))}
         </div>
       )}
+      {draft && variant !== undefined && receipts.data === undefined && receipts.isError && (
+        <LoadError message={receipts.error.message} onRetry={() => void receipts.refetch()} />
+      )}
       {draft && variant !== undefined && (
         <ul className="plain-list">
           {(receipts.data ?? [])
@@ -272,6 +273,8 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
                 <button
                   type="button"
                   className="btn ghost small"
+                  // Până sosesc recepțiile variantei alese, lista le arată pe cele dinainte.
+                  disabled={receipts.isPlaceholderData}
                   onClick={() =>
                     setTargets([
                       ...targets,
@@ -294,21 +297,29 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
           <span className="muted">{t('inv.landed.hint')}</span>
           <div className="actions">
             {document !== undefined && (
-              <button type="button" className="btn ghost" onClick={() => void run(() => valuationApi.cancelLandedCost(document.id, document.rowVersion))}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void action.run(() => valuationApi.cancelLandedCost(document.id, document.rowVersion), 'common.saved', done)}
+              >
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => void run(save)}>
+            <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
               {t('common.save')}
             </button>
             <button
               type="button"
               className="btn primary"
               onClick={() =>
-                void run(async () => {
-                  const saved = await save();
-                  return valuationApi.validateLandedCost(saved.id, saved.rowVersion);
-                })
+                void saving.run(
+                  async () => {
+                    const saved = await save();
+                    return valuationApi.validateLandedCost(saved.id, saved.rowVersion);
+                  },
+                  'common.saved',
+                  done,
+                )
               }
             >
               {t('inv.doc.validate')}

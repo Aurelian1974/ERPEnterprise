@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { DateInput } from '../components/DateInput';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { CountSelect } from './CountPickers';
-import { countKeys, countsApi, CountStatus, keyLabel, lineState, useCount, useListLines, type CountListLine } from './countsApi';
+import { countKeys, countsApi, CountStatus, keyLabel, lineState, useCount, useCounts, useListLines, type CountListLine } from './countsApi';
 import { quantityForApi } from './inventoryApi';
 import { VariantPicker } from './LotPickers';
 import { qtyToRo } from './lotsApi';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 const newClientLineId = (): string => `UI-${crypto.randomUUID()}`;
 
@@ -26,10 +25,18 @@ export function CountListPage() {
   const listNo = params.get('list') === null ? undefined : Number(params.get('list'));
   const count = useCount(countId);
   const lines = useListLines(countId, listNo);
+  // Runda e modul de lucru al celui care numără, nu o valoare de salvat: rămâne aleasă și pe altă listă, deci nu intră în gardă.
+  const [round, setRound] = useState(1);
+  const counts = useCounts(undefined, false);
+  const failed = [counts, count].find((q) => q.isError && q.data === undefined);
   const list = count.data?.lists.find((l) => l.listNo === listNo);
   const rows = lines.data ?? [];
   const showBook = rows.some((l) => l.bookQty != null);
+  const isEntryShown = count.data?.status === CountStatus.Counting && list?.status === 1;
+  // La trecerea de pe o listă pe alta focusul rămâne în selector (săgețile din tastatură), nu sare în câmpul de scanare.
+  const [keepsFocus, setKeepsFocus] = useState(false);
   const choose = (next: { count?: number | undefined; list?: number | undefined }) => {
+    setKeepsFocus(isEntryShown);
     const c = 'count' in next ? next.count : countId;
     const l = 'list' in next ? next.list : listNo;
     setParams({ ...(c === undefined ? {} : { count: String(c) }), ...(l === undefined ? {} : { list: String(l) }) }, { replace: true });
@@ -56,6 +63,7 @@ export function CountListPage() {
           </select>
         )}
       </div>
+      {failed !== undefined && <LoadError message={failed.error?.message} onRetry={() => void failed.refetch()} />}
       {count.data !== undefined && list !== undefined && (
         <>
           <p className="muted small">
@@ -88,15 +96,32 @@ export function CountListPage() {
           <div className="split partners">
             <section className="card list-card" aria-label={t('menu.countLists')}>
               {lines.isError && <LoadError message={lines.error.message} onRetry={() => void lines.refetch()} />}
-              <LinesTable countId={count.data.id} lines={rows} showBook={showBook} counting={count.data.status === CountStatus.Counting} />
+              <LinesTable
+                countId={count.data.id}
+                lines={rows}
+                showBook={showBook}
+                counting={count.data.status === CountStatus.Counting}
+                isStale={count.isPlaceholderData || lines.isPlaceholderData}
+              />
             </section>
             <section className="card detail-card">
-              {count.data.status === CountStatus.Counting && list.status === 1 ? (
-                <EntryPanel countId={count.data.id} uid={count.data.uid} listNo={list.listNo} />
+              {/* Cât se citește alt inventar, pe ecran e încă cel vechi: formularul lui s-a închis cu alegerea celuilalt. */}
+              {count.isPlaceholderData ? null : isEntryShown ? (
+                <EntryPanel
+                  key={`${String(count.data.id)}-${String(list.listNo)}`}
+                  countId={count.data.id}
+                  uid={count.data.uid}
+                  listNo={list.listNo}
+                  round={round}
+                  onRound={setRound}
+                  autoFocus={!keepsFocus}
+                />
               ) : (
                 <p className="muted">{t(list.status === 2 ? 'inv.list.closedHint' : 'inv.list.notCounting')}</p>
               )}
-              {count.data.status === CountStatus.Counting && <CloseListButton countId={count.data.id} listNo={list.listNo} closed={list.status === 2} />}
+              {!count.isPlaceholderData && count.data.status === CountStatus.Counting && (
+                <CloseListButton countId={count.data.id} listNo={list.listNo} closed={list.status === 2} />
+              )}
             </section>
           </div>
         </>
@@ -110,32 +135,31 @@ function LinesTable({
   lines,
   showBook,
   counting,
+  isStale,
 }: {
   readonly countId: number;
   readonly lines: readonly CountListLine[];
   readonly showBook: boolean;
   readonly counting: boolean;
+  /** Pe ecran sunt încă rândurile listei dinainte: renumărarea lor ar pleca pe inventarul ales acum. */
+  readonly isStale: boolean;
 }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const recount = async (line: CountListLine) => {
-    try {
-      await countsApi.recount({
-        inventoryCountId: countId,
-        itemVariantId: line.itemVariantId,
-        lotId: line.lotId ?? null,
-        serialId: line.serialId ?? null,
-        binCode: line.binCode ?? null,
-        listNo: null,
-        round: line.round2 == null ? 2 : 3,
-        reason: null,
-      });
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t('inv.list.recountRequested'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  };
+  const { run } = useToastAction(countKeys.all);
+  const recount = (line: CountListLine) =>
+    run(
+      () =>
+        countsApi.recount({
+          inventoryCountId: countId,
+          itemVariantId: line.itemVariantId,
+          lotId: line.lotId ?? null,
+          serialId: line.serialId ?? null,
+          binCode: line.binCode ?? null,
+          listNo: null,
+          round: line.round2 == null ? 2 : 3,
+          reason: null,
+        }),
+      'inv.list.recountRequested',
+    );
   if (lines.length === 0) return <p className="muted">{t('inv.list.empty')}</p>;
   return (
     <table className="inline-table">
@@ -194,7 +218,7 @@ function LinesTable({
               {counting && (
                 <td>
                   {l.isCounted && l.serialId == null && l.round3 == null && (
-                    <button type="button" className="btn ghost" onClick={() => void recount(l)}>
+                    <button type="button" className="btn ghost" disabled={isStale} onClick={() => void recount(l)}>
                       {t('inv.list.requestRecount')}
                     </button>
                   )}
@@ -208,10 +232,22 @@ function LinesTable({
   );
 }
 
-function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readonly uid: string; readonly listNo: number }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [round, setRound] = useState(1);
+function EntryPanel({
+  countId,
+  uid,
+  listNo,
+  round,
+  onRound,
+  autoFocus,
+}: {
+  readonly countId: number;
+  readonly uid: string;
+  readonly listNo: number;
+  readonly round: number;
+  readonly onRound: (round: number) => void;
+  readonly autoFocus: boolean;
+}) {
+  const { run } = useToastAction(countKeys.all);
   const [code, setCode] = useState('');
   const [scanQty, setScanQty] = useState('');
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
@@ -221,78 +257,85 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
   const [serial, setSerial] = useState('');
   const [qty, setQty] = useState('');
   const [zero, setZero] = useState(false);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: countKeys.all });
+  // Două înregistrări separate: scanarea reușită nu încheie ce s-a scris în linia manuală. Codul scanat nu intră în gardă.
+  const scanGuard = useDraftGuard(scanQty);
+  const manualGuard = useDraftGuard([variant?.id, lotCode, expiry, confirmExpiry, serial, qty, zero]);
 
   const scan = async () => {
     const value = code.trim();
     if (value === '') return;
     const qtyApi = scanQty.trim() === '' ? null : quantityForApi(scanQty);
-    try {
-      const result = await countsApi.recordScans(uid, listNo, [
-        {
-          clientLineId: newClientLineId(),
-          round,
-          code: value,
-          itemVariantId: null,
-          lotId: null,
-          lotCode: null,
-          expiryDate: null,
-          confirmNewExpiry: false,
-          serialNo: null,
-          uomId: null,
-          qty: qtyApi,
-          isZeroConfirmed: false,
-          binCode: null,
-        },
-      ]);
-      await refresh();
-      setCode('');
-      setScanQty('');
-      const line = result.lines[0];
-      notify(t('inv.list.scanned', { qty: line === undefined ? '' : qtyToRo(line.qtyBase) }));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
+    await run(
+      () =>
+        countsApi.recordScans(uid, listNo, [
+          {
+            clientLineId: newClientLineId(),
+            round,
+            code: value,
+            itemVariantId: null,
+            lotId: null,
+            lotCode: null,
+            expiryDate: null,
+            confirmNewExpiry: false,
+            serialNo: null,
+            uomId: null,
+            qty: qtyApi,
+            isZeroConfirmed: false,
+            binCode: null,
+          },
+        ]),
+      (result) => {
+        const line = result.lines[0];
+        return t('inv.list.scanned', { qty: line === undefined ? '' : qtyToRo(line.qtyBase) });
+      },
+      () => {
+        setCode('');
+        setScanQty('');
+        scanGuard.markClean();
+      },
+    );
   };
 
   const manual = async () => {
     if (variant === undefined) return;
     const qtyApi = zero ? '0' : quantityForApi(qty);
     if (qtyApi === null) return;
-    try {
-      await countsApi.record({
-        inventoryCountId: countId,
-        listNo,
-        clientLineId: newClientLineId(),
-        round,
-        itemVariantId: variant.id,
-        lotId: null,
-        lotCode: lotCode.trim() === '' ? null : lotCode.trim(),
-        expiryDate: expiry === '' ? null : expiry,
-        confirmNewExpiry: confirmExpiry,
-        serialId: null,
-        serialNo: serial.trim() === '' ? null : serial.trim(),
-        uomId: null,
-        qty: qtyApi,
-        isZeroConfirmed: zero,
-        binCode: null,
-      });
-      await refresh();
-      setQty('');
-      setSerial('');
-      setZero(false);
-      setConfirmExpiry(false);
-      notify(t('inv.list.recorded'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
+    await run(
+      () =>
+        countsApi.record({
+          inventoryCountId: countId,
+          listNo,
+          clientLineId: newClientLineId(),
+          round,
+          itemVariantId: variant.id,
+          lotId: null,
+          lotCode: lotCode.trim() === '' ? null : lotCode.trim(),
+          expiryDate: expiry === '' ? null : expiry,
+          confirmNewExpiry: confirmExpiry,
+          serialId: null,
+          serialNo: serial.trim() === '' ? null : serial.trim(),
+          uomId: null,
+          qty: qtyApi,
+          isZeroConfirmed: zero,
+          binCode: null,
+        }),
+      'inv.list.recorded',
+      () => {
+        // Articolul, lotul și termenul rămân pentru linia următoare: ele devin punctul de pornire.
+        setQty('');
+        setSerial('');
+        setZero(false);
+        setConfirmExpiry(false);
+        manualGuard.markClean();
+      },
+    );
   };
 
   return (
     <div className="node-form">
       <h2 className="form-title">{t('inv.list.scanTitle')}</h2>
       <div className="form-grid">
-        <select className="chip" aria-label={t('inv.list.round')} value={round} onChange={(e) => setRound(Number(e.target.value))}>
+        <select className="chip" aria-label={t('inv.list.round')} value={round} onChange={(e) => onRound(Number(e.target.value))}>
           {[1, 2, 3].map((r) => (
             <option key={r} value={r}>
               {t('inv.list.roundN', { round: r })}
@@ -304,7 +347,7 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
           placeholder={t('inv.list.code')}
           aria-label={t('inv.list.code')}
           value={code}
-          autoFocus
+          autoFocus={autoFocus}
           onChange={(e) => setCode(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -368,21 +411,14 @@ function EntryPanel({ countId, uid, listNo }: { readonly countId: number; readon
 }
 
 function CloseListButton({ countId, listNo, closed }: { readonly countId: number; readonly listNo: number; readonly closed: boolean }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const run = exclusive(async () => {
-    try {
-      await countsApi.closeList(countId, listNo, closed);
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t(closed ? 'inv.list.reopened' : 'inv.list.closed'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const { run } = useToastDocumentAction(countKeys.all);
   return (
     <div className="chips-row">
-      <button type="button" className={closed ? 'btn ghost' : 'btn'} onClick={() => void run()}>
+      <button
+        type="button"
+        className={closed ? 'btn ghost' : 'btn'}
+        onClick={() => void run(() => countsApi.closeList(countId, listNo, closed), closed ? 'inv.list.reopened' : 'inv.list.closed')}
+      >
         {t(closed ? 'inv.list.reopen' : 'inv.list.close')}
       </button>
     </div>

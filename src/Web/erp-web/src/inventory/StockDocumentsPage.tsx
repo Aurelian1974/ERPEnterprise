@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import {
@@ -29,8 +27,8 @@ import { EmployeePicker } from './CountPickers';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
-import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Documente (02.05, S2 3.3–3.9, 11; machetele s2-01, s2-03, s2-04): lista documentelor de tipurile date (note de predare, incarcari si
@@ -156,7 +154,6 @@ function DocumentEditor({
   readonly user: CurrentUser;
   readonly onSaved: (id: number) => void;
 }) {
-  const exclusive = useExclusive();
   const info = documentTypes[type] ?? { code: type, label: 'inv.doc.NI', from: false, to: true };
   // Ciorna RC (recuperarile din casare, decizia D2) nu se editeaza si nu se anuleaza: gestionarul doar o valideaza, la data documentului.
   const pending = document === undefined || document.status === DocumentStatus.Draft;
@@ -164,8 +161,6 @@ function DocumentEditor({
   const withLot = info.to && !info.from;
   const warehouses = useWarehouses('');
   const reasons = useMovementReasons();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [date, setDate] = useState(document === undefined ? isoToRo(todayIso()) : isoToRo(document.documentDate));
   const [from, setFrom] = useState(document?.fromWarehouseId == null ? '' : String(document.fromWarehouseId));
   const [to, setTo] = useState(document?.toWarehouseId == null ? '' : String(document.toWarehouseId));
@@ -190,45 +185,45 @@ function DocumentEditor({
   const locations = receiverLocations.data ?? [];
   const [rejectNote, setRejectNote] = useState('');
   // Validarea, aprobarea si stornarea lucreaza pe versiunea salvata: cu modificari nesalvate, intai „Salvează”.
-  const snapshot = JSON.stringify([date, from, to, reason, notes, lines]);
+  const values = [date, from, to, reason, notes, lines];
+  const snapshot = JSON.stringify(values);
   const [initial] = useState(snapshot);
   const dirty = snapshot !== initial;
-  const guard = useUnsavedChanges(dirty);
+  const guard = useDraftGuard(draft ? values : null);
 
   const eligible = (warehouses.data?.warehouses ?? []).filter(
     (w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'),
   );
-  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
-    try {
-      const result = await action();
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: documentKeys.all });
-      notify(t('common.saved'));
-      onSaved(result.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const saving = useToastAction(documentKeys.all);
+  const action = useToastDocumentAction(documentKeys.all);
+  const done = (saved: { id: number }) => {
+    guard.markClean();
+    onSaved(saved.id);
+  };
+  const run = (work: () => Promise<{ id: number }>) => action.run(work, 'common.saved', done);
   const save = () =>
-    run(() =>
-      documentsApi.save({
-        id: document?.id ?? null,
-        documentType: type,
-        documentDate: roToIso(date) ?? '',
-        accountingDate: null,
-        fromDepotId: null,
-        fromWarehouseId: info.from && from !== '' ? Number(from) : null,
-        toDepotId: null,
-        toWarehouseId: info.to && to !== '' ? Number(to) : null,
-        reasonId: info.reason !== undefined && reason !== '' ? Number(reason) : null,
-        partnerId: null,
-        costCenterId: null,
-        projectId: null,
-        employeeId: null,
-        notes: notes.trim() === '' ? null : notes.trim(),
-        lines: toLinesBody(lines),
-        rowVersion: document?.rowVersion ?? null,
-      }),
+    saving.run(
+      () =>
+        documentsApi.save({
+          id: document?.id ?? null,
+          documentType: type,
+          documentDate: roToIso(date) ?? '',
+          accountingDate: null,
+          fromDepotId: null,
+          fromWarehouseId: info.from && from !== '' ? Number(from) : null,
+          toDepotId: null,
+          toWarehouseId: info.to && to !== '' ? Number(to) : null,
+          reasonId: info.reason !== undefined && reason !== '' ? Number(reason) : null,
+          partnerId: null,
+          costCenterId: null,
+          projectId: null,
+          employeeId: null,
+          notes: notes.trim() === '' ? null : notes.trim(),
+          lines: toLinesBody(lines),
+          rowVersion: document?.rowVersion ?? null,
+        }),
+      'common.saved',
+      done,
     );
   const canReverse = user.permissions.includes('Inv.Document.Reverse');
   const canApprove = user.permissions.includes('Inv.LoadUnload.Approve');
@@ -245,6 +240,15 @@ function DocumentEditor({
           {t(approvalLabel(document.approvalStatus) ?? 'inv.approval.pending')}
           {document.approvalNote ? ` · ${document.approvalNote}` : ''}
         </div>
+      )}
+      {draft && warehouses.data === undefined && warehouses.isError && (
+        <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />
+      )}
+      {draft && info.reason !== undefined && reasons.data === undefined && reasons.isError && (
+        <LoadError message={reasons.error.message} onRetry={() => void reasons.refetch()} />
+      )}
+      {draft && receiverLocations.data === undefined && receiverLocations.isError && (
+        <LoadError message={receiverLocations.error.message} onRetry={() => void receiverLocations.refetch()} />
       )}
       <fieldset className="form-body plain" disabled={!draft}>
         <div className="grid g3">

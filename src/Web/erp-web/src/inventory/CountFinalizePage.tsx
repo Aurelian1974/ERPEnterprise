@@ -1,9 +1,8 @@
 import { addDecimals, compareDecimals, negateDecimal, subtractDecimals } from '../format/money';
 import { useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { fileToBase64 } from '../api/download';
 import { useNotifier } from '../components/Notifier';
-import { t, type TextKey } from '../i18n';
+import { t } from '../i18n';
 import { CountSelect } from './CountPickers';
 import {
   CommissionRole,
@@ -17,11 +16,13 @@ import {
   roleLabel,
   saveInventoryFile,
   useCount,
+  useCounts,
   useDifferences,
   useSettlement,
 } from './countsApi';
 import { qtyToRo } from './lotsApi';
-import { useExclusive } from '../components/useExclusive';
+import { LoadError } from '../components/LoadError';
+import { useToastAction } from '../components/useServerAction';
 
 const money = (value: number | string): string => Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -30,10 +31,8 @@ const money = (value: number | string): string => Number(value).toLocaleString('
  * imputarile), procesul-verbal semnat atasat si tiparit, finalizarea. Serverul reface toate verificarile (54656, 54657, 54663–54665).
  */
 export function CountFinalizePage() {
-  const exclusive = useExclusive();
   const [params, setParams] = useSearchParams();
   const countId = params.get('count') === null ? undefined : Number(params.get('count'));
-  const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const count = useCount(countId);
   const settlement = useSettlement(countId);
@@ -41,15 +40,9 @@ export function CountFinalizePage() {
   const c = count.data;
   const s = settlement.data;
   const rows = (differences.data ?? []).filter((d) => !d.isForeignSerial);
-  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t(done));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const { run } = useToastAction(countKeys.all);
+  const counts = useCounts(undefined, false);
+  const failed = [counts, count, settlement, differences].find((q) => q.isError && q.data === undefined);
   const upload = async (file: File | undefined) => {
     if (file === undefined || c === undefined) return;
     await run(
@@ -109,6 +102,7 @@ export function CountFinalizePage() {
         />
         {c !== undefined && <span className={`pill ${countStatusTone(c.status)}`}>{t(countStatusLabel(c.status))}</span>}
       </div>
+      {failed !== undefined && <LoadError message={failed.error?.message} onRetry={() => void failed.refetch()} />}
       {c !== undefined && s !== undefined && (
         <div className="split partners">
           <section className="card">

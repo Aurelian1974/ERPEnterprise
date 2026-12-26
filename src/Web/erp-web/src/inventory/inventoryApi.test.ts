@@ -4,6 +4,7 @@ import {
   filterWarehouses,
   holderOn,
   quantityForApi,
+  quantityForEdit,
   quantityForInput,
   quantityPattern,
   usesLocation,
@@ -138,6 +139,15 @@ describe('gestiunile (02.05, S1 3.1)', () => {
     expect(quantityForApi('')).toBeNull();
     expect(quantityForInput('0.25')).toBe('0,25');
     expect(quantityForInput(null)).toBe('');
+  });
+
+  it('valoarea editabilă, trimisă neatinsă, rămâne cea de pe server', () => {
+    for (const value of ['1500.000000', '1234567.500000', '100', '0.000000', '0.250000']) {
+      expect(Number(quantityForApi(quantityForEdit(value)))).toBe(Number(value));
+    }
+    expect(quantityForEdit('1234.500000')).toBe('1234,5');
+    expect(quantityForEdit('1500.000000')).toBe('1500');
+    expect(quantityForEdit(null)).toBe('');
   });
 
   it('diferența la primire se compară pe text, fără number', () => {

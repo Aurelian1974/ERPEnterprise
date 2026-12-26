@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { qtyToRo } from './lotsApi';
 import { reservationKeys, reservationsApi, reservationStatusLabel, reservationStatusTone, sourceLabel, useReservations } from './reservationsApi';
 import { LoadError } from '../components/LoadError';
+import { useToastAction } from '../components/useServerAction';
 import { todayIso } from '../format/date';
 
 /**
@@ -19,19 +18,14 @@ export function WaitingRequestsPage() {
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const list = useReservations(warehouse, variant?.id, true, true);
   const rows = list.data ?? [];
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(reservationKeys.all);
   const today = todayIso();
 
-  const allocate = async (id: number) => {
-    try {
-      const result = await reservationsApi.allocate(id);
-      await queryClient.invalidateQueries({ queryKey: reservationKeys.all });
-      notify(Number(result.reservation.qtyWaiting) === 0 ? t('inv.wait.covered') : t('inv.wait.partly', { qty: qtyToRo(result.reservation.qtyWaiting) }));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  };
+  const allocate = (id: number) =>
+    run(
+      () => reservationsApi.allocate(id),
+      ({ reservation }) => (Number(reservation.qtyWaiting) === 0 ? t('inv.wait.covered') : t('inv.wait.partly', { qty: qtyToRo(reservation.qtyWaiting) })),
+    );
 
   return (
     <div className="page wide">

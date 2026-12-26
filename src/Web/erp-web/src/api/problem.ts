@@ -31,6 +31,13 @@ export function problemMessage(error: unknown, fallback: string = t('common.notS
   return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
 }
 
+/**
+ * Ca `problemMessage`, dar o eroare aruncata de ecran inainte de cerere („suma nu e valida”) isi pastreaza textul: `fallback` e numai
+ * pentru ce nu e o eroare.
+ */
+export const errorMessage = (error: unknown, fallback: string = t('common.notSaved')): string =>
+  problemMessage(error, error instanceof Error ? error.message : fallback);
+
 /** Datele raspunsului sau ApiError; folosit de toate apelurile din ecrane. */
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.data !== undefined) {

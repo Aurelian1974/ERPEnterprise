@@ -42,6 +42,8 @@ import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 
 import { useFormReset } from '../components/useFormReset';
+import { useKeptTabs } from '../components/useKeptTabs';
+import { useToastAction } from '../components/useServerAction';
 
 const ManagePermission = 'Inv.Warehouse.Manage';
 const BlockPermission = 'Inv.Warehouse.Block';
@@ -84,8 +86,13 @@ export function WarehousesPage() {
   const canManage = user.permissions.includes(ManagePermission);
   const data = list.data;
   const rows = useMemo(() => filterWarehouses(data?.warehouses ?? [], filter), [data?.warehouses, filter]);
+  // La o cautare esuata lista ramane fara date; fisa inceputa sta pe ecran, cu alegerile deja citite (UI-18).
+  const [lookups, setLookups] = useState(data?.lookups);
+  if (data !== undefined && data.lookups !== lookups) {
+    setLookups(data.lookups);
+  }
 
-  if (data === undefined) {
+  if (lookups === undefined) {
     return list.isError ? (
       <div className="page">
         <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
@@ -138,7 +145,8 @@ export function WarehousesPage() {
               </button>
             ))}
           </div>
-          {rows.length === 0 && <p className="muted">{t('inv.warehouses.empty')}</p>}
+          {list.isError && data === undefined && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
+          {data !== undefined && rows.length === 0 && <p className="muted">{t('inv.warehouses.empty')}</p>}
           {rows.length > 0 && (
             <table className="partner-list" aria-busy={list.isFetching}>
               <thead>
@@ -185,7 +193,7 @@ export function WarehousesPage() {
               </tbody>
             </table>
           )}
-          <div className="muted small list-foot">{t('inv.warehouses.count', { count: data.warehouses.length })}</div>
+          {data !== undefined && <div className="muted small list-foot">{t('inv.warehouses.count', { count: data.warehouses.length })}</div>}
         </section>
 
         <section className="card detail-card">
@@ -193,7 +201,7 @@ export function WarehousesPage() {
             <WarehouseForm
               key="new"
               warehouse={undefined}
-              lookups={data.lookups}
+              lookups={lookups}
               canManage={canManage}
               onSaved={(id) => selection.select(id)}
               onCancel={selection.clear}
@@ -201,7 +209,7 @@ export function WarehousesPage() {
           ) : selection.id === undefined ? (
             <p className="muted empty-detail">{t('inv.warehouses.select')}</p>
           ) : (
-            <WarehousePanel key={selection.id} warehouseId={selection.id} lookups={data.lookups} user={user} />
+            <WarehousePanel key={selection.id} warehouseId={selection.id} lookups={lookups} user={user} />
           )}
         </section>
       </div>
@@ -214,6 +222,7 @@ type PanelTab = 'general' | 'keepers' | 'history';
 function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: number; readonly lookups: WarehouseLookups; readonly user: CurrentUser }) {
   const warehouse = useWarehouse(warehouseId);
   const [tab, setTab] = useState<PanelTab>('general');
+  const keeps = useKeptTabs(tab, ['general', 'keepers']);
   const history = useWarehouseHistory(warehouseId, tab === 'history');
   if (warehouse.data === undefined) {
     return warehouse.isError ? (
@@ -265,8 +274,8 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
       <div role="tabpanel" aria-labelledby="wh-tab-general" hidden={tab !== 'general'}>
         <WarehouseForm warehouse={data} lookups={lookups} canManage={canManage} onSaved={() => undefined} onCancel={() => undefined} />
       </div>
-      {tab === 'keepers' && (
-        <div role="tabpanel" aria-labelledby="wh-tab-keepers">
+      {keeps('keepers') && (
+        <div role="tabpanel" aria-labelledby="wh-tab-keepers" hidden={tab !== 'keepers'}>
           <KeepersTab warehouseId={warehouseId} canManage={user.permissions.includes('Inv.Warehouse.Keeper')} />
         </div>
       )}
@@ -281,22 +290,14 @@ function WarehousePanel({ warehouseId, lookups, user }: { readonly warehouseId: 
 
 /** Blocarea cu motiv, deblocarea, dezactivarea si reactivarea (S1 4.3, 4.4); tranzitul nu se dezactiveaza. */
 function WarehouseActions({ data, canBlock, canManage }: { readonly data: WarehouseDetail; readonly canBlock: boolean; readonly canManage: boolean }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run: send } = useToastAction(inventoryKeys.all);
   const [reason, setReason] = useState('');
   const [asking, setAsking] = useState(false);
-  const run = exclusive(async (action: () => Promise<unknown>) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
-      notify(t('common.saved'));
+  const run = (action: () => Promise<unknown>) =>
+    send(action, 'common.saved', () => {
       setAsking(false);
       setReason('');
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+    });
   return (
     <div className="actions">
       {canBlock && !data.isBlocked && !asking && (
@@ -413,6 +414,8 @@ function defaultsFor(w: WarehouseDetail | undefined): WarehouseInput {
       };
 }
 
+const sameFields = (a: WarehouseDetail | undefined, b: WarehouseDetail | undefined) => JSON.stringify(defaultsFor(a)) === JSON.stringify(defaultsFor(b));
+
 /** Corpul cererii de salvare: partenerul doar la custodie si la terti, locatia doar la tipurile cu locatie, lista de preturi doar la amanunt. */
 export function toWarehouseBody(values: WarehouseValues, w: WarehouseDetail | undefined) {
   return {
@@ -434,7 +437,7 @@ export function toWarehouseBody(values: WarehouseValues, w: WarehouseDetail | un
 }
 
 function WarehouseForm({
-  warehouse,
+  warehouse: read,
   lookups,
   canManage,
   onSaved,
@@ -446,6 +449,10 @@ function WarehouseForm({
   readonly onSaved: (id: number) => void;
   readonly onCancel: () => void;
 }) {
+  // Datele de la care porneste formularul: cele citite, in afara de cazul in care altcineva a schimbat campurile lui cat are modificari.
+  // Atunci salvarea pleaca cu versiunea veche si serverul o refuza, iar „Renunta” aduce datele noi.
+  const [warehouse, setWarehouse] = useState(read);
+  const [seen, setSeen] = useState(read);
   const isNew = warehouse === undefined;
   const locked = warehouse?.hasMovements === true;
   const defaults = useMemo(() => defaultsFor(warehouse), [warehouse]);
@@ -453,8 +460,15 @@ function WarehouseForm({
     resolver: zodResolver(warehouseSchema),
     defaultValues: defaults,
   });
-  useFormReset(form, defaults, [warehouse?.id, warehouse?.rowVersion]);
-  const guard = useUnsavedChanges(form.formState.isDirty);
+  const { isDirty } = form.formState;
+  if (read !== seen && (!isDirty || sameFields(read, warehouse))) {
+    setSeen(read);
+    setWarehouse(read);
+  }
+  // Dupa campuri, nu dupa versiune: blocarea, reactivarea sau predarea o schimba si pe ea, iar ce s-a scris ramane (UI-18).
+  useFormReset(form, defaults, [JSON.stringify(defaults)]);
+  const guard = useUnsavedChanges(isDirty);
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [error, setError] = useState<string | undefined>();
@@ -492,12 +506,17 @@ function WarehouseForm({
   );
 
   const submit = form.handleSubmit(
-    async (values) => {
+    exclusive(async (values) => {
       setError(undefined);
       try {
-        const saved = await inventoryApi.saveWarehouse(toWarehouseBody(values, warehouse));
+        const body = toWarehouseBody(values, warehouse);
+        const saved = await inventoryApi.saveWarehouse(body);
         form.reset(form.getValues());
         guard.markClean();
+        if (warehouse !== undefined) {
+          // Daca recitirea esueaza, a doua salvare pleaca de la ce s-a salvat acum.
+          setWarehouse({ ...warehouse, ...body, id: saved.id, rowVersion: saved.rowVersion });
+        }
         await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
         notify(t('common.saved'));
         onSaved(saved.id);
@@ -506,7 +525,7 @@ function WarehouseForm({
         setError(message);
         notify(message ?? t('common.notSaved'), 'error');
       }
-    },
+    }),
     () => notify(t('common.notSaved'), 'error'),
   );
 

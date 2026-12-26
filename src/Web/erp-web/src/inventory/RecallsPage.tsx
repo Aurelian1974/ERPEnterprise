@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -23,7 +21,8 @@ import {
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction } from '../components/useServerAction';
 
 /** Stocuri › Stoc › Retrageri (02.05, S4 3.6; macheta s4-05): retragerile de lot, validarea care blocheaza loturile, clientii si inchiderea. */
 export function RecallsPage() {
@@ -48,6 +47,7 @@ export function RecallsPage() {
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.recalls')}>
+          {list.data === undefined && list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data?.length === 0 && <p className="muted">{t('inv.recall.empty')}</p>}
           <table className="partner-list">
             <tbody>
@@ -90,9 +90,6 @@ function RecallPanel({ id, onSaved }: { readonly id: number; readonly onSaved: (
 }
 
 function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined; readonly onSaved: (id: number) => void }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const draft = recall === undefined || recall.status === RecallStatus.Draft;
   const [reason, setReason] = useState(recall?.reason ?? '');
   const [date, setDate] = useState(recall?.documentDate ?? todayIso());
@@ -105,16 +102,12 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
     search.trim() === ''
       ? []
       : [...new Map((found.data ?? []).map((l) => [l.lotId, l])).values()].filter((l) => !lots.some((x) => x.id === l.lotId)).slice(0, 8);
-  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
-    try {
-      const saved = await action();
-      await queryClient.invalidateQueries({ queryKey: lotKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const guard = useDraftGuard(draft ? [reason, date, sourceKind, supplierLot, lots] : null);
+  const saving = useToastAction(lotKeys.all);
+  const done = (saved: { id: number }) => {
+    guard.markClean();
+    onSaved(saved.id);
+  };
   const save = () =>
     lotsApi.saveRecall({
       id: recall?.id ?? null,
@@ -183,6 +176,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
               }}
             >{`+ ${l.ckuCode}`}</button>
           ))}
+          {found.data === undefined && found.isError && <LoadError message={found.error.message} onRetry={() => void found.refetch()} />}
         </div>
       ) : (
         <table className="inline-table">
@@ -244,10 +238,14 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
                         aria-label={t('inv.recall.outcome')}
                         value={c.outcome ?? ''}
                         onChange={(e) =>
-                          void run(async () => {
-                            await lotsApi.setOutcome(c.id, Number(e.target.value), null);
-                            return { id: recall.id };
-                          })
+                          void saving.run(
+                            async () => {
+                              await lotsApi.setOutcome(c.id, Number(e.target.value), null);
+                              return { id: recall.id };
+                            },
+                            'common.saved',
+                            done,
+                          )
                         }
                       >
                         <option value="" disabled>
@@ -281,7 +279,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
         <span className="muted">{t('inv.recall.hint')}</span>
         <div className="actions">
           {draft && (
-            <button type="button" className="btn ghost" onClick={() => void run(save)}>
+            <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
               {t('common.save')}
             </button>
           )}
@@ -291,17 +289,25 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
               className="btn primary"
               disabled={reason.trim() === '' || (lots.length === 0 && supplierLot.trim() === '')}
               onClick={() =>
-                void run(async () => {
-                  const saved = await save();
-                  return lotsApi.validateRecall(saved.id, saved.rowVersion);
-                })
+                void saving.run(
+                  async () => {
+                    const saved = await save();
+                    return lotsApi.validateRecall(saved.id, saved.rowVersion);
+                  },
+                  'common.saved',
+                  done,
+                )
               }
             >
               {t('inv.recall.validate')}
             </button>
           )}
           {recall?.status === RecallStatus.Open && (
-            <button type="button" className="btn primary" onClick={() => void run(() => lotsApi.closeRecall(recall.id, recall.rowVersion))}>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => void saving.run(() => lotsApi.closeRecall(recall.id, recall.rowVersion), 'common.saved', done)}
+            >
               {t('inv.recall.close')}
             </button>
           )}

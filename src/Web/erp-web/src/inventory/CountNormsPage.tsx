@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { DateInput } from '../components/DateInput';
 import { t } from '../i18n';
@@ -10,7 +9,8 @@ import { VariantPicker } from './LotPickers';
 import { qtyToRo } from './lotsApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction } from '../components/useServerAction';
 
 const today = (): string => todayIso();
 
@@ -43,8 +43,7 @@ export function CountNormsPage() {
 }
 
 function Norms() {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
+  const { run } = useToastAction(countKeys.norms);
   const { notify } = useNotifier();
   const norms = useShrinkageNorms();
   const lookups = useItemGroups();
@@ -55,35 +54,37 @@ function Norms() {
   const [base, setBase] = useState(1);
   const [legal, setLegal] = useState('');
   const [from, setFrom] = useState(today());
+  const guard = useDraftGuard([group, variant?.id, kind, percent, base, legal, from]);
   const ready = (group !== undefined) !== (variant !== undefined) && quantityForApi(percent) !== null && from !== '';
 
-  const save = exclusive(async () => {
-    try {
-      const itemId = variant?.itemId ?? null;
-      if (variant !== undefined && itemId === null) {
-        notify(t('inv.norms.itemNotFound'), 'error');
-        return;
-      }
-      await countsApi.saveNorm({
-        id: null,
-        itemGroupId: group ?? null,
-        itemId,
-        warehouseKind: kind === '' ? null : Number(kind),
-        percent: quantityForApi(percent) ?? '0',
-        base,
-        legalReference: legal.trim() === '' ? null : legal.trim(),
-        validFrom: from,
-        validTo: null,
-        rowVersion: null,
-      });
-      await queryClient.invalidateQueries({ queryKey: countKeys.norms });
-      setPercent('');
-      setLegal('');
-      notify(t('inv.norms.saved'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+  const save = async () => {
+    const itemId = variant?.itemId ?? null;
+    if (variant !== undefined && itemId === null) {
+      notify(t('inv.norms.itemNotFound'), 'error');
+      return;
     }
-  });
+    await run(
+      () =>
+        countsApi.saveNorm({
+          id: null,
+          itemGroupId: group ?? null,
+          itemId,
+          warehouseKind: kind === '' ? null : Number(kind),
+          percent: quantityForApi(percent) ?? '0',
+          base,
+          legalReference: legal.trim() === '' ? null : legal.trim(),
+          validFrom: from,
+          validTo: null,
+          rowVersion: null,
+        }),
+      'inv.norms.saved',
+      () => {
+        setPercent('');
+        setLegal('');
+        guard.markClean();
+      },
+    );
+  };
 
   return (
     <div className="node-form">
@@ -117,6 +118,7 @@ function Norms() {
         </tbody>
       </table>
       <h3>{t('inv.norms.new')}</h3>
+      {lookups.isError && lookups.data === undefined && <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />}
       <div className="form-grid">
         <select
           className="chip"
@@ -169,40 +171,39 @@ function Norms() {
 }
 
 function Groups() {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(countKeys.groups);
   const groups = useConfusableGroups();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [decision, setDecision] = useState('');
   const [from, setFrom] = useState(today());
   const [variants, setVariants] = useState<{ id: number; label: string }[]>([]);
+  const guard = useDraftGuard([code, name, decision, from, variants.map((v) => v.id)]);
   const ready = code.trim() !== '' && name.trim() !== '' && variants.length >= 2 && from !== '';
 
-  const save = exclusive(async () => {
-    try {
-      await countsApi.saveGroup({
-        id: null,
-        code: code.trim(),
-        name: name.trim(),
-        decisionNo: decision.trim() === '' ? null : decision.trim(),
-        decisionDate: null,
-        validFrom: from,
-        validTo: null,
-        itemVariantIds: variants.map((v) => v.id),
-        rowVersion: null,
-      });
-      await queryClient.invalidateQueries({ queryKey: countKeys.groups });
-      setCode('');
-      setName('');
-      setDecision('');
-      setVariants([]);
-      notify(t('inv.groups.saved'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const save = () =>
+    run(
+      () =>
+        countsApi.saveGroup({
+          id: null,
+          code: code.trim(),
+          name: name.trim(),
+          decisionNo: decision.trim() === '' ? null : decision.trim(),
+          decisionDate: null,
+          validFrom: from,
+          validTo: null,
+          itemVariantIds: variants.map((v) => v.id),
+          rowVersion: null,
+        }),
+      'inv.groups.saved',
+      () => {
+        setCode('');
+        setName('');
+        setDecision('');
+        setVariants([]);
+        guard.markClean();
+      },
+    );
 
   return (
     <div className="node-form">

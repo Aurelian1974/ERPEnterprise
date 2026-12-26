@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { fileToBase64 } from '../api/download';
-import { useNotifier } from '../components/Notifier';
 import { DateInput } from '../components/DateInput';
 import { formatDate } from '../format/date';
-import { t, type TextKey } from '../i18n';
+import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { EmployeePicker } from './CountPickers';
 import {
@@ -30,7 +28,11 @@ import {
 } from './countsApi';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useWarehouses } from './inventoryApi';
 
 /**
  * Stocuri › Inventar › Inventare (02.05, S6 3.1–3.4; macheta s6-01): inventarele pe gestiuni, fisa cu perimetrul, comisia, blocarea si progresul
@@ -42,7 +44,9 @@ export function InventoryCountsPage() {
   const [openOnly, setOpenOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
+  const [formNo, setFormNo] = useState(0);
   const list = useCounts(warehouse, openOnly);
+  const warehouses = useWarehouses('');
   const needle = search.trim().toLocaleLowerCase('ro');
   const rows = (list.data ?? []).filter((c) => needle === '' || `${c.number} ${c.warehouseCode}`.toLocaleLowerCase('ro').includes(needle));
   const selected = params.get('id') === null ? undefined : Number(params.get('id'));
@@ -63,10 +67,13 @@ export function InventoryCountsPage() {
           <button
             type="button"
             className="btn"
-            onClick={() => {
-              setCreating(true);
-              select(undefined);
-            }}
+            onClick={() =>
+              unsavedChanges.whenDiscarded(() => {
+                setFormNo((n) => n + 1);
+                setCreating(true);
+                select(undefined);
+              })
+            }
           >
             {t('inv.count.new')}
           </button>
@@ -87,6 +94,7 @@ export function InventoryCountsPage() {
               {t('inv.count.openOnly')}
             </button>
           </div>
+          {warehouses.isError && warehouses.data === undefined && <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />}
           {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {rows.length === 0 && !list.isFetching && <p className="muted">{t('inv.count.empty')}</p>}
           <table className="partner-list">
@@ -96,8 +104,12 @@ export function InventoryCountsPage() {
                   key={c.id}
                   className={selected === c.id ? 'selected' : undefined}
                   onClick={() => {
-                    setCreating(false);
-                    select(c.id);
+                    if (creating || c.id !== selected) {
+                      unsavedChanges.whenDiscarded(() => {
+                        setCreating(false);
+                        select(c.id);
+                      });
+                    }
                   }}
                 >
                   <td>
@@ -122,6 +134,7 @@ export function InventoryCountsPage() {
         <section className="card detail-card">
           {creating ? (
             <NewCountForm
+              key={formNo}
               onCreated={(id) => {
                 setCreating(false);
                 select(id);
@@ -147,22 +160,10 @@ function CountPanel({ id }: { readonly id: number }) {
 }
 
 function CountCard({ count }: { readonly count: CountDetail }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [declaration, setDeclaration] = useState(t('inv.count.declarationDefault'));
+  const { run } = useToastAction(countKeys.all);
   const [reason, setReason] = useState('');
   const counted = count.lists.reduce((s, l) => s + l.countedKeys, 0);
   const total = count.lists.reduce((s, l) => s + l.bookKeys, 0);
-  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t(done));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
   const president = count.commission.filter((m) => m.role === CommissionRole.President).map((m) => m.name);
   const members = count.commission.filter((m) => m.role === CommissionRole.Member).map((m) => m.name);
   const attends = count.commission.filter((m) => m.role === CommissionRole.Attends).map((m) => m.name);
@@ -254,28 +255,7 @@ function CountCard({ count }: { readonly count: CountDetail }) {
         </>
       )}
 
-      {count.status === CountStatus.Draft && (
-        <div className="form-grid">
-          <input
-            className="cell-input"
-            aria-label={t('inv.count.declaration')}
-            placeholder={t('inv.count.declaration')}
-            value={declaration}
-            onChange={(e) => setDeclaration(e.target.value)}
-          />
-          <button
-            type="button"
-            className="btn"
-            disabled={!commissionComplete(count.commission)}
-            onClick={() =>
-              void run(() => countsApi.start(count.id, declaration.trim() === '' ? null : declaration.trim(), count.rowVersion), 'inv.count.started')
-            }
-          >
-            {t('inv.count.start')}
-          </button>
-          {!commissionComplete(count.commission) && <p className="muted small">{t('inv.count.commissionHint')}</p>}
-        </div>
-      )}
+      {count.status === CountStatus.Draft && <StartForm count={count} />}
       {count.status === CountStatus.Counting && (
         <div className="chips-row">
           <button type="button" className="btn" onClick={() => void run(() => countsApi.closeCounting(count.id, count.rowVersion), 'inv.count.countingClosed')}>
@@ -315,7 +295,13 @@ function CountCard({ count }: { readonly count: CountDetail }) {
             type="button"
             className="btn danger"
             disabled={reason.trim() === ''}
-            onClick={() => void run(() => countsApi.cancel(count.id, reason.trim(), count.rowVersion), 'inv.count.cancelled')}
+            onClick={() =>
+              void run(
+                // Anularea pierde și comisia, și declarația nesalvate: întreabă de amândouă.
+                async () => (await unsavedChanges.confirmDiscard()) && (await countsApi.cancel(count.id, reason.trim(), count.rowVersion)),
+                'inv.count.cancelled',
+              )
+            }
           >
             {t('inv.count.cancel')}
           </button>
@@ -329,25 +315,59 @@ function CountCard({ count }: { readonly count: CountDetail }) {
   );
 }
 
+/** Pornirea inventarului ciornă; e pe ecran numai cât inventarul e ciornă, deci declarația neterminată se pierde odată cu ea. */
+function StartForm({ count }: { readonly count: CountDetail }) {
+  // Pornirea trimite declarația, dar pierde comisia nesalvată: întreabă numai de fișă (`form`), iar declarația stă în raza `page`.
+  const { run } = useToastDocumentAction(countKeys.all);
+  const [declaration, setDeclaration] = useState(t('inv.count.declarationDefault'));
+  const guard = useDraftGuard(declaration, 'page');
+  return (
+    <div className="form-grid">
+      <input
+        className="cell-input"
+        aria-label={t('inv.count.declaration')}
+        placeholder={t('inv.count.declaration')}
+        value={declaration}
+        onChange={(e) => setDeclaration(e.target.value)}
+      />
+      <button
+        type="button"
+        className="btn"
+        disabled={!commissionComplete(count.commission)}
+        onClick={() =>
+          void run(
+            () => countsApi.start(count.id, declaration.trim() === '' ? null : declaration.trim(), count.rowVersion),
+            'inv.count.started',
+            guard.markClean,
+          )
+        }
+      >
+        {t('inv.count.start')}
+      </button>
+      {!commissionComplete(count.commission) && <p className="muted small">{t('inv.count.commissionHint')}</p>}
+    </div>
+  );
+}
+
 function CommissionEditor({ count }: { readonly count: CountDetail }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [members, setMembers] = useState(count.commission.map((m) => ({ employeeId: m.employeeId, name: m.name, role: m.role })));
+  const { run } = useToastAction(countKeys.all);
+  const commission = useMergedDraft({ members: count.commission.map((m) => ({ employeeId: m.employeeId, name: m.name, role: m.role })) });
+  const { members } = commission.draft;
+  const setMembers = (next: typeof members) => commission.set({ members: next });
   const [person, setPerson] = useState<{ id: number; name: string } | undefined>();
   const [role, setRole] = useState<number>(CommissionRole.Member);
-  const save = exclusive(async () => {
-    try {
-      await countsApi.commission(
-        count.id,
-        members.map((m) => ({ employeeId: m.employeeId, role: m.role })),
-      );
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t('inv.count.commissionSaved'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  // Persoana aleasă și neadăugată se pierde; rolul singur nu înseamnă nimic și rămâne ales după adăugare.
+  useDraftGuard(person?.id);
+  const save = () =>
+    run(
+      () =>
+        countsApi.commission(
+          count.id,
+          members.map((m) => ({ employeeId: m.employeeId, role: m.role })),
+        ),
+      'inv.count.commissionSaved',
+      () => commission.saved({ members }),
+    );
 
   return (
     <div className="form-grid">
@@ -386,17 +406,13 @@ function CommissionEditor({ count }: { readonly count: CountDetail }) {
 }
 
 function DecisionUpload({ count }: { readonly count: CountDetail }) {
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(countKeys.all);
   const upload = async (file: File | undefined) => {
     if (file === undefined) return;
-    try {
-      await countsApi.attach(count.id, 1, file.name, file.type === '' ? 'application/pdf' : file.type, await fileToBase64(file));
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t('inv.count.attached'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
+    await run(
+      async () => countsApi.attach(count.id, 1, file.name, file.type === '' ? 'application/pdf' : file.type, await fileToBase64(file)),
+      'inv.count.attached',
+    );
   };
   return (
     <label className="picker">
@@ -407,9 +423,7 @@ function DecisionUpload({ count }: { readonly count: CountDetail }) {
 }
 
 function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(countKeys.all);
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const [type, setType] = useState<number>(CountType.Periodic);
   const [freeze, setFreeze] = useState<number>(FreezeMode.Warehouse);
@@ -419,35 +433,37 @@ function NewCountForm({ onCreated }: { readonly onCreated: (id: number) => void 
   const [notes, setNotes] = useState('');
   const [variants, setVariants] = useState<{ id: number; label: string }[]>([]);
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
+  const guard = useDraftGuard([warehouse, type, freeze, blind, decisionNo, decisionDate, notes, variants.map((v) => v.id)]);
   const wholeOnly = type === CountType.Annual || type === CountType.Handover;
   const ready = warehouse !== undefined && (!needsDecision(type) || decisionNo.trim() !== '');
 
-  const save = exclusive(async () => {
+  const save = async () => {
     if (warehouse === undefined) return;
     const selection = wholeOnly ? [] : variants;
-    try {
-      const saved = await countsApi.save({
-        id: null,
-        warehouseId: warehouse,
-        depotId: null,
-        countType: type,
-        scopeKind: selection.length === 0 ? 1 : 2,
-        freezeMode: type === CountType.Handover ? FreezeMode.Warehouse : freeze,
-        isBlind: blind,
-        decisionNo: decisionNo.trim() === '' ? null : decisionNo.trim(),
-        decisionDate: decisionDate === '' ? null : decisionDate,
-        handoverId: null,
-        notes: notes.trim() === '' ? null : notes.trim(),
-        scope: selection.map((v) => ({ itemGroupId: null, itemVariantId: v.id, binPrefix: null })),
-        rowVersion: null,
-      });
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t('inv.count.created', { number: saved.number }));
-      onCreated(saved.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+    await run(
+      () =>
+        countsApi.save({
+          id: null,
+          warehouseId: warehouse,
+          depotId: null,
+          countType: type,
+          scopeKind: selection.length === 0 ? 1 : 2,
+          freezeMode: type === CountType.Handover ? FreezeMode.Warehouse : freeze,
+          isBlind: blind,
+          decisionNo: decisionNo.trim() === '' ? null : decisionNo.trim(),
+          decisionDate: decisionDate === '' ? null : decisionDate,
+          handoverId: null,
+          notes: notes.trim() === '' ? null : notes.trim(),
+          scope: selection.map((v) => ({ itemGroupId: null, itemVariantId: v.id, binPrefix: null })),
+          rowVersion: null,
+        }),
+      (saved) => t('inv.count.created', { number: saved.number }),
+      (saved) => {
+        guard.markClean();
+        onCreated(saved.id);
+      },
+    );
+  };
 
   return (
     <div className="node-form">

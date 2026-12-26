@@ -90,6 +90,14 @@ export function holderOn(keepers: WarehouseKeepers['keepers'], isoDate: string):
 export const quantityPattern = /^\d{1,13}([.,]\d{1,6})?$/;
 export const quantityForApi = (value: string): string | null => (value.trim() === '' ? null : value.trim().replace(',', '.'));
 export const quantityForInput = (value: string | null | undefined): string => (value == null ? '' : value.replace('.', ','));
+/**
+ * Valoarea de pe server intr-un camp editabil: ca `quantityForInput`, fara zerourile de la coada. `qtyToRo` nu e bun aici: pune punct la
+ * mii, iar `quantityForApi` l-ar trimite ca separator zecimal („1.500” = 1,5).
+ */
+export const quantityForEdit = (value: string | null | undefined): string =>
+  quantityForInput(value)
+    .replace(/(,\d*?)0+$/, '$1')
+    .replace(/,$/, '');
 
 export const inventoryKeys = {
   all: ['inventory'] as const,

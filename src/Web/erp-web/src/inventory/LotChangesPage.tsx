@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { VariantPicker, WarehouseSelect } from './LotPickers';
-import { quantityForApi, quantityForInput } from './inventoryApi';
+import { quantityForApi, quantityForInput, useWarehouses } from './inventoryApi';
 import { lotKeys, lotsApi, qtyToRo, useLotChange, useLotChanges, useLots, type LotChange } from './lotsApi';
 import { valuationStatusLabel, ValuationStatus } from './valuationApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 interface LineDraft {
   readonly itemVariantId: number;
@@ -36,7 +36,8 @@ export function lineComplete(l: Pick<LineDraft, 'fromLotId' | 'toLotId' | 'newLo
  */
 export function LotChangesPage() {
   const list = useLotChanges();
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
+  // Nicio fișă deschisă implicit: lista de chei e goală.
+  const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
   return (
     <div className="page wide">
       <div className="crumb">
@@ -47,17 +48,18 @@ export function LotChangesPage() {
           <h1>{t('menu.lotChanges')}</h1>
           <div className="sub2">{t('inv.sl.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+        <button type="button" className="btn primary" onClick={() => void select('new')}>
           {t('inv.sl.new')}
         </button>
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.lotChanges')}>
+          {list.data === undefined && list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data?.length === 0 && <p className="muted">{t('inv.sl.empty')}</p>}
           <table className="partner-list">
             <tbody>
               {(list.data ?? []).map((d) => (
-                <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => setSelected(d.id)}>
+                <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => void select(d.id)}>
                   <td>
                     {`SL ${d.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(valuationStatusLabel(d.status))}</span>
                     <div className="muted small">{`${d.warehouseCode} · ${isoToRo(d.documentDate)} · ${t('inv.mp.lines', { count: d.lineCount })}`}</div>
@@ -86,9 +88,6 @@ function LotChangePanel({ id, onSaved }: { readonly id: number; readonly onSaved
 }
 
 function LotChangeEditor({ document, onSaved }: { readonly document: LotChange | undefined; readonly onSaved: (id: number) => void }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [warehouse, setWarehouse] = useState<number | undefined>(document?.warehouseId);
   const [date, setDate] = useState(document?.documentDate ?? todayIso());
@@ -105,16 +104,18 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
     })),
   );
   const update = (index: number, patch: Partial<LineDraft>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
-  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
-    try {
-      const saved = await action();
-      await queryClient.invalidateQueries({ queryKey: lotKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  /** Lotul e al unei gestiuni: la alta, alegerea veche nu mai e în listă, dar ar pleca nevăzută. */
+  const changeWarehouse = (id: number | undefined) => {
+    setWarehouse(id);
+    setLines(lines.map((l) => ({ ...l, fromLotId: undefined, toLotId: undefined })));
+  };
+  const guard = useDraftGuard(draft ? [warehouse, date, notes, lines] : null);
+  const saving = useToastAction(lotKeys.all);
+  const action = useToastDocumentAction(lotKeys.all);
+  const done = (saved: { id: number }) => {
+    guard.markClean();
+    onSaved(saved.id);
+  };
   const save = () =>
     lotsApi.saveLotChange({
       id: document?.id ?? null,
@@ -132,6 +133,8 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
       })),
       rowVersion: document?.rowVersion ?? null,
     });
+  // Aceeași citire ca în lista de gestiuni: fără gestiune, salvarea rămâne dezactivată, deci eroarea ei se vede.
+  const warehouses = useWarehouses('');
   const ready = warehouse !== undefined && lines.length > 0 && lines.every(lineComplete);
 
   return (
@@ -139,11 +142,14 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
       <h2 className="form-title">
         {`SL ${document?.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(valuationStatusLabel(document?.status ?? 1))}</span>
       </h2>
+      {draft && warehouses.data === undefined && warehouses.isError && (
+        <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />
+      )}
       <fieldset className="form-body plain" disabled={!draft}>
         <div className="grid g3">
           <label className="field">
             <span className="label">{t('inv.col.warehouse')}</span>
-            <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
+            <WarehouseSelect value={warehouse} onChange={changeWarehouse} allowAll={false} />
           </label>
           <label className="field">
             <span className="label">{t('inv.doc.date')}</span>
@@ -212,11 +218,15 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
           <span className="muted">{t('inv.sl.hint')}</span>
           <div className="actions">
             {document !== undefined && (
-              <button type="button" className="btn ghost" onClick={() => void run(() => lotsApi.cancelLotChange(document.id, document.rowVersion))}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void action.run(() => lotsApi.cancelLotChange(document.id, document.rowVersion), 'common.saved', done)}
+              >
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" disabled={!ready} onClick={() => void run(save)}>
+            <button type="button" className="btn ghost" disabled={!ready} onClick={() => void saving.run(save, 'common.saved', done)}>
               {t('common.save')}
             </button>
             <button
@@ -224,10 +234,14 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
               className="btn primary"
               disabled={!ready}
               onClick={() =>
-                void run(async () => {
-                  const saved = await save();
-                  return lotsApi.validateLotChange(saved.id, saved.rowVersion);
-                })
+                void saving.run(
+                  async () => {
+                    const saved = await save();
+                    return lotsApi.validateLotChange(saved.id, saved.rowVersion);
+                  },
+                  'common.saved',
+                  done,
+                )
               }
             >
               {t('inv.doc.validate')}
@@ -255,6 +269,7 @@ function LineEditor({
   const label = (l: (typeof rows)[number]) => `${l.lotCode}${l.isTechnical ? ` (${t('inv.lot.technical')})` : ''} · ${qtyToRo(l.qtyOnHand)}`;
   return (
     <div className="grid g4" aria-label={line.variantLabel}>
+      {lots.data === undefined && lots.isError && <LoadError message={lots.error.message} onRetry={() => void lots.refetch()} />}
       <label className="field">
         <span className="label">{`${line.variantLabel} · ${t('inv.sl.from')}`}</span>
         <select

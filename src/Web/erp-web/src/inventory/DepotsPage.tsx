@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentUser } from '../api/session';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { inventoryApi, inventoryKeys, StockLevel, useDepots, useWarehouses, type DepotItem } from './inventoryApi';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction } from '../components/useServerAction';
 
 const levelLabel = (level: number) => t(level === StockLevel.Depot ? 'inv.level.depot' : 'inv.level.warehouse');
 const sourceLabel = (source: number) => t(source === 3 ? 'inv.level.fromLocation' : source === 2 ? 'inv.level.fromBranch' : 'inv.level.fromCompany');
@@ -16,17 +15,19 @@ const sourceLabel = (source: number) => t(source === 3 ? 'inv.level.fromLocation
  * locatiile cu nivelul „depozit”, gestiunile din fiecare depozit si gestiunea implicita.
  */
 export function DepotsPage() {
-  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const depots = useDepots();
   const warehouses = useWarehouses('');
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(inventoryKeys.all);
   const canManage = user.permissions.includes('Inv.Warehouse.Manage');
   const canSettings = user.permissions.includes('Inv.Settings.Manage');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
+  const depotLocations = (depots.data?.locations ?? []).filter((l) => l.level === StockLevel.Depot);
+  // Locația trecută între timp pe nivelul „gestiune” nu mai e în listă: alegerea ei nu se mai vede, deci nu mai e alegere.
+  const place = depotLocations.some((l) => String(l.id) === location) ? location : '';
+  const guard = useDraftGuard([code, name, place]);
 
   if (depots.data === undefined) {
     return depots.isError ? (
@@ -40,17 +41,6 @@ export function DepotsPage() {
     );
   }
   const data = depots.data;
-  const run = exclusive(async (action: () => Promise<unknown>, after?: () => void) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
-      notify(t('common.saved'));
-      after?.();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
-  const depotLocations = data.locations.filter((l) => l.level === StockLevel.Depot);
   const candidates = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive && w.locationId == null && (w.kind === 1 || w.kind === 2 || w.kind === 4));
 
   return (
@@ -95,12 +85,14 @@ export function DepotsPage() {
                       type="button"
                       className="btn ghost small"
                       onClick={() =>
-                        void run(() =>
-                          inventoryApi.setStockLevel({
-                            branchId: null,
-                            locationId: l.id,
-                            level: l.level === StockLevel.Depot ? StockLevel.Warehouse : StockLevel.Depot,
-                          }),
+                        void run(
+                          () =>
+                            inventoryApi.setStockLevel({
+                              branchId: null,
+                              locationId: l.id,
+                              level: l.level === StockLevel.Depot ? StockLevel.Warehouse : StockLevel.Depot,
+                            }),
+                          'common.saved',
                         )
                       }
                     >
@@ -118,10 +110,14 @@ export function DepotsPage() {
       <section className="card" aria-label={t('inv.depots.title')}>
         <h2>{t('inv.depots.list')}</h2>
         {data.depots.length === 0 && <p className="muted">{t('inv.depots.empty')}</p>}
+        {canManage && warehouses.isError && warehouses.data === undefined && (
+          <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />
+        )}
         {data.depots.map((d) => (
           <DepotCard key={d.id} depot={d} candidates={candidates} canManage={canManage} run={run} />
         ))}
-        {canManage && depotLocations.length > 0 && (
+        {/* Un depozit început rămâne pe ecran și după ce ultima locație trece pe nivelul „gestiune”. */}
+        {canManage && (depotLocations.length > 0 || code !== '' || name !== '') && (
           <div className="chips-row">
             <input
               className="cell-input"
@@ -137,7 +133,7 @@ export function DepotsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <select className="chip" aria-label={t('inv.field.location')} value={location} onChange={(e) => setLocation(e.target.value)}>
+            <select className="chip" aria-label={t('inv.field.location')} value={place} onChange={(e) => setLocation(e.target.value)}>
               <option value="">{t('inv.field.location')}</option>
               {depotLocations.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -148,7 +144,7 @@ export function DepotsPage() {
             <button
               type="button"
               className="btn primary"
-              disabled={code.trim() === '' || name.trim() === '' || location === ''}
+              disabled={code.trim() === '' || name.trim() === '' || place === ''}
               onClick={() =>
                 void run(
                   () =>
@@ -156,14 +152,16 @@ export function DepotsPage() {
                       id: null,
                       code: code.trim(),
                       name: name.trim(),
-                      locationId: Number(location),
+                      locationId: Number(place),
                       defaultWarehouseId: null,
                       isActive: true,
                       rowVersion: null,
                     }),
+                  'common.saved',
                   () => {
                     setCode('');
                     setName('');
+                    guard.markClean();
                   },
                 )
               }
@@ -187,10 +185,14 @@ function DepotCard({
   readonly depot: DepotItem;
   readonly candidates: readonly { readonly id: number; readonly code: string; readonly name: string }[];
   readonly canManage: boolean;
-  readonly run: (action: () => Promise<unknown>) => Promise<void>;
+  readonly run: ReturnType<typeof useToastAction>['run'];
 }) {
   const [adding, setAdding] = useState('');
   const inDepot = new Set(depot.warehouses.map((w) => w.id));
+  const options = candidates.filter((c) => !inDepot.has(c.id));
+  // Gestiunea pusă între timp în alt depozit nu mai e în listă: alegerea ei nu se mai vede, deci nu mai e alegere.
+  const chosen = options.some((c) => String(c.id) === adding) ? adding : '';
+  const guard = useDraftGuard(chosen);
   return (
     <div className="banner dashed">
       <strong>{`${depot.code} · ${depot.name}`}</strong> <span className="muted">{depot.locationName}</span>{' '}
@@ -208,22 +210,28 @@ function DepotCard({
                   type="button"
                   className="btn ghost small"
                   onClick={() =>
-                    void run(() =>
-                      inventoryApi.saveDepot({
-                        id: depot.id,
-                        code: depot.code,
-                        name: depot.name,
-                        locationId: depot.locationId,
-                        defaultWarehouseId: w.id,
-                        isActive: depot.isActive,
-                        rowVersion: depot.rowVersion,
-                      }),
+                    void run(
+                      () =>
+                        inventoryApi.saveDepot({
+                          id: depot.id,
+                          code: depot.code,
+                          name: depot.name,
+                          locationId: depot.locationId,
+                          defaultWarehouseId: w.id,
+                          isActive: depot.isActive,
+                          rowVersion: depot.rowVersion,
+                        }),
+                      'common.saved',
                     )
                   }
                 >
                   {t('inv.depots.makeDefault')}
                 </button>
-                <button type="button" className="btn ghost small" onClick={() => void run(() => inventoryApi.setDepotWarehouse(depot.id, w.id, false))}>
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() => void run(() => inventoryApi.setDepotWarehouse(depot.id, w.id, false), 'common.saved')}
+                >
                   {t('inv.depots.remove')}
                 </button>
               </>
@@ -233,19 +241,26 @@ function DepotCard({
       </ul>
       {canManage && (
         <div className="chips-row">
-          <select className="chip" aria-label={t('inv.depots.addWarehouse')} value={adding} onChange={(e) => setAdding(e.target.value)}>
+          <select className="chip" aria-label={t('inv.depots.addWarehouse')} value={chosen} onChange={(e) => setAdding(e.target.value)}>
             <option value="">{t('inv.depots.addWarehouse')}</option>
-            {candidates
-              .filter((c) => !inDepot.has(c.id))
-              .map((c) => (
-                <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>
-              ))}
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>{`${c.code} · ${c.name}`}</option>
+            ))}
           </select>
           <button
             type="button"
             className="btn ghost"
-            disabled={adding === ''}
-            onClick={() => void run(() => inventoryApi.setDepotWarehouse(depot.id, Number(adding), true)).then(() => setAdding(''))}
+            disabled={chosen === ''}
+            onClick={() =>
+              void run(
+                () => inventoryApi.setDepotWarehouse(depot.id, Number(chosen), true),
+                'common.saved',
+                () => {
+                  setAdding('');
+                  guard.markClean();
+                },
+              )
+            }
           >
             {t('inv.depots.add')}
           </button>

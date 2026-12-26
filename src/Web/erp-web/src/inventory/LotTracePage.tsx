@@ -1,12 +1,12 @@
 import { addDecimals, compareDecimals, subtractDecimals } from '../format/money';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { deliveredSummary, lotsApi, qtyToRo, useLots, useLotTrace, type LotTraceMovement } from './lotsApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
+import { useToastAction } from '../components/useServerAction';
 
 const SalesTypes = ['ISSUE_SALE', 'POS_SALE', 'RETURN_FROM_CUSTOMER'];
 
@@ -44,7 +44,7 @@ export function LotTracePage() {
   const found = useLots(undefined, undefined, search);
   const trace = useLotTrace(lotId);
   const navigate = useNavigate();
-  const { notify } = useNotifier();
+  const { run } = useToastAction();
   const options = search.trim() === '' ? [] : [...new Map((found.data ?? []).map((l) => [l.lotId, l])).values()].slice(0, 8);
   const data = trace.data;
   const customers = data === undefined ? [] : traceCustomers(data.forward);
@@ -53,21 +53,21 @@ export function LotTracePage() {
     if (data === undefined) {
       return;
     }
-    try {
-      const saved = await lotsApi.saveRecall({
-        id: null,
-        documentDate: todayIso(),
-        sourceKind: 2,
-        reason: t('inv.trace.defaultReason', { lot: data.ckuCode }),
-        supplierPartnerId: null,
-        supplierLotCode: null,
-        lotIds: [data.lotId],
-        rowVersion: null,
-      });
-      void navigate(`/stocuri/retrageri?id=${saved.id}`);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
+    await run(
+      () =>
+        lotsApi.saveRecall({
+          id: null,
+          documentDate: todayIso(),
+          sourceKind: 2,
+          reason: t('inv.trace.defaultReason', { lot: data.ckuCode }),
+          supplierPartnerId: null,
+          supplierLotCode: null,
+          lotIds: [data.lotId],
+          rowVersion: null,
+        }),
+      'common.saved',
+      (saved) => void navigate(`/stocuri/retrageri?id=${saved.id}`),
+    );
   };
 
   return (

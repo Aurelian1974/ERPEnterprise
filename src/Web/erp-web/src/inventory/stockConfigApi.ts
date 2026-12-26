@@ -52,11 +52,6 @@ export function toSaveCommand(s: StockSettings): SaveStockSettings {
   };
 }
 
-export async function saveStockSettings(s: StockSettings): Promise<StockSettings> {
-  unwrap(await api.PUT('/api/inventory/settings', { body: toSaveCommand(s) }));
-  return unwrap(await api.GET('/api/inventory/settings'));
-}
-
 /** Verificarea intervalelor de vechime inainte de trimitere (S7 3.4, 54809): primul de la 0, fara repetari, cel mult 10, procente 0–100. */
 export function bucketsError(buckets: readonly AgingBucketInput[]): 'first' | 'duplicate' | 'count' | 'pct' | undefined {
   if (buckets.length === 0 || buckets.length > 10) return 'count';

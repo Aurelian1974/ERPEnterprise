@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { DateInput } from '../components/DateInput';
 import { formatDate, todayIso } from '../format/date';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from './LotPickers';
-import { quantityForApi } from './inventoryApi';
+import { quantityForApi, useWarehouses } from './inventoryApi';
 import { qtyToRo } from './lotsApi';
 import {
   expiryFromDate,
@@ -23,9 +21,13 @@ import {
   useReservation,
   useReservations,
   type ReservationDetail,
+  type ReservationItem,
 } from './reservationsApi';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Stoc › Rezervari (02.05, S5 3.2; macheta s5-02): rezervarile unei gestiuni si ale unui SKU, fisa cu cantitatile, expirarea si jurnalul,
@@ -45,6 +47,16 @@ export function ReservationsPage() {
   );
   const selected = params.get('id') === null ? undefined : Number(params.get('id'));
   const select = (id: number | undefined) => setParams(id === undefined ? {} : { id: String(id) }, { replace: true });
+  /** Alta rezervare sau rezervarea noua; intrebarea vine inainte sa se inchida ceva: fisa tine si de adresa, si de `creating`. */
+  const open = (next: number | 'new') => {
+    if (next === (creating ? 'new' : selected)) {
+      return;
+    }
+    unsavedChanges.whenDiscarded(() => {
+      setCreating(next === 'new');
+      select(next === 'new' ? undefined : next);
+    }, 'form');
+  };
 
   return (
     <div className="page wide">
@@ -57,14 +69,7 @@ export function ReservationsPage() {
           <div className="sub2">{t('inv.res.subtitle')}</div>
         </div>
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setCreating(true);
-              select(undefined);
-            }}
-          >
+          <button type="button" className="btn" onClick={() => open('new')}>
             {t('inv.res.newManual')}
           </button>
         </div>
@@ -86,18 +91,11 @@ export function ReservationsPage() {
             </button>
           </div>
           {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-          {rows.length === 0 && !list.isFetching && <p className="muted">{t('inv.res.empty')}</p>}
+          {rows.length === 0 && !list.isFetching && !list.isError && <p className="muted">{t('inv.res.empty')}</p>}
           <table className="partner-list">
             <tbody>
               {rows.map((r) => (
-                <tr
-                  key={r.id}
-                  className={selected === r.id ? 'selected' : undefined}
-                  onClick={() => {
-                    setCreating(false);
-                    select(r.id);
-                  }}
-                >
+                <tr key={r.id} className={selected === r.id ? 'selected' : undefined} onClick={() => open(r.id)}>
                   <td>
                     <strong>{sourceLabel(r, t('inv.res.manual'))}</strong>{' '}
                     <span className={`pill ${r.kind === ReservationKind.Tentative ? 'violet' : reservationStatusTone(r.status)}`}>
@@ -153,24 +151,7 @@ function ReservationPanel({ id }: { readonly id: number }) {
 }
 
 function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
-  const exclusive = useExclusive();
   const r = detail.reservation;
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
-  const [expires, setExpires] = useState(r.expiresAt?.slice(0, 10) ?? '');
-  const [priority, setPriority] = useState(String(r.priority));
-  const [reason, setReason] = useState('');
-  const open = isOpen(r.status);
-  const run = exclusive(async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: reservationKeys.all });
-      setReason('');
-      notify(t(done));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
 
   return (
     <div className="node-form">
@@ -221,69 +202,7 @@ function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
           </>
         )}
       </dl>
-      {open && (
-        <div className="form-grid">
-          <label className="picker">
-            <span className="muted small">{t('inv.res.extendUntil')}</span>
-            <DateInput value={expires} onChange={setExpires} />
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={expires === ''}
-              onClick={() => void run(() => reservationsApi.extend(r.id, expiryFromDate(expires), r.rowVersion), 'inv.res.extended')}
-            >
-              {t('inv.res.extend')}
-            </button>
-          </label>
-          <label className="picker">
-            <span className="muted small">{t('inv.res.priority')}</span>
-            <select className="chip" value={priority} onChange={(e) => setPriority(e.target.value)}>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={Number(priority) === r.priority}
-              onClick={() => void run(() => reservationsApi.priority(r.id, Number(priority), r.rowVersion), 'inv.res.prioritySaved')}
-            >
-              {t('common.save')}
-            </button>
-          </label>
-          <div className="chips-row">
-            {Number(r.qtyWaiting) > 0 && r.kind === ReservationKind.Firm && (
-              <>
-                <button type="button" className="btn" onClick={() => void run(() => reservationsApi.allocate(r.id), 'inv.res.allocated')}>
-                  {t('inv.res.allocate')}
-                </button>
-                <Link className="btn ghost" to={`/stocuri/rezervari/preluare?target=${r.id}`}>
-                  {t('inv.res.takeOver')}
-                </Link>
-              </>
-            )}
-          </div>
-          <label className="picker">
-            <input
-              className="cell-input"
-              placeholder={t('inv.res.cancelReason')}
-              aria-label={t('inv.res.cancelReason')}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn danger"
-              disabled={reason.trim() === ''}
-              onClick={() => void run(() => reservationsApi.cancel(r.id, reason.trim(), r.rowVersion), 'inv.res.cancelled')}
-            >
-              {t('inv.res.cancel')}
-            </button>
-          </label>
-        </div>
-      )}
+      {isOpen(r.status) && <ReservationActions r={r} />}
       <h3>{t('inv.res.log')}</h3>
       <table className="inline-table">
         <thead>
@@ -329,10 +248,99 @@ function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
   );
 }
 
+/** Actiunile unei rezervari deschise. Prelungirea si prioritatea se salveaza separat, deci fiecare are schita si versiunea ei. */
+function ReservationActions({ r }: { readonly r: ReservationItem }) {
+  const { run } = useToastAction(reservationKeys.all);
+  const { run: runOnSaved } = useToastDocumentAction(reservationKeys.all);
+  const expiry = useMergedDraft({ expires: r.expiresAt?.slice(0, 10) ?? '' }, r.rowVersion);
+  const rank = useMergedDraft({ priority: String(r.priority) }, r.rowVersion);
+  const [reason, setReason] = useState('');
+
+  return (
+    <div className="form-grid">
+      <label className="picker">
+        <span className="muted small">{t('inv.res.extendUntil')}</span>
+        <DateInput value={expiry.draft.expires} onChange={(expires) => expiry.set({ expires })} />
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={expiry.draft.expires === ''}
+          onClick={() =>
+            void run(
+              () => reservationsApi.extend(r.id, expiryFromDate(expiry.draft.expires), expiry.version ?? r.rowVersion),
+              'inv.res.extended',
+              ({ reservation }) => expiry.saved(expiry.draft, reservation.rowVersion),
+            )
+          }
+        >
+          {t('inv.res.extend')}
+        </button>
+      </label>
+      <label className="picker">
+        <span className="muted small">{t('inv.res.priority')}</span>
+        <select className="chip" value={rank.draft.priority} onChange={(e) => rank.set({ priority: e.target.value })}>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={Number(rank.draft.priority) === r.priority}
+          onClick={() =>
+            void run(
+              () => reservationsApi.priority(r.id, Number(rank.draft.priority), rank.version ?? r.rowVersion),
+              'inv.res.prioritySaved',
+              ({ reservation }) => rank.saved(rank.draft, reservation.rowVersion),
+            )
+          }
+        >
+          {t('common.save')}
+        </button>
+      </label>
+      <div className="chips-row">
+        {Number(r.qtyWaiting) > 0 && r.kind === ReservationKind.Firm && (
+          <>
+            <button type="button" className="btn" onClick={() => void run(() => reservationsApi.allocate(r.id), 'inv.res.allocated')}>
+              {t('inv.res.allocate')}
+            </button>
+            <Link className="btn ghost" to={`/stocuri/rezervari/preluare?target=${r.id}`}>
+              {t('inv.res.takeOver')}
+            </Link>
+          </>
+        )}
+      </div>
+      <label className="picker">
+        <input
+          className="cell-input"
+          placeholder={t('inv.res.cancelReason')}
+          aria-label={t('inv.res.cancelReason')}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn danger"
+          disabled={reason.trim() === ''}
+          onClick={() =>
+            void runOnSaved(
+              () => reservationsApi.cancel(r.id, reason.trim(), r.rowVersion),
+              'inv.res.cancelled',
+              () => setReason(''),
+            )
+          }
+        >
+          {t('inv.res.cancel')}
+        </button>
+      </label>
+    </div>
+  );
+}
+
 function ManualReservationForm({ onCreated }: { readonly onCreated: (id: number) => void }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(reservationKeys.all);
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const [variant, setVariant] = useState<{ id: number; label: string } | undefined>();
   const [qty, setQty] = useState('');
@@ -340,39 +348,44 @@ function ManualReservationForm({ onCreated }: { readonly onCreated: (id: number)
   const [customer, setCustomer] = useState<{ id: number; name: string } | undefined>();
   const [required, setRequired] = useState(todayIso());
   const [reason, setReason] = useState('');
+  const guard = useDraftGuard([warehouse, variant?.id, qty, kind, customer?.id, required, reason]);
+  // Aceeași citire ca în lista de gestiuni: fără gestiune, rezervarea rămâne dezactivată, deci eroarea ei se vede.
+  const warehouses = useWarehouses('');
   const qtyApi = quantityForApi(qty);
   const ready = warehouse !== undefined && variant !== undefined && qtyApi !== null && reason.trim() !== '';
 
-  const save = exclusive(async () => {
+  const save = async () => {
     if (!ready) {
       return;
     }
-    try {
-      const created = await reservationsApi.create({
-        warehouseId: warehouse,
-        depotId: null,
-        itemVariantId: variant.id,
-        lotId: null,
-        serialId: null,
-        qty: qtyApi,
-        kind,
-        partnerId: customer?.id ?? null,
-        requiredDate: required,
-        priority: null,
-        expiresAt: null,
-        reason: reason.trim(),
-      });
-      await queryClient.invalidateQueries({ queryKey: reservationKeys.all });
-      notify(t('inv.res.created', { reserved: qtyToRo(created.reservation.qtyReserved), waiting: qtyToRo(created.reservation.qtyWaiting) }));
-      onCreated(created.reservation.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+    await run(
+      () =>
+        reservationsApi.create({
+          warehouseId: warehouse,
+          depotId: null,
+          itemVariantId: variant.id,
+          lotId: null,
+          serialId: null,
+          qty: qtyApi,
+          kind,
+          partnerId: customer?.id ?? null,
+          requiredDate: required,
+          priority: null,
+          expiresAt: null,
+          reason: reason.trim(),
+        }),
+      ({ reservation }) => t('inv.res.created', { reserved: qtyToRo(reservation.qtyReserved), waiting: qtyToRo(reservation.qtyWaiting) }),
+      ({ reservation }) => {
+        guard.markClean();
+        onCreated(reservation.id);
+      },
+    );
+  };
 
   return (
     <div className="node-form">
       <h2 className="form-title">{t('inv.res.newManual')}</h2>
+      {warehouses.data === undefined && warehouses.isError && <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />}
       <div className="form-grid">
         <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} />
         <VariantPicker value={variant} onChange={setVariant} />

@@ -1,0 +1,409 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/problem';
+import { screenLock } from '../components/screenLock';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { t } from '../i18n';
+import {
+  answerLeave,
+  changeReads,
+  expectClean,
+  expectDirty,
+  expectLockedUntil,
+  expectSaveCycle,
+  failWrites,
+  held,
+  noQuestion,
+  showScreen,
+  writes,
+} from '../testing/formHarness';
+import { CostRecalcPage } from './CostRecalcPage';
+import { LotsPage } from './LotsPage';
+import { LotTracePage } from './LotTracePage';
+import { ReceiptsPage } from './ReceiptsPage';
+import { RetailDischargePage } from './RetailDischargePage';
+
+// Loturile, notele de primire și acțiunile fără formular din Stocuri (UI-18, R236-4).
+
+const notify = vi.hoisted(() => vi.fn());
+vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
+vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
+vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
+// Lista Syncfusion nu se poate folosi în jsdom; aici e numai filtru.
+vi.mock('./LotPickers', async (original) => ({ ...(await original<object>()), VariantPicker: () => null }));
+
+beforeEach(() => notify.mockReset());
+afterEach(() => unsavedChanges.clear());
+
+const INV = '/api/inventory';
+const type = (label: string, value: string) => {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
+const press = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+};
+const settled = () => waitFor(() => expect(screenLock.isLocked()).toBe(false));
+const calls = () => writes.map((w) => w.call);
+const broken = () => {
+  throw new ApiError(400, { detail: 'Citirea a eșuat.' });
+};
+const wasNotified = (text: string) => waitFor(() => expect(notify).toHaveBeenLastCalledWith(text));
+
+const lot = {
+  lotId: 1,
+  itemVariantId: 50,
+  variantCode: 'V50',
+  variantName: 'Ciment',
+  lotCode: 'L1',
+  ckuCode: 'CKU-L1',
+  ckuUid: 'u',
+  supplierLotCode: 'F1',
+  productionDate: '2026-01-01',
+  expiryDate: '2027-01-01',
+  expiryKind: 1,
+  status: 2,
+  isTechnical: false,
+  history: [],
+  stock: [],
+  rowVersion: 'A',
+};
+const item = (id: number, warehouseId = 1) => ({
+  ...lot,
+  lotId: id,
+  lotCode: `L${id}`,
+  warehouseId,
+  warehouseCode: `G${warehouseId}`,
+  qtyOnHand: '5',
+  daysLeft: 300,
+});
+const card = `${INV}/lots/{id}`;
+const status = `${INV}/lots/{id}/status`;
+
+describe('fișa lotului', () => {
+  const open = async (more: object = {}, answers: Readonly<Record<string, unknown>> = {}) => {
+    const byId = (init: { params: { path: { id: number } } }) => ({ ...lot, lotId: init.params.path.id, lotCode: `L${init.params.path.id}`, ...more });
+    showScreen(<LotsPage />, {
+      reads: { [`${INV}/lots`]: [item(1), item(1, 2), item(2)], [card]: byId, [`${INV}/warehouses`]: { warehouses: [] } },
+      writes: answers,
+    });
+    fireEvent.click(await screen.findByText(/V50 · G1 .*/, { selector: 'tr:first-child *' }));
+    await screen.findByRole('heading', { level: 2, name: /^L1 / });
+    await expectClean();
+  };
+  const supplierLot = () => screen.getByLabelText(t('inv.lot.supplierLot'));
+  /** Răspunsul unei scrieri, urmat de versiunea B la recitire. */
+  const saved = (more: object) => () => {
+    changeReads({ [card]: { ...lot, ...more, rowVersion: 'B' } });
+    return { id: 1, rowVersion: 'B' };
+  };
+
+  it.each([
+    ['inv.lot.supplierLot', 'F2'],
+    ['inv.lot.production', '2026-02-01'],
+    ['inv.lot.expiry', '2027-02-01'],
+  ] as const)('%s intră în gardă', async (label, value) => {
+    await open();
+    // Etichetele datelor sunt în <label>; câmpul de dată din harness are propriul aria-label.
+    type(t(label), value);
+    await expectDirty();
+  });
+
+  it('motivul singur nu cere confirmare', async () => {
+    await open();
+    type(t('inv.lot.reason'), 'Verificat');
+    await settled();
+    expect(unsavedChanges.any()).toBe(false);
+  });
+
+  it('atributele se încheie numai cu salvarea reușită; cu recitirea picată, ce se scrie după e din nou păzit', async () => {
+    const stored = () => {
+      changeReads({ [card]: broken });
+      return { id: 1, rowVersion: 'B' };
+    };
+    await open({}, { [card]: stored });
+    type(t('inv.lot.supplierLot'), 'F2');
+    type(t('inv.lot.reason'), 'Corecție');
+    await expectSaveCycle(() => press(t('inv.lot.saveAttributes')));
+    expect(writes.at(-1)).toMatchObject({ call: `PUT ${card}`, body: { supplierLotCode: 'F2', reason: 'Corecție', rowVersion: 'A' } });
+    await wasNotified(t('common.saved'));
+    expect(screen.getByLabelText(t('inv.lot.reason'))).toHaveValue('');
+    type(t('inv.lot.supplierLot'), 'F3');
+    await expectDirty();
+  });
+
+  it('alt lot întreabă; același lot din altă gestiune nu face nimic', async () => {
+    await open();
+    type(t('inv.lot.supplierLot'), 'F2');
+    await expectDirty();
+    const rows = within(screen.getByRole('region', { name: t('menu.lots') })).getAllByRole('row');
+    fireEvent.click(rows[1] as HTMLElement);
+    noQuestion();
+    fireEvent.click(rows[2] as HTMLElement);
+    await answerLeave(false);
+    expect(supplierLot()).toHaveValue('F2');
+    fireEvent.click(rows[2] as HTMLElement);
+    await answerLeave(true);
+    await screen.findByRole('heading', { level: 2, name: /^L2 / });
+    await expectClean();
+    expect(supplierLot()).toHaveValue('F1');
+  });
+
+  it.each([
+    ['blocarea', 'inv.lot.block', 3],
+    ['eliberarea', 'inv.lot.release', 1],
+  ] as const)('%s întreabă de atributele nesalvate', async (_name, button, toStatus) => {
+    await open({}, { [status]: saved({ status: toStatus }) });
+    type(t('inv.lot.supplierLot'), 'F2');
+    type(t('inv.lot.reason'), 'Verificat');
+    await expectDirty();
+    press(t(button));
+    await answerLeave(false);
+    await settled();
+    expect(writes).toEqual([]);
+    expect(supplierLot()).toHaveValue('F2');
+    press(t(button));
+    await answerLeave(true);
+    await waitFor(() => expect(writes).toMatchObject([{ call: `POST ${status}`, body: { toStatus, reason: 'Verificat', rowVersion: 'A' } }]));
+    await waitFor(() => expect(supplierLot()).toHaveValue('F1'));
+    await expectClean();
+  });
+
+  it('schimbarea stării refuzată după „Renunț” lasă atributele pe ecran, păzite', async () => {
+    await open();
+    type(t('inv.lot.supplierLot'), 'F2');
+    await expectDirty();
+    failWrites(true);
+    press(t('inv.lot.release'));
+    await answerLeave(true);
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Refuzat de server.', 'error'));
+    expect(supplierLot()).toHaveValue('F2');
+    await expectDirty();
+  });
+
+  it('lotul tehnic nu are gardă', async () => {
+    await open({ isTechnical: true });
+    type(t('inv.lot.supplierLot'), 'F2');
+    await settled();
+    expect(unsavedChanges.any()).toBe(false);
+  });
+});
+
+describe('notele de primire', () => {
+  const shipment = (id: number) => ({
+    id,
+    npDocumentId: id,
+    npNumber: `NP${id}`,
+    fromWarehouseCode: 'A',
+    toWarehouseCode: 'B',
+    shippedDate: '2026-12-01',
+    status: 1,
+    ageDays: 2,
+  });
+  const detail = `${INV}/documents/{id}`;
+  const create = `${INV}/transit-shipments/{id}/receipt`;
+  const receipt = (id: number, more: object = {}) => ({
+    id,
+    number: `R${id}`,
+    status: 1,
+    lines: [{ id: 5, variantCode: 'V50', itemName: 'Ciment', qtyBase: '10', receivedQtyBase: '10', differenceResolution: null }],
+    rowVersion: 'A',
+    ...more,
+  });
+  const receive = (index: number) => fireEvent.click(screen.getAllByRole('button', { name: t('inv.receipts.receive') })[index] as HTMLElement);
+  const received = () => screen.getByLabelText(t('inv.receipts.received'));
+  const open = async (answers: Readonly<Record<string, unknown>> = {}) => {
+    let next = 20;
+    const byId = (init: { params: { path: { id: number } } }) => receipt(init.params.path.id);
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [shipment(1), shipment(2)], [detail]: byId },
+      writes: { [create]: () => ({ id: ++next, rowVersion: 'A' }), ...answers },
+    });
+    await screen.findByText('NP1');
+    receive(0);
+    await screen.findByRole('heading', { level: 2, name: /^NR R21 / });
+    await settled();
+    await expectClean();
+  };
+
+  it('un dublu clic pe „Primește” creează o singură notă', async () => {
+    const { gate, open: release } = held();
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [shipment(1)], [detail]: receipt(900) },
+      writes: { [create]: () => gate },
+    });
+    await screen.findByText('NP1');
+    receive(0);
+    receive(0);
+    await expectLockedUntil(release);
+    await screen.findByRole('heading', { level: 2, name: /^NR R900 / });
+    expect(calls()).toEqual([`POST ${create}`]);
+  });
+
+  it('cantitatea și rezolvarea se încheie numai cu salvarea reușită; după ea și cu recitirea picată, ce se scrie e din nou păzit', async () => {
+    const stored = () => {
+      changeReads({ [detail]: broken });
+      return { id: 21, rowVersion: 'B' };
+    };
+    await open({ [`${detail}/receipt`]: stored });
+    type(t('inv.receipts.received'), '8');
+    await expectDirty();
+    type(t('inv.receipts.received'), '10');
+    await expectClean();
+    type(t('inv.receipts.received'), '8');
+    type(t('inv.receipts.resolution'), '1');
+    await expectSaveCycle(() => press(t('common.save')));
+    expect(writes.at(-1)).toMatchObject({
+      call: `PUT ${detail}/receipt`,
+      body: { lines: [{ lineId: 5, receivedQtyBase: '8', resolution: 1 }], rowVersion: 'A' },
+    });
+    await wasNotified(t('common.saved'));
+    type(t('inv.receipts.received'), '7');
+    await expectDirty();
+  });
+
+  it('validarea salvează cantitățile fără întrebare; refuzată, ele rămân nesalvate', async () => {
+    let refused = true;
+    const validated = () => {
+      if (refused) {
+        throw new ApiError(400, { detail: 'Date greșite.', errors: { Lines: ['Alegeți rezolvarea diferenței.'] } });
+      }
+      changeReads({ [detail]: receipt(21, { status: 2, rowVersion: 'C' }) });
+      return { id: 21, rowVersion: 'C' };
+    };
+    await open({ [`${detail}/receipt`]: { id: 21, rowVersion: 'B' }, [`${detail}/validate`]: validated });
+    type(t('inv.receipts.received'), '8');
+    await expectDirty();
+    press(t('inv.doc.validate'));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Alegeți rezolvarea diferenței.', 'error'));
+    await settled();
+    noQuestion();
+    expect(received()).toHaveValue('8');
+    expect(unsavedChanges.any()).toBe(true);
+    expect(writes.at(-1)).toMatchObject({ call: `POST ${detail}/validate`, body: { rowVersion: 'B' } });
+    refused = false;
+    press(t('inv.doc.validate'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: t('inv.doc.validate') })).toBeNull());
+    await expectClean();
+    type(t('inv.receipts.received'), '7');
+    await settled();
+    expect(unsavedChanges.any()).toBe(false);
+  });
+
+  it('validarea reușită încheie modificările și cu recitirea picată', async () => {
+    const validated = () => {
+      changeReads({ [detail]: broken });
+      return { id: 21, rowVersion: 'C' };
+    };
+    await open({ [`${detail}/receipt`]: { id: 21, rowVersion: 'B' }, [`${detail}/validate`]: validated });
+    type(t('inv.receipts.received'), '8');
+    await expectDirty();
+    press(t('inv.doc.validate'));
+    await wasNotified(t('common.saved'));
+    await expectClean();
+  });
+
+  it('altă expediție întreabă; „Rămân” nu creează nota, iar refuzul serverului lasă cantitățile pe ecran, păzite', async () => {
+    await open();
+    writes.length = 0;
+    type(t('inv.receipts.received'), '8');
+    await expectDirty();
+    receive(1);
+    await answerLeave(false);
+    await settled();
+    expect(writes).toEqual([]);
+    expect(received()).toHaveValue('8');
+    failWrites(true);
+    receive(1);
+    await answerLeave(true);
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Refuzat de server.', 'error'));
+    expect(received()).toHaveValue('8');
+    await expectDirty();
+    failWrites(false);
+    await settled();
+    receive(1);
+    await answerLeave(true);
+    await screen.findByRole('heading', { level: 2, name: /^NR R22 / });
+    await expectClean();
+    expect(received()).toHaveValue('10');
+  });
+});
+
+describe('scrierile fără formular', () => {
+  it('retragerea pornită din trasabilitate se creează o singură dată și se deschide', async () => {
+    const { gate, open } = held();
+    const { router } = showScreen(<LotTracePage />, {
+      reads: { [`${INV}/lots/{id}/trace`]: { lotId: 1, ckuCode: 'CKU-L1', forward: [], back: [], stockNow: [] } },
+      at: '/?lot=1',
+      writes: { [`${INV}/recalls`]: () => gate },
+    });
+    const start = await screen.findByRole('button', { name: t('inv.trace.startRecall') });
+    fireEvent.click(start);
+    fireEvent.click(start);
+    await expectLockedUntil(open);
+    await waitFor(() => expect(router.state.location).toMatchObject({ pathname: '/stocuri/retrageri', search: '?id=900' }));
+    expect(writes).toMatchObject([{ call: `POST ${INV}/recalls`, body: { id: null, lotIds: [1], sourceKind: 2 } }]);
+    await wasNotified(t('common.saved'));
+  });
+
+  it('retragerea refuzată rămâne pe ecran și spune de ce', async () => {
+    const { router } = showScreen(<LotTracePage />, {
+      reads: { [`${INV}/lots/{id}/trace`]: { lotId: 1, ckuCode: 'CKU-L1', forward: [], back: [], stockNow: [] } },
+      at: '/?lot=1',
+    });
+    failWrites(true);
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.trace.startRecall') }));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Refuzat de server.', 'error'));
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('recalcularea costului ține ecranul blocat până la recitire și spune câte mișcări s-au schimbat', async () => {
+    const { gate, open } = held();
+    const queue = [
+      {
+        warehouseId: 1,
+        warehouseCode: 'MAG',
+        depotId: null,
+        itemVariantId: 50,
+        variantCode: 'V50',
+        lotId: null,
+        fromDate: '2026-12-01',
+        enqueuedAt: '2026-12-01T10:00:00',
+      },
+    ];
+    showScreen(<CostRecalcPage />, {
+      reads: { [`${INV}/cost-recalc-queue`]: queue },
+      writes: { [`${INV}/cost-recalc`]: () => gate.then(() => 3) },
+    });
+    const run = await screen.findByRole('button', { name: t('inv.recalc.run') });
+    changeReads({ [`${INV}/cost-recalc-queue`]: [] });
+    fireEvent.click(run);
+    fireEvent.click(run);
+    await expectLockedUntil(open);
+    expect(calls()).toEqual([`POST ${INV}/cost-recalc`]);
+    await wasNotified(t('inv.recalc.done', { count: 3 }));
+    expect(await screen.findByText(t('inv.recalc.empty'))).toBeInTheDocument();
+  });
+
+  const discharge = { id: 1, number: '1', periodStart: '2026-01-01', k: '0.1', markup: '1.00', salesVat: '1.00' };
+  const store = { id: 1, code: 'MAG', name: 'Magazin', isActive: true, kind: 1, valuationBasis: 2 };
+  const reads = { [`${INV}/warehouses`]: { warehouses: [store] }, [`${INV}/retail-discharges/simulate`]: discharge };
+
+  it('descărcarea la preț cu amănuntul se validează o singură dată', async () => {
+    const { gate, open } = held();
+    showScreen(<RetailDischargePage />, { reads, writes: { [`${INV}/retail-discharges`]: () => gate } });
+    const validate = await screen.findByRole('button', { name: t('inv.doc.validate') });
+    changeReads({ [`${INV}/retail-discharges`]: [{ ...discharge, periodStart: `${screen.getByLabelText<HTMLInputElement>(t('inv.da.month')).value}-01` }] });
+    fireEvent.click(validate);
+    fireEvent.click(validate);
+    await expectLockedUntil(open);
+    expect(calls()).toEqual([`POST ${INV}/retail-discharges`]);
+    await wasNotified(t('common.saved'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: t('inv.doc.validate') })).toBeNull());
+  });
+
+  it.each(['warehouses', 'retail-discharges'])('descărcarea: eroarea citirii „%s” se vede', async (path) => {
+    showScreen(<RetailDischargePage />, { reads: { ...reads, [`${INV}/${path}`]: broken } });
+    expect(await screen.findByText('Citirea a eșuat.')).toBeInTheDocument();
+    expect(screen.queryByText(t('inv.da.noStores'))).toBeNull();
+  });
+});

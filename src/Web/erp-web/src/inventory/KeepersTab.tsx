@@ -1,44 +1,34 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { handoverStatusLabel, HandoverStatus, inventoryApi, inventoryKeys, KeeperRole, useWarehouseKeepers } from './inventoryApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useToastAction } from '../components/useServerAction';
 
 /**
  * Tab-ul Gestionari al gestiunii (02.05, S1 3.2 si 4.2; macheta s1-02): titularul si inlocuitorii cu perioadele lor, adaugarea unui
  * gestionar, predarea-primirea (pornire, finalizare, anulare). Cu inventar obligatoriu gestiunea ramane blocata pana la finalizare.
  */
 export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: number; readonly canManage: boolean }) {
-  const exclusive = useExclusive();
   const keepers = useWarehouseKeepers(warehouseId, true);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(inventoryKeys.all);
   const [employee, setEmployee] = useState('');
   const [role, setRole] = useState<number>(KeeperRole.Substitute);
   const [from, setFrom] = useState('');
   const [toEmployee, setToEmployee] = useState('');
   const [handoverDate, setHandoverDate] = useState('');
   const [notes, setNotes] = useState('');
+  const keeperGuard = useDraftGuard([employee, role, from]);
+  const open = keepers.data?.handovers.find((h) => h.status === HandoverStatus.Draft || h.status === HandoverStatus.Counting);
+  // Cat exista o predare deschisa, formularul celei noi nu e pe ecran, deci nici garda nu il socoteste.
+  const handoverGuard = useDraftGuard(open === undefined ? [toEmployee, handoverDate, notes] : ['', '', '']);
 
   if (keepers.data === undefined) {
     return keepers.isError ? <LoadError message={keepers.error.message} onRetry={() => void keepers.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   const data = keepers.data;
-  const open = data.handovers.find((h) => h.status === HandoverStatus.Draft || h.status === HandoverStatus.Counting);
-  const run = exclusive(async (action: () => Promise<unknown>, after?: () => void) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
-      notify(t('common.saved'));
-      after?.();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
   const fromIso = roToIso(from);
   const handoverIso = roToIso(handoverDate);
 
@@ -105,9 +95,11 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
                     guaranteeNote: null,
                     rowVersion: null,
                   }),
+                'common.saved',
                 () => {
                   setEmployee('');
                   setFrom('');
+                  keeperGuard.markClean();
                 },
               )
             }
@@ -136,11 +128,11 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
                 type="button"
                 className="btn primary"
                 disabled={open.requiresCount && open.inventoryCountId == null}
-                onClick={() => void run(() => inventoryApi.completeHandover(open.id, open.rowVersion))}
+                onClick={() => void run(() => inventoryApi.completeHandover(open.id, open.rowVersion), 'common.saved')}
               >
                 {t('inv.handover.complete')}
               </button>
-              <button type="button" className="btn ghost" onClick={() => void run(() => inventoryApi.cancelHandover(open.id, open.rowVersion))}>
+              <button type="button" className="btn ghost" onClick={() => void run(() => inventoryApi.cancelHandover(open.id, open.rowVersion), 'common.saved')}>
                 {t('inv.handover.cancel')}
               </button>
             </div>
@@ -172,10 +164,12 @@ export function KeepersTab({ warehouseId, canManage }: { readonly warehouseId: n
             onClick={() =>
               void run(
                 () => inventoryApi.startHandover(warehouseId, handoverIso ?? '', Number(toEmployee), notes.trim() === '' ? null : notes.trim()),
+                'common.saved',
                 () => {
                   setToEmployee('');
                   setHandoverDate('');
                   setNotes('');
+                  handoverGuard.markClean();
                 },
               )
             }

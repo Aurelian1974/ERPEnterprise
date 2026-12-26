@@ -1,7 +1,6 @@
 import { compareDecimals, subtractDecimals, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { CountSelect, EmployeePicker } from './CountPickers';
@@ -15,15 +14,19 @@ import {
   PairKind,
   settlementParts,
   useCount,
+  useCounts,
   useDifferences,
   useSettlement,
   type CountDifference,
   type Settlement,
 } from './countsApi';
-import { quantityForApi } from './inventoryApi';
+import { quantityForApi, quantityForEdit } from './inventoryApi';
 import { qtyToRo } from './lotsApi';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useToastAction } from '../components/useServerAction';
 
 const money = (value: string | number | null | undefined): string =>
   value == null ? '—' : Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -44,9 +47,38 @@ export function CountDifferencesPage() {
   const count = useCount(countId);
   const differences = useDifferences(countId, nonZeroOnly);
   const settlement = useSettlement(countId);
+  const counts = useCounts(undefined, false);
+  const failed = [counts, count, settlement].find((q) => q.isError && q.data === undefined);
   const rows = differences.data ?? [];
-  const editable = count.data?.status === CountStatus.CountingClosed;
-  const current = rows.find((d) => d.id === selected);
+  // Ultimele linii citite ale inventarului din adresă: formularele se sprijină pe ele și când citirea cu alt filtru eșuează.
+  const [known, setKnown] = useState<{ readonly countId: number | undefined; readonly rows: readonly CountDifference[] }>({ countId, rows: [] });
+  if (known.countId !== countId) {
+    // Ajustare la randare (UI-19): alt inventar ales (după confirmare, dacă era ceva nesalvat) închide linia deschisă.
+    setKnown({ countId, rows: [] });
+    setSelected(undefined);
+  } else if (differences.data !== undefined && !differences.isPlaceholderData && differences.data !== known.rows) {
+    setKnown({ countId, rows: differences.data });
+  }
+  const editable = count.data?.status === CountStatus.CountingClosed && !count.isPlaceholderData;
+  const current = known.rows.find((d) => d.id === selected);
+  // Formularele pornesc din nou după o acțiune care a schimbat stabilirea, cu acordul utilizatorului pentru ce era scris în ele.
+  const [formNo, setFormNo] = useState(0);
+  const open = (id: number) => {
+    if (id !== selected) {
+      unsavedChanges.whenDiscarded(() => setSelected(id), 'form');
+    }
+  };
+  const toggleNonZero = () => {
+    if (!nonZeroOnly && current !== undefined && Number(current.diffQty) === 0 && !current.isForeignSerial) {
+      // Linia deschisă, fără diferență, iese din listă odată cu filtrul.
+      unsavedChanges.whenDiscarded(() => {
+        setSelected(undefined);
+        setNonZeroOnly(true);
+      }, 'form');
+    } else {
+      setNonZeroOnly(!nonZeroOnly);
+    }
+  };
 
   return (
     <div className="page wide">
@@ -59,23 +91,27 @@ export function CountDifferencesPage() {
           <div className="sub2">{t('inv.diff.subtitle')}</div>
         </div>
         {count.data !== undefined && settlement.data !== undefined && countId !== undefined && (
-          <SettlementActions countId={countId} status={count.data.status} settlement={settlement.data} rowVersion={count.data.rowVersion} />
+          <SettlementActions
+            countId={countId}
+            status={count.data.status}
+            settlement={settlement.data}
+            rowVersion={count.data.rowVersion}
+            onDone={() => setFormNo((n) => n + 1)}
+          />
         )}
       </div>
       <div className="chips-row">
         <CountSelect
           value={countId}
-          onChange={(id) => {
-            setSelected(undefined);
-            setParams(id === undefined ? {} : { count: String(id) }, { replace: true });
-          }}
+          onChange={(id) => setParams(id === undefined ? {} : { count: String(id) }, { replace: true })}
           minStatus={CountStatus.CountingClosed}
         />
-        <button type="button" className={`chip${nonZeroOnly ? ' on' : ''}`} aria-pressed={nonZeroOnly} onClick={() => setNonZeroOnly(!nonZeroOnly)}>
+        <button type="button" className={`chip${nonZeroOnly ? ' on' : ''}`} aria-pressed={nonZeroOnly} onClick={toggleNonZero}>
           {t('inv.diff.nonZeroOnly')}
         </button>
         {count.data !== undefined && <span className={`pill ${countStatusTone(count.data.status)}`}>{t(countStatusLabel(count.data.status))}</span>}
       </div>
+      {failed !== undefined && <LoadError message={failed.error?.message} onRetry={() => void failed.refetch()} />}
       {settlement.data !== undefined && <SummaryCards settlement={settlement.data} />}
       {countId !== undefined && (
         <div className="split partners">
@@ -108,7 +144,7 @@ export function CountDifferencesPage() {
                   const parts = settlementParts(d);
                   const pending = Number(d.unsettledQty) > 0;
                   return (
-                    <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => setSelected(d.id)}>
+                    <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => open(d.id)}>
                       <td>
                         {keyOf(d)}
                         <div className="muted small">{d.variantName}</div>
@@ -139,7 +175,7 @@ export function CountDifferencesPage() {
             {current === undefined ? (
               <p className="muted empty-detail">{t('inv.diff.select')}</p>
             ) : (
-              <SettleForm key={`${current.id}-${current.rowVersion}`} countId={countId} difference={current} editable={editable} />
+              <SettleForm key={`${String(current.id)}-${String(formNo)}`} countId={countId} difference={current} editable={editable} />
             )}
           </section>
         </div>
@@ -150,7 +186,7 @@ export function CountDifferencesPage() {
             <ShrinkageAndImputations settlement={settlement.data} />
           </section>
           <section className="card">
-            <Pairs countId={countId} settlement={settlement.data} differences={rows} editable={editable} />
+            <Pairs key={`${String(countId)}-${String(formNo)}`} countId={countId} settlement={settlement.data} differences={known.rows} editable={editable} />
           </section>
         </div>
       )}
@@ -193,24 +229,19 @@ function SettlementActions({
   status,
   settlement,
   rowVersion,
+  onDone,
 }: {
   readonly countId: number;
   readonly status: number;
   readonly settlement: Settlement;
   readonly rowVersion: string;
+  /** Acțiunea a reușit: formularele de pe ecran pornesc din nou din datele serverului. */
+  readonly onDone: () => void;
 }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t(done));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const action = useToastAction(countKeys.all);
+  // Toate pleacă de la starea salvată și refac sau închid și linia, și perechea în lucru: întreabă de tot ce e nesalvat pe ecran.
+  const run = (work: () => Promise<unknown>, done: TextKey) => action.run(async () => (await unsavedChanges.confirmDiscard()) && (await work()), done, onDone);
   const s = settlement.summary;
   return (
     <div className="actions">
@@ -254,63 +285,81 @@ function SettlementActions({
   );
 }
 
+/** Stabilirea unei linii, așa cum e scrisă în formular. */
+interface SettleDraft {
+  readonly shrinkage: string;
+  readonly chargeable: string;
+  readonly nonChargeable: string;
+  readonly reason: string;
+  readonly price: string;
+  readonly person: { id: number; name: string } | undefined;
+}
+
 function SettleForm({ countId, difference, editable }: { readonly countId: number; readonly difference: CountDifference; readonly editable: boolean }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
+  const { run } = useToastAction(countKeys.all);
   const { notify } = useNotifier();
   const d = difference;
-  const [shrinkage, setShrinkage] = useState(qtyToRo(d.shrinkageQty));
-  const [chargeable, setChargeable] = useState(qtyToRo(d.chargeableQty));
-  const [nonChargeable, setNonChargeable] = useState(qtyToRo(d.nonChargeableQty));
-  const [reason, setReason] = useState(d.nonChargeableReason ?? '');
-  const [price, setPrice] = useState(qtyToRo(d.replacementPrice));
-  const [person, setPerson] = useState<{ id: number; name: string } | undefined>();
+  // Două salvări separate pe aceeași linie: stabilirea și deprecierea. Fiecare păstrează ce e scris în cealaltă, iar stabilirea ia
+  // versiunea nouă a liniei la recitire. Persoana nu vine de pe server, deci după salvare rămâne nealeasă.
+  const settle = useMergedDraft<SettleDraft>(
+    {
+      shrinkage: quantityForEdit(d.shrinkageQty),
+      chargeable: quantityForEdit(d.chargeableQty),
+      nonChargeable: quantityForEdit(d.nonChargeableQty),
+      reason: d.nonChargeableReason ?? '',
+      price: quantityForEdit(d.replacementPrice),
+      person: undefined,
+    },
+    d.rowVersion,
+  );
+  const { shrinkage, chargeable, nonChargeable, reason, price, person } = settle.draft;
   const [deprPct, setDeprPct] = useState('');
   const [deprReason, setDeprReason] = useState('');
   const minus = Number(d.diffQty) < 0 && !d.isForeignSerial;
-  const refresh = () => queryClient.invalidateQueries({ queryKey: countKeys.all });
+  const depreciationGuard = useDraftGuard([deprPct, deprReason]);
 
-  const save = exclusive(async () => {
+  const save = async () => {
     const values = [shrinkage, chargeable, nonChargeable].map((v) => (v.trim() === '' ? '0' : quantityForApi(v)));
     const priceApi = price.trim() === '' ? null : quantityForApi(price);
     if (values.some((v) => v === null)) {
       notify(t('inv.diff.invalidQty'), 'error');
       return;
     }
-    try {
-      await countsApi.settle({
-        inventoryCountId: countId,
-        id: d.id,
-        shrinkageQty: values[0] ?? '0',
-        chargeableQty: values[1] ?? '0',
-        nonChargeableQty: values[2] ?? '0',
-        nonChargeableReason: reason.trim() === '' ? null : reason.trim(),
-        replacementPrice: priceApi,
-        imputations: person === undefined || Number(values[1]) === 0 ? [] : [{ employeeId: person.id, partnerId: null, sharePct: '100' }],
-        rowVersion: d.rowVersion,
-      });
-      await refresh();
-      notify(t('inv.diff.settled'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
-
-  const depreciation = async (isProposal: boolean) => {
-    try {
-      await countsApi.depreciation({
-        inventoryCountId: countId,
-        id: d.id,
-        isProposal,
-        percent: isProposal ? quantityForApi(deprPct) : null,
-        reason: isProposal ? deprReason.trim() : null,
-      });
-      await refresh();
-      notify(t(isProposal ? 'inv.diff.depreciationSaved' : 'inv.diff.depreciationRemoved'));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
+    await run(
+      () =>
+        countsApi.settle({
+          inventoryCountId: countId,
+          id: d.id,
+          shrinkageQty: values[0] ?? '0',
+          chargeableQty: values[1] ?? '0',
+          nonChargeableQty: values[2] ?? '0',
+          nonChargeableReason: reason.trim() === '' ? null : reason.trim(),
+          replacementPrice: priceApi,
+          imputations: person === undefined || Number(values[1]) === 0 ? [] : [{ employeeId: person.id, partnerId: null, sharePct: '100' }],
+          rowVersion: settle.version ?? d.rowVersion,
+        }),
+      'inv.diff.settled',
+      (saved) => settle.saved(settle.draft, saved.rowVersion),
+    );
   };
+
+  const depreciation = (isProposal: boolean) =>
+    run(
+      () =>
+        countsApi.depreciation({
+          inventoryCountId: countId,
+          id: d.id,
+          isProposal,
+          percent: isProposal ? quantityForApi(deprPct) : null,
+          reason: isProposal ? deprReason.trim() : null,
+        }),
+      isProposal ? 'inv.diff.depreciationSaved' : 'inv.diff.depreciationRemoved',
+      () => {
+        setDeprPct('');
+        setDeprReason('');
+        depreciationGuard.markClean();
+      },
+    );
 
   return (
     <div className="node-form">
@@ -332,24 +381,39 @@ function SettleForm({ countId, difference, editable }: { readonly countId: numbe
         <div className="form-grid">
           <label className="picker">
             <span className="muted small">{t('inv.count.mode.shrinkage')}</span>
-            <input className="cell-input num" aria-label={t('inv.count.mode.shrinkage')} value={shrinkage} onChange={(e) => setShrinkage(e.target.value)} />
+            <input
+              className="cell-input num"
+              aria-label={t('inv.count.mode.shrinkage')}
+              value={shrinkage}
+              onChange={(e) => settle.set({ shrinkage: e.target.value })}
+            />
           </label>
           <label className="picker">
             <span className="muted small">{t('inv.count.mode.chargeable')}</span>
-            <input className="cell-input num" aria-label={t('inv.count.mode.chargeable')} value={chargeable} onChange={(e) => setChargeable(e.target.value)} />
+            <input
+              className="cell-input num"
+              aria-label={t('inv.count.mode.chargeable')}
+              value={chargeable}
+              onChange={(e) => settle.set({ chargeable: e.target.value })}
+            />
           </label>
           <label className="picker">
             <span className="muted small">{t('inv.diff.replacementPrice')}</span>
-            <input className="cell-input num" aria-label={t('inv.diff.replacementPrice')} value={price} onChange={(e) => setPrice(e.target.value)} />
+            <input
+              className="cell-input num"
+              aria-label={t('inv.diff.replacementPrice')}
+              value={price}
+              onChange={(e) => settle.set({ price: e.target.value })}
+            />
           </label>
-          <EmployeePicker value={person} onChange={setPerson} placeholder={t('inv.diff.imputedTo')} />
+          <EmployeePicker value={person} onChange={(value) => settle.set({ person: value })} placeholder={t('inv.diff.imputedTo')} />
           <label className="picker">
             <span className="muted small">{t('inv.count.mode.nonChargeable')}</span>
             <input
               className="cell-input num"
               aria-label={t('inv.count.mode.nonChargeable')}
               value={nonChargeable}
-              onChange={(e) => setNonChargeable(e.target.value)}
+              onChange={(e) => settle.set({ nonChargeable: e.target.value })}
             />
           </label>
           <input
@@ -357,7 +421,7 @@ function SettleForm({ countId, difference, editable }: { readonly countId: numbe
             placeholder={t('inv.diff.nonChargeableReason')}
             aria-label={t('inv.diff.nonChargeableReason')}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => settle.set({ reason: e.target.value })}
           />
           <button type="button" className="btn" onClick={() => void save()}>
             {t('common.save')}
@@ -474,26 +538,17 @@ function Pairs({
   readonly differences: readonly CountDifference[];
   readonly editable: boolean;
 }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(countKeys.all);
   const [kind, setKind] = useState<number>(PairKind.Compensation);
   const [minus, setMinus] = useState<number | undefined>();
   const [plus, setPlus] = useState<number | undefined>();
   const [qty, setQty] = useState('');
+  // Perechea ține de tot ecranul: alegerea altei linii nu o atinge, deci nu întreabă de ea.
+  const guard = useDraftGuard([kind, minus, plus, qty], 'page');
   const minuses = differences.filter((d) => Number(d.diffQty) < 0 && !d.isForeignSerial && Number(d.unsettledQty) > 0);
   const pluses = differences.filter(
     (d) => Number(d.diffQty) > 0 && !d.isForeignSerial && compareDecimals(subtractDecimals(d.diffQty, d.compensatedQty, d.lotCorrectionQty)) > 0,
   );
-  const run = exclusive(async (action: () => Promise<unknown>, done: TextKey) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: countKeys.all });
-      notify(t(done));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
   const qtyApi = quantityForApi(qty);
 
   return (
@@ -570,6 +625,7 @@ function Pairs({
                     employeeId: null,
                   }),
                 'inv.diff.pairSaved',
+                guard.markClean,
               )
             }
           >

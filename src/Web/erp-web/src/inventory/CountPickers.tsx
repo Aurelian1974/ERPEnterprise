@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { errorMessage, unwrap } from '../api/problem';
+import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { countStatusLabel, useCounts } from './countsApi';
 
@@ -47,6 +48,7 @@ export function EmployeePicker({
 }) {
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<{ id: number; name: string }[]>([]);
+  const { notify } = useNotifier();
   if (value !== undefined) {
     return (
       <button type="button" className="chip on" onClick={() => onChange(undefined)}>
@@ -62,8 +64,9 @@ export function EmployeePicker({
       }
       const page = unwrap(await api.GET('/api/core/employees', { params: { query: { Search: search.trim(), IsActive: true, Page: 1, PageSize: 10 } } }));
       setOptions(page.items.map((e) => ({ id: e.id, name: `${e.firstName} ${e.lastName}` })));
-    } catch {
+    } catch (e) {
       setOptions([]);
+      notify(errorMessage(e, t('app.loadError')), 'error');
     }
   };
   return (

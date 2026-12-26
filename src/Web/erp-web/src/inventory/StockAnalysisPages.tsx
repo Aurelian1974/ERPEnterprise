@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { ApiError, problemMessage, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
@@ -24,61 +24,68 @@ import {
   type StockReconciliationLine,
 } from './stockReportsApi';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useDocumentAction, useServerAction } from '../components/useServerAction';
+
+const reconciliationKey = ['inventory', 'reports', 'reconciliation'] as const;
 
 const runKindLabel = (kind: number): TextKey =>
   (({ 1: 'inv.sr.run.1', 2: 'inv.sr.run.2', 3: 'inv.sr.run.3' }) as Record<number, TextKey>)[kind] ?? 'inv.sr.run.3';
 
 /** Concordanta stoc–contabilitate (S7 3.3): ultima rulare, diferentele cu cauzele, explicarea si rularea la cerere. */
 export function StockReconciliationPage() {
-  const exclusive = useExclusive();
   const user = useOutletContext<CurrentUser>();
   const canExplain = user.permissions.includes('Inv.Reconciliation.Explain');
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
   const [atDate, setAtDate] = useState<string | undefined>();
   const [runDate, setRunDate] = useState(today());
   const [explaining, setExplaining] = useState<StockReconciliationLine | undefined>();
   const [reason, setReason] = useState('');
   const [document, setDocument] = useState('');
-  const [error, setError] = useState<string | undefined>();
+  const explanation = useServerAction(reconciliationKey);
+  // Rularea noua aduce alte randuri, deci explicatia inceputa se pierde: intreaba intai.
+  const rerun = useDocumentAction(reconciliationKey);
   const report = useReconciliation(atDate);
   const r = report.data ?? undefined;
+  // Randul poate iesi din raport la o recitire (jobul zilnic a rulat din nou): explicatia lui nu mai e pe ecran, deci nu mai e pazita.
+  const isExplaining = r?.lines.some((l) => l.id === explaining?.id) === true;
+  const guard = useDraftGuard(isExplaining ? [reason, document] : ['', '']);
 
-  const act = exclusive(async (call: () => Promise<unknown>, message: TextKey) => {
-    setError(undefined);
-    try {
-      await call();
-      await queryClient.invalidateQueries({ queryKey: ['inventory', 'reports', 'reconciliation'] });
-      notify(t(message));
-      return true;
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
-      return false;
-    }
-  });
-  const run = () =>
-    act(async () => {
-      unwrap(await api.POST('/api/inventory/reconciliation/run', { body: { atDate: runDate, runKind: 3 } }));
-      setAtDate(runDate);
-    }, 'inv.sr.recRan');
-  const explain = async (line: StockReconciliationLine) => {
-    if (
-      await act(
-        async () =>
-          unwrap(
-            await api.POST('/api/inventory/reconciliation/lines/{id}/explain', {
-              params: { path: { id: line.id } },
-              body: { lineId: line.id, reason, document: document.trim() === '' ? null : document, rowVersion: line.rowVersion },
-            }),
-          ),
-        'inv.sr.recExplained',
-      )
-    ) {
-      setExplaining(undefined);
-      setReason('');
-      setDocument('');
-    }
+  /** Explicatia randului `line` incepe goala; fara el, formularul se inchide si nu lasa nimic scris in urma. */
+  const startExplaining = (line?: StockReconciliationLine) => {
+    setExplaining(line);
+    setReason('');
+    setDocument('');
+  };
+  const run = () => {
+    explanation.setError(undefined);
+    return rerun.run(
+      async () => unwrap(await api.POST('/api/inventory/reconciliation/run', { body: { atDate: runDate, runKind: 3 } })),
+      'inv.sr.recRan',
+      () => {
+        startExplaining();
+        guard.markClean();
+        setAtDate(runDate);
+      },
+    );
+  };
+  const explain = (line: StockReconciliationLine) => {
+    rerun.setError(undefined);
+    return explanation.run(
+      async () =>
+        unwrap(
+          await api.POST('/api/inventory/reconciliation/lines/{id}/explain', {
+            params: { path: { id: line.id } },
+            body: { lineId: line.id, reason, document: document.trim() === '' ? null : document, rowVersion: line.rowVersion },
+          }),
+        ),
+      'inv.sr.recExplained',
+      () => {
+        startExplaining();
+        guard.markClean();
+      },
+    );
   };
   const exportCsv =
     r == null
@@ -112,11 +119,20 @@ export function StockReconciliationPage() {
           </>
         )}
       </ReportHead>
-      <ErrorBanner message={error} />
+      <ErrorBanner message={rerun.error ?? explanation.error} />
       <section className="card">
         <div className="node-form">
           <div className="chips-row report-filters">
-            <DateField label="inv.sr.recDate" value={atDate ?? ''} onChange={(v) => setAtDate(v === '' ? undefined : v)} />
+            <DateField
+              label="inv.sr.recDate"
+              value={atDate ?? ''}
+              onChange={(v) =>
+                unsavedChanges.whenDiscarded(() => {
+                  startExplaining();
+                  setAtDate(v === '' ? undefined : v);
+                }, 'form')
+              }
+            />
             {r != null && (
               <>
                 <span className="pill">{`${formatDate(new Date(r.atDate))} · ${t(runKindLabel(r.runKind))}`}</span>
@@ -177,7 +193,12 @@ export function StockReconciliationPage() {
                       {l.isExplained ? (
                         <span className="small">{`${l.explanationReason ?? ''}${l.explanationDocument == null ? '' : ` · ${l.explanationDocument}`} · ${l.explainedByName ?? ''}`}</span>
                       ) : Number(l.difference) !== 0 && canExplain && explaining?.id !== l.id ? (
-                        <button type="button" className="btn ghost" onClick={() => setExplaining(l)}>
+                        <button
+                          type="button"
+                          className="btn ghost"
+                          disabled={report.isPlaceholderData}
+                          onClick={() => unsavedChanges.whenDiscarded(() => startExplaining(l), 'form')}
+                        >
                           {t('inv.sr.recExplain')}
                         </button>
                       ) : null}
@@ -197,10 +218,10 @@ export function StockReconciliationPage() {
                             value={document}
                             onChange={(e) => setDocument(e.target.value)}
                           />
-                          <button type="button" className="btn primary" disabled={reason.trim() === ''} onClick={() => void explain(l)}>
+                          <button type="button" className="btn primary" disabled={reason.trim() === ''} onClick={() => void explain(explaining)}>
                             {t('common.save')}
                           </button>
-                          <button type="button" className="btn ghost" onClick={() => setExplaining(undefined)}>
+                          <button type="button" className="btn ghost" onClick={() => startExplaining()}>
                             {t('inv.sr.cancel')}
                           </button>
                         </span>
@@ -246,7 +267,7 @@ export function StockAgingPage() {
       setOpen(result);
       notify(t(message));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(e));
     }
   });
   const propose = (warehouseId: number) =>
@@ -403,7 +424,8 @@ export function StockAgingPage() {
         <section className="card">
           <div className="node-form">
             <h2 className="form-title">{t('inv.sr.proposals')}</h2>
-            {(proposals.data ?? []).length === 0 && <p className="muted">{t('inv.sr.propNone')}</p>}
+            {proposals.isError && proposals.data === undefined && <LoadError message={proposals.error.message} onRetry={() => void proposals.refetch()} />}
+            {proposals.data?.length === 0 && <p className="muted">{t('inv.sr.propNone')}</p>}
             <table className="inline-table">
               <tbody>
                 {(proposals.data ?? []).map((p) => (
@@ -494,28 +516,33 @@ export const bucketLabel = (from: number, to: number | null | undefined) =>
 
 /** Stocul sub minim (S7 3.5): disponibilul proiectat pe orizont, cantitatea propusa pana la maxim, trimiterea la Achizitii. */
 export function StockBelowMinPage() {
-  const { notify } = useNotifier();
+  const { error, run } = useServerAction();
   const [warehouse, setWarehouse] = useState<number | undefined>();
   const [days, setDays] = useState('14');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [error, setError] = useState<string | undefined>();
   const rows = useBelowMin(warehouse, Number(days));
   const data = rows.data ?? [];
   const key = (r: (typeof data)[number]) => `${r.warehouseId}-${r.itemVariantId}`;
+  // Un rand iesit din raport la o recitire nu mai e bifat: nici numarul de pe buton, nici garda nu il mai socotesc.
+  const chosen = data.filter((r) => selected.has(key(r)));
+  const guard = useDraftGuard(new Set(chosen.map(key)));
+  const lines = chosen.map((r) => ({ warehouseId: r.warehouseId, itemVariantId: r.itemVariantId, qty: r.proposedQty, neededDate: r.neededDate }));
 
-  const send = async () => {
-    setError(undefined);
-    try {
-      const lines = data
-        .filter((r) => selected.has(key(r)))
-        .map((r) => ({ warehouseId: r.warehouseId, itemVariantId: r.itemVariantId, qty: r.proposedQty, neededDate: r.neededDate }));
-      const count = unwrap(await api.POST('/api/inventory/replenishment-proposals', { body: { lines } }));
+  const send = () =>
+    run(
+      async () => unwrap(await api.POST('/api/inventory/replenishment-proposals', { body: { lines } })),
+      (count) => t('inv.sr.replenishSent', { count }),
+      () => {
+        setSelected(new Set());
+        guard.markClean();
+      },
+    );
+  /** Alt filtru aduce alte randuri, deci bifele se pierd: intreaba intai. */
+  const filter = (apply: () => void) =>
+    unsavedChanges.whenDiscarded(() => {
       setSelected(new Set());
-      notify(t('inv.sr.replenishSent', { count }));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
-    }
-  };
+      apply();
+    }, 'form');
   const exportCsv = () =>
     downloadCsv(
       'stoc-sub-minim.csv',
@@ -538,18 +565,26 @@ export function StockBelowMinPage() {
   return (
     <div className="page wide">
       <ReportHead title="menu.stockBelowMin" subtitle="inv.sr.belowMinSubtitle" onExport={exportCsv}>
-        <button type="button" className="btn primary" disabled={selected.size === 0} onClick={() => void send()}>
-          {t('inv.sr.replenishSend', { count: selected.size })}
+        <button type="button" className="btn primary" disabled={chosen.length === 0} onClick={() => void send()}>
+          {t('inv.sr.replenishSend', { count: chosen.length })}
         </button>
       </ReportHead>
       <ErrorBanner message={error} />
       <section className="card">
         <div className="node-form">
           <div className="chips-row report-filters">
-            <WarehouseSelect value={warehouse} onChange={setWarehouse} />
+            <WarehouseSelect value={warehouse} onChange={(id) => filter(() => setWarehouse(id))} />
             <label className="picker">
               <span className="muted small">{t('inv.sr.horizon')}</span>
-              <input className="cell-input num" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+              <input
+                className="cell-input num"
+                inputMode="numeric"
+                value={days}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  filter(() => setDays(next));
+                }}
+              />
             </label>
           </div>
           {rows.isError && <LoadError message={rows.error.message} onRetry={() => void rows.refetch()} />}
@@ -562,7 +597,8 @@ export function StockBelowMinPage() {
                     <input
                       type="checkbox"
                       aria-label={t('inv.sr.selectAll')}
-                      checked={selected.size === data.length}
+                      checked={chosen.length === data.length}
+                      disabled={rows.isPlaceholderData}
                       onChange={(e) => setSelected(e.target.checked ? new Set(data.map(key)) : new Set())}
                     />
                   </th>
@@ -597,6 +633,7 @@ export function StockBelowMinPage() {
                         type="checkbox"
                         aria-label={r.variantCode}
                         checked={selected.has(key(r))}
+                        disabled={rows.isPlaceholderData}
                         onChange={(e) => {
                           const next = new Set(selected);
                           if (e.target.checked) next.add(key(r));

@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { adjustmentKindLabel, moneyToRo, useCostAdjustments, useRecalcQueue, valuationApi, valuationKeys } from './valuationApi';
 import { LoadError } from '../components/LoadError';
+import { useToastAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Evaluare › Recalculare cost (02.05, S3 3.5; macheta s3-02): coada de recalculare (cheile refacute de job la 15 minute sau la cerere)
@@ -14,8 +13,7 @@ export function CostRecalcPage() {
   const queue = useRecalcQueue();
   const [kind, setKind] = useState<number | undefined>();
   const adjustments = useCostAdjustments(kind);
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(valuationKeys.all);
 
   return (
     <div className="page wide">
@@ -55,15 +53,10 @@ export function CostRecalcPage() {
                       type="button"
                       className="btn ghost small"
                       onClick={() =>
-                        void (async () => {
-                          try {
-                            const changed = await valuationApi.recalculate(q);
-                            await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
-                            notify(t('inv.recalc.done', { count: changed }));
-                          } catch (e) {
-                            notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-                          }
-                        })()
+                        void run(
+                          () => valuationApi.recalculate(q),
+                          (changed) => t('inv.recalc.done', { count: changed }),
+                        )
                       }
                     >
                       {t('inv.recalc.run')}

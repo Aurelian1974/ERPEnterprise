@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import {
   inventoryApi,
@@ -15,7 +13,9 @@ import {
   type ItemStockTab as ItemStockTabData,
 } from './inventoryApi';
 import { LoadError } from '../components/LoadError';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useToastAction } from '../components/useServerAction';
 
 const methods = [ValuationMethod.Fifo, ValuationMethod.WeightedAverage, ValuationMethod.Lifo, ValuationMethod.SpecificIdentification];
 const trackings = [0, 1, 2, 3, 4];
@@ -31,44 +31,40 @@ export function ItemStockTab({ itemId, active, canManage }: { readonly itemId: n
   if (stock.data === undefined) {
     return stock.isError ? <LoadError message={stock.error.message} onRetry={() => void stock.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
-  // Formularul se reinitializeaza din server dupa fiecare salvare (versiune noua), fara efecte care copiaza starea.
-  return <ItemStockForm key={stock.data.company.rowVersion ?? 'new'} itemId={itemId} data={stock.data} canManage={canManage} />;
+  // Formularul ramane pe ecran la fiecare recitire (UI-18) si se reface numai la alt articol.
+  return <ItemStockForm key={itemId} itemId={itemId} data={stock.data} canManage={canManage} />;
 }
 
 function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; readonly data: ItemStockTabData; readonly canManage: boolean }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
-  const { notify } = useNotifier();
+  const { run } = useToastAction(inventoryKeys.itemStock(itemId));
   const company = data.company;
-  const [method, setMethod] = useState<number>(company.valuationMethod);
-  const [tracking, setTracking] = useState<number>(company.trackingMode);
-  const [warehouse, setWarehouse] = useState(company.defaultWarehouseId == null ? '' : String(company.defaultWarehouseId));
-  const [min, setMin] = useState(quantityForInput(company.minQty));
-  const [max, setMax] = useState(quantityForInput(company.maxQty));
-  const [blocked, setBlocked] = useState(company.isBlockedForIssue);
+  const { draft, set, version, saved } = useMergedDraft(
+    {
+      method: company.valuationMethod,
+      tracking: company.trackingMode,
+      warehouse: company.defaultWarehouseId == null ? '' : String(company.defaultWarehouseId),
+      min: quantityForInput(company.minQty),
+      max: quantityForInput(company.maxQty),
+      blocked: company.isBlockedForIssue,
+    },
+    company.rowVersion,
+  );
+  const { method, tracking, warehouse, min, max, blocked } = draft;
   const [rowWarehouse, setRowWarehouse] = useState('');
   const [rowVariant, setRowVariant] = useState('');
   const [rowMin, setRowMin] = useState('');
   const [rowMax, setRowMax] = useState('');
 
+  const threshold = useDraftGuard(canManage ? [rowWarehouse, rowVariant, rowMin, rowMax] : null);
+
   const configured = company.id != null;
-  const run = exclusive(async (action: () => Promise<unknown>, after?: () => void) => {
-    try {
-      await action();
-      await queryClient.invalidateQueries({ queryKey: inventoryKeys.itemStock(itemId) });
-      notify(t('common.saved'));
-      after?.();
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
 
   return (
     <div className="form-body plain">
       <fieldset className="grid g3" disabled={!canManage}>
         <label className="field">
           <span className="label">{t('inv.item.method')}</span>
-          <select className="cell-input" value={method} disabled={configured} onChange={(e) => setMethod(Number(e.target.value))}>
+          <select className="cell-input" value={method} disabled={configured} onChange={(e) => set({ method: Number(e.target.value) })}>
             {methods.map((m) => (
               <option key={m} value={m}>
                 {t(methodLabel(m))}
@@ -79,7 +75,7 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
         </label>
         <label className="field">
           <span className="label">{t('inv.item.tracking')}</span>
-          <select className="cell-input" value={tracking} onChange={(e) => setTracking(Number(e.target.value))}>
+          <select className="cell-input" value={tracking} onChange={(e) => set({ tracking: Number(e.target.value) })}>
             {trackings.map((m) => (
               <option key={m} value={m}>
                 {t(trackingLabel(m))}
@@ -89,7 +85,7 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
         </label>
         <label className="field">
           <span className="label">{t('inv.item.defaultWarehouse')}</span>
-          <select className="cell-input" value={warehouse} onChange={(e) => setWarehouse(e.target.value)}>
+          <select className="cell-input" value={warehouse} onChange={(e) => set({ warehouse: e.target.value })}>
             <option value="">{t('common.none')}</option>
             {data.defaultWarehouses.map((w) => (
               <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
@@ -98,14 +94,14 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
         </label>
         <label className="field">
           <span className="label">{t('inv.item.min')}</span>
-          <input className="cell-input num" value={min} aria-invalid={!validQuantity(min)} onChange={(e) => setMin(e.target.value)} />
+          <input className="cell-input num" value={min} aria-invalid={!validQuantity(min)} onChange={(e) => set({ min: e.target.value })} />
         </label>
         <label className="field">
           <span className="label">{t('inv.item.max')}</span>
-          <input className="cell-input num" value={max} aria-invalid={!validQuantity(max)} onChange={(e) => setMax(e.target.value)} />
+          <input className="cell-input num" value={max} aria-invalid={!validQuantity(max)} onChange={(e) => set({ max: e.target.value })} />
         </label>
         <label className="check">
-          <input type="checkbox" checked={blocked} onChange={(e) => setBlocked(e.target.checked)} /> {t('inv.item.blockedForIssue')}
+          <input type="checkbox" checked={blocked} onChange={(e) => set({ blocked: e.target.checked })} /> {t('inv.item.blockedForIssue')}
         </label>
       </fieldset>
       {canManage && (
@@ -115,18 +111,21 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
             className="btn primary"
             disabled={!validQuantity(min) || !validQuantity(max)}
             onClick={() =>
-              void run(() =>
-                inventoryApi.saveItemStock({
-                  itemId,
-                  defaultWarehouseId: warehouse === '' ? null : Number(warehouse),
-                  valuationMethod: method,
-                  trackingMode: tracking,
-                  minQty: quantityForApi(min),
-                  maxQty: quantityForApi(max),
-                  replenishmentMethod: null,
-                  isBlockedForIssue: blocked,
-                  rowVersion: company.rowVersion ?? null,
-                }),
+              void run(
+                () =>
+                  inventoryApi.saveItemStock({
+                    itemId,
+                    defaultWarehouseId: warehouse === '' ? null : Number(warehouse),
+                    valuationMethod: method,
+                    trackingMode: tracking,
+                    minQty: quantityForApi(min),
+                    maxQty: quantityForApi(max),
+                    replenishmentMethod: null,
+                    isBlockedForIssue: blocked,
+                    rowVersion: version,
+                  }),
+                'common.saved',
+                (answer) => saved(draft, answer.rowVersion),
               )
             }
           >
@@ -165,7 +164,11 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
                 </td>
                 {canManage && (
                   <td>
-                    <button type="button" className="btn ghost small" onClick={() => void run(() => inventoryApi.deleteItemWarehouse(w.id, w.rowVersion))}>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() => void run(() => inventoryApi.deleteItemWarehouse(w.id, w.rowVersion), 'common.saved')}
+                    >
                       {t('inv.depots.remove')}
                     </button>
                   </td>
@@ -228,9 +231,11 @@ function ItemStockForm({ itemId, data, canManage }: { readonly itemId: number; r
                     isListed: true,
                     rowVersion: null,
                   }),
+                'common.saved',
                 () => {
                   setRowMin('');
                   setRowMax('');
+                  threshold.markClean();
                 },
               )
             }

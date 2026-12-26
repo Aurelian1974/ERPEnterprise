@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { errorMessage } from '../api/problem';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -19,7 +19,9 @@ import {
 } from './valuationApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
-import { useExclusive } from '../components/useExclusive';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
+import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 
 /**
  * Stocuri › Evaluare › Schimbare metoda (02.05, S1 4.5; macheta s1-04): documentul de schimbare a politicii contabile, cu modelele, metoda noua,
@@ -27,7 +29,8 @@ import { useExclusive } from '../components/useExclusive';
  */
 export function ValuationChangePage() {
   const list = useValuationChanges();
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
+  // Nicio fișă deschisă implicit: lista de chei e goală.
+  const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
 
   return (
     <div className="page wide">
@@ -39,17 +42,18 @@ export function ValuationChangePage() {
           <h1>{t('menu.valuationChange')}</h1>
           <div className="sub2">{t('inv.sm.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+        <button type="button" className="btn primary" onClick={() => void select('new')}>
           {t('inv.sm.new')}
         </button>
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.valuationChange')}>
+          {list.data === undefined && list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
           {list.data?.length === 0 && <p className="muted">{t('inv.sm.empty')}</p>}
           <table className="partner-list">
             <tbody>
               {(list.data ?? []).map((d) => (
-                <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => setSelected(d.id)}>
+                <tr key={d.id} className={selected === d.id ? 'selected' : undefined} onClick={() => void select(d.id)}>
                   <td>
                     {`SM ${d.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(valuationStatusLabel(d.status))}</span>
                     <div className="muted small">
@@ -80,8 +84,6 @@ function ChangePanel({ id, onSaved }: { readonly id: number; readonly onSaved: (
 }
 
 function ChangeEditor({ document, onSaved }: { readonly document: ValuationChange | undefined; readonly onSaved: (id: number) => void }) {
-  const exclusive = useExclusive();
-  const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const draft = document === undefined || document.status === ValuationStatus.Draft;
   const [method, setMethod] = useState<number>(document?.newMethod ?? ValuationMethod.WeightedAverage);
@@ -90,16 +92,13 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
   const [items, setItems] = useState(() => (document?.items ?? []).map((i) => ({ id: i.itemId, label: `${i.itemCode} · ${i.itemName}` })));
   const [search, setSearch] = useState('');
   const [options, setOptions] = useState<VariantOption[]>([]);
-  const run = exclusive(async (action: () => Promise<{ id: number }>) => {
-    try {
-      const saved = await action();
-      await queryClient.invalidateQueries({ queryKey: valuationKeys.all });
-      notify(t('common.saved'));
-      onSaved(saved.id);
-    } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
-    }
-  });
+  const guard = useDraftGuard(draft ? [method, month, reason, items] : null);
+  const saving = useToastAction(valuationKeys.all);
+  const action = useToastDocumentAction(valuationKeys.all);
+  const done = (saved: { id: number }) => {
+    guard.markClean();
+    onSaved(saved.id);
+  };
   const save = () =>
     valuationApi.saveValuationChange({
       id: document?.id ?? null,
@@ -188,7 +187,7 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
             onClick={() =>
               void searchVariants(search, undefined).then(setOptions, (e: unknown) => {
                 setOptions([]);
-                notify(e instanceof Error ? e.message : t('app.loadError'), 'error');
+                notify(errorMessage(e, t('app.loadError')), 'error');
               })
             }
           >
@@ -249,11 +248,15 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
           <span className="muted">{t('inv.sm.hint')}</span>
           <div className="actions">
             {document !== undefined && (
-              <button type="button" className="btn ghost" onClick={() => void run(() => valuationApi.cancelValuationChange(document.id, document.rowVersion))}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void action.run(() => valuationApi.cancelValuationChange(document.id, document.rowVersion), 'common.saved', done)}
+              >
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => void run(save)}>
+            <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
               {t('common.save')}
             </button>
             <button
@@ -261,10 +264,14 @@ function ChangeEditor({ document, onSaved }: { readonly document: ValuationChang
               className="btn primary"
               disabled={document === undefined}
               onClick={() =>
-                void run(async () => {
-                  const saved = await save();
-                  return valuationApi.validateValuationChange(saved.id, saved.rowVersion);
-                })
+                void saving.run(
+                  async () => {
+                    const saved = await save();
+                    return valuationApi.validateValuationChange(saved.id, saved.rowVersion);
+                  },
+                  'common.saved',
+                  done,
+                )
               }
             >
               {t('inv.doc.validate')}
