@@ -11,6 +11,8 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { ProfitAppropriationStep } from './ProfitAppropriationStep';
 import { OpeningBalancesSection } from './OpeningBalancesSection';
 
@@ -23,9 +25,9 @@ export function YearClosePage() {
   const user = useOutletContext<CurrentUser>();
   const can = (permission: string) => user.permissions.includes(permission);
   const years = useQuery({ queryKey: ['finance', 'periods'], queryFn: async () => unwrap(await api.GET('/api/finance/periods')) });
-  const [picked, setPicked] = useState<number | undefined>();
   const list = years.data ?? [];
-  const year = list.find((y) => y.year === picked) ?? list[0];
+  const selection = useGuardedSelection(list.map((y) => y.year));
+  const year = list.find((y) => y.year === selection.current) ?? list[0];
 
   return (
     <div className="page wide">
@@ -47,7 +49,7 @@ export function YearClosePage() {
             <table className="partner-list cash-list">
               <tbody>
                 {list.map((y) => (
-                  <tr key={y.id} className={y.year === year?.year ? 'picked' : undefined} onClick={() => setPicked(y.year)}>
+                  <tr key={y.id} className={y.year === year?.year ? 'picked' : undefined} onClick={() => void selection.select(y.year)}>
                     <td>
                       <span className="strong">{y.year}</span>
                       <div className="muted small">{t('year.monthsClosed', { closed: y.periods.filter((p) => p.status >= 3).length })}</div>
@@ -79,10 +81,13 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
     queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })),
   });
   const s = state.data;
-  const dates = useQuery({
+  const canClose = s?.status === 1 && can('Fin.FiscalYear.Close');
+  const guard = useUnsavedChanges(canClose && amount !== undefined && amount !== s.proposedReserve);
+  const steps = useQuery({
     queryKey: ['finance', 'year-close-steps', year],
     queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/close-steps', { params: { path: { year } } })),
-  }).data;
+  });
+  const dates = steps.data;
   const done = (at: string | null | undefined) =>
     at == null ? null : <div className="small check-ok">{t('year.doneAt', { date: isoToRo(at.slice(0, 10)) })}</div>;
   const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
@@ -109,12 +114,23 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
     );
   }
   const reserve = amount ?? s.proposedReserve;
+  // Inchiderea si blocarea nu iau in seama suma sau repartizarea nesalvata si ii inchid formularul: intreaba intai (UI-18).
+  const closeYear = async () => {
+    if (!(await unsavedChanges.confirmDiscard('form'))) return;
+    setAmount(undefined);
+    await act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })), 'year.closed');
+  };
+  const lockYear = async () => {
+    if (!(await unsavedChanges.confirmDiscard('form'))) return;
+    await act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/lock', { params: { path: { year } } })), 'year.locked');
+  };
 
   return (
     <section className="card" aria-label={String(year)}>
       <h2>
         {t('year.fiscal', { year })} <span className="pill">{t(`period.yearState.${String(s.status)}` as TextKey)}</span>
       </h2>
+      {[state, steps].map((q, i) => q.isError && <LoadError key={i} message={q.error.message} onRetry={() => void q.refetch()} />)}
       <p className="muted small">
         {t('year.figures', { profit: formatAmount(s.grossProfit), capital: formatAmount(s.shareCapital), reserve: formatAmount(s.existingReserve) })}
       </p>
@@ -123,7 +139,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
           <span className="strong">{t('year.step.reserve')}</span>
           {done(dates?.reservePostedAt)}
           <div className="small">{t('year.reserveHint', { proposed: formatAmount(s.proposedReserve) })}</div>
-          {s.status === 1 && can('Fin.FiscalYear.Close') && (
+          {canClose && (
             <div className="row-between">
               <label>
                 {t('year.reserveAmount')}
@@ -137,16 +153,16 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
                 type="button"
                 className="btn"
                 onClick={() =>
-                  void act(
-                    async () =>
-                      unwrap(
-                        await api.POST('/api/finance/fiscal-years/{year}/legal-reserve', {
-                          params: { path: { year } },
-                          body: { year, amount: reserve, reason: reason.trim() === '' ? null : reason.trim() },
-                        }),
-                      ),
-                    'year.reservePosted',
-                  )
+                  void act(async () => {
+                    unwrap(
+                      await api.POST('/api/finance/fiscal-years/{year}/legal-reserve', {
+                        params: { path: { year } },
+                        body: { year, amount: reserve, reason: reason.trim() === '' ? null : reason.trim() },
+                      }),
+                    );
+                    guard.markClean();
+                    setAmount(undefined);
+                  }, 'year.reservePosted')
                 }
               >
                 {t('year.postReserve')}
@@ -166,15 +182,8 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
           <span className="strong">{t('year.step.close')}</span>
           {done(dates?.closedAt)}
           <div className="small">{s.nextYearExists ? t('year.closeHint') : t('year.noNextYear')}</div>
-          {s.status === 1 && can('Fin.FiscalYear.Close') && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={s.openMonths > 0 || !s.nextYearExists}
-              onClick={() =>
-                void act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })), 'year.closed')
-              }
-            >
+          {canClose && (
+            <button type="button" className="btn primary" disabled={s.openMonths > 0 || !s.nextYearExists} onClick={() => void closeYear()}>
               {t('year.close')}
             </button>
           )}
@@ -183,7 +192,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
           <li>
             <span className="strong">{t('year.step.appropriation')}</span>
             {done(dates?.appropriatedAt)}
-            <ProfitAppropriationStep year={year} canDraft={s.status === 2 && can('Fin.FiscalYear.Close')} />
+            <ProfitAppropriationStep key={s.status} year={year} canDraft={s.status === 2 && can('Fin.FiscalYear.Close')} />
           </li>
         )}
         <li>
@@ -191,13 +200,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
           {done(dates?.lockedAt)}
           <div className="small">{s.status === 3 ? t('year.lockedHint') : t('year.lockHint')}</div>
           {s.status === 2 && can('Fin.FiscalYear.Lock') && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                void act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/lock', { params: { path: { year } } })), 'year.locked')
-              }
-            >
+            <button type="button" className="btn" onClick={() => void lockYear()}>
               {t('year.lock')}
             </button>
           )}

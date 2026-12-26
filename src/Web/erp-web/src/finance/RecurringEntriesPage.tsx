@@ -69,6 +69,16 @@ export function RecurringEntriesPage() {
       );
       notify(t(template.isActive ? 'rec.deactivated' : 'rec.activated'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
+      // Șablonul deschis ia versiunea nouă, altfel salvarea lui ar fi refuzată; ce s-a scris în formular rămâne. Numai dacă era versiunea
+      // din listă: altfel l-a schimbat și altcineva, iar refuzul e corect.
+      const fresh = queryClient.getQueryData<readonly Template[]>(keys.all)?.find((x) => x.id === template.id);
+      if (fresh !== undefined) {
+        setEditing((current) =>
+          typeof current === 'object' && current.id === fresh.id && current.rowVersion === template.rowVersion
+            ? { ...current, isActive: fresh.isActive, rowVersion: fresh.rowVersion }
+            : current,
+        );
+      }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -184,6 +194,7 @@ function TemplateForm({ template, canManage, onDone }: { readonly template: Temp
   const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
   // O reîncărcare eșuată nu scoate formularul de pe ecran: ce s-a scris în el s-ar pierde (UI-18).
   if (accounts.isError && accounts.data === undefined) return <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />;
+  if (journals.isError && journals.data === undefined) return <LoadError message={journals.error.message} onRetry={() => void journals.refetch()} />;
   if (accounts.data === undefined || journals.data === undefined)
     return (
       <p className="muted" role="status">

@@ -2,7 +2,18 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import {
+  answerLeave,
+  changeReads,
+  expectClean,
+  expectDirty,
+  expectLockedUntil,
+  expectSaveCycle,
+  held,
+  noQuestion,
+  showScreen,
+  writes,
+} from '../testing/formHarness';
 import { AdvancesPage } from './AdvancesPage';
 import { AllocationPage } from './AllocationPage';
 import { BalanceConfirmationsPage } from './BalanceConfirmationsPage';
@@ -443,6 +454,82 @@ describe('ordinele de plată', () => {
   });
 });
 
+describe('ordinul de plată deschis', () => {
+  const order = (id: number) => ({
+    id,
+    number: `OP-${String(id)}`,
+    status: 1,
+    documentDate: '2026-12-10',
+    requestedExecutionDate: '2026-12-10',
+    beneficiaryName: `Furnizor ${String(id)}`,
+    amount: '100.00',
+    currencyCode: 'RON',
+    purpose: 2,
+    partnerId: null,
+    isUrgent: false,
+    lines: [{ id: 1, operationTypeId: 4, operationTypeName: 'Comision', amount: '100.00', settlementRef: null }],
+    rowVersion: 'A',
+  });
+  let deleted = false;
+  const show = async () => {
+    deleted = false;
+    const view = showScreen(<PaymentOrdersPage />, {
+      reads: {
+        '/api/finance/bank-accounts': bankAccounts,
+        '/api/finance/bank-reconciliation/{accountId}': reconciliation,
+        '/api/finance/payment-orders': () => (deleted ? [order(1)] : [order(1), order(2)]),
+        '/api/finance/payment-orders/{id}': (init: { params: { path: { id: number } } }) => {
+          if (deleted && init.params.path.id === 2) throw new Error('Nu există');
+          return order(init.params.path.id);
+        },
+      },
+      permissions: ['Fin.PaymentOrder.Create'],
+    });
+    fireEvent.click(await screen.findByText(/Furnizor 2/));
+    await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('Furnizor 2'));
+    return view;
+  };
+
+  it('ștergerea ciornei alese închide fișa ei', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await show();
+    deleted = true;
+    press(t('order.delete'));
+    await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('Furnizor 1'));
+    expect(screen.queryByText(/Furnizor 2/)).toBeNull();
+    expect(screen.queryByText(/Nu există/)).toBeNull();
+  });
+
+  it('ștergerea unei ciorne: ecranul e blocat până la recitirea listei, apoi fișa ei se închide', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { client } = await show();
+    changeReads({ '/api/finance/payment-orders': [order(1), order(2), order(3)] });
+    await act(() => client.invalidateQueries());
+    await screen.findByText(/Furnizor 3/);
+    const list = held();
+    changeReads({
+      '/api/finance/payment-orders': async () => {
+        await list.gate;
+        return [order(1), order(3)];
+      },
+    });
+    press(t('order.delete'));
+    await expectLockedUntil(list.open);
+    expect(screen.queryByText(/Furnizor 2/)).toBeNull();
+  });
+
+  it('o reîncărcare eșuată păstrează ciorna în modificare și spune eroarea', async () => {
+    const { client } = await show();
+    press(t('order.edit'));
+    type(await screen.findByLabelText(t('bank.col.amount')), '777');
+    await expectDirty();
+    changeReads({ '/api/finance/payment-orders/{id}': unreachable });
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText(/Fără rețea/)).toBeInTheDocument();
+    expect(screen.getByLabelText(t('bank.col.amount'))).toHaveValue('777');
+  });
+});
+
 describe('propunerile de plată', () => {
   const proposal = {
     id: 1,
@@ -511,6 +598,53 @@ describe('propunerile de plată', () => {
     await act(() => client.invalidateQueries());
     expect(await screen.findByText(/Fără rețea/)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: t('pp.col.amount') })).toHaveValue('60');
+  });
+
+  it('ștergerea propunerii alese închide fișa ei', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    let deleted = false;
+    const second = { ...proposal, id: 2, number: 'PP-2' };
+    show();
+    changeReads({
+      '/api/finance/payment-proposals': () => (deleted ? [proposal] : [proposal, second]),
+      '/api/finance/payment-proposals/{id}': (init: { params: { path: { id: number } } }) => {
+        if (init.params.path.id === 1) return proposal;
+        if (deleted) throw new Error('Nu există');
+        return second;
+      },
+    });
+    fireEvent.click(await screen.findByText(/PP-2/));
+    await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('PP-2'));
+    deleted = true;
+    press(t('pp.act.delete'));
+    await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('PP-1'));
+    expect(screen.queryByText(/PP-2/)).toBeNull();
+    expect(screen.queryByText(/Nu există/)).toBeNull();
+  });
+
+  it('ștergerea unei propuneri: ecranul e blocat până la recitirea listei, apoi fișa ei se închide', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const numbered = (id: number) => ({ ...proposal, id, number: `PP-${String(id)}` });
+    const { client } = show();
+    await screen.findByText(/PP-2/);
+    changeReads({
+      '/api/finance/payment-proposals': [numbered(1), numbered(2), numbered(3)],
+      '/api/finance/payment-proposals/{id}': (init: { params: { path: { id: number } } }) => numbered(init.params.path.id),
+    });
+    await act(() => client.invalidateQueries());
+    await screen.findByText(/PP-3/);
+    fireEvent.click(await screen.findByText(/PP-2/));
+    await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('PP-2'));
+    const list = held();
+    changeReads({
+      '/api/finance/payment-proposals': async () => {
+        await list.gate;
+        return [numbered(1), numbered(3)];
+      },
+    });
+    press(t('pp.act.delete'));
+    await expectLockedUntil(list.open);
+    expect(screen.queryByText(/PP-2/)).toBeNull();
   });
 
   it('propunerea nouă în curs de completare', async () => {
@@ -596,6 +730,7 @@ describe('compensările', () => {
   };
 
   it('ciorna din propunere întreabă de liniile nesalvate ale celei deschise', async () => {
+    const answer = held();
     showScreen(<CompensationsPage />, {
       reads: {
         '/api/finance/compensations': [compensation],
@@ -603,6 +738,7 @@ describe('compensările', () => {
         '/api/finance/compensations/proposals': [{ partnerId: 5, partnerName: 'Alt partener', currencyCode: 'RON', amount: '10.00' }],
       },
       permissions: ['Fin.Compensation.Create'],
+      writes: { '/api/finance/compensations': () => answer.gate },
     });
     type((await screen.findAllByLabelText(t('comp.col.settled')))[0] as HTMLElement, '60');
     await expectDirty();
@@ -611,9 +747,21 @@ describe('compensările', () => {
     await answerLeave(false);
     expect(writes).toHaveLength(0);
     expect(screen.getAllByLabelText(t('comp.col.settled'))[0]).toHaveValue('60');
+    changeReads({
+      '/api/finance/compensations': [compensation, { ...compensation, id: 900, number: 'PV-900' }],
+      '/api/finance/compensations/{id}': (init: { params: { path: { id: number } } }) => ({
+        ...compensation,
+        id: init.params.path.id,
+        number: `PV-${String(init.params.path.id)}`,
+      }),
+    });
     fireEvent.click(create);
     await answerLeave(true);
-    await waitFor(() => expect(writes).toHaveLength(1));
+    await expectLockedUntil(answer.open);
+    expect(writes).toHaveLength(1);
+    // Întrebarea s-a pus o dată, înaintea creării: ciorna nouă se deschide direct.
+    expect(await screen.findByRole('heading', { level: 2, name: /PV-900/ })).toBeVisible();
+    noQuestion();
   });
 
   it('suma schimbată cere confirmare la alt proces-verbal și se încheie la salvare', async () => {
@@ -746,6 +894,16 @@ describe('profilul financiar al partenerului', () => {
     rowVersion: 'A',
   };
 
+  it('eroarea primei citiri a profilului se vede', async () => {
+    showScreen(<PartnerFinancePage />, {
+      path: '/partener/:id',
+      at: '/partener/7',
+      reads: { '/api/core/partners/{id}': { id: 7, name: 'Partener', code: 'P7' }, '/api/finance/partners/{partnerId}/finance-profile/{role}': unreachable },
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: t('settle.tab.profile') }));
+    await waitFor(() => expect(screen.getAllByText(/Fără rețea/)).toHaveLength(2));
+  });
+
   it('alt tab nu pierde ce s-a scris', async () => {
     showScreen(<PartnerFinancePage />, {
       path: '/partener/:id',
@@ -770,6 +928,83 @@ describe('profilul financiar al partenerului', () => {
 });
 
 describe('notele recurente', () => {
+  it('șablonul deschis, dezactivat din listă, se salvează cu versiunea nouă', async () => {
+    let active = true;
+    const current = () => ({
+      id: 1,
+      name: 'Chirie',
+      journalId: 5,
+      journalCode: 'DV',
+      periodicity: 1,
+      nextDate: '2027-01-31',
+      endDate: null,
+      description: null,
+      isActive: active,
+      lines: [
+        { accountId: 11, side: 1, amountRon: '10.00' },
+        { accountId: 12, side: 2, amountRon: '10.00' },
+      ],
+      rowVersion: active ? 'A' : 'B',
+    });
+    showScreen(<RecurringEntriesPage />, {
+      reads: { ...books, '/api/finance/recurring-entries': () => [current()] },
+      permissions: ['Fin.ManualEntry.Create'],
+    });
+    fireEvent.click(await screen.findByText('Chirie'));
+    type(await screen.findByLabelText(t('rec.name')), 'Chirie sediu');
+    active = false;
+    press(t('rec.deactivate'));
+    await screen.findByRole('button', { name: t('rec.activate') });
+    expect(screen.getByLabelText(t('rec.name'))).toHaveValue('Chirie sediu');
+    press(t('common.save'));
+    await waitFor(() => expect(writes.at(-1)?.call).toBe('PUT /api/finance/recurring-entries/{id}'));
+    expect(writes.at(-1)?.body).toMatchObject({ name: 'Chirie sediu', rowVersion: 'B' });
+  });
+
+  it('salvarea unui șablon: ecranul e blocat până la recitirea listei, apoi formularul se închide', async () => {
+    const template = (id: number, name: string) => ({
+      id,
+      name,
+      journalId: 5,
+      journalCode: 'DV',
+      periodicity: 1,
+      nextDate: '2027-01-31',
+      endDate: null,
+      description: null,
+      isActive: true,
+      lines: [
+        { accountId: 11, side: 1, amountRon: '10.00' },
+        { accountId: 12, side: 2, amountRon: '10.00' },
+      ],
+      rowVersion: 'A',
+    });
+    const templates = [template(1, 'Chirie'), template(2, 'Asigurare')];
+    showScreen(<RecurringEntriesPage />, {
+      reads: { ...books, '/api/finance/recurring-entries': templates },
+      permissions: ['Fin.ManualEntry.Create'],
+    });
+    fireEvent.click(await screen.findByText('Chirie'));
+    type(await screen.findByLabelText(t('rec.name')), 'Chirie sediu');
+    const list = held();
+    changeReads({
+      '/api/finance/recurring-entries': async () => {
+        await list.gate;
+        return templates;
+      },
+    });
+    press(t('common.save'));
+    await expectLockedUntil(list.open);
+    expect(screen.queryByLabelText(t('rec.name'))).toBeNull();
+    fireEvent.click(screen.getByText('Asigurare'));
+    await waitFor(() => expect(screen.getByLabelText(t('rec.name'))).toHaveValue('Asigurare'));
+  });
+
+  it('eroarea primei citiri a jurnalelor se vede', async () => {
+    showScreen(<RecurringEntriesPage />, { reads: { ...books, '/api/finance/journals': unreachable }, permissions: ['Fin.ManualEntry.Create'] });
+    fireEvent.click(await screen.findByRole('button', { name: t('rec.new') }));
+    expect(await screen.findByText(/Fără rețea/)).toBeInTheDocument();
+  });
+
   it('șablonul în curs de completare cere confirmare la alt șablon', async () => {
     const template = (id: number, name: string) => ({
       id,
@@ -875,6 +1110,16 @@ describe('confirmările de sold', () => {
     expect(screen.queryByDisplayValue('Factură lipsă')).toBeNull();
     expect((await screen.findAllByText('Partener 8')).length).toBeGreaterThan(0);
     await expectClean();
+  });
+
+  it('dublul clic pe „Generează” trimite un singur lot', async () => {
+    await show();
+    press(t('conf.newBatch'));
+    const generate = screen.getByRole('button', { name: t('conf.generate') });
+    fireEvent.click(generate);
+    fireEvent.click(generate);
+    await waitFor(() => expect(screen.queryByRole('button', { name: t('conf.generate') })).toBeNull());
+    expect(writes).toHaveLength(1);
   });
 
   it('lotul nou', async () => {

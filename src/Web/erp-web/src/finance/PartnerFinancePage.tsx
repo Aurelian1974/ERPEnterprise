@@ -473,7 +473,9 @@ function ProfileTab({ partnerId, user }: { readonly partnerId: number; readonly 
 function ProfileForm({ partnerId, role, user }: { readonly partnerId: number; readonly role: number; readonly user: CurrentUser }) {
   const profile = useFinanceProfile(partnerId, role);
   if (profile.data === undefined)
-    return (
+    return profile.isError ? (
+      <LoadError message={profile.error.message} onRetry={() => void profile.refetch()} />
+    ) : (
       <p className="muted" role="status">
         {t('app.loading')}
       </p>

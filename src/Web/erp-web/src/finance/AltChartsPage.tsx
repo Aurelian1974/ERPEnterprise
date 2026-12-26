@@ -11,7 +11,10 @@ import { t, type TextKey } from '../i18n';
 import { fileToBase64 } from './bankApi';
 import { downloadFile } from './paymentOrderApi';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 
 type Chart = components['schemas']['ChartDto'];
 type AltChart = components['schemas']['AltChartDto'];
@@ -36,6 +39,12 @@ export function AltChartsPage() {
   const user = useOutletContext<CurrentUser>();
   const canManage = user.permissions.includes('Fin.Chart.Manage');
   const [selected, setSelected] = useState<number | 'new' | undefined>();
+  const open = (next: number | 'new') => {
+    if (next === selected) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setSelected(next);
+    });
+  };
   const charts = useQuery({ queryKey: chartKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/charts')) });
 
   return (
@@ -50,7 +59,7 @@ export function AltChartsPage() {
         </div>
         {canManage && (
           <div className="actions">
-            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" onClick={() => open('new')}>
               {t('alt.new')}
             </button>
           </div>
@@ -73,8 +82,8 @@ export function AltChartsPage() {
                   key={c.id}
                   className={c.kind === 1 ? '' : c.id === selected ? 'clickable picked' : 'clickable'}
                   tabIndex={c.kind === 1 ? -1 : 0}
-                  onClick={() => c.kind === 2 && setSelected(c.id)}
-                  onKeyDown={(e) => e.key === 'Enter' && c.kind === 2 && setSelected(c.id)}
+                  onClick={() => c.kind === 2 && open(c.id)}
+                  onKeyDown={(e) => e.key === 'Enter' && c.kind === 2 && open(c.id)}
                 >
                   <td>
                     <div className="strong mono">{c.code}</div>
@@ -104,7 +113,7 @@ export function AltChartsPage() {
         </section>
         <aside className="card">
           {selected === 'new' ? (
-            <ChartForm key="new" canManage={canManage} onSaved={(id) => setSelected(id)} />
+            <ChartForm key="new" canManage={canManage} onSaved={setSelected} />
           ) : selected === undefined ? (
             <p className="muted">{t('alt.pick')}</p>
           ) : (
@@ -118,11 +127,13 @@ export function AltChartsPage() {
 
 function ChartDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const [tab, setTab] = useState<'accounts' | 'data'>('accounts');
+  // Datele rămân montate după prima deschidere: trecerea la conturi nu pierde ce s-a scris în ele (UI-18).
+  const [dataOpened, setDataOpened] = useState(false);
   const chart = useQuery({
     queryKey: [...chartKeys.all, id],
     queryFn: async () => unwrap(await api.GET('/api/finance/charts/{id}', { params: { path: { id } } })),
   });
-  if (chart.isError) return <LoadError message={chart.error.message} onRetry={() => void chart.refetch()} />;
+  if (chart.isError && chart.data === undefined) return <LoadError message={chart.error.message} onRetry={() => void chart.refetch()} />;
   if (chart.data === undefined)
     return (
       <p className="muted" role="status">
@@ -132,6 +143,7 @@ function ChartDetail({ id, canManage }: { readonly id: number; readonly canManag
   const c = chart.data;
   return (
     <div>
+      {chart.isError && <LoadError message={chart.error.message} onRetry={() => void chart.refetch()} />}
       <h2>
         <span className="mono">{c.code}</span> {c.name}
       </h2>
@@ -151,27 +163,52 @@ function ChartDetail({ id, canManage }: { readonly id: number; readonly canManag
         >
           {t('alt.tab.accounts')}
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'data'} className={tab === 'data' ? 'tab on' : 'tab'} onClick={() => setTab('data')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'data'}
+          className={tab === 'data' ? 'tab on' : 'tab'}
+          onClick={() => {
+            setTab('data');
+            setDataOpened(true);
+          }}
+        >
           {t('alt.tab.data')}
         </button>
       </div>
-      {tab === 'accounts' ? <ChartAccounts chart={c} canManage={canManage} /> : <ChartForm chart={c} canManage={canManage} onSaved={() => undefined} />}
+      <div hidden={tab !== 'accounts'}>
+        <ChartAccounts chart={c} canManage={canManage} />
+      </div>
+      {dataOpened && (
+        <div hidden={tab !== 'data'}>
+          <ChartForm chart={c} canManage={canManage} onSaved={() => undefined} />
+        </div>
+      )}
     </div>
   );
 }
+
+/** Firmele bifate, în aceeași ordine oricum au fost bifate: altfel o bifă pusă la loc ar părea modificare. */
+const ordered = (ids: readonly number[]): readonly number[] => [...ids].sort((x, y) => x - y);
 
 function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; readonly canManage: boolean; readonly onSaved: (id: number) => void }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const companies = useOutletContext<CurrentUser>().companies;
-  const [code, setCode] = useState(chart?.code ?? '');
-  const [name, setName] = useState(chart?.name ?? '');
-  const [purpose, setPurpose] = useState(chart?.purpose ?? 1);
-  const [language, setLanguage] = useState(chart?.languageCode ?? 'en');
-  const [complete, setComplete] = useState(chart?.requireCompleteMapping ?? false);
-  const [active, setActive] = useState(chart?.isActive ?? true);
-  const [firms, setFirms] = useState<readonly number[]>(chart?.companies.map((x) => x.companyId) ?? []);
+  const { draft, set, version, saved } = useMergedDraft(
+    {
+      code: chart?.code ?? '',
+      name: chart?.name ?? '',
+      purpose: chart?.purpose ?? 1,
+      language: chart?.languageCode ?? 'en',
+      complete: chart?.requireCompleteMapping ?? false,
+      active: chart?.isActive ?? true,
+      firms: ordered(chart?.companies.map((x) => x.companyId) ?? []),
+    },
+    chart?.rowVersion ?? null,
+  );
+  const { code, name, purpose, language, complete, active, firms } = draft;
   const [error, setError] = useState<string | undefined>();
 
   const save = exclusive(async () => {
@@ -186,15 +223,16 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
         requireCompleteMapping: complete,
         isActive: active,
         companies: [...firms],
-        rowVersion: chart?.rowVersion ?? null,
+        rowVersion: version,
       };
-      const saved =
+      const answer =
         chart === undefined
           ? unwrap(await api.POST('/api/finance/charts', { body }))
           : unwrap(await api.PUT('/api/finance/charts/{id}', { params: { path: { id: chart.id } }, body }));
+      saved(draft, answer.rowVersion);
+      onSaved(answer.id);
       notify(t('alt.saved'));
       await queryClient.invalidateQueries({ queryKey: chartKeys.all });
-      onSaved(saved.id);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -205,15 +243,15 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
       {chart === undefined && <h2>{t('alt.new')}</h2>}
       <label>
         {t('alt.code')}
-        <input className="cell-input" value={code} maxLength={20} disabled={!canManage} onChange={(e) => setCode(e.target.value)} />
+        <input className="cell-input" value={code} maxLength={20} disabled={!canManage} onChange={(e) => set({ code: e.target.value })} />
       </label>
       <label>
         {t('alt.name')}
-        <input className="cell-input wide-input" value={name} maxLength={200} disabled={!canManage} onChange={(e) => setName(e.target.value)} />
+        <input className="cell-input wide-input" value={name} maxLength={200} disabled={!canManage} onChange={(e) => set({ name: e.target.value })} />
       </label>
       <label>
         {t('alt.col.purpose')}
-        <select className="cell-input" value={purpose} disabled={!canManage} onChange={(e) => setPurpose(Number(e.target.value))}>
+        <select className="cell-input" value={purpose} disabled={!canManage} onChange={(e) => set({ purpose: Number(e.target.value) })}>
           {purposes.map((p, i) => (
             <option key={p} value={i + 1}>
               {t(p)}
@@ -223,7 +261,7 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
       </label>
       <label>
         {t('alt.language')}
-        <input className="cell-input" value={language} maxLength={2} disabled={!canManage} onChange={(e) => setLanguage(e.target.value)} />
+        <input className="cell-input" value={language} maxLength={2} disabled={!canManage} onChange={(e) => set({ language: e.target.value })} />
       </label>
       <fieldset className="plain">
         <legend>{t('alt.firms')}</legend>
@@ -233,7 +271,7 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
               type="checkbox"
               disabled={!canManage}
               checked={firms.includes(c.id)}
-              onChange={(e) => setFirms(e.target.checked ? [...firms, c.id] : firms.filter((f) => f !== c.id))}
+              onChange={(e) => set({ firms: e.target.checked ? ordered([...firms, c.id]) : firms.filter((f) => f !== c.id) })}
             />
             {c.name}
           </label>
@@ -241,11 +279,11 @@ function ChartForm({ chart, canManage, onSaved }: { readonly chart?: AltChart; r
         <p className="muted small">{t('alt.firmsHint')}</p>
       </fieldset>
       <label className="check">
-        <input type="checkbox" checked={complete} disabled={!canManage} onChange={(e) => setComplete(e.target.checked)} />
+        <input type="checkbox" checked={complete} disabled={!canManage} onChange={(e) => set({ complete: e.target.checked })} />
         {t('alt.requireComplete')}
       </label>
       <label className="check">
-        <input type="checkbox" checked={active} disabled={!canManage} onChange={(e) => setActive(e.target.checked)} />
+        <input type="checkbox" checked={active} disabled={!canManage} onChange={(e) => set({ active: e.target.checked })} />
         {t('common.active')}
       </label>
       <ErrorBanner message={error} />
@@ -274,6 +312,7 @@ function ChartAccounts({ chart, canManage }: { readonly chart: AltChart; readonl
   const [file, setFile] = useState<File | undefined>();
   const [report, setReport] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard([code, name, parentId]);
   const list = accounts.data ?? [];
   const depth = (id: number | null): number => (id === null ? 0 : 1 + depth(list.find((a) => a.id === id)?.parentId ?? null));
 
@@ -305,6 +344,7 @@ function ChartAccounts({ chart, canManage }: { readonly chart: AltChart; readonl
       );
       setCode('');
       setName('');
+      guard.markClean();
     }, 'alt.accountSaved');
   const importFile = (confirm: boolean) =>
     run(
@@ -324,8 +364,9 @@ function ChartAccounts({ chart, canManage }: { readonly chart: AltChart; readonl
 
   return (
     <div>
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
       {list.length === 0 ? (
-        <p className="muted">{t('alt.noAccounts')}</p>
+        accounts.data !== undefined && <p className="muted">{t('alt.noAccounts')}</p>
       ) : (
         <table className="partner-list cash-list">
           <thead>

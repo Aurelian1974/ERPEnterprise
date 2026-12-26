@@ -10,6 +10,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { percent } from './PenaltiesPage';
 import { DateInput } from '../components/DateInput';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 
 /**
@@ -22,11 +23,14 @@ export function ReferenceRatesTab() {
   const { notify } = useNotifier();
   const rates = useQuery({ queryKey: ['finance', 'penalties', 'rates'], queryFn: async () => unwrap(await api.GET('/api/finance/reference-rates')) });
   const [draft, setDraft] = useState({ validFrom: isoToday(), rate: '' });
+  const guard = useDraftGuard([draft.validFrom, draft.rate]);
   const [error, setError] = useState<string | undefined>();
   const save = exclusive(async (validFrom: string, rate: string, remove: boolean) => {
     setError(undefined);
     try {
       unwrap(await api.POST('/api/finance/reference-rates', { body: { validFrom, rate: rate.replace(',', '.'), delete: remove } }));
+      // Ștergerea unei rate din listă nu salvează rata în curs de completare.
+      if (!remove) guard.markClean();
       notify(t('pen.rateSaved'));
       await queryClient.invalidateQueries({ queryKey: ['finance', 'penalties'] });
     } catch (e) {

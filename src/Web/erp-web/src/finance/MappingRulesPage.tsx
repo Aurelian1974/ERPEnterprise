@@ -16,6 +16,8 @@ import { chartKeys, useAltCharts } from './AltChartsPage';
 import { conditionParts, moveRule, sourceText, targetText, type MappingRule } from './mappingModel';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { fileToBase64 } from './bankApi';
 import { downloadFile } from './paymentOrderApi';
@@ -69,6 +71,15 @@ export function MappingRulesPage() {
   });
   const list = rules.data ?? [];
   const current = list.find((r) => r.id === selected);
+  const open = (next: number | 'new') => {
+    if (next === selected) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (!discard) return;
+      // Planul deschis implicit devine alegere: reîncărcarea listei de planuri nu mai mută fișa pe altul.
+      setPicked(chartId);
+      setSelected(next);
+    });
+  };
 
   const [file, setFile] = useState<File | undefined>();
   const [report, setReport] = useState<string | undefined>();
@@ -124,17 +135,21 @@ export function MappingRulesPage() {
           <ChartPicker
             value={chartId}
             onChange={(id) => {
-              setPicked(id);
-              setSelected(undefined);
+              void unsavedChanges.confirmDiscard('form').then((discard) => {
+                if (!discard) return;
+                setPicked(id);
+                setSelected(undefined);
+              });
             }}
           />
           {canManage && chartId !== undefined && (
-            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" onClick={() => open('new')}>
               {t('map.new')}
             </button>
           )}
         </div>
       </div>
+      {charts.isError && <LoadError message={charts.error.message} onRetry={() => void charts.refetch()} />}
       {charts.data !== undefined && charts.data.length === 0 ? (
         <p className="muted">{t('map.noCharts')}</p>
       ) : (
@@ -192,8 +207,8 @@ export function MappingRulesPage() {
                       key={r.id}
                       className={`${r.id === selected ? 'clickable picked' : 'clickable'}${r.isActive ? '' : ' muted'}`}
                       tabIndex={0}
-                      onClick={() => setSelected(r.id)}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelected(r.id)}
+                      onClick={() => open(r.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && open(r.id)}
                     >
                       <td className="num">{r.priority}</td>
                       <td className="mono">{sourceText(r)}</td>
@@ -283,6 +298,14 @@ function RuleForm({
     queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts', { params: { query: { chartId, includeInactive: true } } })),
   });
   const [priority, setPriority] = useState(rule?.priority ?? nextPriority);
+  // Mutarea regulii din listă îi schimbă prioritatea: câmpul neatins o urmează, altfel salvarea ar cere locul altei reguli.
+  const [basePriority, setBasePriority] = useState(priority);
+  const [seenPriority, setSeenPriority] = useState(rule?.priority);
+  if (rule !== undefined && rule.priority !== seenPriority) {
+    setSeenPriority(rule.priority);
+    setBasePriority(rule.priority);
+    if (priority === basePriority) setPriority(rule.priority);
+  }
   const [kind, setKind] = useState(rule?.sourceKind ?? 1);
   const [source, setSource] = useState(rule === undefined ? '' : rule.sourceKind === 2 ? `${rule.sourceFrom ?? ''}-${rule.sourceTo ?? ''}` : sourceText(rule));
   const [side, setSide] = useState(rule?.side ?? 0);
@@ -300,7 +323,29 @@ function RuleForm({
     rule?.targets.map((x) => ({ accountId: x.accountId, percent: x.percent })) ?? [{ accountId: '', percent: '100' }],
   );
   const [error, setError] = useState<string | undefined>();
-  const values = useDimensions({ type: dimType, companyId: undefined, search: '', includeInactive: false }).data?.values ?? [];
+  const guard = useDraftGuard(
+    canManage
+      ? [
+          priority === basePriority ? null : priority,
+          kind,
+          source,
+          side,
+          partnerKind,
+          dimType,
+          dimCondition,
+          dimValue,
+          currency,
+          balance,
+          validFrom,
+          validTo,
+          active,
+          note,
+          targets,
+        ]
+      : null,
+  );
+  const dimensions = useDimensions({ type: dimType, companyId: undefined, search: '', includeInactive: false });
+  const values = dimensions.data?.values ?? [];
   const leaves = (alt.data ?? []).filter((a) => a.isPostable && a.isActive);
 
   const save = exclusive(async () => {
@@ -349,6 +394,8 @@ function RuleForm({
         rule === undefined
           ? unwrap(await api.POST('/api/finance/charts/{id}/rules', { params: { path: { id: chartId } }, body }))
           : unwrap(await api.PUT('/api/finance/charts/{id}/rules/{ruleId}', { params: { path: { id: chartId, ruleId: rule.id } }, body }));
+      setBasePriority(priority);
+      guard.markClean();
       notify(t('map.saved'));
       await queryClient.invalidateQueries({ queryKey: chartKeys.all });
       onSaved(saved.id);
@@ -360,6 +407,9 @@ function RuleForm({
   return (
     <div className="settings-form">
       <h2>{rule === undefined ? t('map.new') : t('map.rule', { priority: rule.priority })}</h2>
+      {ro.isError && <LoadError message={ro.error.message} onRetry={() => void ro.refetch()} />}
+      {alt.isError && <LoadError message={alt.error.message} onRetry={() => void alt.refetch()} />}
+      {dimensions.isError && <LoadError message={dimensions.error.message} onRetry={() => void dimensions.refetch()} />}
       <div className="row-between">
         <label>
           {t('map.col.priority')}

@@ -271,6 +271,7 @@ export function BalanceConfirmationsPage() {
 }
 
 function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void }) {
+  const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const [draft, setDraft] = useState({ asOf: isoToday(), role: '' as '' | '1' | '2', minBalance: '5000' });
@@ -279,7 +280,6 @@ function GenerateForm({ onDone }: { readonly onDone: (batchId?: number) => void 
   const [error, setError] = useState<string | undefined>();
   const minBalance = parseAmount(draft.minBalance);
 
-  const exclusive = useExclusive();
   const generate = exclusive(async () => {
     setError(undefined);
     try {

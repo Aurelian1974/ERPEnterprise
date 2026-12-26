@@ -7,6 +7,8 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t } from '../i18n';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 
 type Profile = components['schemas']['BankFormatProfileDto'];
@@ -39,9 +41,11 @@ const formatText = (list: typeof statementFormats | typeof paymentFormats, value
 function useRun() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  return async (action: () => Promise<unknown>, key: readonly string[]): Promise<string | undefined> => {
+  /** `saved` rulează imediat după răspunsul reușit, înaintea reîncărcării listei: formularul se marchează curat și se golește. */
+  return async (action: () => Promise<unknown>, key: readonly string[], saved?: () => void): Promise<string | undefined> => {
     try {
       await action();
+      saved?.();
       await queryClient.invalidateQueries({ queryKey: key });
       notify(t('common.saved'));
       return undefined;
@@ -78,6 +82,13 @@ export function BankProfiles() {
       </p>
     );
   }
+  const edit = (next: Profile | 'new') => {
+    if (next === editing || (next !== 'new' && editing !== undefined && editing !== 'new' && next.id === editing.id && next.rowVersion === editing.rowVersion))
+      return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setEditing(next);
+    });
+  };
   const assign = exclusive(async (accountId: number, profileId: number | null, folder: string | null) => {
     const message = await run(
       async () =>
@@ -94,6 +105,8 @@ export function BankProfiles() {
 
   return (
     <div className="settings-section">
+      {profiles.isError && <LoadError message={profiles.error.message} onRetry={() => void profiles.refetch()} />}
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
       <table className="partner-list">
         <thead>
           <tr>
@@ -125,7 +138,7 @@ export function BankProfiles() {
               <td>{formatText(paymentFormats, p.paymentFormat)}</td>
               <td className="num">{p.accountCount}</td>
               <td>
-                <button type="button" className="btn ghost small" onClick={() => setEditing(p)}>
+                <button type="button" className="btn ghost small" onClick={() => edit(p)}>
                   {t('cfg.bank.edit')}
                 </button>
               </td>
@@ -134,12 +147,16 @@ export function BankProfiles() {
         </tbody>
       </table>
       <div className="actions">
-        <button type="button" className="btn ghost" onClick={() => setEditing('new')}>
+        <button type="button" className="btn ghost" onClick={() => edit('new')}>
           {t('cfg.bank.newProfile')}
         </button>
       </div>
       {editing !== undefined && (
-        <ProfileEditor key={editing === 'new' ? 'new' : editing.id} profile={editing === 'new' ? undefined : editing} onDone={() => setEditing(undefined)} />
+        <ProfileEditor
+          key={editing === 'new' ? 'new' : `${String(editing.id)}-${editing.rowVersion}`}
+          profile={editing === 'new' ? undefined : editing}
+          onDone={() => setEditing(undefined)}
+        />
       )}
 
       <h3 className="section-title">{t('cfg.bank.accountProfiles')}</h3>
@@ -221,6 +238,7 @@ function ProfileEditor({ profile, onDone }: { readonly profile: Profile | undefi
     isActive: profile?.isActive ?? true,
     rowVersion: profile?.rowVersion ?? null,
   }));
+  const guard = useDraftGuard(draft);
   const system = profile?.isSystem === true;
   const set = (patch: Partial<SaveProfile>) => setDraft({ ...draft, ...patch });
   const save = exclusive(async () => {
@@ -230,9 +248,12 @@ function ProfileEditor({ profile, onDone }: { readonly profile: Profile | undefi
           ? unwrap(await api.POST('/api/finance/bank-format-profiles', { body: draft }))
           : unwrap(await api.PUT('/api/finance/bank-format-profiles/{id}', { params: { path: { id: draft.id } }, body: draft })),
       keys.profiles,
+      () => {
+        guard.markClean();
+        onDone();
+      },
     );
     setError(message);
-    if (message === undefined) onDone();
   });
   return (
     <div className="settings-form card">
@@ -317,20 +338,28 @@ function ProfileEditor({ profile, onDone }: { readonly profile: Profile | undefi
   );
 }
 
+interface AcquirerDraft {
+  readonly id: number | null;
+  readonly code: string;
+  readonly name: string;
+  readonly iban: string;
+  readonly isActive: boolean;
+  readonly rowVersion: string | null;
+}
+const newAcquirer: AcquirerDraft = { id: null, code: '', name: '', iban: '', isActive: true, rowVersion: null };
+
 /** Configurare › Finanțe › Bancă › Procesatori de carduri (02.02, F2 3.7): codul folosit de magazine și IBAN-ul de pe care vin decontările. */
 export function CardAcquirers() {
   const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.acquirers, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/card-acquirers', { signal })) });
   const run = useRun();
   const [error, setError] = useState<string | undefined>();
-  const [draft, setDraft] = useState<{ id: number | null; code: string; name: string; iban: string; isActive: boolean; rowVersion: string | null }>({
-    id: null,
-    code: '',
-    name: '',
-    iban: '',
-    isActive: true,
-    rowVersion: null,
-  });
+  const [draft, setDraft] = useState<AcquirerDraft>(newAcquirer);
+  const guard = useDraftGuard(draft);
+  const load = (next: AcquirerDraft) => {
+    setDraft(next);
+    guard.markClean();
+  };
   if (list.data === undefined) {
     return list.isError ? (
       <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
@@ -340,8 +369,13 @@ export function CardAcquirers() {
       </p>
     );
   }
-  const edit = (a: Acquirer) =>
-    setDraft({ id: a.id, code: a.code, name: a.name, iban: a.counterpartyIban ?? '', isActive: a.isActive, rowVersion: a.rowVersion });
+  const edit = (a: Acquirer) => {
+    if (a.id === draft.id && a.rowVersion === draft.rowVersion) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (!discard) return;
+      load({ id: a.id, code: a.code, name: a.name, iban: a.counterpartyIban ?? '', isActive: a.isActive, rowVersion: a.rowVersion });
+    });
+  };
   const save = exclusive(async () => {
     const body = {
       id: draft.id,
@@ -357,12 +391,13 @@ export function CardAcquirers() {
           ? unwrap(await api.POST('/api/finance/card-acquirers', { body }))
           : unwrap(await api.PUT('/api/finance/card-acquirers/{id}', { params: { path: { id: draft.id } }, body })),
       keys.acquirers,
+      () => load(newAcquirer),
     );
     setError(message);
-    if (message === undefined) setDraft({ id: null, code: '', name: '', iban: '', isActive: true, rowVersion: null });
   });
   return (
     <div className="settings-section">
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <table className="partner-list">
         <thead>
           <tr>

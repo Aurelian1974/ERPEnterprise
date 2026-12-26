@@ -13,7 +13,9 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { LoadError } from '../components/LoadError';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 
 type Rule = components['schemas']['MatchingRuleDto'];
 type SaveRule = components['schemas']['SaveMatchingRule'];
@@ -55,6 +57,9 @@ export function conditionText(
   return parts.join(' · ');
 }
 
+/** Conținutul regulii fără ce schimbă reordonarea listei (prioritatea, versiunea) și fără numărul de linii explicate. */
+const ruleContent = (rule: Rule): string => JSON.stringify({ ...rule, priority: 0, rowVersion: '', usageCount: 0 });
+
 /** Noua ordine a Id-urilor dupa mutarea regulii `moved` inaintea regulii `before` (sau la sfarsit, daca `before` lipseste). */
 export function moveRule(ids: readonly number[], moved: number, before: number | undefined): number[] {
   const rest = ids.filter((id) => id !== moved);
@@ -76,10 +81,8 @@ export function MatchingRulesPage() {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/bank-lookups', { signal })),
   });
   const [filter, setFilter] = useState<RuleFilter>('active');
-  const [selected, setSelected] = useState<number | 'new' | undefined>();
   const all = rules.data ?? [];
   const visible = all.filter((r) => (filter === 'inactive' ? !r.isActive : filter === 'remembered' ? r.createdFromLineId != null : r.isActive));
-  const current = selected === 'new' ? undefined : all.find((r) => r.id === (selected ?? visible[0]?.id));
   const accountCode = (id: number | null | undefined) => lookups.data?.accounts.find((a) => a.id === id)?.code;
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -95,6 +98,8 @@ export function MatchingRulesPage() {
     }
   });
   const ids = visible.map((r) => r.id);
+  const selection = useGuardedSelection<number, 'new'>(ids, NEW_MODE);
+  const current = all.find((r) => r.id === selection.current);
   const step = (id: number, delta: number) => {
     const index = ids.indexOf(id);
     const target = index + delta;
@@ -114,7 +119,7 @@ export function MatchingRulesPage() {
         </div>
         <div className="actions">
           {canManage && (
-            <button type="button" className="btn primary" onClick={() => setSelected('new')}>
+            <button type="button" className="btn primary" onClick={() => void selection.select('new')}>
               {t('rules.new')}
             </button>
           )}
@@ -149,7 +154,7 @@ export function MatchingRulesPage() {
                   <tr
                     key={r.id}
                     className={[r.id === current?.id ? 'selected' : '', dragged === r.id ? 'dragging' : ''].join(' ').trim() || undefined}
-                    onClick={() => setSelected(r.id)}
+                    onClick={() => void selection.select(r.id)}
                     aria-selected={r.id === current?.id}
                     draggable={canReorder}
                     onDragStart={() => setDragged(r.id)}
@@ -219,12 +224,15 @@ export function MatchingRulesPage() {
           <div className="banner dashed">{t('rules.hint')}</div>
         </section>
         <aside className="card cash-side">
+          {lookups.isError && <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />}
           {lookups.data === undefined ? (
-            <p className="muted" role="status">
-              {t('app.loading')}
-            </p>
-          ) : selected === 'new' || current !== undefined ? (
-            <RuleForm key={current?.id ?? 'new'} rule={current} lookups={lookups.data} canManage={canManage} onSaved={(id) => setSelected(id)} />
+            !lookups.isError && (
+              <p className="muted" role="status">
+                {t('app.loading')}
+              </p>
+            )
+          ) : selection.selected === 'new' || current !== undefined ? (
+            <RuleForm key={current?.id ?? 'new'} rule={current} lookups={lookups.data} canManage={canManage} onSaved={selection.set} />
           ) : (
             <p className="muted">{t('rules.pick')}</p>
           )}
@@ -269,6 +277,20 @@ function RuleForm({
     isActive: rule?.isActive ?? true,
     rowVersion: rule?.rowVersion ?? null,
   }));
+  const [basePriority, setBasePriority] = useState(draft.priority);
+  const [seen, setSeen] = useState(rule);
+  if (rule !== undefined && seen !== undefined && rule.rowVersion !== seen.rowVersion) {
+    // Reordonarea din listă schimbă numai prioritatea și versiunea: formularul le ia fără să piardă ce s-a scris. Dacă altcineva a schimbat
+    // regula, versiunea veche rămâne, iar refuzul salvării e corect.
+    setSeen(rule);
+    setBasePriority(rule.priority);
+    setDraft({
+      ...draft,
+      priority: draft.priority === basePriority ? rule.priority : draft.priority,
+      rowVersion: draft.rowVersion === seen.rowVersion && ruleContent(rule) === ruleContent(seen) ? rule.rowVersion : draft.rowVersion,
+    });
+  }
+  const guard = useDraftGuard(canManage ? { ...draft, rowVersion: null, priority: draft.priority === basePriority ? null : draft.priority } : null);
   const [error, setError] = useState<string | undefined>();
   const type = lookups.operationTypes.find((ty) => ty.id === draft.operationTypeId);
   const text = (value: string) => (value.trim() === '' ? null : value);
@@ -288,9 +310,15 @@ function RuleForm({
         body.id === null
           ? unwrap(await api.POST('/api/finance/matching-rules', { body: { ...body, amountFrom: from, amountTo: to } }))
           : unwrap(await api.PUT('/api/finance/matching-rules/{id}', { params: { path: { id: body.id } }, body: { ...body, amountFrom: from, amountTo: to } }));
+      // Regula rămâne deschisă după salvare: ia starea și versiunea salvate, altfel a doua salvare ar fi refuzată.
+      setDraft((d) => ({ ...d, ...patch, rowVersion: saved.rowVersion }));
+      setBasePriority(body.priority);
+      guard.markClean();
       notify(t('common.saved'));
+      // Regula existentă se alege înaintea reîncărcării: dezactivată, iese din lista filtrată și fișa ei s-ar închide.
+      if (body.id !== null) onSaved(saved.id);
       await queryClient.invalidateQueries({ queryKey: rulesKey });
-      onSaved(saved.id);
+      if (body.id === null) onSaved(saved.id);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }

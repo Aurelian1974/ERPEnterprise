@@ -4,7 +4,9 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
@@ -41,6 +43,7 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
   const [lines, setLines] = useState<Line[]>(() => [emptyLine()]);
   const [file, setFile] = useState<File | undefined>();
   const fileInput = useRef<HTMLInputElement>(null);
+  const guard = useDraftGuard(canDraft ? [journalId, decisionDate, decisionNumber, lines.map((l) => [l.accountCode, l.amountRon, l.partner?.id])] : null);
   const key = ['finance', 'profit-appropriations', year] as const;
   const list = useQuery({
     queryKey: key,
@@ -105,6 +108,7 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
       },
       'appropriation.saved',
       () => {
+        guard.markClean();
         setDecisionNumber('');
         setLines([emptyLine()]);
         setFile(undefined);
@@ -115,6 +119,7 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
   return (
     <div>
       <div className="small">{t('appropriation.hint')}</div>
+      {[list, journals, accounts].map((q, i) => q.isError && <LoadError key={i} message={q.error.message} onRetry={() => void q.refetch()} />)}
       {(list.data ?? []).length > 0 && (
         <table className="partner-list cash-list">
           <tbody>

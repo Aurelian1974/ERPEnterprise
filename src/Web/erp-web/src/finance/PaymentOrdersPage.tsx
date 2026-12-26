@@ -225,7 +225,14 @@ export function PaymentOrdersPage() {
           {selected === 'new' && account !== undefined ? (
             <OrderForm accountId={account} onSaved={(id) => setSelected(id)} onCancel={() => setSelected(undefined)} />
           ) : typeof current === 'number' ? (
-            <OrderPanel key={`${account ?? 0}-${current}`} id={current} accountId={account ?? 0} openBatch={openBatch} can={can} />
+            <OrderPanel
+              key={`${account ?? 0}-${current}`}
+              id={current}
+              accountId={account ?? 0}
+              openBatch={openBatch}
+              can={can}
+              onDeleted={() => setSelected(undefined)}
+            />
           ) : (
             <p className="muted">{t('order.pick')}</p>
           )}
@@ -240,11 +247,13 @@ function OrderPanel({
   accountId,
   openBatch,
   can,
+  onDeleted,
 }: {
   readonly id: number;
   readonly accountId: number;
   readonly openBatch: { readonly id: number; readonly rowVersion: string } | undefined;
   readonly can: (permission: string) => boolean;
+  readonly onDeleted: () => void;
 }) {
   const exclusive = useExclusive();
   const query = usePaymentOrder(id);
@@ -261,9 +270,16 @@ function OrderPanel({
       </p>
     );
   }
+  // O reîncărcare eșuată nu scoate ordinul de pe ecran (UI-18), dar se spune.
+  const failed = query.isError && <LoadError message={query.error.message} onRetry={() => void query.refetch()} />;
   // Ciorna se modifica (F2 3.4); dupa validare OP-ul e doar citire si se corecteaza prin storno.
   if (editing && order.status === OrderStatus.Draft) {
-    return <OrderForm accountId={accountId} order={order} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />;
+    return (
+      <>
+        {failed}
+        <OrderForm accountId={accountId} order={order} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
+      </>
+    );
   }
 
   const run = exclusive(async (action: () => Promise<unknown>, done: Parameters<typeof t>[0]) => {
@@ -303,6 +319,7 @@ function OrderPanel({
   const unconfirmed = order.confirmationStatus === 1;
   return (
     <div className="bank-line">
+      {failed}
       <h2>
         {order.number ?? t('order.noNumber')} · {order.beneficiaryName} <span className={doc.pill}>{t(doc.label)}</span>
         {confirmation !== undefined && (
@@ -372,7 +389,13 @@ function OrderPanel({
             type="button"
             className="btn ghost"
             onClick={() => {
-              if (window.confirm(t('order.confirmDelete'))) void run(() => orderApi.remove(order.id, order.rowVersion), 'order.deleted');
+              if (!window.confirm(t('order.confirmDelete'))) return;
+              void run(async () => {
+                await orderApi.remove(order.id, order.rowVersion);
+                // Întâi lista, apoi selecția: altfel fișa ciornei șterse ar rămâne deschisă.
+                await queryClient.invalidateQueries({ queryKey: orderKeys.list(accountId) });
+                onDeleted();
+              }, 'order.deleted');
             }}
           >
             {t('order.delete')}

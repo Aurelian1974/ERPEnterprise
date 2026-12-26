@@ -10,6 +10,8 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { LoadError } from '../components/LoadError';
+import { useDraftGuard } from '../components/useDraftGuard';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 
 type Period = components['schemas']['AccountingPeriodDto'];
@@ -68,8 +70,12 @@ export function AccountingPeriodsPage() {
               aria-label={t('period.year')}
               value={year?.year ?? ''}
               onChange={(e) => {
-                setYearPick(Number(e.target.value));
-                setSelected(undefined);
+                const next = Number(e.target.value);
+                void unsavedChanges.confirmDiscard('form').then((discard) => {
+                  if (!discard) return;
+                  setYearPick(next);
+                  setSelected(undefined);
+                });
               }}
             >
               {(years.data ?? []).map((y) => (
@@ -103,7 +109,15 @@ export function AccountingPeriodsPage() {
                   type="button"
                   role="listitem"
                   className={p.id === selected ? 'period-cell picked' : 'period-cell'}
-                  onClick={() => setSelected(p.id)}
+                  onClick={() => {
+                    if (p.id === selected) return;
+                    void unsavedChanges.confirmDiscard('form').then((discard) => {
+                      if (!discard) return;
+                      // Anul deschis implicit devine alegere: un an nou, primul în listă, nu mai închide luna deschisă.
+                      setYearPick(year.year);
+                      setSelected(p.id);
+                    });
+                  }}
                 >
                   <span className="strong">{monthName(p.startDate)}</span>
                   <span className={statePills[p.status] ?? 'pill'}>{t(periodStateKey(p.status))}</span>
@@ -124,11 +138,14 @@ function NewYear({ onDone }: { readonly onDone: () => void }) {
   const { notify } = useNotifier();
   const [year, setYear] = useState(new Date().getFullYear());
   const [vat, setVat] = useState(1);
+  // Stă deasupra lunilor și rămâne deschis la alegerea alteia: întreabă numai la plecarea de pe ecran.
+  const guard = useDraftGuard([year, vat], 'page');
   const [error, setError] = useState<string | undefined>();
   const save = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(await api.POST('/api/finance/fiscal-years', { body: { year, startDate: null, endDate: null, vatPeriodicity: vat } }));
+      guard.markClean();
       notify(t('period.yearCreated'));
       await queryClient.invalidateQueries({ queryKey: periodKeys.all });
       onDone();
@@ -175,6 +192,8 @@ function PeriodDetail({ period: p, year, can }: { readonly period: Period; reado
   const { notify } = useNotifier();
   const [reason, setReason] = useState('');
   const [toSoft, setToSoft] = useState(false);
+  // Redeschiderea unei luni închise are motiv și alegerea stării (UI-18); la cea închisă operativ e numai motivul, care nu se păzește.
+  const guard = useDraftGuard(p.status === 3 && can('Fin.Period.Reopen') ? [reason, toSoft] : null);
   const [error, setError] = useState<string | undefined>();
   const history = useQuery({
     queryKey: [...periodKeys.all, p.id, 'history'],
@@ -185,6 +204,7 @@ function PeriodDetail({ period: p, year, can }: { readonly period: Period; reado
     setError(undefined);
     try {
       await action();
+      guard.markClean();
       notify(t(message));
       await queryClient.invalidateQueries({ queryKey: periodKeys.all });
     } catch (e) {
@@ -268,8 +288,9 @@ function PeriodDetail({ period: p, year, can }: { readonly period: Period; reado
       )}
       <ErrorBanner message={error} />
       <h3>{t('period.history')}</h3>
+      {history.isError && <LoadError message={history.error.message} onRetry={() => void history.refetch()} />}
       {(history.data ?? []).length === 0 ? (
-        <p className="muted">{t('period.noHistory')}</p>
+        history.data !== undefined && <p className="muted">{t('period.noHistory')}</p>
       ) : (
         <table className="partner-list cash-list">
           <thead>

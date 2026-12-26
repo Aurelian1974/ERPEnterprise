@@ -26,9 +26,10 @@ type Answer = unknown;
  * si poate intarzia raspunsul (promisiune) sau poate arunca (citire esuata).
  */
 let reads: Readonly<Record<string, Answer>> = {};
-/** Raspunsul scrierilor: primeste metoda si calea; o eroare aruncata inseamna salvare esuata. */
+/** Raspunsul scrierilor, pe calea din OpenAPI; o functie poate intarzia raspunsul (promisiune). */
 let failing = false;
 let writeAnswers: Readonly<Record<string, Answer>> = {};
+const savedAnswer = { id: 900, rowVersion: 'NOU' };
 /** Scrierile trimise, ca `POST /cale`. */
 export const writes: { readonly call: string; readonly body: unknown }[] = [];
 
@@ -42,16 +43,17 @@ const unlocked: string[] = [];
 afterEach(() => {
   expect(unlocked.splice(0), 'scrieri fără useExclusive').toEqual([]);
 });
-const write = (method: string) => (path: string, init?: { body?: unknown; signal?: AbortSignal }) => {
+const write = (method: string) => async (path: string, init?: { body?: unknown; signal?: AbortSignal }) => {
   writes.push({ call: `${method} ${path}`, body: init?.body });
   // Previzualizarile (usePreview) trimit un semnal de abandon si nu salveaza nimic.
   if (!screenLock.isLocked() && init?.signal === undefined) {
     unlocked.push(`${method} ${path}`);
   }
   if (failing) {
-    return Promise.resolve({ error: { detail: 'Refuzat de server.' }, response: new Response(null, { status: 409 }) });
+    return { error: { detail: 'Refuzat de server.' }, response: new Response(null, { status: 409 }) };
   }
-  return Promise.resolve(answer(path in writeAnswers ? writeAnswers[path] : { id: 900, rowVersion: 'NOU' }));
+  const found = path in writeAnswers ? writeAnswers[path] : savedAnswer;
+  return answer(typeof found === 'function' ? await (found as () => unknown)() : found);
 };
 
 export const clientMock = { api: { GET: read, POST: write('POST'), PUT: write('PUT'), DELETE: write('DELETE'), PATCH: write('PATCH') } };
@@ -149,6 +151,32 @@ export const failWrites = (fail: boolean) => {
 export const changeReads = (next: Readonly<Record<string, Answer>>) => {
   reads = { ...reads, ...next };
 };
+
+/**
+ * Dupa apasarea lui „Salveaza”: cat se asteapta raspunsul sau recitirea tinuta pe loc (`held`), ecranul ramane blocat, deci nu se poate
+ * scrie in formular si nu se poate deschide altceva; dupa ele, se deblocheaza (UI-18). Efectul blocarii e in work-area-lock.spec.ts.
+ */
+export async function expectLockedUntil(open: () => Promise<void>) {
+  await waitFor(() => expect(writes.length).toBeGreaterThan(0));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(screenLock.isLocked()).toBe(true);
+  await open();
+  await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+}
+
+/** O poarta pentru raspunsurile intarziate: `gate` se rezolva abia dupa `open()`, cu raspunsul obisnuit al unei salvari. */
+export function held() {
+  let release: () => void = () => undefined;
+  const gate = new Promise<unknown>((resolve) => {
+    release = () => resolve(savedAnswer);
+  });
+  const open = () =>
+    act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  return { gate, open };
+}
 
 export const expectDirty = () => waitFor(() => expect(unsavedChanges.any()).toBe(true));
 export const expectClean = () => waitFor(() => expect(unsavedChanges.any()).toBe(false));

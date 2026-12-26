@@ -15,7 +15,11 @@ import { useTreasuryAccounts } from './treasuryApi';
 import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
 type TaxLine = components['schemas']['TaxReturnLineDto'];
@@ -68,11 +72,19 @@ function MonthInput({ value, onChange }: { readonly value: string; readonly onCh
   );
 }
 
+/** Randurile editabile de langa panoul declaratiei (decontul de TVA), cu modificarile lor nesalvate. */
+interface DraftRows {
+  /** Intreaba inaintea unei actiuni care porneste de la randurile salvate; true = se continua. */
+  readonly confirm: () => Promise<boolean>;
+  /** Numarul de inregistrare a fost scris (true) sau salvat (false). */
+  readonly onNumber: (typed: boolean) => void;
+}
+
 /**
  * Panoul unei declaratii (machetele c4-01, c4-02): starea, fisierele (descarcare), verificarea, generarea (doar pe lunile inchise si cu
  * datele neschimbate) si inregistrarea depunerii cu numarul din recipisa.
  */
-function ReturnPanel({ id }: { readonly id: number }) {
+function ReturnPanel({ id, rows }: { readonly id: number; readonly rows?: DraftRows }) {
   const can = useCan();
   const { act, error } = useAct();
   const [registration, setRegistration] = useState('');
@@ -85,6 +97,12 @@ function ReturnPanel({ id }: { readonly id: number }) {
     refetchInterval: (query) => (isGenerating(query.state.data) ? 5000 : false),
   });
   const r = data.data;
+  const canSubmit = r?.status === 3 && can('Fin.Tax.Submit');
+  // Langa randuri editabile raza e `page`: actiunile panoului intreaba numai de randuri, nu de propriul numar.
+  const guard = useUnsavedChanges(canSubmit && registration.trim() !== '', rows === undefined ? 'form' : 'page');
+  const actOnSaved: typeof act = async (action, message) => {
+    if (rows === undefined || (await rows.confirm())) await act(action, message);
+  };
   if (r === undefined) {
     return (
       <section className="card">
@@ -101,6 +119,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
   const body = { id: r.id, rowVersion: r.rowVersion };
   return (
     <section className="card" aria-label={r.formCode}>
+      {data.isError && <LoadError message={data.error.message} onRetry={() => void data.refetch()} />}
       <h2>
         {r.formCode} {isoToRo(r.periodFrom)}–{isoToRo(r.periodTo)} <span className={statusClass(r.status)}>{t(statusKey(r.status))}</span>
       </h2>
@@ -219,7 +238,10 @@ function ReturnPanel({ id }: { readonly id: number }) {
             type="button"
             className="btn"
             onClick={() =>
-              void act(async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/verify', { params: { path: { id: r.id } }, body })), 'tax.verified')
+              void actOnSaved(
+                async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/verify', { params: { path: { id: r.id } }, body })),
+                'tax.verified',
+              )
             }
           >
             {t('tax.verify')}
@@ -230,7 +252,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
             type="button"
             className="btn primary"
             onClick={() =>
-              void act(
+              void actOnSaved(
                 async () => unwrap(await api.POST('/api/finance/tax-returns/{id}/generate', { params: { path: { id: r.id } }, body })),
                 r.formCode.startsWith('D406') ? 'tax.generationQueued' : 'tax.generated',
               )
@@ -301,11 +323,19 @@ function ReturnPanel({ id }: { readonly id: number }) {
           </button>
         </div>
       )}
-      {r.status === 3 && can('Fin.Tax.Submit') && (
+      {canSubmit && (
         <div className="row-between">
           <label>
             {t('tax.registrationNumber')}
-            <input className="cell-input" maxLength={50} value={registration} onChange={(e) => setRegistration(e.target.value)} />
+            <input
+              className="cell-input"
+              maxLength={50}
+              value={registration}
+              onChange={(e) => {
+                setRegistration(e.target.value);
+                rows?.onNumber(e.target.value.trim() !== '');
+              }}
+            />
           </label>
           <label>
             {t('tax.receipt')}
@@ -316,7 +346,7 @@ function ReturnPanel({ id }: { readonly id: number }) {
             className="btn primary"
             disabled={registration.trim() === ''}
             onClick={() =>
-              void act(async () => {
+              void actOnSaved(async () => {
                 const receiptBase64 = receipt === undefined ? null : await fileToBase64(receipt);
                 unwrap(
                   await api.POST('/api/finance/tax-returns/{id}/submit', {
@@ -324,6 +354,9 @@ function ReturnPanel({ id }: { readonly id: number }) {
                     body: { ...body, registrationNumber: registration.trim(), receiptFileName: receipt?.name ?? null, receiptBase64 },
                   }),
                 );
+                guard.markClean();
+                setRegistration('');
+                rows?.onNumber(false);
                 setReceipt(undefined);
               }, 'tax.submitted')
             }
@@ -351,7 +384,8 @@ function useMonthReturn(formCode: string, month: string) {
     queryFn: async () => unwrap(await api.GET('/api/finance/tax-returns/{id}', { params: { path: { id: id ?? 0 } } })),
   });
   const calculate = async () => unwrap(await api.POST('/api/finance/tax-returns', { body: { formCode, periodFrom: from, periodTo: to } }));
-  return { id, ret: id === null ? undefined : detail.data, calculate, from, to };
+  const loadError = found.isError && <LoadError message={found.error.message} onRetry={() => void found.refetch()} />;
+  return { id, ret: id === null ? undefined : detail.data, calculate, from, to, loadError };
 }
 
 /** Declaratii › Calendar declaratii (02.02, C4 3.7; macheta c4-01): termenele lunii cu starea declaratiei si panoul celei alese. */
@@ -359,7 +393,6 @@ export function TaxCalendarPage() {
   const can = useCan();
   const { act, read, error } = useAct();
   const [month, setMonth] = useState(today().slice(0, 7));
-  const [picked, setPicked] = useState<string | undefined>();
   const [group, setGroup] = useState(false);
   const { from, to } = monthRange(month);
   const items = useQuery({
@@ -373,7 +406,13 @@ export function TaxCalendarPage() {
   });
   const list = items.data ?? [];
   const key = (i: (typeof list)[number]) => `${i.formCode}|${i.periodFrom}`;
-  const current = list.find((i) => key(i) === picked) ?? list[0];
+  const selection = useGuardedSelection(list.map(key));
+  const current = list.find((i) => key(i) === selection.current) ?? list[0];
+  const showMonth = (next: string) =>
+    unsavedChanges.whenDiscarded(() => {
+      setMonth(next);
+      selection.set(undefined);
+    }, 'form');
   const s = calendarSummary(list);
   return (
     <div className="page wide">
@@ -434,7 +473,7 @@ export function TaxCalendarPage() {
       <div className="split">
         <section className="card" aria-label={t('menu.taxCalendar')}>
           <div className="chips-row">
-            <MonthInput value={month} onChange={setMonth} />
+            <MonthInput value={month} onChange={showMonth} />
             <button type="button" className={group ? 'chip' : 'chip on'} aria-pressed={!group} onClick={() => setGroup(false)}>
               {t('tax.currentCompany')}
             </button>
@@ -463,7 +502,11 @@ export function TaxCalendarPage() {
               </thead>
               <tbody>
                 {list.map((i) => (
-                  <tr key={key(i)} className={current !== undefined && key(i) === key(current) ? 'picked' : undefined} onClick={() => setPicked(key(i))}>
+                  <tr
+                    key={key(i)}
+                    className={current !== undefined && key(i) === key(current) ? 'picked' : undefined}
+                    onClick={() => void selection.select(key(i))}
+                  >
                     <td>
                       <span className="strong">{i.formCode}</span>
                       <div className="muted small">{i.formName}</div>
@@ -525,7 +568,31 @@ export function VatReturnPage() {
   const hasIntegrations = useOutletContext<CurrentUser>().modules.includes('Integrations');
   const { act, error } = useAct();
   const [month, setMonth] = useState(previousMonth(today()));
-  const { id, ret, calculate } = useMonthReturn('D300', month);
+  const { id, ret, calculate, loadError } = useMonthReturn('D300', month);
+  // Creste cand utilizatorul renunta la valorile si explicatiile scrise: randurile se refac din datele salvate.
+  const [round, setRound] = useState(0);
+  const [numberTyped, setNumberTyped] = useState(false);
+  const rows: DraftRows = {
+    confirm: async () => {
+      const hadChanges = unsavedChanges.anyInForm();
+      const discard = await unsavedChanges.confirmDiscard('form');
+      if (discard && hadChanges) setRound((x) => x + 1);
+      return discard;
+    },
+    onNumber: setNumberTyped,
+  };
+  // Setarile de TVA (raza `page`) raman pe ecran la alta luna, deci singure nu intreaba; numarul scris in panou se pierde.
+  const showMonth = (next: string) =>
+    unsavedChanges.whenDiscarded(
+      () => {
+        setMonth(next);
+        setNumberTyped(false);
+      },
+      numberTyped ? undefined : 'form',
+    );
+  const recalculate = async () => {
+    if (await rows.confirm()) await act(calculate, 'tax.calculated');
+  };
   return (
     <div className="page wide">
       <div className="crumb">
@@ -537,24 +604,29 @@ export function VatReturnPage() {
           <div className="sub2">{t('tax.vatSubtitle')}</div>
         </div>
         {can('Fin.Tax.Prepare') && (
-          <button type="button" className="btn" onClick={() => void act(calculate, 'tax.calculated')}>
+          <button type="button" className="btn" onClick={() => void recalculate()}>
             {id === null ? t('tax.calculate') : t('tax.recalculate')}
           </button>
         )}
       </div>
       <ErrorBanner message={error} />
+      {loadError}
       <div className="split">
         <section className="card" aria-label={t('menu.vatReturn')}>
           <div className="chips-row">
-            <MonthInput value={month} onChange={setMonth} />
+            <MonthInput value={month} onChange={showMonth} />
           </div>
           <WaitingDocuments month={month} />
-          {ret === undefined ? <p className="muted">{t('tax.notCalculated')}</p> : <D300Lines ret={ret} canEdit={ret.status < 4 && can('Fin.Tax.Prepare')} />}
+          {ret === undefined ? (
+            <p className="muted">{t('tax.notCalculated')}</p>
+          ) : (
+            <D300Lines key={`${String(ret.id)}|${String(round)}`} ret={ret} canEdit={ret.status < 4 && can('Fin.Tax.Prepare')} />
+          )}
           <p className="muted small">{t('tax.readOnlyRows')}</p>
         </section>
         <div>
-          {id !== null && <ReturnPanel key={id} id={id} />}
-          {ret !== undefined && ret.comparison.length > 0 && <Comparison ret={ret} />}
+          {id !== null && <ReturnPanel key={id} id={id} rows={rows} />}
+          {ret !== undefined && ret.comparison.length > 0 && <Comparison key={`${String(ret.id)}|${String(round)}`} ret={ret} />}
           {ret !== undefined && ret.comparison.length > 0 && hasIntegrations && <SpvInvoices returnId={ret.id} />}
           <VatSettingsCard canEdit={can('Fin.Tax.Prepare')} />
         </div>
@@ -572,40 +644,48 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   const { act, error } = useAct();
   const data = useQuery({ queryKey: ['finance', 'vat-settings'], queryFn: async () => unwrap(await api.GET('/api/finance/vat-settings')) });
   const accounts = useTreasuryAccounts('');
-  const [draft, setDraft] = useState<string | undefined>();
-  const [account, setAccount] = useState<string | undefined>();
-  const [iban, setIban] = useState<string | undefined>();
-  const [contact, setContact] = useState<string | undefined>();
-  const [lastName, setLastName] = useState<string | undefined>();
-  const [firstName, setFirstName] = useState<string | undefined>();
-  const [declarantFunction, setDeclarantFunction] = useState<string | undefined>();
-  const [caen, setCaen] = useState<string | undefined>();
+  // Campurile neatinse urmeaza setarile recitite: salvarea le trimite pe toate.
+  const { draft, set, saved } = useMergedDraft(
+    {
+      prorata: data.data?.prorataPercent ?? '',
+      account: data.data?.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId),
+      iban: data.data?.budgetIban ?? '',
+      contact: data.data?.saftContactPerson ?? '',
+      lastName: data.data?.declarantLastName ?? '',
+      firstName: data.data?.declarantFirstName ?? '',
+      declarantFunction: data.data?.declarantFunction ?? '',
+      caen: data.data?.caen ?? '',
+    },
+    null,
+    'page',
+  );
+  const loadErrors = [data, accounts].map((q, i) => q.isError && <LoadError key={i} message={q.error.message} onRetry={() => void q.refetch()} />);
   if (data.data === undefined) {
-    return null;
+    return <>{loadErrors}</>;
   }
-  const value = draft ?? data.data.prorataPercent ?? '';
-  const accountValue = account ?? (data.data.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId));
-  const ibanValue = iban ?? data.data.budgetIban ?? '';
-  const contactValue = contact ?? data.data.saftContactPerson ?? '';
-  const lastNameValue = lastName ?? data.data.declarantLastName ?? '';
-  const firstNameValue = firstName ?? data.data.declarantFirstName ?? '';
-  const functionValue = declarantFunction ?? data.data.declarantFunction ?? '';
-  const caenValue = caen ?? data.data.caen ?? '';
   const banks = (accounts.data?.accounts ?? []).filter((a) => a.kind === 1 && a.isActive);
   return (
     <section className="card" aria-label={t('tax.vatSettings')}>
       <h3>{t('tax.vatSettings')}</h3>
+      {loadErrors}
       <div className="row-between">
         <label>
           {t('tax.prorata')}
-          <input className="cell-input num" inputMode="decimal" maxLength={6} value={value} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} />
+          <input
+            className="cell-input num"
+            inputMode="decimal"
+            maxLength={6}
+            value={draft.prorata}
+            disabled={!canEdit}
+            onChange={(e) => set({ prorata: e.target.value })}
+          />
         </label>
       </div>
       <p className="muted small">{t('tax.prorataHint')}</p>
       <div className="row-between">
         <label>
           {t('tax.paymentAccount')}
-          <select className="cell-input" value={accountValue} disabled={!canEdit} onChange={(e) => setAccount(e.target.value)}>
+          <select className="cell-input" value={draft.account} disabled={!canEdit} onChange={(e) => set({ account: e.target.value })}>
             <option value="">{t('tax.noPaymentAccount')}</option>
             {banks.map((a) => (
               <option key={a.id} value={String(a.id)}>
@@ -616,35 +696,48 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
         </label>
         <label>
           {t('tax.budgetIban')}
-          <input className="cell-input" maxLength={34} value={ibanValue} disabled={!canEdit} onChange={(e) => setIban(e.target.value)} />
+          <input className="cell-input" maxLength={34} value={draft.iban} disabled={!canEdit} onChange={(e) => set({ iban: e.target.value })} />
         </label>
       </div>
       <p className="muted small">{t('tax.paymentHint')}</p>
       <div className="row-between">
         <label>
           {t('tax.saftContact')}
-          <input className="cell-input" maxLength={200} value={contactValue} disabled={!canEdit} onChange={(e) => setContact(e.target.value)} />
+          <input className="cell-input" maxLength={200} value={draft.contact} disabled={!canEdit} onChange={(e) => set({ contact: e.target.value })} />
         </label>
       </div>
       <p className="muted small">{t('tax.saftContactHint')}</p>
       <div className="row-between">
         <label>
           {t('tax.declarantLastName')}
-          <input className="cell-input" maxLength={75} value={lastNameValue} disabled={!canEdit} onChange={(e) => setLastName(e.target.value)} />
+          <input className="cell-input" maxLength={75} value={draft.lastName} disabled={!canEdit} onChange={(e) => set({ lastName: e.target.value })} />
         </label>
         <label>
           {t('tax.declarantFirstName')}
-          <input className="cell-input" maxLength={75} value={firstNameValue} disabled={!canEdit} onChange={(e) => setFirstName(e.target.value)} />
+          <input className="cell-input" maxLength={75} value={draft.firstName} disabled={!canEdit} onChange={(e) => set({ firstName: e.target.value })} />
         </label>
       </div>
       <div className="row-between">
         <label>
           {t('tax.declarantFunction')}
-          <input className="cell-input" maxLength={50} value={functionValue} disabled={!canEdit} onChange={(e) => setDeclarantFunction(e.target.value)} />
+          <input
+            className="cell-input"
+            maxLength={50}
+            value={draft.declarantFunction}
+            disabled={!canEdit}
+            onChange={(e) => set({ declarantFunction: e.target.value })}
+          />
         </label>
         <label>
           {t('tax.caen')}
-          <input className="cell-input" inputMode="numeric" maxLength={4} value={caenValue} disabled={!canEdit} onChange={(e) => setCaen(e.target.value)} />
+          <input
+            className="cell-input"
+            inputMode="numeric"
+            maxLength={4}
+            value={draft.caen}
+            disabled={!canEdit}
+            onChange={(e) => set({ caen: e.target.value })}
+          />
         </label>
       </div>
       <p className="muted small">{t('tax.declarantHint')}</p>
@@ -657,25 +750,18 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
               unwrap(
                 await api.PUT('/api/finance/vat-settings', {
                   body: {
-                    prorataPercent: value.trim() === '' ? null : value.trim().replace(',', '.'),
-                    taxPaymentAccountId: accountValue === '' ? null : Number(accountValue),
-                    budgetIban: ibanValue.trim() === '' ? null : ibanValue.trim(),
-                    saftContactPerson: contactValue.trim(),
-                    declarantLastName: lastNameValue.trim(),
-                    declarantFirstName: firstNameValue.trim(),
-                    declarantFunction: functionValue.trim(),
-                    caen: caenValue.trim(),
+                    prorataPercent: draft.prorata.trim() === '' ? null : draft.prorata.trim().replace(',', '.'),
+                    taxPaymentAccountId: draft.account === '' ? null : Number(draft.account),
+                    budgetIban: draft.iban.trim() === '' ? null : draft.iban.trim(),
+                    saftContactPerson: draft.contact.trim(),
+                    declarantLastName: draft.lastName.trim(),
+                    declarantFirstName: draft.firstName.trim(),
+                    declarantFunction: draft.declarantFunction.trim(),
+                    caen: draft.caen.trim(),
                   },
                 }),
               );
-              setDraft(undefined);
-              setAccount(undefined);
-              setIban(undefined);
-              setContact(undefined);
-              setLastName(undefined);
-              setFirstName(undefined);
-              setDeclarantFunction(undefined);
-              setCaen(undefined);
+              saved(draft);
             }, 'tax.vatSettingsSaved')
           }
         >
@@ -692,8 +778,9 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
  */
 function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly line: TaxLine; readonly canEdit: boolean }) {
   const { act, error } = useAct();
-  const [value, setValue] = useState(line.manualValue ?? '');
-  const [reason, setReason] = useState(line.manualReason ?? '');
+  // Randul ramane pe ecran la reincarcarea declaratiei: neatins, ia valoarea noua, ca sa nu o readuca pe cea veche cu versiunea noua.
+  const { draft, set, version, saved } = useMergedDraft({ value: line.manualValue ?? '', reason: line.manualReason ?? '' }, ret.rowVersion);
+  const { value, reason } = draft;
   const effective = line.manualValue ?? line.calculatedValue;
   return (
     <tr>
@@ -714,7 +801,7 @@ function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly l
               placeholder={t('tax.manualValue')}
               maxLength={20}
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => set({ value: e.target.value })}
             />
             <input
               className="cell-input"
@@ -722,29 +809,28 @@ function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly l
               placeholder={t('tax.manualReason')}
               maxLength={500}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => set({ reason: e.target.value })}
             />
             <button
               type="button"
               className="btn"
               onClick={() =>
-                void act(
-                  async () =>
-                    unwrap(
-                      await api.POST('/api/finance/tax-returns/{id}/manual-value', {
-                        params: { path: { id: ret.id } },
-                        body: {
-                          id: ret.id,
-                          rowVersion: ret.rowVersion,
-                          rowCode: line.rowCode,
-                          columnCode: line.columnCode,
-                          value: value.trim() === '' ? null : value.trim().replace(',', '.'),
-                          reason: reason.trim() === '' ? null : reason.trim(),
-                        },
-                      }),
-                    ),
-                  'tax.manualSaved',
-                )
+                void act(async () => {
+                  const newVersion = unwrap(
+                    await api.POST('/api/finance/tax-returns/{id}/manual-value', {
+                      params: { path: { id: ret.id } },
+                      body: {
+                        id: ret.id,
+                        rowVersion: version ?? ret.rowVersion,
+                        rowCode: line.rowCode,
+                        columnCode: line.columnCode,
+                        value: value.trim() === '' ? null : value.trim().replace(',', '.'),
+                        reason: reason.trim() === '' ? null : reason.trim(),
+                      },
+                    }),
+                  );
+                  saved(draft, newVersion);
+                }, 'tax.manualSaved')
               }
             >
               {t('common.save')}
@@ -820,7 +906,7 @@ function D300Lines({ ret, canEdit }: { readonly ret: TaxReturn; readonly canEdit
           </tr>
         )}
         {s.manual.map((l) => (
-          <ManualRow key={`${l.rowCode}|${l.columnCode}|${ret.id}`} ret={ret} line={l} canEdit={canEdit} />
+          <ManualRow key={`${l.rowCode}|${l.columnCode}|${String(ret.id)}|${String(canEdit)}`} ret={ret} line={l} canEdit={canEdit} />
         ))}
         {s.totals.map((l) => (
           <tr key={l.columnCode} className="strong">
@@ -842,6 +928,16 @@ function Comparison({ ret }: { readonly ret: TaxReturn }) {
   const can = useCan();
   const { act, error } = useAct();
   const [texts, setTexts] = useState<Record<string, string>>({});
+  // Fiecare rand se salveaza singur: explicatia salvata a unuia nu incheie modificarile celorlalte.
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  const canExplain = can('Fin.Tax.Prepare') && ret.status < 4;
+  useUnsavedChanges(
+    canExplain &&
+      ret.comparison.some((c) => {
+        const k = `${c.rowCode}|${c.columnCode}`;
+        return c.isOverThreshold && texts[k] !== undefined && texts[k] !== (saved[k] ?? c.explanation ?? '');
+      }),
+  );
   const [open, setOpen] = useState<string | undefined>();
   return (
     <section className="card" aria-label={t('tax.p300')}>
@@ -863,7 +959,7 @@ function Comparison({ ret }: { readonly ret: TaxReturn }) {
                 <td>
                   {c.rowCode} {c.columnCode}
                   {c.isOverThreshold && <span className="pill bad">{t('tax.overThreshold')}</span>}
-                  {c.isOverThreshold && can('Fin.Tax.Prepare') && ret.status < 4 && (
+                  {c.isOverThreshold && canExplain && (
                     <div className="row-between">
                       <input
                         className="cell-input wide-input"
@@ -877,16 +973,16 @@ function Comparison({ ret }: { readonly ret: TaxReturn }) {
                         className="btn"
                         disabled={(texts[k] ?? '').trim() === ''}
                         onClick={() =>
-                          void act(
-                            async () =>
-                              unwrap(
-                                await api.POST('/api/finance/tax-returns/{id}/explain', {
-                                  params: { path: { id: ret.id } },
-                                  body: { id: ret.id, rowCode: c.rowCode, columnCode: c.columnCode, explanation: (texts[k] ?? '').trim() },
-                                }),
-                              ),
-                            'tax.explained',
-                          )
+                          void act(async () => {
+                            const text = texts[k] ?? '';
+                            unwrap(
+                              await api.POST('/api/finance/tax-returns/{id}/explain', {
+                                params: { path: { id: ret.id } },
+                                body: { id: ret.id, rowCode: c.rowCode, columnCode: c.columnCode, explanation: text.trim() },
+                              }),
+                            );
+                            setSaved((all) => ({ ...all, [k]: text }));
+                          }, 'tax.explained')
                         }
                       >
                         {t('tax.explain')}
@@ -1115,7 +1211,8 @@ export function SaftPage() {
   const can = useCan();
   const { act, error } = useAct();
   const [month, setMonth] = useState(previousMonth(today()));
-  const { id, ret, calculate, from, to } = useMonthReturn('D406', month);
+  const { id, ret, calculate, from, to, loadError } = useMonthReturn('D406', month);
+  const showMonth = (next: string) => unsavedChanges.whenDiscarded(() => setMonth(next), 'form');
   const checks = useQuery({
     queryKey: ['finance', 'saft-checks', from],
     queryFn: async () => unwrap(await api.GET('/api/finance/saft-checks', { params: { query: { from, to } } })),
@@ -1138,11 +1235,12 @@ export function SaftPage() {
         )}
       </div>
       <ErrorBanner message={error} />
+      {loadError}
       {checks.isError && <LoadError message={checks.error.message} onRetry={() => void checks.refetch()} />}
       <div className="split">
         <section className="card" aria-label={t('menu.saft')}>
           <div className="chips-row">
-            <MonthInput value={month} onChange={setMonth} />
+            <MonthInput value={month} onChange={showMonth} />
           </div>
           <div className="kpi-row">
             {[1, 2, 3].map((c) => {
@@ -1194,6 +1292,7 @@ export function ProfitTaxPage() {
   const [year, setYear] = useState(Number(today().slice(0, 4)));
   const [quarter, setQuarter] = useState(Math.max(1, Math.ceil(Number(today().slice(5, 7)) / 3) - 1));
   const [edit, setEdit] = useState<{ row: string; amount: string; reason: string } | undefined>();
+  const guard = useDraftGuard(edit);
   const [open, setOpen] = useState<string | undefined>();
   const sheet = useQuery({
     queryKey: ['finance', 'profit-tax', year, quarter],
@@ -1202,6 +1301,29 @@ export function ProfitTaxPage() {
   const s = sheet.data ?? null;
   const path = { params: { path: { year, quarter } } };
   const manage = can('Fin.ProfitTax.Manage');
+  /** Randul deschis se inlocuieste sau se inchide numai cu acord; ce se incarca in el e punctul de pornire al modificarilor. */
+  const loadEdit = (next: typeof edit) => {
+    setEdit(next);
+    guard.markClean();
+  };
+  const replaceEdit = async (next: typeof edit): Promise<boolean> => {
+    const discard = await unsavedChanges.confirmDiscard('form');
+    if (discard) loadEdit(next);
+    return discard;
+  };
+  // Randul deschis e al trimestrului afisat: la alta perioada se inchide, ca sa nu se salveze pe ea.
+  const show = (nextYear: number, nextQuarter: number) => {
+    if (nextYear === year && nextQuarter === quarter) return;
+    unsavedChanges.whenDiscarded(() => {
+      loadEdit(undefined);
+      setYear(nextYear);
+      setQuarter(nextQuarter);
+    }, 'form');
+  };
+  /** Calculul si contarea pornesc de la randurile salvate. */
+  const actOnSaved: typeof act = async (action, message) => {
+    if (await replaceEdit(undefined)) await act(action, message);
+  };
   return (
     <div className="page wide">
       <div className="crumb">
@@ -1216,7 +1338,7 @@ export function ProfitTaxPage() {
           <button
             type="button"
             className="btn"
-            onClick={() => void act(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/calculate', path)), 'tax.calculated')}
+            onClick={() => void actOnSaved(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/calculate', path)), 'tax.calculated')}
           >
             {t('tax.recalculate')}
           </button>
@@ -1227,9 +1349,9 @@ export function ProfitTaxPage() {
       <div className="split">
         <section className="card" aria-label={t('menu.profitTax')}>
           <div className="chips-row">
-            <input type="number" className="cell-input num" aria-label={t('tax.year')} value={year} onChange={(e) => setYear(Number(e.target.value))} />
+            <input type="number" className="cell-input num" aria-label={t('tax.year')} value={year} onChange={(e) => show(Number(e.target.value), quarter)} />
             {[1, 2, 3, 4].map((q) => (
-              <button key={q} type="button" className={quarter === q ? 'chip on' : 'chip'} aria-pressed={quarter === q} onClick={() => setQuarter(q)}>
+              <button key={q} type="button" className={quarter === q ? 'chip on' : 'chip'} aria-pressed={quarter === q} onClick={() => show(year, q)}>
                 {q === 4 ? t('tax.annual') : t('tax.quarter', { q })}
               </button>
             ))}
@@ -1285,7 +1407,7 @@ export function ProfitTaxPage() {
                                       body: { year, quarter, rowCode: l.rowCode, amount: edit.amount, reason: edit.reason.trim() },
                                     }),
                                   );
-                                  setEdit(undefined);
+                                  loadEdit(undefined);
                                 }, 'tax.saved')
                               }
                             >
@@ -1293,7 +1415,7 @@ export function ProfitTaxPage() {
                             </button>
                           </div>
                         ) : (
-                          <button type="button" className="link" onClick={() => setEdit({ row: l.rowCode, amount: l.amount, reason: l.reason ?? '' })}>
+                          <button type="button" className="link" onClick={() => void replaceEdit({ row: l.rowCode, amount: l.amount, reason: l.reason ?? '' })}>
                             {t('tax.edit')}
                           </button>
                         ))}
@@ -1319,7 +1441,7 @@ export function ProfitTaxPage() {
             <button
               type="button"
               className="btn primary"
-              onClick={() => void act(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/post', path)), 'tax.postedOk')}
+              onClick={() => void actOnSaved(async () => unwrap(await api.POST('/api/finance/profit-tax/{year}/{quarter}/post', path)), 'tax.postedOk')}
             >
               {t('tax.post')}
             </button>
@@ -1376,6 +1498,8 @@ function RowAccounts({ year, quarter, rowCode }: { readonly year: number; readon
 function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
   const { act, error } = useAct();
   const [form, setForm] = useState({ validFrom: today().slice(0, 7), regime: 1, rate: '', note: '' });
+  // Raza `page`: cardul ramane pe ecran la alt trimestru sau la alt rand al fisei.
+  const guard = useDraftGuard(form, 'page');
   const settings = useQuery({
     queryKey: ['finance', 'profit-tax', 'settings'],
     queryFn: async () => unwrap(await api.GET('/api/finance/profit-tax/settings')),
@@ -1441,20 +1565,19 @@ function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
             type="button"
             className="btn"
             onClick={() =>
-              void act(
-                async () =>
-                  unwrap(
-                    await api.POST('/api/finance/profit-tax/regimes', {
-                      body: {
-                        validFrom: `${form.validFrom}-01`,
-                        regime: form.regime,
-                        rate: form.rate.trim() === '' ? null : form.rate.trim(),
-                        note: form.note.trim() === '' ? null : form.note.trim(),
-                      },
-                    }),
-                  ),
-                'tax.saved',
-              )
+              void act(async () => {
+                unwrap(
+                  await api.POST('/api/finance/profit-tax/regimes', {
+                    body: {
+                      validFrom: `${form.validFrom}-01`,
+                      regime: form.regime,
+                      rate: form.rate.trim() === '' ? null : form.rate.trim(),
+                      note: form.note.trim() === '' ? null : form.note.trim(),
+                    },
+                  }),
+                );
+                guard.markClean();
+              }, 'tax.saved')
             }
           >
             {t('tax.save')}
@@ -1570,19 +1693,24 @@ function WaitingDocuments({ month }: { readonly month: string }) {
     queryFn: async () => unwrap(await api.GET('/api/finance/tax-waiting-documents', { params: { query: { from, to } } })),
   });
   const list = waiting.data ?? [];
-  if (list.length === 0) return null;
+  // Fără răspuns nu se știe dacă așteaptă documente: lipsa avertismentului ar spune că nu.
+  const loadError = waiting.isError && <LoadError message={waiting.error.message} onRetry={() => void waiting.refetch()} />;
+  if (list.length === 0) return loadError;
   return (
-    <div className="pill warn" role="status">
-      {t('tax.waitingDocuments', { count: list.length })}
-      <ul className="plain-list small">
-        {list.map((w) => (
-          <li key={w.queueId}>
-            {w.sourceDocumentNumber ?? w.eventType} · {isoToRo(w.accountingDate)}
-          </li>
-        ))}
-      </ul>
-      <Link to="/finante/contabilitate/de-contat">{t('tax.waitingOpenQueue')}</Link>
-    </div>
+    <>
+      {loadError}
+      <div className="pill warn" role="status">
+        {t('tax.waitingDocuments', { count: list.length })}
+        <ul className="plain-list small">
+          {list.map((w) => (
+            <li key={w.queueId}>
+              {w.sourceDocumentNumber ?? w.eventType} · {isoToRo(w.accountingDate)}
+            </li>
+          ))}
+        </ul>
+        <Link to="/finante/contabilitate/de-contat">{t('tax.waitingOpenQueue')}</Link>
+      </div>
+    </>
   );
 }
 

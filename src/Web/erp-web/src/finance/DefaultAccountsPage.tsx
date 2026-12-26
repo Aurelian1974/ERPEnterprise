@@ -11,7 +11,9 @@ import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { LoadError } from '../components/LoadError';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 import { GroupAccountsSection } from './GroupAccountsSection';
 
 type Assignment = components['schemas']['RoleAssignmentDto'];
@@ -74,7 +76,17 @@ export function DefaultAccountsPage() {
   const accounts = useQuery({ queryKey: ['finance', 'gl-accounts'], queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts')) });
   const postable = useMemo(() => new Map((accounts.data ?? []).filter((a) => a.isPostable && a.isActive).map((a) => [a.code, a])), [accounts.data]);
   const [rows, setRows] = useState<Row[] | undefined>();
+  /** Rândurile salvate, cu lista citită înaintea salvării. */
+  const [sent, setSent] = useState<{ readonly rows: readonly Row[]; readonly before: typeof roles.data } | undefined>();
+  if (sent !== undefined && rows === sent.rows && roles.data !== sent.before) {
+    // A sosit lista de după salvare (ajustare la randare, UI-19). Până atunci rămân rândurile salvate: lista veche, trimisă în bloc la
+    // următoarea salvare, ar anula-o.
+    setSent(undefined);
+    setRows(undefined);
+  }
   const [error, setError] = useState<string | undefined>();
+  const isDirty = rows !== undefined && rows !== sent?.rows;
+  useUnsavedChanges(isDirty);
   const data = roles.data ?? [];
   const own =
     rows ??
@@ -104,8 +116,8 @@ export function DefaultAccountsPage() {
           },
         }),
       );
+      setSent({ rows: own, before: roles.data });
       notify(t('roles.saved'));
-      setRows(undefined);
       await queryClient.invalidateQueries({ queryKey: ['finance', 'gl-account-roles'] });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -122,7 +134,7 @@ export function DefaultAccountsPage() {
           <h1>{t('roles.title')}</h1>
           <div className="sub2">{t('roles.subtitle')}</div>
         </div>
-        {canManage && rows !== undefined && (
+        {canManage && isDirty && (
           <div className="actions">
             <button type="button" className="btn primary" onClick={() => void save()}>
               {t('common.save')}
@@ -133,6 +145,7 @@ export function DefaultAccountsPage() {
       <p className="muted small">{t('roles.chain')}</p>
       <ErrorBanner message={error} />
       {roles.isError && <LoadError message={roles.error.message} onRetry={() => void roles.refetch()} />}
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
       <DefaultCostCenter canManage={canManage} />
       <div className="split">
         <section className="card" aria-label={t('roles.effective')}>
@@ -278,7 +291,8 @@ export function DefaultAccountsPage() {
               ))}
             </tbody>
           </table>
-          {canManage && (
+          {/* Salvarea înlocuiește toate atribuirile firmei: fără lista citită, rândul nou le-ar șterge pe celelalte. */}
+          {canManage && roles.data !== undefined && (
             <div className="actions">
               <button
                 type="button"
@@ -302,18 +316,18 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const defaults = useQuery({ queryKey: ['finance', 'posting-defaults'], queryFn: async () => unwrap(await api.GET('/api/finance/posting-defaults')) });
-  const [choice, setChoice] = useState<string | undefined>();
+  const { draft, isDirty, set, saved } = useMergedDraft({ value: defaults.data?.defaultCostCenterId == null ? '' : String(defaults.data.defaultCostCenterId) });
   const [error, setError] = useState<string | undefined>();
   if (defaults.data === undefined) {
-    return null;
+    return defaults.isError ? <LoadError message={defaults.error.message} onRetry={() => void defaults.refetch()} /> : null;
   }
-  const value = choice ?? (defaults.data.defaultCostCenterId == null ? '' : String(defaults.data.defaultCostCenterId));
+  const { value } = draft;
   const save = exclusive(async () => {
     setError(undefined);
     try {
       unwrap(await api.PUT('/api/finance/posting-defaults', { body: { defaultCostCenterId: value === '' ? null : Number(value) } }));
+      saved(draft);
       notify(t('roles.costCenterSaved'));
-      setChoice(undefined);
       await queryClient.invalidateQueries({ queryKey: ['finance', 'posting-defaults'] });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -323,15 +337,16 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
     <section className="card" aria-label={t('roles.costCenter')}>
       <h2>{t('roles.costCenter')}</h2>
       <p className="muted small">{t('roles.costCenterHint')}</p>
+      {defaults.isError && <LoadError message={defaults.error.message} onRetry={() => void defaults.refetch()} />}
       <ErrorBanner message={error} />
       <div className="actions">
-        <select className="cell-input" aria-label={t('roles.costCenter')} disabled={!canManage} value={value} onChange={(e) => setChoice(e.target.value)}>
+        <select className="cell-input" aria-label={t('roles.costCenter')} disabled={!canManage} value={value} onChange={(e) => set({ value: e.target.value })}>
           <option value="">{t('common.none')}</option>
           {defaults.data.costCenters.map((c) => (
             <option key={c.id} value={String(c.id)}>{`${c.code} · ${c.name}`}</option>
           ))}
         </select>
-        {canManage && choice !== undefined && (
+        {canManage && isDirty && (
           <button type="button" className="btn primary" onClick={() => void save()}>
             {t('common.save')}
           </button>

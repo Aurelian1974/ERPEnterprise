@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { LoadError } from '../components/LoadError';
 import { useDimensions } from '../dimensions/dimensionsApi';
@@ -43,13 +44,19 @@ export function GroupAccountsSection({
   const [warehouseAccount, setWarehouseAccount] = useState('');
   const [isOverride, setIsOverride] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const groupGuard = useDraftGuard([group, groupKey, groupAccount]);
+  const warehouseGuard = useDraftGuard([warehouse, warehouseAccount, isOverride]);
 
   const saveGroup = exclusive(async (itemGroupId: number, accountKey: string, accountCode: string | null) => {
     setError(undefined);
     try {
       unwrap(await api.PUT('/api/finance/item-group-accounts', { body: { itemGroupId, accountKey, accountCode } }));
+      // Ștergerea unui rând nu atinge atribuirea începută dedesubt.
+      if (accountCode !== null) {
+        setGroupAccount('');
+        groupGuard.markClean();
+      }
       notify(accountCode === null ? t('roles.groupRemoved') : t('roles.groupSaved'));
-      setGroupAccount('');
       await queryClient.invalidateQueries({ queryKey: keys.groups });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -59,8 +66,11 @@ export function GroupAccountsSection({
     setError(undefined);
     try {
       unwrap(await api.PUT('/api/finance/warehouse-accounts', { body: { warehouseId, accountCode, isOverride: override } }));
+      if (accountCode !== null) {
+        setWarehouseAccount('');
+        warehouseGuard.markClean();
+      }
       notify(accountCode === null ? t('roles.warehouseRemoved') : t('roles.warehouseSaved'));
-      setWarehouseAccount('');
       await queryClient.invalidateQueries({ queryKey: keys.warehouses });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
@@ -75,6 +85,7 @@ export function GroupAccountsSection({
         <h2>{t('roles.groups')}</h2>
         <p className="muted small">{t('roles.groupsHint')}</p>
         {groupAccounts.isError && <LoadError message={groupAccounts.error.message} onRetry={() => void groupAccounts.refetch()} />}
+        {lookups.isError && <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />}
         <ErrorBanner message={error} />
         <table className="partner-list cash-list">
           <thead>
@@ -149,6 +160,7 @@ export function GroupAccountsSection({
         <h2>{t('roles.warehouses')}</h2>
         <p className="muted small">{t('roles.warehousesHint')}</p>
         {warehouseAccounts.isError && <LoadError message={warehouseAccounts.error.message} onRetry={() => void warehouseAccounts.refetch()} />}
+        {warehouses.isError && <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />}
         <table className="partner-list cash-list">
           <thead>
             <tr>

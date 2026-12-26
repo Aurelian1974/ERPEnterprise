@@ -15,7 +15,10 @@ import { fileToBase64 } from './bankApi';
 import { accountTypeKey, levelKey, nextAnalyticCode, visibleRows, type ChartFilter, type GlAccountItem } from './chartModel';
 import { downloadFile } from './paymentOrderApi';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 
 type Detail = components['schemas']['GlAccountDetailDto'];
 type ImportResult = components['schemas']['GlAccountImportDto'];
@@ -36,6 +39,14 @@ function typeText(type: number | null, empty: string) {
   return key === undefined ? empty : t(key);
 }
 
+/** Panoul din dreapta: fișa contului ales, importul sau un formular deschis din contul `parent`. */
+interface View {
+  readonly mode: 'detail' | 'new' | 'import' | 'split';
+  readonly selected?: number | undefined;
+  /** Contul de la deschiderea formularului: reîncărcarea sau alt filtru al arborelui nu ia formularul de pe ecran. */
+  readonly parent?: GlAccountItem;
+}
+
 /**
  * Contabilitate › Plan de conturi (02.02, C1 3.2–3.4, 4.1; macheta c1-01): arborele planului românesc (clase, grupe, sintetice, analitice)
  * cu căutare și filtre; fișa contului cu Date generale, Dimensiuni, Roluri și Istoric; analiticele noi și importul lor din Excel.
@@ -46,16 +57,27 @@ export function ChartOfAccountsPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ChartFilter>('all');
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
-  const [selected, setSelected] = useState<number | undefined>();
-  const [mode, setMode] = useState<'detail' | 'new' | 'import' | 'split'>('detail');
+  const [view, setView] = useState<View>({ mode: 'detail' });
+  const { selected, mode, parent } = view;
   const list = useQuery({
     queryKey: [...keys.all, filter === 'inactive'],
     queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts', { params: { query: { includeInactive: filter === 'inactive' } } })),
   });
-  const accounts = useMemo(() => list.data ?? [], [list.data]);
+  // Ultimul plan citit rămâne pe ecran cât se citește alt filtru sau când citirea lui eșuează (UI-12, UI-18).
+  const [known, setKnown] = useState<readonly GlAccountItem[]>([]);
+  if (list.data !== undefined && list.data !== known) setKnown(list.data);
+  const accounts = list.data ?? known;
   const rows = useMemo(() => visibleRows(accounts, expanded, search, filter), [accounts, expanded, search, filter]);
   const analytics = accounts.filter((a) => !a.isSystem).length;
   const current = accounts.find((a) => a.id === selected);
+
+  const openView = (next: View) => {
+    if (next.mode === mode && next.selected === selected) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setView(next);
+    });
+  };
+  const close = (saved?: number) => setView((now) => ({ mode: 'detail', selected: saved ?? now.selected }));
 
   const toggle = (id: number) =>
     setExpanded((old) => {
@@ -77,10 +99,15 @@ export function ChartOfAccountsPage() {
         </div>
         {canManage && (
           <div className="actions">
-            <button type="button" className="btn" onClick={() => setMode('import')}>
+            <button type="button" className="btn" onClick={() => openView({ mode: 'import', selected })}>
               {t('chart.import')}
             </button>
-            <button type="button" className="btn" disabled={current === undefined || current.level < 3 || !current.isActive} onClick={() => setMode('split')}>
+            <button
+              type="button"
+              className="btn"
+              disabled={current === undefined || current.level < 3 || !current.isActive}
+              onClick={() => current !== undefined && openView({ mode: 'split', selected, parent: current })}
+            >
               {t('chart.split')}
             </button>
             <button
@@ -88,7 +115,7 @@ export function ChartOfAccountsPage() {
               className="btn primary"
               disabled={current === undefined || current.level < 3 || !current.isActive}
               title={current === undefined || current.level < 3 ? t('chart.pickParent') : undefined}
-              onClick={() => setMode('new')}
+              onClick={() => current !== undefined && openView({ mode: 'new', selected, parent: current })}
             >
               {t('chart.newAnalytic')}
             </button>
@@ -132,11 +159,8 @@ export function ChartOfAccountsPage() {
                   key={a.id}
                   className={`${a.id === selected ? 'clickable picked' : 'clickable'}${a.isActive ? '' : ' inactive'}`}
                   tabIndex={0}
-                  onClick={() => {
-                    setSelected(a.id);
-                    setMode('detail');
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && setSelected(a.id)}
+                  onClick={() => openView({ mode: 'detail', selected: a.id })}
+                  onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && openView({ mode: 'detail', selected: a.id })}
                 >
                   <td style={{ paddingLeft: `${8 + depth * 16}px` }}>
                     {hasChildren ? (
@@ -167,17 +191,17 @@ export function ChartOfAccountsPage() {
         </section>
         <aside className="card">
           {mode === 'import' ? (
-            <ImportPanel onDone={() => setMode('detail')} />
-          ) : mode === 'split' && current !== undefined ? (
-            <SplitPanel key={current.id} account={current} accounts={accounts} onDone={() => setMode('detail')} />
-          ) : mode === 'new' && current !== undefined ? (
+            <ImportPanel onDone={() => close()} />
+          ) : mode === 'split' && parent !== undefined ? (
+            <SplitPanel key={parent.id} account={parent} accounts={accounts} onDone={() => close()} />
+          ) : mode === 'new' && parent !== undefined ? (
             <NewAnalytic
-              parent={current}
-              code={nextAnalyticCode(current.code, accounts)}
+              key={parent.id}
+              parent={parent}
+              code={nextAnalyticCode(parent.code, accounts)}
               onSaved={(id) => {
-                setExpanded((old) => new Set([...old, current.id]));
-                setSelected(id);
-                setMode('detail');
+                setExpanded((old) => new Set([...old, parent.id]));
+                close(id);
               }}
             />
           ) : selected === undefined ? (
@@ -201,6 +225,7 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
   const [onlyCompany, setOnlyCompany] = useState(false);
   const [validFrom, setValidFrom] = useState('');
   const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard([code, name, currency, onlyCompany, validFrom]);
 
   const save = exclusive(async () => {
     setError(undefined);
@@ -225,9 +250,10 @@ function NewAnalytic({ parent, code: proposed, onSaved }: { readonly parent: GlA
           },
         }),
       );
+      guard.markClean();
+      onSaved(saved.id);
       notify(t('chart.saved'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
-      onSaved(saved.id);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -289,6 +315,7 @@ function SplitPanel({
   const [journalId, setJournalId] = useState<number | undefined>();
   const [percents, setPercents] = useState<Readonly<Record<number, string>>>({});
   const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard([date, journalId, Object.entries(percents).filter(([, percent]) => percent !== '')]);
   const journal = journalId ?? journals.data?.find((j) => j.code === 'DV')?.id;
   const { total, complete, invalid, targets } = splitPlan(
     children.map((c) => c.id),
@@ -304,9 +331,10 @@ function SplitPanel({
           body: { accountId: account.id, splitDate: date, journalId: journal ?? 0, targets, description: null },
         }),
       );
+      guard.markClean();
+      onDone();
       notify(t('chart.splitDone', { lines: result.lineCount, moved: result.movedRon }));
       await queryClient.invalidateQueries({ queryKey: keys.all });
-      onDone();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -316,6 +344,7 @@ function SplitPanel({
     <div className="settings-form">
       <h2>{t('chart.splitTitle', { code: account.code })}</h2>
       <p className="muted small">{t('chart.splitHelp')}</p>
+      {journals.isError && <LoadError message={journals.error.message} onRetry={() => void journals.refetch()} />}
       {children.length === 0 ? (
         <p className="muted">{t('chart.splitNoChildren')}</p>
       ) : (
@@ -387,11 +416,13 @@ function SplitPanel({
 
 function AccountDetail({ id, canManage }: { readonly id: number; readonly canManage: boolean }) {
   const [tab, setTab] = useState<'general' | 'dimensions' | 'roles' | 'history'>('general');
+  // Taburile cu formulare rămân montate după prima deschidere: trecerea la alt tab nu pierde ce s-a scris (UI-18).
+  const [dimensionsOpened, setDimensionsOpened] = useState(false);
   const detail = useQuery({
     queryKey: [...keys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/gl-accounts/{id}', { params: { path: { id } } })),
   });
-  if (detail.isError) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
+  if (detail.isError && detail.data === undefined) return <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />;
   const a = detail.data;
   if (a === undefined)
     return (
@@ -408,6 +439,7 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
 
   return (
     <div>
+      {detail.isError && <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />}
       <h2>
         <span className="mono">{a.code}</span> {a.name}{' '}
         {a.isSystem ? <span className="pill">{t('chart.shipped')}</span> : <span className="pill info">{t('chart.analytic')}</span>}
@@ -426,14 +458,23 @@ function AccountDetail({ id, canManage }: { readonly id: number; readonly canMan
             role="tab"
             aria-selected={tab === x.value}
             className={tab === x.value ? 'tab on' : 'tab'}
-            onClick={() => setTab(x.value)}
+            onClick={() => {
+              setTab(x.value);
+              if (x.value === 'dimensions') setDimensionsOpened(true);
+            }}
           >
             {t(x.label)}
           </button>
         ))}
       </div>
-      {tab === 'general' && <General a={a} canManage={canManage} />}
-      {tab === 'dimensions' && <Dimensions a={a} canManage={canManage} />}
+      <div hidden={tab !== 'general'}>
+        <General a={a} canManage={canManage} />
+      </div>
+      {dimensionsOpened && (
+        <div hidden={tab !== 'dimensions'}>
+          <Dimensions a={a} canManage={canManage} />
+        </div>
+      )}
       {tab === 'roles' &&
         (a.roles.length === 0 ? (
           <p className="muted">{t('chart.noRoles')}</p>
@@ -492,11 +533,11 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [name, setName] = useState(a.name);
-  const [currency, setCurrency] = useState(a.currencyCode ?? '');
-  const [party, setParty] = useState(a.partyRequirement);
-  const [statutory, setStatutory] = useState(a.statutoryReporting);
-  const [manual, setManual] = useState(a.manualPosting);
+  const { draft, set, version, saved } = useMergedDraft(
+    { name: a.name, currency: a.currencyCode ?? '', party: a.partyRequirement, statutory: a.statutoryReporting, manual: a.manualPosting },
+    a.rowVersion,
+  );
+  const { name, currency, party, statutory, manual } = draft;
   const [error, setError] = useState<string | undefined>();
   const editable = canManage;
 
@@ -511,31 +552,30 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
     }
   });
   const save = () =>
-    run(
-      async () =>
-        unwrap(
-          await api.PUT('/api/finance/gl-accounts/{id}', {
-            params: { path: { id: a.id } },
-            body: {
-              id: a.id,
-              parentId: a.parentId,
-              code: a.code,
-              name: name.trim(),
-              onlyThisCompany: a.companyId !== null,
-              currencyMode: currency.trim() === '' ? (a.currencyMode === 1 ? 1 : 0) : 2,
-              currencyCode: currency.trim() === '' ? null : currency.trim().toUpperCase(),
-              partyRequirement: party,
-              statutoryReporting: statutory,
-              manualPosting: manual,
-              taxTreatment: a.taxTreatment,
-              validFrom: a.validFrom,
-              validTo: a.validTo,
-              rowVersion: a.rowVersion,
-            },
-          }),
-        ),
-      'chart.saved',
-    );
+    run(async () => {
+      const answer = unwrap(
+        await api.PUT('/api/finance/gl-accounts/{id}', {
+          params: { path: { id: a.id } },
+          body: {
+            id: a.id,
+            parentId: a.parentId,
+            code: a.code,
+            name: name.trim(),
+            onlyThisCompany: a.companyId !== null,
+            currencyMode: currency.trim() === '' ? (a.currencyMode === 1 ? 1 : 0) : 2,
+            currencyCode: currency.trim() === '' ? null : currency.trim().toUpperCase(),
+            partyRequirement: party,
+            statutoryReporting: statutory,
+            manualPosting: manual,
+            taxTreatment: a.taxTreatment,
+            validFrom: a.validFrom,
+            validTo: a.validTo,
+            rowVersion: version,
+          },
+        }),
+      );
+      saved(draft, answer.rowVersion);
+    }, 'chart.saved');
   const setActive = (isActive: boolean) =>
     run(
       async () =>
@@ -572,16 +612,22 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
       </dl>
       <label>
         {t('chart.name')}
-        <input className="cell-input wide-input" value={name} maxLength={200} disabled={!editable || a.isSystem} onChange={(e) => setName(e.target.value)} />
+        <input
+          className="cell-input wide-input"
+          value={name}
+          maxLength={200}
+          disabled={!editable || a.isSystem}
+          onChange={(e) => set({ name: e.target.value })}
+        />
       </label>
       {a.isSystem && <p className="muted small">{t('chart.systemReadonly')}</p>}
       <label>
         {t('chart.currencyOnly')}
-        <input className="cell-input" value={currency} maxLength={3} disabled={!editable} onChange={(e) => setCurrency(e.target.value)} />
+        <input className="cell-input" value={currency} maxLength={3} disabled={!editable} onChange={(e) => set({ currency: e.target.value })} />
       </label>
       <label>
         {t('chart.party')}
-        <select className="cell-input" value={party} disabled={!editable} onChange={(e) => setParty(Number(e.target.value))}>
+        <select className="cell-input" value={party} disabled={!editable} onChange={(e) => set({ party: Number(e.target.value) })}>
           {[0, 1, 2, 3].map((p) => (
             <option key={p} value={p}>
               {t(`chart.party.${p}` as TextKey)}
@@ -590,11 +636,11 @@ function General({ a, canManage }: { readonly a: Detail; readonly canManage: boo
         </select>
       </label>
       <label className="check">
-        <input type="checkbox" checked={statutory} disabled={!editable} onChange={(e) => setStatutory(e.target.checked)} />
+        <input type="checkbox" checked={statutory} disabled={!editable} onChange={(e) => set({ statutory: e.target.checked })} />
         {t('chart.statutory')}
       </label>
       <label className="check">
-        <input type="checkbox" checked={manual} disabled={!editable} onChange={(e) => setManual(e.target.checked)} />
+        <input type="checkbox" checked={manual} disabled={!editable} onChange={(e) => set({ manual: e.target.checked })} />
         {t('chart.manual')}
       </label>
       <ErrorBanner message={error} />
@@ -623,7 +669,8 @@ function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: 
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const own = a.dimensions.filter((d) => !d.isInherited);
-  const [modes, setModes] = useState<Record<string, number | undefined>>(() => Object.fromEntries(own.map((d) => [d.dimensionType, d.mode])));
+  // Fiecare dimensiune e un câmp: regulile neatinse urmează reîncărcările, fiindcă salvarea le trimite pe toate.
+  const { draft: modes, set, saved } = useMergedDraft<Record<string, number | undefined>>(Object.fromEntries(own.map((d) => [d.dimensionType, d.mode])));
   const [error, setError] = useState<string | undefined>();
   const inherited = (type: string) => a.dimensions.find((d) => d.dimensionType === type && d.isInherited);
 
@@ -632,6 +679,7 @@ function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: 
     try {
       const rules = Object.entries(modes).flatMap(([dimensionType, mode]) => (mode === undefined ? [] : [{ dimensionType, mode }]));
       unwrap(await api.PUT('/api/finance/gl-accounts/{id}/dimension-rules', { params: { path: { id: a.id } }, body: { accountId: a.id, rules } }));
+      saved(modes);
       notify(t('chart.saved'));
       await queryClient.invalidateQueries({ queryKey: keys.all });
     } catch (e) {
@@ -661,7 +709,7 @@ function Dimensions({ a, canManage }: { readonly a: Detail; readonly canManage: 
                     className="cell-input"
                     value={value ?? ''}
                     disabled={!canManage}
-                    onChange={(e) => setModes({ ...modes, [type]: e.target.value === '' ? undefined : Number(e.target.value) })}
+                    onChange={(e) => set({ [type]: e.target.value === '' ? undefined : Number(e.target.value) })}
                   >
                     <option value="">
                       {from === undefined ? t('chart.mode.default') : t('chart.mode.inherited', { mode: t(modeKeys[from.mode] ?? 'chart.mode.1') })}

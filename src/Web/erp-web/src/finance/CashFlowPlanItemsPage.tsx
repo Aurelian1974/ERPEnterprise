@@ -7,6 +7,8 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -84,6 +86,12 @@ export function CashFlowPlanItemsPage() {
     queryFn: async () => unwrap(await api.GET('/api/finance/cash-flow/plan-items', { params: { query: { includeInactive: true } } })),
     placeholderData: keepPreviousData,
   });
+  const open = (next: SaveCashFlowPlanItem) => {
+    if (draft !== undefined && next.id === draft.id && next.rowVersion === draft.rowVersion) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setDraft(next);
+    });
+  };
   const items = (list.data ?? []).filter((i) => matches(i, filter));
   const activeCount = (list.data ?? []).filter((i) => matches(i, 'active')).length;
 
@@ -99,7 +107,7 @@ export function CashFlowPlanItemsPage() {
         </div>
         {canPlan && (
           <div className="actions">
-            <button type="button" className="btn primary" onClick={() => setDraft(emptyDraft())}>
+            <button type="button" className="btn primary" onClick={() => open(emptyDraft())}>
               {t('cfp.new')}
             </button>
           </div>
@@ -141,8 +149,8 @@ export function CashFlowPlanItemsPage() {
                     key={i.id}
                     className={i.id === draft?.id ? 'clickable picked' : 'clickable'}
                     tabIndex={0}
-                    onClick={() => setDraft(toDraft(i))}
-                    onKeyDown={(e) => e.key === 'Enter' && setDraft(toDraft(i))}
+                    onClick={() => open(toDraft(i))}
+                    onKeyDown={(e) => e.key === 'Enter' && open(toDraft(i))}
                   >
                     <td>
                       <div className="strong">{i.description}</div>
@@ -185,6 +193,7 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
   });
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<string | undefined>();
+  const guard = useDraftGuard(canPlan ? form : null);
   const options = (categories.data ?? []).filter((c) => c.isActive && c.direction !== 0);
   const categoryId = form.categoryId > 0 ? form.categoryId : (options[0]?.id ?? 0);
   const patch = (changes: Partial<SaveCashFlowPlanItem>) => setForm((f) => ({ ...f, ...changes }));
@@ -202,9 +211,10 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
     try {
       if (body.id === null) unwrap(await api.POST('/api/finance/cash-flow/plan-items', { body }));
       else unwrap(await api.PUT('/api/finance/cash-flow/plan-items/{id}', { params: { path: { id: body.id } }, body }));
+      guard.markClean();
+      onDone();
       notify(t('cfp.saved'));
       await queryClient.invalidateQueries({ queryKey: cashFlowKeys.all });
-      onDone();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -215,9 +225,10 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
     setError(undefined);
     try {
       unwrap(await api.DELETE('/api/finance/cash-flow/plan-items/{id}', { params: { path: { id: form.id } } }));
+      guard.markClean();
+      onDone();
       notify(t('cfp.deleted'));
       await queryClient.invalidateQueries({ queryKey: cashFlowKeys.all });
-      onDone();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -229,6 +240,8 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
     <div>
       <h2>{t(isNew ? 'cfp.new' : 'cfp.edit')}</h2>
       <ErrorBanner message={error} />
+      {categories.isError && <LoadError message={categories.error.message} onRetry={() => void categories.refetch()} />}
+      {accounts.isError && <LoadError message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
       <fieldset className="form-grid" disabled={!canPlan}>
         <label className="inline-field">
           {t('cfp.f.description')}

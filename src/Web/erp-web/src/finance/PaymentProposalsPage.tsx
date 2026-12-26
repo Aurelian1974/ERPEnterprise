@@ -172,7 +172,11 @@ function ProposalsScreen({ mode }: { readonly mode: 'all' | 'pending' }) {
           <p className="muted small">{t('pp.thresholdsHint')}</p>
         </section>
         <aside className="card cash-side">
-          {current === undefined ? <p className="muted">{t('pp.pick')}</p> : <Detail key={current} id={current} user={user} />}
+          {current === undefined ? (
+            <p className="muted">{t('pp.pick')}</p>
+          ) : (
+            <Detail key={current} id={current} user={user} onDeleted={() => selection.set(undefined)} />
+          )}
         </aside>
       </div>
     </div>
@@ -268,7 +272,7 @@ function BuildForm({ onClose, onBuilt }: { readonly onClose: () => void; readonl
   );
 }
 
-function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser }) {
+function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: CurrentUser; readonly onDeleted: () => void }) {
   const detail = useQuery({
     queryKey: [...proposalKeys.all, 'detail', id],
     queryFn: async () => unwrap(await api.GET('/api/finance/payment-proposals/{id}', { params: { path: { id } } })),
@@ -286,12 +290,12 @@ function Detail({ id, user }: { readonly id: number; readonly user: CurrentUser 
   return (
     <>
       {detail.isError && <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />}
-      <DetailBody key={detail.data.rowVersion} p={detail.data} user={user} />
+      <DetailBody key={detail.data.rowVersion} p={detail.data} user={user} onDeleted={onDeleted} />
     </>
   );
 }
 
-function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: CurrentUser }) {
+function DetailBody({ p, user, onDeleted }: { readonly p: ProposalDetail; readonly user: CurrentUser; readonly onDeleted: () => void }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
@@ -487,7 +491,16 @@ function DetailBody({ p, user }: { readonly p: ProposalDetail; readonly user: Cu
             <button
               type="button"
               className="btn ghost"
-              onClick={() => window.confirm(t('pp.confirmDelete')) && void run(() => post('/api/finance/payment-proposals/{id}/delete'), 'pp.deleted')}
+              onClick={() =>
+                window.confirm(t('pp.confirmDelete')) &&
+                void run(async () => {
+                  await post('/api/finance/payment-proposals/{id}/delete');
+                  guard.markClean();
+                  // Întâi lista, apoi selecția: altfel fișa propunerii șterse ar rămâne deschisă.
+                  await queryClient.invalidateQueries({ queryKey: [...proposalKeys.all, 'list'] });
+                  onDeleted();
+                }, 'pp.deleted')
+              }
             >
               {t('pp.act.delete')}
             </button>

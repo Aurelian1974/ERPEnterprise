@@ -102,6 +102,58 @@ test('Contabilitate: nota manuală și șablonul recurent nu pierd ce s-a scris 
   await expect(page).not.toHaveURL(/note-recurente/);
 });
 
+// UI-18 (R236): taburile cu formulare rămân montate și ascunse; că cel ascuns chiar nu se vede ține de stiluri, deci se probează aici.
+// Conturile sunt cele livrate cu aplicația; testul nu salvează nimic.
+test('Plan de conturi: alt tab păstrează ce s-a scris, alt cont întreabă', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.goto('/finante/contabilitate/plan-de-conturi');
+  const search = page.getByRole('searchbox', { name: 'Caută după simbol sau denumire…' });
+  const account = (code: string) => page.locator('tr.clickable').filter({ has: page.getByText(code, { exact: true }) });
+  const heading = (code: string) => page.locator('aside').getByRole('heading', { level: 2, name: new RegExp(`^${code} `) });
+  const unsaved = page.getByRole('dialog', { name: 'Aveți modificări nesalvate' });
+  await search.fill('531');
+  await account('5311').click();
+  await expect(heading('5311')).toBeVisible();
+  const currency = page.locator('aside').getByLabel('Monedă (doar pentru un cont într-o singură monedă)');
+  await currency.fill('EUR');
+
+  await page.getByRole('tab', { name: 'Dimensiuni' }).click();
+  await expect(unsaved).toBeHidden();
+  await expect(currency).toBeHidden();
+  await page.getByRole('tab', { name: 'Date generale' }).click();
+  await expect(currency).toHaveValue('EUR');
+
+  await account('5314').click();
+  await unsaved.getByRole('button', { name: 'Rămân' }).click();
+  await expect(heading('5311')).toBeVisible();
+  await expect(currency).toHaveValue('EUR');
+
+  await account('5314').click();
+  await unsaved.getByRole('button', { name: 'Renunț la modificări' }).click();
+  await expect(heading('5314')).toBeVisible();
+  await expect(currency).not.toHaveValue('EUR');
+});
+
+// UI-18 (R236): luna și anul care întreabă de modificări se scriu în continuare cifră cu cifră. Numai în browser: o valoare aplicată
+// după un `await` ar fi înlocuită întâi cu cea veche, iar scrierea s-ar strica.
+test('Declarații: luna și anul se scriu de la tastatură', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.goto('/finante/declaratii/decont-tva');
+  const month = page.getByLabel('Luna');
+  await month.focus();
+  await page.keyboard.type('12', { delay: 60 });
+  // Chromium nu trece singur de la numele lunii la an.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('2025', { delay: 60 });
+  await expect(month).toHaveValue('2025-12');
+  await page.goto('/finante/declaratii/impozit-profit');
+  const year = page.getByLabel('Anul', { exact: true });
+  await year.focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('2024', { delay: 60 });
+  await expect(year).toHaveValue('2024');
+});
+
 // UI-18 (R236): câmpul Syncfusion al partenerului din Alocare revine la partenerul dinainte după „Rămân”. Partidele și partenerii
 // sunt răspunsuri pregătite în test: se verifică numai lista reală din browser, nu datele.
 test('Alocare: „Rămân” la alt partener readuce partenerul în câmp, cu lista închisă și bifele păstrate', async ({ page }) => {

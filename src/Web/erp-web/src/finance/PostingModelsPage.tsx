@@ -16,7 +16,10 @@ import { downloadFile } from './paymentOrderApi';
 import { isoToRo } from '../partners/partnerModel';
 import { cleanLines, commonComponents, linesProblem, newLine, optional, startingLines, todayIso, versionChain, type LineInput } from './postingModelModel';
 import { LoadError } from '../components/LoadError';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 
 type Model = components['schemas']['PostingModelDto'];
 type Variant = components['schemas']['PostingVariantDto'];
@@ -49,9 +52,12 @@ export function PostingModelsPage() {
   const user = useOutletContext<CurrentUser>();
   const models = useQuery({ queryKey: modelKeys.all, queryFn: async () => unwrap(await api.GET('/api/finance/posting-models')) });
   const [search, setSearch] = useState('');
-  const [picked, setPicked] = useState<number | 'new' | undefined>();
   const list = (models.data ?? []).filter((m) => `${m.name} ${m.eventType}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const modelId = picked ?? list[0]?.id;
+  const selection = useGuardedSelection<number, 'new'>(
+    list.map((m) => m.id),
+    NEW_MODE,
+  );
+  const modelId = selection.current;
   const canManage = user.permissions.includes('Fin.PostingModel.Manage');
   const reading = useExclusive({ blocksScreen: false });
   const [exportError, setExportError] = useState<string | undefined>();
@@ -80,7 +86,7 @@ export function PostingModelsPage() {
             {t('models.export')}
           </button>
           {canManage && (
-            <button type="button" className="btn primary" onClick={() => setPicked('new')}>
+            <button type="button" className="btn primary" onClick={() => void selection.select('new')}>
               <Plus size={16} aria-hidden="true" />
               {t('models.newModel')}
             </button>
@@ -95,7 +101,7 @@ export function PostingModelsPage() {
           <table className="partner-list cash-list">
             <tbody>
               {list.map((m) => (
-                <tr key={m.id} className={m.id === modelId ? 'picked' : undefined} onClick={() => setPicked(m.id)}>
+                <tr key={m.id} className={m.id === modelId ? 'picked' : undefined} onClick={() => void selection.select(m.id)}>
                   <td>
                     <span className="strong">{m.name}</span>
                     <div className="muted small mono">{m.eventType}</div>
@@ -106,8 +112,8 @@ export function PostingModelsPage() {
             </tbody>
           </table>
         </section>
-        {modelId === 'new' ? (
-          <NewModel templateId={models.data?.[0]?.id} onCancel={() => setPicked(undefined)} onCreated={setPicked} />
+        {selection.selected === 'new' ? (
+          <NewModel templateId={models.data?.[0]?.id} onCancel={() => selection.set(undefined)} onCreated={selection.set} />
         ) : (
           modelId !== undefined && <ModelDetail key={modelId} id={modelId} canManage={canManage} />
         )}
@@ -138,21 +144,31 @@ function ModelDetail({ id, canManage }: { readonly id: number; readonly canManag
     );
   }
   const variant = m.variants.find((v) => v.id === variantId) ?? m.variants.find((v) => v.isActive) ?? m.variants[0];
+  const leave = (next: () => void) =>
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) next();
+    });
+  const pickVariant = (next: number) => {
+    // Varianta nouă în curs de completare rămâne pe ecran la alegerea alteia, deci nu se pierde nimic.
+    if (adding || next === variant?.id) setVariantId(next);
+    else leave(() => setVariantId(next));
+  };
   return (
     <section className="card" aria-label={m.name}>
+      {model.isError && <LoadError message={model.error.message} onRetry={() => void model.refetch()} />}
       <h2>
         {m.name} <span className="muted mono small">{m.eventType}</span> {m.isSystem && <span className="pill">{t('models.shipped')}</span>}
       </h2>
       <p className="muted small">{t('models.journal', { journal: `${m.journalCode} · ${m.journalName}` })}</p>
       <div className="chips" role="group" aria-label={t('models.variant')}>
         {m.variants.map((v) => (
-          <button key={v.id} type="button" className={v.id === variant?.id ? 'chip on' : 'chip'} onClick={() => setVariantId(v.id)}>
+          <button key={v.id} type="button" className={v.id === variant?.id ? 'chip on' : 'chip'} onClick={() => pickVariant(v.id)}>
             {v.priority} · {v.name}
             {v.isActive ? '' : ` (${t('models.inactive')})`}
           </button>
         ))}
         {canManage && !adding && (
-          <button type="button" className="chip" onClick={() => setAdding(true)}>
+          <button type="button" className="chip" onClick={() => leave(() => setAdding(true))}>
             <Plus size={14} aria-hidden="true" />
             {t('models.newVariant')}
           </button>
@@ -172,7 +188,7 @@ function ModelDetail({ id, canManage }: { readonly id: number; readonly canManag
         variant !== undefined && (
           <>
             <VariantLines key={`${variant.id}-${variant.rowVersion}`} model={m} variant={variant} canManage={canManage} onVersion={setVariantId} />
-            <VariantHistory variants={m.variants} current={variant} onPick={setVariantId} />
+            <VariantHistory variants={m.variants} current={variant} onPick={pickVariant} />
           </>
         )
       )}
@@ -257,6 +273,7 @@ function VariantLines({
   const [lines, setLines] = useState<LineInput[]>(() => variant.lines.map((l) => ({ ...l })));
   const used = variant.entryCount > 0;
   const [effectiveFrom, setEffectiveFrom] = useState(todayIso);
+  const guard = useDraftGuard([lines, effectiveFrom]);
   const [error, setError] = useState<string | undefined>();
   const save = exclusive(async () => {
     const problem = linesProblem(lines);
@@ -271,6 +288,7 @@ function VariantLines({
       );
       notify(saved.id === variant.id ? t('models.saved') : t('models.versionSaved', { from: isoToRo(effectiveFrom) }));
       setEditing(false);
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onVersion(saved.id);
     } catch (e) {
@@ -386,6 +404,8 @@ function VariantLines({
                 onClick={() => {
                   setEditing(false);
                   setLines(variant.lines.map((l) => ({ ...l })));
+                  setEffectiveFrom(todayIso());
+                  guard.markClean();
                 }}
               >
                 {t('common.cancel')}
@@ -403,10 +423,25 @@ function VariantLines({
               <button type="button" className="btn" onClick={() => void toggle()}>
                 {variant.isActive ? t('models.stop') : t('models.start')}
               </button>
-              <button type="button" className="btn" onClick={() => setEditingConditions(true)}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  onVersion(variant.id);
+                  setEditingConditions(true);
+                }}
+              >
                 {t('models.editConditions')}
               </button>
-              <button type="button" className="btn primary" onClick={() => setEditing(true)}>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  // Varianta deschisă implicit devine alegere: o reîncărcare care activează alta nu închide editarea.
+                  onVersion(variant.id);
+                  setEditing(true);
+                }}
+              >
                 {t('models.edit')}
               </button>
             </>
@@ -444,6 +479,7 @@ function VariantConditions({
   const [forbidden, setForbidden] = useState(variant.forbiddenFlags ?? '');
   const [validTo, setValidTo] = useState(variant.validTo ?? '');
   const [effectiveFrom, setEffectiveFrom] = useState(todayIso);
+  const guard = useDraftGuard([name, priority, documentType, partnerKind, required, forbidden, validTo, effectiveFrom]);
   const [error, setError] = useState<string | undefined>();
   const save = exclusive(async () => {
     try {
@@ -465,6 +501,7 @@ function VariantConditions({
         }),
       );
       notify(saved.id === variant.id ? t('models.saved') : t('models.versionSaved', { from: isoToRo(effectiveFrom) }));
+      guard.markClean();
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onSaved(saved.id);
     } catch (e) {
@@ -679,6 +716,7 @@ function NewVariant({
   const [forbidden, setForbidden] = useState('');
   const [validFrom, setValidFrom] = useState(todayIso);
   const [lines, setLines] = useState<LineInput[]>(() => startingLines(from?.lines));
+  const guard = useDraftGuard([name, priority, documentType, partnerKind, required, forbidden, validFrom, lines]);
   const [error, setError] = useState<string | undefined>();
   const taken = model.variants.some((v) => String(v.priority) === priority.trim() && v.validFrom === validFrom);
   const save = exclusive(async () => {
@@ -703,6 +741,7 @@ function NewVariant({
           },
         }),
       );
+      guard.markClean();
       notify(t('models.variantCreated'));
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onCreated(id);
@@ -817,6 +856,7 @@ function NewModel({
   const [journalCode, setJournalCode] = useState('');
   const [variantName, setVariantName] = useState(() => t('models.standard'));
   const [lines, setLines] = useState<LineInput[]>(() => startingLines(undefined));
+  const guard = useDraftGuard([eventType, name, journalCode, variantName, lines]);
   const [error, setError] = useState<string | undefined>();
   const journal = journalCode === '' ? (shipped[0]?.code ?? '') : journalCode;
   const save = exclusive(async () => {
@@ -829,6 +869,7 @@ function NewModel({
           body: { eventType: eventType.trim(), name: name.trim(), journalCode: journal, variantName: variantName.trim(), lines: cleanLines(lines) },
         }),
       );
+      guard.markClean();
       notify(t('models.modelCreated'));
       await queryClient.invalidateQueries({ queryKey: modelKeys.all });
       onCreated(id);

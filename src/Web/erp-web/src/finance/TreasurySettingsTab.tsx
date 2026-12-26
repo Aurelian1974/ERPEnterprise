@@ -13,7 +13,10 @@ import { formatAmount } from './cashApi';
 import { cashFlowKeys } from './cashFlowApi';
 import { BankProfiles, CardAcquirers } from './BankConfigSections';
 import { DateInput } from '../components/DateInput';
+import { unsavedChanges } from '../components/UnsavedChanges';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useMergedDraft } from '../components/useMergedDraft';
 
 type OperationType = components['schemas']['OperationTypeDto'];
 type ExpenseType = components['schemas']['ExpenseTypeDto'];
@@ -45,15 +48,21 @@ export function TreasurySettingsTab({ user }: { readonly user: CurrentUser }) {
   const canLimits = user.permissions.includes('Fin.CashLimit.Manage');
   const canBankFormats = user.permissions.includes('Fin.BankFormat.Manage');
   const [section, setSection] = useState<Section>(canConfigure ? 'operations' : canLimits ? 'limits' : 'profiles');
+  const open = (next: Section) => {
+    if (next === section) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) setSection(next);
+    });
+  };
   return (
     <section className="card" aria-label={t('config.tab.treasury')}>
       <div className="chips-row" role="tablist" aria-label={t('config.tab.treasury')}>
-        {canConfigure && <SectionButton value="operations" current={section} onSelect={setSection} label={t('settings.operations')} />}
-        {canConfigure && <SectionButton value="expenses" current={section} onSelect={setSection} label={t('settings.expenses')} />}
-        {canLimits && <SectionButton value="limits" current={section} onSelect={setSection} label={t('settings.limits')} />}
-        {canConfigure && <SectionButton value="bank" current={section} onSelect={setSection} label={t('settings.bank')} />}
-        {canBankFormats && <SectionButton value="profiles" current={section} onSelect={setSection} label={t('cfg.bank.profiles')} />}
-        {canBankFormats && <SectionButton value="acquirers" current={section} onSelect={setSection} label={t('cfg.bank.acquirers')} />}
+        {canConfigure && <SectionButton value="operations" current={section} onSelect={open} label={t('settings.operations')} />}
+        {canConfigure && <SectionButton value="expenses" current={section} onSelect={open} label={t('settings.expenses')} />}
+        {canLimits && <SectionButton value="limits" current={section} onSelect={open} label={t('settings.limits')} />}
+        {canConfigure && <SectionButton value="bank" current={section} onSelect={open} label={t('settings.bank')} />}
+        {canBankFormats && <SectionButton value="profiles" current={section} onSelect={open} label={t('cfg.bank.profiles')} />}
+        {canBankFormats && <SectionButton value="acquirers" current={section} onSelect={open} label={t('cfg.bank.acquirers')} />}
       </div>
       {section === 'operations' && canConfigure && <OperationTypes />}
       {section === 'expenses' && canConfigure && <ExpenseTypes />}
@@ -86,15 +95,15 @@ function SectionButton({
 function useSave() {
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  return async (action: () => Promise<unknown>, key: readonly string[]) => {
+  /** `saved` rulează imediat după răspunsul reușit, înaintea reîncărcării: formularul se marchează curat în același pas cu golirea lui. */
+  return async (action: () => Promise<unknown>, key: readonly string[], saved: () => void) => {
     try {
       await action();
+      saved();
       await queryClient.invalidateQueries({ queryKey: key });
       notify(t('common.saved'));
-      return true;
     } catch (e) {
       notify(e instanceof ApiError ? e.message : t('common.notSaved'), 'error');
-      return false;
     }
   };
 }
@@ -163,6 +172,18 @@ function OperationTypes() {
   });
   const categoryName = (id: number | null | undefined) => (categories.data ?? []).find((c) => c.id === id)?.name;
   const [draft, setDraft] = useState<OperationDraft | undefined>();
+  const guard = useDraftGuard(draft);
+  /** Deschide sau închide editorul; schița încărcată e punctul de pornire al modificărilor. */
+  const load = (next: OperationDraft | undefined) => {
+    setDraft(next);
+    guard.markClean();
+  };
+  const edit = (o: OperationType) => {
+    if (o.id === draft?.id && o.rowVersion === draft.rowVersion) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) load(toDraft(o));
+    });
+  };
   const save = useSave();
   const submit = exclusive(async (d: OperationDraft) => {
     const body = {
@@ -182,20 +203,22 @@ function OperationTypes() {
       isActive: d.isActive,
       rowVersion: d.rowVersion,
     };
-    const ok = await save(
+    await save(
       async () =>
         d.id === null
           ? unwrap(await api.POST('/api/finance/operation-types', { body }))
           : unwrap(await api.PUT('/api/finance/operation-types/{id}', { params: { path: { id: d.id } }, body })),
       keys.operations,
+      () => load(undefined),
     );
-    if (ok) setDraft(undefined);
   });
   if (list.data === undefined) {
     return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return (
     <>
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
+      {categories.isError && <LoadError message={categories.error.message} onRetry={() => void categories.refetch()} />}
       <div className="banner dashed">{t('settings.operations.hint')}</div>
       <table className="partner-list cash-list">
         <thead>
@@ -212,7 +235,7 @@ function OperationTypes() {
         </thead>
         <tbody>
           {list.data.map((o) => (
-            <tr key={o.id} className={o.isActive ? '' : 'inactive'} onClick={() => setDraft(toDraft(o))}>
+            <tr key={o.id} className={o.isActive ? '' : 'inactive'} onClick={() => edit(o)}>
               <td>
                 <button type="button" className="row-link mono">
                   {o.code}
@@ -234,7 +257,7 @@ function OperationTypes() {
       </table>
       {draft === undefined ? (
         <div className="actions">
-          <button type="button" className="btn ghost" onClick={() => setDraft(newOperation)}>
+          <button type="button" className="btn ghost" onClick={() => load(newOperation)}>
             {t('settings.newRow')}
           </button>
         </div>
@@ -324,7 +347,7 @@ function OperationTypes() {
             {t('field.isActive')}
           </label>
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>
+            <button type="button" className="btn ghost" onClick={() => load(undefined)}>
               {t('common.cancel')}
             </button>
             <button type="button" className="btn primary" onClick={() => void submit(draft)}>
@@ -339,15 +362,34 @@ function OperationTypes() {
 
 // ---------- Cheltuieli si diurna (cf-02) ----------
 
+type ExpenseDraft = ExpenseType & { readonly fromText: string; readonly daily: string; readonly limit: string; readonly deduction: string };
+
 function ExpenseTypes() {
   const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.expenses, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/expense-types', { signal })) });
-  const [draft, setDraft] = useState<
-    (ExpenseType & { readonly fromText: string; readonly daily: string; readonly limit: string; readonly deduction: string }) | undefined
-  >();
+  const [draft, setDraft] = useState<ExpenseDraft | undefined>();
+  const guard = useDraftGuard(draft);
+  const load = (next: ExpenseDraft | undefined) => {
+    setDraft(next);
+    guard.markClean();
+  };
+  const open = (next: ExpenseDraft) =>
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (discard) load(next);
+    });
+  const edit = (e: ExpenseType) => {
+    if (e.id === draft?.id && e.rowVersion === draft.rowVersion) return;
+    open({
+      ...e,
+      fromText: isoToRo(e.validFrom),
+      daily: e.dailyAmount?.replace('.', ',') ?? '',
+      limit: e.nonTaxableDailyLimit?.replace('.', ',') ?? '',
+      deduction: e.vatDeductionPercent.replace('.', ','),
+    });
+  };
   const save = useSave();
   const startNew = (base?: ExpenseType) =>
-    setDraft({
+    open({
       id: 0,
       code: base?.code ?? '',
       name: base?.name ?? '',
@@ -385,20 +427,21 @@ function ExpenseTypes() {
       rowVersion: isNew ? null : draft.rowVersion,
       vatDeductionPercent: parseAmount(draft.deduction) ?? '100',
     };
-    const ok = await save(
+    await save(
       async () =>
         isNew
           ? unwrap(await api.POST('/api/finance/expense-types', { body }))
           : unwrap(await api.PUT('/api/finance/expense-types/{id}', { params: { path: { id: draft.id } }, body })),
       keys.expenses,
+      () => load(undefined),
     );
-    if (ok) setDraft(undefined);
   });
   if (list.data === undefined) {
     return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
   return (
     <>
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <div className="banner dashed">{t('settings.expenses.hint')}</div>
       <table className="partner-list cash-list">
         <thead>
@@ -433,19 +476,7 @@ function ExpenseTypes() {
               </td>
               <td className="small">{e.counterGlAccountCode ?? t('common.none')}</td>
               <td>
-                <button
-                  type="button"
-                  className="btn ghost small"
-                  onClick={() =>
-                    setDraft({
-                      ...e,
-                      fromText: isoToRo(e.validFrom),
-                      daily: e.dailyAmount?.replace('.', ',') ?? '',
-                      limit: e.nonTaxableDailyLimit?.replace('.', ',') ?? '',
-                      deduction: e.vatDeductionPercent.replace('.', ','),
-                    })
-                  }
-                >
+                <button type="button" className="btn ghost small" onClick={() => edit(e)}>
                   {t('settings.edit')}
                 </button>{' '}
                 <button type="button" className="btn ghost small" onClick={() => startNew(e)}>
@@ -532,7 +563,7 @@ function ExpenseTypes() {
             {t('field.isActive')}
           </label>
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>
+            <button type="button" className="btn ghost" onClick={() => load(undefined)}>
               {t('common.cancel')}
             </button>
             <button type="button" className="btn primary" onClick={() => void submit()}>
@@ -547,21 +578,25 @@ function ExpenseTypes() {
 
 // ---------- Plafoane de numerar (cf-03) ----------
 
+interface LimitDraft {
+  readonly id: number | null;
+  readonly category: string;
+  readonly amount: string;
+  readonly action: number;
+  readonly from: string;
+  readonly to: string;
+  readonly rowVersion: string | null;
+}
+
 function CashLimits() {
   const exclusive = useExclusive();
   const list = useQuery({ queryKey: keys.limits, queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/cash-limits', { signal })) });
-  const [draft, setDraft] = useState<
-    | {
-        readonly id: number | null;
-        readonly category: string;
-        readonly amount: string;
-        readonly action: number;
-        readonly from: string;
-        readonly to: string;
-        readonly rowVersion: string | null;
-      }
-    | undefined
-  >();
+  const [draft, setDraft] = useState<LimitDraft | undefined>();
+  const guard = useDraftGuard(draft);
+  const load = (next: LimitDraft | undefined) => {
+    setDraft(next);
+    guard.markClean();
+  };
   const save = useSave();
   const submit = exclusive(async () => {
     if (draft === undefined) return;
@@ -574,30 +609,36 @@ function CashLimits() {
       validTo: draft.to === '' ? null : (roToIso(draft.to) ?? null),
       rowVersion: draft.rowVersion,
     };
-    const ok = await save(
+    await save(
       async () =>
         draft.id === null
           ? unwrap(await api.POST('/api/finance/cash-limits', { body }))
           : unwrap(await api.PUT('/api/finance/cash-limits/{id}', { params: { path: { id: draft.id } }, body })),
       keys.limits,
+      () => load(undefined),
     );
-    if (ok) setDraft(undefined);
   });
   if (list.data === undefined) {
     return list.isError ? <LoadError message={list.error.message} onRetry={() => void list.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
-  const edit = (l: CashLimit) =>
-    setDraft({
-      id: l.id,
-      category: l.category,
-      amount: l.amount.replace('.', ','),
-      action: l.action,
-      from: isoToRo(l.validFrom),
-      to: l.validTo == null ? '' : isoToRo(l.validTo),
-      rowVersion: l.rowVersion,
+  const edit = (l: CashLimit) => {
+    if (l.id === draft?.id && l.rowVersion === draft.rowVersion) return;
+    void unsavedChanges.confirmDiscard('form').then((discard) => {
+      if (!discard) return;
+      load({
+        id: l.id,
+        category: l.category,
+        amount: l.amount.replace('.', ','),
+        action: l.action,
+        from: isoToRo(l.validFrom),
+        to: l.validTo == null ? '' : isoToRo(l.validTo),
+        rowVersion: l.rowVersion,
+      });
     });
+  };
   return (
     <>
+      {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
       <div className="banner dashed">{t('settings.limits.hint')}</div>
       <table className="partner-list cash-list">
         <thead>
@@ -639,7 +680,7 @@ function CashLimits() {
           <button
             type="button"
             className="btn ghost"
-            onClick={() => setDraft({ id: null, category: 'IncasarePJ', amount: '', action: 1, from: '', to: '', rowVersion: null })}
+            onClick={() => load({ id: null, category: 'IncasarePJ', amount: '', action: 1, from: '', to: '', rowVersion: null })}
           >
             {t('settings.newOwnLimit')}
           </button>
@@ -676,7 +717,7 @@ function CashLimits() {
             <DateInput format="ro" value={draft.to} onChange={(v) => setDraft({ ...draft, to: v })} />
           </label>
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => setDraft(undefined)}>
+            <button type="button" className="btn ghost" onClick={() => load(undefined)}>
               {t('common.cancel')}
             </button>
             <button type="button" className="btn primary" onClick={() => void submit()}>
@@ -708,36 +749,44 @@ function BankSettings() {
       {t('app.loading')}
     </p>
   ) : (
-    <BankSettingsForm key={JSON.stringify(query.data)} value={query.data} />
+    <>
+      {query.isError && <LoadError message={query.error.message} onRetry={() => void query.refetch()} />}
+      <BankSettingsForm value={query.data} />
+    </>
   );
 }
+
+const toSettingsDraft = (value: FinanceSettings): FinanceSettings => ({
+  ...value,
+  cardFeeTolerancePercent: value.cardFeeTolerancePercent.replace('.', ','),
+  writeOffMaxAmountRon: value.writeOffMaxAmountRon.replace('.', ','),
+});
 
 function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
   const exclusive = useExclusive();
   const save = useSave();
-  const [draft, setDraft] = useState({
-    ...value,
-    cardFeeTolerancePercent: value.cardFeeTolerancePercent.replace('.', ','),
-    writeOffMaxAmountRon: value.writeOffMaxAmountRon.replace('.', ','),
-  });
+  // Câmpurile neatinse urmează setările recitite: salvarea le trimite pe toate, iar serverul nu are versiune după care să refuze.
+  const { draft, set, saved } = useMergedDraft(toSettingsDraft(value));
   const tolerance = parseAmount(draft.cardFeeTolerancePercent);
   const writeOff = parseAmount(draft.writeOffMaxAmountRon);
   const submit = exclusive(async () => {
     if (tolerance === null || writeOff === null) return;
+    const body = { ...draft, cardFeeTolerancePercent: tolerance, writeOffMaxAmountRon: writeOff };
     await save(
-      async () => unwrap(await api.PUT('/api/finance/settings', { body: { ...draft, cardFeeTolerancePercent: tolerance, writeOffMaxAmountRon: writeOff } })),
+      async () => unwrap(await api.PUT('/api/finance/settings', { body })),
       keys.bank,
+      () => saved(draft),
     );
   });
   return (
     <div className="settings-form">
       <label className="check">
-        <input type="checkbox" checked={draft.requireApproval} onChange={(e) => setDraft({ ...draft, requireApproval: e.target.checked })} />
+        <input type="checkbox" checked={draft.requireApproval} onChange={(e) => set({ requireApproval: e.target.checked })} />
         {t('settings.bank.requireApproval')}
       </label>
       <label>
         {t('settings.bank.autoValidate')}
-        <select className="cell-input" value={draft.autoValidateLevel} onChange={(e) => setDraft({ ...draft, autoValidateLevel: Number(e.target.value) })}>
+        <select className="cell-input" value={draft.autoValidateLevel} onChange={(e) => set({ autoValidateLevel: Number(e.target.value) })}>
           <option value={0}>{t('settings.bank.level0')}</option>
           <option value={1}>{t('settings.bank.level1')}</option>
           <option value={2}>{t('settings.bank.level2')}</option>
@@ -749,7 +798,7 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
           className="cell-input num"
           value={draft.cardFeeTolerancePercent}
           aria-invalid={tolerance === null}
-          onChange={(e) => setDraft({ ...draft, cardFeeTolerancePercent: e.target.value })}
+          onChange={(e) => set({ cardFeeTolerancePercent: e.target.value })}
         />
       </label>
       <label>
@@ -760,7 +809,7 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
           min={0}
           max={30}
           value={draft.cardSettlementDays}
-          onChange={(e) => setDraft({ ...draft, cardSettlementDays: Number(e.target.value) })}
+          onChange={(e) => set({ cardSettlementDays: Number(e.target.value) })}
         />
       </label>
       <label>
@@ -771,21 +820,17 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
           min={1}
           max={30}
           value={draft.advanceSettlementWorkingDays ?? 3}
-          onChange={(e) => setDraft({ ...draft, advanceSettlementWorkingDays: Number(e.target.value) })}
+          onChange={(e) => set({ advanceSettlementWorkingDays: Number(e.target.value) })}
         />
       </label>
       <label className="check">
-        <input
-          type="checkbox"
-          checked={draft.separateExpenseReportDuties ?? true}
-          onChange={(e) => setDraft({ ...draft, separateExpenseReportDuties: e.target.checked })}
-        />
+        <input type="checkbox" checked={draft.separateExpenseReportDuties ?? true} onChange={(e) => set({ separateExpenseReportDuties: e.target.checked })} />
         {t('settings.bank.separateDuties')}
       </label>
       <h3 className="section-title">{t('settings.settle.title')}</h3>
       <label>
         {t('settings.settle.spv')}
-        <select className="cell-input" value={draft.requireSpvInvoice} onChange={(e) => setDraft({ ...draft, requireSpvInvoice: Number(e.target.value) })}>
+        <select className="cell-input" value={draft.requireSpvInvoice} onChange={(e) => set({ requireSpvInvoice: Number(e.target.value) })}>
           <option value={2}>{t('settings.settle.spv2')}</option>
           <option value={1}>{t('settings.settle.spv1')}</option>
           <option value={0}>{t('settings.settle.spv0')}</option>
@@ -797,7 +842,7 @@ function BankSettingsForm({ value }: { readonly value: FinanceSettings }) {
           className="cell-input num"
           value={draft.writeOffMaxAmountRon}
           aria-invalid={writeOff === null}
-          onChange={(e) => setDraft({ ...draft, writeOffMaxAmountRon: e.target.value })}
+          onChange={(e) => set({ writeOffMaxAmountRon: e.target.value })}
         />
       </label>
       <div className="actions">

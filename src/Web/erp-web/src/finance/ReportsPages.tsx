@@ -15,7 +15,10 @@ import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ReportExport } from './reportExport';
 import { isoToRo } from '../partners/partnerModel';
+import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
+import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 
 type ReportRow = components['schemas']['ReportRowDto'];
 type ReportColumnDef = components['schemas']['ReportColumnDto'];
@@ -70,6 +73,26 @@ export function FinancialStatementsPage() {
   const lines = (s?.lines ?? []).filter((l) => l.formCode === form && !/\.(90|91|C1|C2)$/.test(l.rowCode));
   const forms = [...new Set((s?.lines ?? []).map((l) => l.formCode)), ...(s?.variant != null ? ['F30'] : [])];
   const path = { params: { path: { year }, query: { kind } } };
+  const canSubmit = s?.status === 3 && can('Fin.Report.StatementsSubmit');
+  // Raza `page`: depunerea intreaba numai de categoria si datele F30 nesalvate, nu de propriul numar.
+  const guard = useUnsavedChanges(canSubmit && registration.trim() !== '', 'page');
+  // Creste cand utilizatorul renunta la categoria si la datele F30 scrise: formularele lor se refac curate.
+  const [round, setRound] = useState(0);
+  const show = (nextYear: number, nextKind: number) => {
+    if (nextYear === year && nextKind === kind) return;
+    unsavedChanges.whenDiscarded(() => {
+      setYear(nextYear);
+      setKind(nextKind);
+      setRegistration('');
+    });
+  };
+  /** Calculul, generarea si depunerea pornesc de la datele salvate: ce e nesalvat se pierde numai cu acord (UI-18). */
+  const actOnSaved: Act = async (action, message) => {
+    const hadChanges = unsavedChanges.anyInForm();
+    if (!(await unsavedChanges.confirmDiscard('form'))) return;
+    if (hadChanges) setRound((r) => r + 1);
+    await act(action, message);
+  };
   return (
     <div className="page wide">
       <div className="crumb">
@@ -84,7 +107,7 @@ export function FinancialStatementsPage() {
           <button
             type="button"
             className="btn"
-            onClick={() => void act(async () => unwrap(await api.POST('/api/finance/financial-statements/{year}/calculate', path)), 'stmt.calculated')}
+            onClick={() => void actOnSaved(async () => unwrap(await api.POST('/api/finance/financial-statements/{year}/calculate', path)), 'stmt.calculated')}
           >
             {s === null ? t('stmt.calculate') : t('stmt.recalculate')}
           </button>
@@ -95,9 +118,9 @@ export function FinancialStatementsPage() {
       <div className="split">
         <section className="card" aria-label={t('menu.statements')}>
           <div className="chips-row">
-            <input type="number" className="cell-input num" aria-label={t('stmt.year')} value={year} onChange={(e) => setYear(Number(e.target.value))} />
+            <input type="number" className="cell-input num" aria-label={t('stmt.year')} value={year} onChange={(e) => show(Number(e.target.value), kind)} />
             {[1, 2].map((k) => (
-              <button key={k} type="button" className={kind === k ? 'chip on' : 'chip'} aria-pressed={kind === k} onClick={() => setKind(k)}>
+              <button key={k} type="button" className={kind === k ? 'chip on' : 'chip'} aria-pressed={kind === k} onClick={() => show(year, k)}>
                 {t(k === 1 ? 'stmt.annual' : 'stmt.semiannual')}
               </button>
             ))}
@@ -113,9 +136,7 @@ export function FinancialStatementsPage() {
             <p className="muted">{t('stmt.notCalculated')}</p>
           ) : form === 'F40' ? (
             <FixedAssetsForm lines={lines} />
-          ) : form === 'F30' ? (
-            <ManualValues year={year} kind={kind} values={s.manualValues} readOnly={s.status === 4 || !can('Fin.Report.Statements')} />
-          ) : (
+          ) : form === 'F30' ? null : (
             <table className="partner-list cash-list">
               <thead>
                 <tr>
@@ -138,6 +159,18 @@ export function FinancialStatementsPage() {
               </tbody>
             </table>
           )}
+          {/* Formular al aceleiasi situatii: ramane montat si cand se priveste alt formular (UI-18). */}
+          {s !== null && (
+            <div hidden={form !== 'F30'}>
+              <ManualValues
+                key={`${String(year)}-${String(kind)}-${String(round)}`}
+                year={year}
+                kind={kind}
+                values={s.manualValues}
+                readOnly={s.status === 4 || !can('Fin.Report.Statements')}
+              />
+            </div>
+          )}
         </section>
         <div>
           {s !== null && (
@@ -151,7 +184,7 @@ export function FinancialStatementsPage() {
                 {s.registrationNumber != null ? ` · ${t('stmt.registration', { number: s.registrationNumber })}` : ''}
               </p>
               {s.status < 4 && can('Fin.Report.Statements') && (
-                <ConfirmCategory key={`${String(s.id)}-${String(s.entityCategory)}`} year={year} kind={kind} statement={s} />
+                <ConfirmCategory key={`${String(s.id)}-${String(s.entityCategory)}-${String(round)}`} year={year} kind={kind} statement={s} />
               )}
               <p className={s.isBalanced ? 'check-ok' : 'check-bad'}>{s.isBalanced ? t('stmt.balanced') : t('stmt.unbalanced')}</p>
               {s.checks.length > 0 && (
@@ -174,7 +207,7 @@ export function FinancialStatementsPage() {
                     type="button"
                     className="btn primary"
                     onClick={() =>
-                      void act(
+                      void actOnSaved(
                         async () =>
                           unwrap(
                             await api.POST('/api/finance/financial-statements/{year}/generate', {
@@ -204,7 +237,7 @@ export function FinancialStatementsPage() {
                   </button>
                 )}
               </div>
-              {s.status === 3 && can('Fin.Report.StatementsSubmit') && (
+              {canSubmit && (
                 <div className="row-between">
                   <label>
                     {t('stmt.registrationNumber')}
@@ -215,16 +248,16 @@ export function FinancialStatementsPage() {
                     className="btn primary"
                     disabled={registration.trim() === ''}
                     onClick={() =>
-                      void act(
-                        async () =>
-                          unwrap(
-                            await api.POST('/api/finance/financial-statements/{year}/submit', {
-                              params: { path: { year } },
-                              body: { year, kind, rowVersion: s.rowVersion, registrationNumber: registration.trim() },
-                            }),
-                          ),
-                        'stmt.submitted',
-                      )
+                      void actOnSaved(async () => {
+                        unwrap(
+                          await api.POST('/api/finance/financial-statements/{year}/submit', {
+                            params: { path: { year } },
+                            body: { year, kind, rowVersion: s.rowVersion, registrationNumber: registration.trim() },
+                          }),
+                        );
+                        guard.markClean();
+                        setRegistration('');
+                      }, 'stmt.submitted')
                     }
                   >
                     {t('stmt.submit')}
@@ -416,7 +449,10 @@ export function GroupBalancePage() {
             <ReportExport path={`/api/finance/group-balance/${String(r.runId)}/export`} query={{}} fileName={`Balanta_grup_${r.chartCode}_${month}`} />
           )}
         </div>
-        {alternative.length === 0 && <p className="muted">{t('group.noCharts')}</p>}
+        {charts.isError && <LoadError message={charts.error.message} onRetry={() => void charts.refetch()} />}
+        {charts.data !== undefined && alternative.length === 0 && <p className="muted">{t('group.noCharts')}</p>}
+        {run.isError && <LoadError message={run.error.message} onRetry={() => void run.refetch()} />}
+        {differences.isError && <LoadError message={differences.error.message} onRetry={() => void differences.refetch()} />}
         {r !== undefined && (
           <table className="partner-list cash-list">
             <thead>
@@ -498,9 +534,12 @@ export function DefinedReportsPage() {
   const can = useCan();
   const { act, error } = useAct();
   const list = useQuery({ queryKey: ['finance', 'report-definitions'], queryFn: async () => unwrap(await api.GET('/api/finance/report-definitions')) });
-  const [picked, setPicked] = useState<number | 'new' | undefined>();
   const items = list.data ?? [];
-  const current = picked ?? items[0]?.id;
+  const selection = useGuardedSelection(
+    items.map((i) => i.id),
+    NEW_MODE,
+  );
+  const current = selection.current;
   return (
     <div className="page wide">
       <div className="crumb">
@@ -512,7 +551,7 @@ export function DefinedReportsPage() {
           <div className="sub2">{t('rep.subtitle')}</div>
         </div>
         {can('Fin.Report.Define') && (
-          <button type="button" className="btn primary" onClick={() => setPicked('new')}>
+          <button type="button" className="btn primary" onClick={() => void selection.select('new')}>
             {t('rep.new')}
           </button>
         )}
@@ -529,7 +568,7 @@ export function DefinedReportsPage() {
                   {items
                     .filter((i) => i.kind === kind)
                     .map((i) => (
-                      <tr key={i.id} className={i.id === current ? 'picked' : undefined} onClick={() => setPicked(i.id)}>
+                      <tr key={i.id} className={i.id === current ? 'picked' : undefined} onClick={() => void selection.select(i.id)}>
                         <td>
                           <span className="strong">{i.name}</span>
                           <div className="muted small">
@@ -543,8 +582,8 @@ export function DefinedReportsPage() {
             </div>
           ))}
         </section>
-        {current === 'new' ? (
-          <ReportEditor key="new" act={act} onSaved={(id) => setPicked(id)} />
+        {selection.selected === 'new' ? (
+          <ReportEditor key="new" act={act} onSaved={selection.set} />
         ) : (
           current !== undefined && <ReportDetail key={current} id={current} act={act} canDefine={can('Fin.Report.Define')} />
         )}
@@ -569,16 +608,23 @@ function ReportDetail({ id, act, canDefine }: { readonly id: number; readonly ac
     queryFn: async () => unwrap(await api.GET('/api/finance/report-definitions/{id}/run', { params: { path: { id }, query: { from, to } } })),
   });
   const d = def.data;
+  const loadError = def.isError && <LoadError message={def.error.message} onRetry={() => void def.refetch()} />;
   if (d === undefined) {
-    return <section className="card" />;
+    return <section className="card">{loadError}</section>;
   }
   if (edit) {
-    return <ReportEditor initial={d} act={act} onSaved={() => setEdit(false)} />;
+    return (
+      <div>
+        {loadError}
+        <ReportEditor initial={d} act={act} onSaved={() => setEdit(false)} />
+      </div>
+    );
   }
   const columns = result.data?.columns ?? [];
   const values = new Map((result.data?.rows ?? []).map((r) => [r.rowCode, r.values ?? [r.current]]));
   return (
     <section className="card" aria-label={d.name}>
+      {loadError}
       <h2>
         {d.name} <span className="pill">{t(d.kind === 1 ? 'rep.readOnly' : 'rep.ownShort')}</span>
       </h2>
@@ -662,6 +708,7 @@ function ReportEditor({
   const [name, setName] = useState(initial?.name ?? '');
   const [rows, setRows] = useState<ReportRow[]>(initial?.rows.map((r) => ({ ...r })) ?? [emptyRow(1)]);
   const [columns, setColumns] = useState<ReportColumnDef[]>(initial?.columns?.map((c) => ({ ...c })) ?? []);
+  const guard = useDraftGuard([code, name, rows, columns]);
   const companies = useOutletContext<CurrentUser>().companies;
   const update = (i: number, patch: Partial<ReportRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const updateColumn = (i: number, patch: Partial<ReportColumnDef>) => setColumns(columns.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -688,6 +735,7 @@ function ReportEditor({
         initial === undefined
           ? unwrap(await api.POST('/api/finance/report-definitions', { body }))
           : unwrap(await api.PUT('/api/finance/report-definitions/{id}', { params: { path: { id: initial.id } }, body }));
+      guard.markClean();
       onSaved(id);
     }, 'rep.saved');
   return (
@@ -940,6 +988,7 @@ type ManualValue = components['schemas']['StatementManualValueDto'];
 function ConfirmCategory({ year, kind, statement }: { readonly year: number; readonly kind: number; readonly statement: Statement }) {
   const { act, error } = useAct();
   const [category, setCategory] = useState(statement.entityCategory);
+  const guard = useDraftGuard([category]);
   return (
     <div className="row-between">
       <label>
@@ -957,16 +1006,15 @@ function ConfirmCategory({ year, kind, statement }: { readonly year: number; rea
         className="btn"
         disabled={statement.categoryConfirmed && category === statement.entityCategory}
         onClick={() =>
-          void act(
-            async () =>
-              unwrap(
-                await api.POST('/api/finance/financial-statements/{year}/category', {
-                  params: { path: { year } },
-                  body: { year, kind, category, rowVersion: statement.rowVersion },
-                }),
-              ),
-            'stmt.categorySaved',
-          )
+          void act(async () => {
+            unwrap(
+              await api.POST('/api/finance/financial-statements/{year}/category', {
+                params: { path: { year } },
+                body: { year, kind, category, rowVersion: statement.rowVersion },
+              }),
+            );
+            guard.markClean();
+          }, 'stmt.categorySaved')
         }
       >
         {t('stmt.confirmCategory')}
@@ -1038,15 +1086,24 @@ function ManualValues({
   const [element, setElement] = useState('');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
+  const guard = useUnsavedChanges(!readOnly && (element !== '' || value !== '' || reason !== ''));
   const save = (elementCode: string, amountValue: string | null, why: string | null) =>
     void act(
-      async () =>
+      async () => {
         unwrap(
           await api.PUT('/api/finance/financial-statements/{year}/manual-values', {
             params: { path: { year } },
             body: { year, kind, elementCode, amount: amountValue, reason: why },
           }),
-        ),
+        );
+        // Scoaterea unui element (fara suma) nu salveaza randul care se completeaza.
+        if (amountValue !== null) {
+          guard.markClean();
+          setElement('');
+          setValue('');
+          setReason('');
+        }
+      },
       amountValue === null ? 'stmt.manualRemoved' : 'stmt.manualSaved',
     );
   return (
@@ -1095,12 +1152,7 @@ function ManualValues({
             type="button"
             className="btn"
             disabled={element === '' || value.trim() === '' || reason.trim() === ''}
-            onClick={() => {
-              save(element, value.trim().replace(',', '.'), reason.trim());
-              setElement('');
-              setValue('');
-              setReason('');
-            }}
+            onClick={() => save(element, value.trim().replace(',', '.'), reason.trim())}
           >
             {t('stmt.addManual')}
           </button>

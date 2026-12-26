@@ -27,6 +27,7 @@ const mounted = new Map<string, { readonly isDirty: boolean; readonly scope: Cha
 const listeners = new Set<Listener>();
 let pending: ((discard: boolean) => void) | undefined;
 const formsDirty = () => [...dirty.values()].includes('form');
+const nothingToLose = (only?: 'form') => (only === 'form' ? !formsDirty() : dirty.size === 0);
 
 const emit = () => {
   for (const listener of listeners) {
@@ -70,7 +71,7 @@ export const unsavedChanges = {
    * deschisa (alt rand, alt tab al ecranului); fara argument, de tot ce e nesalvat.
    */
   confirmDiscard(only?: 'form'): Promise<boolean> {
-    if (only === 'form' ? !formsDirty() : dirty.size === 0) {
+    if (nothingToLose(only)) {
       return Promise.resolve(true);
     }
     pending?.(false);
@@ -89,6 +90,21 @@ export const unsavedChanges = {
         emit();
       };
       emit();
+    });
+  },
+  /**
+   * Pentru campurile de filtrare scrise de la tastatura (luna, anul): fara modificari nesalvate, actiunea ruleaza pe loc. Dupa
+   * un `await`, React ar pune intai valoarea veche inapoi in camp si ar strica scrierea cifra cu cifra.
+   */
+  whenDiscarded(action: () => void, only?: 'form'): void {
+    if (nothingToLose(only)) {
+      action();
+      return;
+    }
+    void this.confirmDiscard(only).then((discard) => {
+      if (discard) {
+        action();
+      }
     });
   },
   /** Exista o confirmare ceruta de confirmDiscard care asteapta raspuns. */
