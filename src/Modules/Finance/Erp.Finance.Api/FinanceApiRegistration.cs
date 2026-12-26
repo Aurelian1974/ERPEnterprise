@@ -901,7 +901,8 @@ public static class FinanceApiRegistration
             .WithName("SavePartnerFinanceProfile").Produces<byte[]>().Problems();
         finance.MapPost("/allocations", (AllocateManually body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("AllocateManually").Produces<AllocationsCreatedDto>().Problems();
-        finance.MapGet("/write-offs/threshold", (ISender sender, CancellationToken ct) => sender.Send(new GetWriteOffThreshold(), ct))
+        finance.MapGet("/write-offs/threshold", async (ISender sender, CancellationToken ct) =>
+                Results.Json(await sender.Send(new GetWriteOffThreshold(), ct).ConfigureAwait(false)))
             .WithName("GetWriteOffThreshold").Produces<string>().Problems();
         finance.MapPost("/write-offs", (CreateWriteOffs body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("CreateWriteOffs").Produces<IReadOnlyList<int>>().Problems();

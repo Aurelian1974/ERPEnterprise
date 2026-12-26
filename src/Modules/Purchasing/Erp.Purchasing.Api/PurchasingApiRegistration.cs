@@ -196,8 +196,8 @@ public static class PurchasingApiRegistration
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapGet("/orders/{id:long}/revisions", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrderRevisions(id), ct))
             .WithName("GetPurchaseOrderRevisions").Produces<IReadOnlyList<PurchaseOrderRevisionRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
-        purchasing.MapGet("/orders/{id:long}/revisions/{revision:int}", (long id, int revision, ISender sender, CancellationToken ct) =>
-                sender.Send(new GetPurchaseOrderRevisionSnapshot(id, (short)revision), ct))
+        purchasing.MapGet("/orders/{id:long}/revisions/{revision:int}", async (long id, int revision, ISender sender, CancellationToken ct) =>
+                Results.Json(await sender.Send(new GetPurchaseOrderRevisionSnapshot(id, (short)revision), ct).ConfigureAwait(false)))
             .WithName("GetPurchaseOrderRevisionSnapshot").Produces<string>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapPost("/orders/{id:long}/close", (long id, CloseLineBody body, ISender sender, CancellationToken ct) =>
                 sender.Send(new ClosePurchaseOrderLine(id, body.LineId, body.Reason, body.SupplierFault ?? true), ct))
@@ -370,7 +370,8 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/needs/lines/{lineId:long}/code", (long lineId, CodePurchaseNeedLine body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { LineId = lineId }, ct))
             .WithName("CodePurchaseNeedLine").Produces<long>().ProducesProblem(StatusCodes.Status409Conflict);
-        purchasing.MapPost("/needs/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidatePurchaseNeed(id), ct))
+        purchasing.MapPost("/needs/{id:long}/validate", async (long id, ISender sender, CancellationToken ct) =>
+                Results.Json(await sender.Send(new ValidatePurchaseNeed(id), ct).ConfigureAwait(false)))
             .WithName("ValidatePurchaseNeed").Produces<string>().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/needs/{id:long}/orders", (long id, ISender sender, CancellationToken ct) => sender.Send(new GenerateOrdersFromNeed(id), ct))
             .WithName("GenerateOrdersFromNeed").Produces<NeedGenerated>().ProducesProblem(StatusCodes.Status409Conflict);
@@ -447,7 +448,8 @@ public static class PurchasingApiRegistration
             .WithName("SaveSupplierEvaluation").Produces<EvaluationHeaderDto>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/evaluations/{id:long}/refresh", (long id, ISender sender, CancellationToken ct) => sender.Send(new RefreshEvaluationIndicators(id), ct))
             .WithName("RefreshEvaluationIndicators").Produces<int>().ProducesProblem(StatusCodes.Status409Conflict);
-        purchasing.MapPost("/evaluations/{id:long}/submit", (long id, ISender sender, CancellationToken ct) => sender.Send(new SubmitSupplierEvaluation(id), ct))
+        purchasing.MapPost("/evaluations/{id:long}/submit", async (long id, ISender sender, CancellationToken ct) =>
+                Results.Json(await sender.Send(new SubmitSupplierEvaluation(id), ct).ConfigureAwait(false)))
             .WithName("SubmitSupplierEvaluation").Produces<string>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/evaluations/{id:long}/approve", (long id, ISender sender, CancellationToken ct) => sender.Send(new ApproveSupplierEvaluation(id), ct))
             .WithName("ApproveSupplierEvaluation").Produces<DateOnly>().ProducesProblem(StatusCodes.Status409Conflict);
