@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Erp.Core.Contracts;
 using Erp.Inventory.Contracts;
 using Erp.Sales.Application;
@@ -31,6 +32,7 @@ public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : Sales
     {
         services.AddSingleton<IStockLedger, FakeStockLedger>();
         services.AddSingleton<IViesClient, FakeVies>();
+        services.AddSingleton<ISystemContextScope, EnteredCompanies>();
     }
 
     /// <summary>Un serviciu (rularea in masa, planurile scadente) in scope-ul lui, fara tranzactie: fiecare comanda trimisa are tranzactia ei.</summary>
@@ -281,6 +283,27 @@ public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : Sales
 
     [Fact]
     [Trait("Criteriu", "02.03-V5-A3")]
+    public async Task The_automatic_mass_invoicing_runs_only_at_the_hour_of_the_company_and_only_when_it_is_on()
+    {
+        await Ensure();
+        Task Set(int mode, string at) => Query<int>("UPDATE sales.SalesSettings SET MassInvoicingMode = @Mode, MassInvoicingTime = @At WHERE CompanyId = @C; SELECT 1;",
+            new { Mode = mode, At = at, C = Database.CompanyId });
+        Task RunAt(int hour) => Run(sp => new Infrastructure.Invoices.MassInvoicingJob(sp.GetRequiredService<IServiceScopeFactory>(), new AtHour(hour),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Invoices.MassInvoicingJob>.Instance).RunAsync(Ct));
+
+        await Set(1, "23:59");
+        await RunAt(22);
+        await Set(0, "23:59");
+        await RunAt(23);
+        Assert.Empty(EnteredCompanies.All);
+        await Set(1, "23:59");
+        await RunAt(23);
+        Assert.Equal([Database.CompanyId], EnteredCompanies.All);
+        await Set(0, "20:00");
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A3")]
     [Trait("Regula", "NET-14")]
     public async Task The_mass_invoicing_proposal_rounds_the_open_rest_of_a_note_with_the_rounding_mode_of_the_company()
     {
@@ -418,5 +441,27 @@ public sealed class InvoicingV52IntegrationTests(SalesDatabase database) : Sales
         // Validate: toate liniile au ca sursa un document validat inaintea blocarii.
         Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(consignment.Id, consignment.RowVersion))).Status);
         Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(final.Id, settled.RowVersion))).Status);
+    }
+
+    /// <summary>Ceasul jobului: azi, in Romania, la ora data.</summary>
+    private sealed class AtHour(int hour) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            var local = RomaniaTime.Today(System).ToDateTime(new TimeOnly(hour, 20));
+            return new DateTimeOffset(local, RomaniaTime.Zone.GetUtcOffset(local)).ToUniversalTime();
+        }
+    }
+
+    /// <summary>Contextul de sistem al Worker-ului: tine minte firmele pentru care ruleaza jobul.</summary>
+    private sealed class EnteredCompanies(ICurrentContext context) : ISystemContextScope
+    {
+        public static ConcurrentQueue<int> All { get; } = new();
+
+        public void Enter(int companyId, Guid? correlationId = null)
+        {
+            All.Enqueue(companyId);
+            ((FakeContext)context).CompanyId = companyId;
+        }
     }
 }

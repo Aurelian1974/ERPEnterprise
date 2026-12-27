@@ -99,10 +99,11 @@ public sealed class ReservationStore(IDbSession session) : IReservationStore
                 Reason = Text(trigger.Text), UserId = userId,
             }, ct)).ConfigureAwait(false)).ToList());
 
-    public async Task<IReadOnlyList<StockKeyRef>> LotKeysAsync(int lotId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<StockKeyRef>> LotKeysAsync(int companyId, int lotId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<StockKeyRef>(session.Sql("""
-            SELECT DISTINCT WarehouseId, DepotKey, ItemVariantId FROM inv.Stock WHERE LotId = @LotId AND (QtyOnHand <> 0 OR ReservedQty <> 0);
-            """, new { LotId = lotId }, ct)).ConfigureAwait(false)).ToList();
+            SELECT DISTINCT WarehouseId, DepotKey, ItemVariantId FROM inv.Stock
+            WHERE CompanyId = @CompanyId AND LotId = @LotId AND (QtyOnHand <> 0 OR ReservedQty <> 0);
+            """, new { CompanyId = companyId, LotId = lotId }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<(IReadOnlyList<ReservationChange> Expired, IReadOnlyList<ReservationExpiryLine> Warnings)> ExpireScanAsync(int companyId, DateTime nowUtc,
         int userId, CancellationToken ct)

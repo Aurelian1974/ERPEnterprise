@@ -118,7 +118,8 @@ internal sealed class GetDocumentTraceHandler(IDocumentLinkService links, IPurch
             result.Add(new TraceNodeDto(type, id, node.Depth, node.Parent?.DocumentType, node.Parent?.DocumentId, d?.Number, d?.DocDate, d?.Status, d?.PartnerName, d?.ValueRon,
                 d?.ValidatedByName, d?.Pending, [.. node.Links.GroupBy(l => (l.ConsumptionGroup, l.State))
                     .Select(g => new TraceLinkDto(g.Key.ConsumptionGroup, g.Sum(x => x.Qty ?? 0m), g.Any(x => x.Amount is not null) ? g.Sum(x => x.Amount ?? 0m) : null, g.Key.State))],
-                paid, TraceRules.IsCancelled(d?.Status) || node.Links.Count > 0 && node.Links.All(l => l.State == 0)));
+                // Legaturile inchise arata anulat numai documentul facut din cel cerut, nu si sursa lui (comanda unui NIR stornat ramane in lucru).
+                paid, TraceRules.IsCancelled(d?.Status) || (node.Depth > 0 && node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
             foreach (var a in attached.Where(a => a.ParentType == type && a.ParentId == id))
             {
                 var sign = node.Depth < 0 ? -1 : 1;

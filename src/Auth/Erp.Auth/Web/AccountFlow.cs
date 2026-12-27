@@ -45,6 +45,9 @@ public sealed class AccountFlow(
     public const string HomePath = "/";
     public const string Issuer = "ERP";
 
+    // La fiecare reluare a trecut scrierea altei cereri pe acelasi cont.
+    private const int MaxKeyRetries = 20;
+
     public Task RecordAsync(string userName, UserAccount? user, bool success, string? failureReason)
     {
         var request = http.HttpContext!;
@@ -264,21 +267,38 @@ public sealed class AccountFlow(
     /// <summary>
     /// Cheia TOTP a contului (creată la prima cerere și păstrată până la confirmare, ca să nu se schimbe între afișare și
     /// verificare), cu codul QR pentru aplicația de autentificare. Comună paginii /account/2fa și API-ului din „Contul meu”.
+    /// Cheia arătată e mereu cea salvată (R168): la o scriere simultană a contului se ia cheia creată de cealaltă cerere sau se reia crearea;
+    /// <c>null</c> = 2FA s-a activat între timp, deci cheia nu se mai arată, iar <paramref name="user"/> e recitit.
     /// </summary>
-    public async Task<AuthenticatorSetup> AuthenticatorSetupAsync(UserAccount user)
+    public async Task<AuthenticatorSetup?> AuthenticatorSetupAsync(UserAccount user)
     {
-        var key = await users.GetAuthenticatorKeyAsync(user);
-        if (string.IsNullOrEmpty(key))
+        string? key;
+        for (var retry = 0; string.IsNullOrEmpty(key = await users.GetAuthenticatorKeyAsync(user)); retry++)
         {
-            await users.ResetAuthenticatorKeyAsync(user);
-            await signIn.RefreshSignInAsync(user);
-            key = await users.GetAuthenticatorKeyAsync(user);
+            var created = await users.ResetAuthenticatorKeyAsync(user);
+            if (created.Succeeded)
+            {
+                await signIn.RefreshSignInAsync(user);
+                continue;
+            }
+
+            if (retry == MaxKeyRetries || created.Errors.All(e => e.Code != nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+            {
+                throw new InvalidOperationException("Cheia 2FA nu s-a salvat: " + string.Join("; ", created.Errors.Select(e => e.Code)));
+            }
+
+            user.AuthenticatorKeyEncrypted = null; // cheia nesalvata
+            await ReloadAsync(user);
+            if (user.TwoFactorEnabled)
+            {
+                return null;
+            }
         }
 
         var uri = $"otpauth://totp/{Uri.EscapeDataString(Issuer)}:{Uri.EscapeDataString(user.UserName)}?secret={key}&issuer={Uri.EscapeDataString(Issuer)}&digits=6";
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
         var qr = new SvgQRCode(data).GetGraphic(4, "#0b1f3a", "#ffffff", drawQuietZones: false);
-        return new AuthenticatorSetup(string.Join(' ', key!.Chunk(4).Select(chunk => new string(chunk))), qr);
+        return new AuthenticatorSetup(string.Join(' ', key.Chunk(4).Select(chunk => new string(chunk))), qr);
     }
 }

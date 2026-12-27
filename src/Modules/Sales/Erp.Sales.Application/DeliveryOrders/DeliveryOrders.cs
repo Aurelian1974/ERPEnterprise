@@ -83,7 +83,7 @@ public interface IDeliveryOrderStore
     Task<IReadOnlyList<long>> CloseOrderRestAsync(int companyId, IReadOnlyList<OrderLineRestClose> lines, int userId, CancellationToken ct);
 
     /// <summary>Marcheaza de refacut dispozitiile deschise (lansate, in pregatire, pregatite) ale alegerilor date; intoarce dispozitiile marcate.</summary>
-    Task<IReadOnlyList<long>> MarkReworkAsync(int companyId, IReadOnlyCollection<long> pickIds, CancellationToken ct);
+    Task<IReadOnlyList<long>> MarkReworkAsync(int companyId, IReadOnlyCollection<long> pickIds, int userId, CancellationToken ct);
 }
 
 // ---------- Cereri ----------

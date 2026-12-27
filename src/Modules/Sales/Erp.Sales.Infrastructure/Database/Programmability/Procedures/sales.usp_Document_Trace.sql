@@ -8,19 +8,28 @@ BEGIN
     -- l-a validat si ce asteapta ramura: comanda nelivrata (NOT_DELIVERED), aviz nefacturat (NOT_INVOICED), retur fara decizie (RETURN_UNDECIDED), nota de
     -- credit in aprobare (CREDIT_APPROVAL), factura restanta (OVERDUE). Legaturile vin din Nucleu (core.DocumentLink), citite de aplicatie. Documentele altor
     -- firme sau tipurile necunoscute nu apar.
+    -- SalesOrder.Status: 3 confirmata. SalesDeliveryNote.Status: 3 validat, 4 inchis, 6 plecat, 7 livrat. SalesInvoice.Status: 3 validata, 9 anulata;
+    -- ApprovalStatus: 1 in asteptare. CustomerReturn.Status: 3 receptionat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @D TABLE (DocType varchar(40) NOT NULL, DocId bigint NOT NULL, PRIMARY KEY (DocType, DocId));
     INSERT INTO @D SELECT DISTINCT DocType, DocId FROM OPENJSON(@Docs) WITH (DocType varchar(40), DocId bigint);
 
-    -- Notele de credit nu au legatura in Nucleu: se ataseaza facturii pe care o corecteaza (linia cu OriginalInvoiceId). Al doilea set le leaga de parinte.
-    DECLARE @A TABLE (ParentId bigint NOT NULL, DocId bigint NOT NULL, PRIMARY KEY (ParentId, DocId));
+    -- Notele de credit nu au legatura in Nucleu: se ataseaza facturii pe care o corecteaza (linia cu OriginalInvoiceId) si returului din care vin. Al doilea
+    -- set le leaga de parinte, factura inaintea returului.
+    DECLARE @A TABLE (ParentType varchar(40) NOT NULL, ParentId bigint NOT NULL, DocId bigint NOT NULL, PRIMARY KEY (ParentType, ParentId, DocId));
     INSERT INTO @A
-    SELECT DISTINCT il.OriginalInvoiceId, c.Id
+    SELECT DISTINCT 'Sales.Invoice', il.OriginalInvoiceId, c.Id
     FROM sales.SalesInvoiceLine AS il JOIN sales.SalesInvoice AS c ON c.Id = il.InvoiceId
     WHERE c.CompanyId = @CompanyId AND c.IsReversal = 1 AND c.[Status] <> 9
       AND il.OriginalInvoiceId IN (SELECT DocId FROM @D WHERE DocType IN ('Sales.Invoice', 'Sales.CreditNote'))
+      AND NOT EXISTS (SELECT 1 FROM @D AS d WHERE d.DocId = c.Id AND d.DocType IN ('Sales.Invoice', 'Sales.CreditNote'));
+    INSERT INTO @A
+    SELECT 'Sales.CustomerReturn', c.CustomerReturnId, c.Id
+    FROM sales.SalesInvoice AS c
+    WHERE c.CompanyId = @CompanyId AND c.IsReversal = 1 AND c.[Status] <> 9
+      AND c.CustomerReturnId IN (SELECT DocId FROM @D WHERE DocType = 'Sales.CustomerReturn')
       AND NOT EXISTS (SELECT 1 FROM @D AS d WHERE d.DocId = c.Id AND d.DocType IN ('Sales.Invoice', 'Sales.CreditNote'));
     INSERT INTO @D SELECT DISTINCT 'Sales.CreditNote', DocId FROM @A;
 
@@ -64,6 +73,6 @@ BEGIN
         WHERE d.DocType = 'Sales.CustomerReturn' AND r.Id = d.DocId AND r.CompanyId = @CompanyId
     ) AS x;
 
-    SELECT 'Sales.Invoice' AS ParentType, ParentId, 'Sales.CreditNote' AS DocType, DocId FROM @A;
+    SELECT ParentType, ParentId, 'Sales.CreditNote' AS DocType, DocId FROM @A ORDER BY CASE ParentType WHEN 'Sales.Invoice' THEN 0 ELSE 1 END, ParentId, DocId;
 END;
 GO

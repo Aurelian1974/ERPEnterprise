@@ -158,6 +158,12 @@ public sealed class RetailValuationIntegrationTests(InventoryDatabase database) 
 
         var sale = (await Post(Today, Line("POS_SALE", store, variant, -2))).Movements.Single();
         Assert.Equal((-26.64m, -2.64m), await Retail(sale.MovementId));
+
+        // Pretul la zi pentru celelalte module (NIR-ul la amanunt), numai pentru gestiunile firmei curente (SP-25).
+        Task<IReadOnlyDictionary<int, decimal>> Prices(int? companyId) => WithService<IRetailPriceReader, IReadOnlyDictionary<int, decimal>>(
+            r => r.GetPricesAsync(store, [variant], Today, Ct), companyId);
+        Assert.Equal(13.32m, (await Prices(null))[variant]);
+        Assert.Empty(await Prices(Database.OtherCompanyId));
     }
 
     [Fact]

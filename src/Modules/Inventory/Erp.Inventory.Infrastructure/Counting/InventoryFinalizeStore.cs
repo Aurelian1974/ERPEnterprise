@@ -50,10 +50,9 @@ public sealed class InventoryFinalizeStore(IDbSession session) : IInventoryFinal
                 (InventoryCountType)h.CountType, h.HandoverId), lines, corrections, reasons);
         });
 
-    public Task LinkLotChangeAsync(int companyId, int lotChangeId, long countId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Sql(
-            "UPDATE inv.LotChange SET InventoryCountId = @CountId WHERE Id = @Id AND CompanyId = @CompanyId AND InventoryCountId IS NULL;",
-            new { CountId = countId, Id = lotChangeId, CompanyId = companyId }, ct));
+    public Task LinkLotChangeAsync(int companyId, int lotChangeId, long countId, int userId, CancellationToken ct) =>
+        Translated(() => session.Connection.ExecuteAsync(session.Proc("inv.usp_LotChange_LinkCount",
+            new { CompanyId = companyId, Id = lotChangeId, InventoryCountId = countId, UserId = userId }, ct)));
 
     public Task<FinalizeResult> EndAsync(int companyId, long id, string? differenceNumber, DateOnly accountingDate, int? lotChangeId,
         IReadOnlyList<(long DifferenceId, long MovementId)> movements, int userId, CancellationToken ct)

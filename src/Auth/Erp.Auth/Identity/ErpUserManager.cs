@@ -97,4 +97,21 @@ public sealed class ErpUserManager(
         await ((IUserTwoFactorRecoveryCodeStore<UserAccount>)Store).ReplaceCodesAsync(user, codes, CancellationToken);
         return codes;
     }
+
+    /// <summary>
+    /// Codul de rezerva se consuma direct in ids.UserRecoveryCode, tot fara scrierea contului de dupa: refuzata de ConcurrencyStamp, dadea drept
+    /// gresit un cod corect, deja consumat, si il numara ca incercare esuata (R170).
+    /// </summary>
+    public override async Task<IdentityResult> RedeemTwoFactorRecoveryCodeAsync(UserAccount user, string code)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(user);
+        if (!await ((IUserTwoFactorRecoveryCodeStore<UserAccount>)Store).RedeemCodeAsync(user, code, CancellationToken))
+        {
+            return IdentityResult.Failed(ErrorDescriber.RecoveryCodeRedemptionFailed());
+        }
+
+        attempt.RedeemedCode = (user, code);
+        return IdentityResult.Success;
+    }
 }

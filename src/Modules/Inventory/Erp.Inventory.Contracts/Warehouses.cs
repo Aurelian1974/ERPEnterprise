@@ -103,6 +103,7 @@ public sealed record DepotDto(int Id, int CompanyId, string Code, string Name, i
 /// <summary>
 /// Prețurile cu amănuntul (cu TVA) ale unei gestiuni la preț cu amănuntul (S3 3.7, inv.RetailPrice), la o dată: cel mai recent preț valabil pe variantă. Achizițiile
 /// arată pe NIR valoarea la amănunt și adaosul înainte de validare (A4 4.8); variantele fără preț lipsesc din rezultat (validarea le refuză, 54008).
+/// Gestiunea altei firme nu are prețuri pentru apelant.
 /// </summary>
 public interface IRetailPriceReader
 {
@@ -118,7 +119,10 @@ public interface IStockCostReader
     Task<IReadOnlyDictionary<int, decimal>> GetAverageCostsAsync(int companyId, IReadOnlyCollection<int> itemVariantIds, CancellationToken ct);
 }
 
-/// <summary>Gestiunile pentru celelalte module (S1 6): Vanzari, Achizitii, Productie, POS, WMS.</summary>
+/// <summary>
+/// Gestiunile pentru celelalte module (S1 6): Vanzari, Achizitii, Productie, POS, WMS. Citirile dupa Id sunt ale firmei curente: gestiunea, depozitul
+/// sau locatia altei firme nu se gasesc.
+/// </summary>
 public interface IWarehouseLookup
 {
     Task<WarehouseDto?> GetAsync(int warehouseId, CancellationToken ct);

@@ -700,6 +700,65 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal((100m, 90m, 12m, 90m, 12m), (line.OrderedQty, line.DeliveredQty, line.ReturnedQty, line.InvoicedQty, line.CreditedQty));
         Assert.Equal(226.20m, line.InvoicedRon);
         Assert.True(line.CollectedRon > 0m);
+
+        // A doua nota, partiala, pe aceeasi factura: din factura se vad amandoua, din prima nu se vede a doua, care nu e sursa ei.
+        var second = await Send(new CreateInvoiceReversal(invoice.Header.Id, await Reason("CANTGRESITA"), null, [new CreditLineInput(invoice.Lines[0].Id, 1m)]));
+        up = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.Invoice, invoice.Header.Id));
+        Assert.Equal([creditId, second.Id], up.Nodes.Where(n => n.DocumentType == SalesDocumentTypes.CreditNote).Select(n => n.DocumentId).Order());
+
+        // Din nota de credit, in sus (R76): factura corectata si returul, apoi avizul, comanda si oferta. Legatura oferta – comanda vine si pe factura, si pe
+        // retur, dar cantitatea ei se socoteste o data.
+        const long quoteId = 987_654_321;
+        await Query<int>("""
+            INSERT INTO core.DocumentLink (CompanyId, SourceModule, SourceDocumentType, SourceDocumentId, DestModule, DestDocumentType, DestDocumentId,
+                TransactionTypeId, ConsumptionGroup, Qty, State, CreatedBy)
+            SELECT TOP (1) CompanyId, SourceModule, 'Sales.Quote', @QuoteId, SourceModule, SourceDocumentType, SourceDocumentId, TransactionTypeId, 'ORDER', 100, 2,
+                CreatedBy
+            FROM core.DocumentLink WHERE SourceDocumentType = 'Sales.Order' AND SourceDocumentId = @OrderId;
+            SELECT @@ROWCOUNT;
+            """, new { QuoteId = quoteId, d.OrderId });
+        var fromCredit = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.CreditNote, creditId));
+        Assert.Equal((0, credit.Header.Id), fromCredit.Nodes.Where(n => n.DocumentType == SalesDocumentTypes.CreditNote).Select(n => (n.Depth, n.DocumentId)).Single());
+        var corrected = fromCredit.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Invoice);
+        Assert.Equal((-1, invoice.Header.Id, invoice.Header.Number, creditId), (corrected.Depth, corrected.DocumentId, corrected.Number, corrected.ParentId));
+        Assert.Equal((-1, saved.Id), fromCredit.Nodes.Where(n => n.DocumentType == SalesDocumentTypes.CustomerReturn).Select(n => (n.Depth, n.DocumentId)).Single());
+        var source = fromCredit.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.DeliveryNote);
+        Assert.Equal((-2, d.Note.Header.Id), (source.Depth, source.DocumentId));
+        var ordered = fromCredit.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Order);
+        Assert.Equal((-2, d.OrderId), (ordered.Depth, ordered.DocumentId));
+        var quoted = fromCredit.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Quote);
+        Assert.Equal((-3, quoteId, d.OrderId), (quoted.Depth, quoted.DocumentId, quoted.ParentId));
+        Assert.Equal(100m, Assert.Single(quoted.Links).Qty);
+
+        // Din retur, in jos: nota lui de credit.
+        var fromReturn = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.CustomerReturn, saved.Id));
+        var issued = fromReturn.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.CreditNote);
+        Assert.Equal((1, creditId, saved.Id), (issued.Depth, issued.DocumentId, issued.ParentId));
+
+        // Alta firma nu vede nimic din drumul notei.
+        var foreign = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.CreditNote, creditId), companyId: Database.OtherCompanyId);
+        Assert.Equal((creditId, (string?)null), foreign.Nodes.Select(n => (n.DocumentId, n.Number)).Single());
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-A9")]
+    public async Task The_trail_of_a_full_reversal_shows_the_reversed_invoice_and_its_delivery_note_not_marked_as_cancelled()
+    {
+        await Ensure();
+        var d = await Delivered(50m, 10m, 6m);
+        var invoice = await Invoiced(d, 50m);
+        var result = await Send(new ReverseAndReinvoice(invoice.Header.Id, await Reason("EROARE"), null));
+
+        // Legatura avizului cu factura stornata s-a incheiat, dar avizul nu e anulat (R76).
+        var trail = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.CreditNote, result.CreditNoteId));
+        Assert.Equal(-1, trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Invoice && n.DocumentId == invoice.Header.Id).Depth);
+        var delivered = trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.DeliveryNote && n.DocumentId == d.Note.Header.Id);
+        Assert.Equal((-2, false), (delivered.Depth, delivered.IsCancelled));
+        Assert.All(delivered.Links, l => Assert.Equal(0, l.State));
+
+        // Din comanda, factura stornata ramane marcata.
+        var down = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.Order, d.OrderId));
+        Assert.True(down.Nodes.Single(n => n.DocumentId == invoice.Header.Id && n.DocumentType == SalesDocumentTypes.Invoice).IsCancelled);
     }
 
     [Fact]

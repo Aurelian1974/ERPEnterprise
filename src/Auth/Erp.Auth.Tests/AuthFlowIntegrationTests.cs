@@ -60,7 +60,7 @@ public sealed class AuthDatabase(SqlServerFixture sql) : IAsyncLifetime
         var admin = await new InitialAdminCreator(sql.Operator())
             .CreateAsync(connection, new InitialAdminRequest("administrator", "Administrator ERP", null, "test", "IT"), CancellationToken.None);
         AdminTemporaryPassword = admin.TemporaryPassword!;
-        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it", "concurent2fa.it", "concurentactivare.it", "blocatintretimp.it", "blocatintretimp2fa.it", "blocatpasul2.it" })
+        foreach (var user in new[] { "operator.it", "blocat.it", "revocat.it", "inactiv.it", "parola2fa.it", "parolacurenta.it", "coduri.it", "cod2fa.it", "uitat.it", "limita.it", "concediat.it", "faraemail.it", "unicafolosire.it", "dezactivare.it", "simultan.it", "blocarecoduri.it", "pagina2fa.it", "rezervagresit.it", "faranucleu.it", "concurent2fa.it", "concurentactivare.it", "blocatintretimp.it", "blocatintretimp2fa.it", "blocatpasul2.it", "cheie2fa.it", "schimbat2fa.it" })
         {
             await CreateUserAsync(connection, user);
         }
@@ -626,6 +626,9 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
             UPDATE a SET AccessFailedCount = 5, LockoutEndAt = DATEADD(minute, 15, SYSUTCDATETIME()), ConcurrencyStamp = CONVERT(nvarchar(36), NEWID())
             FROM ids.UserAccount a JOIN inserted i ON i.{0} = a.Id WHERE a.UserName = N'blocatpasul2.it';
             """;
+        const string unused = """
+            SELECT COUNT(*) FROM ids.UserRecoveryCode r JOIN ids.UserAccount a ON a.Id = r.UserAccountId WHERE a.UserName = N'blocatpasul2.it' AND r.UsedAt IS NULL;
+            """;
 
         // Alte cereri blocheaza contul in timpul cererii, intre citirea contului si readucerea incercarilor la zero (R140): triggerul de test
         // ruleaza la retinerea codului din aplicatie, respectiv la consumarea codului de rezerva.
@@ -654,12 +657,123 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
             var page = await browser.PostFormAsync(recovery, recovery, new() { ["Code"] = codes[0], ["UseRecoveryCode"] = "true" });
             Assert.Contains("blocat", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
             Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
-            // Codul corect nu se mai numara ca incercare gresita.
+            // Codul corect nu se mai numara ca incercare gresita si, fiindca nu a deschis nimic, ramane nefolosit (R170).
             Assert.Equal("5|1", await database.ScalarAsync<string>(state));
+            Assert.Equal(10, await database.ScalarAsync<int>(unused));
         }
         finally
         {
             await database.ExecuteAsync("DROP TRIGGER ids.trg_TestR140_Recovery;");
+        }
+
+        // Sesiunea nu se poate deschide (eroare dupa consumarea codului): nimeni nu a intrat, deci codul ramane nefolosit (R170).
+        await database.ExecuteAsync("UPDATE ids.UserAccount SET AccessFailedCount = 0, LockoutEndAt = NULL WHERE UserName = N'blocatpasul2.it';");
+        await browser.PostFormAsync("/account/login", "/account/login", new() { ["UserName"] = "blocatpasul2.it", ["Password"] = AuthDatabase.UserPassword });
+        await database.ExecuteAsync("CREATE TRIGGER ids.trg_TestR170_Session ON ids.UserSession AFTER INSERT AS THROW 59999, N'Sesiune refuzata in test.', 1;");
+        try
+        {
+            const string recovery = "/account/login-2fa?UseRecoveryCode=true";
+            var failed = await browser.PostFormAsync(recovery, recovery, new() { ["Code"] = codes[0], ["UseRecoveryCode"] = "true" });
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/core/me")).StatusCode);
+            Assert.Equal(10, await database.ScalarAsync<int>(unused));
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP TRIGGER ids.trg_TestR170_Session;");
+        }
+
+        // Contul doar schimbat in timpul cererii (o incercare gresita din alta parte), nu blocat: acelasi cod intra si abia acum se consuma (R170).
+        await database.ExecuteAsync("""
+            CREATE TRIGGER ids.trg_TestR170_Changed ON ids.UserRecoveryCode AFTER UPDATE AS
+            UPDATE a SET AccessFailedCount = 1, ConcurrencyStamp = CONVERT(nvarchar(36), NEWID()) FROM ids.UserAccount a JOIN inserted i ON i.UserAccountId = a.Id;
+            """);
+        try
+        {
+            const string recovery = "/account/login-2fa?UseRecoveryCode=true";
+            var entered = await browser.PostFormAsync(recovery, recovery, new() { ["Code"] = codes[0], ["UseRecoveryCode"] = "true" });
+            Assert.Equal("/", entered.Headers.Location?.OriginalString);
+            Assert.Equal("0|0", await database.ScalarAsync<string>(state));
+            Assert.Equal(9, await database.ScalarAsync<int>(unused));
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP TRIGGER ids.trg_TestR170_Changed;");
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task The_app_key_shown_is_always_the_saved_one()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<UserAccount>>();
+        var flow = scope.ServiceProvider.GetRequiredService<AccountFlow>();
+        async Task<UserAccount> ReadAsync() => (await users.FindByNameAsync("cheie2fa.it"))!;
+        async Task<string?> SavedKeyAsync() => await users.GetAuthenticatorKeyAsync(await ReadAsync());
+        static string? Shown(AuthenticatorSetup? setup) => setup?.SharedKey.Replace(" ", string.Empty, StringComparison.Ordinal);
+
+        // Contul scris de alta cerere intre citirea lui si crearea cheii (R168): crearea se reia, iar cheia aratata e cea salvata.
+        var first = await ReadAsync();
+        var second = await ReadAsync();
+        var third = await ReadAsync();
+        await database.ExecuteAsync("UPDATE ids.UserAccount SET AccessFailedCount = 1, ConcurrencyStamp = CONVERT(nvarchar(36), NEWID()) WHERE UserName = N'cheie2fa.it';");
+        var key = Shown(await flow.AuthenticatorSetupAsync(first));
+        Assert.False(string.IsNullOrEmpty(key));
+        Assert.Equal(key, await SavedKeyAsync());
+
+        // Cheia creata intre timp de alta cerere se arata aceeasi, nu una noua peste ea.
+        Assert.Equal(key, Shown(await flow.AuthenticatorSetupAsync(second)));
+        Assert.Equal(key, await SavedKeyAsync());
+
+        // 2FA activat intre timp: cheia nu se mai arata.
+        await database.ExecuteAsync("UPDATE ids.UserAccount SET TwoFactorEnabled = 1, ConcurrencyStamp = CONVERT(nvarchar(36), NEWID()) WHERE UserName = N'cheie2fa.it';");
+        Assert.Null(await flow.AuthenticatorSetupAsync(third));
+        Assert.True(third.TwoFactorEnabled);
+        Assert.Equal(key, await SavedKeyAsync());
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-11.2")]
+    public async Task A_2fa_change_refused_by_a_concurrent_write_answers_409_and_the_page_says_so()
+    {
+        await using var host = await TestHost.StartAsync(database.ConnectionString);
+        var (browser, post, key) = await OpenTwoFactorAsync(host, "schimbat2fa.it");
+        const string password = AuthDatabase.UserPassword;
+        const string enabled = "SELECT CAST(TwoFactorEnabled AS int) FROM ids.UserAccount WHERE UserName = N'schimbat2fa.it';";
+        const string changedMeanwhile = "Contul a fost modificat între timp; reîncercați.";
+        var start = DateTimeOffset.UtcNow;
+        string Code(int step) => Totp.Compute(key, start.AddSeconds(30 * step));
+        Task FailedOnceAsync() => database.ExecuteAsync("UPDATE ids.UserAccount SET AccessFailedCount = 1 WHERE UserName = N'schimbat2fa.it';");
+
+        // Alta cerere scrie contul dupa ce codul corect a readus incercarile la zero si inainte de scrierea ceruta (R139, R169).
+        await database.ExecuteAsync("""
+            CREATE TRIGGER ids.trg_TestR169_Changed ON ids.UserAccount AFTER UPDATE AS
+            IF UPDATE(AccessFailedCount)
+                UPDATE a SET ConcurrencyStamp = CONVERT(nvarchar(36), NEWID())
+                FROM ids.UserAccount a JOIN inserted i ON i.Id = a.Id JOIN deleted d ON d.Id = a.Id
+                WHERE a.UserName = N'schimbat2fa.it' AND d.AccessFailedCount > 0 AND i.AccessFailedCount = 0;
+            """);
+        try
+        {
+            await FailedOnceAsync();
+            Assert.Equal((HttpStatusCode.Conflict, TwoFactorApi.AccountChanged), await post("enable", new { password, code = Code(-1) }));
+            await FailedOnceAsync();
+            var page = await browser.PostFormAsync("/account/2fa", "/account/2fa", new() { ["Password"] = password, ["Code"] = Code(0) });
+            Assert.Contains(changedMeanwhile, WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync(Ct)), StringComparison.Ordinal);
+            Assert.Equal(0, await database.ScalarAsync<int>(enabled));
+
+            // Fara incercari de readus la zero nu se intercaleaza nimic: activarea trece, apoi dezactivarea e refuzata la fel.
+            Assert.Equal((HttpStatusCode.OK, null), await post("enable", new { password, code = Code(1) }));
+            await FailedOnceAsync();
+            Assert.Equal((HttpStatusCode.Conflict, TwoFactorApi.AccountChanged), await post("disable", new { password, code = Code(2) }));
+            Assert.Equal(1, await database.ScalarAsync<int>(enabled));
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP TRIGGER ids.trg_TestR169_Changed;");
         }
     }
 

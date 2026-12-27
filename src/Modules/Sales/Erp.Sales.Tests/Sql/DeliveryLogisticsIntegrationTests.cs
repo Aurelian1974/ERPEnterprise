@@ -10,6 +10,7 @@ using Erp.Sales.Application.Pricing;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.DeliveryOrders;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Sales.Tests.Sql;
@@ -154,6 +155,43 @@ public sealed class DeliveryLogisticsIntegrationTests(SalesDatabase database) : 
         Assert.Equal(DeliveryOrderStatus.Closed, (await Send(new GetDeliveryOrder(draft.Id))).Header.Status);
         var after = await Send(new GetSalesOrder(order.Header.Id));
         Assert.Equal((276m, 24m), (after.Lines[0].DeliveredQtyBase, after.Lines[0].OpenQtyBase));
+    }
+
+    /// <summary>Rezervarea unei alegeri ramasa fara marfa (V4 5.2, RezervareNeacoperita): dispozitia deschisa e marcata „de refacut”, o data si numai in firma ei.</summary>
+    [Fact]
+    public async Task A_pick_left_without_stock_marks_its_open_delivery_order_for_rework()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Market Refacere SRL");
+        var c = await Catalog(10m);
+        FakeStockLedger.Lots[c.Variant] = [new LotAllocationDto(9321, "CKU42", "L2611-09", Today.AddDays(150), 200m, 150, true)];
+        var order = await ConfirmedOrder(partner, c.ListId, FakeWarehouseLookup.Add(Database.CompanyId), c.Variant, 5m);
+        var draft = await Send(new GenerateDeliveryOrder(await Transaction("DL-CV"), [Pick(order, 5m)], Today));
+        await Send(new ReleaseDeliveryOrder(draft.Id, draft.RowVersion));
+        var pick = (await Send(new GetDeliveryOrder(draft.Id))).Picks.Single();
+        async Task<bool> Marked() => (await Send(new GetDeliveryOrder(draft.Id))).Header.NeedsRework;
+        Task Uncovered(int companyId, string documentType, long sourceLineId) => InTransaction(services =>
+            ActivatorUtilities.CreateInstance<ReworkDeliveryOrderOnReservation>(services).HandleAsync(
+                new RezervareNeacoperita(1, SalesDocumentTypes.Module, documentType, draft.Id, sourceLineId, order.Header.WarehouseId, c.Variant, 9321, 5m, "TEST")
+                {
+                    CompanyId = companyId,
+                }, Ct));
+
+        // Alta firma, alt document sau rezervarea unei linii (nu a unei alegeri) nu o ating.
+        await Uncovered(Database.CompanyId + 9_000, SalesDocumentTypes.DeliveryOrder, -pick.Id);
+        await Uncovered(Database.CompanyId, SalesDocumentTypes.Order, -pick.Id);
+        await Uncovered(Database.CompanyId, SalesDocumentTypes.DeliveryOrder, pick.Id);
+        Assert.False(await Marked());
+
+        await Query<int>("UPDATE sales.DeliveryOrder SET ModifiedBy = NULL WHERE Id = @Id; SELECT 1;", new { draft.Id });
+        await Uncovered(Database.CompanyId, SalesDocumentTypes.DeliveryOrder, -pick.Id);
+        Assert.True(await Marked());
+        // Modificarea poarta utilizatorul contextului; in Worker, cel de sistem.
+        Assert.Equal(Database.AdminId, await Query<int?>("SELECT ModifiedBy FROM sales.DeliveryOrder WHERE Id = @Id", new { draft.Id }));
+        // Livrarea repetata a evenimentului nu mai schimba dispozitia.
+        var version = (await Send(new GetDeliveryOrder(draft.Id))).Header.RowVersion;
+        await Uncovered(Database.CompanyId, SalesDocumentTypes.DeliveryOrder, -pick.Id);
+        Assert.Equal(version, (await Send(new GetDeliveryOrder(draft.Id))).Header.RowVersion);
     }
 
     /// <summary>Pregatirea rescrie alegerile: salvarea pornita de la date mai vechi e refuzata si nu sterge cantitatile altui utilizator (R236-5).</summary>

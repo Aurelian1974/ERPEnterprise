@@ -77,15 +77,18 @@ public sealed class DepotStore(IDbSession session) : IDepotStore
     private sealed record LinkRow(int DepotId, int WarehouseId, string WarehouseCode, string WarehouseName);
 }
 
-/// <summary>IWarehouseLookup (S1 6) peste procedurile Stocurilor; ListForUserAsync aplica scope-ul pe gestiuni al utilizatorului curent.</summary>
+/// <summary>
+/// IWarehouseLookup (S1 6) peste procedurile Stocurilor. Citirile dupa Id sunt ale firmei curente (SP-25): gestiunea sau depozitul altei firme nu
+/// exista pentru apelant. ListForUserAsync aplica scope-ul pe gestiuni al utilizatorului curent.
+/// </summary>
 public sealed class WarehouseLookup(IDbSession session, ICurrentContext context) : IWarehouseLookup
 {
     public async Task<WarehouseDto?> GetAsync(int warehouseId, CancellationToken ct) =>
         await session.Connection.QuerySingleOrDefaultAsync<Row>(session.Sql("""
             SELECT Id, CompanyId, Code, Name, Kind, ValuationBasis, LocationId, ThirdPartyId, DimensionValueId, NegativeStockPolicy, IsBlocked, IsActive,
                    DeliveryOrderMode, ReturnWarehouseId, Purpose
-            FROM inv.Warehouse WHERE Id = @Id;
-            """, new { Id = warehouseId }, ct)).ConfigureAwait(false) is { } r ? Map(r) : null;
+            FROM inv.Warehouse WHERE Id = @Id AND CompanyId = @CompanyId;
+            """, new { Id = warehouseId, context.CompanyId }, ct)).ConfigureAwait(false) is { } r ? Map(r) : null;
 
     public async Task<IReadOnlyList<WarehouseDto>> ListForUserAsync(int companyId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<Row>(session.Sql("""
@@ -98,20 +101,20 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
 
     public Task<int?> GetKeeperEmployeeIdAsync(int warehouseId, DateOnly onDate, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("inv.usp_WarehouseLookup_Keeper",
-            new { WarehouseId = warehouseId, OnDate = onDate }, ct));
+            new { context.CompanyId, WarehouseId = warehouseId, OnDate = onDate }, ct));
 
     public async Task<StockKeepingLevel> GetLevelAsync(int locationId, CancellationToken ct) =>
         (StockKeepingLevel)await session.Connection.QuerySingleAsync<byte>(session.Sql("""
             SELECT ISNULL((SELECT e.StockKeepingLevel FROM core.Location AS l CROSS APPLY inv.ufn_LocationStockLevel(l.CompanyId) AS e
-                           WHERE l.Id = @Id AND e.LocationId = l.Id), 1);
-            """, new { Id = locationId }, ct)).ConfigureAwait(false);
+                           WHERE l.Id = @Id AND l.CompanyId = @CompanyId AND e.LocationId = l.Id), 1);
+            """, new { Id = locationId, context.CompanyId }, ct)).ConfigureAwait(false);
 
     public async Task<DepotDto?> GetDepotAsync(int depotId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Sql("""
-            SELECT Id, CompanyId, Code, Name, LocationId, DefaultWarehouseId, IsBlocked, IsActive FROM inv.Depot WHERE Id = @Id;
+            SELECT Id, CompanyId, Code, Name, LocationId, DefaultWarehouseId, IsBlocked, IsActive FROM inv.Depot WHERE Id = @Id AND CompanyId = @CompanyId;
             SELECT WarehouseId FROM inv.DepotWarehouse WHERE DepotId = @Id AND IsActive = 1 ORDER BY WarehouseId;
-            """, new { Id = depotId }, ct)).ConfigureAwait(false);
+            """, new { Id = depotId, context.CompanyId }, ct)).ConfigureAwait(false);
         var d = await grid.ReadSingleOrDefaultAsync<DepotRow>().ConfigureAwait(false);
         var warehouses = (await grid.ReadAsync<int>().ConfigureAwait(false)).ToList();
         return d is null ? null : new DepotDto(d.Id, d.CompanyId, d.Code, d.Name, d.LocationId, d.DefaultWarehouseId, warehouses, d.IsBlocked, d.IsActive);
@@ -119,7 +122,7 @@ public sealed class WarehouseLookup(IDbSession session, ICurrentContext context)
 
     public Task<int?> ProposeWarehouseAsync(int depotId, int itemVariantId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<int?>(session.Proc("inv.usp_Depot_ProposeWarehouse",
-            new { DepotId = depotId, ItemVariantId = itemVariantId }, ct));
+            new { context.CompanyId, DepotId = depotId, ItemVariantId = itemVariantId }, ct));
 
     private static WarehouseDto Map(Row r) => new(r.Id, r.CompanyId, r.Code, r.Name, (WarehouseKind)r.Kind, (ValuationBasis)r.ValuationBasis, r.LocationId,
         r.ThirdPartyId, r.DimensionValueId, (NegativeStockPolicy)r.NegativeStockPolicy, r.IsBlocked, r.IsActive, r.DeliveryOrderMode, r.ReturnWarehouseId, r.Purpose);
@@ -153,8 +156,10 @@ public sealed class StockCostReader(IDbSession session) : Contracts.IStockCostRe
     }
 }
 
-/// <summary>IRetailPriceReader peste inv.RetailPrice: același preț ca la înregistrarea mișcării (inv.usp_StockMovement_Post).</summary>
-public sealed class RetailPriceReader(IDbSession session) : Contracts.IRetailPriceReader
+/// <summary>
+/// IRetailPriceReader peste inv.RetailPrice: același preț ca la înregistrarea mișcării (inv.usp_StockMovement_Post), pentru gestiunile firmei curente.
+/// </summary>
+public sealed class RetailPriceReader(IDbSession session, ICurrentContext context) : Contracts.IRetailPriceReader
 {
     public async Task<IReadOnlyDictionary<int, decimal>> GetPricesAsync(int warehouseId, IReadOnlyCollection<int> itemVariantIds, DateOnly onDate, CancellationToken ct)
     {
@@ -169,8 +174,9 @@ public sealed class RetailPriceReader(IDbSession session) : Contracts.IRetailPri
             FROM OPENJSON(@Ids) AS v
             CROSS APPLY (SELECT TOP (1) x.Price FROM inv.RetailPrice AS x
                          WHERE x.WarehouseId = @WarehouseId AND x.ItemVariantId = TRY_CAST(v.[value] AS int) AND x.ValidFrom <= @OnDate
-                         ORDER BY x.ValidFrom DESC) AS p;
-            """, new { WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate }, ct)).ConfigureAwait(false);
+                         ORDER BY x.ValidFrom DESC) AS p
+            WHERE EXISTS (SELECT 1 FROM inv.Warehouse AS w WHERE w.Id = @WarehouseId AND w.CompanyId = @CompanyId);
+            """, new { context.CompanyId, WarehouseId = warehouseId, Ids = System.Text.Json.JsonSerializer.Serialize(itemVariantIds), OnDate = onDate }, ct)).ConfigureAwait(false);
         return rows.ToDictionary(r => r.ItemVariantId, r => r.Price);
     }
 }

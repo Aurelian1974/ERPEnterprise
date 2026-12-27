@@ -77,15 +77,9 @@ public sealed class DeliveryOrderStore(IDbSession session) : IDeliveryOrderStore
         [.. (await session.Connection.QueryAsync<ClosedRow>(session.Proc("sales.usp_SalesOrder_CloseRest",
             new { CompanyId = companyId, Lines = JsonSerializer.Serialize(lines), UserId = userId }, ct)).ConfigureAwait(false)).Select(r => r.LineId)];
 
-    public async Task<IReadOnlyList<long>> MarkReworkAsync(int companyId, IReadOnlyCollection<long> pickIds, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<long>(session.Sql("""
-            UPDATE o SET NeedsRework = 1, ModifiedAt = SYSUTCDATETIME()
-            OUTPUT inserted.Id
-            FROM sales.DeliveryOrder AS o
-            WHERE o.CompanyId = @CompanyId AND o.[Status] IN (3, 5, 6) AND o.NeedsRework = 0
-              AND EXISTS (SELECT 1 FROM sales.DeliveryOrderPick AS k JOIN sales.DeliveryOrderLine AS l ON l.Id = k.LineId
-                          WHERE l.DeliveryOrderId = o.Id AND k.Id IN (SELECT TRY_CAST([value] AS bigint) FROM OPENJSON(@PickIds)));
-            """, new { CompanyId = companyId, PickIds = JsonSerializer.Serialize(pickIds) }, ct)).ConfigureAwait(false)];
+    public async Task<IReadOnlyList<long>> MarkReworkAsync(int companyId, IReadOnlyCollection<long> pickIds, int userId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<long>(session.Proc("sales.usp_DeliveryOrder_MarkRework",
+            new { CompanyId = companyId, PickIds = Tvp.Ids(pickIds, "core.BigIdList"), UserId = userId }, ct)).ConfigureAwait(false)];
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
@@ -109,14 +103,14 @@ public sealed class DeliveryOrderLinkSource(IDbSession session) : SalesLinkSourc
 /// Rezervarea specifica a unei alegeri ramasa fara marfa (RezervareNeacoperita, S5): dispozitia deschisa e marcata „de refacut” (NeedsRework), ca depozitul
 /// sa aleaga alt lot sau sa inregistreze diferenta.
 /// </summary>
-public sealed class ReworkDeliveryOrderOnReservation(IDbSession session, IDeliveryOrderStore store) : IIntegrationEventHandler<RezervareNeacoperita>
+public sealed class ReworkDeliveryOrderOnReservation(IDbSession session, IDeliveryOrderStore store, ICurrentContext context) : IIntegrationEventHandler<RezervareNeacoperita>
 {
     public Task HandleAsync(RezervareNeacoperita evt, CancellationToken ct)
     {
         session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
         return evt.SourceModule == SalesDocumentTypes.Module && evt.SourceDocumentType == SalesDocumentTypes.DeliveryOrder && evt.SourceLineId < 0
-            ? store.MarkReworkAsync(evt.CompanyId, [-evt.SourceLineId], ct)
+            ? store.MarkReworkAsync(evt.CompanyId, [-evt.SourceLineId], context.UserId, ct)
             : Task.CompletedTask;
     }
 }

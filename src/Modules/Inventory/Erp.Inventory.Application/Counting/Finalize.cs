@@ -36,7 +36,7 @@ public interface IInventoryFinalizeStore
 
     Task<FinalizePlan> BeginAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 
-    Task LinkLotChangeAsync(int companyId, int lotChangeId, long countId, CancellationToken ct);
+    Task LinkLotChangeAsync(int companyId, int lotChangeId, long countId, int userId, CancellationToken ct);
 
     Task<FinalizeResult> EndAsync(int companyId, long id, string? differenceNumber, DateOnly accountingDate, int? lotChangeId,
         IReadOnlyList<(long DifferenceId, long MovementId)> movements, int userId, CancellationToken ct);
@@ -184,7 +184,7 @@ internal sealed class InventoryFinalizeHandler(IInventoryFinalizeStore store, II
         var document = await lotDocuments.GetLotChangeAsync(context.CompanyId, saved.Id, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Documentul SL al inventarului lipsește.");
         await lotDocuments.SetLotChangeStatusAsync(context.CompanyId, saved.Id, 2, null, saved.RowVersion, true, context.UserId, ct).ConfigureAwait(false);
-        await store.LinkLotChangeAsync(context.CompanyId, saved.Id, header.Id, ct).ConfigureAwait(false);
+        await store.LinkLotChangeAsync(context.CompanyId, saved.Id, header.Id, context.UserId, ct).ConfigureAwait(false);
         var number = await numbers.NextAsync(context.CompanyId, "Inventory.LotChange", header.ReferenceDate, ct).ConfigureAwait(false);
         var lines = document.Lines.SelectMany(l => new[]
         {

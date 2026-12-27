@@ -18,17 +18,16 @@ public sealed class MassInvoicingJob(IServiceScopeFactory scopes, TimeProvider t
 
     public const string Schedule = "0 * * * *";
 
-    private static readonly TimeZoneInfo Zone = RomaniaTime.Zone;
-
     public async Task<int> RunAsync(CancellationToken ct)
     {
-        var hour = TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).Hour;
+        var (from, to) = RomaniaTime.CurrentHour(time);
         IReadOnlyList<int> companies;
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
             companies = (await session.Connection.QueryAsync<int>(session.Sql(
-                "SELECT CompanyId FROM sales.SalesSettings WHERE MassInvoicingMode = 1 AND DATEPART(HOUR, MassInvoicingTime) = @Hour", new { Hour = hour }, ct)).ConfigureAwait(false)).ToList();
+                "SELECT CompanyId FROM sales.SalesSettings WHERE MassInvoicingMode = 1 AND MassInvoicingTime BETWEEN @From AND @To", new { From = from, To = to }, ct))
+                .ConfigureAwait(false)).ToList();
         }
 
         var today = SalesDays.Today(time);

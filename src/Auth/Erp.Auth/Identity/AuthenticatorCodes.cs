@@ -15,6 +15,9 @@ public sealed class AccessAttempt
 
     /// <summary>Incercarea aceasta a blocat contul (nu era deja blocat si nu l-a blocat alta, simultana): administratorul e anuntat o singura data.</summary>
     public bool LockedNow { get; internal set; }
+
+    /// <summary>Codul de rezerva consumat de cererea aceasta: daca autentificarea e refuzata dupa aceea, i se da inapoi (R170).</summary>
+    internal (UserAccount User, string Code)? RedeemedCode { get; set; }
 }
 
 /// <summary>

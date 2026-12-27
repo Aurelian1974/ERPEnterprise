@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Inventory.Application.Items;
 using Erp.Inventory.Application.Lots;
+using Erp.Inventory.Application.Reservations;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Domain;
@@ -92,6 +93,12 @@ public sealed class LotStatusIntegrationTests(InventoryDatabase database) : Inve
         var blocked = await Assert.ThrowsAsync<ErpException>(() => Post(null, Sale(warehouse, variant, 1)));
         Assert.Equal("INV_LOT_INSUFFICIENT_QTY", blocked.Code);
         Assert.Equal(3, (await Send(new GetLot(lot.LotId))).History.Count);
+
+        // Gestiunile cu stoc ale lotului, pentru realocarea rezervarilor, se citesc numai in firma lui (SP-25).
+        Assert.Equal((warehouse, variant), Assert.Single((await LotKeys(null)).Select(k => (k.WarehouseId, k.ItemVariantId))));
+        Assert.Empty(await LotKeys(Database.OtherCompanyId));
+        Task<IReadOnlyList<StockKeyRef>> LotKeys(int? companyId) => WithService<IReservationStore, IReadOnlyList<StockKeyRef>>(
+            s => s.LotKeysAsync(companyId ?? Database.CompanyId, lot.LotId, Ct));
     }
 
     [Fact]

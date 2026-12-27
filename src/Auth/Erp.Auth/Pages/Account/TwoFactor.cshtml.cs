@@ -201,7 +201,13 @@ public sealed class TwoFactorModel(
 
     private async Task PrepareKeyAsync(UserAccount user)
     {
-        var setup = await flow.AuthenticatorSetupAsync(user);
+        if (await flow.AuthenticatorSetupAsync(user) is not { } setup)
+        {
+            // 2FA activat între timp de altă cerere (R168): pagina arată starea nouă, nu o cheie.
+            Describe(user);
+            return;
+        }
+
         SharedKey = setup.SharedKey;
         QrSvg = setup.QrSvg;
     }

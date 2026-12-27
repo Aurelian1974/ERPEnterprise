@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Purchasing.Application;
+using Erp.Purchasing.Application.Analysis;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Contracts;
@@ -65,6 +66,12 @@ public sealed class GoodsReceiptReversalIntegrationTests(PurchasingDatabase data
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.DocumentLink WHERE DestDocumentType = 'Purchasing.GoodsReceipt' AND DestDocumentId = @Id AND State <> 0", new { Id = receipt.Header.Id }));
         Assert.Equal(PurchaseOrderStatus.Confirmed, (await Send(new GetPurchaseOrder(order.Header.Id))).Header.Status);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%.ReceptieNIRStornata' AND Payload LIKE @P", new { P = $"%\"receiptId\":{receipt.Header.Id},%" }));
+
+        // Pe drumul documentelor, NIR-ul stornat apare anulat văzut din comandă, iar comanda, văzută din NIR, nu.
+        Assert.True(Assert.Single((await Send(new GetDocumentTrace(PurchaseDocumentTypes.PurchaseOrder, order.Header.Id))).Nodes,
+            n => n.DocumentType == PurchaseDocumentTypes.GoodsReceipt && n.DocumentId == receipt.Header.Id).IsCancelled);
+        Assert.False(Assert.Single((await Send(new GetDocumentTrace(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id))).Nodes,
+            n => n.DocumentType == PurchaseDocumentTypes.PurchaseOrder).IsCancelled);
 
         // Nu mai apare ca recepționat și nefacturat, iar al doilea NIR poate prelua din nou toată cantitatea comenzii.
         Assert.DoesNotContain(await Send(new GetReceivedNotInvoiced(Today)), r => r.DocumentId == receipt.Header.Id || r.DocumentId == reversed.ReversalId);

@@ -50,13 +50,8 @@ public static class TwoFactorApi
         IStringLocalizer<AccountText> text)
     {
         var user = await CurrentAsync(http, users, text);
-        if (user.TwoFactorEnabled)
-        {
-            return new TwoFactorStatusDto(true, user.TwoFactorRequired, null, null);
-        }
-
-        var setup = await flow.AuthenticatorSetupAsync(user);
-        return new TwoFactorStatusDto(false, user.TwoFactorRequired, setup.SharedKey, setup.QrSvg);
+        var setup = user.TwoFactorEnabled ? null : await flow.AuthenticatorSetupAsync(user);
+        return new TwoFactorStatusDto(setup is null, user.TwoFactorRequired, setup?.SharedKey, setup?.QrSvg);
     }
 
     private static async Task<RecoveryCodesDto> EnableAsync(EnableTwoFactorRequest request, HttpContext http, UserManager<UserAccount> users,

@@ -1,11 +1,12 @@
 CREATE OR ALTER PROCEDURE inv.usp_Depot_ProposeWarehouse
+    @CompanyId     int,
     @DepotId       int,
     @ItemVariantId int
 AS
 BEGIN
-    -- SP-25, exceptie: contract intre module (IWarehouseLookup): apelantul da depozitul de pe documentul firmei lui.
     -- Gestiunea propusa pe linia unui document la nivelul „depozit” (02.05, S1 3.8, decizia 8): regula pe articol, apoi pe grupa articolului
-    -- (cea mai apropiata in arbore), apoi gestiunea implicita a depozitului. Doar gestiunile active din depozit; NULL daca nu gaseste.
+    -- (cea mai apropiata in arbore), apoi gestiunea implicita a depozitului. Doar gestiunile active din depozit; NULL daca nu gaseste sau daca
+    -- depozitul nu e al firmei (SP-25). Priority: 0 = regula pe articol, 1-20 = treapta grupei in arbore, 1000 = gestiunea implicita.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,6 +27,7 @@ BEGIN
     )
     SELECT TOP (1) c.WarehouseId
     FROM Candidates AS c
+    JOIN inv.Depot AS o ON o.Id = @DepotId AND o.CompanyId = @CompanyId
     JOIN inv.DepotWarehouse AS dw ON dw.DepotId = @DepotId AND dw.WarehouseId = c.WarehouseId AND dw.IsActive = 1
     JOIN inv.Warehouse AS w ON w.Id = c.WarehouseId AND w.IsActive = 1
     ORDER BY c.Priority;

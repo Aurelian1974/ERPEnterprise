@@ -81,7 +81,7 @@ public sealed record SalesExceptionRow(long Id, DateTime OccurredAt, string Exce
 public sealed record SalesTraceNodeData(string DocType, long DocId, string? Number, DateOnly? DocDate, byte? Status, string? PartnerName, decimal? ValueRon,
     string? ValidatedByName, string? Pending);
 
-/// <summary>Un document atasat altuia fara legatura in Nucleu: nota de credit a unei facturi.</summary>
+/// <summary>Un document atasat altuia fara legatura in Nucleu: nota de credit a unei facturi sau a unui retur.</summary>
 public sealed record SalesTraceAttached(string ParentType, long ParentId, string DocType, long DocId);
 
 public sealed record SalesTraceLinkDto(string ConsumptionGroup, decimal? Qty, decimal? Amount, byte State);
@@ -150,6 +150,9 @@ public interface ISalesAnalysisStore
         int take, CancellationToken ct);
 
     Task<(IReadOnlyList<SalesTraceNodeData> Nodes, IReadOnlyList<SalesTraceAttached> Attached)> GetTraceNodesAsync(int companyId, IReadOnlyCollection<(string DocType, long DocId)> docs, DateOnly today, CancellationToken ct);
+
+    /// <summary>Facturile corectate de nota de credit si returul din care vine; gol la orice alt document.</summary>
+    Task<IReadOnlyList<SalesTraceAttached>> ListCreditSourcesAsync(int companyId, long creditNoteId, CancellationToken ct);
 
     Task<(SalesOrderLineQuantities Quantities, IReadOnlyList<SalesOrderLineInvoice> Invoices)> GetOrderLineAsync(int companyId, long orderLineId, CancellationToken ct);
 
@@ -443,29 +446,33 @@ internal sealed class GetSalesDocumentTraceHandler(IDocumentLinkService links, I
         {
             [(request.DocumentType, request.DocumentId)] = (0, null, []),
         };
-        foreach (var link in trail.Links.OrderBy(l => l.Depth))
-        {
-            var other = link.Direction < 0 ? link.Source : link.Dest;
-            var parent = link.Direction < 0 ? link.Dest : link.Source;
-            var key = (other.DocumentType, other.DocumentId);
-            if (!nodes.TryGetValue(key, out var node))
-            {
-                node = (link.Direction < 0 ? -link.Depth : link.Depth, parent, []);
-                nodes[key] = node;
-            }
+        AddLinks(nodes, trail.Links, 0);
 
-            if (node.Parent is { } p && p.DocumentType == parent.DocumentType && p.DocumentId == parent.DocumentId)
-            {
-                node.Links.Add(new SalesTraceLinkDto(link.ConsumptionGroup, link.Qty, link.Amount, (byte)link.State));
-            }
+        // Nota de credit nu are legaturi in Nucleu: drumul in sus trece prin facturile pe care le corecteaza si prin returul ei.
+        var creditSources = request.DocumentType is SalesDocumentTypes.Invoice or SalesDocumentTypes.CreditNote
+            ? await store.ListCreditSourcesAsync(companyId, request.DocumentId, cancellationToken).ConfigureAwait(false)
+            : [];
+        var upstream = new List<TrailLink>();
+        foreach (var source in creditSources)
+        {
+            nodes.TryAdd((source.ParentType, source.ParentId), (-1, trail.Document, []));
+            var sourceTrail = await links.GetTrailAsync(new DocumentRef(SalesDocumentTypes.Module, source.ParentType, source.ParentId), cancellationToken,
+                includeInactive: true).ConfigureAwait(false);
+            upstream.AddRange(sourceTrail.Links.Where(l => l.Direction < 0));
         }
+
+        // Aceeasi legatura (aviz – comanda) vine si pe factura, si pe retur: se socoteste o data.
+        AddLinks(nodes, upstream.OrderBy(l => l.Depth).DistinctBy(l => (l.Source, l.Dest, l.ConsumptionGroup, l.TransactionTypeId)), -1);
 
         var (rows, attached) = await store.GetTraceNodesAsync(companyId, [.. nodes.Keys], SalesDays.Today(time), cancellationToken).ConfigureAwait(false);
         foreach (var a in attached)
         {
             // Parintele poate fi pe drum ca factura sau ca nota de credit; nota atasata sta cu un pas mai departe de documentul cerut.
-            var parent = nodes.Keys.FirstOrDefault(k => k.Item2 == a.ParentId && k.Item1 is SalesDocumentTypes.Invoice or SalesDocumentTypes.CreditNote);
-            if (parent != default && nodes.TryGetValue(parent, out var p))
+            var parent = nodes.Keys.FirstOrDefault(k => k.Item2 == a.ParentId
+                && (k.Item1 == a.ParentType || (a.ParentType == SalesDocumentTypes.Invoice && k.Item1 == SalesDocumentTypes.CreditNote)));
+
+            // Din nota de credit se vad sursele ei, nu si celelalte note ale aceleiasi facturi.
+            if (parent != default && nodes.TryGetValue(parent, out var p) && (p.Depth >= 0 || creditSources.Count == 0))
             {
                 nodes.TryAdd((a.DocType, a.DocId), (p.Depth < 0 ? p.Depth - 1 : p.Depth + 1, new DocumentRef(SalesDocumentTypes.Module, parent.Item1, parent.Item2), []));
             }
@@ -486,10 +493,32 @@ internal sealed class GetSalesDocumentTraceHandler(IDocumentLinkService links, I
                 d?.ValueRon, d?.ValidatedByName, d?.Pending, [.. node.Links.GroupBy(l => (l.ConsumptionGroup, l.State))
                     .Select(g => new SalesTraceLinkDto(g.Key.ConsumptionGroup, g.Sum(x => x.Qty ?? 0m), g.Any(x => x.Amount is not null) ? g.Sum(x => x.Amount ?? 0m) : null,
                         g.Key.State))],
-                collected, d?.Status == 9 || (node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
+                collected, d?.Status == 9 || (node.Depth > 0 && node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
         }
 
         return new SalesDocumentTraceDto(request.DocumentType, request.DocumentId, result);
+    }
+
+    /// <summary>Pune pe drum legaturile date, in ordinea adancimii; <paramref name="offset"/>: adancimea documentului de la care pornesc.</summary>
+    private static void AddLinks(Dictionary<(string, long), (int Depth, DocumentRef? Parent, List<SalesTraceLinkDto> Links)> nodes, IEnumerable<TrailLink> links,
+        int offset)
+    {
+        foreach (var link in links.OrderBy(l => l.Depth))
+        {
+            var other = link.Direction < 0 ? link.Source : link.Dest;
+            var parent = link.Direction < 0 ? link.Dest : link.Source;
+            var key = (other.DocumentType, other.DocumentId);
+            if (!nodes.TryGetValue(key, out var node))
+            {
+                node = (offset + (link.Direction < 0 ? -link.Depth : link.Depth), parent, []);
+                nodes[key] = node;
+            }
+
+            if (node.Parent is { } p && p.DocumentType == parent.DocumentType && p.DocumentId == parent.DocumentId)
+            {
+                node.Links.Add(new SalesTraceLinkDto(link.ConsumptionGroup, link.Qty, link.Amount, (byte)link.State));
+            }
+        }
     }
 }
 

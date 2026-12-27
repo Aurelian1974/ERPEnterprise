@@ -208,7 +208,14 @@ public sealed class UserAccountStore(IDbSession session, IDataProtectionProvider
 
     public async Task<bool> RedeemCodeAsync(UserAccount user, string code, CancellationToken cancellationToken) =>
         await (await OpenAsync(cancellationToken)).ExecuteScalarAsync<int>(session.Proc("ids.usp_UserRecoveryCode_Redeem",
-            new { UserAccountId = user.Id, CodeHash = new DbString { Value = HashRecoveryCode(code), Length = 64, IsAnsi = true, IsFixedLength = true } }, cancellationToken)) == 1;
+            new { UserAccountId = user.Id, CodeHash = CodeHash(code) }, cancellationToken)) == 1;
+
+    /// <summary>Codul consumat de o autentificare refuzata dupa aceea redevine nefolosit (R170).</summary>
+    public async Task RestoreCodeAsync(UserAccount user, string code, CancellationToken cancellationToken) =>
+        await (await OpenAsync(cancellationToken)).ExecuteAsync(session.Proc("ids.usp_UserRecoveryCode_Restore",
+            new { UserAccountId = user.Id, CodeHash = CodeHash(code) }, cancellationToken));
+
+    private static DbString CodeHash(string code) => new() { Value = HashRecoveryCode(code), Length = 64, IsAnsi = true, IsFixedLength = true };
 
     /// <summary>Retine intervalul codului TOTP folosit; false daca acel cod sau unul mai nou s-a folosit deja (R95).</summary>
     public async Task<bool> UseAuthenticatorStepAsync(UserAccount user, long step, CancellationToken cancellationToken) =>

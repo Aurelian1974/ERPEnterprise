@@ -23,4 +23,14 @@ public static class RomaniaTime
         ArgumentNullException.ThrowIfNull(time);
         return TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime;
     }
+
+    /// <summary>
+    /// Ora curenta a Romaniei ca interval inchis (20:00:00-20:59:59), pentru joburile care pornesc la ora din setari: coloana <c>time(0)</c> se
+    /// compara direct cu capetele, fara functie pe ea.
+    /// </summary>
+    public static (TimeSpan From, TimeSpan To) CurrentHour(TimeProvider time)
+    {
+        var from = TimeSpan.FromHours(Now(time).Hour);
+        return (from, from + new TimeSpan(0, 59, 59));
+    }
 }

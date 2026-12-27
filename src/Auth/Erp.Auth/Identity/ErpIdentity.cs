@@ -97,6 +97,8 @@ public sealed class ErpSignInManager(
     IAuthenticationSchemeProvider schemes,
     IUserConfirmation<UserAccount> confirmation,
     AuthSessionStore sessions,
+    UserAccountStore store,
+    AccessAttempt attempt,
     TimeProvider time)
     : SignInManager<UserAccount>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 {
@@ -114,8 +116,27 @@ public sealed class ErpSignInManager(
     public override async Task<SignInResult> TwoFactorAuthenticatorSignInAsync(string code, bool isPersistent, bool rememberClient) =>
         await LockedMeanwhileAsync(await base.TwoFactorAuthenticatorSignInAsync(code, isPersistent, rememberClient));
 
-    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode) =>
-        await LockedMeanwhileAsync(await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode));
+    // Codul de rezerva se consuma inaintea readucerii incercarilor la zero si a deschiderii sesiunii: daca una e refuzata sau da eroare, codul nu a
+    // deschis nimic si ramane bun (R170).
+    public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode)
+    {
+        attempt.RedeemedCode = null;
+        var entered = false;
+        try
+        {
+            var result = await LockedMeanwhileAsync(await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode));
+            entered = result.Succeeded;
+            return result;
+        }
+        finally
+        {
+            if (!entered && attempt.RedeemedCode is { } redeemed)
+            {
+                // Fara anulare: codul consumat se da inapoi si daca browserul a renuntat la cerere.
+                await store.RestoreCodeAsync(redeemed.User, redeemed.Code, CancellationToken.None);
+            }
+        }
+    }
 
     private async Task<SignInResult> LockedMeanwhileAsync(SignInResult result) =>
         IsPlainFailure(result) && await GetTwoFactorAuthenticationUserAsync() is { } user ? await LockedMeanwhileAsync(user, result) : result;

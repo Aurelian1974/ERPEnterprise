@@ -152,6 +152,10 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
         return (nodes, attached);
     }
 
+    public async Task<IReadOnlyList<SalesTraceAttached>> ListCreditSourcesAsync(int companyId, long creditNoteId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<SalesTraceAttached>(session.Proc("sales.usp_CreditNote_Sources", new { CompanyId = companyId, Id = creditNoteId }, ct))
+            .ConfigureAwait(false)).ToList();
+
     public async Task<(SalesOrderLineQuantities Quantities, IReadOnlyList<SalesOrderLineInvoice> Invoices)> GetOrderLineAsync(int companyId, long orderLineId,
         CancellationToken ct)
     {

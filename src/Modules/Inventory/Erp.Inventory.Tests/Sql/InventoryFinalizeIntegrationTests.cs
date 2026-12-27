@@ -188,6 +188,25 @@ public sealed class InventoryFinalizeIntegrationTests : InventoryTestBase, IClas
         Assert.Equal((8m, 12m), (await Stock(warehouse, variant, first), await Stock(warehouse, variant, second)));
         Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM inv.StockMovement WHERE SourceDocumentType = 'DI' AND SourceDocumentId = @Id", new { count.Id }));
         Assert.Equal((byte)2, await Query<byte>("SELECT s.Status FROM inv.LotChange AS s WHERE s.InventoryCountId = @Id", new { count.Id }));
+
+        // Legatura se scrie o data si numai in firma: inventarul altei firme (54018), documentul deja legat si documentul altei firme (54001).
+        var document = await Query<int>("SELECT Id FROM inv.LotChange WHERE InventoryCountId = @Id", new { count.Id });
+        Task Link(int companyId, long countId) => InTransaction(sp => sp.GetRequiredService<IInventoryFinalizeStore>()
+            .LinkLotChangeAsync(companyId, document, countId, 1, Ct));
+        async Task<string> Refused(int companyId, long countId) => (await Assert.ThrowsAsync<ErpException>(() => Link(companyId, countId))).Code;
+        Assert.Equal("INV_INVALID_REFERENCE", await Refused(Database.OtherCompanyId, count.Id));
+        Assert.Equal("INV_WAREHOUSE_NOT_FOUND", await Refused(Database.CompanyId, count.Id));
+
+        // Documentul nelegat al firmei, cerut din cealalta firma cu inventarul ei, ramane nelegat; din firma lui se leaga.
+        var theirWarehouse = (await Send(new SaveWarehouse(null, Unique("IF-"), "Gestiune", Database.OtherCompanyLocationId, WarehouseKind.Depot, ValuationBasis.Cost,
+            null, null, null, null, 1, null, WarehousePurpose.Regular, null), companyId: Database.OtherCompanyId)).Id;
+        var theirCount = (await Send(new SaveInventoryCount(null, theirWarehouse, null, InventoryCountType.Periodic, 1, CountFreezeMode.None, false, null, null, null,
+            null, [], null), companyId: Database.OtherCompanyId)).Id;
+        await Execute("UPDATE inv.LotChange SET InventoryCountId = NULL WHERE Id = @document", new { document });
+        Assert.Equal("INV_WAREHOUSE_NOT_FOUND", await Refused(Database.OtherCompanyId, theirCount));
+        Assert.Null(await Query<long?>("SELECT InventoryCountId FROM inv.LotChange WHERE Id = @document", new { document }));
+        await Link(Database.CompanyId, count.Id);
+        Assert.Equal(count.Id, await Query<long?>("SELECT InventoryCountId FROM inv.LotChange WHERE Id = @document", new { document }));
     }
 
     [Fact]

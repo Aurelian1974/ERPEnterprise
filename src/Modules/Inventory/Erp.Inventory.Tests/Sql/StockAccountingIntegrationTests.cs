@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Periods;
@@ -135,6 +136,21 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
     }
 
     [Fact]
+    [Trait("Criteriu", "02.05-S7-A4")]
+    public async Task The_reconciliation_job_runs_only_for_the_companies_whose_hour_it_is()
+    {
+        ExtraServices.Add(s => s.AddSingleton<ISystemContextScope, EnteredCompanies>());
+        await Execute("UPDATE inv.StockSettings SET ReconciliationTime = CASE CompanyId WHEN @C THEN '23:59' ELSE '00:00' END", new { C = Database.CompanyId });
+        Task<int> RunAt(int hour) => WithService<IServiceScopeFactory, int>(scopes => new Infrastructure.Reports.StockReconciliationJob(scopes, new AtHour(hour),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Reports.StockReconciliationJob>.Instance).RunAsync(Ct));
+
+        Assert.Equal(0, await RunAt(22));
+        Assert.Empty(EnteredCompanies.All);
+        Assert.Equal(1, await RunAt(23));
+        Assert.Equal([Database.CompanyId], EnteredCompanies.All);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S3-A9")]
     public async Task The_month_does_not_close_with_keys_waiting_for_cost_recalculation()
     {
@@ -202,5 +218,29 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
 
         await Send(new ValidateRetailDischarge(store, month));
         Assert.DoesNotContain((await Check("RETAIL_DISCHARGE")).Issues, i => i.DocumentRef == storeRef);
+    }
+
+    /// <summary>Ceasul jobului: azi, in Romania, la ora data.</summary>
+    private sealed class AtHour(int hour) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            var local = RomaniaTime.Today(System).ToDateTime(new TimeOnly(hour, 20));
+            return new DateTimeOffset(local, RomaniaTime.Zone.GetUtcOffset(local)).ToUniversalTime();
+        }
+    }
+
+    /// <summary>Contextul de sistem al Worker-ului: tine minte firmele pentru care ruleaza jobul.</summary>
+    private sealed class EnteredCompanies(ICurrentContext context) : ISystemContextScope
+    {
+        public static ConcurrentQueue<int> All { get; } = new();
+
+        public void Enter(int companyId, Guid? correlationId = null)
+        {
+            All.Enqueue(companyId);
+            var system = (FakeContext)context;
+            system.CompanyId = companyId;
+            system.Permissions.Add(Application.InventoryPermissions.ReconciliationExplain);
+        }
     }
 }

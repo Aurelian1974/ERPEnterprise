@@ -19,6 +19,17 @@ public sealed class RomaniaTimeTests
         Assert.Equal(DateTimeKind.Unspecified, RomaniaTime.Now(time).Kind);
     }
 
+    [Theory]
+    [Trait("Regula", "NET-29")]
+    [InlineData("2026-12-31T21:20:00Z", 23)] // iarna: ultima ora a zilei
+    [InlineData("2026-12-31T22:00:00Z", 0)]
+    [InlineData("2026-06-30T17:59:59Z", 20)] // vara, UTC+3
+    public void The_current_hour_is_a_closed_interval_of_the_Romanian_day(string utc, int hour)
+    {
+        var time = new Clock(DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal((new TimeSpan(hour, 0, 0), new TimeSpan(hour, 59, 59)), RomaniaTime.CurrentHour(time));
+    }
+
     private sealed class Clock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

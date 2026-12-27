@@ -50,7 +50,7 @@ public interface IReservationStore
     Task<IReadOnlyList<UncoveredReservation>> UncoverAsync(IReadOnlyCollection<StockKeyRef> keys, AllocationTrigger trigger, int userId, CancellationToken ct);
 
     /// <summary>Cheile pe care un lot are stoc (pentru alocarea sau neacoperirea la schimbarea starii lui).</summary>
-    Task<IReadOnlyList<StockKeyRef>> LotKeysAsync(int lotId, CancellationToken ct);
+    Task<IReadOnlyList<StockKeyRef>> LotKeysAsync(int companyId, int lotId, CancellationToken ct);
 
     Task<(IReadOnlyList<ReservationChange> Expired, IReadOnlyList<ReservationExpiryLine> Warnings)> ExpireScanAsync(int companyId, DateTime nowUtc, int userId,
         CancellationToken ct);
@@ -146,7 +146,7 @@ public sealed class ReservationService(IReservationStore store, IOutbox outbox, 
             return;
         }
 
-        var keys = await store.LotKeysAsync(lotId, ct).ConfigureAwait(false);
+        var keys = await store.LotKeysAsync(companyId, lotId, ct).ConfigureAwait(false);
         if (keys.Count == 0)
         {
             return;

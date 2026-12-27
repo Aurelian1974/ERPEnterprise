@@ -178,13 +178,12 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
         }, transaction, ct)).ConfigureAwait(false);
 
     private async Task AuditAsync(SqlConnection sql, SqlTransaction transaction, int companyId, CashDayClosing day, CancellationToken ct) =>
-        await sql.ExecuteAsync(DbCommands.Sql("""
-            INSERT INTO core.AuditEntry (OccurredAt, UserId, CompanyId, Action, EntityType, EntityId, Changes, IpAddress, CorrelationId)
-            VALUES (@OccurredAt, 1, @CompanyId, N'Fin.Cash.CloseDay', N'Fin.CashRegisterDay', @Id, @Changes, NULL, NEWID());
-            """, new
+        await sql.ExecuteAsync(DbCommands.Proc("core.usp_AuditEntry_Insert", new
         {
-            OccurredAt = clock.GetUtcNow().UtcDateTime, CompanyId = companyId, Id = (long)day.CashRegisterDayId,
+            OccurredAt = clock.GetUtcNow().UtcDateTime, UserId = SystemUserId, CompanyId = companyId, Action = "Fin.Cash.CloseDay",
+            EntityType = "Fin.CashRegisterDay", EntityId = (long)day.CashRegisterDayId,
             Changes = JsonSerializer.Serialize(new { day.Day, day.ClosingBalance, day.FirstPageNo, day.LastPageNo, Automatic = true }, Json),
+            IpAddress = (string?)null, CorrelationId = Guid.NewGuid(),
         }, transaction, ct)).ConfigureAwait(false);
 }
 

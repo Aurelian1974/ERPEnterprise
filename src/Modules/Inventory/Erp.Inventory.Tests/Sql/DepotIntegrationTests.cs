@@ -65,6 +65,11 @@ public sealed class DepotIntegrationTests(InventoryDatabase database) : Inventor
         Assert.Null(await WithService<IWarehouseLookup, int?>(l => l.ProposeWarehouseAsync(halaB.Id, waterVariants[0], Ct)));
         var depot = await WithService<IWarehouseLookup, DepotDto?>(l => l.GetDepotAsync(halaA.Id, Ct));
         Assert.Equal(new[] { marfa.Id, ambalaje.Id }.Order(), depot!.WarehouseIds.Order());
+        // Din alta firma, depozitul, gestiunea propusa din el si nivelul locatiei lui nu se citesc (SP-25).
+        Assert.Null(await WithService<IWarehouseLookup, int?>(l => l.ProposeWarehouseAsync(halaA.Id, boxVariants[0], Ct), Database.OtherCompanyId));
+        Assert.Null(await WithService<IWarehouseLookup, int?>(l => l.ProposeWarehouseAsync(halaA.Id, waterVariants[0], Ct), Database.OtherCompanyId));
+        Assert.Null(await WithService<IWarehouseLookup, DepotDto?>(l => l.GetDepotAsync(halaA.Id, Ct), Database.OtherCompanyId));
+        Assert.Equal(StockKeepingLevel.Warehouse, await WithService<IWarehouseLookup, StockKeepingLevel>(l => l.GetLevelAsync(ploiesti, Ct), Database.OtherCompanyId));
 
         // Locatia cu depozite active nu revine la nivelul „gestiune”.
         var back = await Assert.ThrowsAsync<ErpException>(() => Send(new SetStockLevel(null, ploiesti, StockKeepingLevel.Warehouse)));
@@ -96,6 +101,9 @@ public sealed class DepotIntegrationTests(InventoryDatabase database) : Inventor
         Assert.Null(await WithService<IWarehouseLookup, int?>(l => l.GetKeeperEmployeeIdAsync(saved.Id, new DateOnly(2026, 1, 15), Ct)));
 
         var dto = await WithService<IWarehouseLookup, WarehouseDto?>(l => l.GetAsync(saved.Id, Ct));
+        // Din alta firma, gestiunea si gestionarul ei nu se citesc (SP-25).
+        Assert.Null(await WithService<IWarehouseLookup, WarehouseDto?>(l => l.GetAsync(saved.Id, Ct), Database.OtherCompanyId));
+        Assert.Null(await WithService<IWarehouseLookup, int?>(l => l.GetKeeperEmployeeIdAsync(saved.Id, new DateOnly(2026, 11, 28), Ct), Database.OtherCompanyId));
         WarehouseScope = [dto!.DimensionValueId];
         var mine = await WithService<IWarehouseLookup, IReadOnlyList<WarehouseDto>>(l => l.ListForUserAsync(Database.CompanyId, Ct));
         Assert.Equal(saved.Id, Assert.Single(mine).Id);

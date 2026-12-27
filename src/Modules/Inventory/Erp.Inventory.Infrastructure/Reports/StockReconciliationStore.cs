@@ -108,17 +108,16 @@ public sealed class StockReconciliationJob(IServiceScopeFactory scopes, TimeProv
 
     public const string Schedule = "20 * * * *";
 
-    private static readonly TimeZoneInfo Romania = RomaniaTime.Zone;
-
     public async Task<int> RunAsync(CancellationToken ct)
     {
-        var now = TimeZoneInfo.ConvertTime(time.GetUtcNow(), Romania);
+        var today = RomaniaTime.Today(time);
+        var (from, to) = RomaniaTime.CurrentHour(time);
         IReadOnlyList<int> companies;
         await using (var scope = scopes.CreateAsyncScope())
         {
             var session = scope.ServiceProvider.GetRequiredService<IDbSession>();
             companies = (await session.Connection.QueryAsync<int>(session.Sql(
-                "SELECT CompanyId FROM inv.StockSettings WHERE DATEPART(HOUR, ReconciliationTime) = @Hour", new { Hour = now.Hour }, ct)).ConfigureAwait(false)).ToList();
+                "SELECT CompanyId FROM inv.StockSettings WHERE ReconciliationTime BETWEEN @From AND @To", new { From = from, To = to }, ct)).ConfigureAwait(false)).ToList();
         }
 
         foreach (var company in companies)
@@ -126,7 +125,7 @@ public sealed class StockReconciliationJob(IServiceScopeFactory scopes, TimeProv
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
             var result = await scope.ServiceProvider.GetRequiredService<MediatR.ISender>()
-                .Send(new RunStockReconciliation(DateOnly.FromDateTime(now.DateTime), 1), ct).ConfigureAwait(false);
+                .Send(new RunStockReconciliation(today, 1), ct).ConfigureAwait(false);
             if (!result.IsBalanced)
             {
                 log.LogWarning("Concordanța stoc–contabilitate a firmei {CompanyId} are diferențe la {AtDate}.", company, result.AtDate);
