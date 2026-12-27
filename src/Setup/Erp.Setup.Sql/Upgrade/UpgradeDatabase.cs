@@ -74,10 +74,11 @@ public sealed class UpgradeDatabase(SqlOperator sql)
 
     /// <summary>U-03: doar membrii db_owner, dbcreator si sysadmin se mai pot conecta; sesiunile aplicatiei se inchid.</summary>
     public async Task SetRestrictedUserAsync(string database, CancellationToken ct) =>
-        await ExecuteMasterAsync($"Mentenanță {database}", $"ALTER DATABASE {Quote(database)} SET RESTRICTED_USER WITH ROLLBACK IMMEDIATE;", ct).ConfigureAwait(false);
+        await ChangeStateAsync(database, ct, ($"Mentenanță {database}", $"ALTER DATABASE {Quote(database)} SET RESTRICTED_USER WITH ROLLBACK IMMEDIATE;"))
+            .ConfigureAwait(false);
 
     public async Task SetMultiUserAsync(string database, CancellationToken ct) =>
-        await ExecuteMasterAsync($"Acces normal {database}", $"ALTER DATABASE {Quote(database)} SET MULTI_USER;", ct).ConfigureAwait(false);
+        await ChangeStateAsync(database, ct, ($"Acces normal {database}", NormalAccessSql(database))).ConfigureAwait(false);
 
     /// <summary>U-04: backup COPY_ONLY (nu rupe lantul backup-urilor programate), apoi RESTORE VERIFYONLY.</summary>
     public async Task BackupAsync(string database, string file, CancellationToken ct)
@@ -138,27 +139,49 @@ public sealed class UpgradeDatabase(SqlOperator sql)
     }
 
     public async Task DropSnapshotAsync(string database, CancellationToken ct) =>
-        await ExecuteMasterAsync($"Ștergerea snapshot-ului {SnapshotName(database)}", $"DROP DATABASE IF EXISTS {Quote(SnapshotName(database))};", ct)
+        await ExecuteMasterAsync($"Ștergerea snapshot-ului {SnapshotName(database)}", SnapshotDropSql(database), ct)
             .ConfigureAwait(false);
 
     /// <summary>R-02, varianta rapida: baza revine la starea din snapshot.</summary>
     public async Task RestoreFromSnapshotAsync(string database, CancellationToken ct) =>
-        await ExecuteMasterAsync($"Revenirea {database} din snapshot", $"""
-            ALTER DATABASE {Quote(database)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-            RESTORE DATABASE {Quote(database)} FROM DATABASE_SNAPSHOT = {SqlText.SqlLiteral(SnapshotName(database))};
-            ALTER DATABASE {Quote(database)} SET MULTI_USER;
-            """, ct).ConfigureAwait(false);
+        await ChangeStateAsync(database, ct,
+            ($"Revenirea {database} din snapshot", SnapshotRestoreSql(database)), ($"Acces normal {database}", NormalAccessSql(database))).ConfigureAwait(false);
 
     /// <summary>R-02, varianta sigura: snapshot-ul se sterge (o baza cu snapshot nu se poate restaura), apoi backup-ul U-04.</summary>
     public async Task RestoreFromBackupAsync(string database, string file, CancellationToken ct)
     {
         DatabaseScripts.ValidatePath(file);
         await DropSnapshotAsync(database, ct).ConfigureAwait(false);
-        await ExecuteMasterAsync($"Revenirea {database} din backup", $"""
-            ALTER DATABASE {Quote(database)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-            RESTORE DATABASE {Quote(database)} FROM DISK = {SqlText.SqlLiteral(file)} WITH REPLACE, CHECKSUM, RECOVERY;
-            ALTER DATABASE {Quote(database)} SET MULTI_USER;
-            """, ct).ConfigureAwait(false);
+        await ChangeStateAsync(database, ct,
+            ($"Revenirea {database} din backup", BackupRestoreSql(database, file)), ($"Acces normal {database}", NormalAccessSql(database))).ConfigureAwait(false);
+    }
+
+    /// <summary>Comenzile revenirii, pe un rand: aceleasi le primeste si operatorul, in pasii manuali (cod 71, 08 10.2).</summary>
+    public static string SnapshotDropSql(string database) => $"DROP DATABASE IF EXISTS {Quote(SnapshotName(database))};";
+
+    public static string SnapshotRestoreSql(string database) =>
+        $"ALTER DATABASE {Quote(database)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+        $"RESTORE DATABASE {Quote(database)} FROM DATABASE_SNAPSHOT = {SqlText.SqlLiteral(SnapshotName(database))};";
+
+    public static string BackupRestoreSql(string database, string file) =>
+        $"ALTER DATABASE {Quote(database)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
+        $"RESTORE DATABASE {Quote(database)} FROM DISK = {SqlText.SqlLiteral(file)} WITH REPLACE, CHECKSUM, RECOVERY;";
+
+    public static string NormalAccessSql(string database) => $"ALTER DATABASE {Quote(database)} SET MULTI_USER;";
+
+    /// <summary>
+    /// Comenzile care schimba starea bazei, pe rand, pe aceeasi conexiune. Ca la setarile de la creare (08, 5.6): cu prioritate mica la deadlock,
+    /// ca victima sa nu fie pornirea serverului SQL, si reluate la 1205. Fiecare se poate relua intocmai; revenirea si accesul normal sunt comenzi
+    /// separate, ca reluarea celui din urma sa nu restaureze inca o data baza.
+    /// </summary>
+    private async Task ChangeStateAsync(string database, CancellationToken ct, params (string Description, string Sql)[] changes)
+    {
+        await using var master = await sql.OpenAsync("master", ct).ConfigureAwait(false);
+        await sql.ExecuteAsync(master, $"Bază {database}: prioritate mică la deadlock", DatabaseScripts.LowDeadlockPriority, ct).ConfigureAwait(false);
+        foreach (var (description, statement) in changes)
+        {
+            await DeadlockRetry.ExecuteAsync(sql, master, description, statement, ct).ConfigureAwait(false);
+        }
     }
 
     private async Task ExecuteMasterAsync(string description, string text, CancellationToken ct)

@@ -401,7 +401,7 @@ Ordinea respectă dependențele (D24): componentele Windows care pot cere reporn
 | I-15 | Creează regulile de firewall (TCP pe portul HTTPS și, dacă e cazul, 80; profilurile Domain și Private) | — |
 | I-16 | Creează joburile de backup și face primul backup complet (sărit pe Express, cu avertisment) | 5.13 |
 | I-17 | Pornește serviciul și site-ul, apoi health-check | 5.14 |
-| I-18 | `state = Installed`; scrie `install\answers.json`; ecranul 6 (parola, cheia de recuperare) | 5.10, 5.12, 6.2 |
+| I-18 | `state = Installed`; scrie `install\answers.json`; șterge `maintenance.flag`, dacă a rămas (10.3); ecranul 6 (parola, cheia de recuperare) | 5.10, 5.12, 6.2 |
 
 Toți pașii SQL rulează cu contul Windows al operatorului. Fiecare pas terminat se adaugă în `completedSteps`. Dacă instalarea e întreruptă, la redeschidere installer-ul vede `state = Installing` și oferă „Reia instalarea”: pașii terminați se verifică rapid și se continuă de la primul neterminat. Baza existentă se acceptă la reluare doar dacă are proprietatea extinsă `ErpInstallId` egală cu `installId` din `instance.json`.
 
@@ -470,7 +470,8 @@ EXEC sys.sp_addextendedproperty @name = N'ErpInstallId', @value = N'5b8e…';   
 
 - setările rulează cu `SET DEADLOCK_PRIORITY LOW`, ca victima să fie installer-ul. Cu prioritatea implicită, victima poate fi procesul de pornire: comanda installer-ului reușește, deci reîncercarea nu vede cazul, dar serverul nu mai deschide la pornire bazele existente ale clientului: apar `ONLINE`, însă recuperarea lor se face abia la prima folosire, iar errorlog-ul primește 1205 și 8355;
 - o setare oprită de eroarea 1205 se reia, cu cel mult 5 încercări în total, cu pauze de 1, 2, 4 și 8 secunde, fiecare notată în jurnal. Eroarea se caută în toate erorile excepției, pentru că vine împreună cu 5069. Orice altă eroare oprește pasul imediat, iar după a cincea încercare pasul eșuează cu codul 30;
-- reluarea e numai pentru setări, care sunt idempotente; `CREATE DATABASE` și ceilalți pași nu se reiau.
+- la creare, reluarea e numai pentru setări, care sunt idempotente; `CREATE DATABASE` și ceilalți pași nu se reiau;
+- la actualizare, la fel, cu aceeași prioritate și aceeași reluare (hotărât de Aurelian, 27.12.2026, R226): accesul restrâns (U-03), revenirea bazei (R-02) și accesul normal (U-09, R-03). Revenirea se poate relua întocmai, din același snapshot sau backup; `SET MULTI_USER` e comandă separată, ca reluarea lui să nu restaureze încă o dată baza.
 
 Proprietățile extinse se adaugă doar dacă lipsesc (`sys.fn_listextendedproperty`), ca pasul să fie idempotent; ele permit și recuperarea instalării (11.2).
 
@@ -1352,7 +1353,7 @@ Reguli: se actualizează doar spre o versiune mai nouă, doar de la `minUpgradeF
 | Pas | Ce face | La eșec |
 | --- | --- | --- |
 | U-01 | Verificările (5.4), versiunile (kit > instalat, instalat ≥ `minUpgradeFrom`), dreptul la actualizări (4.5), spațiul liber pe volumul fișierelor de date (`sys.dm_os_volume_stats`) față de dimensiunea folosită a bazei; durata estimată | Oprire, nimic modificat |
-| U-02 | Scrie `upgrade\upgrade-state.json` (versiunea de la care pleacă, ultima migrare, numele backup-ului și al snapshot-ului, pașii terminați); `state = Upgrading` | Oprire |
+| U-02 | Scrie `upgrade\upgrade-state.json` (versiunea de la care pleacă, ultima migrare, numele backup-ului și al snapshot-ului, pașii terminați); `state = Upgrading` | Revenire (baza neatinsă) |
 | U-03 | **Mentenanță:** creează `maintenance.flag`; pune `app_offline.htm` (din șablon) în folderul versiunii curente, ca modulul ASP.NET Core să oprească aplicația curat și să servească pagina de mentenanță (D31); oprește serviciul; `ALTER DATABASE [ERP_PROD] SET RESTRICTED_USER WITH ROLLBACK IMMEDIATE;` (aplicația nu e `db_owner`, deci nu se mai conectează) | Revenire |
 | U-04 | **Backup de siguranță:** `BACKUP DATABASE [ERP_PROD] TO DISK = N'<Folder backup>\UPGRADE\ERP_PROD_<de la>_la_<la>_<AAAAMMZZ_HHmmss>.bak' WITH COPY_ONLY, CHECKSUM, COMPRESSION, INIT;` + `RESTORE VERIFYONLY ... WITH CHECKSUM`; copia folderului `config\`; apoi **snapshot-ul** (mai jos). Dacă discul de backup se umple, pasul eșuează fără nicio modificare a bazei | Revenire (baza neatinsă) |
 | U-05 | Copiază programul nou în `versions\<versiune nouă>\` și verifică hash-urile | Revenire |
@@ -1360,7 +1361,7 @@ Reguli: se actualizează doar spre o versiune mai nouă, doar de la `minUpgradeF
 | U-07 | Regenerează configurarea (păstrând valorile existente) și `web.config` | Revenire cu revenirea bazei |
 | U-08 | Comută calea site-ului și a serviciului pe folderul nou (fără `app_offline.htm`) | Revenire cu revenirea bazei |
 | U-09 | `SET MULTI_USER`, pornește serviciul și pool-ul, health-check (5.14) cu versiunea și schema noi. `maintenance.flag` e încă prezent: utilizatorii văd pagina de mentenanță, iar health-check-ul de pe loopback trece de ea (10.3) | Revenire cu revenirea bazei |
-| U-10 | Șterge `maintenance.flag`; șterge snapshot-ul; `state = Installed`, versiunea nouă; păstrează ultimele 3 versiuni de program și ultimele 3 backup-uri `UPGRADE`; șterge `app_offline.htm` din folderul vechi | — |
+| U-10 | `state = Installed`, versiunea nouă: aici se încheie actualizarea și de aici nu se mai revine. Șterge `upgrade-state.json`, apoi `maintenance.flag`, după care utilizatorii pot scrie. Curățenia: șterge snapshot-ul, păstrează ultimele 3 versiuni de program și ultimele 3 backup-uri `UPGRADE`, șterge `app_offline.htm` din folderul vechi | Dacă starea nu se poate scrie: revenire cu revenirea bazei. După ce s-a scris: avertisment (cod 1) care spune ce a rămas de șters |
 
 Snapshot-ul (un fișier rar, `.ss`, pentru fiecare fișier de date, lângă fișierele bazei):
 
@@ -1370,7 +1371,7 @@ ON (NAME = N'ERP_PROD_data', FILENAME = N'D:\SQLData\ERP_PROD_UPG_data.ss')   --
 AS SNAPSHOT OF [ERP_PROD];
 ```
 
-**Revenirea automată** (la orice eșec din U-03 … U-09):
+**Revenirea automată** (la orice eșec din U-02 … U-09, inclusiv dacă `upgrade-state.json` nu se poate scrie, și la U-10 până când `instance.json` trece pe versiunea nouă):
 
 | Pas | Ce face |
 | --- | --- |
@@ -1379,11 +1380,11 @@ AS SNAPSHOT OF [ERP_PROD];
 | R-03 | Readuce configurarea din copie; `SET MULTI_USER` |
 | R-04 | Șterge `app_offline.htm` din folderul vechi, pornește serviciul și pool-ul și face health-check pe versiunea veche |
 | R-05 | Dacă baza a fost readusă (din snapshot sau din backup), pornește imediat jobul de backup complet: ambele întrerup lanțul backup-urilor de log. Șterge snapshot-ul |
-| R-06 | Șterge `maintenance.flag`; `state = Installed` pe versiunea veche; raportează motivul (cod 70) |
+| R-06 | `state = Installed` pe versiunea veche; șterge `upgrade-state.json`, apoi `maintenance.flag` (ce nu se poate șterge e avertisment); raportează motivul (cod 70) |
 
-Nu se pierd date: din U-03 nimeni nu a mai putut scrie.
+Nu se pierd date: din U-03 nimeni nu a mai putut scrie. Revenirea privește numai actualizarea în curs: un `upgrade-state.json` rămas de la una mai veche (după un cod 71 reparat manual) nu se mai folosește pe o instalare în `state = Installed` sau `Installing`, iar o actualizare oprită la U-01 nu pornește nicio revenire. Baza readusă la R-02 se notează în `upgrade-state.json`, deci o revenire reluată și pașii manuali nu o mai suprascriu. Notițele revenirii (starea `RollingBack` sau `Maintenance`, baza readusă) nu o opresc dacă nu se pot scrie: rămân în jurnal, iar starea scrisă înainte permite tot numai „Revino la versiunea anterioară”.
 
-Dacă și revenirea eșuează (cod 71), instalarea rămâne în mentenanță (`state = Maintenance`) și ecranul afișează pașii manuali cu valorile reale: readucerea bazei din snapshot sau din fișierul `UPGRADE`, calea veche pentru site și serviciu, apoi „Repară” din kitul versiunii vechi.
+Dacă și revenirea eșuează (cod 71), instalarea rămâne în mentenanță (`state = Maintenance`) și ecranul afișează pașii manuali cu valorile reale: readucerea bazei din snapshot și, dacă el lipsește sau nu poate fi folosit, din fișierul `UPGRADE` (comenzile de la R-02, urmate de `SET MULTI_USER`, pe care „Repară” nu îl face; dacă U-06 nu a început sau R-02 a readus-o deja, numai accesul normal), calea veche pentru site și serviciu, apoi „Repară” din kitul versiunii vechi.
 
 Dacă installer-ul e închis forțat în timpul actualizării, la redeschidere ecranul 0 arată „Actualizare întreruptă” și singura acțiune permisă e **„Revino la versiunea anterioară”** (cod 73 pentru orice altă comandă), care face pașii R-01…R-06 pe baza celor marcați în `upgrade-state.json`.
 
@@ -1406,7 +1407,7 @@ Comparația rămâne **strictă** (egalitate): o bază mai veche decât programu
 
 ### 11.1 „Repară”
 
-Cere un kit cu aceeași versiune ca instalarea (cod 74 altfel). Refă: verificările, funcțiile IIS, bootstrap-ul, migrațiile (fără efect dacă baza e la zi), obiectele programabile, datele livrate, fișierele programului al căror hash nu corespunde, configurarea, drepturile NTFS, loginurile Windows ale aplicației și legătura utilizatorilor din bază, site-ul, serviciul, firewall-ul, joburile de backup, drepturile pe cheia privată a certificatului instalării, certificatul HTTPS intern (regenerat dacă expiră în mai puțin de 60 de zile), health-check-ul. Nu atinge utilizatorii și datele. Cu `--license <fișier>` (sau din fereastră, „Încarcă altă licență…”), încarcă o licență nouă (4.1). Dacă certificatul instalării lipsește, „Repară” se oprește și trimite la „Recuperează” (cod 80): un certificat nou nu poate citi inelul de chei existent.
+Cere un kit cu aceeași versiune ca instalarea (cod 74 altfel). Refă: verificările, funcțiile IIS, bootstrap-ul, migrațiile (fără efect dacă baza e la zi), obiectele programabile, datele livrate, fișierele programului al căror hash nu corespunde, configurarea, drepturile NTFS, loginurile Windows ale aplicației și legătura utilizatorilor din bază, site-ul, serviciul, firewall-ul, joburile de backup, drepturile pe cheia privată a certificatului instalării, certificatul HTTPS intern (regenerat dacă expiră în mai puțin de 60 de zile), health-check-ul. Nu atinge utilizatorii și datele. După un cod 71 (10.2) șterge `app_offline.htm` din folderul versiunii înainte de pornire, iar `maintenance.flag` numai la I-18, după `state = Installed`: dacă health-check-ul pică, utilizatorii rămân pe pagina de mentenanță. Cu `--license <fișier>` (sau din fereastră, „Încarcă altă licență…”), încarcă o licență nouă (4.1). Dacă certificatul instalării lipsește, „Repară” se oprește și trimite la „Recuperează” (cod 80): un certificat nou nu poate citi inelul de chei existent.
 
 ### 11.2 „Recuperează o instalare existentă” (D26)
 

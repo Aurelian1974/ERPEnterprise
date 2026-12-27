@@ -493,11 +493,15 @@ internal sealed class GetSalesDocumentTraceHandler(IDocumentLinkService links, I
                 d?.ValueRon, d?.ValidatedByName, d?.Pending, [.. node.Links.GroupBy(l => (l.ConsumptionGroup, l.State))
                     .Select(g => new SalesTraceLinkDto(g.Key.ConsumptionGroup, g.Sum(x => x.Qty ?? 0m), g.Any(x => x.Amount is not null) ? g.Sum(x => x.Amount ?? 0m) : null,
                         g.Key.State))],
-                collected, d?.Status == 9 || (node.Depth > 0 && node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
+                collected, IsCancelled(type, d?.Status) || (node.Depth > 0 && node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
         }
 
         return new SalesDocumentTraceDto(request.DocumentType, request.DocumentId, result);
     }
+
+    /// <summary>Documentul e scos din circuit, dupa starea lui: 9 anulat la toate; 8 stornat la aviz, factura si nota de credit.</summary>
+    private static bool IsCancelled(string type, byte? status) => status == 9
+        || (status == 8 && type is SalesDocumentTypes.DeliveryNote or SalesDocumentTypes.Invoice or SalesDocumentTypes.CreditNote);
 
     /// <summary>Pune pe drum legaturile date, in ordinea adancimii; <paramref name="offset"/>: adancimea documentului de la care pornesc.</summary>
     private static void AddLinks(Dictionary<(string, long), (int Depth, DocumentRef? Parent, List<SalesTraceLinkDto> Links)> nodes, IEnumerable<TrailLink> links,

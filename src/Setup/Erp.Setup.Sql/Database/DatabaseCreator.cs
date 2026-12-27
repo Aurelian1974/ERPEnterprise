@@ -81,12 +81,7 @@ public sealed class DatabaseCreator(SqlOperator sql)
             await sql.ExecuteAsync(master, $"Bază {name}: prioritate mică la deadlock", DatabaseScripts.LowDeadlockPriority, ct).ConfigureAwait(false);
             foreach (var (description, statement) in DatabaseScripts.Settings(name))
             {
-                await DeadlockRetry.RunAsync(
-                    () => sql.ExecuteAsync(master, $"Bază {name}: {description}", statement, ct),
-                    (attempt, delay) => sql.Log.Warning(
-                        "Bază {Database}: {Description}: deadlock (eroarea SQL 1205) la încercarea {Attempt} din {MaxAttempts}; se reia peste {DelaySeconds} s",
-                        name, description, attempt, DeadlockRetry.MaxAttempts, delay.TotalSeconds),
-                    TimeProvider.System, ct).ConfigureAwait(false);
+                await DeadlockRetry.ExecuteAsync(sql, master, $"Bază {name}: {description}", statement, ct).ConfigureAwait(false);
             }
 
             // ALTER AUTHORIZATION: sa poate fi redenumit, deci se foloseste SUSER_SNAME(0x01).

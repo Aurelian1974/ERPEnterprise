@@ -31,6 +31,9 @@ public sealed record UpgradeState
     /// <summary>U-06 a inceput: revenirea readuce si baza (R-02).</summary>
     public bool DatabaseChanged { get; init; }
 
+    /// <summary>R-02 a readus baza: o revenire reluata sau pasii manuali nu o mai suprascriu.</summary>
+    public bool DatabaseRestored { get; init; }
+
     public IReadOnlyList<string> CompletedSteps { get; init; } = [];
 
     public static string PathFor(string dataRoot, string instance) => Path.Combine(dataRoot, instance, "upgrade", FileName);

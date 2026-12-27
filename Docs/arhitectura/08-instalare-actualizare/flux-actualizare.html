@@ -24,7 +24,7 @@ h1{font-size:25px;font-weight:700;margin-bottom:6px}
 .leg span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;background:var(--c)}
 </style></head><body><div class="wrap">
 <h1>Actualizarea instalării ERP</h1>
-<div class="sub">„Actualizează” din ErpSetup.exe (sau <span style="font-family:Consolas,monospace">ErpSetup.Cli.exe upgrade</span>) · orice eșec între U-03 și U-09 declanșează revenirea automată; după U-10 nu se mai revine automat</div>
+<div class="sub">„Actualizează” din ErpSetup.exe (sau <span style="font-family:Consolas,monospace">ErpSetup.Cli.exe upgrade</span>) · orice eșec până la starea Installed (U-10) declanșează revenirea automată; după aceea nu se mai revine automat</div>
 <div class="cols">
 <div class="col"><h2>1 · PREGĂTIRE</h2>
 <div class="st"><b>U-01</b>Verificări, versiuni, dreptul la actualizări din licență, spațiu pentru snapshot, durata estimată</div>
@@ -40,9 +40,9 @@ h1{font-size:25px;font-weight:700;margin-bottom:6px}
 <div class="col"><h2>4 · VERIFICARE</h2>
 <div class="st"><b>U-09</b>MULTI_USER, pornire, health-check pe versiunea nouă; utilizatorii văd încă pagina de mentenanță</div></div>
 <div class="col"><h2>5 · CONFIRMARE</h2>
-<div class="st fin"><b>U-10</b>Scoate mentenanța, șterge snapshot-ul, starea Installed; păstrează 3 versiuni și 3 backup-uri</div></div>
+<div class="st fin"><b>U-10</b>Starea Installed, apoi scoate mentenanța și șterge snapshot-ul; păstrează 3 versiuni și 3 backup-uri</div></div>
 </div>
-<div class="rev"><h2>REVENIRE AUTOMATĂ (EȘEC ÎN U-03 … U-09)</h2>
+<div class="rev"><h2>REVENIRE AUTOMATĂ (EȘEC DE LA U-02 PÂNĂ LA STAREA INSTALLED, U-10)</h2>
 <p>Baza se readuce doar dacă U-06 a început: din snapshot (rapid) sau, dacă nu se poate, din backup-ul U-04. Nu se pierd date: din U-03 nimeni nu mai scrie.</p>
 <div class="rs">
 <div class="r"><b>R-01</b>Rămâne în mentenanță; site și serviciu pe folderul vechi</div>
@@ -50,7 +50,7 @@ h1{font-size:25px;font-weight:700;margin-bottom:6px}
 <div class="r"><b>R-03</b>Configurarea veche înapoi; MULTI_USER</div>
 <div class="r"><b>R-04</b>Pornire și health-check pe versiunea veche</div>
 <div class="r"><b>R-05</b>Backup complet nou (lanțul de log); șterge snapshot-ul</div>
-<div class="r"><b>R-06</b>Scoate mentenanța: „revenit la versiunea anterioară” (cod 70)</div>
+<div class="r"><b>R-06</b>Starea Installed, apoi scoate mentenanța: „revenit la versiunea anterioară” (cod 70)</div>
 </div>
 <div class="foot">Dacă un pas R eșuează: instalarea rămâne în mentenanță (cod 71), iar ecranul afișează pașii manuali (10.2).</div></div>
 <div class="leg"><span style="--c:var(--blue)">punct de siguranță</span><span style="--c:var(--orange)">modifică baza de date</span><span style="--c:var(--green)">punct fără întoarcere automată</span><span style="--c:var(--red)">revenire</span></div>

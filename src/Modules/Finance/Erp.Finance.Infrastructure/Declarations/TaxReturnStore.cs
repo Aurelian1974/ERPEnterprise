@@ -192,60 +192,26 @@ public sealed class TaxReturnStore(IDbSession session) : ITaxReturnStore
 
     public async Task SaveFileStreamAsync(int companyId, int id, string fileName, Stream content, bool append, int userId, CancellationToken ct)
     {
-        await using var command = session.Connection.CreateCommand();
-        command.CommandText = "fin.usp_TaxReturn_SaveFile";
-        command.CommandType = CommandType.StoredProcedure;
-        command.Transaction = session.Transaction;
-        command.CommandTimeout = 0;
-        Add(command, "@CompanyId", DbType.Int32, companyId);
-        Add(command, "@Id", DbType.Int32, id);
-        Add(command, "@Kind", DbType.Byte, (byte)1);
-        Add(command, "@FileName", DbType.String, fileName);
-        Add(command, "@Content", DbType.Binary, content, -1);
-        Add(command, "@UserId", DbType.Int32, userId);
-        Add(command, "@Append", DbType.Boolean, append);
-        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        // Continutul pleaca in flux (parametru binar fara lungime), nu incarcat intreg in memorie; fara limita de timp, la fisiere mari.
+        var parameters = new DynamicParameters(new { CompanyId = companyId, Id = id, Kind = (byte)1, FileName = fileName, UserId = userId, Append = append });
+        parameters.Add("Content", content, DbType.Binary, size: -1);
+        await session.Connection.ExecuteAsync(session.Proc("fin.usp_TaxReturn_SaveFile", parameters, ct, commandTimeout: 0)).ConfigureAwait(false);
     }
 
     public async Task<(string FileName, Stream Content)?> OpenFileAsync(int companyId, int fileId, CancellationToken ct)
     {
-        // Citirea secventiala tine conexiunea sesiunii deschisa pana la inchiderea fluxului (sfarsitul cererii).
-        if (session.Connection.State != ConnectionState.Open)
-        {
-            await session.Connection.OpenAsync(ct).ConfigureAwait(false);
-        }
-
-        var command = session.Connection.CreateCommand();
-        command.CommandText = "fin.usp_TaxReturn_GetFile";
-        command.CommandType = CommandType.StoredProcedure;
-        command.Transaction = session.Transaction;
-        command.CommandTimeout = 0;
-        Add(command, "@CompanyId", DbType.Int32, companyId);
-        Add(command, "@FileId", DbType.Int32, fileId);
-        var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess | CommandBehavior.SingleRow, ct).ConfigureAwait(false);
+        // Citirea secventiala tine conexiunea sesiunii ocupata pana la inchiderea fluxului (sfarsitul cererii).
+        var reader = await session.Connection.ExecuteReaderAsync(
+            session.Proc("fin.usp_TaxReturn_GetFile", new { CompanyId = companyId, FileId = fileId }, ct, commandTimeout: 0),
+            CommandBehavior.SequentialAccess | CommandBehavior.SingleRow).ConfigureAwait(false);
         if (!await reader.ReadAsync(ct).ConfigureAwait(false))
         {
             await reader.DisposeAsync().ConfigureAwait(false);
-            await command.DisposeAsync().ConfigureAwait(false);
             return null;
         }
 
         var name = reader.GetString(0);
-        return (name, new ReaderStream(reader.GetStream(1), reader, command));
-    }
-
-    private static void Add(System.Data.Common.DbCommand command, string name, DbType type, object value, int? size = null)
-    {
-        var p = command.CreateParameter();
-        p.ParameterName = name;
-        p.DbType = type;
-        p.Value = value;
-        if (size is { } s)
-        {
-            p.Size = s;
-        }
-
-        command.Parameters.Add(p);
+        return (name, new ReaderStream(reader.GetStream(1), reader));
     }
 
     private sealed record Header(int Id, string FormCode, string FormName, DateOnly PeriodFrom, DateOnly PeriodTo, byte Kind, byte Status, bool NeedsReview,
@@ -289,8 +255,8 @@ public sealed class RecheckTaxReturnsOnClose(IDbSession session, TaxReturnServic
     }
 }
 
-/// <summary>Fluxul coloanei citite secvential; inchide cititorul si comanda la inchidere.</summary>
-internal sealed class ReaderStream(Stream inner, System.Data.Common.DbDataReader reader, System.Data.Common.DbCommand command) : Stream
+/// <summary>Fluxul coloanei citite secvential; la inchidere inchide si cititorul (cu comanda lui, prin Dapper).</summary>
+internal sealed class ReaderStream(Stream inner, System.Data.Common.DbDataReader reader) : Stream
 {
     public override bool CanRead => true;
 
@@ -323,7 +289,6 @@ internal sealed class ReaderStream(Stream inner, System.Data.Common.DbDataReader
     {
         await inner.DisposeAsync().ConfigureAwait(false);
         await reader.DisposeAsync().ConfigureAwait(false);
-        await command.DisposeAsync().ConfigureAwait(false);
         await base.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -333,7 +298,6 @@ internal sealed class ReaderStream(Stream inner, System.Data.Common.DbDataReader
         {
             inner.Dispose();
             reader.Dispose();
-            command.Dispose();
         }
 
         base.Dispose(disposing);

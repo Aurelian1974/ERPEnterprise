@@ -23,10 +23,11 @@ public sealed partial class DataAccessHelperTests
         "Modules/Sales/Erp.Sales.Infrastructure",
     ];
 
-    // Orice CommandDefinition scris in store (constructor explicit sau ajutor propriu cu „=> new(...)”), orice DataTable creat cu new,
+    // Orice CommandDefinition scris in store (constructor explicit sau ajutor propriu cu „=> new(...)”), orice comanda ADO.NET, dupa numele tipului
+    // sau prin CreateCommand (fisierele in flux trec tot prin session.Proc, ca TaxReturnStore), orice DataTable creat cu new,
     // cu tipul scris sau dedus, si lista de identificatori facuta de mana in locul lui Tvp.Ids (o singura coloana Id). Tipul DataTable
     // ramane permis ca tip intors de o metoda care foloseste Tvp.Create.
-    [GeneratedRegex(@"\bCommandDefinition\b|\bnew\s+(?:System\.Data\.)?DataTable\s*\(|\bDataTable\s+\w+\s*=\s*new\s*\(|Tvp\.Create\(\(""Id"",\s*typeof\((?:int|long)\)\)\)",
+    [GeneratedRegex(@"\b(?:CommandDefinition|SqlCommand|DbCommand|IDbCommand)\b|\bCreateCommand\s*\(|\bnew\s+(?:System\.Data\.)?DataTable\s*\(|\bDataTable\s+\w+\s*=\s*new\s*\(|Tvp\.Create\(\(""Id"",\s*typeof\((?:int|long)\)\)\)",
         RegexOptions.CultureInvariant)]
     private static partial Regex ManualCommandOrTable();
 
@@ -41,6 +42,11 @@ public sealed partial class DataAccessHelperTests
     [InlineData("session.Connection.ExecuteAsync(new CommandDefinition(\"inv.usp_X\", p, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));", true)]
     [InlineData("private CommandDefinition Command(string procedure, object parameters, CancellationToken ct) =>\n    new(procedure, parameters, session.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct);", true)]
     [InlineData("session.Connection.QueryAsync<int>(new Dapper.CommandDefinition(\"SELECT 1\", transaction: session.Transaction, cancellationToken: ct));", true)]
+    [InlineData("await using var command = session.Connection.CreateCommand();", true)]
+    [InlineData("await using var command = new SqlCommand(\"inv.usp_X\", connection);", true)]
+    [InlineData("SqlCommand command = new(\"inv.usp_X\", connection);", true)]
+    [InlineData("await using var command = new Microsoft.Data.SqlClient.SqlCommand(\"inv.usp_X\", connection);", true)]
+    [InlineData("private static async Task WriteAsync(DbCommand command, CancellationToken ct)", true)]
     [InlineData("var table = new DataTable();", true)]
     [InlineData("DataTable table = new();", true)]
     [InlineData("internal static DataTable LayerTable(IEnumerable<LayerWrite> writes)\n{\n    var table = Tvp.Create((\"LayerRef\", typeof(int)));", false)]

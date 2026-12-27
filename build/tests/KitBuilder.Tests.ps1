@@ -176,6 +176,7 @@ Describe 'Test-KitScripts' {
         @{ Name = 'la fiecare atribuire'; Body = "DECLARE @A int, @M nvarchar(2048); SELECT TOP (1) @A = 1, @M = core.fn_ThrowMessage(CONCAT(N'(', @Id)) FROM core.A; IF @M IS NULL SET @M = core.fn_ThrowMessage (N'B'); IF @M = N'x' THROW 50001, @M, 1;" }
         @{ Name = 'declarata dupa o subinterogare'; Body = "DECLARE @A int = (SELECT 1), @M nvarchar(2048) = NULL; SET @M = core.fn_ThrowMessage(N'A'); THROW 50001, @M, 1;" }
         @{ Name = 'chiar inainte de THROW'; Body = "DECLARE @M nvarchar(2048); EXEC core.usp_B @Text = @M OUTPUT; SET @M = core.fn_ThrowMessage(@M); THROW @Code, @M, 1;" }
+        @{ Name = 'dublat dupa un bloc incheiat cu ;'; Body = "DECLARE @M nvarchar(2048) = @Text; IF @Id = 1 BEGIN SELECT 1; END; SET @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
         @{ Name = 'parametru dublat inainte de THROW'; Body = "IF @Id = 1 BEGIN SET @Text = core.fn_ThrowMessage(@Text); THROW 50001, @Text, 1; END;" }
         @{ Name = 'argument de EXEC cu acelasi nume'; Body = "DECLARE @M nvarchar(2048) = core.fn_ThrowMessage(N'A'); EXEC core.usp_B @Id = 1, @M = @Text; THROW 50001, @M, 1;" }
         @{ Name = 'atribuire numai intr-un comentariu'; Body = "DECLARE @M nvarchar(2048) = core.fn_ThrowMessage(N'A'); -- SET @M = @Text`n THROW 50001, @M, 1;" }
@@ -199,6 +200,11 @@ Describe 'Test-KitScripts' {
         @{ Name = 'parametru cu o atribuire corecta'; Body = "IF @Text IS NULL SET @Text = core.fn_ThrowMessage(N'A'); THROW 50001, @Text, 1;" }
         @{ Name = 'dublat conditionat'; Body = "DECLARE @M nvarchar(2048) = @Text; IF @Id = 1 SET @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
         @{ Name = 'dublat numai inaintea unuia din doi THROW'; Body = "DECLARE @M nvarchar(2048); SELECT @M = N'A'; IF @Id = 1 THROW 50001, @M, 1; SET @M = core.fn_ThrowMessage(@M); THROW 50002, @M, 1;" }
+        @{ Name = 'dublat a doua oara cu SELECT'; Body = "DECLARE @M nvarchar(2048) = core.fn_ThrowMessage(N'A'); SELECT @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
+        @{ Name = 'dublat cu SELECT in locul lui SET'; Body = "DECLARE @M nvarchar(2048) = @Text; SELECT @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
+        @{ Name = 'dublat cu doua SET la rand'; Body = "DECLARE @M nvarchar(2048) = @Text; SET @M = core.fn_ThrowMessage(@M); SET @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
+        @{ Name = 'dublat dupa o conditie cu CASE'; Body = "DECLARE @M nvarchar(2048) = @Text; IF @Id = CASE WHEN @Text IS NULL THEN 1 ELSE 2 END SET @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
+        @{ Name = 'completat cu ||='; Body = "DECLARE @M nvarchar(2048) = core.fn_ThrowMessage(N'A'); SET @M ||= @Text; THROW 50001, @M, 1;" }
         @{ Name = 'dublat de doua ori'; Body = "DECLARE @M nvarchar(2048) = core.fn_ThrowMessage(N'A'); SET @M = core.fn_ThrowMessage(@M); THROW 50001, @M, 1;" }
     ) {
         Add-Sql $repo "$core/Programmability/Procedures/core.usp_A.sql" "CREATE OR ALTER PROCEDURE core.usp_A @Id int, @Text nvarchar(2048), @Default nvarchar(2048) = NULL AS BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; $Body END;"

@@ -23,7 +23,9 @@ public sealed class UpgradeSession : IStepJournal
         Manifest = manifest;
         KitRoot = kitRoot;
         Sql = sql;
-        Upgrade = UpgradeState.Read(UpgradeStatePath);
+        // Instalarea incheiata (Installed) sau inceputa din nou (Installing, dupa „Dezinstalează”) nu are ce relua: un upgrade-state.json ramas ar readuce o
+        // baza veche.
+        Upgrade = state.State is InstanceLifecycle.Installed or InstanceLifecycle.Installing ? null : UpgradeState.Read(UpgradeStatePath);
     }
 
     public InstallRequest Request { get; }
@@ -113,16 +115,19 @@ public sealed class UpgradeSession : IStepJournal
         UpgradeState.Write(UpgradeStatePath, Upgrade);
     }
 
+    /// <summary>Intai pe disc: dupa o scriere esuata, revenirea porneste tot de la starea scrisa, nu de la versiunea la care nu s-a ajuns.</summary>
     public void UpdateInstance(Func<InstanceState, InstanceState> change)
     {
-        Instance = change(Instance);
-        InstanceStateStore.Write(StatePath, Instance);
+        var changed = change(Instance);
+        InstanceStateStore.Write(StatePath, changed);
+        Instance = changed;
     }
 
+    /// <summary>Dupa starea <c>Installed</c>; un fisier care nu se poate sterge nu mai e citit (vezi constructorul).</summary>
     public void EndUpgrade()
     {
-        File.Delete(UpgradeStatePath);
         Upgrade = null;
+        File.Delete(UpgradeStatePath);
     }
 }
 
@@ -130,8 +135,8 @@ public sealed class UpgradeSession : IStepJournal
 public sealed record UpgradeOutcome(int ExitCode, string? FailedStep, string? Reason, IReadOnlyList<string> ManualSteps);
 
 /// <summary>
-/// Actualizarea cu revenire automata (08, 10.2): U-01…U-10; la orice esec din U-03…U-09 ruleaza R-01…R-06. Daca si revenirea
-/// esueaza, instalarea ramane in mentenanta (cod 71) cu pasii manuali.
+/// Actualizarea cu revenire automata (08, 10.2): U-01…U-10; la orice esec de la U-02 pana cand instance.json devine Installed (U-10) ruleaza R-01…R-06.
+/// Daca si revenirea esueaza, instalarea ramane in mentenanta (cod 71) cu pasii manuali.
 /// </summary>
 public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows, ILicenseReader licenses, TimeProvider time, IStepReporter reporter)
 {
@@ -170,9 +175,9 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
         }
 
         var failed = result.Steps.Last(s => s.Result.Outcome == StepOutcome.Failed);
-        if (session.Upgrade is null)
+        if (session.Upgrade is null || failed.StepId == "U-01")
         {
-            // U-01 sau U-02: nimic modificat.
+            // U-01: nimic modificat, iar starea citita (dupa un cod 71) e a actualizarii de dinainte, nu a acesteia.
             return new UpgradeOutcome(result.ExitCode, failed.StepId, failed.Result.Message, []);
         }
 
@@ -191,14 +196,15 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
             return new UpgradeOutcome(ExitCodes.InvalidCommandLine, null, "Nu există o actualizare întreruptă.", []);
         }
 
-        session.UpdateInstance(s => s with { State = InstanceLifecycle.RollingBack });
+        // Notitele de pe drum nu opresc revenirea: starea scrisa inainte (Upgrading sau RollingBack) permite tot numai „Revino la versiunea anterioară”.
+        Note(context, "revenirea a început", () => session.UpdateInstance(s => s with { State = InstanceLifecycle.RollingBack }));
         var result = await new StepOrchestrator(reporter).RunAsync(RollbackPlan(), context, ct).ConfigureAwait(false);
         if (result.Succeeded)
         {
             return new UpgradeOutcome(ExitCodes.UpgradeFailedRolledBack, null, null, []);
         }
 
-        session.UpdateInstance(s => s with { State = InstanceLifecycle.Maintenance });
+        Note(context, "instalarea rămâne în mentenanță", () => session.UpdateInstance(s => s with { State = InstanceLifecycle.Maintenance }));
         var failed = result.Steps.Last(s => s.Result.Outcome == StepOutcome.Failed);
         return new UpgradeOutcome(ExitCodes.UpgradeFailedRollbackFailed, failed.StepId, failed.Result.Message, ManualSteps());
     }
@@ -246,7 +252,7 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
             await database.SetMultiUserAsync(session.Request.Sql.Database, ct).ConfigureAwait(false);
             return await StartAsync(session.ToVersion, session.Manifest.LastMigration, ct).ConfigureAwait(false);
         }),
-        Step("U-10", ExitCodes.IisServiceOrFileError, (_, ct) => FinishAsync(ct)),
+        Step("U-10", ExitCodes.IisServiceOrFileError, (context, _) => FinishAsync(context)),
     ];
 
     public IReadOnlyList<PlannedStep> RollbackPlan() =>
@@ -256,7 +262,7 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
             windows.SwitchVersion(session.Request, session.FromVersion);
             return Task.FromResult(StepResult.Done($"versions\\{session.FromVersion}"));
         }),
-        Rollback("R-02", (_, ct) => RestoreDatabaseAsync(ct)),
+        Rollback("R-02", (context, ct) => RestoreDatabaseAsync(context, ct)),
         Rollback("R-03", async (_, ct) =>
         {
             if (session.Upgrade!.ConfigBackupDirectory is { } folder && Directory.Exists(folder))
@@ -284,13 +290,12 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
             await database.DropSnapshotAsync(session.Request.Sql.Database, ct).ConfigureAwait(false);
             return restored ? StepResult.Done("backup complet pornit") : StepResult.Skipped("baza nu a fost modificată");
         }),
-        Rollback("R-06", (_, _) =>
+        Rollback("R-06", async (context, _) =>
         {
-            windows.ClearMaintenanceFlag(session.Request);
+            // Ca la U-10: revenirea se incheie in stare inaintea fanionului, dupa care utilizatorii pot scrie.
             var reachedVersion = session.FromVersion;
             session.UpdateInstance(s => s with { State = InstanceLifecycle.Installed, CurrentVersion = reachedVersion, LastMigration = session.Upgrade!.FromLastMigration });
-            session.EndUpgrade();
-            return Task.FromResult(StepResult.Done($"instalarea funcționează pe {reachedVersion}"));
+            return Finished($"instalarea funcționează pe {reachedVersion}", await OpenToUsersAsync(context).ConfigureAwait(false));
         }),
     ];
 
@@ -383,12 +388,17 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
                 ExitCodes.HealthCheckFailed);
     }
 
-    private async Task<StepResult> RestoreDatabaseAsync(CancellationToken ct)
+    private async Task<StepResult> RestoreDatabaseAsync(SetupContext context, CancellationToken ct)
     {
         var upgrade = session.Upgrade!;
         if (!upgrade.DatabaseChanged)
         {
             return StepResult.Skipped("baza nu a fost modificată");
+        }
+
+        if (upgrade.DatabaseRestored)
+        {
+            return StepResult.Skipped("baza a fost readusă la încercarea anterioară");
         }
 
         var db = session.Request.Sql.Database;
@@ -406,23 +416,24 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
         }
 
         var info = await database.ReadAsync(db, ct).ConfigureAwait(false);
-        return info.LastMigration == upgrade.FromLastMigration
-            ? StepResult.Done($"baza readusă {source}, la {info.LastMigration}")
-            : StepResult.Failed($"Baza readusă {source} are ultima migrare {info.LastMigration}, nu {upgrade.FromLastMigration}.");
-    }
-
-    private async Task<StepResult> FinishAsync(CancellationToken ct)
-    {
-        var db = session.Request.Sql.Database;
-        windows.ClearMaintenanceFlag(session.Request);
-        await database.DropSnapshotAsync(db, ct).ConfigureAwait(false);
-        var from = session.FromVersion;
-        var backups = new[] { session.Upgrade!.BackupFile }.OfType<string>().Concat(session.Instance.UpgradeBackups).ToList();
-        foreach (var old in backups.Skip(3))
+        if (info.LastMigration != upgrade.FromLastMigration)
         {
-            await database.DeleteFileAsync(old, ct).ConfigureAwait(false);
+            return StepResult.Failed($"Baza readusă {source} are ultima migrare {info.LastMigration}, nu {upgrade.FromLastMigration}.");
         }
 
+        Note(context, "baza a fost readusă", () => session.UpdateUpgrade(u => u with { DatabaseRestored = true }));
+        return StepResult.Done($"baza readusă {source}, la {info.LastMigration}");
+    }
+
+    /// <summary>
+    /// U-10. Actualizarea se incheie cand instance.json devine Installed: pana atunci utilizatorii nu pot scrie (maintenance.flag), deci un esec readuce baza
+    /// fara pierderi; de atunci nu se mai revine (08, 10.2), iar ce nu se poate sterge ramane avertisment. Curatenia nu se anuleaza.
+    /// </summary>
+    private async Task<StepResult> FinishAsync(SetupContext context)
+    {
+        var db = session.Request.Sql.Database;
+        var from = session.FromVersion;
+        var backups = new[] { session.Upgrade!.BackupFile }.OfType<string>().Concat(session.Instance.UpgradeBackups).ToList();
         session.UpdateInstance(s => s with
         {
             State = InstanceLifecycle.Installed,
@@ -432,10 +443,67 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
             LastMigration = session.Manifest.LastMigration ?? s.LastMigration,
             UpgradeBackups = [.. backups.Take(3)],
         });
-        windows.RemoveAppOffline(session.Request, from);
-        windows.PruneVersions(session.Request, [session.ToVersion, .. session.Instance.PreviousVersions.Take(2)]);
-        session.EndUpgrade();
-        return StepResult.Done($"instalarea {session.Request.Instance} e la {session.ToVersion}");
+        List<string?> left =
+        [
+            .. await OpenToUsersAsync(context).ConfigureAwait(false),
+            await CleanAsync(context, $"snapshot-ul {UpgradeDatabase.SnapshotName(db)}", () => database.DropSnapshotAsync(db, CancellationToken.None))
+                .ConfigureAwait(false),
+        ];
+        foreach (var old in backups.Skip(3))
+        {
+            left.Add(await CleanAsync(context, old, () => database.DeleteFileAsync(old, CancellationToken.None)).ConfigureAwait(false));
+        }
+
+        left.Add(await CleanAsync(context, $"app_offline.htm din versions\\{from}", () => windows.RemoveAppOffline(session.Request, from))
+            .ConfigureAwait(false));
+        left.Add(await CleanAsync(context, "versiunile vechi de program",
+            () => windows.PruneVersions(session.Request, [session.ToVersion, .. session.Instance.PreviousVersions.Take(2)])).ConfigureAwait(false));
+        return Finished($"instalarea {session.Request.Instance} e la {session.ToVersion}", left);
+    }
+
+    /// <summary>Dupa starea <c>Installed</c>: starea actualizarii, apoi fanionul, dupa care utilizatorii pot scrie.</summary>
+    private async Task<IReadOnlyList<string?>> OpenToUsersAsync(SetupContext context) =>
+    [
+        await CleanAsync(context, UpgradeState.FileName, session.EndUpgrade).ConfigureAwait(false),
+        await CleanAsync(context, "maintenance.flag (utilizatorii văd încă pagina de mentenanță; ștergeți fișierul sau rulați „Repară”)",
+            () => windows.ClearMaintenanceFlag(session.Request)).ConfigureAwait(false),
+    ];
+
+    private static StepResult Finished(string message, IReadOnlyList<string?> left) => left.OfType<string>().ToList() is { Count: > 0 } remaining
+        ? StepResult.Warning($"{message}. Nu s-au putut șterge: {string.Join("; ", remaining)}")
+        : StepResult.Done(message);
+
+    private static void Note(SetupContext context, string what, Action write)
+    {
+        try
+        {
+            write();
+        }
+        catch (Exception ex)
+        {
+            context.Log.Warning(ex, "Nu s-a putut nota în starea instalării: {What}", what);
+        }
+    }
+
+    private static Task<string?> CleanAsync(SetupContext context, string what, Action clean) => CleanAsync(context, what, () =>
+    {
+        clean();
+        return Task.CompletedTask;
+    });
+
+    /// <summary>null = s-a sters; altfel ce a ramas si de ce.</summary>
+    private static async Task<string?> CleanAsync(SetupContext context, string what, Func<Task> clean)
+    {
+        try
+        {
+            await clean().ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            context.Log.Warning(ex, "Nu s-a putut șterge: {What}", what);
+            return $"{what}: {ex.Message}";
+        }
     }
 
     /// <summary>Pasii manuali (cod 71), cu valorile reale (10.2).</summary>
@@ -443,11 +511,24 @@ public sealed class UpgradeRunner(UpgradeSession session, IWindowsSetup windows,
     {
         var upgrade = session.Upgrade!;
         var db = session.Request.Sql.Database;
+        // Aceleasi comenzi ca la R-02, cu accesul normal la sfarsit („Repară” nu il reda). Baza se readuce numai daca U-06 a inceput si R-02 nu a readus-o
+        // deja. Snapshot-ul poate lipsi sau poate fi inutilizabil (chiar el a putut opri R-02), deci operatorul primeste si calea din backup, care exista de la U-04.
+        var normalAccess = UpgradeDatabase.NormalAccessSql(db);
+        string FromBackup() => $"{UpgradeDatabase.SnapshotDropSql(db)} {UpgradeDatabase.BackupRestoreSql(db, upgrade.BackupFile!)} {normalAccess}";
+        IReadOnlyList<string> databaseSteps = upgrade switch
+        {
+            { DatabaseRestored: true } => [$"Baza a fost deja readusă; nu o mai restaurați. Dacă aplicația nu se poate conecta la ea, redați accesul normal: {normalAccess}"],
+            { DatabaseChanged: false } => [$"Baza nu a fost modificată; redați accesul normal: {normalAccess}"],
+            { SnapshotCreated: true } =>
+            [
+                $"Readuceți baza din snapshot: {UpgradeDatabase.SnapshotRestoreSql(db)} {normalAccess}",
+                $"Numai dacă snapshot-ul lipsește sau nu poate fi folosit, readuceți baza din backup: {FromBackup()}",
+            ],
+            _ => [$"Readuceți baza din backup: {FromBackup()}"],
+        };
         return
         [
-            upgrade.SnapshotCreated
-                ? $"Readuceți baza din snapshot: ALTER DATABASE [{db}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; RESTORE DATABASE [{db}] FROM DATABASE_SNAPSHOT = N'{UpgradeDatabase.SnapshotName(db)}';"
-                : $"Readuceți baza din backup: RESTORE DATABASE [{db}] FROM DISK = N'{upgrade.BackupFile}' WITH REPLACE, CHECKSUM, RECOVERY;",
+            .. databaseSteps,
             $"Site-ul {session.Request.SiteName} și serviciul {session.Request.ServiceName} trebuie să indice versions\\{upgrade.FromVersion}.",
             $"Rulați apoi „Repară” din kitul versiunii {upgrade.FromVersion}.",
         ];

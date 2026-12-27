@@ -742,7 +742,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
 
     [Fact]
     [Trait("Criteriu", "02.03-V7-A9")]
-    public async Task The_trail_of_a_full_reversal_shows_the_reversed_invoice_and_its_delivery_note_not_marked_as_cancelled()
+    public async Task The_trail_of_a_full_reversal_marks_the_reversed_invoice_and_not_its_delivery_note()
     {
         await Ensure();
         var d = await Delivered(50m, 10m, 6m);
@@ -751,7 +751,9 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
 
         // Legatura avizului cu factura stornata s-a incheiat, dar avizul nu e anulat (R76).
         var trail = await Send(new GetSalesDocumentTrace(SalesDocumentTypes.CreditNote, result.CreditNoteId));
-        Assert.Equal(-1, trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Invoice && n.DocumentId == invoice.Header.Id).Depth);
+        var reversed = trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.Invoice && n.DocumentId == invoice.Header.Id);
+        Assert.Equal((-1, true), (reversed.Depth, reversed.IsCancelled));
+        Assert.False(trail.Nodes.Single(n => n.Depth == 0).IsCancelled);
         var delivered = trail.Nodes.Single(n => n.DocumentType == SalesDocumentTypes.DeliveryNote && n.DocumentId == d.Note.Header.Id);
         Assert.Equal((-2, false), (delivered.Depth, delivered.IsCancelled));
         Assert.All(delivered.Links, l => Assert.Equal(0, l.State));

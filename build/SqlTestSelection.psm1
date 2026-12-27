@@ -166,4 +166,25 @@ function Invoke-ErpSqlInfrastructureRetry {
     [pscustomobject]@{ Results = @($final); Retried = $retried }
 }
 
-Export-ModuleMember -Function Get-ErpSqlTestProjects, Select-ErpSqlTestProjects, Test-ErpSqlInfrastructureFailure, Invoke-ErpSqlInfrastructureRetry
+<#
+.SYNOPSIS
+    Scrie un fisier dintr-o revizie Git, octet cu octet; intoarce $false (si nu lasa fisierul) cand revizia nu il are.
+.DESCRIPTION
+    Redirectarea directa a unei comenzi native pastreaza octetii (PowerShell 7.4). Printr-un pipeline, textul ar fi citit cu codarea
+    consolei, iar diacriticele ar iesi stricate pe o consola care nu e pe UTF-8.
+#>
+function Save-ErpRevisionFile {
+    param(
+        [Parameter(Mandatory)][string] $Root,
+        [Parameter(Mandatory)][string] $Revision,
+        [Parameter(Mandatory)][string] $Path,
+        [Parameter(Mandatory)][string] $Destination
+    )
+
+    & git -C $Root show "${Revision}:$Path" 2>$null > $Destination
+    if ($LASTEXITCODE -eq 0) { return $true }
+    Remove-Item -LiteralPath $Destination -ErrorAction SilentlyContinue
+    return $false
+}
+
+Export-ModuleMember -Function Save-ErpRevisionFile, Get-ErpSqlTestProjects, Select-ErpSqlTestProjects, Test-ErpSqlInfrastructureFailure, Invoke-ErpSqlInfrastructureRetry

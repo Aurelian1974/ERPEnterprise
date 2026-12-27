@@ -362,7 +362,7 @@ Drumul liniei FOLIE23:
 | Furnizor din altă firmă a grupului | Scorul e pe firmă; raportul de grup le adună, ponderat cu livrările |
 | Evaluare cu decizia „Neaprobat” pentru un furnizor cu comenzi deschise | Comenzile trimise rămân; tabloul de bord le arată pe toate, ca să se decidă pe fiecare |
 | Recalcularea unei luni închise | Refuzată (`53801`); o corecție de date intră în luna curentă |
-| Document șters (anulat) din drum | Apare tăiat, cu starea „anulat”, ca să nu dispară din istoric |
+| Document anulat sau stornat din drum | Apare tăiat, cu starea „anulat”, ca să nu dispară din istoric; documentul din care s-a făcut (comanda unui NIR stornat) apare tăiat numai dacă e anulat sau stornat el însuși |
 
 ## 5. Evenimente
 

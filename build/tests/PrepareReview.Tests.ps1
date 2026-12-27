@@ -84,3 +84,80 @@ Describe 'prepare-review.ps1' {
         Test-Path (Join-Path $script:Folder 'diff.patch') | Should -BeFalse
     }
 }
+
+Describe 'prepare-review.ps1, drumul intreg' {
+    BeforeAll {
+        # Un depozit de proba cu scriptul lui: singura verificare ceruta e «documente», inlocuita aici cu una care poate schimba un fisier.
+        $script:Trial = Join-Path $TestDrive 'proba'
+        New-Item (Join-Path $script:Trial 'build') -ItemType Directory -Force | Out-Null
+        Copy-Item (Join-Path $PSScriptRoot '..' 'prepare-review.ps1'), (Join-Path $PSScriptRoot '..' 'ReviewChecks.psm1') (Join-Path $script:Trial 'build')
+        Set-Content (Join-Path $script:Trial 'build/check-docs.ps1') @'
+if (Test-Path (Join-Path $PSScriptRoot '../artifacts/schimba')) { Add-Content (Join-Path $PSScriptRoot '../nota.md') 'altcineva' }
+exit 0
+'@
+        Set-Content (Join-Path $script:Trial '.gitignore') 'artifacts/'
+        Set-Content (Join-Path $script:Trial 'nota.md') 'v1'
+        git -C $script:Trial init -q
+        git -C $script:Trial config user.name t
+        git -C $script:Trial config user.email t@t
+        git -C $script:Trial config core.autocrlf false
+        git -C $script:Trial add -A
+        git -C $script:Trial commit -q -m v1
+
+        $script:Package = Join-Path $script:Trial 'artifacts/review/P1'
+        function Invoke-Prepare([string[]] $Extra) {
+            $output = (& pwsh -NoProfile -File (Join-Path $script:Trial 'build/prepare-review.ps1') -Pas P1 @Extra) -join "`n"
+            [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
+        }
+        function Set-Review([string] $Verdict, [int] $Round) {
+            Set-Content (Join-Path $script:Package 'review.md') @("Verdict: $Verdict", "Runda: $Round", 'Pas: P1') -Encoding utf8
+        }
+    }
+
+    BeforeEach {
+        Remove-Item (Join-Path $script:Trial 'artifacts') -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item $script:Package -ItemType Directory -Force | Out-Null
+        Set-Content (Join-Path $script:Package 'cerinta.md') 'cerinta completata' -Encoding utf8
+        Set-Content (Join-Path $script:Trial 'nota.md') 'v2'
+        (Invoke-Prepare @()).Code | Should -Be 0
+    }
+
+    It 'confirma pasul aprobat si neschimbat' {
+        Set-Review 'APROBAT' 1
+        (Invoke-Prepare '-Verifica').Code | Should -Be 0
+    }
+
+    It 'pastreaza la -Runda 2 raportul si diff-ul primei runde si cere un raport al rundei a doua' {
+        Set-Review 'RESPINS' 1
+        $first = Get-Content (Join-Path $script:Package 'diff.patch') -Raw
+        Set-Content (Join-Path $script:Trial 'nota.md') 'v3'
+        (Invoke-Prepare '-Runda', '2').Code | Should -Be 0
+
+        Get-Content (Join-Path $script:Package 'review-runda1.md') | Should -Contain 'Verdict: RESPINS'
+        Get-Content (Join-Path $script:Package 'diff-runda1.patch') -Raw | Should -Be $first
+        Get-Content (Join-Path $script:Package 'diff.patch') -Raw | Should -Match '\+v3'
+        Get-Content (Join-Path $script:Package 'verificari.log') | Should -Contain 'Runda: 2'
+
+        Set-Review 'APROBAT' 1
+        $other = Invoke-Prepare '-Verifica'
+        $other.Code | Should -Be 1
+        $other.Output | Should -Match 'nu e pentru runda din verificari\.log'
+
+        Set-Review 'APROBAT' 2
+        (Invoke-Prepare '-Verifica').Code | Should -Be 0
+    }
+
+    It 'refuza la -Verifica un raport mai vechi decat jurnalul' {
+        Set-Review 'APROBAT' 1
+        (Get-Item (Join-Path $script:Package 'review.md')).LastWriteTimeUtc = (Get-Item (Join-Path $script:Package 'verificari.log')).LastWriteTimeUtc.AddMinutes(-1)
+        $old = Invoke-Prepare '-Verifica'
+        $old.Code | Should -Be 1
+        $old.Output | Should -Match 'mai vechi decat verificari\.log'
+    }
+
+    It 'pica daca fisierele se schimba in timpul verificarilor' {
+        Set-Content (Join-Path $script:Trial 'artifacts/schimba') 'da'
+        (Invoke-Prepare @()).Code | Should -Be 1
+        (Get-Content (Join-Path $script:Package 'verificari.log'))[-1] | Should -Be 'REZULTAT: PICAT (fisiere-schimbate)'
+    }
+}

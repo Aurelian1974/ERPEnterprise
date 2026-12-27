@@ -9,7 +9,8 @@
     2. push pe branch-ul curent al commitului facut dinainte; fara kit si fara tag; reporneste serviciile dev. Cu modificari necomise la
        pornire comite intai tot ce e necomis in acel moment, inclusiv ce a aparut in timpul verificarilor. Cu folderul curat la pornire,
        fisierele aparute in timpul verificarilor raman necomise si sunt numite intr-un avertisment; cu -Kit opresc livrarea, pentru ca
-       kitul se construieste din folderul de lucru (build/Delivery.psm1);
+       kitul se construieste din folderul de lucru (build/Delivery.psm1). Un commit facut intre timp de altcineva nu se publica: ramane
+       local, cu avertisment, sau opreste livrarea cand ea are de comis ori cu -Kit;
     3. porneste in fundal integrarea SQL in Docker pentru commitul livrat (build/eod-sql.ps1 -> build/test-sql.ps1 -Server ci, SQL Server
        2022, versiunea minima suportata, SQL_Latin1_General_CP1_CS_AS). Starea e in artifacts/test-sql/integrare.json
        (running/passed/failed), jurnalul in integrare.log; la esec apare un mesaj, iar livrarea urmatoare ruleaza integrarea inainte de
@@ -20,7 +21,8 @@
     Livrarea cu kit (-Kit), numai la cererea responsabilului proiectului, cand lucrul e gata de testare:
     1. aceleasi verificari, apoi integrarea SQL cu toate proiectele, inainte de push (esecul opreste livrarea);
     2. push, ca la livrarea obisnuita; versiunea urmatoare AAAA.LL.Major.Release.ServicePack din ultimul tag;
-    3. kitul (de test daca lipsesc cheile de semnare) din commitul trimis, verificat (PackagedKitTests); tagul pe commit, publicat.
+    3. kitul (de test daca lipsesc cheile de semnare) din commitul trimis, verificat (folderul de lucru neschimbat cat s-a construit,
+       PackagedKitTests); tagul pe commit, publicat.
        Kitul ramane in artifacts; instalarea de test se actualizeaza manual din el, cu ErpSetup.
     Toate proiectele ruleaza si cu -AllSql (in fundal) sau -FullSql; testele de volum (Category=Volume: luna de 2 milioane de linii,
     importul a 10.000 de parteneri, importul a 50.000 de facturi) ruleaza la orice kit (-Kit, inclusiv kitul clientului), cu -AllSql si cu -FullSql;
@@ -94,6 +96,7 @@ $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
 if ($branch -eq 'HEAD') { throw 'HEAD detasat; treceti pe un branch.' }
 # Inaintea verificarilor: cu folderul curat, ce apare de aici incolo nu intra in livrare.
 $uncommittedAtStart = @(Get-ErpUncommittedFiles -Root $root).Count -gt 0
+$startCommit = Get-ErpHeadCommit -Root $root
 
 & (Join-Path $PSScriptRoot 'dev-stop-backend.ps1')
 & (Join-Path $PSScriptRoot 'dev-stop-frontend.ps1')
@@ -183,9 +186,9 @@ if ($SqlTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Testele de integrare SQL pe Valeria au esuat; nu se face commit.' }
 }
 
-Save-ErpDeliveryCommit -Root $root -Message $Message -UncommittedAtStart $uncommittedAtStart -Kit:$Kit
-Invoke-Git push origin $branch
-$commit = (& git rev-parse HEAD).Trim()
+# Se publica numai commitul verificat, nu ramura asa cum e acum: un commit facut intre timp de altcineva ramane local.
+$commit = Save-ErpDeliveryCommit -Root $root -Message $Message -UncommittedAtStart $uncommittedAtStart -StartCommit $startCommit -Kit:$Kit
+Invoke-Git push origin "${commit}:refs/heads/$branch"
 # Eticheta livrarii in starea integrarii SQL: versiunea kitului sau, fara kit, commitul.
 $version = $commit.Substring(0, 7)
 
@@ -212,6 +215,7 @@ $bundle = if ($HostingBundlePath) { $HostingBundlePath } else { Get-ChildItem (J
 if ($bundle) { $kitArgs.HostingBundlePath = $bundle }
 
 & (Join-Path $PSScriptRoot 'package-kit.ps1') @kitArgs
+Assert-ErpKitSource -Root $root -Commit $commit
 
 # Verificarea kitului generat (PackagedKitTests, ca in ci.yml), inainte de tag.
 if (-not $SkipTests) {

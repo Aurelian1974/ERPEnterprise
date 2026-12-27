@@ -195,9 +195,10 @@ public sealed class BillingPlanV57IntegrationTests(SalesDatabase database) : Sal
         Assert.Equal(1, await Events(id, PlanFacturareModificat.Suspended));
 
         // Valorile istoricului vin din aplicatie, dintr-o citire fara blocare: versiunea dinaintea suspendarii e refuzata de procedura, sub blocare (52017).
-        var stale = await Assert.ThrowsAnyAsync<Exception>(() => InTransaction(services => services.GetRequiredService<IBillingPlanStore>().IndexAsync(
+        // Store-ul e apelat direct, fara pipeline-ul care ar face din ea SALES_CONCURRENCY_CONFLICT.
+        var stale = await Assert.ThrowsAsync<Microsoft.Data.SqlClient.SqlException>(() => InTransaction(services => services.GetRequiredService<IBillingPlanStore>().IndexAsync(
             Database.CompanyId, id, Today, 4m, BillingIndexation.SourceManual, null, null, new BillingIndexedAmounts(0m, 0m), plan.Header.RowVersion, 1, Ct)));
-        Assert.True(stale is ErpException { Code: "SALES_CONCURRENCY_CONFLICT" } or Microsoft.Data.SqlClient.SqlException { Number: 52017 }, stale.Message);
+        Assert.Equal(52017, stale.Number);
         Assert.Empty((await Send(new GetBillingPlan(id))).Indexations);
 
         // Indexarea manuala si incheierea se anunta si ele.

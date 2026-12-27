@@ -3,8 +3,9 @@ using Microsoft.Data.SqlClient;
 namespace Erp.Setup.Sql.Database;
 
 /// <summary>
-/// Reincercarea la deadlock (eroarea SQL 1205) a setarilor bazei (08, 5.6). Numai pentru comenzi idempotente: victima unui deadlock e
-/// anulata de server, deci comanda se poate relua intocmai. Orice alta eroare opreste imediat.
+/// Reincercarea la deadlock (eroarea SQL 1205) a comenzilor care schimba starea bazei: setarile de la creare (08, 5.6), accesul restrans si
+/// revenirea de la actualizare (R226). Numai pentru comenzi care se pot relua intocmai: victima unui deadlock e anulata de server. Orice alta
+/// eroare opreste imediat.
 /// </summary>
 internal static class DeadlockRetry
 {
@@ -28,6 +29,15 @@ internal static class DeadlockRetry
 
         return false;
     }
+
+    /// <summary>Comanda, cu reluarile notate in jurnal. Conexiunea are deja <see cref="DatabaseScripts.LowDeadlockPriority"/>.</summary>
+    public static Task ExecuteAsync(SqlOperator sql, SqlConnection connection, string description, string statement, CancellationToken ct) =>
+        RunAsync(
+            () => sql.ExecuteAsync(connection, description, statement, ct),
+            (attempt, delay) => sql.Log.Warning(
+                "{Description}: deadlock (eroarea SQL 1205) la încercarea {Attempt} din {MaxAttempts}; se reia peste {DelaySeconds} s",
+                description, attempt, MaxAttempts, delay.TotalSeconds),
+            TimeProvider.System, ct);
 
     public static async Task RunAsync(Func<Task> action, Action<int, TimeSpan> onRetry, TimeProvider time, CancellationToken ct)
     {

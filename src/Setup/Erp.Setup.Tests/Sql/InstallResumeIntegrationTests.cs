@@ -200,8 +200,20 @@ internal sealed class FakeWindowsSetup : IWindowsSetup
 
     public int DeployBinaries(string kitRoot, KitManifest manifest, InstallRequest request, bool replaceExisting = false)
     {
-        Calls.Add($"{nameof(DeployBinaries)} {manifest.Version}");
+        FileCall($"{nameof(DeployBinaries)} {manifest.Version}");
         return 0;
+    }
+
+    /// <summary>Apelurile (textul din <see cref="Calls"/>) care esueaza ca o eroare de fisier: disc plin, fisier deschis in alt program.</summary>
+    public Func<string, bool>? FailsOn { get; set; }
+
+    private void FileCall(string call)
+    {
+        Calls.Add(call);
+        if (FailsOn?.Invoke(call) == true)
+        {
+            throw new IOException("Fișier folosit de alt program");
+        }
     }
 
     public void CreateSiteAndService(InstallRequest request, string version, string certificateThumbprint) => Calls.Add(nameof(CreateSiteAndService));
@@ -223,17 +235,17 @@ internal sealed class FakeWindowsSetup : IWindowsSetup
 
     public void EnterMaintenance(InstallRequest request, string currentVersion) => Calls.Add($"{nameof(EnterMaintenance)} {currentVersion}");
 
-    public void ClearMaintenanceFlag(InstallRequest request) => Calls.Add(nameof(ClearMaintenanceFlag));
+    public void ClearMaintenanceFlag(InstallRequest request) => FileCall(nameof(ClearMaintenanceFlag));
 
-    public void RemoveAppOffline(InstallRequest request, string version) => Calls.Add($"{nameof(RemoveAppOffline)} {version}");
+    public void RemoveAppOffline(InstallRequest request, string version) => FileCall($"{nameof(RemoveAppOffline)} {version}");
 
-    public void SwitchVersion(InstallRequest request, string version) => Calls.Add($"{nameof(SwitchVersion)} {version}");
+    public void SwitchVersion(InstallRequest request, string version) => FileCall($"{nameof(SwitchVersion)} {version}");
 
     public void BackupConfiguration(InstallRequest request, string folder) => Directory.CreateDirectory(folder);
 
     public void RestoreConfiguration(InstallRequest request, string folder) => Calls.Add(nameof(RestoreConfiguration));
 
-    public void PruneVersions(InstallRequest request, IReadOnlyCollection<string> keep) => Calls.Add($"{nameof(PruneVersions)} {string.Join(",", keep)}");
+    public void PruneVersions(InstallRequest request, IReadOnlyCollection<string> keep) => FileCall($"{nameof(PruneVersions)} {string.Join(",", keep)}");
 
     public IReadOnlyList<string> RemoveApplication(InstallRequest request) => ["serviciul", "site-ul"];
 

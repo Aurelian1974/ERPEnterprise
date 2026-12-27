@@ -54,6 +54,7 @@ function Get-ThrowMessageProblem {
     SP-04: mesajul dat lui THROW prin variabila. Sunt permise numai doua forme, iar orice altceva e refuzat, ca o scriere neprevazuta sa nu treaca:
       1. fiecare atribuire este = core.fn_ThrowMessage(...) (sau = NULL), fara alta scriere;
       2. SET @M = core.fn_ThrowMessage(@M); chiar inainte de fiecare THROW, neconditionat, cu textul nedublat pana acolo (OUTPUT, parametru, mesaj comun).
+         Instructiunea dinaintea lui SET se incheie cu ; (dupa END nu se poate sti daca inchide un bloc sau un CASE dintr-o conditie).
     Variabila e nvarchar(2048). Sirurile si comentariile sunt mascate, deci pozitiile din text raman.
     #>
     param([Parameter(Mandatory)][string]$Sql)
@@ -66,7 +67,7 @@ function Get-ThrowMessageProblem {
 
     foreach ($name in [regex]::Matches($code, '(?i)\bTHROW\s+@?\w+\s*,\s*(@\w+)').ForEach({ $_.Groups[1].Value }) | Sort-Object -Unique) {
         $variable = [regex]::Escape($name) + '\b'
-        $type = $null; $isParameter = $false; $plain = 0; $wrapped = 0; $raw = 0
+        $type = $null; $isParameter = $false; $plain = 0; $wrapped = 0; $raw = 0; $stray = 0
 
         foreach ($use in [regex]::Matches($code, "(?i)(?<!\w)$variable")) {
             $before = $code.Substring(0, $use.Index)
@@ -90,12 +91,12 @@ function Get-ThrowMessageProblem {
             }
 
             if ($statement -match '(?i)\bTHROW\s+@?\w+\s*,\s*$') {
-                if ($before -notmatch "(?i)(?:;|\bBEGIN|\bEND)\s*SET\s+$variable\s*=\s*$call\(\s*$variable\s*\)\s*;\s*THROW\s+@?\w+\s*,\s*$") { $plain++ }
+                if ($before -notmatch "(?i)(?:;|\bBEGIN)\s*SET\s+$variable\s*=\s*$call\(\s*$variable\s*\)\s*;\s*THROW\s+@?\w+\s*,\s*$") { $plain++ }
                 continue
             }
             if ($after -match '(?i)^\s+OUT(?:PUT)?\b' -or $statement -match '(?i)\bINTO\s+(?:@\w+\s*,\s*)*$') { $raw++; continue }
 
-            $assignment = [regex]::Match($value, '^\s*([-+*/%&|^]?=)\s*')
+            $assignment = [regex]::Match($value, '^\s*((?:\|\||[-+*/%&|^])?=)\s*')
             if (-not $assignment.Success -or $keyword -in 'EXEC', 'EXECUTE' -or $statement -match '(?i)(?:\b(?:IF|AND|OR|WHERE|WHEN|ON|NOT|HAVING|WHILE)|\()\s*$') { continue }
             if ($assignment.Groups[1].Value -ne '=') { $raw++; continue }
 
@@ -105,15 +106,15 @@ function Get-ThrowMessageProblem {
             $function = [regex]::Match($expression, "(?i)^$call(?<arguments>\((?:[^()]|(?<open>\()|(?<-open>\)))*(?(open)(?!))\))$end")
             if (-not $function.Success) { $raw++ }
             elseif ($function.Groups['arguments'].Value -notmatch "(?i)$variable") { $wrapped++ }
-            elseif ($expression -notmatch "(?i)^$call\(\s*$variable\s*\)\s*;\s*THROW\s+@?\w+\s*,\s*$variable") { $raw++ }
+            elseif ($expression -notmatch "(?i)^$call\(\s*$variable\s*\)\s*;\s*THROW\s+@?\w+\s*,\s*$variable") { $stray++ }
         }
 
         if ($type -notmatch '(?i)^\[?nvarchar\]?\s*\(\s*2048\s*\)$') {
             "variabila $name din THROW se declară nvarchar(2048), cât întoarce core.fn_ThrowMessage"
         }
-        $escapedAtAssignment = $wrapped -gt 0 -and $raw -eq 0 -and -not $isParameter -and
-            $code -notmatch "(?i)\bSET\s+$variable\s*=\s*$call\(\s*$variable\s*\)"
-        $escapedAtThrow = $plain -eq 0 -and $wrapped -eq 0
+        $escapedAtAssignment = $wrapped -gt 0 -and $raw -eq 0 -and $stray -eq 0 -and -not $isParameter -and
+            $code -notmatch "(?i)$variable\s*=\s*$call\(\s*$variable\s*\)"
+        $escapedAtThrow = $plain -eq 0 -and $wrapped -eq 0 -and $stray -eq 0
         if (-not $escapedAtAssignment -and -not $escapedAtThrow) {
             "mesajul $name din THROW trece o singură dată prin core.fn_ThrowMessage: ori la fiecare atribuire ($name = core.fn_ThrowMessage(...)), ori cu SET $name = core.fn_ThrowMessage($name); chiar înainte de fiecare THROW, necondiționat"
         }

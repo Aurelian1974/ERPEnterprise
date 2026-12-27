@@ -133,11 +133,36 @@ public sealed class GoodsReceiptReversalIntegrationTests(PurchasingDatabase data
         Assert.Equal(GoodsReceiptStatus.Reversed, (await Receipt(receipt.Header.Id)).Header.Status);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.04-A7-A1")]
+    public async Task A_receipt_reversed_after_its_invoice_is_marked_as_reversed_on_the_trail_of_the_invoice()
+    {
+        // Factura s-a stornat (legatura ei cu NIR-ul s-a incheiat), apoi NIR-ul: vazut din factura, NIR-ul e sursa, dar e stornat el insusi; comanda, nu.
+        var (order, receipt, _, _) = await ValidatedReceipt();
+        await LinkTo(receipt, "INVOICE");
+        async Task<TraceNodeDto> Seen(string type, long id) => Assert.Single(
+            (await Send(new GetDocumentTrace(PurchaseDocumentTypes.SupplierInvoice, InvoiceOf(receipt)))).Nodes, n => n.DocumentType == type && n.DocumentId == id);
+
+        // Comanda receptionata integral s-a inchis singura: aceeasi cifra 4, dar la comanda inseamna inchisa, nu stornata.
+        var closed = await Seen(PurchaseDocumentTypes.PurchaseOrder, order.Header.Id);
+        Assert.Equal(((byte?)PurchaseOrderStatus.Closed, false), (closed.Status, closed.IsCancelled));
+
+        await Execute("UPDATE core.DocumentLink SET State = 0 WHERE SourceDocumentType = 'Purchasing.GoodsReceipt' AND SourceDocumentId = @Id", new { Id = receipt.Header.Id });
+        await Send(new ReverseGoodsReceipt(receipt.Header.Id, null, null, null));
+
+        var source = await Seen(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id);
+        Assert.Equal((-1, true), (source.Depth, source.IsCancelled));
+        Assert.False((await Seen(PurchaseDocumentTypes.PurchaseOrder, order.Header.Id)).IsCancelled);
+    }
+
     /// <summary>O legătură activă a liniilor NIR-ului ca sursă, în grupul dat (factura A5 și returul nu sunt încă implementate aici).</summary>
     private Task LinkTo(GoodsReceiptDetail receipt, string group) => Execute("""
         INSERT INTO core.DocumentLink (CompanyId, SourceModule, SourceDocumentType, SourceDocumentId, SourceLineId, DestModule, DestDocumentType, DestDocumentId, DestLineId,
                                        TransactionTypeId, ConsumptionGroup, Qty, State, CreatedBy)
-        SELECT @C, 'purch', 'Purchasing.GoodsReceipt', @Id, l.Id, 'purch', 'Purchasing.SupplierInvoice', 1, 1, (SELECT TOP (1) Id FROM core.TransactionType), @G, l.AcceptedQtyBase, 2, 1
+        SELECT @C, 'purch', 'Purchasing.GoodsReceipt', @Id, l.Id, 'purch', 'Purchasing.SupplierInvoice', @Invoice, 1, (SELECT TOP (1) Id FROM core.TransactionType), @G, l.AcceptedQtyBase, 2, 1
         FROM purch.GoodsReceiptLine AS l WHERE l.ReceiptId = @Id
-        """, new { C = Database.CompanyId, Id = receipt.Header.Id, G = group });
+        """, new { C = Database.CompanyId, Id = receipt.Header.Id, Invoice = InvoiceOf(receipt), G = group });
+
+    /// <summary>Un identificator de factura inexistent, numai al NIR-ului dat: legaturile altor NIR-uri nu ajung pe acelasi drum.</summary>
+    private static long InvoiceOf(GoodsReceiptDetail receipt) => 900_000_000L + receipt.Header.Id;
 }

@@ -36,6 +36,18 @@ public sealed class StepOrchestratorTests
     }
 
     [Fact]
+    public async Task A_journal_that_cannot_be_written_fails_the_step_and_stops_the_plan()
+    {
+        journal.FailsAt = "U-06";
+
+        var result = await Run(Step("U-05", StepResult.Done()), Step("U-06", StepResult.Done()), Step("U-07", StepResult.Done()));
+
+        Assert.Equal((ExitCodes.SqlInstallError, "U-06"), (result.ExitCode, result.FailedStep));
+        Assert.Equal(["U-05", "U-06"], executed);
+        Assert.Equal(["U-05", "U-06"], reporter.Finished);
+    }
+
+    [Fact]
     public async Task Code_of_the_result_or_of_the_exception_overrides_the_step_default()
     {
         var explicitCode = await Run(Step("I-12", StepResult.Failed("licență", ExitCodes.InvalidLicense)));
@@ -106,7 +118,17 @@ public sealed class StepOrchestratorTests
 
         public bool IsCompleted(string stepId) => Completed.Contains(stepId);
 
-        public void MarkCompleted(string stepId) => Completed.Add(stepId);
+        public string? FailsAt { get; set; }
+
+        public void MarkCompleted(string stepId)
+        {
+            if (stepId == FailsAt)
+            {
+                throw new IOException("Fișier folosit de alt program");
+            }
+
+            Completed.Add(stepId);
+        }
     }
 
     private sealed class Reporter : IStepReporter

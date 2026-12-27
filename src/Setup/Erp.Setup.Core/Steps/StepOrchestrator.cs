@@ -32,7 +32,7 @@ public sealed record OrchestrationResult(int ExitCode, IReadOnlyList<(string Ste
 /// <summary>
 /// Orchestratorul (5): ruleaza pasii in ordine, scrie inceputul si sfarsitul fiecaruia in jurnal si in starea persistata
 /// si se opreste la primul Failed. Pasii sunt idempotenti (R8); la reluare se reruleaza (verificare), cu exceptia celor
-/// marcati SkipWhenCompleted. Exceptiile cu cod de iesire (ExitCode) devin esecul pasului.
+/// marcati SkipWhenCompleted. Exceptiile cu cod de iesire (ExitCode) devin esecul pasului, ca si un jurnal care nu se poate scrie.
 /// </summary>
 public sealed class StepOrchestrator(IStepReporter reporter, IStepJournal? journal = null)
 {
@@ -58,6 +58,10 @@ public sealed class StepOrchestrator(IStepReporter reporter, IStepJournal? journ
             try
             {
                 result = await step.ExecuteAsync(context, ct).ConfigureAwait(false);
+                if (result.Outcome != StepOutcome.Failed)
+                {
+                    journal?.MarkCompleted(step.Id);
+                }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -80,7 +84,6 @@ public sealed class StepOrchestrator(IStepReporter reporter, IStepJournal? journ
             }
 
             warnings |= result.Outcome == StepOutcome.Warning;
-            journal?.MarkCompleted(step.Id);
         }
 
         return new OrchestrationResult(warnings ? ExitCodes.SuccessWithWarnings : ExitCodes.Success, results);

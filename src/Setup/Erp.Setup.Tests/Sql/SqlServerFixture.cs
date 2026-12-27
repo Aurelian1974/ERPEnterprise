@@ -2,7 +2,7 @@ namespace Erp.Setup.Tests.Sql;
 
 /// <summary>
 /// Containerul SQL comun (Erp.Testing.Sql), ca fixture de colectie al acestui assembly. Pe un server existent (ERP_TEST_SQL_SERVER)
-/// testele pornesc de la zero ca in container si nu lasa nimic in urma: bazele, joburile SQL Agent si login-urile lor se sterg
+/// testele pornesc de la zero ca in container si nu lasa nimic in urma: bazele, joburile SQL Agent, trigger-ul si login-urile lor se sterg
 /// la pornire (resturile unei rulari intrerupte) si la oprire.
 /// </summary>
 public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
@@ -15,8 +15,8 @@ public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
     [
         "ADMIN", "ADMIN2", "ADMINBAD", "ADMINLOG", "ADOPT", "APP", "BOOT", "CHECKS", "CI", "CREATE", "CS", "DATA", "DEADLOCK", "DEVSYNC", "DEVSYNC_FAIL",
         "DEVSYNC_OTHER", "DEVSYNC_REBUILD", "DEVSYNC_SAMPLE", "DEVSYNC_WATCH", "DPKEYS", "DPKEYS2", "EMPTY", "FAIL", "FILES", "FLOW", "GUARD", "HANGFIRE", "HASDATA",
-        "INSTRESUME", "JOBFAIL", "JOBS", "JOBS2", "LIC", "LICAPP", "LICDATES", "MAINT", "NEW", "NOROLE", "NOSA", "OWNER", "REPAIR", "REPO",
-        "RERUN", "RESUME", "SV_FAIL", "SV_FORMAT", "SV_INSTALL", "SV_UPGRADE", "SYSTEM", "THROW", "UPG", "UPGBAK", "UPGOK", "UPGOK_UPG", "UPGSAME",
+        "INSTRESUME", "JOBFAIL", "JOBS", "JOBS2", "KITNEW", "KITUP", "LIC", "LICAPP", "LICDATES", "MAINT", "NEW", "NOROLE", "NOSA", "OWNER", "REPAIR", "REPO",
+        "RERUN", "RESUME", "STATE", "STATE2", "SV_FAIL", "SV_FORMAT", "SV_INSTALL", "SV_UPGRADE", "SYSTEM", "THROW", "UPG", "UPGBAK", "UPGOK", "UPGOK_UPG", "UPGSAME",
         "UPGSNAP", "WRONGCOLL",
     ];
 
@@ -50,6 +50,9 @@ public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
                 FETCH NEXT FROM jobs INTO @job;
             END;
             """);
+
+        // Trigger-ul de server al testului de deadlock, inaintea bazelor: ar opri stergerea lor (ALTER DATABASE … SET SINGLE_USER).
+        await ExecuteAsync("DROP TRIGGER IF EXISTS erp_it_deadlock ON ALL SERVER;");
         foreach (var name in Databases)
         {
             await DropTestDatabaseAsync("ERP_IT_" + name);
@@ -72,7 +75,7 @@ public sealed class SqlServerFixture : SqlServerTestServer, IAsyncLifetime
             """);
 
         // Backup-urile testelor de joburi si de actualizare (xp_delete_file sterge doar fisiere de backup, si in subfoldere).
-        foreach (var folder in new[] { "erp-backup-it", "erp-upgrade-it" })
+        foreach (var folder in new[] { "erp-backup-it", "erp-upgrade-it", "erp-state-it" })
         {
             foreach (var extension in new[] { "bak", "trn" })
             {

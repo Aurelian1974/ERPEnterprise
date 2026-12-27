@@ -169,3 +169,42 @@ Describe 'Invoke-ErpSqlInfrastructureRetry' {
         $result.Results[0].Log | Should -Be (Join-Path $TestDrive 'Retea.incercarea1.log')
     }
 }
+
+Describe 'Save-ErpRevisionFile' {
+    BeforeAll {
+        $script:Repo = Join-Path $TestDrive 'revizie'
+        New-Item $script:Repo -ItemType Directory | Out-Null
+        git -C $script:Repo init -q
+        git -C $script:Repo config user.name t
+        git -C $script:Repo config user.email t@t
+        git -C $script:Repo config core.autocrlf false
+        $script:Source = Join-Path $script:Repo 'date.sql'
+        [IO.File]::WriteAllText($script:Source, "N'Șurub și piuliță, țeavă în bară';`n", [Text.UTF8Encoding]::new($false))
+        git -C $script:Repo add -A
+        git -C $script:Repo commit -q -m v1
+    }
+
+    It 'scrie fisierul reviziei octet cu octet si pe o consola care nu e pe UTF-8' {
+        $target = Join-Path $TestDrive 'copie.sql'
+        $before = [Console]::OutputEncoding
+        try {
+            [Console]::OutputEncoding = [System.Text.Encoding]::Latin1
+            $saved = Save-ErpRevisionFile -Root $script:Repo -Revision HEAD -Path 'date.sql' -Destination $target
+        }
+        finally { [Console]::OutputEncoding = $before }
+        $saved | Should -BeTrue
+        (Get-FileHash $target).Hash | Should -Be (Get-FileHash $script:Source).Hash
+    }
+
+    It 'intoarce $false si nu lasa un fisier gol cand revizia nu il are' {
+        $target = Join-Path $TestDrive 'lipsa.sql'
+        Save-ErpRevisionFile -Root $script:Repo -Revision HEAD -Path 'altul.sql' -Destination $target | Should -BeFalse
+        Test-Path $target | Should -BeFalse
+    }
+}
+
+Describe 'test-sql.ps1' {
+    It 'iese explicit cu 0 cand toate partile au trecut' {
+        (Get-Content (Join-Path $PSScriptRoot '..' 'test-sql.ps1') -Raw).TrimEnd() | Should -Match '(?m)^exit 0\z'
+    }
+}

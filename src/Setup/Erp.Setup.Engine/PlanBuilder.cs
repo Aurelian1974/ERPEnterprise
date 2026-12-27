@@ -362,8 +362,8 @@ public static class PlanBuilder
 
     private static async Task<StepResult> StartAsync(InstallSession session, IWindowsSetup windows, CancellationToken ct)
     {
-        // Un maintenance.flag ramas dintr-o instalare sau o actualizare intrerupta ar opri Worker-ul si ar bloca health-check-ul.
-        windows.ClearMaintenanceFlag(session.Request);
+        // app_offline.htm ramas dupa o revenire esuata (cod 71) ar tine aplicatia oprita. maintenance.flag ramane pana la I-18: health-check-ul trece de el.
+        windows.RemoveAppOffline(session.Request, session.Version);
         windows.StartApplication(session.Request, session.Version);
         var state = session.RequireState();
         var pinned = state.CertificateKind == CertificateKind.Internal ? state.CertificateThumbprint : null;
@@ -386,23 +386,23 @@ public static class PlanBuilder
             InstalledAt = state.InstalledAt ?? time.GetUtcNow(),
             LastMigration = session.Manifest.LastMigration ?? state.LastMigration,
         });
-        if (session.Mode != SetupMode.Install)
-        {
-            AnswersFile.Write(session.Paths.Answers, session.Request);
-            return StepResult.Done(session.Mode == SetupMode.Repair ? $"instalarea {session.Request.Instance} a fost reparată"
-                : $"instalarea {session.Request.Instance} a fost recuperată");
-        }
-
         AnswersFile.Write(session.Paths.Answers, session.Request);
 
-        if (session.Unattended && session.Administrator is { Created: true, TemporaryPassword: not null } administrator)
+        if (session.Mode == SetupMode.Install && session.Unattended && session.Administrator is { Created: true, TemporaryPassword: not null } administrator)
         {
             var url = AppSettingsGenerator.PublicOrigin(session.Request.Site.HostName, session.Request.Site.HttpsPort) + "/";
             session.InitialAdminFilePath = windows.WriteInitialAdminFile(session.Request,
                 InitialAdminSummary.Render(url, administrator.UserName, administrator.TemporaryPassword));
         }
 
-        return StepResult.Done($"instalarea {session.Request.Instance} {session.Version} s-a încheiat");
+        // Ca la U-10 si R-06: utilizatorii intra numai dupa ce instalarea e Installed, cand „Revino la versiunea anterioară” nu mai readuce baza.
+        windows.ClearMaintenanceFlag(session.Request);
+        return StepResult.Done(session.Mode switch
+        {
+            SetupMode.Repair => $"instalarea {session.Request.Instance} a fost reparată",
+            SetupMode.Recover => $"instalarea {session.Request.Instance} a fost recuperată",
+            _ => $"instalarea {session.Request.Instance} {session.Version} s-a încheiat",
+        });
     }
 
     private static PlannedStep Step(string id, int failureExitCode, Func<SetupContext, CancellationToken, Task<StepResult>> execute) =>

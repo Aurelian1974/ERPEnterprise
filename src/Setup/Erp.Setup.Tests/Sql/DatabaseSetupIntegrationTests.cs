@@ -3,6 +3,7 @@ using Erp.Setup.Core.Answers;
 using Erp.Setup.Sql;
 using Erp.Setup.Sql.Database;
 using Erp.Setup.Sql.Logins;
+using Erp.Setup.Sql.Upgrade;
 using Microsoft.Data.SqlClient;
 using Serilog;
 
@@ -11,9 +12,18 @@ namespace Erp.Setup.Tests.Sql;
 /// <summary>T6 pe SQL Server real: baza case sensitive pe un server case sensitive (TST-09, D33), bootstrap, loginuri.</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
-public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql)
+public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql) : IAsyncDisposable
 {
     private readonly CapturingSink logSink = new();
+    private SqlConnection? observer;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (observer is not null)
+        {
+            await observer.DisposeAsync();
+        }
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -58,37 +68,132 @@ public sealed class DatabaseSetupIntegrationTests(SqlServerFixture sql)
     [Fact]
     public async Task Every_database_setting_runs_on_a_session_with_low_deadlock_priority()
     {
-        const string sessionsRunningTheSetting = """
-            SELECT STRING_AGG(CONCAT(s.session_id, N':', s.deadlock_priority), N',')
-            FROM sys.dm_exec_sessions AS s
-            CROSS APPLY sys.dm_exec_input_buffer(s.session_id, NULL) AS b
-            WHERE s.host_process_id = @ProcessId AND s.session_id <> @@SPID AND CHARINDEX(@Statement, b.event_info) > 0;
-            """;
-        var observed = new List<string?>();
-        await using var observer = new SqlConnection(new SqlConnectionStringBuilder(sql.ConnectionString("master")) { Pooling = false }.ConnectionString);
-        await observer.OpenAsync(Ct);
-        // Jurnalul e scris sincron dupa fiecare comanda, cu conexiunea setarilor inca deschisa.
         var settings = DatabaseScripts.Settings("ERP_IT_DEADLOCK");
-        var observing = new ActionSink(line =>
-        {
-            foreach (var (description, statement) in settings)
-            {
-                if (line.Contains($"Bază ERP_IT_DEADLOCK: {description}\"", StringComparison.Ordinal))
-                {
-                    using var command = new SqlCommand(sessionsRunningTheSetting, observer);
-                    command.Parameters.AddWithValue("@ProcessId", Environment.ProcessId);
-                    command.Parameters.AddWithValue("@Statement", statement);
-                    observed.Add(command.ExecuteScalar() as string);
-                }
-            }
-        });
-        var op = sql.Operator(new LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(observing).CreateLogger());
+        var (op, observed) = await ObserveDeadlockPriorityAsync([.. settings.Select(s => ($"Bază ERP_IT_DEADLOCK: {s.Description}", s.Sql))]);
 
         await new DatabaseCreator(op).CreateAsync(Options("ERP_IT_DEADLOCK"), Ct);
 
         Assert.Equal(settings.Count, observed.Count);
         Assert.Matches("^[0-9]+:-5$", Assert.Single(observed.Distinct()));
         Assert.False(new SqlConnectionStringBuilder(op.ConnectionString("master")).Pooling);
+    }
+
+    /// <summary>R226: accesul restrans, revenirea din snapshot si din backup si accesul normal ruleaza, ca setarile, cu prioritate mica la deadlock.</summary>
+    [Fact]
+    public async Task Every_state_change_of_the_upgrade_runs_on_a_session_with_low_deadlock_priority()
+    {
+        const string name = "ERP_IT_STATE";
+        var folder = sql.DataFolder("erp-state-it");
+        var backup = DatabaseScripts.CombinePath(folder, "ERP_IT_STATE.bak");
+        await new DatabaseCreator(Operator()).CreateAsync(Options(name), Ct);
+        var (op, observed) = await ObserveDeadlockPriorityAsync(
+            ($"Mentenanță {name}", "SET RESTRICTED_USER"), ($"Revenirea {name} din snapshot", "FROM DATABASE_SNAPSHOT"),
+            ($"Revenirea {name} din backup", "FROM DISK"), ($"Acces normal {name}", "SET MULTI_USER"));
+        var database = new UpgradeDatabase(op);
+
+        await database.SetRestrictedUserAsync(name, Ct);
+        await database.CreateFolderAsync(folder, Ct);
+        await database.BackupAsync(name, backup, Ct);
+        await database.CreateSnapshotAsync(name, Ct);
+        await database.RestoreFromSnapshotAsync(name, Ct);
+        await database.RestoreFromBackupAsync(name, backup, Ct);
+        await database.SetMultiUserAsync(name, Ct);
+
+        // Restrangerea, cele doua reveniri (fiecare cu accesul normal dupa ea) si accesul normal cerut separat.
+        Assert.Equal(6, observed.Count);
+        Assert.All(observed, session => Assert.Matches("^[0-9]+:-5$", session));
+        Assert.Equal("MULTI_USER", await Scalar<string>("SELECT user_access_desc FROM sys.databases WHERE name = N'ERP_IT_STATE';"));
+    }
+
+    /// <summary>
+    /// R226: schimbarea de stare aleasa victima la deadlock (1205) se reia si reuseste, la crearea bazei si la actualizare. Deadlock-ul e real: un trigger
+    /// de server, numai pentru baza testului, ia intai randul „a” si apoi „b”, iar o alta sesiune, cu prioritatea implicita, le tine invers.
+    /// </summary>
+    [Fact]
+    public async Task A_state_change_chosen_as_the_deadlock_victim_is_retried_and_succeeds()
+    {
+        const string name = "ERP_IT_STATE2";
+        await using var rival = new SqlConnection(new SqlConnectionStringBuilder(sql.ConnectionString("master")) { Pooling = false }.ConnectionString);
+        await rival.OpenAsync(Ct);
+        await RunAsync(rival, "CREATE TABLE ##erp_it_a (V int NOT NULL); CREATE TABLE ##erp_it_b (V int NOT NULL); INSERT INTO ##erp_it_a VALUES (0); INSERT INTO ##erp_it_b VALUES (0);");
+        await RunAsync(rival, $"""
+            CREATE OR ALTER TRIGGER erp_it_deadlock ON ALL SERVER FOR ALTER_DATABASE AS
+            BEGIN
+                SET NOCOUNT ON;
+                IF EVENTDATA().value('(/EVENT_INSTANCE/DatabaseName)[1]', 'sysname') = N'{name}'
+                BEGIN
+                    UPDATE ##erp_it_a SET V += 1;
+                    UPDATE ##erp_it_b SET V += 1;
+                END;
+            END;
+            """);
+        try
+        {
+            await AgainstRivalAsync(rival, () => new DatabaseCreator(Operator()).CreateAsync(Options(name), Ct));
+            Assert.Matches($"Bază {name}: [^:\"]+\": deadlock \\(eroarea SQL 1205\\) la încercarea 1 din", logSink.Text);
+
+            await AgainstRivalAsync(rival, () => new UpgradeDatabase(Operator()).SetRestrictedUserAsync(name, Ct));
+            Assert.Contains($"Mentenanță {name}\": deadlock (eroarea SQL 1205) la încercarea 1 din", logSink.Text, StringComparison.Ordinal);
+            Assert.Equal("RESTRICTED_USER", await Scalar<string>($"SELECT user_access_desc FROM sys.databases WHERE name = N'{name}';"));
+        }
+        finally
+        {
+            // Pe alta conexiune, fara tokenul testului: ramas pe server, trigger-ul ar opri orice ALTER DATABASE al bazei, dupa disparitia tabelelor lui.
+            await sql.ExecuteAsync("DROP TRIGGER IF EXISTS erp_it_deadlock ON ALL SERVER;");
+        }
+    }
+
+    /// <summary>Sesiunea adversa ia „b”, asteapta ca actiunea sa se opreasca in ea (are deja „a”), apoi cere „a”: cercul se inchide.</summary>
+    private static async Task AgainstRivalAsync(SqlConnection rival, Func<Task> action)
+    {
+        await RunAsync(rival, "BEGIN TRANSACTION; UPDATE ##erp_it_b SET V += 1;");
+        var closing = RunAsync(rival, """
+            DECLARE @turns int = 0;
+            WHILE @turns < 2400 AND NOT EXISTS (SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID)
+            BEGIN
+                WAITFOR DELAY '00:00:00.050';
+                SET @turns += 1;
+            END;
+            UPDATE ##erp_it_a SET V += 1;
+            COMMIT;
+            """);
+        await action();
+        await closing;
+    }
+
+    private static async Task RunAsync(SqlConnection connection, string statement)
+    {
+        await using var command = new SqlCommand(statement, connection) { CommandTimeout = 300 };
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    /// <summary>Sesiunea si prioritatea ei pentru fiecare comanda reusita, citite cand jurnalul ii anunta succesul, cu conexiunea inca deschisa.</summary>
+    private async Task<(SqlOperator Operator, List<string?> Observed)> ObserveDeadlockPriorityAsync(params (string Description, string Sql)[] commands)
+    {
+        const string sessionsRunningTheStatement = """
+            SELECT STRING_AGG(CONCAT(s.session_id, N':', s.deadlock_priority), N',')
+            FROM sys.dm_exec_sessions AS s
+            CROSS APPLY sys.dm_exec_input_buffer(s.session_id, NULL) AS b
+            WHERE s.host_process_id = @ProcessId AND s.session_id <> @@SPID AND CHARINDEX(@Statement, b.event_info) > 0;
+            """;
+        var observed = new List<string?>();
+        observer = new SqlConnection(new SqlConnectionStringBuilder(sql.ConnectionString("master")) { Pooling = false }.ConnectionString);
+        await observer.OpenAsync(Ct);
+        var observing = new ActionSink(line =>
+        {
+            foreach (var (description, statement) in commands)
+            {
+                // Numai linia de succes: o setare aleasa victima (1205) scrie intai linia de esec si se reia.
+                if (line.Contains($"{description}\": OK", StringComparison.Ordinal))
+                {
+                    using var command = new SqlCommand(sessionsRunningTheStatement, observer);
+                    command.Parameters.AddWithValue("@ProcessId", Environment.ProcessId);
+                    command.Parameters.AddWithValue("@Statement", statement);
+                    observed.Add(command.ExecuteScalar() as string);
+                }
+            }
+        });
+        return (sql.Operator(new LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(observing).CreateLogger()), observed);
     }
 
     [Fact]

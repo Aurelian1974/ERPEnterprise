@@ -160,8 +160,8 @@ if ($PreviousKit) {
     $version = (Get-Content (Join-Path $PreviousKit 'manifest.json') -Raw | ConvertFrom-Json).version
     $sampleData = Join-Path $root "artifacts/test-sql/sample-data-$version.sql"
     New-Item -ItemType Directory -Force (Split-Path $sampleData) | Out-Null
-    git -C $root show "${version}:build/dev-sample-data.sql" 2>$null | Set-Content $sampleData -Encoding utf8NoBOM
-    $environment.ERP_TEST_PREVIOUS_SAMPLE_DATA = if ($LASTEXITCODE -eq 0) { $sampleData } else { $null }
+    $saved = Save-ErpRevisionFile -Root $root -Revision $version -Path 'build/dev-sample-data.sql' -Destination $sampleData
+    $environment.ERP_TEST_PREVIOUS_SAMPLE_DATA = if ($saved) { $sampleData } else { $null }
     Write-Host "Actualizarea din kitul $version$(if ($environment.ERP_TEST_PREVIOUS_SAMPLE_DATA) { ', cu datele lui demonstrative' })." -ForegroundColor Cyan
 }
 else {
@@ -323,3 +323,6 @@ foreach ($r in $results | Sort-Object { [array]::IndexOf($order, $_.Name) }) {
 if ($results | Where-Object Code -ne 0) {
     exit 1
 }
+
+# Explicit: altfel ramane codul ultimei comenzi native, de exemplu al pregatirii bazei-sablon, care da numai avertisment.
+exit 0

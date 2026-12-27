@@ -49,10 +49,15 @@ public interface IPurchaseTraceStore
         CancellationToken ct);
 }
 
-/// <summary>Starile „anulat” ale documentelor de achizitie (9 la toate; A2 respins 7 nu e anulare).</summary>
+/// <summary>
+/// Documentele de achizitie scoase din circuit, dupa starea lor: 9 anulat la toate; 4 stornat la NIR, retur, factura, nota de credit si DVI (la comanda si la
+/// necesar, 4 inseamna inchis). A2 respins 7 nu e anulare.
+/// </summary>
 internal static class TraceRules
 {
-    public static bool IsCancelled(byte? status) => status == 9;
+    public static bool IsCancelled(string docType, byte? status) => status == 9 || (status == 4 && docType is PurchaseDocumentTypes.GoodsReceipt
+        or PurchaseDocumentTypes.SupplierReturn or PurchaseDocumentTypes.SupplierInvoice or PurchaseDocumentTypes.SupplierCreditNote
+        or PurchaseDocumentTypes.ImportCustomsDeclaration);
 
     public static bool IsInvoice(string docType) => docType is PurchaseDocumentTypes.SupplierInvoice;
 }
@@ -118,8 +123,9 @@ internal sealed class GetDocumentTraceHandler(IDocumentLinkService links, IPurch
             result.Add(new TraceNodeDto(type, id, node.Depth, node.Parent?.DocumentType, node.Parent?.DocumentId, d?.Number, d?.DocDate, d?.Status, d?.PartnerName, d?.ValueRon,
                 d?.ValidatedByName, d?.Pending, [.. node.Links.GroupBy(l => (l.ConsumptionGroup, l.State))
                     .Select(g => new TraceLinkDto(g.Key.ConsumptionGroup, g.Sum(x => x.Qty ?? 0m), g.Any(x => x.Amount is not null) ? g.Sum(x => x.Amount ?? 0m) : null, g.Key.State))],
-                // Legaturile inchise arata anulat numai documentul facut din cel cerut, nu si sursa lui (comanda unui NIR stornat ramane in lucru).
-                paid, TraceRules.IsCancelled(d?.Status) || (node.Depth > 0 && node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
+                // Legaturile inchise arata anulat numai documentul facut din cel cerut, nu si sursa lui (comanda unui NIR stornat ramane in lucru); sursa e
+                // anulata sau stornata dupa starea ei.
+                paid, TraceRules.IsCancelled(type, d?.Status) || (node.Depth > 0 && node.Links.Count > 0 && node.Links.All(l => l.State == 0))));
             foreach (var a in attached.Where(a => a.ParentType == type && a.ParentId == id))
             {
                 var sign = node.Depth < 0 ? -1 : 1;
