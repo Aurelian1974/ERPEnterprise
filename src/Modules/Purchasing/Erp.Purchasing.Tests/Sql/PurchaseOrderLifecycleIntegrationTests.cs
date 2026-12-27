@@ -225,9 +225,10 @@ public sealed class PurchaseOrderLifecycleIntegrationTests(PurchasingDatabase da
         var order = await Get(id);
         Assert.Equal((PurchaseOrderStatus.Confirmed, 5664m, 5664m), (order.Header.Status, order.Header.NetAmountRon, order.Header.ApprovedNetAmountRon));
 
-        // Revizia 1: data mutata, fara reaprobare; pleaca imediat, cu PDF-ul „Revizia 1”.
+        // Revizia 1: data mutata, fara reaprobare; pleaca imediat, cu PDF-ul „Revizia 1”. Adresa goala inseamna lipsa: emailul merge la adresa din conditii.
         var moved = Today.AddDays(2);
-        var first = await Send(Revision(order, "La cererea furnizorului", (l, i) => i with { Schedules = [new OrderScheduleInput(1, moved, 4800m)] }), Database.BuyerId);
+        var first = await Send(Revision(order, "La cererea furnizorului", (l, i) => i with { Schedules = [new OrderScheduleInput(1, moved, 4800m)] }) with { SupplierEmail = " " }, Database.BuyerId);
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.PurchaseOrder WHERE Id = @id AND SupplierEmail IS NULL", new { id }));
         Assert.Equal((false, (short)1, PurchaseOrderStatus.Confirmed), (first.NeedsApproval, first.Revision, first.Status));
         Assert.Equal(1, await Mails(id, "%Revizia 1%"));
         Assert.Equal(1, await Events("ComandaFurnizorModificata", id));

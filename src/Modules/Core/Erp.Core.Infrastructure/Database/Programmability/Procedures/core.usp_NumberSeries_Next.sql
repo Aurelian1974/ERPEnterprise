@@ -3,6 +3,7 @@ CREATE OR ALTER PROCEDURE core.usp_NumberSeries_Next
     @BranchId         int = NULL,
     @DocumentTypeCode nvarchar(50),
     @DocumentDate     date,
+    @ActorId          int,
     @SeriesId         int = NULL,
     @UserId           int = NULL,
     @LocationId       int = NULL,
@@ -15,7 +16,8 @@ BEGIN
     -- Alegerea seriei (3.6 punctul 16): seria aleasa de utilizator (@SeriesId), altfel seria cu prefixul din prima regula potrivita
     -- (core.fn_NumberSeriesRuleMatch), altfel seria implicita, a punctului de lucru inaintea celei a firmei.
     -- Prima validare dintr-un an nou creeaza seria anului, cu acelasi prefix, daca ultima serie dintr-un an anterior are AutoRollover
-    -- (si dupa un an fara documente, N1.7); altfel mesajul spune ce serie sa se adauge.
+    -- (si dupa un an fara documente, N1.7); altfel mesajul spune ce serie sa se adauge. Seria noua e creata de @ActorId, cel care valideaza documentul
+    -- (utilizatorul de sistem in joburi; NET-23); @UserId serveste numai regulile de alegere a seriei.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -54,7 +56,7 @@ BEGIN
         INSERT INTO core.NumberSeries (CompanyId, BranchId, DocumentTypeId, Prefix, [Year], NextNumber, FirstNumber, Padding,
             IsFiscal, IsDefault, AutoRollover, CreatedBy)
         SELECT TOP (1) p.CompanyId, p.BranchId, p.DocumentTypeId, p.Prefix, @Year, 1, 1, p.Padding, p.IsFiscal,
-               CASE WHEN @TargetPrefix IS NULL THEN 1 ELSE 0 END, 1, 1
+               CASE WHEN @TargetPrefix IS NULL THEN 1 ELSE 0 END, 1, @ActorId
         FROM core.NumberSeries AS p WITH (UPDLOCK, HOLDLOCK)
         WHERE p.CompanyId = @CompanyId AND p.DocumentTypeId = @DocumentTypeId AND p.[Year] < @Year AND p.AutoRollover = 1
           AND ((@TargetPrefix IS NULL AND (p.IsDefault = 1 OR p.ClosedAt IS NOT NULL)) OR p.PrefixKey = @TargetPrefix)

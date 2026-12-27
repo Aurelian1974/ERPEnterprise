@@ -16,7 +16,7 @@ public sealed class ReportScheduleStore(IDbSession session) : IReportScheduleSto
         var rows = (await grid.ReadAsync<Row>().ConfigureAwait(false)).ToList();
         var recipients = (await grid.ReadAsync<RecipientRow>().ConfigureAwait(false)).ToLookup(r => r.ScheduleId);
         return [.. rows.Select(r => new ReportScheduleDto(r.Id, r.ReportViewId, r.ViewName, r.ReportCode, r.Frequency, r.RunTime, r.DayOfWeek, r.DayOfMonth,
-            (ReportFormat)r.Format, r.SendOnlyIfRows, r.IsActive, Utc(r.NextRunAt), Utc(r.LastRunAt), r.LastStatus, r.LastMessage, Convert.ToBase64String(r.RowVersion),
+            (ReportFormat)r.Format, r.SendOnlyIfRows, r.IsActive, Utc(r.NextRunAt), Utc(r.LastRunAt), r.LastStatus, r.LastMessage, r.RowVersion,
             [.. recipients[r.Id].Select(x => new ReportRecipientDto(x.UserId, x.DisplayName, x.Email))]))];
     }
 
@@ -25,7 +25,7 @@ public sealed class ReportScheduleStore(IDbSession session) : IReportScheduleSto
         {
             UserId = userId, CompanyId = companyId, schedule.Id, schedule.ReportViewId, schedule.Frequency, RunTime = runTime.ToTimeSpan(), schedule.DayOfWeek,
             schedule.DayOfMonth, Format = (byte)schedule.Format, schedule.SendOnlyIfRows, schedule.IsActive, NextRunAt = nextRunAt,
-            RecipientsJson = JsonSerializer.Serialize(schedule.RecipientIds), RowVersion = schedule.RowVersion is null ? null : Convert.FromBase64String(schedule.RowVersion),
+            RecipientsJson = JsonSerializer.Serialize(schedule.RecipientIds), schedule.RowVersion,
         }, ct));
 
     public Task SetActiveAsync(int userId, int companyId, int id, bool isActive, DateTime? nextRunAt, CancellationToken ct) =>

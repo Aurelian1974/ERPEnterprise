@@ -1,5 +1,6 @@
 using System.Globalization;
 using Erp.Core.Contracts;
+using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
 
@@ -142,6 +143,7 @@ internal sealed class RevisePurchaseOrderValidator : AbstractValidator<RevisePur
     public RevisePurchaseOrderValidator()
     {
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500).WithMessage("Motivul reviziei este obligatoriu (cel mult 500 de caractere).");
+        RuleFor(x => x.SupplierEmail).OptionalEmail();
         RuleFor(x => x.Lines).NotEmpty().WithMessage("Revizia trebuie să conțină liniile comenzii.");
         RuleForEach(x => x.Lines).ChildRules(line =>
         {

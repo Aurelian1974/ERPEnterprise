@@ -9,7 +9,7 @@ namespace Erp.Core.Application.Organization;
 
 /// <param name="IsCurrent">Perioada include ziua de azi.</param>
 public sealed record ApproverSubstituteDto(int Id, int UserId, string UserName, int SubstituteUserId, string SubstituteName, DateOnly ValidFrom, DateOnly ValidTo, string? Reason,
-    bool IsCurrent, string RowVersion);
+    bool IsCurrent, byte[] RowVersion);
 
 /// <summary>Inlocuitorii utilizatorului dat (implicit ai utilizatorului curent; cu Manage, fara UserId, ai tuturor din firma). Pentru altcineva cere Manage.</summary>
 [Module("Core")]
@@ -20,7 +20,7 @@ public sealed record ListApproverSubstitutes(int? UserId = null, bool All = fals
 [Module("Core")]
 [RequiresPermission(CorePermissions.ApproverSubstituteManageOwn)]
 [Audited("Core.ApproverSubstitute.Save")]
-public sealed record SaveApproverSubstitute(int? Id, int UserId, int SubstituteUserId, DateOnly ValidFrom, DateOnly ValidTo, string? Reason, string? RowVersion) : ICommand<int>;
+public sealed record SaveApproverSubstitute(int? Id, int UserId, int SubstituteUserId, DateOnly ValidFrom, DateOnly ValidTo, string? Reason, byte[]? RowVersion) : ICommand<int>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.ApproverSubstituteManageOwn)]

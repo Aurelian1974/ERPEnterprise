@@ -17,7 +17,7 @@ namespace Erp.Finance.Tests.Sql;
 /// pornirea in aprilie cu soldurile initiale si rulajele cumulate in balanta, lunile de dinainte inchise ca importate, anularea.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
+public sealed class OpeningBalanceImportIntegrationTests : BankTestBase, IClassFixture<FinanceDatabase>
 {
     private static readonly DateOnly April = new(2026, 4, 1);
 
@@ -57,6 +57,8 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
 
         var second = (await Upload("FF-2", "95")).Checks.Single(c => c.Role == PartnerRole.Supplier);
         Assert.Equal(("-595.00", "0.00", true), (second.ImportedRon, second.DifferenceRon, second.Matches));
+        // Partida preluata ar schimba concordanta verificata de celelalte teste ale clasei, dupa ordinea rularii.
+        Assert.Equal(1, await Scalar("DELETE FROM fin.OpenItem WHERE PartnerId = @Id; SELECT @@ROWCOUNT;", new { Id = supplier }));
     }
 
     [Fact]
@@ -85,12 +87,33 @@ public sealed class OpeningBalanceImportIntegrationTests : FinanceTestBase, ICla
         var refused = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateOpeningBalances(mismatch)));
         Assert.Equal("FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH", refused.Code);
         Assert.StartsWith("Furnizori · ", refused.Message, StringComparison.Ordinal);
+        Assert.EndsWith(": soldul importat -595.00 RON, evidența preluată 0.00 RON.", refused.Message, StringComparison.Ordinal);
 
         // R132: diferenta din alta zona decat clientii si furnizorii e numita dupa zona ei (aici TVA-ul neexigibil, fara partida cu TVA la incasare), nu „Casa”.
         var pending = await Send(new ImportOpeningBalances(April, "balanta.xlsx", [Row(1, "628", td: "19", cd: "19"), Row(2, "4428", tc: "19", cc: "19", partner: supplier)]));
         var vat = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateOpeningBalances(pending)));
         Assert.Equal("FIN_OPENING_BALANCE_SUBLEDGER_MISMATCH", vat.Code);
         Assert.StartsWith("TVA neexigibilă (4428) · ", vat.Message, StringComparison.Ordinal);
+
+        // R166: contul bancar in valuta se compara in moneda lui, iar mesajul o spune la ambele sume.
+        var (euroBank, _) = await NewBank("EUR");
+        var bankCode = await Text("""
+            UPDATE fin.TreasuryAccount SET GlAccountCode = N'5124' WHERE Id = @Id AND GlAccountCode IS NULL;
+            UPDATE fin.GlAccount SET CurrencyMode = 1 WHERE Code = N'5124';
+            SELECT GlAccountCode FROM fin.TreasuryAccount WHERE Id = @Id;
+            """, new { Id = euroBank });
+        var statement = await Scalar("""
+            INSERT INTO fin.BankStatement (CompanyId, TreasuryAccountId, StatementNo, StatementDate, PeriodFrom, PeriodTo, CurrencyCode, OpeningBalance, ClosingBalance,
+                Source, CreatedBy)
+            VALUES (@Company, @Bank, N'E-03', '2026-03-31', '2026-03-01', '2026-03-31', 'EUR', 0, 90, 1, 1);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """, new { Company = Database.CompanyId, Bank = euroBank });
+        var euro = await Send(new ImportOpeningBalances(April, "balanta.xlsx",
+            [new(1, bankCode, null, "EUR", "100", "500", "0", "0", "0", "500", "0"), Row(2, "1012", oc: "500", cc: "500")]));
+        var inEuro = await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ValidateOpeningBalances(euro)));
+        Assert.StartsWith("Bănci · ", inEuro.Message, StringComparison.Ordinal);
+        Assert.EndsWith(": soldul importat 100.00 EUR, evidența preluată 90.00 EUR.", inEuro.Message, StringComparison.Ordinal);
+        await Scalar("DELETE FROM fin.BankStatement WHERE Id = @Id; SELECT 0;", new { Id = statement });
         Assert.Equal(0, await Scalar("SELECT COUNT(*) FROM fin.JournalEntry WHERE SourceDocumentType = 'Finance.OpeningBalanceImport'", new { }));
 
         // Pornirea in aprilie: soldurile initiale ale anului si rulajele ianuarie–martie intra in balanta lui aprilie; lunile de dinainte sunt importate.

@@ -13,7 +13,9 @@ BEGIN
     -- datele cerute; cu @Explicit = 1 (refacerea versiunii anterioare) valorile confirmate vin din JSON, iar liniile lipsa din JSON se sterg (erau adaugate
     -- de revizia refuzata, deci nu au legaturi). @Header = {RequestedDate, PaymentTermDays, AdvancePct, Incoterm, IncotermPlace, TransportModeCode,
     -- SupplierEmail, Language, NoteToSupplier, InternalNote, NetAmount, VatAmount, TotalAmount, NetAmountRon}; @Lines ca la usp_PurchaseOrder_Save, plus
-    -- ConfirmedUnitPrice, ConfirmationState si, pe livrari, ConfirmedDate si ConfirmedQty.
+    -- ConfirmedUnitPrice, ConfirmationState si, pe livrari, ConfirmedDate si ConfirmedQty. Adresa goala din @Header inseamna lipsa, ca la usp_PurchaseOrder_Save.
+    -- Cifrele (SP-29): PriceSource 1 contract, 2 lista, 3 ultimul pret, 4 oferta acceptata, 5 manual; ConfirmationState 0 neconfirmata, 1 conform, 2 diferente
+    -- acceptate, 3 diferente de decis.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -50,7 +52,7 @@ BEGIN
     SET RequestedDate = CONVERT(date, JSON_VALUE(@Header, '$.RequestedDate')), PaymentTermDays = CONVERT(smallint, JSON_VALUE(@Header, '$.PaymentTermDays')),
         AdvancePct = CONVERT(decimal(9,4), JSON_VALUE(@Header, '$.AdvancePct')), Incoterm = JSON_VALUE(@Header, '$.Incoterm'),
         IncotermPlace = JSON_VALUE(@Header, '$.IncotermPlace'), TransportModeCode = JSON_VALUE(@Header, '$.TransportModeCode'),
-        SupplierEmail = JSON_VALUE(@Header, '$.SupplierEmail'), [Language] = JSON_VALUE(@Header, '$.Language'), NoteToSupplier = JSON_VALUE(@Header, '$.NoteToSupplier'),
+        SupplierEmail = NULLIF(LTRIM(RTRIM(JSON_VALUE(@Header, '$.SupplierEmail'))), N''), [Language] = JSON_VALUE(@Header, '$.Language'), NoteToSupplier = JSON_VALUE(@Header, '$.NoteToSupplier'),
         InternalNote = JSON_VALUE(@Header, '$.InternalNote'), NetAmount = CONVERT(decimal(19,4), JSON_VALUE(@Header, '$.NetAmount')),
         VatAmount = CONVERT(decimal(19,4), JSON_VALUE(@Header, '$.VatAmount')), TotalAmount = CONVERT(decimal(19,4), JSON_VALUE(@Header, '$.TotalAmount')),
         NetAmountRon = CONVERT(decimal(19,4), JSON_VALUE(@Header, '$.NetAmountRon')), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId

@@ -357,12 +357,12 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
     }
 
     private async Task<DocumentNumber> NextInTransactionAsync(int companyId, DateOnly date, bool commit = true, string documentType = "Sales.Invoice",
-        NumberSeriesChoice? choice = null)
+        NumberSeriesChoice? choice = null, int userId = 1)
     {
         await using var session = new DbSession(database.ConnectionString);
         var unitOfWork = (Application.Abstractions.IUnitOfWork)session;
         await unitOfWork.BeginAsync(Ct);
-        var number = await new Infrastructure.Organization.NumberSeriesService(session).NextAsync(companyId, documentType, date, Ct, choice: choice);
+        var number = await new Infrastructure.Organization.NumberSeriesService(session, new FakeContext { UserId = userId }).NextAsync(companyId, documentType, date, Ct, choice: choice);
         if (commit)
         {
             await unitOfWork.CommitAsync(Ct);
@@ -421,10 +421,13 @@ public sealed partial class OrganizationIntegrationTests(OrgDatabase database) :
         var (withRollover, _) = await SeriesAsync(autoRollover: true);
         var (without, _) = await SeriesAsync();
 
-        var january = await NextInTransactionAsync(withRollover, new DateOnly(2027, 1, 2));
+        var january = await NextInTransactionAsync(withRollover, new DateOnly(2027, 1, 2), userId: 7);
         var missing = await Assert.ThrowsAsync<SqlException>(() => NextInTransactionAsync(without, new DateOnly(2027, 1, 2)));
 
         Assert.Equal("EXD-2027-000001", january.Formatted);
+        // Seria noua poarta utilizatorul care a validat documentul (NET-23, R223), nu utilizatorul 1.
+        await using var connection = new SqlConnection(database.ConnectionString);
+        Assert.Equal(7, await connection.ExecuteScalarAsync<int>("SELECT CreatedBy FROM core.NumberSeries WHERE CompanyId = @withRollover AND [Year] = 2027;", new { withRollover }));
         Assert.Equal(50001, missing.Number);
         // Mesajul spune ce serie sa se adauge (N1.7): tipul documentului si anul.
         Assert.Contains("pentru anul 2027", missing.Message, StringComparison.Ordinal);

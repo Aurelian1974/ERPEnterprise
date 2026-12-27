@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Text.Json;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Periods;
@@ -373,6 +374,8 @@ internal sealed class SubmitTaxReturnValidator : AbstractValidator<SubmitTaxRetu
             .When(x => !string.IsNullOrEmpty(x.ReceiptBase64)).WithMessage("Recipisa se încarcă în format PDF.");
         RuleFor(x => x.ReceiptBase64).Must(b => b!.Length <= 14_000_000).When(x => x.ReceiptBase64 is not null)
             .WithMessage("Recipisa are cel mult 10 MB.");
+        RuleFor(x => x.ReceiptBase64).Must(b => Base64.IsValid(b)).When(x => !string.IsNullOrWhiteSpace(x.ReceiptBase64))
+            .WithMessage("Fișierul recipisei nu e codat Base64.");
     }
 }
 

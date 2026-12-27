@@ -33,6 +33,18 @@ BEGIN
     IF EXISTS (SELECT 1 FROM core.ItemFamily WITH (UPDLOCK, HOLDLOCK) WHERE CodeKey = UPPER(@Code) AND (@Id IS NULL OR Id <> @Id))
         THROW 50071, N'Codul familiei există deja.', 1;
 
+    -- Versiunea se verifica inaintea regulilor care lasa ce are deja familia (codul NC8, axele, atributele, valorile implicite): pe una depasita, ce a scos
+    -- intre timp un coleg ar parea nou pus. Randul ramane blocat pana la sfarsitul tranzactiei.
+    IF @Id IS NOT NULL
+    BEGIN
+        DECLARE @Current binary(8);
+        SELECT @Current = RowVersion FROM core.ItemFamily WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id;
+        IF @Current IS NULL
+            THROW 50072, N'Familia nu există.', 1;
+        IF @RowVersion IS NULL OR @Current <> @RowVersion
+            THROW 50073, N'Familia a fost modificată de alt utilizator; reîncărcați datele.', 1;
+    END;
+
     IF @CnCode IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM core.CnCode WHERE Code = @CnCode AND Kind = 5 AND ValidTo IS NULL)
        AND NOT EXISTS (SELECT 1 FROM core.ItemFamily WHERE Id = @Id AND CnCode = @CnCode)
@@ -73,6 +85,9 @@ BEGIN
 
     IF EXISTS (SELECT 1 FROM @Defaults AS d WHERE NOT EXISTS (SELECT 1 FROM @Slots AS sl JOIN core.ValueListValue AS v ON v.ValueListId = sl.ValueListId AND v.Id = d.ValueId WHERE sl.Slot = d.Slot))
         THROW 50021, N'O valoare implicită nu aparține listei axei din slotul ei.', 1;
+    IF EXISTS (SELECT 1 FROM @Defaults AS d JOIN core.ValueListValue AS v ON v.Id = d.ValueId
+               WHERE v.IsActive = 0 AND NOT EXISTS (SELECT 1 FROM core.ItemFamilyDefaultValue AS o WHERE o.ItemFamilyId = @Id AND o.ValueId = d.ValueId))
+        THROW 50021, N'O valoare implicită nouă este inactivă.', 1;
 
     -- Sabloane: numai jetoane cunoscute.
     DECLARE @Known TABLE (Token nvarchar(40) PRIMARY KEY);
@@ -104,8 +119,6 @@ BEGIN
     BEGIN
         DECLARE @OldCn varchar(8), @Locked datetime2(3), @O1 int, @O2 int, @O3 int;
         SELECT @OldCn = CnCode, @Locked = LockedAt, @O1 = Axis1AttributeId, @O2 = Axis2AttributeId, @O3 = Axis3AttributeId FROM core.ItemFamily WHERE Id = @Id;
-        IF @@ROWCOUNT = 0
-            THROW 50072, N'Familia nu există.', 1;
         IF @IsActive = 0 AND EXISTS (SELECT 1 FROM core.Item WHERE ItemFamilyId = @Id AND IsActive = 1)
             THROW 50074, N'Familia are articole active; mutați-le întâi în altă familie.', 1;
 
@@ -123,9 +136,7 @@ BEGIN
         SET Code = @Code, Name = @Name, CnCode = @CnCode, IsActive = @IsActive, Axis1AttributeId = @Axis1AttributeId, Axis2AttributeId = @Axis2AttributeId,
             Axis3AttributeId = @Axis3AttributeId, VariantCreationMode = @VariantCreationMode, CollapseSingleGroup = @CollapseSingleGroup,
             NameTemplate = @NameTemplate, SkuTemplate = @SkuTemplate, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
-        WHERE Id = @Id AND RowVersion = @RowVersion;
-        IF @@ROWCOUNT = 0
-            THROW 50073, N'Familia a fost modificată de alt utilizator; reîncărcați datele.', 1;
+        WHERE Id = @Id;
 
         IF ISNULL(@OldCn, '') <> ISNULL(@CnCode, '')
         BEGIN
@@ -134,11 +145,6 @@ BEGIN
             SET @Updated = @@ROWCOUNT;
         END;
     END;
-
-    -- Dupa verificarea versiunii: pe o versiune depasita, o valoare scoasa intre timp de un coleg ar parea nou pusa.
-    IF EXISTS (SELECT 1 FROM @Defaults AS d JOIN core.ValueListValue AS v ON v.Id = d.ValueId
-               WHERE v.IsActive = 0 AND NOT EXISTS (SELECT 1 FROM core.ItemFamilyDefaultValue AS o WHERE o.ItemFamilyId = @Id AND o.ValueId = d.ValueId))
-        THROW 50021, N'O valoare implicită nouă este inactivă.', 1;
 
     DELETE FROM core.ItemFamilyAttribute WHERE ItemFamilyId = @Id;
     INSERT INTO core.ItemFamilyAttribute (ItemFamilyId, AttributeId, SortOrder, IsRequired, TemplateCode) SELECT @Id, AttributeId, SortOrder, IsRequired, TemplateCode FROM @Attributes;

@@ -71,4 +71,38 @@ public sealed class RequestReadingTests
         Assert.True(checkedLists > 150, $"Prea putine liste verificate: {checkedLists}.");
         Assert.Empty(problems);
     }
+
+    /// <summary>
+    /// Versiunea se primeste ca byte[], pe cerere si in elementele listelor ei: un text care nu e Base64 e refuzat la citire (400); primit ca text, conversia
+    /// din store ar da 500 (R250).
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "NET-10")]
+    public void A_row_version_is_never_received_as_text()
+    {
+        var read = new HashSet<Type>();
+        var waiting = new Stack<Type>(Requests());
+        while (waiting.TryPop(out var type))
+        {
+            if (type.FullName?.StartsWith("Erp.", StringComparison.Ordinal) != true || !read.Add(type))
+            {
+                continue;
+            }
+
+            foreach (var part in type.GetProperties().Select(p => p.PropertyType))
+            {
+                waiting.Push(part.GetElementType() ?? part);
+                foreach (var argument in part.GetGenericArguments())
+                {
+                    waiting.Push(argument);
+                }
+            }
+        }
+
+        var versions = read.SelectMany(t => t.GetProperties()).Where(p => p.Name.EndsWith("RowVersion", StringComparison.Ordinal)).ToList();
+        Assert.True(versions.Count > 200, $"Prea putine versiuni gasite: {versions.Count}.");
+        Assert.Contains(versions, p => p.DeclaringType == typeof(Erp.Core.Application.Items.VatRateInput));
+        Assert.Empty(versions.Where(p => p.PropertyType != typeof(byte[])).Select(p => $"{p.DeclaringType!.FullName}.{p.Name}"));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Erp.Core.Application.Reports.SaveReportView>("""{"rowVersion":"nu e Base64"}""", Options));
+    }
 }

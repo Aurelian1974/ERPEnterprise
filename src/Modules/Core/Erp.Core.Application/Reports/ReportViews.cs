@@ -9,7 +9,7 @@ namespace Erp.Core.Application.Reports;
 
 /// <param name="IsOwner">Doar proprietarul modifica sau sterge; cei cu rolul de partajare doar citesc si folosesc vizualizarea.</param>
 public sealed record ReportViewDto(int Id, string ReportCode, string Name, string? FiltersJson, string? ColumnsJson, string? SortJson, int? SharedWithRoleId, bool IsDefault,
-    bool IsOwner, string OwnerName, string RowVersion);
+    bool IsOwner, string OwnerName, byte[] RowVersion);
 
 /// <summary>Vizualizarile utilizatorului curent (proprii si partajate pe rolurile lui), eventual ale unui singur raport; implicita proprie prima.</summary>
 [Module("Core")]
@@ -23,7 +23,7 @@ public sealed record ReportViewSaved(int Id, byte[] RowVersion, SavedEntity? For
 [Module("Core")]
 [RequiresPermission(CorePermissions.ReportViewManageOwn)]
 public sealed record SaveReportView(int? Id, string ReportCode, string Name, string? FiltersJson, string? ColumnsJson, string? SortJson, int? SharedWithRoleId,
-    bool IsDefault, string? RowVersion) : ICommand<ReportViewSaved>;
+    bool IsDefault, byte[]? RowVersion) : ICommand<ReportViewSaved>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.ReportViewManageOwn)]

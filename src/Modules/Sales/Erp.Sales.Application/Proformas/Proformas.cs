@@ -185,6 +185,11 @@ public sealed class SaveProformaValidator : AbstractValidator<SaveProforma>
     }
 }
 
+public sealed class SendProformaValidator : AbstractValidator<SendProforma>
+{
+    public SendProformaValidator() => RuleFor(x => x.Recipient).OptionalRecipient();
+}
+
 public sealed class LinkProformaPaymentValidator : AbstractValidator<LinkProformaPayment>
 {
     public LinkProformaPaymentValidator()

@@ -104970,7 +104970,8 @@
             "type": "boolean"
           },
           "rowVersion": {
-            "type": "string"
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -169542,7 +169543,8 @@
             ]
           },
           "rowVersion": {
-            "type": "string"
+            "type": "string",
+            "format": "byte"
           },
           "recipients": {
             "type": "array",
@@ -169660,7 +169662,8 @@
             "type": "string"
           },
           "rowVersion": {
-            "type": "string"
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -178323,7 +178326,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "byte"
           }
         }
       },
@@ -188561,7 +188565,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "byte"
           }
         }
       },
@@ -188671,7 +188676,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "format": "byte"
           }
         }
       },

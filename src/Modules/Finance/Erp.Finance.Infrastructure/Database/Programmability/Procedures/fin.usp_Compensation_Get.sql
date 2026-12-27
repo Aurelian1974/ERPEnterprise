@@ -14,7 +14,7 @@ BEGIN
     WHERE c.Id = @Id AND c.CompanyId = @CompanyId;
 
     SELECT l.LineNumber, l.OpenItemId, o.PartnerId, p.Name AS PartnerName, o.Role, o.Kind, o.DocumentNo, o.DocumentDate, o.DueDate, o.Amount AS ItemAmount,
-        o.OpenAmount, l.Amount, o.IsVatOnCollection, o.VatAmountRon, o.ExchangeRate
+        o.OpenAmount, l.Amount, o.IsVatOnCollection
     FROM fin.CompensationLine AS l
     JOIN fin.Compensation AS c ON c.Id = l.CompensationId AND c.CompanyId = @CompanyId
     JOIN fin.OpenItem AS o ON o.Id = l.OpenItemId

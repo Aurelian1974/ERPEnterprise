@@ -159,7 +159,7 @@ public sealed class OrganizationStore(IDbSession session) : IOrganizationStore
 }
 
 /// <summary>INumberSeriesService (02.01, 4.2) peste core.usp_NumberSeries_Next, in tranzactia documentului.</summary>
-public sealed class NumberSeriesService(IDbSession session) : INumberSeriesService
+public sealed class NumberSeriesService(IDbSession session, ICurrentContext context) : INumberSeriesService
 {
     public Task<bool> EnsureDefaultAsync(int companyId, string documentType, short year, string prefix, byte padding, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<bool>(session.Proc("core.usp_NumberSeries_EnsureDefault", new
@@ -177,7 +177,7 @@ public sealed class NumberSeriesService(IDbSession session) : INumberSeriesServi
 
         var row = await session.Connection.QuerySingleAsync<AllocatedNumber>(session.Proc("core.usp_NumberSeries_Next", new
             {
-                CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate,
+                CompanyId = companyId, BranchId = branchId, DocumentTypeCode = documentType, DocumentDate = documentDate, ActorId = context.UserId,
                 choice?.SeriesId, choice?.UserId, choice?.LocationId, PartnerScope = (byte?)choice?.PartnerScope,
             }, ct)).ConfigureAwait(false);
         return new DocumentNumber(row.Prefix, row.Year, row.Number, DocumentNumberFormat.Format(row.Prefix, row.Year, row.Number, row.Padding));

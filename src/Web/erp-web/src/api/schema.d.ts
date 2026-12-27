@@ -20750,6 +20750,7 @@ export interface components {
             validTo: string;
             reason: null | string;
             isCurrent: boolean;
+            /** Format: byte */
             rowVersion: string;
         };
         ApproveStockDocument: {
@@ -38464,6 +38465,7 @@ export interface components {
             /** Format: uint8 */
             lastStatus: null | number;
             lastMessage: null | string;
+            /** Format: byte */
             rowVersion: string;
             recipients: components["schemas"]["ReportRecipientDto"][];
         };
@@ -38498,6 +38500,7 @@ export interface components {
             isDefault: boolean;
             isOwner: boolean;
             ownerName: string;
+            /** Format: byte */
             rowVersion: string;
         };
         ReportViewSaved: {
@@ -40909,6 +40912,7 @@ export interface components {
             /** Format: date */
             validTo: string;
             reason: null | string;
+            /** Format: byte */
             rowVersion: null | string;
         };
         SaveAssetCommissioning: {
@@ -43589,6 +43593,7 @@ export interface components {
             sendOnlyIfRows: boolean;
             isActive: boolean;
             recipientIds: number[];
+            /** Format: byte */
             rowVersion: null | string;
         };
         SaveReportSettings: {
@@ -43620,6 +43625,7 @@ export interface components {
             /** Format: int32 */
             sharedWithRoleId: null | number;
             isDefault: boolean;
+            /** Format: byte */
             rowVersion: null | string;
         };
         SaveRetailPriceChange: {

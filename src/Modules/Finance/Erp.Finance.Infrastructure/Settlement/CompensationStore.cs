@@ -89,7 +89,7 @@ public sealed class CompensationStore(IDbSession session) : ICompensationStore
         int? SignedAttachmentId, string? Note, DateTime? ValidatedAt, DateTime? ReversedAt, DateTime CreatedAt, string? CreatedByName, byte[] RowVersion);
 
     private sealed record LineRow(short LineNumber, long OpenItemId, int PartnerId, string PartnerName, byte Role, byte Kind, string DocumentNo, DateOnly DocumentDate,
-        DateOnly DueDate, decimal ItemAmount, decimal OpenAmount, decimal Amount, bool IsVatOnCollection, decimal VatAmountRon, decimal ExchangeRate);
+        DateOnly DueDate, decimal ItemAmount, decimal OpenAmount, decimal Amount, bool IsVatOnCollection);
 
     private sealed record ListRow(int Id, string? Number, DateOnly DocumentDate, byte Kind, string CurrencyCode, decimal TotalAmount, byte Status, bool HasSignedScan,
         string? Partners);

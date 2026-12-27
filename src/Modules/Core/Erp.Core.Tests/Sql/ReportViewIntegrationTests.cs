@@ -79,7 +79,8 @@ public sealed class ReportViewIntegrationTests(NotificationDatabase database) : 
         var second = saved.Id;
         var list = await Send(database.Ana, new ListReportViews("purch.Spend"));
         // Fosta implicita isi schimba si ea versiunea: salvarea o intoarce, ca modificarea ei urmatoare sa nu fie refuzata fara recitire.
-        Assert.Equal((first, list.Single(v => v.Id == first).RowVersion), (saved.FormerDefault?.Id, Convert.ToBase64String(saved.FormerDefault!.RowVersion)));
+        Assert.Equal(first, saved.FormerDefault?.Id);
+        Assert.Equal(list.Single(v => v.Id == first).RowVersion, saved.FormerDefault?.RowVersion);
         Assert.Equal(second, list[0].Id);
         Assert.True(list[0].IsDefault);
         Assert.False(list.Single(v => v.Id == first).IsDefault);
@@ -96,7 +97,7 @@ public sealed class ReportViewIntegrationTests(NotificationDatabase database) : 
             new SaveReportView(first, "purch.Spend", "Prima (alt nume)", null, null, null, null, false, current.RowVersion)));
         Assert.Equal("CORE_REPORT_VIEW_STALE", stale.Code);
         // Versiunea intoarsa de salvare ajunge pentru modificarea urmatoare, fara recitirea listei.
-        await Send(database.Ana, new SaveReportView(first, "purch.Spend", "Prima (din nou)", null, null, null, null, false, Convert.ToBase64String(saved.RowVersion)));
+        await Send(database.Ana, new SaveReportView(first, "purch.Spend", "Prima (din nou)", null, null, null, null, false, saved.RowVersion));
     }
 
     [Fact]

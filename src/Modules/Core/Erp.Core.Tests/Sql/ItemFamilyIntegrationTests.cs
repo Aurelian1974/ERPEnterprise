@@ -78,6 +78,35 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal("CORE_ITEM_FAMILY_HAS_ITEMS", inUse.Code);
     }
 
+    /// <summary>
+    /// Axa si atributul pe care un coleg le-a scos din familie si le-a dezactivat: o salvare pornita de la versiunea dinainte afla ca familia s-a schimbat, nu
+    /// ca ele nu sunt active. Pe versiunea de acum, raman refuzate ca nou puse.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-3.3.1")]
+    public async Task A_stale_family_is_reported_before_the_axes_and_attributes_removed_meanwhile()
+    {
+        var (listId, _) = await NewList("Culori", "ROSU");
+        SaveItemAttributeDefinition Axis(int? id, string code, bool active, byte[]? version) => new(id, code, "Culoare", 3, listId, null, null, 10, active, version);
+        SaveItemAttributeDefinition Text(int? id, string code, bool active, byte[]? version) => new(id, code, "Material", 2, null, null, null, 20, active, version);
+        var (axisCode, textCode, familyCode) = ("A" + Tag(), "T" + Tag(), "FAM" + Tag());
+        var (axis, text) = (await Send(Axis(null, axisCode, true, null)), await Send(Text(null, textCode, true, null)));
+        SaveItemFamily Family(int? id, byte[]? version, bool withAxis, bool withText) => new(id, familyCode, "Eșarfe", null, true, version, withAxis ? axis.Id : null, null, null, 1,
+            false, null, null, withText ? [new FamilyAttributeInput(text.Id, 10, false, "MAT")] : [], [], []);
+        var read = await Send(Family(null, null, true, true));
+
+        var changed = await Send(Family(read.Id, read.RowVersion, false, false));
+        await Send(Axis(axis.Id, axisCode, false, axis.RowVersion));
+        await Send(Text(text.Id, textCode, false, text.RowVersion));
+
+        async Task<string> Refused(byte[]? version, bool withAxis, bool withText) =>
+            (await Assert.ThrowsAsync<ErpException>(() => Send(Family(read.Id, version, withAxis, withText)))).Code;
+        Assert.Equal(["CORE_ITEM_FAMILY_STALE", "CORE_ITEM_FAMILY_STALE"], [await Refused(read.RowVersion, true, false), await Refused(read.RowVersion, false, true)]);
+        Assert.Equal(["CORE_INVALID_REFERENCE", "CORE_INVALID_REFERENCE"], [await Refused(changed.RowVersion, true, false), await Refused(changed.RowVersion, false, true)]);
+        Assert.Equal("CORE_ITEM_FAMILY_NOT_FOUND", (await Assert.ThrowsAsync<ErpException>(() =>
+            Send(Family(int.MaxValue, changed.RowVersion, false, false) with { Code = "FAM" + Tag() }))).Code);
+    }
+
     /// <summary>Evenimentele CodNcArticolModificat ale unui articol (N5.2), in ordine: (varianta, vechi, nou, sursa).</summary>
     private async Task<List<(int? Variant, string? Old, string? New, string Source)>> CnEvents(int itemId)
     {

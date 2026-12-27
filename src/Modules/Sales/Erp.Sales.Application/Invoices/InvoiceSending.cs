@@ -6,6 +6,7 @@ using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
+using FluentValidation;
 
 namespace Erp.Sales.Application.Invoices;
 
@@ -33,6 +34,11 @@ public sealed record GetInvoicePdf(long Id) : IQuery<SalesOrderPdf>;
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.InvoiceView)]
 public sealed record GetInvoiceSends(long Id) : IQuery<IReadOnlyList<SalesDocumentSendDto>>;
+
+public sealed class SendInvoiceEmailValidator : AbstractValidator<SendInvoiceEmail>
+{
+    public SendInvoiceEmailValidator() => RuleFor(x => x.Recipient).OptionalRecipient();
+}
 
 public static class InvoiceFiles
 {

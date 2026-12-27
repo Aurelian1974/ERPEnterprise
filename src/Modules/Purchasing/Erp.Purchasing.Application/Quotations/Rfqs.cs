@@ -4,6 +4,7 @@ using Erp.Purchasing.Application.Needs;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
+using FluentValidation;
 
 namespace Erp.Purchasing.Application.Quotations;
 
@@ -177,6 +178,11 @@ public sealed record GetRfq(long Id) : IQuery<RfqDetail>;
 public sealed record SaveRfq(long? Id, DateOnly? ResponseDueAt, int? DeliveryWarehouseId, DateOnly? DeliveryDate, string? CurrencyCode, string? Incoterm,
     string? MessageToSuppliers, string? Language, IReadOnlyList<RfqLineInput> Lines, IReadOnlyList<RfqSupplierInput> Suppliers, byte[]? RowVersion) : ICommand<long>;
 
+internal sealed class SaveRfqValidator : AbstractValidator<SaveRfq>
+{
+    public SaveRfqValidator() => RuleForEach(x => x.Suppliers).ChildRules(supplier => supplier.RuleFor(s => s.ContactEmail).OptionalEmail());
+}
+
 /// <summary>CO-NC (4.3 pasul 4): liniile „Cerere de oferta” ale necesarului validat devin cate o cerere pe achizitor, cu legaturile RFQ.</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.NeedManage)]
@@ -188,6 +194,11 @@ public sealed record GenerateRfqFromNeed(long NeedId, IReadOnlyList<long>? LineI
 [RequiresPermission(PurchasingPermissions.RfqManage)]
 [Audited("Purch.Rfq.Invite")]
 public sealed record InviteRfqSupplier(long RfqId, int PartnerId, string? ContactEmail, string? Language) : ICommand<int>;
+
+internal sealed class InviteRfqSupplierValidator : AbstractValidator<InviteRfqSupplier>
+{
+    public InviteRfqSupplierValidator() => RuleFor(x => x.ContactEmail).OptionalEmail();
+}
 
 /// <summary>Trimiterea (4.4 pasul 2): numarul CO la prima trimitere, Excelul de raspuns semnat ca atasament si emailul prin outbox, pentru furnizorii netrimisi.</summary>
 [Module(PurchasingModule.Code)]

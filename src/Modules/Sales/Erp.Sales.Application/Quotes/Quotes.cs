@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Sales.Application.Orders;
 using Erp.Sales.Contracts;
 using FluentValidation;
 
@@ -290,6 +291,11 @@ internal sealed class SaveQuoteValidator : AbstractValidator<SaveQuote>
             line.RuleForEach(l => l.Schedules).ChildRules(s => s.RuleFor(x => x.Qty).GreaterThan(0m).WithMessage("Cantitatea unei livrări trebuie să fie pozitivă."));
         });
     }
+}
+
+public sealed class SendQuoteValidator : AbstractValidator<SendQuote>
+{
+    public SendQuoteValidator() => RuleFor(x => x.Recipient).OptionalRecipient();
 }
 
 internal sealed class ReviseQuoteValidator : AbstractValidator<ReviseQuote>

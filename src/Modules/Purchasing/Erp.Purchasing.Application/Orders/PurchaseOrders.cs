@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
 
@@ -359,6 +360,7 @@ internal sealed class SavePurchaseOrderValidator : AbstractValidator<SavePurchas
         RuleFor(x => x.AdvancePct).InclusiveBetween(0m, 100m).When(x => x.AdvancePct is not null).WithMessage("Avansul este între 0 și 100%.");
         RuleFor(x => x.PaymentTermDays).GreaterThanOrEqualTo((short)0).When(x => x.PaymentTermDays is not null).WithMessage("Termenul de plată nu poate fi negativ.");
         RuleFor(x => x.Language).Must(l => l is "ro" or "en").When(x => x.Language is not null).WithMessage("Limba comenzii este ro sau en.");
+        RuleFor(x => x.SupplierEmail).OptionalEmail();
         RuleFor(x => x.NoteToSupplier).MaximumLength(1000).WithMessage("Nota către furnizor are cel mult 1000 de caractere.");
         RuleFor(x => x.InternalNote).MaximumLength(1000).WithMessage("Nota internă are cel mult 1000 de caractere.");
         RuleFor(x => x.RequestedDate).Must((c, d) => d is null || d >= c.DocDate).WithMessage("Data cerută nu poate fi înaintea datei comenzii.");

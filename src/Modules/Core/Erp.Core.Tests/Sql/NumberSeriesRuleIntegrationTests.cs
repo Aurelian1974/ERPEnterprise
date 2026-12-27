@@ -62,7 +62,7 @@ public sealed partial class OrganizationIntegrationTests
         Assert.Equal(50021, wrongYear.Number);
 
         await using var session = new DbSession(database.ConnectionString);
-        var options = await new Infrastructure.Organization.NumberSeriesService(session).GetOptionsAsync(companyId, "Sales.Invoice", date, null,
+        var options = await new Infrastructure.Organization.NumberSeriesService(session, new FakeContext()).GetOptionsAsync(companyId, "Sales.Invoice", date, null,
             new NumberSeriesChoice(PartnerScope: PartnerScope.NonEu), Ct);
         Assert.Equal(["EXD-2026-000003", "EXP-2026-000003"], options.Series.Select(o => o.NextFormatted).Order());
         Assert.Equal(export.Id, options.ProposedSeriesId);

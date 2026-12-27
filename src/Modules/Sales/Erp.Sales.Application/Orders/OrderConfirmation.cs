@@ -47,13 +47,16 @@ public sealed record GetSalesOrderPdf(long Id) : IQuery<SalesOrderPdf>;
 [RequiresPermission(SalesPermissions.OrderView)]
 public sealed record GetSalesOrderSends(long Id) : IQuery<IReadOnlyList<SalesDocumentSendDto>>;
 
+/// <summary>Destinatarul scris la trimiterea unui document (R133, R167): lipsa = adresa documentului sau a clientului; altfel numai adresa, fara nume in fata.</summary>
+internal static class RecipientRules
+{
+    public static IRuleBuilderOptions<T, string?> OptionalRecipient<T>(this IRuleBuilder<T, string?> rule) =>
+        rule.MaximumLength(254).Must(value => string.IsNullOrWhiteSpace(value) || EmailAddresses.IsValid(value)).WithMessage("Adresa de email nu este validă.");
+}
+
 public sealed class SendOrderConfirmationValidator : AbstractValidator<SendOrderConfirmation>
 {
-    public SendOrderConfirmationValidator()
-    {
-        RuleFor(x => x.Recipient).MaximumLength(254).Must(EmailAddresses.IsValid).When(x => !string.IsNullOrWhiteSpace(x.Recipient))
-            .WithMessage("Adresa de email nu este validă.");
-    }
+    public SendOrderConfirmationValidator() => RuleFor(x => x.Recipient).OptionalRecipient();
 }
 
 internal static class OrderFiles

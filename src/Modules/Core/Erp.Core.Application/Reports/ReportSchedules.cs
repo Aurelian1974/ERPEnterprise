@@ -31,7 +31,7 @@ public sealed record ReportRecipientDto(int UserId, string DisplayName, string? 
 /// <param name="DayOfMonth">1–28 (lunar).</param>
 /// <param name="IsActive">Bifa de activare.</param>
 public sealed record ReportScheduleDto(int Id, int ReportViewId, string ViewName, string ReportCode, byte Frequency, string RunTime, byte? DayOfWeek, byte? DayOfMonth,
-    ReportFormat Format, bool SendOnlyIfRows, bool IsActive, DateTime? NextRunAt, DateTime? LastRunAt, byte? LastStatus, string? LastMessage, string RowVersion,
+    ReportFormat Format, bool SendOnlyIfRows, bool IsActive, DateTime? NextRunAt, DateTime? LastRunAt, byte? LastStatus, string? LastMessage, byte[] RowVersion,
     IReadOnlyList<ReportRecipientDto> Recipients);
 
 /// <summary>Programarile proprii ale utilizatorului, eventual ale unei singure vizualizari.</summary>
@@ -44,7 +44,7 @@ public sealed record ListReportSchedules(int? ReportViewId = null) : IQuery<IRea
 [RequiresPermission(CorePermissions.ReportScheduleManage)]
 [Audited("Core.ReportSchedule.Save")]
 public sealed record SaveReportSchedule(int? Id, int ReportViewId, byte Frequency, string RunTime, byte? DayOfWeek, byte? DayOfMonth, ReportFormat Format, bool SendOnlyIfRows,
-    bool IsActive, IReadOnlyList<int> RecipientIds, string? RowVersion) : ICommand<int>;
+    bool IsActive, IReadOnlyList<int> RecipientIds, byte[]? RowVersion) : ICommand<int>;
 
 /// <summary>Bifa de activare: oprita, programarea nu ruleaza; la reactivare porneste de la urmatoarea ora programata (nu recupereaza ce s-a ratat).</summary>
 [Module("Core")]
