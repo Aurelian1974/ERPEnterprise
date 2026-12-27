@@ -19,7 +19,8 @@ BEGIN
     -- {ItemVariantId, UomId, MinQty, UnitPrice, DiscountPct, ValidFrom, ValidTo}; liniile se inlocuiesc integral. Furnizor inexistent, moneda sau
     -- varianta inexistenta: 53015; partener fara rol de furnizor: 53002; UM in afara setului articolului: 53005; acelasi prag dublat pe varianta si UM
     -- (cu aceeasi perioada de linie): 53006; lista nu e ciorna, cod existent, valori negative sau lista fara linii: 53016; lista lipseste: 53017;
-    -- versiune diferita: 53014.
+    -- versiune diferita: 53014. @SourceQuotationId conteaza numai la lista noua, cu o oferta a aceluiasi furnizor, in firma (altfel 53015): legatura cu
+    -- oferta din care a fost facuta ramane la salvarea ciornei si se pierde numai daca se schimba furnizorul (R243). Status: 1 ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -69,6 +70,10 @@ BEGIN
 
     IF @Id IS NULL
     BEGIN
+        IF @SourceQuotationId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM purch.SupplierQuotation
+                                                          WHERE Id = @SourceQuotationId AND CompanyId = @CompanyId AND PartnerId = @PartnerId)
+            THROW 53015, N'Oferta din care se face lista nu este a acestui furnizor.', 1;
+
         INSERT INTO purch.SupplierPriceList (CompanyId, PartnerId, Code, Name, CurrencyCode, PricesIncludeVat, ValidFrom, ValidTo, SourceQuotationId, Status, Notes, CreatedBy)
         VALUES (@CompanyId, @PartnerId, @Code, @Name, @CurrencyCode, @PricesIncludeVat, @ValidFrom, @ValidTo, @SourceQuotationId, 1, @Notes, @ActorId);
         SET @Id = SCOPE_IDENTITY();
@@ -83,7 +88,8 @@ BEGIN
 
         UPDATE purch.SupplierPriceList
         SET PartnerId = @PartnerId, Code = @Code, Name = @Name, CurrencyCode = @CurrencyCode, PricesIncludeVat = @PricesIncludeVat, ValidFrom = @ValidFrom,
-            ValidTo = @ValidTo, SourceQuotationId = @SourceQuotationId, Notes = @Notes, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
+            ValidTo = @ValidTo, SourceQuotationId = CASE WHEN PartnerId = @PartnerId THEN SourceQuotationId END,
+            Notes = @Notes, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id AND RowVersion = @RowVersion;
         IF @@ROWCOUNT = 0
             THROW 53014, N'Lista a fost modificată de alt utilizator; reîncărcați datele.', 1;

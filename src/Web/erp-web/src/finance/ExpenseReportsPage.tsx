@@ -497,9 +497,9 @@ function ReportForm({
                     </td>
                     <td>
                       {perDiem ? (
-                        <TextField control={form.control} name={`lines.${index}.days`} label={t('report.col.days')} className="compact num" />
+                        <TextField control={form.control} name={`lines.${index}.days`} label={t('report.col.days')} numeric className="compact num" />
                       ) : (
-                        <TextField control={form.control} name={`lines.${index}.amount`} label={t('report.col.amountOrDays')} className="compact num" />
+                        <TextField control={form.control} name={`lines.${index}.amount`} label={t('report.col.amountOrDays')} numeric className="compact num" />
                       )}
                       {perDiem && saved?.isPerDiem === true && (
                         <div className="muted small">
@@ -515,7 +515,7 @@ function ReportForm({
                       {perDiem || invoiceId !== null ? (
                         t('common.none')
                       ) : (
-                        <TextField control={form.control} name={`lines.${index}.vatAmount`} label={t('report.col.vat')} className="compact num" />
+                        <TextField control={form.control} name={`lines.${index}.vatAmount`} label={t('report.col.vat')} numeric className="compact num" />
                       )}
                     </td>
                     <td>

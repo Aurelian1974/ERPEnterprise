@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { refuseAmbiguousNumbers } from './ambiguousFields';
+import { forgetLeftField, refuseAmbiguousNumbers } from './ambiguousFields';
 import { useNotifier } from './Notifier';
 import { screenLock } from './screenLock';
 import { unsavedChanges, type AskScope } from './UnsavedChanges';
@@ -32,13 +32,18 @@ export function useExclusive({ blocksScreen = true }: { readonly blocksScreen?: 
         let release: (() => void) | undefined;
         try {
           const scope = typeof asks === 'function' ? asks(...args) : asks;
-          const only = scope === 'screen' ? undefined : scope;
-          const hasDraft = scope !== undefined && unsavedChanges.wouldAsk(only);
-          if (hasDraft && !(await unsavedChanges.confirmDiscard(only))) {
-            return undefined;
+          let isGivenUp = scope === 'confirmed';
+          if (scope === 'confirmed') {
+            forgetLeftField();
+          } else if (scope !== undefined) {
+            const only = scope === 'screen' ? undefined : scope;
+            isGivenUp = unsavedChanges.wouldAsk(only);
+            if (isGivenUp && !(await unsavedChanges.confirmDiscard(only))) {
+              return undefined;
+            }
           }
           if (blocksScreen) {
-            if (!hasDraft) {
+            if (!isGivenUp) {
               if (unsavedChanges.isDiscarding()) {
                 await new Promise((resolve) => setTimeout(resolve, 0));
               }

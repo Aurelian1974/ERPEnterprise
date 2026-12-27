@@ -63,6 +63,9 @@ function Fields({ locked = false }: { readonly locked?: boolean }) {
       >
         Anulează documentul
       </button>
+      <button type="button" onClick={() => void exclusive(save, 'confirmed')()}>
+        Șterge ciorna
+      </button>
       <button type="button" onClick={() => void reading(report)()}>
         Raport
       </button>
@@ -250,6 +253,16 @@ describe('numerele ambigue de pe ecran', () => {
     write('cantitate', '1500');
     await click('Salvează');
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('ștergerea ciornei pleacă direct din câmpul ambiguu, fără să explice o scriere care dispare', async () => {
+    show();
+    write('cantitate', '1.500');
+    await mouseClick('cantitate', button('Șterge ciorna'));
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
+    await mouseClick('cantitate', button('Salvează'));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(message, 'error');
   });
 
   it('trecerea la alt tab explică imediat scrierea: câmpul iese din pagină cu ea', () => {

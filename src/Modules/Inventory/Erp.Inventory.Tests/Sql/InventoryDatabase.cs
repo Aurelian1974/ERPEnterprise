@@ -150,6 +150,9 @@ public abstract class InventoryTestBase(InventoryDatabase database)
     /// <summary>Scope-ul pe gestiuni al utilizatorului de test (null = toate).</summary>
     protected HashSet<int>? WarehouseScope { get; set; }
 
+    /// <summary>Drepturile pe toate gestiunile, cand <see cref="WarehouseScope"/> le limiteaza pe celelalte.</summary>
+    protected HashSet<string> EverywherePermissions { get; } = [];
+
     protected HashSet<DateOnly> ClosedDays { get; } = [];
 
     /// <summary>Servicii suplimentare ale testului (de exemplu o sursa externa a disponibilului proiectat).</summary>
@@ -252,6 +255,7 @@ public abstract class InventoryTestBase(InventoryDatabase database)
         services.AddSingleton<IPeriodLock>(new FakePeriodLock(ClosedDays));
         var context = new FakeContext { UserId = userId ?? Database.AdminId, CompanyId = companyId ?? Database.CompanyId, WarehouseScope = WarehouseScope };
         context.Permissions.UnionWith(Permissions);
+        context.EverywherePermissions.UnionWith(EverywherePermissions);
         services.AddSingleton<ICurrentContext>(context);
         foreach (var extra in ExtraServices)
         {

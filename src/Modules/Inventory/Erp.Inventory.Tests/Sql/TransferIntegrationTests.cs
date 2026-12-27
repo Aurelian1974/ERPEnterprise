@@ -1,9 +1,11 @@
+using Dapper;
 using Erp.Core.Contracts;
 using Erp.Inventory.Application;
 using Erp.Inventory.Application.Documents;
 using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Domain;
+using Microsoft.Data.SqlClient;
 
 namespace Erp.Inventory.Tests.Sql;
 
@@ -47,6 +49,9 @@ public sealed class TransferIntegrationTests(InventoryDatabase database) : Inven
 
     private Task<decimal> CompanyValue(int variant) =>
         Query<decimal>("SELECT ISNULL(SUM(CostOnHand), 0) FROM inv.Stock WHERE CompanyId = @C AND ItemVariantId = @V", new { C = Database.CompanyId, V = variant });
+
+    private Task<decimal> CompanyQty(int variant) =>
+        Query<decimal>("SELECT ISNULL(SUM(QtyOnHand), 0) FROM inv.Stock WHERE CompanyId = @C AND ItemVariantId = @V", new { C = Database.CompanyId, V = variant });
 
     private async Task<StockDocumentDto> Receive(int shipmentId, Func<StockDocumentLineDto, ReceiptLineInput> line)
     {
@@ -101,17 +106,24 @@ public sealed class TransferIntegrationTests(InventoryDatabase database) : Inven
             await Send(new SaveReceipt(created.Id, null, [new ReceiptLineInput(receipt.Lines.Single().Id, "51", null)], created.RowVersion));
         });
         Assert.Equal("INV_RECEIPT_EXCEEDS_SHIPMENT", tooMuch.Code);
+        // Ciorna ramasa se regaseste din expeditia ei (R240); alta nu se poate crea.
+        var left = Assert.Single(await Send(new GetTransitShipments(ploiesti))).DraftReceiptId;
+        Assert.Equal(shipment.Id, (await Send(new GetStockDocument(left!.Value))).TransitShipmentId);
+        var second = await Assert.ThrowsAsync<ErpException>(() => Send(new CreateReceiptFromShipment(shipment.Id, Today)));
+        Assert.Equal("INV_TRANSFER_MODE_MISMATCH", second.Code);
         var drafts = await Send(new GetStockDocuments(StockDocumentTypes.ReceiptNote, 1));
         foreach (var draft in drafts)
         {
             await Send(new CancelStockDocument(draft.Id, (await Send(new GetStockDocument(draft.Id))).RowVersion));
         }
 
+        Assert.Null(Assert.Single(await Send(new GetTransitShipments(ploiesti))).DraftReceiptId);
         var received = await Receive(shipment.Id, l => new ReceiptLineInput(l.Id, "26", 3));
         Assert.Equal("26", received.Lines.Single().ReceivedQtyBase);
         Assert.Equal((26m, 65m), await Stock(ploiesti, variants[0]));
         Assert.Equal((0m, 0m), await Stock(transit, variants[0]));
         Assert.Equal(4, (await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == shipment.Id).Status);
+        Assert.Null((await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == shipment.Id).DraftReceiptId);
         Assert.Equal(-24m, await Query<decimal>("""
             SELECT SUM(m.QtyBase) FROM inv.StockMovement AS m JOIN inv.MovementReason AS r ON r.Id = m.ReasonId
             WHERE m.SourceModule = 'inv-diff' AND m.SourceDocumentId = @Id AND r.Code = 'SHORTAGE_CHARGED'
@@ -171,5 +183,115 @@ public sealed class TransferIntegrationTests(InventoryDatabase database) : Inven
             await Send(new ReverseStockDocument(second.Id, null, (await Send(new GetStockDocument(second.Id))).RowVersion)));
         Assert.Equal("INV_REVERSAL_INVALID", late.Code);
         Assert.Equal((4m, 20m), await Stock(ploiesti, variants[0]));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S2-4.6")]
+    public async Task Reversing_a_transfer_cancels_its_draft_receipt_which_can_no_longer_take_the_goods_of_another_shipment()
+    {
+        var cluj = await NewDepot(Database.ClujDepotId);
+        var ploiesti = await NewDepot(Database.PloiestiId);
+        var transit = await Transit();
+        var (_, variants) = await NewItem(Unique("T5"), true, "U");
+        await Load(cluj, variants[0], "10", "5");
+        var first = await Transfer(cluj, ploiesti, variants[0], "4");
+        var other = await Transfer(cluj, ploiesti, variants[0], "4");
+        var draft = await Send(new CreateReceiptFromShipment(first.TransitShipmentId!.Value, Today));
+        var otherDraft = await Send(new CreateReceiptFromShipment(other.TransitShipmentId!.Value, Today));
+
+        // Nota celeilalte expeditii, blocata de validarea ei, nu tine stornarea pe loc (SP-16).
+        await using (var validating = new SqlConnection(Database.ConnectionString))
+        {
+            await validating.OpenAsync(Ct);
+            await using var transaction = (SqlTransaction)await validating.BeginTransactionAsync(Ct);
+            await validating.ExecuteAsync("SELECT Id FROM inv.StockDocument WITH (UPDLOCK, ROWLOCK) WHERE Id = @Id", new { otherDraft.Id }, transaction);
+            await Send(new ReverseStockDocument(first.Id, null, first.RowVersion)).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        }
+
+        var receipt = await Send(new GetStockDocument(draft.Id));
+        Assert.Equal((byte)4, receipt.Status);
+        Assert.Contains($"\"ReversedTransferId\":{first.Id}", await Query<string>(
+            "SELECT Changes FROM core.AuditEntry WHERE Action = N'Inv.StockDocument.Reverse' AND EntityType = 'Inv.StockDocument' AND EntityId = @Id", new { draft.Id }),
+            StringComparison.OrdinalIgnoreCase);
+        var closed = (await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == first.TransitShipmentId);
+        Assert.Equal(((byte)5, (int?)null), (closed.Status, closed.DraftReceiptId));
+
+        // Ciorna ramasa dintr-o stornare de dinainte de aceasta regula: nu se mai arata si nu se mai valideaza peste marfa celeilalte expeditii.
+        await Query<int>("UPDATE inv.StockDocument SET Status = 1 WHERE Id = @Id; SELECT 1", new { draft.Id });
+        Assert.Null((await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == first.TransitShipmentId).DraftReceiptId);
+        var orphan = await Send(new GetStockDocument(draft.Id));
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateStockDocument(draft.Id, orphan.RowVersion)));
+        Assert.Equal("INV_REVERSAL_INVALID", refused.Code);
+        Assert.Equal((4m, 20m), await Stock(transit, variants[0]));
+
+        // Nota celeilalte expeditii ramane neatinsa si se valideaza.
+        await Send(new ValidateStockDocument(otherDraft.Id, otherDraft.RowVersion));
+        Assert.Equal((0m, 0m), await Stock(transit, variants[0]));
+        Assert.Equal((4m, 20m), await Stock(ploiesti, variants[0]));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S2-3.4")]
+    public async Task The_receiving_keeper_cancels_the_draft_receipt_and_the_issuing_one_does_not()
+    {
+        var cluj = await NewDepot(Database.ClujDepotId);
+        var ploiesti = await NewDepot(Database.PloiestiId);
+        var (_, variants) = await NewItem(Unique("T7"), true, "U");
+        await Load(cluj, variants[0], "10", "5");
+        var note = await Transfer(cluj, ploiesti, variants[0], "4");
+        var issuing = (await Send(new GetWarehouse(cluj))).DimensionValueId;
+        var receiving = (await Send(new GetWarehouse(ploiesti))).DimensionValueId;
+
+        // Vede documentele tuturor gestiunilor, dar lucreaza numai pe a lui.
+        EverywherePermissions.Add(InventoryPermissions.DocumentView);
+        WarehouseScope = [receiving];
+        var first = await Send(new CreateReceiptFromShipment(note.TransitShipmentId!.Value, Today));
+        await Send(new CancelStockDocument(first.Id, first.RowVersion));
+        Assert.Equal((byte)4, (await Send(new GetStockDocument(first.Id))).Status);
+
+        var second = await Send(new CreateReceiptFromShipment(note.TransitShipmentId.Value, Today));
+        WarehouseScope = [issuing];
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new CancelStockDocument(second.Id, second.RowVersion)));
+        Assert.Equal(CoreErrorCodes.Forbidden, refused.Code);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S2-4.6")]
+    public async Task A_reversal_and_a_receipt_at_the_same_moment_leave_only_one_of_them()
+    {
+        var cluj = await NewDepot(Database.ClujDepotId);
+        var ploiesti = await NewDepot(Database.PloiestiId);
+        var transit = await Transit();
+        var (_, variants) = await NewItem(Unique("T6"), true, "U");
+        await Load(cluj, variants[0], "20", "5");
+        await Transfer(cluj, ploiesti, variants[0], "4");
+        for (var round = 0; round < 3; round++)
+        {
+            var note = await Transfer(cluj, ploiesti, variants[0], "4");
+            var receipt = await Send(new CreateReceiptFromShipment(note.TransitShipmentId!.Value, Today));
+
+            var refusals = await Task.WhenAll(Refusal(() => Send(new ReverseStockDocument(note.Id, null, note.RowVersion))),
+                Refusal(() => Send(new ValidateStockDocument(receipt.Id, receipt.RowVersion))));
+
+            // Marfa primei expeditii ramane in tranzit: nici stornarea, nici primirea nu o ating.
+            // Refuzul e unul de business, nu „resursa ocupata” dupa deadlock-uri repetate.
+            Assert.Single(refusals, r => r is null);
+            Assert.Contains(refusals, r => r is "INV_DOCUMENT_CONCURRENCY" or "INV_REVERSAL_INVALID");
+            Assert.Equal((4m, 20m), await Stock(transit, variants[0]));
+            Assert.Equal((20m, 100m), (await CompanyQty(variants[0]), await CompanyValue(variants[0])));
+        }
+
+        static async Task<string?> Refusal(Func<Task> action)
+        {
+            try
+            {
+                await action();
+                return null;
+            }
+            catch (ErpException e)
+            {
+                return e.Code;
+            }
+        }
     }
 }

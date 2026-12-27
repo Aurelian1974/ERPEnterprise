@@ -235,7 +235,7 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  }, 'confirmed');
 
   const valid = form.description.trim() !== '' && typedDecimal(form.amount) !== undefined && categoryId > 0 && form.firstDate !== '';
 

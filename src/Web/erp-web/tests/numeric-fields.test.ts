@@ -6,8 +6,11 @@ import { describe, expect, it } from 'vitest';
 // comune a scrierilor ambigue (`components/ambiguousFields`, R239): „4.975” ar primi alt mesaj sau niciunul. Se caută după numele valorii.
 
 const SRC = path.resolve(import.meta.dirname, '../src');
-const NUMERIC_NAME = /(?:qty|quantity|price|amount|percent|pct|rate|weightKg|volumeM3|factor|factorToBase|limit|cost)$/i;
+// `invoiceSplitDays` („10,20”) e o listă de zile, nu un număr.
+const NUMERIC_NAME = /(?:qty|quantity|price|amount|balance|(?<!split)days|percent|pct|rate|weightKg|volumeM3|factor|factorToBase|limit|cost)$/i;
 const MARKED = /inputMode="decimal"|inputMode=\{[^}]*'decimal'|\bnum\b|\bnumeric\b|type="(?:number|checkbox|radio|date|file)"/;
+/** La `TextField`, `className` ajunge pe cadrul câmpului, nu pe `input`: numai `numeric` îl marchează. */
+const isMarked = (tag: string) => MARKED.test(tag.startsWith('<TextField') ? tag.replace(/\bclassName="[^"]*"/, '') : tag);
 
 /** Etichetele de deschidere ale câmpurilor de text, până la `>` din afara acoladelor. */
 function* textFields(source: string): Generator<string> {
@@ -25,14 +28,14 @@ function* textFields(source: string): Generator<string> {
   }
 }
 
-/** Numele valorii câmpului: `name="amount"` sau un nume numeric din `value={drafts[l.id]?.qty ?? ''}`. */
+/** Numele valorii câmpului: `name="amount"`, ``name={`lines.${index}.amount`}`` sau un nume numeric din `value={drafts[l.id]?.qty ?? ''}`. */
 function nameOf(tag: string): string {
-  const name = /\bname="([\w.]+)"/.exec(tag)?.[1];
+  const name = /\bname="([\w.]+)"/.exec(tag)?.[1] ?? /\bname=\{`[^`]*?(\w+)`\}/.exec(tag)?.[1];
   const value = /\bvalue=\{([^}]*)\}/.exec(tag)?.[1] ?? '';
   return name ?? value.match(/\w+/g)?.find((word) => NUMERIC_NAME.test(word)) ?? '';
 }
 
-const unmarked = (source: string) => [...textFields(source)].filter((tag) => NUMERIC_NAME.test(nameOf(tag)) && !MARKED.test(tag)).map(nameOf);
+const unmarked = (source: string) => [...textFields(source)].filter((tag) => NUMERIC_NAME.test(nameOf(tag)) && !isMarked(tag)).map(nameOf);
 
 /** Poziția parantezei care o închide pe cea de la `start`. */
 function closing(source: string, start: number, open: string, close: string): number {
@@ -99,5 +102,7 @@ describe('câmpurile numerice', () => {
   it('proba: un câmp nemarcat e găsit, unul marcat nu', () => {
     expect(unmarked('<LabeledInput label={t(`a`)} value={draft.ratePct} onChange={(x) => set({ x })} />')).toEqual(['ratePct']);
     expect(unmarked('<LabeledInput num value={draft.ratePct} /><input inputMode="decimal" value={qty} /><TextField name="code" />')).toEqual([]);
+    expect(unmarked('<TextField name={`lines.${index}.amount`} label="x" className="compact num" />')).toEqual(['amount']);
+    expect(unmarked('<TextField name={`lines.${index}.amount`} numeric className="compact num" /><input className="num" value={qty} />')).toEqual([]);
   });
 });

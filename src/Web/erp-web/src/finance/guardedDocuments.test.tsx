@@ -778,6 +778,7 @@ describe('propunerile de plată', () => {
     fireEvent.click(await screen.findByText(/PP-2/));
     await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('PP-2'));
     deleted = true;
+    type(await screen.findByRole('textbox', { name: t('pp.col.amount') }), '1.500');
     press(t('pp.act.delete'));
     await waitFor(() => expect(document.querySelector('aside')?.textContent).toContain('PP-1'));
     expect(screen.queryByText(/PP-2/)).toBeNull();
@@ -973,6 +974,8 @@ describe('compensările', () => {
     fireEvent.click(await screen.findByText(/PV-2/));
     expect(await screen.findByRole('heading', { name: /PV-2/ })).toBeInTheDocument();
     deleted = true;
+    // Ciorna se șterge cu tot cu suma scrisă în ea, fie și ambiguă (R239).
+    type((await screen.findAllByLabelText(t('comp.col.settled')))[0] as HTMLElement, '1.500');
     press(t('comp.delete'));
     expect(await screen.findByRole('heading', { name: /PV-1/ })).toBeInTheDocument();
     expect(screen.queryByText(/PV-2/)).toBeNull();

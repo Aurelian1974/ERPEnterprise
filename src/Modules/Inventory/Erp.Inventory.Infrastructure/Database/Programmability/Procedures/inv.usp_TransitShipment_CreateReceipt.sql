@@ -7,6 +7,8 @@ AS
 BEGIN
     -- Nota de primire a unei expeditii (02.05, S2 4.3 pasii 2–3): ciorna din tranzit in gestiunea care primeste, cu cantitatile ramase in tranzit
     -- pe fiecare linie a notei de predare, propuse ca primite. Expeditia inchisa sau fara rest: 54114; o alta primire in ciorna: 54107.
+    -- TransitShipment.Status: 1 trimis, 2 primit partial; StockDocument.Status: 1 ciorna, 2 validat; Warehouse.Kind: 3 tranzit;
+    -- TransferMode: 2 doua etape; DifferenceResolution: 1 ramane in tranzit, 2 retur, 3 lipsa imputabila, 4 neimputabila, 5 plus.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -17,7 +19,7 @@ BEGIN
         THROW 54001, N'Expediția nu există în firma curentă.', 1;
     IF @Status NOT IN (1, 2)
         THROW 54114, N'Expediția a fost primită integral sau este închisă.', 1;
-    IF EXISTS (SELECT 1 FROM inv.StockDocument WHERE TransitShipmentId = @ShipmentId AND DocumentType = 'NR' AND Status = 1)
+    IF EXISTS (SELECT 1 FROM inv.StockDocument WHERE CompanyId = @CompanyId AND Status = 1 AND DocumentType = 'NR' AND TransitShipmentId = @ShipmentId)
         THROW 54107, N'Expediția are deja o notă de primire în ciornă.', 1;
     SET @TransitId = (SELECT Id FROM inv.Warehouse WHERE CompanyId = @CompanyId AND Kind = 3);
 

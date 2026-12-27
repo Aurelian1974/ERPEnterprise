@@ -254,7 +254,8 @@ internal sealed class SaveSupplierEvaluationHandler(ISupplierEvaluationStore sto
             throw new ErpValidationException(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["criteria"] = ["Criteriile se notează de la 1 la 5."] });
         }
 
-        var ratings = detail.Criteria.Select(c => request.Criteria.FirstOrDefault(x => x.CriterionId == c.CriterionId)?.Rating ?? c.Rating);
+        // Criteriul trimis fără notă rămâne nenotat, ca în procedură; numai cele netrimise își păstrează nota în scor.
+        var ratings = detail.Criteria.Select(c => request.Criteria.FirstOrDefault(x => x.CriterionId == c.CriterionId) is { } given ? given.Rating : c.Rating);
         var (autoWeight, _) = await store.GetEvaluationSettingsAsync(companyId, cancellationToken).ConfigureAwait(false);
         var settings = await performance.GetScoreSettingsAsync(companyId, cancellationToken).ConfigureAwait(false);
         var manual = EvaluationRules.ManualScore(ratings);

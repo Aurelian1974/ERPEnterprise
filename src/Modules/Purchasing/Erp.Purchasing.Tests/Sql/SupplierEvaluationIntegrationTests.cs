@@ -37,6 +37,11 @@ public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase databa
         var saved = await Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), null, null, []));
         Assert.Equal((70.0m, 79.3m, (byte)SupplierClass.B, (byte)EvaluationDecision.ConditionallyApproved), (saved.ManualScore!.Value, saved.FinalScore!.Value, saved.FinalClass,
             saved.ProposedDecision!.Value));
+        // Nota scoasă dintr-un criteriu nu mai intră în scor: media (5 + 4 + 4 + 3) / 4 = 4 → 75,0 (R243).
+        CriterionInput[] four = [.. Rated(draft, 5, 4, 4, 3, 3).Select((c, i) => i == 4 ? c with { Rating = null } : c)];
+        Assert.Equal(75.0m, (await Send(new SaveSupplierEvaluation(id, four, null, null, []))).ManualScore);
+        Assert.Null((await Send(new GetSupplierEvaluation(id))).Criteria[4].Rating);
+        await Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), null, null, []));
         Assert.Equal("PURCH_EVALUATION_ACTIONS_REQUIRED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SubmitSupplierEvaluation(id)))).Code);
         Assert.Equal("PURCH_EVALUATION_DECISION_REASON", (await Assert.ThrowsAnyAsync<ErpException>(() =>
             Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), EvaluationDecision.Approved, null, [])))).Code);

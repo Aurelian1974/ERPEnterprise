@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -8,16 +9,36 @@ import {
   receiptDifference,
   resolutions,
   shipmentStatusLabel,
+  statusLabel,
   useStockDocument,
   useTransitShipments,
   type StockDocument,
 } from './documentsApi';
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
+import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 import { decimalForApi } from '../format/typedNumber';
 import { decimalText } from '../format/money';
+
+/**
+ * Refuzul spune de obicei că un coleg a lucrat pe expediție între timp: lista se recitește, ca rândul ei să arate starea de acum („Primește”,
+ * „Continuă nota” sau nimic). `alsoReread`: ce mai trebuie recitit după refuz.
+ */
+function useShipmentWrite() {
+  const queryClient = useQueryClient();
+  return async <R,>(write: () => Promise<R>, ...alsoReread: readonly QueryKey[]): Promise<R> => {
+    try {
+      return await write();
+    } catch (e) {
+      for (const queryKey of [documentKeys.shipments, ...alsoReread]) {
+        await queryClient.invalidateQueries({ queryKey });
+      }
+      throw e;
+    }
+  };
+}
 
 /**
  * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit spre gestiunile permise; nota de primire cu cantitatile
@@ -28,7 +49,18 @@ export function ReceiptsPage() {
   const shipments = useTransitShipments(openOnly);
   const [receiptId, setReceiptId] = useState<number | undefined>();
   // Nota nouă ia locul celei deschise, deci întreabă de cantitățile nesalvate din ea.
-  const { run: receive } = useToastDocumentAction(documentKeys.all);
+  const { run: receive } = useToastDocumentAction(documentKeys.all, documentKeys.shipments);
+  const write = useShipmentWrite();
+  const queryClient = useQueryClient();
+  const reopen = (id: number) => {
+    if (id !== receiptId) {
+      unsavedChanges.whenDiscarded(() => {
+        setReceiptId(id);
+        // Nota poate să nu mai fie ciornă: rândul arată aceeași stare ca fișa.
+        void queryClient.invalidateQueries({ queryKey: documentKeys.shipments });
+      }, 'form');
+    }
+  };
 
   return (
     <div className="page wide">
@@ -72,13 +104,18 @@ export function ReceiptsPage() {
                     <td className="small">{`${s.fromWarehouseCode} → ${s.toWarehouseCode}`}</td>
                     <td>
                       <span className="pill">{t(shipmentStatusLabel(s.status))}</span>{' '}
-                      {(s.status === 1 || s.status === 2) && (
+                      {s.draftReceiptId != null && (
+                        <button type="button" className="btn ghost small" onClick={() => reopen(s.draftReceiptId as number)}>
+                          {t('inv.receipts.continue')}
+                        </button>
+                      )}
+                      {s.draftReceiptId == null && (s.status === 1 || s.status === 2) && (
                         <button
                           type="button"
                           className="btn ghost small"
                           onClick={() =>
                             void receive(
-                              () => documentsApi.createReceipt(s.id, todayIso()),
+                              () => write(() => documentsApi.createReceipt(s.id, todayIso())),
                               'common.saved',
                               (created) => setReceiptId(created.id),
                             )
@@ -95,22 +132,26 @@ export function ReceiptsPage() {
           )}
         </section>
         <section className="card detail-card">
-          {receiptId === undefined ? <p className="muted empty-detail">{t('inv.receipts.select')}</p> : <ReceiptPanel key={receiptId} id={receiptId} />}
+          {receiptId === undefined ? (
+            <p className="muted empty-detail">{t('inv.receipts.select')}</p>
+          ) : (
+            <ReceiptPanel key={receiptId} id={receiptId} onCancelled={() => setReceiptId(undefined)} />
+          )}
         </section>
       </div>
     </div>
   );
 }
 
-function ReceiptPanel({ id }: { readonly id: number }) {
+function ReceiptPanel({ id, onCancelled }: { readonly id: number; readonly onCancelled: () => void }) {
   const receipt = useStockDocument(id);
   if (receipt.data === undefined) {
     return receipt.isError ? <LoadError message={receipt.error.message} onRetry={() => void receipt.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
-  return <ReceiptEditor key={receipt.data.rowVersion} receipt={receipt.data} />;
+  return <ReceiptEditor key={receipt.data.rowVersion} receipt={receipt.data} onCancelled={onCancelled} />;
 }
 
-function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
+function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocument; readonly onCancelled: () => void }) {
   const draft = receipt.status === DocumentStatus.Draft;
   const [rows, setRows] = useState(() =>
     receipt.lines.map((l) => ({
@@ -121,13 +162,14 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
   );
   const guard = useDraftGuard(draft ? rows : null);
   const { run } = useToastAction(['inventory']);
+  const write = useShipmentWrite();
   const body = () => rows.map((r) => ({ lineId: r.lineId, receivedQtyBase: decimalForApi(r.received), resolution: r.resolution }));
+  const save = () => write(() => documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion));
 
   return (
     <div className="node-form">
       <h2 className="form-title">
-        {`NR ${receipt.number ?? t('inv.doc.draftNumber')}`}{' '}
-        <span className="pill">{t(DocumentStatus.Draft === receipt.status ? 'inv.status.draft' : 'inv.status.validated')}</span>
+        {`NR ${receipt.number ?? t('inv.doc.draftNumber')}`} <span className="pill">{t(statusLabel(receipt.status))}</span>
       </h2>
       <table className="inline-table">
         <thead>
@@ -192,8 +234,11 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
             <button
               type="button"
               className="btn ghost"
-              onClick={() => void run(() => documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion), 'common.saved', guard.markClean)}
+              onClick={() => void run(() => write(() => documentsApi.cancel(receipt.id, receipt.rowVersion)), 'inv.receipts.cancelled', onCancelled, 'form')}
             >
+              {t('inv.doc.cancel')}
+            </button>
+            <button type="button" className="btn ghost" onClick={() => void run(save, 'common.saved', guard.markClean)}>
               {t('common.save')}
             </button>
             <button
@@ -202,8 +247,9 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
               onClick={() =>
                 void run(
                   async () => {
-                    const saved = await documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion);
-                    await documentsApi.validate(receipt.id, saved.rowVersion);
+                    const saved = await save();
+                    // Cantitățile sunt salvate și la refuz: fără nota recitită, a doua încercare ar pleca de la versiunea de dinainte.
+                    await write(() => documentsApi.validate(receipt.id, saved.rowVersion), documentKeys.detail(receipt.id));
                   },
                   'common.saved',
                   guard.markClean,

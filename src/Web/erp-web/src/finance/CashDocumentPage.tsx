@@ -412,7 +412,7 @@ function CashDocumentForm({
   );
 
   const removeDraft = exclusive(async () => {
-    if (document === undefined || !window.confirm(t('cash.confirmDelete'))) return;
+    if (document === undefined) return;
     try {
       await cashApi.remove(document.id, document.rowVersion);
       guard.markClean();
@@ -422,7 +422,7 @@ function CashDocumentForm({
     } catch (e) {
       fail(e);
     }
-  });
+  }, 'confirmed');
 
   const reverse = exclusive(async () => {
     if (document === undefined || !window.confirm(t('cash.confirmReverse'))) return;
@@ -670,7 +670,7 @@ function CashDocumentForm({
                           />
                         </td>
                         <td>
-                          <TextField control={form.control} name={`lines.${index}.amount`} label={t('cash.line.amount')} className="compact num" />
+                          <TextField control={form.control} name={`lines.${index}.amount`} label={t('cash.line.amount')} numeric className="compact num" />
                         </td>
                         <td>
                           {canEdit && lines.length > 1 && (
@@ -703,7 +703,7 @@ function CashDocumentForm({
             </span>
             <div className="actions">
               {canEdit && document !== undefined && (
-                <button type="button" className="btn ghost" onClick={() => void removeDraft()}>
+                <button type="button" className="btn ghost" onClick={() => window.confirm(t('cash.confirmDelete')) && void removeDraft()}>
                   {t('cash.delete')}
                 </button>
               )}

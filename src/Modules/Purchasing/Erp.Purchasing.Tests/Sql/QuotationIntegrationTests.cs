@@ -184,6 +184,17 @@ public sealed class QuotationIntegrationTests(PurchasingDatabase database) : Rec
         var list = await Send(new GetSupplierPriceList((await Send(new CreatePriceListFromQuotation(packQuote, Unique("LP"), "PackPro din ofertă"))).Id));
         Assert.Equal((packPro, "RON", (int?)packQuote, (byte)1, Today), (list.Header.PartnerId, list.Header.CurrencyCode, list.Header.SourceQuotationId, list.Header.Status,
             list.Header.ValidFrom));
+        // Salvarea ciornei păstrează legătura cu oferta (R243); mutată la alt furnizor, lista nu mai e din oferta aceea.
+        PriceLineInput[] kept = [.. list.Lines.Select(l => new PriceLineInput(l.ItemVariantId, l.UomId, l.MinQty, l.UnitPrice, l.DiscountPct, l.ValidFrom, l.ValidTo))];
+        var edit = new SaveSupplierPriceList(list.Header.Id, packPro, list.Header.Code, "Alt nume", "RON", false, Today, null, null, null, kept, list.Header.RowVersion);
+        var edited = await Send(edit);
+        Assert.Equal(((int?)packQuote, "Alt nume"), await Query<(int?, string)>("SELECT SourceQuotationId, Name FROM purch.SupplierPriceList WHERE Id = @Id", new { list.Header.Id }));
+        var moved = await Send(edit with { PartnerId = ambalaje, RowVersion = edited.RowVersion });
+        Assert.Null((await Send(new GetSupplierPriceList(moved.Id))).Header.SourceQuotationId);
+        var foreign = edit with { Id = null, PartnerId = ambalaje, Code = Unique("LX"), SourceQuotationId = (int)packQuote, RowVersion = null };
+        Assert.Equal("PURCH_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(foreign))).Code);
+        var otherCompany = edit with { Id = null, Code = Unique("LY"), SourceQuotationId = (int)packQuote, RowVersion = null };
+        Assert.Equal("PURCH_INVALID_REFERENCE", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(otherCompany, companyId: Database.OtherCompanyId))).Code);
         Assert.Equal(new[] { (folie, 36.90m), (ett, 17.40m) }, list.Lines.OrderBy(l => l.UnitPrice == 36.90m ? 0 : 1).Select(l => (l.ItemVariantId, l.UnitPrice)));
 
         // Emailul de multumire: doar furnizorul a carui oferta a fost respinsa (Vest, in engleza); cei atribuiti si cel care a refuzat nu primesc nimic.

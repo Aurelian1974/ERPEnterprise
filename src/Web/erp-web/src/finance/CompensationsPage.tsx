@@ -301,6 +301,7 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
     }
   };
   const run = exclusive(perform);
+  const remove = exclusive(perform, 'confirmed');
   const read = reading(perform);
 
   const saveLines = async () => {
@@ -412,7 +413,7 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
             className="btn ghost"
             onClick={() =>
               window.confirm(t('comp.confirmDelete')) &&
-              void run(async () => {
+              void remove(async () => {
                 unwrap(await api.POST('/api/finance/compensations/{id}/delete', { params: { path: { id } }, body: { id, rowVersion: c.rowVersion } }));
                 guard.markClean();
                 // Întâi lista, apoi selecția: altfel fișa ciornei șterse ar rămâne deschisă.

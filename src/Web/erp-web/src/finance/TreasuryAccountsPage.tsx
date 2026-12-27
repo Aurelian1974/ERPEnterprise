@@ -609,7 +609,7 @@ function TreasuryForm({
             <h3 className="section">{t('treasury.section.limitSeries')}</h3>
             <div className="grid g3">
               <div>
-                <TextField control={form.control} name="maxClosingBalance" label={t('treasury.field.maxBalance')} />
+                <TextField control={form.control} name="maxClosingBalance" numeric label={t('treasury.field.maxBalance')} />
                 <span className="muted small">{t('treasury.hint.maxBalance')}</span>
               </div>
               <SelectField

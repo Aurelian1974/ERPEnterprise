@@ -208,7 +208,7 @@ Leagă felul în care furnizorul numește un produs de varianta noastră. Este f
 
 ### 3.6 Prețurile furnizorilor (`SupplierPriceList` + `SupplierPriceListLine`)
 
-**Antet**: `CompanyId`, `PartnerId`, `Code`, `Name`, `CurrencyCode`, `PricesIncludeVat` (de regulă 0), `ValidFrom`, `ValidTo` (gol = fără termen), `SourceQuotationId` (oferta din care a fost creată, A2), `Status` (1 Ciornă, 2 Activă, 3 Expirată, 4 Înlocuită), `Notes`, atașamentul cu lista primită.
+**Antet**: `CompanyId`, `PartnerId`, `Code`, `Name`, `CurrencyCode`, `PricesIncludeVat` (de regulă 0), `ValidFrom`, `ValidTo` (gol = fără termen), `SourceQuotationId` (oferta din care a fost creată, A2, a aceluiași furnizor, altfel `53015`; rămâne la salvarea ciornei și la importul din Excel peste ea), `Status` (1 Ciornă, 2 Activă, 3 Expirată, 4 Înlocuită), `Notes`, atașamentul cu lista primită.
 
 **Linie**: `ItemVariantId`, `UomId` (din setul articolului), `MinQty` (pragul de la care se aplică, în UM liniei; 0 = de la prima bucată), `UnitPrice` (`decimal(19,6)`, în moneda listei), `DiscountPct`, `ValidFrom` și `ValidTo` pe linie (opționale, pentru promoții).
 

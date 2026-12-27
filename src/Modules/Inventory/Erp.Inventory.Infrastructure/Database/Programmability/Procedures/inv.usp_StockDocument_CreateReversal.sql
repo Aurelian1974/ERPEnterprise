@@ -8,6 +8,8 @@ AS
 BEGIN
     -- Documentul de stornare (02.05, S2 4.6): acelasi tip, aceleasi gestiuni, cantitatile cu semn opus, legat de original. Doar un document
     -- validat, nestornat si care nu e el insusi o stornare (54114). Intoarce documentul nou; apelantul aloca numarul si storneaza miscarile.
+    -- StockDocument.Status: 2 validat. TransitShipment.Status: 1 trimis; expeditia ramane blocata pana la sfarsitul tranzactiei, ca o primire validata
+    -- in acelasi moment sa astepte stornarea (inv.usp_StockDocument_BeginValidation).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -22,7 +24,8 @@ BEGIN
         THROW 54114, N'Nota de primire nu se stornează; faceți o notă de predare inversă.', 1;
     IF @Status <> 2 OR @IsReversal = 1
         THROW 54114, N'Se stornează doar un document validat, nestornat, care nu e el însuși o stornare.', 1;
-    IF EXISTS (SELECT 1 FROM inv.TransitShipment WHERE NpDocumentId = @Id AND Status <> 1)
+    DECLARE @ShipmentStatus tinyint = (SELECT Status FROM inv.TransitShipment WITH (UPDLOCK, ROWLOCK) WHERE NpDocumentId = @Id);
+    IF @ShipmentStatus <> 1
         THROW 54114, N'Nota de predare are primiri; faceți o notă de predare inversă.', 1;
 
     INSERT INTO inv.StockDocument (CompanyId, DocumentType, DocumentDate, AccountingDate, FromDepotId, FromWarehouseId, ToDepotId, ToWarehouseId,

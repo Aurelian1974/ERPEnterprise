@@ -485,9 +485,6 @@ const evaluationDraft = (e: Evaluation): EvaluationDraft => ({
   })),
 });
 
-/** Nota ștearsă a unui criteriu deja notat pleacă 0, pe care serverul îl refuză: o notă salvată se schimbă, nu se scoate. */
-const ratingOf = (text: string, read: number | null | undefined) => (text === '' ? (read == null ? null : 0) : Number(text));
-
 /** a7-03: fișa evaluării: indicatorii copiați, criteriile notate, scorul final, decizia, planul de acțiuni și aprobarea. */
 export function SupplierEvaluationPage() {
   const data = useEvaluation(validId(useParams().id));
@@ -502,8 +499,7 @@ function EvaluationBody({ evaluation: e }: { readonly evaluation: Evaluation }) 
   const draft = h.status === 1;
   const { draft: values, set, version, saved, reset } = useMergedDraft(evaluationDraft(e), h.rowVersion, undefined, draft);
   const { ratings, decision, reason, actions: plan } = values;
-  // Nota goala („—”) nu se noteaza.
-  const rated = e.criteria.map((c) => ratings[c.criterionId] || null);
+  const rated = e.criteria.map((c) => ratings[c.criterionId] ?? null);
   const isRated = e.criteria.some((c) => (ratings[c.criterionId] ?? null) !== (c.rating ?? null));
   const estimated = useManualScore(isRated ? rated : null);
   const manual = estimated === undefined ? h.manualScore : estimated?.manualScore;
@@ -630,8 +626,8 @@ function EvaluationBody({ evaluation: e }: { readonly evaluation: Evaluation }) 
                   {draft ? (
                     <select
                       aria-label={c.name}
-                      value={ratings[c.criterionId] || ''}
-                      onChange={(x) => set({ ratings: { ...ratings, [c.criterionId]: ratingOf(x.target.value, c.rating) } })}
+                      value={ratings[c.criterionId] ?? ''}
+                      onChange={(x) => set({ ratings: { ...ratings, [c.criterionId]: x.target.value === '' ? null : Number(x.target.value) } })}
                     >
                       <option value="">—</option>
                       {[1, 2, 3, 4, 5].map((r) => (

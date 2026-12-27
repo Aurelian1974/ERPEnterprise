@@ -226,6 +226,23 @@ describe('Deconturi de cheltuieli pentru cine nu le întocmește (F1 8)', () => 
     });
   });
 
+  it('zilele de diurnă scrise în două feluri posibile opresc salvarea în câmpul lor', async () => {
+    const perDiem = { ...receiptLine, expenseTypeId: 8, isPerDiem: true, justificationKind: Justification.Other, vatAmount: '0.00', days: '2.00' };
+    renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [perDiem]);
+    const days = await screen.findByRole('textbox', { name: 'Zile de diurnă' });
+    expect(days).toHaveValue('2.00');
+    await userEvent.clear(days);
+    await userEvent.type(days, '1.500');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));
+    await waitFor(() => expect(days).toHaveFocus());
+    expect(put).not.toHaveBeenCalled();
+    await userEvent.clear(days);
+    await userEvent.type(days, '1,5');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0]?.[1]).toMatchObject({ body: { lines: [{ days: '1.5', amount: null }] } });
+  });
+
   it('salvarea păstrează detaliile liniei și trimite ce s-a schimbat', async () => {
     renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [receiptLine]);
     const note = await screen.findByRole('textbox', { name: 'Notă' });

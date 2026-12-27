@@ -139,6 +139,7 @@ export const documentKeys = {
   all: ['inventory', 'documents'] as const,
   list: (types: string, status: number | undefined) => ['inventory', 'documents', 'list', types, status ?? 0] as const,
   detail: (id: number) => ['inventory', 'documents', 'detail', id] as const,
+  shipments: ['inventory', 'transit-shipments'] as const,
 };
 
 export function useStockDocuments(types: readonly string[], status: number | undefined) {
@@ -195,7 +196,7 @@ export async function searchReceivers(search: string): Promise<{ id: number; nam
 
 export function useTransitShipments(openOnly: boolean) {
   return useQuery({
-    queryKey: ['inventory', 'transit-shipments', openOnly] as const,
+    queryKey: [...documentKeys.shipments, openOnly] as const,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/transit-shipments', { params: { query: { OpenOnly: openOnly } }, signal })),
   });
 }

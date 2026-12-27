@@ -266,7 +266,7 @@ Sursele nu au tabele în `inv`. Mișcarea păstrează doar sursa (`SourceModule`
 ### 4.3 Nota de predare și nota de primire în două etape
 
 1. Gestionarul care predă validează nota de predare: A → `TRANZIT`. Se creează expediția în tranzit. Avizul de însoțire se propune automat, iar, dacă e cazul, se cere codul UIT.
-2. Gestionarul care primește vede expediția în „De primit” și deschide nota de primire, cu cantitățile propuse.
+2. Gestionarul care primește vede expediția în „De primit” și deschide nota de primire, cu cantitățile propuse. O notă rămasă în ciornă se redeschide din aceeași expediție („Continuă nota”) sau se anulează, ca expediția să se poată primi cu altă notă.
 3. Scrie cantitățile primite. Pentru fiecare diferență alege rezolvarea (3.4).
 4. La validare: `TRANSFER_IN` din `TRANZIT` în B, cu data primirii, plus documentele rezolvărilor (retur, descărcare, încărcare), create în ciornă și legate de expediție.
 5. Expediția se închide când toată cantitatea e primită sau rezolvată.
@@ -288,7 +288,7 @@ Sursele nu au tabele în `inv`. Mișcarea păstrează doar sursa (`SourceModule`
 1. Se stornează documentul întreg sau doar anumite linii. Documentul de stornare are tipul originalului, cantitățile cu semn opus și data aleasă (implicit azi; data originalului doar dacă luna lui e deschisă).
 2. Mișcările de stornare refolosesc costul mișcărilor stornate (S3), ca valoarea să se anuleze exact.
 3. Stornarea unei intrări e supusă verificării de stoc negativ: o recepție din care s-a vândut deja nu se poate storna integral cu politica „blocat”.
-4. O notă de predare în două etape se stornează doar cât timp expediția nu e primită; după primire se face o notă de predare inversă.
+4. O notă de predare în două etape se stornează doar cât timp expediția nu e primită; după primire se face o notă de predare inversă. Nota de primire rămasă în ciornă se anulează odată cu stornarea, iar una a unei expediții închise nu se mai validează (`54114`).
 
 ### 4.7 Mișcările POS
 
@@ -485,7 +485,7 @@ Coduri de eroare (plaja S2 `54100–54299`, prefix API `INV_`):
 | 54111 | `INV_ATTACHMENT_REQUIRED` | 422 | Motivul cere proces-verbal atașat |
 | 54112 | `INV_APPROVAL_REQUIRED` | 409 | Descărcare peste prag, neaprobată |
 | 54113 | `INV_APPROVER_IS_AUTHOR` | 403 | Aprobarea de către autor |
-| 54114 | `INV_REVERSAL_INVALID` | 409 | Stornarea unei mișcări deja stornate, sau a unei expediții deja primite |
+| 54114 | `INV_REVERSAL_INVALID` | 409 | Stornarea unei mișcări deja stornate sau a unei expediții deja primite; validarea notei de primire a unei expediții închise |
 | 54115 | `INV_COST_CENTER_REQUIRED` | 422 | Bon de consum fără centru de cost |
 | 54116 | `INV_CUSTODY_MISUSE` | 422 | Vânzare, consum sau rezervare din custodie |
 | 54117 | `INV_DOCUMENT_CONCURRENCY` | 409 | `RowVersion` diferit (`SP-18`) |

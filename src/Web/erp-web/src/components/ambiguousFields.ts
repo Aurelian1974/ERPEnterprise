@@ -26,6 +26,14 @@ function tell(field: Element, message: string, show: Show) {
   show(message, 'error');
 }
 
+/** Câmpul părăsit prin clicul pe un buton: se explică după ce butonul și-a făcut treaba. */
+let left: { readonly field: HTMLInputElement; readonly message: string } | undefined;
+
+/** Butonul apăsat șterge chiar fișa în care e scris numărul: nu mai e nimic de explicat, deși fișa dispare abia după răspunsul serverului. */
+export function forgetLeftField(): void {
+  left = undefined;
+}
+
 /**
  * Orice ieșire dintr-un câmp cu o scriere ambiguă o explică (R239). La clicul pe un buton, după ce butonul și-a făcut treaba: „Anulează” scoate
  * scrierea, deci nu mai e nimic de spus. Butonul unui tab scoate câmpul din pagină cu scrierea păstrată, deci acolo se spune imediat.
@@ -33,7 +41,6 @@ function tell(field: Element, message: string, show: Show) {
  */
 export function explainAmbiguousNumbers(show: Show): () => void {
   let pressed = false;
-  let left: { readonly field: HTMLInputElement; readonly message: string } | undefined;
   const press = () => {
     pressed = true;
     left = undefined;

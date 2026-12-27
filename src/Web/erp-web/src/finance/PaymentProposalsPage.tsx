@@ -495,13 +495,17 @@ function DetailBody({ p, user, onDeleted }: { readonly p: ProposalDetail; readon
               className="btn ghost"
               onClick={() =>
                 window.confirm(t('pp.confirmDelete')) &&
-                void run(async () => {
-                  await post('/api/finance/payment-proposals/{id}/delete');
-                  guard.markClean();
-                  // Întâi lista, apoi selecția: altfel fișa propunerii șterse ar rămâne deschisă.
-                  await queryClient.invalidateQueries({ queryKey: [...proposalKeys.all, 'list'] });
-                  onDeleted();
-                }, 'pp.deleted')
+                void run(
+                  async () => {
+                    await post('/api/finance/payment-proposals/{id}/delete');
+                    guard.markClean();
+                    // Întâi lista, apoi selecția: altfel fișa propunerii șterse ar rămâne deschisă.
+                    await queryClient.invalidateQueries({ queryKey: [...proposalKeys.all, 'list'] });
+                    onDeleted();
+                  },
+                  'pp.deleted',
+                  'confirmed',
+                )
               }
             >
               {t('pp.act.delete')}

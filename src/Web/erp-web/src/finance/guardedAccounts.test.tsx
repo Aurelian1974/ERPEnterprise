@@ -286,6 +286,15 @@ describe('sumele planificate', () => {
     noQuestion();
   });
 
+  it('un număr ambiguu oprește salvarea, nu și ștergerea', async () => {
+    await open();
+    type(amount(), '1.500');
+    expect(screen.getByRole('button', { name: t('common.save') })).toBeDisabled();
+    press(t('cfp.delete'));
+    expect(await screen.findByText(t('cfp.pick'))).toBeInTheDocument();
+    expect(writes.map((w) => w.call)).toEqual(['DELETE /api/finance/cash-flow/plan-items/{id}']);
+  });
+
   it('reîncărcările eșuate se văd și nu iau ce s-a scris', async () => {
     const { client } = await open();
     changeReads({

@@ -128,3 +128,79 @@ test('Diferențe: altă linie întreabă de stabilirea începută, iar prețul d
   await expect(main.getByRole('heading', { name: 'V2' })).toBeVisible();
   await expect(unsaved).toBeHidden();
 });
+
+test('De primit: nota de primire începută se redeschide din expediția ei și după plecarea de pe ecran (R240)', async ({ page }) => {
+  let draftReceiptId: number | null = null;
+  let creations = 0;
+  await page.route(/\/api\/inventory\/transit-shipments(\?|$)/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          npDocumentId: 11,
+          npNumber: 'NP-1',
+          fromWarehouseId: 1,
+          fromWarehouseCode: 'CLUJ',
+          toWarehouseId: 2,
+          toWarehouseCode: 'PLOIESTI',
+          shippedDate: '2026-12-01',
+          status: 1,
+          ageDays: 2,
+          draftReceiptId,
+        },
+      ],
+    }),
+  );
+  await page.route('**/api/inventory/transit-shipments/1/receipt', (route) => {
+    creations += 1;
+    draftReceiptId = 21;
+    return route.fulfill({ json: { id: 21, rowVersion: 'AAAA' } });
+  });
+  await page.route(/\/api\/inventory\/documents\/21$/, (route) =>
+    route.fulfill({
+      json: {
+        id: 21,
+        documentType: 'NR',
+        status: 1,
+        number: null,
+        documentDate: '2026-12-02',
+        rowVersion: 'AAAA',
+        transitShipmentId: 1,
+        lines: [
+          {
+            id: 5,
+            lineNumber: 1,
+            itemVariantId: 1,
+            variantCode: 'V1',
+            itemName: 'Apă',
+            qtyBase: '10.000000',
+            receivedQtyBase: null,
+            differenceResolution: null,
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/stocuri/de-primit');
+  const main = page.locator('#main');
+  const quantity = main.getByLabel('Primit', { exact: true });
+  await main.getByRole('button', { name: 'Primește' }).click();
+  await expect(quantity).toHaveValue('10,000000');
+  // Nota e creată: aceeași expediție nu se mai primește a doua oară, ci se continuă.
+  await expect(main.getByRole('button', { name: 'Primește' })).toBeHidden();
+
+  await page.reload();
+  await expect(quantity).toBeHidden();
+  await main.getByRole('button', { name: 'Continuă nota' }).click();
+  await expect(quantity).toBeVisible();
+  expect(creations).toBe(1);
+
+  // Ciorna anulată se închide, iar expediția se poate primi din nou.
+  await page.route('**/api/inventory/documents/21/cancel', (route) => {
+    draftReceiptId = null;
+    return route.fulfill({ json: { id: 21, rowVersion: 'BBBB' } });
+  });
+  await main.getByRole('button', { name: 'Anulează ciorna' }).click();
+  await expect(main.getByRole('button', { name: 'Primește' })).toBeVisible();
+  await expect(quantity).toBeHidden();
+});

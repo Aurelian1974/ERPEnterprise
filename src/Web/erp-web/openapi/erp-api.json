@@ -201696,7 +201696,8 @@
           "toWarehouseCode",
           "shippedDate",
           "status",
-          "ageDays"
+          "ageDays",
+          "draftReceiptId"
         ],
         "type": "object",
         "properties": {
@@ -201738,6 +201739,13 @@
           },
           "ageDays": {
             "type": "integer",
+            "format": "int32"
+          },
+          "draftReceiptId": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           }
         }

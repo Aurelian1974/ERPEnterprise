@@ -24,9 +24,13 @@ public sealed class FakeContext : ICurrentContext
 
     public HashSet<int>? WarehouseScope { get; set; }
 
+    /// <summary>Drepturile date de un alt rol, fara scope: pe toate gestiunile, oricare ar fi <see cref="WarehouseScope"/>.</summary>
+    public HashSet<string> EverywherePermissions { get; } = new(StringComparer.Ordinal);
+
     public bool HasPermission(string permission, DimensionRef? scope = null) =>
         IsAuthenticated && Permissions.Contains(permission)
-        && (scope is null || scope.DimensionType != DimensionTypes.Warehouse || WarehouseScope is null || WarehouseScope.Contains(scope.DimensionValueId));
+        && (scope is null || scope.DimensionType != DimensionTypes.Warehouse || WarehouseScope is null || EverywherePermissions.Contains(permission)
+            || WarehouseScope.Contains(scope.DimensionValueId));
 }
 
 /// <summary>Licenta in teste: modulele Core si Inventory active.</summary>

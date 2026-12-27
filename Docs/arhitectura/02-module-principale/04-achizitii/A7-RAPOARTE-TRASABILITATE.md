@@ -304,7 +304,7 @@ Exemplu (ecranul `a7-02`): Furnizor Ambalaje SRL, ultimele 12 luni (decembrie 20
 
 1. Șeful de achiziții creează campania pentru anul 2026 („Evaluare furnizori 2026”). Campania propune furnizorii eligibili, cu cheltuiala și ultima evaluare; poate scoate sau adăuga furnizori.
 2. La lansare se creează evaluările în ciornă, fiecare la achizitorul furnizorului, cu indicatorii copiați.
-3. Achizitorul notează criteriile manuale și propune decizia. Propunerea implicită vine din clasă; dacă e alta, cere motiv. La decizia „Aprobat condiționat” completează planul de acțiuni.
+3. Achizitorul notează criteriile manuale și propune decizia. Cât evaluarea e în ciornă, o notă dată se poate și scoate: criteriul redevine nenotat și nu mai intră în medie. Propunerea implicită vine din clasă; dacă e alta, cere motiv. La decizia „Aprobat condiționat” completează planul de acțiuni.
 4. Trimite evaluarea la aprobare. Șeful de achiziții aprobă sau o returnează cu observații.
 5. La validare se aplică decizia (3.3), se publică `EvaluareFurnizorValidata`, iar `NextEvaluationDate` intră în alertele tabloului de bord.
 

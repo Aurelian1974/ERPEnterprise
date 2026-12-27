@@ -47101,6 +47101,8 @@ export interface components {
             status: number;
             /** Format: int32 */
             ageDays: number;
+            /** Format: int32 */
+            draftReceiptId: null | number;
         };
         TreasuryAccountDetailDto: {
             /** Format: int32 */

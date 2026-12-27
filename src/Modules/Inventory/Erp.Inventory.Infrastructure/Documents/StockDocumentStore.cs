@@ -91,9 +91,14 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             CompanyId = companyId, Id = id, DocumentDate = documentDate, RowVersion = rowVersion, UserId = userId,
         }, ct));
 
-    public Task MarkReversedAsync(int companyId, int id, int reversalId, string number, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("inv.usp_StockDocument_MarkReversed",
-            new { CompanyId = companyId, Id = id, ReversalId = reversalId, Number = number, UserId = userId }, ct));
+    public async Task<int?> MarkReversedAsync(int companyId, int id, int reversalId, string number, int userId, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("inv.usp_StockDocument_MarkReversed",
+            new { CompanyId = companyId, Id = id, ReversalId = reversalId, Number = number, UserId = userId }, ct)).ConfigureAwait(false);
+        // Primul set e documentul de stornare, dat de inv.usp_StockDocument_MarkValidated.
+        await grid.ReadAsync().ConfigureAwait(false);
+        return await grid.ReadSingleOrDefaultAsync<int?>().ConfigureAwait(false);
+    }
 
     public Task<InventorySaved> CancelAsync(int companyId, int id, byte[] rowVersion, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_StockDocument_Cancel",
@@ -145,14 +150,14 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         (await session.Connection.QueryAsync<ShipmentRow>(session.Proc("inv.usp_TransitShipment_List",
             new { CompanyId = companyId, ToWarehouseId = toWarehouseId, OpenOnly = openOnly }, ct)).ConfigureAwait(false))
         .Select(r => new TransitShipmentDto(r.Id, r.NpDocumentId, r.NpNumber, r.FromWarehouseId, r.FromWarehouseCode, r.ToWarehouseId, r.ToWarehouseCode,
-            r.ShippedDate, r.Status, r.AgeDays)
+            r.ShippedDate, r.Status, r.AgeDays, r.DraftReceiptId)
         {
             WarehouseDimensions = [r.FromWarehouseDimensionId, r.ToWarehouseDimensionId],
         })
         .ToList();
 
     private sealed record ShipmentRow(int Id, int NpDocumentId, string? NpNumber, int FromWarehouseId, string FromWarehouseCode, int FromWarehouseDimensionId,
-        int ToWarehouseId, string ToWarehouseCode, int ToWarehouseDimensionId, DateOnly ShippedDate, byte Status, int AgeDays);
+        int ToWarehouseId, string ToWarehouseCode, int ToWarehouseDimensionId, DateOnly ShippedDate, byte Status, int AgeDays, int? DraftReceiptId);
 
     private static string? Money(decimal? value) => value?.ToString("0.00", CultureInfo.InvariantCulture);
 

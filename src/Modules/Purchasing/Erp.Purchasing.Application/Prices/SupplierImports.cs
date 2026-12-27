@@ -417,7 +417,7 @@ internal sealed class ImportSupplierPriceListHandler(ISpreadsheetFiles files, IS
 
             var currency = request.CurrencyCode.ToUpperInvariant();
             var saved = await store.SaveAsync(context.CompanyId, new SaveSupplierPriceList(existing?.Id, request.PartnerId, request.Code.Trim(), request.Name.Trim(), currency,
-                request.PricesIncludeVat, request.ValidFrom, request.ValidTo, null, null, lines, existing?.RowVersion), context.UserId, cancellationToken).ConfigureAwait(false);
+                request.PricesIncludeVat, request.ValidFrom, request.ValidTo, null, existing?.Notes, lines, existing?.RowVersion), context.UserId, cancellationToken).ConfigureAwait(false);
             importedId = saved.Id;
             imported = lines.Count;
             if (request.Activate)

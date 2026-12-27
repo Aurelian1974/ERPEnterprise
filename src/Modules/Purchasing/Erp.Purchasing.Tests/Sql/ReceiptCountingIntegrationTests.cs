@@ -161,9 +161,11 @@ public sealed class ReceiptCountingIntegrationTests(PurchasingDatabase database)
         await Send(new SaveReceiptSettings(false, true, 1, null, 66m, seen.RowVersion));
         // Versiunea e comuna cu setarile generale: a doua salvare cu versiunea veche e refuzata, ca sa nu suprascrie BlindReceipt pe nevazute.
         Assert.Equal("PURCH_CONCURRENCY_CONFLICT", (await Refused(() => Send(new SaveReceiptSettings(true, true, 1, null, 66m, seen.RowVersion)))).Code);
-        await Save(draft, CountedLine(draft.Lines[0], 10m, tracking: [new ReceiptTrackingInput(1, 6m, lotA, Today.AddDays(-180), Today.AddDays(180), null, null),
+        var written = await Save(draft, CountedLine(draft.Lines[0], 10m, tracking: [new ReceiptTrackingInput(1, 6m, lotA, Today.AddDays(-180), Today.AddDays(180), null, null),
             new ReceiptTrackingInput(2, 4m, lotB, Today.AddDays(-10), Today.AddDays(350), null, null)]));
         var refreshed = await Receipt(created.Id);
+        // Versiunea intoarsa e cea de dupa rescrierea cantitatii refuzate, deci salvarea urmatoare o poate folosi (R243).
+        Assert.Equal(refreshed.Header.RowVersion, written.RowVersion);
         var shelf = Assert.Single(refreshed.Discrepancies!, d => d.Kind == DiscrepancyKind.ShortShelfLife);
         Assert.Equal((6m, DiscrepancyDecision.Refused), (shelf.Qty, shelf.Decision));
         Assert.Equal((4m, 6m), (refreshed.Lines[0].AcceptedQty, refreshed.Lines[0].RefusedQty));

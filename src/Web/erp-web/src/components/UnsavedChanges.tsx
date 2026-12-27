@@ -24,8 +24,11 @@ type Listener = () => void;
 export type ChangeScope = 'page' | DiscardScope;
 /** De ce modificari intreaba o actiune: de toata fisa deschisa sau numai de formularul unui card. */
 export type DiscardScope = 'form' | `card:${string}`;
-/** De ce modificări întreabă o scriere pornită prin `useExclusive`: ca `DiscardScope`, sau `screen`, de tot ce e nesalvat pe ecran. */
-export type AskScope = 'screen' | DiscardScope;
+/**
+ * De ce modificări întreabă o scriere pornită prin `useExclusive`: ca `DiscardScope`; `screen`, de tot ce e nesalvat pe ecran; `confirmed`, de
+ * nimic, fiindcă acțiunea șterge chiar fișa în care sunt scrise.
+ */
+export type AskScope = 'screen' | 'confirmed' | DiscardScope;
 
 const dirty = new Map<string, ChangeScope>();
 /** Starea anuntata de fiecare formular afisat: dupa „Renunt”, cel care ramane pe ecran cu modificarile lui se anunta din nou. */

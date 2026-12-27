@@ -14,6 +14,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  rereadAll,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -198,6 +199,7 @@ describe('notele de primire', () => {
     shippedDate: '2026-12-01',
     status: 1,
     ageDays: 2,
+    draftReceiptId: null as number | null,
   });
   const detail = `${INV}/documents/{id}`;
   const create = `${INV}/transit-shipments/{id}/receipt`;
@@ -239,6 +241,124 @@ describe('notele de primire', () => {
     expect(calls()).toEqual([`POST ${create}`]);
   });
 
+  it('nota începută se redeschide din expediția ei, cu întrebare numai peste cantități nesalvate (R240)', async () => {
+    const byId = (init: { params: { path: { id: number } } }) => receipt(init.params.path.id);
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }, { ...shipment(2), draftReceiptId: 32 }, shipment(3)], [detail]: byId },
+    });
+    await screen.findByText('NP1');
+    const reopen = (index: number) => fireEvent.click(screen.getAllByRole('button', { name: t('inv.receipts.continue') })[index] as HTMLElement);
+    expect(screen.getAllByRole('button', { name: t('inv.receipts.receive') })).toHaveLength(1);
+    reopen(0);
+    await screen.findByRole('heading', { level: 2, name: /^NR R31 / });
+    type(t('inv.receipts.received'), '8');
+    await expectDirty();
+    reopen(0);
+    noQuestion();
+    reopen(1);
+    await answerLeave(false);
+    expect(received()).toHaveValue('8');
+    reopen(1);
+    await answerLeave(true);
+    await screen.findByRole('heading', { level: 2, name: /^NR R32 / });
+    await expectClean();
+    expect(writes).toEqual([]);
+  });
+
+  it('ciorna anulată se închide, cu întrebare peste cantitățile nesalvate, iar expediția se poate primi din nou (R240)', async () => {
+    const cancelled = () => {
+      changeReads({ [`${INV}/transit-shipments`]: [shipment(1)], [detail]: receipt(31, { status: 4, rowVersion: 'B' }) });
+      return { id: 31, rowVersion: 'B' };
+    };
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
+      writes: { [`${INV}/documents/{id}/cancel`]: cancelled },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
+    await screen.findByRole('heading', { level: 2, name: /^NR R31 / });
+    type(t('inv.receipts.received'), '8');
+    await expectDirty();
+    press(t('inv.doc.cancel'));
+    await answerLeave(false);
+    expect(received()).toHaveValue('8');
+    expect(writes).toEqual([]);
+    press(t('inv.doc.cancel'));
+    await answerLeave(true);
+    await screen.findByText(t('inv.receipts.select'));
+    await screen.findByRole('button', { name: t('inv.receipts.receive') });
+    expect(writes).toEqual([{ call: `POST ${INV}/documents/{id}/cancel`, body: { rowVersion: 'A' } }]);
+  });
+
+  it('nota anulată între timp, odată cu stornarea notei de predare, nu trece drept validată (R240)', async () => {
+    const { client } = showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
+    await screen.findByRole('heading', { level: 2, name: /^NR R31 / });
+    changeReads({ [detail]: receipt(31, { status: 4, rowVersion: 'B' }) });
+    await rereadAll(client);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(t('inv.status.cancelled'));
+    expect(received()).toBeDisabled();
+    expect(screen.queryByRole('button', { name: t('inv.doc.cancel') })).toBeNull();
+  });
+
+  it('expediția primită arată pe loc nota ei în ciornă, nu încă o primire (R240)', async () => {
+    const created = () => {
+      changeReads({ [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 21 }] });
+      return { id: 21, rowVersion: 'A' };
+    };
+    showScreen(<ReceiptsPage />, { reads: { [`${INV}/transit-shipments`]: [shipment(1)], [detail]: receipt(21) }, writes: { [create]: created } });
+    await screen.findByText('NP1');
+    receive(0);
+    await screen.findByRole('button', { name: t('inv.receipts.continue') });
+    expect(screen.queryByRole('button', { name: t('inv.receipts.receive') })).toBeNull();
+  });
+
+  it('„Primește” refuzat, fiindcă un coleg a început nota între timp, arată „Continuă nota” (R240)', async () => {
+    const refused = () => {
+      changeReads({ [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 44 }] });
+      throw new ApiError(409, { detail: 'Expediția are deja o notă în lucru.' });
+    };
+    showScreen(<ReceiptsPage />, { reads: { [`${INV}/transit-shipments`]: [shipment(1)] }, writes: { [create]: refused } });
+    await screen.findByText('NP1');
+    receive(0);
+    await screen.findByRole('button', { name: t('inv.receipts.continue') });
+    expect(screen.queryByRole('button', { name: t('inv.receipts.receive') })).toBeNull();
+    expect(screen.getByText(t('inv.receipts.select'))).toBeInTheDocument();
+  });
+
+  it('nota anulată de un coleg, redeschisă din lista veche, se arată anulată, iar expediția se poate primi din nou (R240)', async () => {
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31, { status: 4, rowVersion: 'B' }) },
+    });
+    const again = await screen.findByRole('button', { name: t('inv.receipts.continue') });
+    changeReads({ [`${INV}/transit-shipments`]: [shipment(1)] });
+    fireEvent.click(again);
+    await screen.findByRole('button', { name: t('inv.receipts.receive') });
+    expect(await screen.findByRole('heading', { level: 2 })).toHaveTextContent(t('inv.status.cancelled'));
+    expect(screen.queryByRole('button', { name: t('inv.receipts.continue') })).toBeNull();
+  });
+
+  it.each([
+    ['salvarea', 'common.save', `${detail}/receipt`],
+    ['anularea', 'inv.doc.cancel', `${INV}/documents/{id}/cancel`],
+  ] as const)('%s refuzată, fiindcă un coleg a anulat nota, arată din nou „Primește” (R240)', async (_, button, call) => {
+    const refused = () => {
+      changeReads({ [`${INV}/transit-shipments`]: [shipment(1)] });
+      throw new ApiError(409, { detail: 'Documentul a fost modificat între timp.' });
+    };
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
+      writes: { [call]: refused },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
+    await screen.findByRole('heading', { level: 2, name: /^NR R31 / });
+    await settled();
+    press(t(button));
+    await screen.findByRole('button', { name: t('inv.receipts.receive') });
+    expect(screen.queryByRole('button', { name: t('inv.receipts.continue') })).toBeNull();
+  });
+
   it('cantitatea și rezolvarea se încheie numai cu salvarea reușită; după ea și cu recitirea picată, ce se scrie e din nou păzit', async () => {
     const stored = () => {
       changeReads({ [detail]: broken });
@@ -261,10 +381,13 @@ describe('notele de primire', () => {
     await expectDirty();
   });
 
-  it('validarea salvează cantitățile fără întrebare; refuzată, ele rămân nesalvate', async () => {
+  it('validarea salvează cantitățile fără întrebare; refuzată, ele rămân salvate, iar a doua încercare pleacă de la versiunea lor', async () => {
     let refused = true;
     const validated = () => {
       if (refused) {
+        changeReads({
+          [detail]: receipt(21, { rowVersion: 'B', lines: [{ ...receipt(21).lines[0], receivedQtyBase: '8' }] }),
+        });
         throw new ApiError(400, { detail: 'Date greșite.', errors: { Lines: ['Alegeți rezolvarea diferenței.'] } });
       }
       changeReads({ [detail]: receipt(21, { status: 2, rowVersion: 'C' }) });
@@ -278,10 +401,11 @@ describe('notele de primire', () => {
     await settled();
     noQuestion();
     expect(received()).toHaveValue('8');
-    expect(unsavedChanges.any()).toBe(true);
+    await expectClean();
     expect(writes.at(-1)).toMatchObject({ call: `POST ${detail}/validate`, body: { rowVersion: 'B' } });
     refused = false;
     press(t('inv.doc.validate'));
+    await waitFor(() => expect(writes.at(-2)).toMatchObject({ call: `PUT ${detail}/receipt`, body: { rowVersion: 'B' } }));
     await waitFor(() => expect(screen.queryByRole('button', { name: t('inv.doc.validate') })).toBeNull());
     await expectClean();
     type(t('inv.receipts.received'), '7');

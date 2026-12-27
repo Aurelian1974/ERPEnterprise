@@ -247,15 +247,17 @@ internal sealed class SaveGoodsReceiptHandler(IGoodsReceiptStore store, ReceiptL
         }
 
         // Diferențele se recalculează după fiecare salvare a unei ciorne; cât NIR-ul e „În numărare” ele nu există încă (A4 4.3).
+        // Recalcularea poate rescrie cantitatea refuzată, deci versiunea întoarsă e cea de după ea.
         var counting = existing is null ? blind : existing.Header.Status == GoodsReceiptStatus.Counting;
+        var version = written.RowVersion;
         if (!counting)
         {
             var saved = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
-            await discrepancies.RefreshAsync(saved, cancellationToken).ConfigureAwait(false);
+            version = (await discrepancies.RefreshAsync(saved, cancellationToken).ConfigureAwait(false)).Header.RowVersion;
         }
 
         audit.Describe("Purch.GoodsReceipt", written.Id, new { Created = existing is null, Lines = save.Lines.Count, save.NetAmountRon, Blind = blind });
-        return new GoodsReceiptSaved(written.Id, written.RowVersion, []);
+        return new GoodsReceiptSaved(written.Id, version, []);
     }
 
     private async Task<string> DefaultCurrencyAsync(int companyId, int partnerId, CancellationToken ct) =>
@@ -377,12 +379,13 @@ internal sealed class GenerateGoodsReceiptHandler(IGoodsReceiptStore store, Good
             await store.SetSourcesAsync(companyId, written.Id, sourceRows, cancellationToken).ConfigureAwait(false);
             var detail = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
             allTouched.AddRange(await linker.SyncDraftAsync(detail, transaction, cancellationToken).ConfigureAwait(false));
+            var version = written.RowVersion;
             if (!blind)
             {
-                await discrepancies.RefreshAsync(detail, cancellationToken).ConfigureAwait(false);
+                version = (await discrepancies.RefreshAsync(detail, cancellationToken).ConfigureAwait(false)).Header.RowVersion;
             }
 
-            results.Add(new GoodsReceiptSaved(written.Id, written.RowVersion, []));
+            results.Add(new GoodsReceiptSaved(written.Id, version, []));
         }
 
         await refresher.RefreshAsync(allTouched, null, cancellationToken).ConfigureAwait(false);

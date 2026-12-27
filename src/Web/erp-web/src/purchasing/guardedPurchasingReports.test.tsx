@@ -138,7 +138,7 @@ describe('fișa evaluării', () => {
     expect(prompt.mock.calls.at(-1)?.[1]).toBe('2027-03-27');
   });
 
-  it('nota aleasă și scoasă la loc nu e o modificare; una deja salvată se trimite ca înainte', async () => {
+  it('nota aleasă și scoasă la loc nu e o modificare; una deja salvată se poate scoate (R243)', async () => {
     await open();
     type(rating(2), '4');
     await expectDirty();
@@ -147,7 +147,7 @@ describe('fișa evaluării', () => {
     type(rating(1), '');
     expect(rating(1).value).toBe('');
     press('purch.eval.act.save');
-    await waitFor(() => expect(lastBody().criteria).toMatchObject([{ rating: 0 }, { rating: null }]));
+    await waitFor(() => expect(lastBody().criteria).toMatchObject([{ rating: null }, { rating: null }]));
   });
 
   it('trimiterea la aprobare întreabă de modificări: „Rămân” nu trimite, „Renunț” trimite evaluarea salvată', async () => {

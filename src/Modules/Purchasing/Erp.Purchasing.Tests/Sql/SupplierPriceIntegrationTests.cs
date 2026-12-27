@@ -348,10 +348,12 @@ public sealed class SupplierPriceIntegrationTests(PurchasingDatabase database) :
         Assert.Contains(detail.Lines, l => l.MinQty == 4800m && l.UnitPrice == 1.18m && l.DiscountPct == 2.5m);
         Assert.Contains(detail.Lines, l => l.ValidFrom == new DateOnly(2027, 5, 1) && l.ValidTo == new DateOnly(2027, 6, 1) && l.UnitPrice == 14.5m);
 
-        // Reluarea cu acelasi cod rescrie ciorna (un singur antet) si poate activa lista; dupa activare, acelasi cod e refuzat.
+        // Reluarea cu acelasi cod rescrie ciorna (un singur antet), cu observatiile ei (R243), si poate activa lista; dupa activare, acelasi cod e refuzat.
+        await Query<int>("UPDATE purch.SupplierPriceList SET Notes = N'Negociată în decembrie' WHERE Id = @Id; SELECT 1", new { Id = draft.PriceListId });
         var redo = await Workbook(SupplierPriceSheet.SheetName, SupplierPriceSheet.Columns, [sku1, uom1, "0", "1,3000", null, null, null]);
         var activated = await Send(new ImportSupplierPriceList("lista.xlsx", redo, supplier, "imp1", "Import 1", "RON", false, Jan, null, true, true));
         Assert.Equal(draft.PriceListId, activated.PriceListId);
+        Assert.Equal("Negociată în decembrie", (await Send(new GetSupplierPriceList(draft.PriceListId!.Value))).Header.Notes);
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM purch.SupplierPriceList WHERE PartnerId = @supplier", new { supplier }));
         Assert.Equal((PriceListStatus.Active, null), await State(draft.PriceListId!.Value));
         Assert.Single((await Send(new GetSupplierPriceList(draft.PriceListId!.Value))).Lines);

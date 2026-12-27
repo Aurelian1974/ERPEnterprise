@@ -78,7 +78,8 @@ public interface IStockDocumentStore
 
     Task<int> CreateReversalAsync(int companyId, int id, DateOnly documentDate, byte[] rowVersion, int userId, CancellationToken ct);
 
-    Task MarkReversedAsync(int companyId, int id, int reversalId, string number, int userId, CancellationToken ct);
+    /// <summary>Incheie stornarea; intoarce nota de primire in ciorna anulata odata cu nota de predare, daca exista.</summary>
+    Task<int?> MarkReversedAsync(int companyId, int id, int reversalId, string number, int userId, CancellationToken ct);
 
     /// <summary>Liniile de investitie ale bonului de consum in validare (02.15 M2.5b); celelalte linii raman pe cheltuiala.</summary>
     Task MarkConstructionLinesAsync(int companyId, int documentId, IReadOnlyCollection<long> lineIds, CancellationToken ct);
@@ -108,9 +109,12 @@ public sealed record TransferPlan(byte TransferMode, int TransitWarehouseId);
 
 public sealed record ReceiptLineRecord(long LineId, decimal ReceivedQtyBase, byte? Resolution);
 
-/// <summary>O expeditie in tranzit (S2 3.4). Status: 1 Trimis, 2 Primit partial, 3 Primit, 4 Primit cu diferente, 5 Inchis.</summary>
+/// <summary>
+/// O expeditie in tranzit (S2 3.4). Status: 1 Trimis, 2 Primit partial, 3 Primit, 4 Primit cu diferente, 5 Inchis; <c>DraftReceiptId</c> = nota de
+/// primire inceputa si nevalidata.
+/// </summary>
 public sealed record TransitShipmentDto(int Id, int NpDocumentId, string? NpNumber, int FromWarehouseId, string FromWarehouseCode, int ToWarehouseId,
-    string ToWarehouseCode, DateOnly ShippedDate, byte Status, int AgeDays)
+    string ToWarehouseCode, DateOnly ShippedDate, byte Status, int AgeDays, int? DraftReceiptId)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<int> WarehouseDimensions { get; init; } = [];
@@ -440,8 +444,14 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         var number = await numbers.NextAsync(context.CompanyId, kind.NumberSeriesType, date, cancellationToken).ConfigureAwait(false);
         await ledger.ReverseWithOutcomeAsync(new StockReversalRequest(context.CompanyId, "inv", request.Id, null, date, document.DocumentType, reversalId,
             number.Formatted), cancellationToken, construction.Count > 0 ? construction : null).ConfigureAwait(false);
-        await store.MarkReversedAsync(context.CompanyId, request.Id, reversalId, number.Formatted, context.UserId, cancellationToken).ConfigureAwait(false);
+        var cancelledReceipt = await store.MarkReversedAsync(context.CompanyId, request.Id, reversalId, number.Formatted, context.UserId, cancellationToken)
+            .ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { ReversedBy = reversalId, Number = number.Formatted });
+        if (cancelledReceipt is { } receiptId)
+        {
+            audit.Describe("Inv.StockDocument", receiptId, new { Cancelled = true, ReversedTransferId = request.Id });
+        }
+
         var reversal = await store.GetAsync(context.CompanyId, reversalId, cancellationToken).ConfigureAwait(false) ?? throw DocumentAccess.NotFound();
         return new InventorySaved(reversalId, reversal.RowVersion);
     }
@@ -450,7 +460,9 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
         DocumentAccess.RefuseSystemOnly(document);
-        DocumentAccess.Require(context, DocumentAccess.Kind(document.DocumentType).EditPermission, document.WarehouseDimensions);
+        // Ciorna notei de primire e a celui care primeste, ca la salvare si la validare (S2 3.4).
+        DocumentAccess.Require(context, DocumentAccess.Kind(document.DocumentType).EditPermission,
+            document.DocumentType == StockDocumentTypes.ReceiptNote ? document.WarehouseDimensions.Skip(1) : document.WarehouseDimensions);
         var saved = await store.CancelAsync(context.CompanyId, request.Id, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { Cancelled = true });
         return saved;
