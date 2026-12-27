@@ -1258,6 +1258,8 @@ Integrări ale Nucleului: autentificarea cu ASP.NET Core Identity și cookie, î
 
 Toate ecranele urmează același tipar: listă cu filtre și căutare → fișă de detaliu cu tab-uri → istoric (audit) în ultimul tab. Structura e funcțională; designul vizual vine în etapa de UI.
 
+**Numerele scrise de mână** (hotărât de Aurelian, 26.12.2026, R239): virgula e zecimală, iar punctul e primit și la mii („1.500,25”), și ca zecimală („1.5”, „0.125”). Scrierea care se poate citi în două feluri, adică punct urmat de exact trei cifre, fără virgulă și cu partea întreagă diferită de 0 („1.500”, „12.345.678”), se refuză: câmpul primește focusul, iar mesajul arată scrierile clare („1500 sau 1,5”). Cât o astfel de scriere e pe ecran, nicio salvare nu pleacă. Regula stă în `format/typedNumber.ts`, folosit de toate modulele, iar oprirea în `useExclusive`; formularul care își verifică singur câmpurile înaintea scrierii se oprește prin `useErrorStop`.
+
 | Ecran | Conținut principal | Note |
 | --- | --- | --- |
 | Autentificare (login) | Utilizator și parolă sau butonul „Autentificare cu contul Windows” (Active Directory, dacă e configurat); pasul al doilea cu cod 2FA dacă e activat; link „Am uitat parola”; blocare temporară după 5 încercări greșite. După autentificare, utilizatorul cu roluri în mai multe firme alege firma (implicit ultima folosită). | Pagină Razor `/account/login` din aplicația ERP; după autentificare se emite cookie-ul de sesiune (08, 8.7). Poartă numele și sigla clientului. Încercările eșuate se jurnalizează. |

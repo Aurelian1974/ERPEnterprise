@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { signInFirstTime, todayRo } from './helpers';
 import { ensureSalesSettings } from './sales-fixture';
 
 // Datele demonstrative ale bazei de dezvoltare (build/dev-sample-data.sql): firma EXD (1).
@@ -60,7 +60,7 @@ test('Liste de prețuri: o listă nouă se salvează din ecran, linia ei apare c
   const variants = await page.request.get(`/api/core/items/${itemId}/variants`, { headers });
   expect(variants.ok(), await variants.text()).toBeTruthy();
   const variant = ((await variants.json()) as { variants: { id: number }[] }).variants[0] ?? { id: 0 };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRo();
   const line = await page.request.post(`/api/sales/price-lists/${list?.id ?? 0}/lines`, {
     headers,
     data: {

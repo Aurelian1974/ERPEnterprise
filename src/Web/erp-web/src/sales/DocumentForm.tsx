@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useLeave } from '../components/useLeave';
@@ -30,6 +31,7 @@ export function DocumentForm({
   readonly revise?: boolean;
   readonly partnerLocked?: boolean;
 }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const leave = useLeave();
   const currencies = useCurrencies();
@@ -51,7 +53,7 @@ export function DocumentForm({
 
   const save = async () => {
     setShowErrors(true);
-    if (draftHasErrors(errors) || reasonMissing) return;
+    if (stopped(draftHasErrors(errors) || reasonMissing)) return;
     await run(
       async () => {
         if (revise === true && draft.id !== null) {

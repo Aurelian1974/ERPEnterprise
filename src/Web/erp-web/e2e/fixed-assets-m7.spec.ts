@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signIn, signInFirstTime, totp, totpStep } from './helpers';
+import { newFiscalCode, signIn, signInFirstTime, totp, totpStep, todayRo } from './helpers';
 
 // Mijloace fixe M7 (pasul M7.7c): inventarierea cap-coada din ecran. Datele de pornire prin API (o locatie noua, doua bunuri ale tertilor in ea,
 // administratorul legat de un angajat, ca sa fie membru al comisiei), apoi din ecran: pornirea inventarului (m7-01), scanarea pe telefon cu
@@ -172,7 +172,7 @@ test('inventarul pornește, se scanează pe telefon, lipsa se rezolvă, se valid
     isActive: true,
     rowVersion: null,
   });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRo();
   await countSeries(page, headers, Number(today.slice(0, 4)));
   const goods = async (number: string, name: string) =>
     post<{ id: number }>(page, headers, '/api/fixed-assets/third-party-assets', {

@@ -5,6 +5,7 @@ import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { useErrorStop } from '../components/useErrorStop';
 import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -15,6 +16,7 @@ import { methodLabel } from './inventoryApi';
 import { PartnerPicker, VariantPicker } from './LotPickers';
 import {
   bucketsError,
+  extrasForEdit,
   stockConfigKeys,
   toSaveCommand,
   useAgingBuckets,
@@ -25,6 +27,8 @@ import {
   type StockSettings,
   type StockSettingsExtras,
 } from './stockConfigApi';
+import { decimalText } from '../format/money';
+import { decimalForApi } from '../format/typedNumber';
 
 const defaultExtras: StockSettingsExtras = {
   countBlind: true,
@@ -79,7 +83,10 @@ function SettingsForm({
 }) {
   // Formularul ramane pe ecran la recitire: metoda de descarcare de sub el, salvata separat, schimba si versiunea setarilor.
   const { rowVersion, ...values } = initial;
-  const { draft, set, version, saved } = useMergedDraft<Omit<StockSettings, 'rowVersion'>>({ ...values, extras: values.extras ?? defaultExtras }, rowVersion);
+  const { draft, set, version, saved } = useMergedDraft<Omit<StockSettings, 'rowVersion'>>(
+    { ...values, extras: extrasForEdit(values.extras ?? defaultExtras) },
+    rowVersion,
+  );
   const extras = draft.extras ?? defaultExtras;
   const { busy, error, run } = useServerAction(stockConfigKeys.settings);
 
@@ -649,21 +656,23 @@ export function StockCountTab() {
 
 /** Configurare › Stocuri › Rapoarte si declaratii (S7 3.8): intervalele de vechime, zilele fara miscare, ora concordantei. */
 export function StockReportsTab() {
+  const stopped = useErrorStop();
   const queryClient = useQueryClient();
   const { error, setError, run } = useServerAction();
   const buckets = useAgingBuckets();
   const [draft, setDraft] = useState<AgingBucketInput[] | undefined>();
   useUnsavedChanges(draft !== undefined);
-  const rows: AgingBucketInput[] = draft ?? (buckets.data ?? []).map((b) => ({ fromDays: b.fromDays, depreciationPct: b.depreciationPct }));
+  const rows: AgingBucketInput[] = draft ?? (buckets.data ?? []).map((b) => ({ fromDays: b.fromDays, depreciationPct: decimalText(b.depreciationPct) }));
 
   const saveBuckets = async () => {
     const invalid = bucketsError(rows);
-    if (invalid !== undefined) {
+    if (stopped(invalid !== undefined)) {
       setError(t(`inv.cfg.buckets.${invalid}` as TextKey));
       return;
     }
+    const sent = rows.map((r) => ({ ...r, depreciationPct: decimalForApi(r.depreciationPct) })).sort((a, b) => a.fromDays - b.fromDays);
     await run(
-      async () => unwrap(await api.PUT('/api/inventory/aging-buckets', { body: { buckets: [...rows].sort((a, b) => a.fromDays - b.fromDays) } })),
+      async () => unwrap(await api.PUT('/api/inventory/aging-buckets', { body: { buckets: sent } })),
       'inv.cfg.saved',
       (saved) => {
         queryClient.setQueryData(stockConfigKeys.buckets, saved);

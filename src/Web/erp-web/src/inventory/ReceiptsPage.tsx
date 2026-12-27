@@ -16,6 +16,8 @@ import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { decimalForApi } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 /**
  * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit spre gestiunile permise; nota de primire cu cantitatile
@@ -119,7 +121,7 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
   );
   const guard = useDraftGuard(draft ? rows : null);
   const { run } = useToastAction(['inventory']);
-  const body = () => rows.map((r) => ({ lineId: r.lineId, receivedQtyBase: r.received.trim().replace(',', '.'), resolution: r.resolution }));
+  const body = () => rows.map((r) => ({ lineId: r.lineId, receivedQtyBase: decimalForApi(r.received), resolution: r.resolution }));
 
   return (
     <div className="node-form">
@@ -138,7 +140,7 @@ function ReceiptEditor({ receipt }: { readonly receipt: StockDocument }) {
         </thead>
         <tbody>
           {receipt.lines.map((line, index) => {
-            const row = rows[index] ?? { lineId: line.id, received: line.qtyBase, resolution: null };
+            const row = rows[index] ?? { lineId: line.id, received: decimalText(line.qtyBase), resolution: null };
             const difference = receiptDifference(line.qtyBase, row.received);
             return (
               <tr key={line.id}>

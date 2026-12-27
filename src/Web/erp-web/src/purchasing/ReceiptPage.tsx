@@ -12,6 +12,8 @@ import { useDocumentVersion } from '../components/useDocumentVersion';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useKeptTabs } from '../components/useKeptTabs';
 import { useLeave } from '../components/useLeave';
+import { useConflictError } from '../components/useConflictError';
+import { useErrorStop } from '../components/useErrorStop';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
@@ -61,6 +63,7 @@ import {
   type SaveReceipt,
 } from './receiptsApi';
 import { LoadError } from '../components/LoadError';
+import { ambiguousNumberMessage } from '../format/typedNumber';
 
 type Tab = 'lines' | 'discrepancies' | 'report' | 'trail';
 /** Taburile cu formulare raman montate dupa prima deschidere; liniile isi au schita in fisa, nu in tab. */
@@ -157,6 +160,10 @@ function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
 type LineDrafts = Readonly<Record<number, LineDraft>>;
 const draftsOf = (receipt: ReceiptDetail): LineDrafts => Object.fromEntries(receipt.lines.map((l) => [l.id, draftOfLine(receipt, l)]));
 
+const isUnreadable = (text: string) => text.trim() !== '' && Number.isNaN(parseDecimal(text));
+/** Textul dintr-un camp al liniei care nu se poate citi: opreste salvarea, altfel cantitatea ar pleca zero, iar pretul ar ramane cel vechi. */
+const unreadableOf = (d: LineDraft) => [d.counted, d.refused, d.price, ...d.tracking.map((x) => x.qty)].find(isUnreadable);
+
 /** Ce se trimite la salvare: cantitatile si urmarirea, cu pretul doar cand utilizatorul il poate modifica (altfel ramane cel al sursei). */
 export function toSaveReceipt(receipt: ReceiptDetail, drafts: LineDrafts, canEditPrice: boolean, rowVersion: string): SaveReceipt {
   const h = receipt.header;
@@ -252,11 +259,24 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
     lines.saved(lines.draft, saved.rowVersion);
     return saved;
   });
+  const stopped = useErrorStop();
+  const isStopped = () => {
+    for (const l of receipt.lines) {
+      const text = unreadableOf(draftOf(l));
+      if (text === undefined) continue;
+      // Liniile nu sunt in pagina cat e deschis alt tab, deci mesajul spune si linia.
+      setTab('lines');
+      fail(t('purch.receipt.unreadable', { line: l.lineNumber, problem: ambiguousNumberMessage(text) ?? t('validation.number') }));
+      return stopped(true);
+    }
+    return false;
+  };
   /** Liniile scrise si actiunea de dupa ele, intr-o singura scriere. Daca numai actiunea e refuzata, liniile sunt deja salvate: NIR-ul se reciteste, cu diferentele recalculate. */
   const saveThen =
     <T,>(next: () => Promise<T>) =>
-    async () => {
+    async (): Promise<T | false> => {
       if (!dirty) return next();
+      if (isStopped()) return false;
       const saved = await save();
       try {
         return await next();
@@ -364,7 +384,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
         <ErrorBanner message={errorOn === version ? error : undefined} />
         <div className="actions">
           {editable && (
-            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void act(save, 'purch.receipt.saved')}>
+            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void act(async () => !isStopped() && save(), 'purch.receipt.saved')}>
               {t('purch.receipt.act.save')}
             </button>
           )}
@@ -467,6 +487,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
                 tracked={tracked}
                 act={act}
                 fail={fail}
+                setError={setError}
                 busy={busy}
                 onDecide={decide}
               />
@@ -474,7 +495,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
           )}
           {isTabOpen('report') && (
             <div key={`report-${round}`} hidden={tab !== 'report'}>
-              <ReportTab receipt={receipt} editable={can('Purch.Receipt.Edit')} act={act} fail={fail} busy={busy} />
+              <ReportTab receipt={receipt} editable={can('Purch.Receipt.Edit')} act={act} fail={fail} setError={setError} busy={busy} />
             </div>
           )}
           {tab === 'trail' && <DocumentTrailPanel document={{ module: 'purch', documentType: 'Purchasing.GoodsReceipt', documentId: h.id }} />}
@@ -959,6 +980,7 @@ function DiscrepanciesTab({
   tracked,
   act,
   fail,
+  setError,
   busy,
   onDecide,
 }: {
@@ -969,6 +991,7 @@ function DiscrepanciesTab({
   readonly tracked: ReturnType<typeof useDocumentVersion>['tracked'];
   readonly act: Act;
   readonly fail: (text: string) => void;
+  readonly setError: Parameters<typeof useConflictError>[1];
   readonly busy: boolean;
   readonly onDecide: (work: () => void) => void;
 }) {
@@ -983,9 +1006,10 @@ function DiscrepanciesTab({
   const lineOf = (id: number) => receipt.lines.find((l) => l.id === id);
   const current = (d: ReceiptDiscrepancy): Choice => form.draft[keyOf(d)] ?? { decision: d.decision, notes: d.notes ?? '' };
   const choose = (d: ReceiptDiscrepancy, patch: Partial<Choice>) => form.set({ [keyOf(d)]: { ...current(d), ...patch } });
-  if (items.length === 0) return <p className="muted">{t('purch.receipt.diff.none')}</p>;
   // Serverul nu primeste versiunea la decizii, deci aceeasi decizie schimbata intre timp de altcineva se opreste aici, nu se suprascrie.
   const isChanged = form.version !== receipt.header.rowVersion && form.version !== version;
+  useConflictError(isChanged, setError);
+  if (items.length === 0) return <p className="muted">{t('purch.receipt.diff.none')}</p>;
   const submit = () => {
     if (isChanged) {
       fail(t('app.changedByOther'));
@@ -1104,12 +1128,14 @@ function ReportTab({
   editable,
   act,
   fail,
+  setError,
   busy,
 }: {
   readonly receipt: ReceiptDetail;
   readonly editable: boolean;
   readonly act: Act;
   readonly fail: (text: string) => void;
+  readonly setError: Parameters<typeof useConflictError>[1];
   readonly busy: boolean;
 }) {
   const h = receipt.header;
@@ -1149,6 +1175,10 @@ function ReportTab({
   const chair = shown.some((m) => m.role === Role.chairperson);
   const internal = shown.filter((m) => m.role !== Role.external).length;
 
+  // Serverul nu primeste versiunea procesului-verbal, deci acelasi camp schimbat intre timp de altcineva se opreste aici, nu se suprascrie.
+  const isChanged = form.version !== readVersion && form.version !== version;
+  useConflictError(isChanged, setError);
+
   if (report.isLoadingError) return <LoadError message={problemText(report.error)} onRetry={() => void report.refetch()} />;
   if (report.isLoading || (saved === null && committee.isLoading))
     return (
@@ -1156,8 +1186,6 @@ function ReportTab({
         {t('app.loading')}
       </p>
     );
-  // Serverul nu primeste versiunea procesului-verbal, deci acelasi camp schimbat intre timp de altcineva se opreste aici, nu se suprascrie.
-  const isChanged = form.version !== readVersion && form.version !== version;
   const save = () => {
     if (isChanged) {
       fail(t('app.changedByOther'));

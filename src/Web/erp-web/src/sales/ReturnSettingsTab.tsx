@@ -2,6 +2,7 @@ import { decimalOf } from '../format/money';
 import { useState } from 'react';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { useErrorStop } from '../components/useErrorStop';
 import { LoadError } from '../components/LoadError';
 import { openRecord } from '../components/openRecord';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -193,6 +194,7 @@ const toDraft = (p: ReturnPolicy): PolicyDraft => ({
 });
 
 function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
+  const stopped = useErrorStop();
   const policies = useReturnPolicies();
   const reasons = useReasons(ReasonKind.customerReturn);
   const [editing, setEditing] = useState<PolicyDraft | undefined>();
@@ -212,7 +214,7 @@ function PoliciesCard({ canSave }: { readonly canSave: boolean }) {
   const save = () => {
     if (editing === undefined || errors === undefined) return;
     setShow(true);
-    if (Object.values(errors).some(Boolean)) return;
+    if (stopped(Object.values(errors).some(Boolean))) return;
     void run(
       () =>
         returnsApi.savePolicy({

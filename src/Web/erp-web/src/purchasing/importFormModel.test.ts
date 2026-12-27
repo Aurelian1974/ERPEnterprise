@@ -110,6 +110,9 @@ describe('formularele importului (A6)', () => {
       dispatchCountryCode: 'CHN',
       lines: [{ ...first(draft.lines), ncCode: '3919', netMassKg: 'x', dutyRon: 'abc', vatRatePct: '120' }, emptyCustomsLine()],
     });
+    for (const unreadable of ['4.975', 'curs']) {
+      expect(customsProblems({ ...draft, customsExchangeRate: unreadable })).toMatchObject({ customsExchangeRate: 'validation.number' });
+    }
     expect(problems).toMatchObject({
       mrn: 'purch.imp.err.mrn',
       customsExchangeRate: 'purch.imp.err.positive',

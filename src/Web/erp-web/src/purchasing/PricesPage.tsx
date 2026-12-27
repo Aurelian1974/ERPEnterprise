@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
+import { useErrorStop } from '../components/useErrorStop';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
@@ -40,6 +41,7 @@ import {
 import { parseDecimal, problemText } from './purchasingApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { ambiguousNumberMessage } from '../format/typedNumber';
 
 /** Lista citită, cu cheile liniilor date de locul lor (negative, deci altele decât ale liniilor adăugate): recitirea ei nu e o modificare. */
 const savedList = (detail: PriceListDetail): ListDraft => {
@@ -240,6 +242,7 @@ function ListEditor({
   readonly onGone?: () => void;
   readonly onCopy?: (d: ListDraft) => void;
 }) {
+  const stopped = useErrorStop();
   const queryClient = useQueryClient();
   const currencies = useCurrencies();
   const { id, status, rowVersion, ...fields } = initial.header;
@@ -264,6 +267,7 @@ function ListEditor({
   /** Importul scrie antetul din formular și liniile din fișier: liniile și notele nesalvate s-ar pierde. */
   const importLoses = dirty && (h.notes !== initial.header.notes || lines.some((l) => !savedLines.has(lineText(l))));
   const errors = validateList(draft);
+  const ambiguous = lines.flatMap((l) => [l.minQty, l.unitPrice, l.discountPct].map(ambiguousNumberMessage)).find((message) => message !== undefined);
   const [showErrors, setShowErrors] = useState(false);
   const shown: ListErrors = showErrors ? errors : { header: {}, lines: new Map() };
   const setLine = (key: number, patch: Partial<LineDraft>) => set({ lines: lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) });
@@ -279,7 +283,12 @@ function ListEditor({
 
   const save = () => {
     setShowErrors(true);
-    if (hasErrors(errors)) return;
+    if (stopped(hasErrors(errors))) {
+      // Câmpurile marcate pot fi în celălalt tab, scos din pagină.
+      const inHeader = Object.keys(errors.header).length > 0;
+      if (tab === 'lines' ? errors.lines.size === 0 : !inHeader) setTab(inHeader ? 'header' : 'lines');
+      return;
+    }
     void run(
       async () => {
         const answer = await priceApi.save(toSaveList(draft));
@@ -518,7 +527,7 @@ function ListEditor({
       <ErrorBanner message={error} />
       {showErrors && hasErrors(errors) && (
         <p className="field-error" role="alert">
-          {t('purch.price.err.fix')}
+          {t('purch.price.err.fix')} {ambiguous}
         </p>
       )}
       {closing !== undefined && (

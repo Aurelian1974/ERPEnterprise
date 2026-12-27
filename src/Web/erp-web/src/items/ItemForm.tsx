@@ -31,12 +31,13 @@ import {
 } from './itemApi';
 import { CnCodePicker } from './CnCodePicker';
 import { ItemCpvField } from './ItemCpvField';
+import { isQuantity, typedDecimal, typedNumberError } from '../format/typedNumber';
 
 const measure = z
   .string()
   .trim()
   .nullable()
-  .refine((v) => v === null || v === '' || /^\d{1,13}([.,]\d{1,6})?$/.test(v), t('validation.number'));
+  .refine((v) => v === null || v === '' || isQuantity(v), { error: typedNumberError(t('validation.number')) });
 const propValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
 
 function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) {
@@ -63,7 +64,7 @@ function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) 
           factorToBase: z
             .string()
             .trim()
-            .regex(/^\d{1,13}([.,]\d{1,6})?$/, t('validation.number')),
+            .refine(isQuantity, { error: typedNumberError(t('validation.number')) }),
           isDefaultSales: z.boolean(),
           isDefaultPurchase: z.boolean(),
           isDefaultPos: z.boolean(),
@@ -393,7 +394,7 @@ export function ItemForm({
                     <strong>{unit?.code}</strong> · {unit?.name}
                   </td>
                   <td className="mono">{unit?.uneceCode}</td>
-                  <td className="num">{toRo(line.factorToBase)}</td>
+                  <td className="num">{line.factorToBase === '' ? '—' : toRo(line.factorToBase)}</td>
                   <td>
                     {line.isDefaultPos && <span className="tag customer">{t('item.uom.pos')}</span>}{' '}
                     {line.isDefaultSales && <span className="tag customer">{t('item.uom.sales')}</span>}{' '}
@@ -479,9 +480,9 @@ export function ItemForm({
         )}
         <h3 className="section">{t('item.uom.measures')}</h3>
         <div className="grid g3">
-          <TextField control={form.control} name="netWeightKg" label={t('item.field.netWeight', { uom: uomName })} />
-          <TextField control={form.control} name="grossWeightKg" label={t('item.field.grossWeight', { uom: uomName })} />
-          <TextField control={form.control} name="volumeM3" label={t('item.field.volume', { uom: uomName })} />
+          <TextField control={form.control} name="netWeightKg" numeric label={t('item.field.netWeight', { uom: uomName })} />
+          <TextField control={form.control} name="grossWeightKg" numeric label={t('item.field.grossWeight', { uom: uomName })} />
+          <TextField control={form.control} name="volumeM3" numeric label={t('item.field.volume', { uom: uomName })} />
         </div>
         <p className="muted small">{t('item.uom.rule')}</p>
       </fieldset>
@@ -519,6 +520,9 @@ const factorOf = (line: { readonly factorToBase: string } | undefined): string =
   return isDecimalText(text) ? text : '0';
 };
 
+/** Factorul scris, pentru tabel si exemplu: si cat e scris pe jumatate („12,”); null daca lipseste, gol daca nu se poate citi (`factorOf` il ia drept 0). */
+const writtenFactor = (text: string): string | null => (text.trim() === '' ? null : (typedDecimal(text.trim().replace(/(\d)[.,]$/, '$1')) ?? ''));
+
 /** Liniile efective ale articolului: setul, cu exceptiile articolului in locul liniei din set (sau adaugate). */
 export function effectiveLines(
   setLines: readonly { uomId: number; factorToBase: string; isBase: boolean; isDefaultSales: boolean; isDefaultPurchase: boolean; isDefaultPos: boolean }[],
@@ -529,11 +533,11 @@ export function effectiveLines(
     const exception = own.find((e) => e.uomId === l.uomId);
     return exception === undefined || l.isBase
       ? { ...l, exception: false }
-      : { ...exception, factorToBase: fromRo(exception.factorToBase) ?? l.factorToBase, isBase: false, exception: true };
+      : { ...exception, factorToBase: writtenFactor(exception.factorToBase) ?? l.factorToBase, isBase: false, exception: true };
   });
   for (const e of own) {
     if (!setLines.some((l) => l.uomId === e.uomId)) {
-      lines.push({ ...e, factorToBase: fromRo(e.factorToBase) ?? '0', isBase: false, exception: true });
+      lines.push({ ...e, factorToBase: writtenFactor(e.factorToBase) ?? '0', isBase: false, exception: true });
     }
   }
   return lines.sort((a, b) => compareDecimals(factorOf(a), factorOf(b)));
@@ -600,7 +604,7 @@ function ItemProperties({
                   case DataType.Date:
                     return <DateField key={definition.id} control={control} name={name} label={label} />;
                   default:
-                    return <TextField key={definition.id} control={control} name={name} label={label} />;
+                    return <TextField key={definition.id} control={control} name={name} label={label} numeric={definition.dataType === DataType.Number} />;
                 }
               })}
           </div>

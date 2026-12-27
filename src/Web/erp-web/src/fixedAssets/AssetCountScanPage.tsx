@@ -6,7 +6,6 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { t, type TextKey } from '../i18n';
 import { formatDateTime } from '../format/date';
-import { inputNumber } from '../format/money';
 import { dateText } from '../sales/salesApi';
 import {
   applyScan,
@@ -31,6 +30,7 @@ import {
 import { useExclusive } from '../components/useExclusive';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { typedNumber } from '../format/typedNumber';
 
 const conditionKey = (c: number) => `fa.scan.condition.${String(c)}` as TextKey;
 
@@ -594,9 +594,9 @@ function ScanRow({
               <button
                 type="button"
                 className="btn small"
-                disabled={!/^\d+([.,]\d+)?$/.test(qty.trim()) || Number.isNaN(inputNumber(Number(qty.trim().replace(',', '.'))))}
+                disabled={!(typedNumber(qty) >= 0)}
                 onClick={() => {
-                  onRecord({ code: line.labelCode, quantity: Number(qty.trim().replace(',', '.')) });
+                  onRecord({ code: line.labelCode, quantity: typedNumber(qty) });
                   onQty('');
                 }}
               >

@@ -212,7 +212,7 @@ describe('decontul de TVA', () => {
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]?.body).toMatchObject({ value: '50', reason: 'Regularizare', rowVersion: 'V50' });
     await expectClean();
-    await waitFor(() => expect(field('tax.manualValue')).toHaveValue('50.00'));
+    await waitFor(() => expect(field('tax.manualValue')).toHaveValue('50,00'));
     type(field('tax.manualValue'), '12');
     changeReads({ '/api/finance/tax-returns/{id}': byId({ ...rows, ...changed('60') }) });
     await act(() => client.invalidateQueries());
@@ -242,7 +242,7 @@ describe('decontul de TVA', () => {
     type(field('tax.caen'), '4719');
     changeReads({ '/api/finance/vat-settings': { ...settings, prorataPercent: '70.00', caen: '4711' } });
     await act(() => client.invalidateQueries());
-    await waitFor(() => expect(field('tax.prorata')).toHaveValue('70.00'));
+    await waitFor(() => expect(field('tax.prorata')).toHaveValue('70,00'));
     save();
     await waitFor(() => expect(writes).toHaveLength(3));
     expect(writes[2]?.body).toMatchObject({ prorataPercent: '70.00', caen: '4719' });
@@ -542,7 +542,7 @@ describe('impozitul pe profit', () => {
 
     press(t('tax.edit'));
     await answerLeave(true);
-    await waitFor(() => expect(screen.getByLabelText(t('tax.amount'))).toHaveValue('20.00'));
+    await waitFor(() => expect(screen.getByLabelText(t('tax.amount'))).toHaveValue('20,00'));
     await settle();
     expect(unsavedChanges.any()).toBe(false);
     // La altă perioadă rândul deschis se închide: altfel s-ar salva pe ea.
@@ -816,7 +816,7 @@ describe('închiderea anului', () => {
     type(await amount(), '30');
     await expectSaveCycle(() => press(t('year.postReserve')));
     expect(writes.at(-1)?.body).toMatchObject({ amount: '30' });
-    expect(await amount()).toHaveValue('40.00');
+    expect(await amount()).toHaveValue('40,00');
   });
 
   it('alt an și închiderea întreabă de suma scrisă', async () => {
@@ -827,7 +827,7 @@ describe('închiderea anului', () => {
     await answerLeave(false);
     expect(await amount()).toHaveValue('30');
     await expectAsks(t('year.close'), 'POST /api/finance/fiscal-years/{year}/close');
-    expect(await amount()).toHaveValue('40.00');
+    expect(await amount()).toHaveValue('40,00');
     await expectClean();
     fireEvent.click(screen.getByText('2025'));
     expect(await screen.findByRole('region', { name: '2025' })).toBeInTheDocument();

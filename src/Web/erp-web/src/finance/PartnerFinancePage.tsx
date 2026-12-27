@@ -10,7 +10,7 @@ import { useDraftGuard } from '../components/useDraftGuard';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
-import { amountSign, minAmount, negateAmount, sumAmounts } from '../format/money';
+import { amountSign, minAmount, negateAmount, sumAmounts, decimalText } from '../format/money';
 import { formatAmount } from './cashApi';
 import { LoadError } from '../components/LoadError';
 import {
@@ -30,6 +30,7 @@ import {
   type PartnerAllocation,
 } from './settlementApi';
 import { useExclusive } from '../components/useExclusive';
+import { decimalForApi } from '../format/typedNumber';
 
 type Tab = 'open' | 'documents' | 'allocations' | 'profile';
 
@@ -497,7 +498,7 @@ function ProfileEditor({
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [draft, setDraft] = useState(profile);
+  const [draft, setDraft] = useState({ ...profile, penaltyRatePerDay: decimalText(profile.penaltyRatePerDay) });
   const [error, setError] = useState<string | undefined>();
   const guard = useDraftGuard(draft);
   const canEdit = user.permissions.includes('Fin.PartnerProfile.Manage');
@@ -514,7 +515,7 @@ function ProfileEditor({
             partnerId,
             role,
             autoAllocationMode: draft.autoAllocationMode,
-            penaltyRatePerDay: draft.penaltyRatePerDay.replace(',', '.'),
+            penaltyRatePerDay: decimalForApi(draft.penaltyRatePerDay),
             penaltyGraceDays: draft.penaltyGraceDays,
             penaltyCapAtPrincipal: draft.penaltyCapAtPrincipal,
             applyFixedRecoveryCost: draft.applyFixedRecoveryCost,

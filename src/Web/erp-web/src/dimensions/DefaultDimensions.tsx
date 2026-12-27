@@ -4,6 +4,7 @@ import { errorMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
@@ -78,6 +79,7 @@ function Editor({
   // Serverul nu tine o versiune a regulilor si le inlocuieste pe toate, deci ecranul opreste salvarea peste modificarea altcuiva (UI-18).
   const { draft, isDirty, isChanged, set, saved, reset } = useMergedDraft(rules, null, undefined, canManage, readAt);
   const { busy, error, setError, run } = useServerAction(key(source, sourceId));
+  useConflictError(isChanged, setError);
   const rows: Row[] = page.rows.map((r) => {
     const rule = draft[r.dimensionType];
     return { dimensionType: r.dimensionType, typeName: r.typeName, valueId: rule?.valueId ?? null, posting: rule?.posting ?? null };

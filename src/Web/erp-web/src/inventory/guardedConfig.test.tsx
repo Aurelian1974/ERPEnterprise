@@ -6,7 +6,7 @@ import { t, type TextKey } from '../i18n';
 import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, failWrites, noQuestion, showScreen, writes } from '../testing/formHarness';
 import { DepotsPage } from './DepotsPage';
 import { ItemStockTab } from './ItemStockTab';
-import { StockCustomersTab, StockGeneralTab, StockLotsTab, StockReportsTab } from './StockConfigTabs';
+import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReportsTab } from './StockConfigTabs';
 import { WarehousesPage } from './WarehousesPage';
 
 // Gestiunile, depozitele, tabul Stoc al articolului și configurarea stocurilor nu pierd fără întrebare ce s-a scris în ele (UI-18, R236).
@@ -597,6 +597,24 @@ describe('configurarea', () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith(t('inv.cfg.saved')));
   });
 
+  it('pragurile inventarului se arată cu virgulă și pleacă invariant', async () => {
+    const extras = {
+      countBlind: true,
+      countRecountPct: '1.125',
+      countRecountValue: '500',
+      countApprovalThreshold: '5000.5',
+      unidentifiedLotCloseCheck: 1,
+      reconciliationTime: '02:00',
+      noMovementDays: 180,
+    };
+    showScreen(<StockCountTab />, { reads: { [SETTINGS]: settings({ extras }) } });
+    await waitFor(() => expect(field('inv.cfg.recountPct')).toHaveValue('1,125'));
+    type(field('inv.cfg.recountValue'), '1.500,5');
+    save();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(lastWrite()?.body).toMatchObject({ extras: { ...extras, countRecountValue: '1500.5' } });
+  });
+
   it('metoda de descărcare, salvată separat, nu pierde setările scrise', async () => {
     await general();
     type(days(), '12');
@@ -710,9 +728,9 @@ describe('configurarea', () => {
     press(t('common.save'), area());
     expect(area().getByText(t('inv.cfg.buckets.pct'))).toBeInTheDocument();
     expect(writes).toHaveLength(0);
-    type(area().getAllByLabelText(t('inv.cfg.depreciationPct'))[1] as HTMLElement, '20');
+    type(area().getAllByLabelText(t('inv.cfg.depreciationPct'))[1] as HTMLElement, '12,5');
     await expectSaveCycle(() => press(t('common.save'), area()));
-    expect(lastWrite()?.body).toEqual({ buckets: [buckets[0], { fromDays: 90, depreciationPct: '20' }] });
+    expect(lastWrite()?.body).toEqual({ buckets: [buckets[0], { fromDays: 90, depreciationPct: '12.5' }] });
     await waitFor(() => expect(area().getAllByLabelText(t('inv.cfg.depreciationPct'))).toHaveLength(1));
   });
 

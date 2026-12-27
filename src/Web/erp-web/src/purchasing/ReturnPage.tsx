@@ -3,16 +3,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { useErrorStop } from '../components/useErrorStop';
 import { useLeave } from '../components/useLeave';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
-import { t } from '../i18n';
-import { useWarehouses } from '../inventory/inventoryApi';
+import { t, type TextKey } from '../i18n';
+import { useWarehouses, quantityForEdit } from '../inventory/inventoryApi';
 import { isoToRo } from '../partners/partnerModel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
-import { problemText } from './purchasingApi';
+import { parseDecimal, problemText } from './purchasingApi';
 import { receiptKeys, receiptLabel } from './receiptsApi';
 import {
   RETURN_STATUS_LABEL,
@@ -78,13 +79,15 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
   const leave = useLeave();
   const queryClient = useQueryClient();
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useServerAction(returnKeys.all, receiptKeys.all, trailKeys.all);
+  const stopped = useErrorStop();
+  const { error, setError, busy, run } = useServerAction(returnKeys.all, receiptKeys.all, trailKeys.all);
   const draft = h.status === ReturnStatus.draft;
   const canEdit = draft && permissions.includes('Purch.Return.Edit');
   const lines = byLine(ret.lines);
-  const read: Quantities = Object.fromEntries(lines.map(({ line, key }) => [key, qtyText(line.qty)]));
+  const read: Quantities = Object.fromEntries(lines.map(({ line, key }) => [key, quantityForEdit(line.qty)]));
   const form = useMergedDraft(read, h.rowVersion, undefined, canEdit);
   const dirty = form.isDirty;
+  const isWrong = (key: string) => !(parseDecimal(form.draft[key] ?? read[key] ?? '') > 0);
   const warehouse = warehouses.data?.warehouses.find((w) => w.id === h.warehouseId);
 
   /** Pleacă numai cantitățile schimbate, ca text; celelalte rămân cele de pe server, nu textul lor formatat. */
@@ -106,6 +109,14 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
       await queryClient.invalidateQueries({ queryKey: returnKeys.all });
       throw e;
     }
+  };
+  /** Salvarea și validarea pleacă numai cu toate cantitățile citite. */
+  const start = (work: () => Promise<unknown>, done: TextKey) => {
+    if (stopped(canEdit && lines.some(({ key }) => isWrong(key)))) {
+      setError(t('purch.return.qtyInvalid'));
+      return;
+    }
+    void run(work, done);
   };
   const cancel = async () => {
     form.reset();
@@ -150,12 +161,12 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
         <ErrorBanner message={error} />
         <div className="actions">
           {canEdit && (
-            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => void run(save, 'purch.return.saved')}>
+            <button type="button" className="btn" disabled={busy || !dirty} onClick={() => start(save, 'purch.return.saved')}>
               {t('purch.return.act.save')}
             </button>
           )}
           {draft && permissions.includes('Purch.Return.Validate') && (
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void run(validate, 'purch.return.validated')}>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => start(validate, 'purch.return.validated')}>
               {t('purch.return.act.validate')}
             </button>
           )}
@@ -202,7 +213,8 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
                       className="cell-input num"
                       aria-label={t('purch.return.qtyOf', { item: l.variantCode })}
                       inputMode="decimal"
-                      value={form.draft[key] ?? qtyText(l.qty)}
+                      aria-invalid={isWrong(key)}
+                      value={form.draft[key] ?? quantityForEdit(l.qty)}
                       onChange={(e) => form.set({ [key]: e.target.value })}
                     />
                   ) : (

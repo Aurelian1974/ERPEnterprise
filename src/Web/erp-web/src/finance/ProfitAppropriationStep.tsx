@@ -14,6 +14,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { fileToBase64 } from './bankApi';
 import { formatAmount } from './cashApi';
 import { downloadFile } from './paymentOrderApi';
+import { decimalForApi } from '../format/typedNumber';
 
 type Line = { readonly key: number; accountCode: string; amountRon: string; partner: { id: number; name: string } | undefined };
 
@@ -99,7 +100,7 @@ export function ProfitAppropriationStep({ year, canDraft }: { readonly year: num
               content: await fileToBase64(file),
               lines: lines.map((l) => ({
                 accountId: allowed.get(l.accountCode.trim())?.id ?? 0,
-                amountRon: l.amountRon.trim().replace(',', '.'),
+                amountRon: decimalForApi(l.amountRon),
                 partnerId: l.partner?.id ?? null,
               })),
             },

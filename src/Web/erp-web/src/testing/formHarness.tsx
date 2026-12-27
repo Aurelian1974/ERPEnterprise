@@ -103,8 +103,10 @@ const nativeField = <T extends FieldValues>({ control, name, label, numeric }: N
     )}
   />
 );
+/** Caseta de text pastreaza textul scris si cand e numerica (`numeric` acolo numai o marcheaza); numai lista alege un numar. */
+const nativeText = <T extends FieldValues>(props: NativeField<T>) => nativeField({ ...props, numeric: false });
 /** Campurile comune legate de React Hook Form, ca o caseta obisnuita. */
-export const fieldMock = { TextField: nativeField, SelectField: nativeField, DateField: nativeField };
+export const fieldMock = { TextField: nativeText, SelectField: nativeField, DateField: nativeField };
 
 interface Screen {
   readonly reads: Readonly<Record<string, Answer>>;

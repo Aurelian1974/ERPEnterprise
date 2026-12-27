@@ -21,6 +21,8 @@ import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { fileToBase64 } from './bankApi';
 import { downloadFile } from './paymentOrderApi';
+import { decimalText } from '../format/money';
+import { decimalForApi } from '../format/typedNumber';
 
 type Simulation = components['schemas']['SimulationDto'];
 
@@ -320,7 +322,7 @@ function RuleForm({
   const [active, setActive] = useState(rule?.isActive ?? true);
   const [note, setNote] = useState(rule?.note ?? '');
   const [targets, setTargets] = useState<readonly { accountId: number | ''; percent: string }[]>(
-    rule?.targets.map((x) => ({ accountId: x.accountId, percent: x.percent })) ?? [{ accountId: '', percent: '100' }],
+    rule?.targets.map((x) => ({ accountId: x.accountId, percent: decimalText(x.percent) })) ?? [{ accountId: '', percent: '100' }],
   );
   const [error, setError] = useState<string | undefined>();
   const guard = useDraftGuard(
@@ -387,7 +389,7 @@ function RuleForm({
         validTo: validTo === '' ? null : validTo,
         isActive: active,
         note: note.trim() === '' ? null : note.trim(),
-        targets: targets.filter((x) => x.accountId !== '').map((x) => ({ accountId: Number(x.accountId), percent: x.percent })),
+        targets: targets.filter((x) => x.accountId !== '').map((x) => ({ accountId: Number(x.accountId), percent: decimalForApi(x.percent) })),
         rowVersion: rule?.rowVersion ?? null,
       };
       const saved =
@@ -545,6 +547,7 @@ function RuleForm({
             </select>
             <input
               className="cell-input"
+              inputMode="decimal"
               value={x.percent}
               disabled={!canManage}
               aria-label={t('map.percent')}

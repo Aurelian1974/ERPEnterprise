@@ -416,7 +416,7 @@ describe('fișa necesarului', () => {
     expect(lastBody()).toMatchObject({ lineId: 1, qtyBase: '12' });
     expect(document.activeElement).toBe(next);
     expect(qty(1)).toBe(next);
-    expect(qty().value).toBe('12.000000');
+    expect(qty().value).toBe('12');
     await expectClean();
   });
 
@@ -462,7 +462,7 @@ describe('fișa necesarului', () => {
     await expectDirty();
     write(0, '');
     act(() => qty().blur());
-    expect(qty().value).toBe('20.000000');
+    expect(qty().value).toBe('20');
     await expectClean();
     expect(sent()).toEqual([]);
     write(0, '21');
@@ -471,14 +471,24 @@ describe('fișa necesarului', () => {
     expect(lastBody()).toMatchObject({ lineId: 1, qtyBase: '21' });
   });
 
+  it.each(['abc', '12 buc', '-5'])('„%s” rămâne în câmp, cu refuzul spus la ieșire; nu se trimite nimic', async (text) => {
+    await open();
+    write(0, text);
+    act(() => qty().blur());
+    expect(await screen.findByText(t('purch.need.qtyInvalid'))).toBeInTheDocument();
+    expect(qty().value).toBe(text);
+    expect(sent()).toEqual([]);
+    await expectDirty();
+  });
+
   it('aceeași cantitate scrisă altfel nu se trimite și nu rămâne ca modificare', async () => {
     await open();
-    write(0, '10');
+    write(0, '10,0');
     await expectDirty();
     act(() => qty().blur());
     await expectClean();
     expect(sent()).toEqual([]);
-    expect(qty().value).toBe('10.000000');
+    expect(qty().value).toBe('10');
   });
 
   it('cantitatea nesalvată a unui rând nu împiedică alt rând; validarea întreabă de ea', async () => {
@@ -499,7 +509,7 @@ describe('fișa necesarului', () => {
     press('purch.need.act.validate');
     await answerLeave(true);
     await waitFor(() => expect(sent().map((w) => w.call)).toEqual([VALIDATE]));
-    expect(qty().value).toBe('10.000000');
+    expect(qty().value).toBe('10');
     await settle();
     expect(unsavedChanges.any()).toBe(false);
   });
@@ -561,7 +571,7 @@ describe('fișa necesarului', () => {
     // Recitirea reușită înlocuiește ce se ținea minte cu ce e pe server.
     changeReads({ [NEED]: need([needLine(1, { qtyBase: '15.000000', action: 2 }), needLine(2, uncoded)]) });
     await rereadAll(client);
-    expect([qty().value, action().value, input('partener').value]).toEqual(['15.000000', '2', '']);
+    expect([qty().value, action().value, input('partener').value]).toEqual(['15', '2', '']);
   });
 
   it('un coleg schimbă necesarul: cantitatea începută rămâne, celelalte se actualizează; după validare dispare', async () => {
@@ -569,7 +579,7 @@ describe('fișa necesarului', () => {
     write(0, '12');
     changeReads({ [NEED]: need([needLine(1), needLine(2, { qtyBase: '20.000000' })]) });
     await rereadAll(client);
-    expect([qty(0).value, qty(1).value]).toEqual(['12', '20.000000']);
+    expect([qty(0).value, qty(1).value]).toEqual(['12', '20']);
     changeReads({ [NEED]: need([needLine(1), needLine(2)], 3) });
     await rereadAll(client);
     await expectClean();

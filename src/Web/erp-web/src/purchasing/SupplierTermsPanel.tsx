@@ -13,7 +13,7 @@ import { useTradeNomenclatures } from './importApi';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { usePaymentMethods } from '../sales/salesApi';
 import { useOrderSupplierTerms } from './ordersApi';
-import { problemText } from './purchasingApi';
+import { problemText, parseDecimal } from './purchasingApi';
 
 type Terms = components['schemas']['SupplierTermsDetail'];
 type SaveTerms = components['schemas']['SaveSupplierTerms'];
@@ -49,7 +49,6 @@ interface Draft {
 type NumberField = 'paymentTermDays' | 'leadTimeDays' | 'minOrderAmount' | 'receiptTolerancePct' | 'receiptMinShelfLifePct';
 
 const text = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value).replace('.', ','));
-const parse = (value: string) => Number(value.trim().replace(',', '.'));
 
 function draftOf(terms: Terms): Draft {
   return {
@@ -87,8 +86,8 @@ function validate(d: Draft): Partial<Record<NumberField | 'blockReason', TextKey
   const optional = (key: 'minOrderAmount' | 'receiptTolerancePct' | 'receiptMinShelfLifePct', max?: number) => {
     const value = d[key].trim();
     if (value === '') return;
-    const n = parse(value);
-    if (!/^\d+([.,]\d+)?$/.test(value) || Number.isNaN(n) || (max !== undefined && n > max)) {
+    const n = parseDecimal(value);
+    if (Number.isNaN(n) || (max !== undefined && n > max)) {
       errors[key] = max === undefined ? 'purch.st.err.amount' : 'purch.st.err.pct';
     }
   };
@@ -103,7 +102,7 @@ function validate(d: Draft): Partial<Record<NumberField | 'blockReason', TextKey
 
 function toSave(partnerId: number, terms: Terms, d: Draft, rowVersion: string | null): SaveTerms {
   const optionalText = (value: string) => (value.trim() === '' ? null : value.trim());
-  const optionalNumber = (value: string) => (value.trim() === '' ? null : parse(value));
+  const optionalNumber = (value: string) => (value.trim() === '' ? null : parseDecimal(value));
   return {
     partnerId,
     currencyCode: d.currencyCode,

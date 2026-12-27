@@ -9,6 +9,8 @@ import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { useExclusive } from '../components/useExclusive';
+import { decimalForApi } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 type Settings = components['schemas']['FxSettingsDto'];
 
@@ -27,22 +29,26 @@ export function FxSettingsTab({ canSave }: { readonly canSave: boolean }) {
   return <Form initial={settings.data} canSave={canSave} />;
 }
 
+const toDraft = (settings: Settings): Settings => ({ ...settings, crossCurrencyMarkupPercent: decimalText(settings.crossCurrencyMarkupPercent) });
+
 function Form({ initial, canSave }: { readonly initial: Settings; readonly canSave: boolean }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [draft, setDraft] = useState<Settings>(initial);
+  const [draft, setDraft] = useState<Settings>(() => toDraft(initial));
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
-  const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial));
+  const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(toDraft(initial)));
 
   const save = exclusive(async () => {
     setError(undefined);
     setBusy(true);
     try {
-      const saved = unwrap(await api.PUT('/api/finance/fx/settings', { body: draft }));
+      const saved = unwrap(
+        await api.PUT('/api/finance/fx/settings', { body: { ...draft, crossCurrencyMarkupPercent: decimalForApi(draft.crossCurrencyMarkupPercent) } }),
+      );
       guard.markClean();
-      setDraft(saved);
+      setDraft(toDraft(saved));
       queryClient.setQueryData(['finance', 'fx', 'settings'], saved);
       notify(t('fx.set.saved'));
     } catch (e) {

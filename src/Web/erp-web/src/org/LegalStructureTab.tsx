@@ -11,6 +11,7 @@ import { orgApi, orgKeys, type OrgLookups, type Shareholding } from './orgApi';
 import { countryOptions } from './OrgForms';
 import type { OrgTree } from './orgTree';
 import { useRowForm } from '../components/recordForms';
+import { decimalForApi, isMoney, typedNumber, typedNumberError } from '../format/typedNumber';
 
 function LegalTree({ nodes }: { readonly nodes: readonly LegalNode[] }) {
   return (
@@ -37,8 +38,8 @@ function LegalTree({ nodes }: { readonly nodes: readonly LegalNode[] }) {
 const percent = z
   .string()
   .trim()
-  .refine((v) => /^\d{1,3}([.,]\d{1,2})?$/.test(v) && Number(v.replace(',', '.')) > 0 && Number(v.replace(',', '.')) <= 100, t('validation.percent'))
-  .transform((v) => v.replace(',', '.'));
+  .refine((v) => isMoney(v, 3) && typedNumber(v) > 0 && typedNumber(v) <= 100, { error: typedNumberError(t('validation.percent')) })
+  .transform(decimalForApi);
 
 const shareholdingSchema = z
   .object({
@@ -223,7 +224,7 @@ export function LegalStructureTab({
                   <TextField control={form.control} name="externalHolderFiscalCode" label={t('shareholding.externalFiscalCode')} upper />
                 </>
               )}
-              <TextField control={form.control} name="capitalPercent" label={t('shareholding.percent')} />
+              <TextField control={form.control} name="capitalPercent" numeric label={t('shareholding.percent')} />
             </div>
             <div className="actions end">
               <button type="button" className="btn ghost" onClick={close}>

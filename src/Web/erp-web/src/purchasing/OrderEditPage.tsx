@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { openPdf } from '../api/download';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { FieldHelp, PageHelp } from '../components/PageHelp';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -79,6 +80,7 @@ export function EditOrderPage() {
 }
 
 function OrderForm({ initial, currencyLocked = false }: { readonly initial: OrderDraft; readonly currencyLocked?: boolean }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const leave = useLeave();
   const currencies = useCurrencies();
@@ -147,7 +149,7 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
 
   const save = async () => {
     setShowErrors(true);
-    if (orderHasErrors(errors)) return;
+    if (stopped(orderHasErrors(errors))) return;
     let savedId = 0;
     const done = await run(
       () => orderSaveApi.save(toSaveOrder({ ...draft, currencyCode: currency, paymentTermDays: paymentTerm })),

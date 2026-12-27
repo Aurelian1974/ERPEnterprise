@@ -1,4 +1,5 @@
 import { formatAmount } from './cashApi';
+import { typedDecimal } from '../format/typedNumber';
 
 /** O linie de nota, cat ii trebuie formulei si echilibrului: contul, partea (1 debit, 2 credit) si suma invarianta („1234.50”). */
 export interface EntryLine {
@@ -9,8 +10,8 @@ export interface EntryLine {
 
 /** Suma invarianta in bani (intregi), ca echilibrul sa nu depinda de virgula mobila; null daca textul nu e o suma. */
 export function toCents(value: string): number | null {
-  const text = value.trim().replace(/\s/g, '').replace(',', '.');
-  if (!/^-?\d+(\.\d{1,2})?$/.test(text)) {
+  const text = typedDecimal(value);
+  if (text === undefined || !/^-?\d+(\.\d{1,2})?$/.test(text)) {
     return null;
   }
   const negative = text.startsWith('-');

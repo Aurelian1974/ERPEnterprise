@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { signInFirstTime, todayRo } from './helpers';
 
 // Mijloace fixe M2 (pasul M2.7g): o fisa noua (intrare MFI-PRD validata prin API), ecranele partii deschise si fotografiate pentru verificarea vizuala
 // (test-results/fa-m2/*.png), eticheta PDF tiparita din fisa si jurnalul ei. Firma 1 a bazei E2E.
@@ -58,7 +58,7 @@ async function newAsset(page: Page, name: string): Promise<{ readonly assetId: n
     expect(created.ok(), await created.text()).toBeTruthy();
     employee = ((await created.json()) as { id: number }).id;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRo();
   const created = await page.request.post('/api/fixed-assets/intakes', {
     headers,
     data: {

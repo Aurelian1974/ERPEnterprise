@@ -13,6 +13,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { GroupAccountsSection } from './GroupAccountsSection';
 
@@ -324,6 +325,7 @@ function DefaultCostCenter({ canManage }: { readonly canManage: boolean }) {
     defaults.dataUpdatedAt,
   );
   const [error, setError] = useState<string | undefined>();
+  useConflictError(isChanged, setError);
   if (defaults.data === undefined) {
     return defaults.isError ? <LoadError message={defaults.error.message} onRetry={() => void defaults.refetch()} /> : null;
   }

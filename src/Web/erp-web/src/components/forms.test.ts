@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
+import { t } from '../i18n';
 import { applyServerErrors, money } from './forms';
 
 describe('formulare', () => {
@@ -44,6 +45,8 @@ describe('formulare', () => {
   it('suma în format românesc pleacă la API ca șir zecimal invariant', () => {
     expect(money.parse('200,50')).toBe('200.50');
     expect(money.parse('')).toBeNull();
-    expect(money.safeParse('1.234,56').success).toBe(false);
+    expect(money.parse('1.234,56')).toBe('1234.56');
+    expect(money.safeParse('1.234').error?.issues[0]?.message).toBe('„1.234” se poate citi în două feluri. Scrieți 1234 sau 1,234.');
+    expect(money.safeParse('1,234').error?.issues[0]?.message).toBe(t('validation.money'));
   });
 });

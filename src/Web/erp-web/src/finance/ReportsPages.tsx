@@ -19,6 +19,7 @@ import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { decimalForApi } from '../format/typedNumber';
 
 type ReportRow = components['schemas']['ReportRowDto'];
 type ReportColumnDef = components['schemas']['ReportColumnDto'];
@@ -1152,7 +1153,7 @@ function ManualValues({
             type="button"
             className="btn"
             disabled={element === '' || value.trim() === '' || reason.trim() === ''}
-            onClick={() => save(element, value.trim().replace(',', '.'), reason.trim())}
+            onClick={() => save(element, decimalForApi(value), reason.trim())}
           >
             {t('stmt.addManual')}
           </button>

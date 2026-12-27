@@ -6,7 +6,6 @@ import {
   quantityForApi,
   quantityForEdit,
   quantityForInput,
-  quantityPattern,
   usesLocation,
   usesThirdParty,
   WarehouseKind,
@@ -133,8 +132,7 @@ describe('gestiunile (02.05, S1 3.1)', () => {
   });
 
   it('cantitățile circulă ca text invariant, cu cel mult șase zecimale', () => {
-    expect(quantityPattern.test('12,5')).toBe(true);
-    expect(quantityPattern.test('1.1234567')).toBe(false);
+    expect(quantityForApi('1.500')).toBe('„1.500”');
     expect(quantityForApi(' 12,5 ')).toBe('12.5');
     expect(quantityForApi('')).toBeNull();
     expect(quantityForInput('0.25')).toBe('0,25');

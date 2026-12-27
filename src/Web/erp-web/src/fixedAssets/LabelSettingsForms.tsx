@@ -8,6 +8,7 @@ import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import { fixedAssetKeys } from './fixedAssetsApi';
 import { PdfButton } from './PdfButton';
+import { decimalForApi, typedNumber } from '../format/typedNumber';
 
 // Editarea formatelor de etichetă și a seriilor de numere de inventar (02.15 M1 3.8, 3.10; pasul M7.7b): aceleași reguli ca validatoarele serverului.
 
@@ -90,7 +91,7 @@ const saveSeries = async (body: InventoryNumberSeries) =>
     ? unwrap(await api.POST('/api/fixed-assets/inventory-number-series', { body }))
     : unwrap(await api.PUT('/api/fixed-assets/inventory-number-series/{id}', { params: { path: { id: body.id } }, body }));
 
-const numberOf = (text: string) => (text.trim() === '' ? Number.NaN : Number(text.replace(',', '.')));
+const numberOf = (text: string) => typedNumber(text);
 
 export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFormat; readonly onDone: () => void }) {
   const [draft, setDraft] = useState(initial);
@@ -155,7 +156,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
           defaultValue={draft.widthMm.replace('.', ',')}
           disabled={locked}
           aria-invalid={errors.size !== undefined}
-          onChange={(e) => set({ widthMm: e.target.value.trim().replace(',', '.') })}
+          onChange={(e) => set({ widthMm: decimalForApi(e.target.value) })}
         />
       </label>
       <label className="stacked">
@@ -166,7 +167,7 @@ export function LabelFormatForm({ initial, onDone }: { readonly initial: LabelFo
           defaultValue={draft.heightMm.replace('.', ',')}
           disabled={locked}
           aria-invalid={errors.size !== undefined}
-          onChange={(e) => set({ heightMm: e.target.value.trim().replace(',', '.') })}
+          onChange={(e) => set({ heightMm: decimalForApi(e.target.value) })}
         />
         {errors.size !== undefined && (
           <span className="field-error" role="alert">

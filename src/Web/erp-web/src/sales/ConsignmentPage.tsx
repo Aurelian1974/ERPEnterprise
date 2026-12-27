@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -48,6 +49,7 @@ const thisMonth = () => ({ from: todayIso().slice(0, 8) + '01', to: todayIso() }
 
 /** Consignatie (v4-08): stocul la client in gestiunea „La terti”, avizele de consignatie, rapoartele de consum (sursa facturii FV-CSG). */
 export function ConsignmentPage() {
+  const stopped = useErrorStop();
   const user = useCurrentUser();
   const can = user.data?.permissions.includes('Sales.Consignment.Manage') ?? false;
   const warehouses = useWarehouses('');
@@ -76,7 +78,7 @@ export function ConsignmentPage() {
   const consignmentNotes = (notes.data ?? []).filter((n) => n.isConsignment);
   const saveReport = () => {
     setShow(true);
-    if (site === undefined || partnerId === undefined || draft.bad.length > 0 || draft.lines.length === 0) return;
+    if (stopped(draft.bad.length > 0) || site === undefined || partnerId === undefined || draft.lines.length === 0) return;
     void run(
       () =>
         deliveryApi.saveReport({

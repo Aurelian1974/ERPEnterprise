@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { signInFirstTime, todayRo } from './helpers';
 
 // Mijloace fixe M5 (pasul M5.7b, fluxurile criteriilor 02.15-M5-A1…A8): o fisa noua (intrarea si PIF-ul prin API), lipsa IMF-LIP neimputabila creata
 // prin API si validata din ecranul „Iesiri” (nota cu valoarea neta de pe server), apoi registrul iesirilor, imputarile si istoricul fisei; ecranele
@@ -23,7 +23,7 @@ async function apiHeaders(page: Page): Promise<Record<string, string>> {
 }
 
 function monthStart(offset: number): string {
-  const now = new Date();
+  const now = new Date(todayRo());
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 10);
 }
 
@@ -151,7 +151,7 @@ test('Lipsa neimputabilă validată din „Ieșiri” → registrul ieșirilor �
   expect(shortageTx, JSON.stringify(asset.lookups.transactions.map((x) => x.code))).toBeDefined();
 
   // Lipsa IMF-LIP (până la M7 se creează manual), neimputabilă, cu data de azi.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRo();
   const created = await page.request.post('/api/fixed-assets/disposals', {
     headers: asset.headers,
     data: {

@@ -6,6 +6,7 @@ import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useAnnouncedAction } from '../components/useServerAction';
 import { moduleName, t, type TextKey } from '../i18n';
@@ -450,6 +451,7 @@ export function RolesByUser({
   const { draft, base, isDirty, isChanged, set, reset } = useMergedDraft(server, null, 'form', !readOnly);
   const [status, setStatus] = useState<string>(t('role.hint.users'));
   const { busy, error, setError, run } = useAnnouncedAction(roleKeys.all);
+  useConflictError(isChanged, setError);
 
   const groups = allGroups.filter((g) => module === '' || g.module === module);
   const columns = columnsOf(groups);

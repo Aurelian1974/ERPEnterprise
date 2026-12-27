@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signInFirstTime } from './helpers';
+import { newFiscalCode, signInFirstTime, todayRo } from './helpers';
 
 // Vanzari V6.2: ecranele retururilor si ale notelor de credit (v6-01…v6-08) pe baza de dezvoltare (build/dev-sample-data.sql), firma EXD (1).
 const company = 1;
@@ -71,7 +71,7 @@ async function validatedInvoice(page: Page): Promise<{ id: number; customer: str
   expect(rate, 'cota S21').toBeDefined();
   expect(uom, 'o unitate de măsură').toBeDefined();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayRo();
   const saved = await page.request.post('/api/sales/invoices', {
     headers,
     data: {

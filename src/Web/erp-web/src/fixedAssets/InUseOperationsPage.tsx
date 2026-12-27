@@ -11,7 +11,7 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { dateText } from '../sales/salesApi';
-import { quantityText } from '../format/money';
+import { quantityText, decimalText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
@@ -302,7 +302,7 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
     recordId: l.inUseRecordId,
     label: `${l.itemCode} · ${l.itemName}${l.individualNumber == null ? '' : ` (${l.individualNumber})`}`,
     available: l.recordQuantity,
-    quantity: l.quantity,
+    quantity: decimalText(l.quantity),
     toEmployeeId: l.toEmployeeId ?? null,
     toLocationId: l.toLocationId ?? null,
     fromLocationId: l.fromLocationId,
@@ -311,7 +311,7 @@ const draftOf = (document: InUseOperation | undefined): InUseOperationDraft => (
     treatment: l.treatment ?? null,
     chargeEmployeeId: l.chargeEmployeeId ?? null,
     chargePartner: l.chargePartnerId == null ? null : { id: l.chargePartnerId, name: l.chargePartnerName ?? '' },
-    chargeAmount: l.chargeAmount == null ? '' : l.chargeAmount,
+    chargeAmount: l.chargeAmount == null ? '' : decimalText(l.chargeAmount),
     dueDate: l.dueDate ?? '',
     decisionRef: l.decisionRef ?? '',
   })),
@@ -380,7 +380,7 @@ function OperationForm({
           recordId: r.id,
           label: `${r.itemCode} · ${r.itemName}${r.individualNumber == null ? '' : ` (${r.individualNumber})`}`,
           available: r.quantity,
-          quantity: r.quantity,
+          quantity: decimalText(r.quantity),
           toEmployeeId: null,
           toLocationId: null,
           fromLocationId: r.locationId,

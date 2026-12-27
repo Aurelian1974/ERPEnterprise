@@ -6,6 +6,7 @@ import { companyStore } from '../app/company';
 import { contextOptions, nodeStore, useContextNode } from '../app/node';
 import { isWriting, watchWrites } from '../api/pendingWrites';
 import { useNotifier } from '../components/Notifier';
+import { screenLock } from '../components/screenLock';
 import { ConfirmLeaveDialog, unsavedChanges } from '../components/UnsavedChanges';
 import { DropDownButtonComponent, type MenuEventArgs } from '@syncfusion/ej2-react-splitbuttons';
 import type { CurrentUser } from '../api/session';
@@ -119,6 +120,8 @@ export function Header({ user }: { readonly user: CurrentUser }) {
       }
       unsavedChanges.clear();
       companyStore.rememberForReload(next.id);
+      // Pana se descarca pagina, un clic ar porni o scriere al carei raspuns nu s-ar mai vedea; blocarea o ridica reincarcarea.
+      screenLock.acquire();
       if (pathname === companiesPath) {
         // Ecranul Firme arata firma aleasa, nu nodul ramas in adresa.
         browser.replace(`${companiesPath}?nod=${nodeId('company', next.id)}`);

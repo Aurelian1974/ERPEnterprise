@@ -1,9 +1,10 @@
-import { decimalOf, inputNumber } from '../format/money';
+import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import { t } from '../i18n';
 import type { components } from '../api/schema';
+import { typedNumber } from '../format/typedNumber';
 
 export type PurchaseSettings = components['schemas']['PurchaseSettingsDto'];
 export type SavePurchaseSettings = components['schemas']['SavePurchaseSettings'];
@@ -113,10 +114,10 @@ export const NEED_INTEGER_LIMITS = {
 } as const;
 export const QUOTE_WEIGHT_KEYS = ['quoteWeightPrice', 'quoteWeightLeadTime', 'quoteWeightPaymentTerm', 'quoteWeightRating'] as const;
 
-/** Numar din text romanesc („0,50”) sau invariant („0.50”); gol sau invalid → NaN. */
+/** Numar nenegativ din text romanesc („0,50”) sau invariant („0.50”); gol, invalid sau ambiguu → NaN. */
 export function parseDecimal(text: string): number {
-  const value = text.trim().replace(',', '.');
-  return value === '' || !/^\d+(\.\d+)?$/.test(value) ? Number.NaN : inputNumber(Number(value));
+  const value = typedNumber(text);
+  return value >= 0 ? value : Number.NaN;
 }
 
 export const decimalText = (value: number | string) => String(value).replace('.', ',');

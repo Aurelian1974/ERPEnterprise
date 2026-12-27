@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
@@ -334,6 +335,7 @@ function toSave(d: InvoiceDraft, transactionTypeId: number | null, withDelivery:
  * /api/sales/asset-sale-invoices si lista din Mijloace fixe.
  */
 export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }) {
+  const stopped = useErrorStop();
   const [params] = useSearchParams();
   const tx = Number(params.get('tx')) || undefined;
   const withDelivery = !narrow && params.get('livrare') === '1';
@@ -367,7 +369,7 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
     );
   const save = () => {
     setShow(true);
-    if (errors.partner || errors.warehouse || errors.lines) return;
+    if (stopped(errors.partner || errors.warehouse || errors.lines)) return;
     const body = toSave(d, tx ?? null, withDelivery, assetSale);
     void run(
       () => (narrow ? assetSaleInvoicesApi.save(body) : invoicesApi.save(body)),

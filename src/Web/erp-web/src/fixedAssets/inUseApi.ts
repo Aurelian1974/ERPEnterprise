@@ -1,10 +1,10 @@
-import { decimalOf } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { downloadFile, fileToBase64 } from '../api/download';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { recoveryBody, recoveryErrors, type RecoveryDraft, type RecoveryErrorKey } from './disposalsApi';
+import { decimalForApi, isQuantity, typedNumber } from '../format/typedNumber';
 
 // Mijloace fixe › Obiecte de inventar (02.15 M6; machetele m6-01, m6-02; pasul M6.1): pozițiile în folosință și darea în folosință (OBF).
 
@@ -50,9 +50,8 @@ export interface InUseDraft {
 
 export type InUseErrorKey = 'fa.mvm.dateRequired' | 'fa.mvm.linesRequired' | 'fa.inuse.itemRequired' | 'fa.inuse.quantityInvalid' | 'fa.inuse.valueInvalid';
 
-const decimalPattern = /^\d+([.,]\d{1,6})?$/;
-const positive = (value: string) => decimalPattern.test(value.trim()) && Number(value.trim().replace(',', '.')) > 0;
-const nonNegative = (value: string) => decimalPattern.test(value.trim());
+const nonNegative = isQuantity;
+const positive = (value: string) => nonNegative(value) && typedNumber(value) > 0;
 
 /** Erorile ciornei înainte de salvare; liniile fără primitor sunt permise în ciornă (lista „De dat în folosință”), validarea le refuză. */
 export function inUseErrors(draft: InUseDraft): InUseErrorKey[] {
@@ -73,7 +72,7 @@ export const pendingLines = (lines: readonly { readonly employeeId: number | nul
 export function splitLine(lines: readonly InUseLineDraft[], lineNumber: number): InUseLineDraft[] {
   const index = lines.findIndex((l) => l.lineNumber === lineNumber);
   const line = lines[index];
-  const quantity = Number(line?.quantity.replace(',', '.'));
+  const quantity = typedNumber(line?.quantity ?? '');
   if (line === undefined || !Number.isInteger(quantity) || quantity < 2) {
     return [...lines];
   }
@@ -82,8 +81,6 @@ export function splitLine(lines: readonly InUseLineDraft[], lineNumber: number):
   copy.splice(index, 1, { ...line, quantity: '1' }, { ...line, lineNumber: next, quantity: String(quantity - 1), employeeId: null, locationId: null });
   return copy;
 }
-
-const decimal = (value: string) => Number(value.trim().replace(',', '.'));
 
 export const inUseKeys = {
   all: ['fixed-assets', 'in-use'] as const,
@@ -161,8 +158,8 @@ const lines = (d: InUseDraft) =>
     sourceLineId: l.sourceLineId,
     itemId: l.itemId ?? 0,
     itemVariantId: null,
-    quantity: decimalOf(decimal(l.quantity)),
-    unitValue: decimalOf(decimal(l.unitValue)),
+    quantity: decimalForApi(l.quantity),
+    unitValue: decimalForApi(l.unitValue),
     employeeId: l.employeeId,
     locationId: l.locationId,
     costCenterId: l.costCenterId,
@@ -318,7 +315,7 @@ export function inUseOperationErrors(draft: InUseOperationDraft): InUseOperation
   if (draft.date === '') errors.push('fa.mvm.dateRequired');
   if (draft.lines.length === 0) errors.push('fa.mvm.linesRequired');
   if (draft.lines.some((l) => !positive(l.quantity))) errors.push('fa.inuse.quantityInvalid');
-  else if (draft.lines.some((l) => decimal(l.quantity) > decimal(l.available))) errors.push('fa.inuse.op.quantityExceeds');
+  else if (draft.lines.some((l) => typedNumber(l.quantity) > Number(l.available))) errors.push('fa.inuse.op.quantityExceeds');
   if (draft.kind === 1 && draft.lines.some((l) => l.toEmployeeId === null && l.toLocationId === null)) errors.push('fa.inuse.op.receiverRequired');
   if (draft.kind === 2 && draft.lines.some((l) => l.toLocationId === null)) errors.push('fa.inuse.op.locationRequired');
   if (draft.kind === 4 && draft.lines.some((l) => l.treatment === null)) errors.push('fa.inuse.op.treatmentRequired');
@@ -366,7 +363,7 @@ export const operationLines = (d: InUseOperationDraft) =>
   d.lines.map((l) => ({
     lineNumber: l.lineNumber,
     inUseRecordId: l.recordId,
-    quantity: decimalOf(decimal(l.quantity)),
+    quantity: decimalForApi(l.quantity),
     toEmployeeId: d.kind === 1 ? l.toEmployeeId : null,
     toLocationId: d.kind <= 2 ? l.toLocationId : null,
     toCostCenterId: d.kind === 1 || (d.kind === 4 && l.treatment === 1) ? l.toCostCenterId : null,
@@ -374,7 +371,7 @@ export const operationLines = (d: InUseOperationDraft) =>
     treatment: d.kind === 4 ? l.treatment : null,
     chargeEmployeeId: d.kind === 4 && l.treatment === 1 ? l.chargeEmployeeId : null,
     chargePartnerId: d.kind === 4 && l.treatment === 1 && l.chargeEmployeeId === null ? (l.chargePartner?.id ?? null) : null,
-    chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimalOf(decimal(l.chargeAmount)) : null,
+    chargeAmount: d.kind === 4 && l.treatment === 1 && positive(l.chargeAmount) ? decimalForApi(l.chargeAmount) : null,
     dueDate: d.kind === 4 && l.treatment === 1 && l.dueDate !== '' ? l.dueDate : null,
     decisionRef: d.kind === 4 && l.treatment === 1 ? text(l.decisionRef) : null,
     notes: null,

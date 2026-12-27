@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { assetKeys, type AssetDetail } from './registerApi';
 import { useExclusive } from '../components/useExclusive';
 import { useMergedDraft } from '../components/useMergedDraft';
+import { decimalForApi, typedDecimal } from '../format/typedNumber';
 
 // Tab-ul „Date tehnice” al fisei (M2 3.1, pasul M2.7e): proprietatile configurabile ale Nucleului cu EntityType = Asset (Configurare › Proprietati),
 // grupate pe sectiuni; regulile de tip si proprietatile obligatorii se verifica si pe server (02.01 3.2).
@@ -58,11 +59,8 @@ export function technicalDraftOf(data: TechnicalData): TechnicalDraft {
 
 /** Numarul scris romaneste („1.234,5”) sau cu punct („1234.5”), ca text invariant; undefined daca nu e numar cu cel mult 6 zecimale. */
 export function invariantNumber(text: string): string | undefined {
-  let value = text.trim().replace(/\s/g, '');
-  if (value.includes(',')) {
-    value = value.replace(/\./g, '').replace(',', '.');
-  }
-  return /^-?\d{1,13}(\.\d{1,6})?$/.test(value) ? value : undefined;
+  const value = typedDecimal(text);
+  return value !== undefined && /^-?\d{1,13}(\.\d{1,6})?$/.test(value) ? value : undefined;
 }
 
 const scalar = (value: string | readonly string[] | undefined) => (typeof value === 'string' ? value.trim() : '');
@@ -86,7 +84,7 @@ export function technicalValues(draft: TechnicalDraft, definitions: readonly Def
     const value = { ...base, propertyDefinitionId: d.id };
     switch (d.dataType) {
       case DataType.Number:
-        values.push({ ...value, valueNumber: invariantNumber(text) ?? text });
+        values.push({ ...value, valueNumber: invariantNumber(text) ?? decimalForApi(text) });
         break;
       case DataType.Date:
         values.push({ ...value, valueDate: text });

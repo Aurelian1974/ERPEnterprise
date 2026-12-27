@@ -5,6 +5,7 @@ import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useDebounced } from '../components/useDebounced';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
@@ -301,6 +302,7 @@ function TranslationsForm({
   const { busy, error, setError, run } = useServerAction(catalogKeys.translations(itemId), itemKeys.history(itemId));
   // Fiecare limba e un camp: traducerea adaugata intre timp de altcineva intra in lista, altfel salvarea (lista intreaga) ar sterge-o.
   const form = useMergedDraft(byLanguage(initial), null, undefined, canManage, readAt);
+  useConflictError(form.isChanged, setError);
   const { draft, isDirty: dirty, set } = form;
   const rows: readonly ItemTranslation[] = Object.entries(draft).flatMap(([languageCode, name]) => (name === undefined ? [] : [{ languageCode, name }]));
   const free = LANGUAGES.filter((l) => !rows.some((r) => r.languageCode === l));

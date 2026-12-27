@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
+import { decimalForApi, isQuantity, optionalDecimalForApi, typedDecimal } from '../format/typedNumber';
 
 type Schemas = components['schemas'];
 export type StockDocument = Schemas['StockDocumentDto'];
@@ -71,15 +72,15 @@ export const resolutions: readonly { readonly value: number; readonly label: Tex
 
 /** Diferenta unei linii primite (text invariant): pozitiva = lipsa, negativa = plus, zero = fara diferenta. Fara calcule cu number pe bani. */
 export function receiptDifference(sent: string, received: string): 'none' | 'shortage' | 'surplus' | 'invalid' {
-  const pattern = /^\d{1,13}([.,]\d{1,6})?$/;
-  if (!pattern.test(received.trim())) {
+  const typed = typedDecimal(received);
+  if (typed === undefined || !isQuantity(received)) {
     return 'invalid';
   }
   const scale = (value: string) => {
-    const [whole, fraction = ''] = value.trim().replace(',', '.').split('.');
+    const [whole, fraction = ''] = value.split('.');
     return BigInt(`${whole}${fraction.padEnd(6, '0')}`);
   };
-  const delta = scale(sent) - scale(received);
+  const delta = scale(sent) - scale(typed);
   return delta === 0n ? 'none' : delta > 0n ? 'shortage' : 'surplus';
 }
 
@@ -117,9 +118,9 @@ export function toLinesBody(lines: readonly EditorLine[]): SaveStockDocument['li
   return lines.map((l) => ({
     itemVariantId: l.itemVariantId,
     uomId: null,
-    qty: l.qty.trim().replace(',', '.'),
+    qty: decimalForApi(l.qty),
     uomFactor: '1',
-    unitCost: l.unitCost.trim() === '' ? null : l.unitCost.trim().replace(',', '.'),
+    unitCost: optionalDecimalForApi(l.unitCost),
     fromDepotId: null,
     fromWarehouseId: null,
     toDepotId: null,

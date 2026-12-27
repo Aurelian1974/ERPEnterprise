@@ -73,7 +73,15 @@ export function TextField<T extends FieldValues>({
   hint,
   password,
   autoComplete,
-}: FieldProps<T> & { readonly upper?: boolean; readonly hint?: ReactNode; readonly password?: boolean; readonly autoComplete?: string }) {
+  numeric,
+}: FieldProps<T> & {
+  readonly upper?: boolean;
+  readonly hint?: ReactNode;
+  readonly password?: boolean;
+  readonly autoComplete?: string;
+  /** Sumă, cantitate, procent: câmpul intră la numerele pe care ecranul le verifică la ieșire și la salvare (`ambiguousFields`). */
+  readonly numeric?: boolean;
+}) {
   const id = useFieldId(name);
   return (
     <Controller
@@ -96,6 +104,7 @@ export function TextField<T extends FieldValues>({
                 // Syncfusion pune aria-label="textbox"; eticheta vizibila are prioritate prin aria-labelledby.
                 'aria-labelledby': `${id}-label`,
                 ...(autoComplete === undefined ? {} : { autocomplete: autoComplete }),
+                ...(numeric === true ? { inputmode: 'decimal' } : {}),
                 'aria-invalid': fieldState.error === undefined ? 'false' : 'true',
                 ...(fieldState.error === undefined ? {} : { 'aria-describedby': `${id}-error` }),
               }}

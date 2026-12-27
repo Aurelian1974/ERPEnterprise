@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -351,6 +352,7 @@ export function EditProformaPage() {
 }
 
 function ProformaForm({ initial }: { readonly initial: Draft }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const leave = useLeave();
   // Schita de pornire: `initial` se reface la fiecare randare a paginii, cu alte chei de linie.
@@ -367,7 +369,7 @@ function ProformaForm({ initial }: { readonly initial: Draft }) {
   const invalid = errors.partner || errors.advance || errors.lines;
   const save = () => {
     setShow(true);
-    if (invalid) return;
+    if (stopped(invalid)) return;
     void run(
       () => docsApi.saveProforma(toSave(d)),
       t('common.saved'),

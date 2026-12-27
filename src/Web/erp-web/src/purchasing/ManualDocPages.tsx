@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useLeave } from '../components/useLeave';
@@ -40,6 +41,7 @@ export function NewManualNotePage() {
 const signature = (h: ManualHeader, lines: readonly ManualLine[]) => JSON.stringify({ h, lines: lines.map((l) => ({ ...l, key: 0, itemId: null })) });
 
 function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
+  const stopped = useErrorStop();
   const isNote = kind === 'note';
   const [params] = useSearchParams();
   const txParam = Number(params.get('tx'));
@@ -77,7 +79,7 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
 
   const save = async () => {
     setShowErrors(true);
-    if (manualHasErrors(errors)) return;
+    if (stopped(manualHasErrors(errors))) return;
     let id = 0;
     const onSaved = (saved: { readonly id: number }) => {
       id = saved.id;

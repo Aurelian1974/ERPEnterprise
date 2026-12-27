@@ -1,10 +1,10 @@
-import { inputNumber } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { Option } from '../components/Field';
 import { t, type TextKey } from '../i18n';
+import { typedNumber } from '../format/typedNumber';
 
 // Vanzari V1 (02.03): configurarea modulului — setarile firmei, nomenclatoarele, conditiile clientilor, catalogul clientilor,
 // punctele de livrare, agentii, zonele si portofoliile, expunerea de credit si deblocarile unice.
@@ -228,14 +228,8 @@ export async function searchUsers(text: string): Promise<Option[]> {
   }
 }
 
-/** Numar din text romanesc („0,50”) sau invariant („0.50”); gol, invalid sau prea mare → NaN. */
-export function parseNumber(text: string): number {
-  const raw = text.trim();
-  // „1.232,10” (cu separator de mii) sau „0.5” (invariant).
-  const value = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
-  const number = /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : Number.NaN;
-  return inputNumber(number);
-}
+/** Numar din text romanesc („0,50”, „1.232,10”) sau invariant („0.50”); gol, invalid, ambiguu sau prea mare → NaN. */
+export const parseNumber = typedNumber;
 
 /** Textul unui numar optional pentru un camp de formular (format romanesc, fara grupare). */
 export const numberText = (value: number | string | null | undefined) => (value === null || value === undefined ? '' : String(value).replace('.', ','));

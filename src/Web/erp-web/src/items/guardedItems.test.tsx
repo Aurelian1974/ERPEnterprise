@@ -731,7 +731,7 @@ describe('comerțul exterior', () => {
     await settled(1);
     expect(lastBody()).toMatchObject({ familyId: 4, resetCnCode: false });
     openTab('item.tab.variants');
-    await waitFor(() => expect(screen.getByLabelText('Volum')).toHaveValue('2.5'));
+    await waitFor(() => expect(screen.getByLabelText('Volum')).toHaveValue('2,5'));
     expect(shown('Scris în fișă')).toBe(true);
   });
 
@@ -773,7 +773,7 @@ describe('modelul articolului și variantele', () => {
     await expectSaveCycle(save);
     expect(lastBody()).toMatchObject({
       attributes: [
-        { attributeId: 71, numberValue: '3.5' },
+        { attributeId: 71, numberValue: '3.50' },
         { attributeId: 72, textValue: 'Plată' },
       ],
       allowed: [
@@ -844,7 +844,7 @@ describe('modelul articolului și variantele', () => {
     fireEvent.click(bump('Mediu'));
     changeReads({ '/api/core/items/{id}/model': model({ header: { firstUsedAt: '2026-12-20T08:00:00Z' } }) });
     await rereadAll(client);
-    expect(within(editor()).getByLabelText('Volum')).toHaveValue('2.5');
+    expect(within(editor()).getByLabelText('Volum')).toHaveValue('2,5');
     expect(bump('Mediu')).toBeChecked();
     await expectDirty();
   });
@@ -1117,6 +1117,18 @@ describe('familiile de articole', () => {
 });
 
 describe('grila de variante', () => {
+  it('o cantitate care nu se poate citi oprește adăugarea: varianta ei nu lipsește pe tăcute', async () => {
+    showScreen(<VariantGrid itemId={7} onApply={() => undefined} onCancel={() => undefined} />, {
+      reads: { '/api/core/items/{id}/variants': variants() },
+    });
+    type(await screen.findByLabelText('Mic'), '1.500');
+    type(screen.getByLabelText('Mediu'), '2');
+    expect(screen.getByLabelText('Mic')).toBeInvalid();
+    expect(screen.getByRole('button', { name: t('variant.apply', { count: 1 }) })).toBeDisabled();
+    type(screen.getByLabelText('Mic'), '1500');
+    expect(screen.getByRole('button', { name: t('variant.apply', { count: 2 }) })).toBeEnabled();
+  });
+
   it('cantitățile se păzesc, iar adăugarea liniilor blochează ecranul', async () => {
     const { gate, open } = held();
     const applied = vi.fn<(lines: readonly VariantGridLine[]) => void>();

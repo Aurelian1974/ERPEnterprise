@@ -7,6 +7,7 @@ import { trackWrite } from '../api/pendingWrites';
 import type { CurrentUser } from '../api/session';
 import { browser } from '../app/browser';
 import { companyStore } from '../app/company';
+import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { Header } from './Header';
 
@@ -84,6 +85,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   unsavedChanges.clear();
+  screenLock.clear();
   companyStore.set(undefined);
   localStorage.clear();
 });
@@ -94,6 +96,8 @@ describe('schimbarea firmei din antet', () => {
     await choose('Beta SRL');
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(screen.queryByRole('dialog')).toBeNull();
+    // Pana se descarca pagina, nimic din ecran nu mai porneste o scriere.
+    expect(screenLock.isLocked()).toBe(true);
     expect(storedCompany()).toBe('2');
     expect(companyStore.get()).toBe(1);
   });

@@ -685,6 +685,7 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
   if (lines.length === 0 || transaction === undefined) {
     return null;
   }
+  const chosen = lines.flatMap((l) => (picked.has(l.lineId) ? [{ line: l, qty: parseAmount(picked.get(l.lineId) ?? '') ?? 0 }] : []));
   return (
     <fieldset>
       <legend>{t('fa.inc.stockIssues')}</legend>
@@ -745,6 +746,7 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
                     inputMode="decimal"
                     value={picked.get(l.lineId)}
                     aria-label={t('fa.inc.qtyToAdd')}
+                    aria-invalid={chosen.some((c) => c.line === l && c.qty <= 0)}
                     onChange={(e) => setPicked(new Map(picked).set(l.lineId, e.target.value))}
                   />
                 )}
@@ -758,16 +760,14 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
         <button
           type="button"
           className="btn primary"
-          disabled={busy || picked.size === 0}
+          disabled={busy || chosen.length === 0 || chosen.some((c) => c.qty <= 0)}
           onClick={() =>
             void run(
               () =>
                 faDocumentApi.addStockIssues({
                   constructionId: construction.id,
                   transactionTypeId: transaction.id,
-                  lines: lines
-                    .filter((l) => picked.has(l.lineId))
-                    .map((l) => ({ documentId: l.documentId, lineId: l.lineId, qty: decimalOf(parseAmount(picked.get(l.lineId) ?? '') ?? 0) })),
+                  lines: chosen.map(({ line, qty }) => ({ documentId: line.documentId, lineId: line.lineId, qty: decimalOf(qty) })),
                 }),
               'fa.inc.stockIssuesAdded',
               () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exclusionReason } from './LotProposalPage';
 import { lineComplete } from './LotChangesPage';
 import { proposedAction } from './ExpiriesPage';
+import { quantityForApi } from './inventoryApi';
 import { traceCustomers } from './LotTracePage';
 import {
   deliveredSummary,
@@ -59,6 +60,8 @@ describe('loturile (02.05, S4.5)', () => {
     expect(qtyToRo('12000.000000')).toBe('12.000');
     expect(qtyToRo('2.500000')).toBe('2,5');
     expect(qtyToRo('-3')).toBe('−3');
+    // Scrierea necitibilă („1.500”, între ghilimele în cerere) nu se afișează ca una dintre citirile ei (R239).
+    expect(qtyToRo(quantityForApi('1.500'))).toBe('—');
     expect(qtyToRo(null)).toBe('—');
   });
 

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -458,6 +459,7 @@ function AdvanceForm({
   readonly onCancel: () => void;
   readonly onSaved: (id: number) => void;
 }) {
+  const stopped = useErrorStop();
   const lookups = useItemLookups();
   const [partner, setPartner] = useState(initialPartner);
   const [orderId, setOrderId] = useState('');
@@ -480,7 +482,7 @@ function AdvanceForm({
   const rates = (lookups.data?.vatRates ?? []).filter((r) => r.validTo == null);
   const save = () => {
     setShow(true);
-    if (errors.who || errors.amount || errors.order || errors.vat) return;
+    if (stopped(errors.who || errors.amount || errors.order || errors.vat)) return;
     void run(
       () =>
         invoicesApi.issueAdvance({
@@ -862,6 +864,7 @@ export function priceIndexErrors(year: string, pct: string) {
 
 /** Indicii preturilor de consum (INS), introdusi o data pe an; un an existent se corecteaza prin aceeasi salvare. */
 function ConsumerPriceIndexes({ canManage }: { readonly canManage: boolean }) {
+  const stopped = useErrorStop();
   const indexes = useConsumerPriceIndexes();
   const { busy, error, run } = useRunner();
   const [year, setYear] = useState(() => String(Number(todayIso().slice(0, 4)) - 1));
@@ -872,7 +875,7 @@ function ConsumerPriceIndexes({ canManage }: { readonly canManage: boolean }) {
   const rows = indexes.data ?? [];
   const save = () => {
     setShow(true);
-    if (errors.year || errors.pct) return;
+    if (stopped(errors.year || errors.pct)) return;
     void run(
       () => invoicesApi.savePriceIndex(Number(year), parseNumber(pct)),
       t('sales.bp.cpiSaved'),
@@ -1133,6 +1136,7 @@ export function BillingPlanFormPage() {
 }
 
 function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const leave = useLeave();
   const lookups = useItemLookups();
@@ -1166,7 +1170,7 @@ function PlanForm({ detail }: { readonly detail: PlanDetail | undefined }) {
   );
   const save = () => {
     setShow(true);
-    if (Object.values(errors).some(Boolean)) return;
+    if (stopped(Object.values(errors).some(Boolean))) return;
     void run(
       () => invoicesApi.savePlan(toSavePlan(d, detail?.header.id ?? null, detail?.header.rowVersion ?? null)),
       t('common.saved'),

@@ -10,7 +10,7 @@ import { useNotifier } from '../components/Notifier';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { dateText } from '../sales/salesApi';
-import { quantityText } from '../format/money';
+import { quantityText, decimalText } from '../format/money';
 import { money } from './DocumentParts';
 import { useDocumentLookups } from './documentsApi';
 import {
@@ -255,8 +255,8 @@ const draftOf = (document: InUseIssue | undefined): InUseDraft => ({
     sourceLineId: l.sourceLineId,
     itemId: l.itemId,
     itemLabel: `${l.itemCode} · ${l.itemName}`,
-    quantity: l.quantity,
-    unitValue: l.unitValue,
+    quantity: decimalText(l.quantity),
+    unitValue: decimalText(l.unitValue),
     employeeId: l.employeeId,
     locationId: l.locationId,
     costCenterId: l.costCenterId,

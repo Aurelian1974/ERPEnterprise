@@ -17,6 +17,7 @@ import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { useMergedDraft } from '../components/useMergedDraft';
+import { typedDecimal, decimalForApi, optionalDecimalForApi } from '../format/typedNumber';
 
 type OperationType = components['schemas']['OperationTypeDto'];
 type ExpenseType = components['schemas']['ExpenseTypeDto'];
@@ -35,8 +36,8 @@ export const limitCategories = ['IncasarePJ', 'IncasarePF', 'PlataPJ', 'PlataPF'
 
 /** Suma introdusa romaneste (1.500,50 sau 1500.50) -> sir invariant pentru API; null daca nu e o suma valida. */
 export function parseAmount(text: string): string | null {
-  const clean = text.trim().replace(/\./g, '').replace(',', '.');
-  return /^\d{1,15}(\.\d{1,2})?$/.test(clean) ? clean : null;
+  const value = typedDecimal(text);
+  return value !== undefined && /^\d{1,15}(\.\d{1,2})?$/.test(value) ? value : null;
 }
 
 /**
@@ -417,15 +418,15 @@ function ExpenseTypes() {
       code: draft.code,
       name: draft.name,
       isPerDiem: draft.isPerDiem,
-      dailyAmount: draft.isPerDiem ? parseAmount(draft.daily) : null,
-      nonTaxableDailyLimit: draft.isPerDiem ? parseAmount(draft.limit) : null,
+      dailyAmount: draft.isPerDiem ? optionalDecimalForApi(draft.daily) : null,
+      nonTaxableDailyLimit: draft.isPerDiem ? optionalDecimalForApi(draft.limit) : null,
       vatDeductibleOnReceipt: draft.vatDeductibleOnReceipt,
       validFrom: isNew ? (roToIso(draft.fromText) ?? '') : draft.validFrom,
       validTo: draft.validTo ?? null,
       counterGlAccountCode: draft.counterGlAccountCode === '' ? null : draft.counterGlAccountCode,
       isActive: draft.isActive,
       rowVersion: isNew ? null : draft.rowVersion,
-      vatDeductionPercent: parseAmount(draft.deduction) ?? '100',
+      vatDeductionPercent: draft.deduction.trim() === '' ? '100' : decimalForApi(draft.deduction),
     };
     await save(
       async () =>
@@ -521,7 +522,8 @@ function ExpenseTypes() {
               <label>
                 {t('settings.daily')}
                 <input
-                  className="cell-input"
+                  className="cell-input num"
+                  inputMode="decimal"
                   value={draft.daily}
                   disabled={draft.id !== 0 && draft.isSystem}
                   onChange={(e) => setDraft({ ...draft, daily: e.target.value })}
@@ -530,7 +532,8 @@ function ExpenseTypes() {
               <label>
                 {t('settings.nonTaxable')}
                 <input
-                  className="cell-input"
+                  className="cell-input num"
+                  inputMode="decimal"
                   value={draft.limit}
                   disabled={draft.id !== 0 && draft.isSystem}
                   onChange={(e) => setDraft({ ...draft, limit: e.target.value })}
@@ -603,7 +606,7 @@ function CashLimits() {
     const body = {
       id: draft.id,
       category: draft.category,
-      amount: parseAmount(draft.amount) ?? draft.amount,
+      amount: decimalForApi(draft.amount),
       action: draft.action,
       validFrom: roToIso(draft.from) ?? '',
       validTo: draft.to === '' ? null : (roToIso(draft.to) ?? null),
@@ -699,7 +702,7 @@ function CashLimits() {
           </label>
           <label>
             {t('settings.amount')}
-            <input className="cell-input" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+            <input className="cell-input num" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
           </label>
           <label>
             {t('settings.action')}

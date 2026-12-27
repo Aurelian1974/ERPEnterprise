@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
+import { typedDecimal } from '../format/typedNumber';
 
 export type BankStatementItem = components['schemas']['BankStatementItemDto'];
 export type BankImportResult = components['schemas']['BankImportResultDto'];
@@ -67,7 +68,7 @@ export function filterLines(lines: readonly ReconciliationLine[], filter: LineFi
  */
 export function remainder(lineAmount: string, parts: readonly { readonly amount: string }[]): string {
   const cents = (value: string): number => {
-    const normalized = value.trim().replace(/\s/g, '').replace(',', '.');
+    const normalized = typedDecimal(value) ?? '';
     if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) {
       return 0;
     }

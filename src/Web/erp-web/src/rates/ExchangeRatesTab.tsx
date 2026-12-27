@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { ratesApi, rateKeys, useExchangeRates, type Currency, type ManualRate } from './ratesApi';
 import { addDays, dayLabel, formatRate, importTime, nextBankingDay, rateRows, shortDay } from './ratesModel';
 import { DateInput } from '../components/DateInput';
+import { decimalForApi } from '../format/typedNumber';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest' }).format(new Date());
 
@@ -302,7 +303,7 @@ function ManualRateForm({
           id: rate?.id ?? null,
           currencyCode: currency,
           rateDate: date,
-          rate: value.trim().replace(',', '.'),
+          rate: decimalForApi(value),
           multiplier,
           note: note.trim(),
           rowVersion: rate?.rowVersion ?? null,

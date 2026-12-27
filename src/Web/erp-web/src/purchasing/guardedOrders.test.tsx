@@ -399,6 +399,16 @@ describe('formularul comenzii', () => {
     expect(saves().at(-1)?.body).toMatchObject({ id: 5, internalNote: 'Notă', rowVersion: 'V5' });
   });
 
+  it('prețul ambiguu, părăsit cu tastatura, e arătat din nou la salvare, cu focusul întors în câmp', async () => {
+    showEdit();
+    const price = (await screen.findAllByLabelText(t('purch.order.edit.unitPrice')))[0] as HTMLElement;
+    type(price, '1.500');
+    press('common.save');
+    await waitFor(() => expect(price).toHaveFocus());
+    expect(notify).toHaveBeenCalledExactlyOnceWith('„1.500” se poate citi în două feluri. Scrieți 1500 sau 1,5.', 'error');
+    expect(saves()).toEqual([]);
+  });
+
   it('avertismentele serverului ajung în notificare', async () => {
     showEdit(undefined, ['Preț vechi']);
     type(await screen.findByLabelText(t(NOTE)), 'Notă');

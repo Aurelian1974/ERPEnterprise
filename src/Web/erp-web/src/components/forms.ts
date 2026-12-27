@@ -2,6 +2,7 @@ import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError } from '../api/problem';
 import { t } from '../i18n';
+import { isMoney, optionalDecimalForApi, typedNumberError } from '../format/typedNumber';
 
 /**
  * Erorile 400 pe camp de la server ajung la campurile formularului (UI-10); restul (403, 409) devin mesajul de sus.
@@ -53,8 +54,8 @@ export const money = z
   .string()
   .trim()
   .nullable()
-  .refine((v) => v === null || v === '' || /^\d{1,17}([.,]\d{1,2})?$/.test(v), t('validation.money'))
-  .transform((v) => (v === null || v === '' ? null : v.replace(',', '.')));
+  .refine((v) => v === null || v === '' || isMoney(v, 17), { error: typedNumberError(t('validation.money')) })
+  .transform((v) => (v === null ? null : optionalDecimalForApi(v)));
 
 /** Afisarea unei sume invariante in format romanesc, fara separator de mii (camp editabil). */
 export const moneyForInput = (value: string | null) => (value === null ? '' : value.replace('.', ','));

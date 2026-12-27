@@ -327,6 +327,7 @@ describe('proiecția amortizării', () => {
     expect(writes).toHaveLength(0);
     type(date(), '2027-09-01');
     await expectClean();
+    expect(screen.queryByText(t('app.changedByOther'))).toBeNull();
     type(date(), '2027-06-01');
     changeReads({
       [path]: () => {

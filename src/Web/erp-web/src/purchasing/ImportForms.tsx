@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { useErrorStop } from '../components/useErrorStop';
 import { LoadError } from '../components/LoadError';
 import { openRecord } from '../components/openRecord';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
 import { PartnerPicker } from '../inventory/LotPickers';
@@ -51,6 +53,7 @@ import {
 } from './importFormModel';
 import { problemText } from './purchasingApi';
 import { trailKeys } from './trailApi';
+import { ambiguousNumberMessage } from '../format/typedNumber';
 
 // Formularele de editare ale importului (02.04 A6): liniile DVI-ului (a6-01), comerțul exterior al facturii (a6-04), ratele vamale cu
 // grupurile de țări și fișa dosarului de import. Serverul recalculează taxele; formularul doar validează forma înainte de trimitere.
@@ -58,10 +61,14 @@ import { trailKeys } from './trailApi';
 /** O scriere din formularele importului: recitește datele importului, facturile și drumul documentelor. */
 const useImportSave = () => useServerAction(importKeys.all, invoiceKeys.all, trailKeys.all);
 
-function FieldError({ problem }: { readonly problem: TextKey | undefined }) {
+/** Textul erorii unui câmp; la un număr scris ambiguu, cele două scrieri. */
+const problemOf = (problem: TextKey | undefined, value: string, isNumber = false): string | undefined =>
+  problem === undefined ? undefined : ((isNumber ? ambiguousNumberMessage(value) : undefined) ?? t(problem));
+
+function FieldError({ problem, value = '', num }: { readonly problem: TextKey | undefined; readonly value?: string; readonly num?: boolean | undefined }) {
   return problem === undefined ? null : (
     <span className="field-error" role="alert">
-      {t(problem)}
+      {problemOf(problem, value, num)}
     </span>
   );
 }
@@ -89,7 +96,7 @@ function Cell({
       className={num === true ? 'cell-input num' : 'cell-input'}
       inputMode={num === true ? 'decimal' : undefined}
       aria-label={label}
-      title={problem === undefined ? label : t(problem)}
+      title={problemOf(problem, value, num) ?? label}
       aria-invalid={problem !== undefined}
       value={value}
       size={size}
@@ -104,6 +111,7 @@ function LabeledInput({
   onChange,
   problem,
   type,
+  num,
   upper,
   maxLength,
 }: {
@@ -112,6 +120,7 @@ function LabeledInput({
   readonly onChange: (value: string) => void;
   readonly problem?: TextKey | undefined;
   readonly type?: string;
+  readonly num?: boolean;
   readonly upper?: boolean;
   readonly maxLength?: number;
 }) {
@@ -120,12 +129,13 @@ function LabeledInput({
       <span>{label}</span>
       <input
         type={type ?? 'text'}
+        inputMode={num === true ? 'decimal' : undefined}
         value={value}
         maxLength={maxLength}
         aria-invalid={problem !== undefined}
         onChange={(e) => onChange(upper === true ? e.target.value.toUpperCase() : e.target.value)}
       />
-      <FieldError problem={problem} />
+      <FieldError problem={problem} value={value} num={num} />
     </label>
   );
 }
@@ -150,6 +160,7 @@ const CUSTOMS_LINE_FIELDS: readonly { key: keyof CustomsLineDraft; label: TextKe
 
 /** a6-01: editarea DVI-ului în ciornă: antetul și liniile; taxa sau TVA-ul lăsate goale se calculează pe server din rate. */
 export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsDetail; readonly onClose: () => void }) {
+  const stopped = useErrorStop();
   const { rowVersion, ...read } = customsDraft(detail);
   const form = useMergedDraft<Omit<CustomsDraft, 'rowVersion'>>(read, rowVersion);
   const { set, version, draft: fields } = form;
@@ -162,7 +173,7 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
   const setLine = (index: number, patch: Partial<CustomsLineDraft>) => set({ lines: draft.lines.map((l, i) => (i === index ? { ...l, ...patch } : l)) });
   const submit = () => {
     setTouched(true);
-    if (Object.keys(problems).length > 0) return;
+    if (stopped(Object.keys(problems).length > 0)) return;
     void run(
       () => importApi.saveCustoms(customsPayload(detail.header.id, draft)),
       'purch.imp.customsSaved',
@@ -195,6 +206,7 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
         />
         <LabeledInput
           label={t('purch.customs.rate')}
+          num
           value={draft.customsExchangeRate}
           onChange={(customsExchangeRate) => set({ customsExchangeRate })}
           problem={shown.customsExchangeRate}
@@ -313,11 +325,13 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
 
 /** a6-04: editarea datelor de comerț exterior ale facturii în ciornă (livrarea, transportul, natura tranzacției, NC8, originea și masa pe linii). */
 export function InvoiceTradeForm({ invoiceId, trade, onClose }: { readonly invoiceId: number; readonly trade: InvoiceTrade; readonly onClose: () => void }) {
+  const stopped = useErrorStop();
   const form = useMergedDraft<TradeDraft>(tradeDraft(trade), null, 'card:trade');
   const { draft, set } = form;
   const [touched, setTouched] = useState(false);
   const nomenclatures = useTradeNomenclatures();
   const { error, setError, busy, run } = useImportSave();
+  useConflictError(form.isChanged, setError);
   const problems = useMemo(() => tradeProblems(draft), [draft]);
   const shown = touched ? problems : {};
   const setLine = (index: number, patch: Partial<TradeDraft['lines'][number]>) =>
@@ -325,7 +339,7 @@ export function InvoiceTradeForm({ invoiceId, trade, onClose }: { readonly invoi
   const n = nomenclatures.data;
   const submit = () => {
     setTouched(true);
-    if (Object.keys(problems).length > 0) return;
+    if (stopped(Object.keys(problems).length > 0)) return;
     if (form.isChanged) {
       setError(t('app.changedByOther'));
       return;
@@ -489,15 +503,17 @@ function DutyRateForm({
   readonly groups: readonly CountryGroup[];
   readonly onClose: () => void;
 }) {
+  const stopped = useErrorStop();
   const form = useMergedDraft<DutyRateDraft>(dutyRateDraft(rate, todayIso()), null, RATE_FORM);
   const { draft, set } = form;
   const [touched, setTouched] = useState(false);
   const { error, setError, busy, run } = useImportSave();
+  useConflictError(form.isChanged, setError);
   const problems = useMemo(() => dutyRateProblems(draft), [draft]);
   const shown = touched ? problems : {};
   const submit = () => {
     setTouched(true);
-    if (Object.keys(problems).length > 0) return;
+    if (stopped(Object.keys(problems).length > 0)) return;
     if (form.isChanged) {
       setError(t('app.changedByOther'));
       return;
@@ -564,7 +580,7 @@ function DutyRateForm({
           </label>
         )}
         <LabeledInput label={t('purch.customs.preference')} value={draft.preferenceCode} maxLength={3} onChange={(preferenceCode) => set({ preferenceCode })} />
-        <LabeledInput label={t('purch.imp.ratePct')} value={draft.ratePct} onChange={(ratePct) => set({ ratePct })} problem={shown.ratePct} />
+        <LabeledInput label={t('purch.imp.ratePct')} num value={draft.ratePct} onChange={(ratePct) => set({ ratePct })} problem={shown.ratePct} />
         <LabeledInput
           label={t('purch.imp.proofType')}
           value={draft.proofOfOriginType}
@@ -594,6 +610,7 @@ function DutyRateForm({
 }
 
 function CountryGroupForm({ group, onClose }: { readonly group: CountryGroup | undefined; readonly onClose: () => void }) {
+  const stopped = useErrorStop();
   const form = useMergedDraft<CountryGroupDraft>(
     group === undefined
       ? { id: null, code: '', name: '', isActive: true, countries: '' }
@@ -604,11 +621,12 @@ function CountryGroupForm({ group, onClose }: { readonly group: CountryGroup | u
   const { draft, set } = form;
   const [touched, setTouched] = useState(false);
   const { error, setError, busy, run } = useImportSave();
+  useConflictError(form.isChanged, setError);
   const problems = useMemo(() => countryGroupProblems(draft), [draft]);
   const shown = touched ? problems : {};
   const submit = () => {
     setTouched(true);
-    if (Object.keys(problems).length > 0) return;
+    if (stopped(Object.keys(problems).length > 0)) return;
     if (form.isChanged) {
       setError(t('app.changedByOther'));
       return;
@@ -822,6 +840,7 @@ const DOCUMENT_LINK: Record<string, (id: number) => string> = {
 
 /** Formularul dosarului, nou (`shipment` lipsă) sau existent; serverul întoarce la salvare numai id-ul, deci versiunea nouă vine din recitire. */
 function ShipmentForm({ shipment }: { readonly shipment: ImportShipment | undefined }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const { rowVersion, ...read } = shipmentDraft(shipment);
   const form = useMergedDraft<Omit<ShipmentDraft, 'rowVersion'>>(read, rowVersion);
@@ -837,7 +856,7 @@ function ShipmentForm({ shipment }: { readonly shipment: ImportShipment | undefi
   const n = nomenclatures.data;
   const submit = async () => {
     setTouched(true);
-    if (Object.keys(problems).length > 0) return;
+    if (stopped(Object.keys(problems).length > 0)) return;
     let id = 0;
     const done = await run(
       () => importApi.saveShipment(shipmentPayload(draft)),

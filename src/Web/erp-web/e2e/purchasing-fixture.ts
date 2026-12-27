@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { newFiscalCode } from './helpers';
+import { newFiscalCode, todayRo } from './helpers';
 
 /** Firma pe care lucreaza testele Achizitiilor (prima firma a bazei de dezvoltare). */
 export const company = 1;
@@ -55,7 +55,7 @@ async function warehouse(page: Page, headers: Record<string, string>): Promise<n
 
 /** Seriile implicite ale documentelor de Achizitii pe anul curent (NIR, factura de furnizor, retur, costuri adaugate), create daca lipsesc. */
 async function series(page: Page, headers: Record<string, string>) {
-  const year = Number(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' }).slice(0, 4));
+  const year = Number(todayRo().slice(0, 4));
   const listed = await page.request.get(`/api/core/companies/${company}/number-series?year=${year}`, { headers });
   expect(listed.ok(), await listed.text()).toBeTruthy();
   const existing = (await listed.json()) as { documentTypeCode: string; branchId: number | null; isDefault: boolean; closedAt: string | null }[];
@@ -163,7 +163,7 @@ export async function purchasingData(page: Page): Promise<PurchasingData> {
 /** Un NIR manual in ciorna, prin API; intoarce Id-ul. */
 export async function draftReceipt(page: Page, data: PurchasingData, qty: number, price: number) {
   const headers = await apiHeaders(page);
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const today = todayRo();
   const created = await page.request.post('/api/purchasing/receipts', {
     headers,
     data: {
@@ -218,7 +218,7 @@ export async function validatedReceipt(page: Page, data: PurchasingData, qty: nu
 export async function costInvoice(page: Page, data: PurchasingData, amount: number): Promise<{ id: number; supplierDocNo: string }> {
   const headers = await apiHeaders(page);
   const stamp = Date.now().toString(36).toUpperCase();
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const today = todayRo();
   const send = async (url: string, body: unknown) => {
     const response = await page.request.post(url, { headers, data: body });
     expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();

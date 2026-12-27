@@ -227,6 +227,22 @@ describe('investițiile în curs', () => {
     await expectSaveCycle(() => press(t(button), form));
   });
 
+  it('bonul de consum cu o cantitate care nu se poate citi nu se adaugă cu zero', async () => {
+    await open();
+    const form = await area(t('fa.inc.stockIssues'));
+    fireEvent.click(form.getByRole('checkbox'));
+    const qty = form.getByLabelText(t('fa.inc.qtyToAdd'));
+    for (const text of ['abc', '1.500', '0']) {
+      type(qty, text);
+      expect(qty).toBeInvalid();
+      expect(form.getByRole('button', { name: t('fa.inc.addInvoices') })).toBeDisabled();
+    }
+    type(qty, '1.500,5');
+    press(t('fa.inc.addInvoices'), form);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ lines: [{ lineId: 51, qty: '1500.5' }] });
+  });
+
   it('decontarea deschide intrarea creată fără întrebare', async () => {
     await open();
     const form = await area(t('fa.inc.settle'));

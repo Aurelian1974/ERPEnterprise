@@ -710,6 +710,6 @@ function PropertyField({
     case DataType.Date:
       return <DateField control={control} name={name} label={label} />;
     default:
-      return <TextField control={control} name={name} label={label} />;
+      return <TextField control={control} name={name} label={label} numeric={definition.dataType === DataType.Number} />;
   }
 }

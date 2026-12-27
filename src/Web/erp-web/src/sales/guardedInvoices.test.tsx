@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { ambiguousNumberMessage } from '../format/typedNumber';
 import { t } from '../i18n';
 import {
   answerLeave,
@@ -12,6 +13,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  notifierMock,
   rereadAll,
   showScreen,
   writes,
@@ -600,6 +602,19 @@ describe('reducerea pe valoare', () => {
     await heading();
     expect(router.state.location.pathname).toBe('/vanzari/facturi/900');
     noQuestion();
+  });
+
+  it('valoarea „1.500” nu creează nota: câmpul primește focusul, cu ambele scrieri', async () => {
+    await open();
+    const amount = screen.getByLabelText(`${t('sales.cn.netAmount')} *`);
+    const notify = vi.spyOn(notifierMock.useNotifier(), 'notify');
+    type(amount, '1.500');
+    type(screen.getByRole('combobox'), '4');
+    press(t('sales.cn.create'));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(ambiguousNumberMessage('1.500'), 'error'));
+    expect(document.activeElement).toBe(amount);
+    expect(writes).toHaveLength(0);
+    notify.mockRestore();
   });
 
   it('alt client întreabă de facturile bifate', async () => {

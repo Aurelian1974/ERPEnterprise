@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { signInFirstTime, todayRo } from './helpers';
 import { apiHeaders, company, purchasingData, validatedReceipt, type PurchasingData } from './purchasing-fixture';
 
 /** Rândul din catalogul furnizorului cu codul lui, ca e-Factura să găsească articolul sigur (A1 4.3). */
@@ -30,7 +30,7 @@ async function catalogCode(page: Page, data: PurchasingData, uomId: number, code
 }
 
 function invoiceXml(number: string, fiscalCode: string, code: string, qty: number, price: number, net: number, vat: number): string {
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const today = todayRo();
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">

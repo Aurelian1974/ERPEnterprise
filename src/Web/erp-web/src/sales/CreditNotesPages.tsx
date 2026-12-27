@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { useErrorStop } from '../components/useErrorStop';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import type { DocumentVersion } from '../components/useDocumentVersion';
@@ -437,6 +438,7 @@ export function PriceDifferencePage() {
 }
 
 function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
+  const stopped = useErrorStop();
   const h = invoice.header;
   const navigate = useNavigate();
   const leave = useLeave();
@@ -454,7 +456,7 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
   const net = usePriceDifferencePreview(h.id, chosen.length === 0 || bad.length > 0 ? null : differences);
   const save = () => {
     setShow(true);
-    if (reasonId === undefined || chosen.length === 0 || bad.length > 0) return;
+    if (stopped(bad.length > 0) || reasonId === undefined || chosen.length === 0) return;
     void run(
       () => returnsApi.priceDifference(h.id, reasonId, reasonNote.trim() === '' ? null : reasonNote.trim(), differences),
       t('sales.cn.created'),
@@ -574,6 +576,7 @@ export function ValueCreditPage() {
   const [reasonId, setReasonId] = useState<number | undefined>();
   const [reasonNote, setReasonNote] = useState('');
   const [chosen, setChosen] = useState<number[]>([]);
+  const stopped = useErrorStop();
   const guard = useDraftGuard([partner, amount, reasonId, reasonNote, new Set(chosen)]);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
@@ -584,7 +587,7 @@ export function ValueCreditPage() {
   const title = t('sales.cn.newValue');
   const save = () => {
     setShow(true);
-    if (partner === undefined || reasonId === undefined || badAmount || chosen.length === 0) return;
+    if (stopped(badAmount) || partner === undefined || reasonId === undefined || chosen.length === 0) return;
     void run(
       () =>
         returnsApi.valueCredit({

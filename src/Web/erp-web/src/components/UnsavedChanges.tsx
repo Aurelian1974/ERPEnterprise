@@ -30,6 +30,8 @@ const dirty = new Map<string, ChangeScope>();
 const mounted = new Map<string, { readonly isDirty: boolean; readonly scope: ChangeScope }>();
 const listeners = new Set<Listener>();
 let pending: ((discard: boolean) => void) | undefined;
+/** Actiunea pornita de „Renunt” ruleaza inainte ca formularul golit de ea sa fie desenat din nou. */
+let isDiscarding = false;
 const concerns = (scope: ChangeScope, only: DiscardScope | undefined) => only === undefined || scope === only || (only === 'form' && scope !== 'page');
 const nothingToLose = (only?: DiscardScope) => ![...dirty.values()].some((scope) => concerns(scope, only));
 
@@ -88,7 +90,11 @@ export const unsavedChanges = {
               dirty.delete(id);
             }
           }
-          setTimeout(announceMounted, 0);
+          isDiscarding = true;
+          setTimeout(() => {
+            isDiscarding = false;
+            announceMounted();
+          }, 0);
         }
         resolve(discard);
         emit();
@@ -114,6 +120,10 @@ export const unsavedChanges = {
   /** Exista o confirmare ceruta de confirmDiscard care asteapta raspuns. */
   isAsking(this: void): boolean {
     return pending !== undefined;
+  },
+  /** Tocmai s-a renuntat la modificari: campurile de pe ecran pot arata inca textul la care s-a renuntat. */
+  isDiscarding(this: void): boolean {
+    return isDiscarding;
   },
   answer(discard: boolean): void {
     pending?.(discard);

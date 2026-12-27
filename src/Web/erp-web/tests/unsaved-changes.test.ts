@@ -13,6 +13,8 @@ const src = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 const GUARDS = /^(useUnsavedChanges|useDraftGuard|useMergedDraft|useMergedForm|useRowForm|useRecordForm|useActionForm|useTableRows)$/;
 const STATE = /^(useState|useReducer|useForm)$/;
+/** Si campurile desenate de un copil, care isi trimite valoarea parintelui sub alt nume (`onToggle`, `onPick`). */
+const FIELDS = /^(control|on(Change|Toggle|Pick|Choose|Patch|Amount|Qty|Text|Date|Code|Employee|Recount))$/;
 /** Si trimiterea prin parinte (`onSave(…)`, `onSubmit(…)`): scrierea e a lui, dar ce s-a scris sta in formularul copil. */
 const WRITES = /^(run|send|submitWith|exclusive|mutate|mutateAsync|act|announce)$|^on(?!Cancel|Close|Change|Open|Select|Gone)[A-Z]/;
 
@@ -30,6 +32,7 @@ const EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
     'finance/FxRevaluationPage.tsx FxRevaluationPage',
     'finance/PaymentOrdersPage.tsx PaymentOrdersPage',
     'finance/ReportsPages.tsx GroupBalancePage',
+    'fixedAssets/FixedAssetReportsPage.tsx FixedAssetReportsPage',
     'fixedAssets/RegisterReports.tsx GroupBalanceReport',
     'fixedAssets/TaxDepreciationPage.tsx TaxDepreciationPage',
     'integrations/SpvMessagesPage.tsx SpvMessagesPage',
@@ -134,7 +137,8 @@ function unguarded(name: string, text: string): string[] {
         has.state ||= STATE.test(called);
         has.write ||= WRITES.test(called);
         has.guard ||= GUARDS.test(called);
-      } else if (ts.isJsxAttribute(node) && /^(onChange|control)$/.test(node.name.getText(file))) {
+        has.field ||= called === 'register';
+      } else if (ts.isJsxAttribute(node) && FIELDS.test(node.name.getText(file))) {
         has.field = true;
       }
       ts.forEachChild(node, visit);
@@ -158,5 +162,12 @@ describe('garda modificărilor nesalvate', () => {
       expect(unguarded('a.tsx', form(write, 'useDraftGuard(name);'))).toEqual([]);
     }
     expect(unguarded('a.tsx', form('onCancel()', ''))).toEqual([]);
+    // Campul desenat de un copil si cel legat numai prin `register`.
+    for (const field of ['<Ticks picked={name} onToggle={setName} />', "<input {...form.register('name')} />"]) {
+      const parent = (guard: string) =>
+        `export function Form() { const [name, setName] = useState(''); ${guard} return <>${field}<button onClick={() => void run(save)} /></>; }`;
+      expect(unguarded('a.tsx', parent(''))).toEqual(['a.tsx Form']);
+      expect(unguarded('a.tsx', parent('useDraftGuard(name);'))).toEqual([]);
+    }
   });
 });

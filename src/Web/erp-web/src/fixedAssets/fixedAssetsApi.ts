@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { typedDecimal } from '../format/typedNumber';
 
 // Mijloace fixe › configurarea (02.15 M1 3.4–3.11; machetele m1-02…m1-06).
 
@@ -111,14 +112,10 @@ export const fixedAssetApi = {
   },
 };
 
-/** Suma scrisa in format romanesc („98.400,00” sau „98400”) ca numar pentru server; undefined daca nu e numar. */
+/** Suma scrisa in format romanesc („98.400,00” sau „98400”) ca numar pentru server; undefined daca nu e numar sau e ambigua. */
 export function parseAmount(text: string): number | undefined {
-  const clean = text.trim().replace(/\s/g, '');
-  if (clean === '') {
-    return undefined;
-  }
-  const normalized = clean.includes(',') ? clean.replace(/\./g, '').replace(',', '.') : clean;
-  return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : undefined;
+  const value = typedDecimal(text);
+  return value === undefined ? undefined : Number(value);
 }
 
 const amountFormat = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

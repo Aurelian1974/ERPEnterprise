@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
+import { typedDecimal } from '../format/typedNumber';
 
 // Mijloace fixe › amortizarea (02.15 M3): planul fisei pe regimuri (m3-02). Sumele vin ca text de pe server; interfata nu calculeaza sume (UI-05).
 
@@ -105,13 +106,10 @@ export function previousMonth(todayIso: string): string {
   return `${String(y)}-${String(m).padStart(2, '0')}-01`;
 }
 
-/** Unitatile introduse („412”, „412,5”); undefined daca textul nu e un numar pozitiv. */
+/** Unitatile introduse („412”, „412,5”); undefined daca textul nu e un numar pozitiv sau e ambiguu. */
 export function unitsOf(text: string): number | undefined {
-  const normalized = text.trim().replace(/\s/g, '').replace(',', '.');
-  if (normalized === '' || !/^\d+(\.\d{1,4})?$/.test(normalized)) {
-    return undefined;
-  }
-  return Number(normalized);
+  const value = typedDecimal(text);
+  return value !== undefined && /^\d+(\.\d{1,4})?$/.test(value) ? Number(value) : undefined;
 }
 
 /** Luna din CSV: „2026-11”, „2026-11-01” sau „11.2026” → „2026-11-01”; undefined altfel. */

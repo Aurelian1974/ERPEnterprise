@@ -286,7 +286,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
       <div className="form-body plain">
         <SelectField control={form.control} name="employeeId" label={`${t('cash.field.employee')} *`} options={employees} numeric />
         <SelectField control={form.control} name="purpose" label={t('advance.col.purpose')} options={purposeOptions} numeric />
-        <TextField control={form.control} name="amount" label={`${t('advance.col.amount')} *`} />
+        <TextField control={form.control} name="amount" numeric label={`${t('advance.col.amount')} *`} />
         <SelectField control={form.control} name="treasuryAccountId" label={`${t('advance.field.cash')} *`} options={accounts} numeric />
         <DateField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} required />
         {isTrip(purpose) && (

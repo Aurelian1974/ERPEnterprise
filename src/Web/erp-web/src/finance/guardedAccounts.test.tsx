@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { screenLock } from '../components/screenLock';
 import { t } from '../i18n';
 import {
   answerLeave,
@@ -268,7 +269,7 @@ describe('sumele planificate', () => {
     fireEvent.click(row('Chirie depozit'));
     await answerLeave(true);
     await waitFor(() => expect(screen.getByLabelText(t('cfp.f.description'))).toHaveValue('Chirie depozit'));
-    expect(amount()).toHaveValue('100.00');
+    expect(amount()).toHaveValue('100,00');
     await expectClean();
   });
 
@@ -708,6 +709,7 @@ describe('conturile implicite', () => {
     expect(writes).toHaveLength(0);
     type(chosen(), '5');
     await expectClean();
+    expect(within(costCenter).queryByText(t('app.changedByOther'))).toBeNull();
     type(chosen(), '4');
     changeReads({ [path]: unreachable });
     press(t('common.save'), costCenter);
@@ -999,6 +1001,31 @@ describe('configurarea trezoreriei', () => {
       expect(screen.queryByLabelText(e.label)).toBeNull();
     },
   );
+
+  it('diurna și deducerea se citesc cu punct sau cu virgulă; ce nu se poate citi se refuză, nu pleacă drept 100% ori fără plafon', async () => {
+    const perDiem = { ...expense(1, 'CAZARE'), isPerDiem: true, dailyAmount: '57.50', nonTaxableDailyLimit: '20.00' };
+    showScreen(<TreasurySettingsTab user={user} />, { reads: { ...reads, '/api/finance/expense-types': [perDiem, expense(2, 'TRANSPORT')] } });
+    await screen.findByText('APORT');
+    tab(t('settings.expenses'));
+    await screen.findByText('CAZARE');
+    const save = () => press(t('common.save'));
+
+    rowButton('CAZARE', t('settings.edit'));
+    const daily = await screen.findByLabelText(t('settings.daily'));
+    expect(daily).toHaveValue('57,50');
+    type(daily, '1.5');
+    type(screen.getByLabelText(t('settings.nonTaxable')), 'abc');
+    save();
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ dailyAmount: '1.5', nonTaxableDailyLimit: '„abc”' });
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+
+    rowButton('TRANSPORT', t('settings.edit'));
+    type(await screen.findByLabelText(t('settings.vatDeduction')), 'x');
+    save();
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body).toMatchObject({ vatDeductionPercent: '„x”' });
+  });
 
   it('versiunea nouă a unei cheltuieli întreabă de editorul deschis', async () => {
     await openFirst(editors[1] as (typeof editors)[number]);

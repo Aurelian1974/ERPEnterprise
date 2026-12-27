@@ -7,6 +7,7 @@ import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { problemText } from '../purchasing/purchasingApi';
 import { useItemVariants } from './modelApi';
+import { decimalForApi, typedNumber } from '../format/typedNumber';
 
 /** O linie de document pe varianta: valorile axelor si cantitatea (șir, conform regulii JSON pentru cantități). */
 export type VariantGridLine = {
@@ -54,7 +55,10 @@ export function VariantGrid({
   }
   const thirdValue = slots.some((s) => s.slot === 3) ? (third ?? thirds[0]?.valueId ?? null) : null;
   const key = (row: number, column: number | null) => `${row}:${column ?? 0}:${thirdValue ?? 0}`;
-  const filled = Object.entries(quantities).filter(([, q]) => q.trim() !== '' && Number(q.replace(',', '.')) > 0);
+  const filled = Object.entries(quantities).filter(([, q]) => typedNumber(q) > 0);
+
+  // Cantitatea care nu se poate citi oprește adăugarea, altfel varianta ei ar lipsi fără niciun mesaj.
+  const isUnreadable = Object.values(quantities).some((q) => q.trim() !== '' && Number.isNaN(typedNumber(q)));
 
   const apply = exclusive(async () => {
     setError(undefined);
@@ -74,7 +78,7 @@ export function VariantGrid({
           value1: r ?? null,
           value2: c === 0 ? null : (c ?? null),
           value3: th === 0 ? null : (th ?? null),
-          quantity: quantity.trim().replace(',', '.'),
+          quantity: decimalForApi(quantity),
         });
       }
       guard.markClean();
@@ -132,6 +136,7 @@ export function VariantGrid({
                     className="cell-input num"
                     inputMode="decimal"
                     value={quantities[key(r.valueId, c)] ?? ''}
+                    aria-invalid={(quantities[key(r.valueId, c)] ?? '').trim() !== '' && Number.isNaN(typedNumber(quantities[key(r.valueId, c)] ?? ''))}
                     aria-label={`${nameOf(1, r.valueId)}${c === null ? '' : ` ${nameOf(2, c)}`}`}
                     onChange={(e) => setQuantities({ ...quantities, [key(r.valueId, c)]: e.target.value })}
                   />
@@ -145,7 +150,7 @@ export function VariantGrid({
         <button type="button" className="btn ghost" onClick={onCancel}>
           {t('common.cancel')}
         </button>
-        <button type="button" className="btn primary" disabled={busy || filled.length === 0} onClick={() => void apply()}>
+        <button type="button" className="btn primary" disabled={busy || filled.length === 0 || isUnreadable} onClick={() => void apply()}>
           {t('variant.apply', { count: filled.length })}
         </button>
       </div>

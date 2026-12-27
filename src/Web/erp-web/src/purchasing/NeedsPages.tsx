@@ -4,18 +4,20 @@ import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile, fileToBase64 } from '../api/download';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { useErrorStop } from '../components/useErrorStop';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useAnnouncedAction, useDownload, useServerAction } from '../components/useServerAction';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { decimalOf, subtractDecimals } from '../format/money';
 import { t, type TextKey } from '../i18n';
-import { useWarehouses } from '../inventory/inventoryApi';
+import { quantityForEdit, useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { moneyText, orderKeys } from './ordersApi';
 import { priceKeys, qtyText } from './pricesApi';
-import { problemText } from './purchasingApi';
+import { problemText, decimalText, parseDecimal } from './purchasingApi';
 import { trailKeys } from './trailApi';
 import {
   NEED_ACTION_LABEL,
@@ -58,6 +60,7 @@ import {
 import { APPROVER_KINDS, newRule, ruleProblems } from './needsForms';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { ambiguousNumberMessage, decimalForApi } from '../format/typedNumber';
 
 /** O scriere din Necesar și oferte: ajutorul comun, cu recitirea datelor A2, a comenzilor generate din ele și a drumului documentului. */
 const useNeedsAction = () => useServerAction(needsKeys.all, orderKeys.all, trailKeys.all);
@@ -152,12 +155,13 @@ export function PurchaseRequestsPage() {
 
 /** Ce poate schimba aprobatorul pe o linie: cantitatea aprobată și respingerea ei. */
 interface LineDecision {
-  readonly qty: number;
+  /** Cantitatea aprobată, cum e scrisă în câmp. */
+  readonly qty: string;
   readonly reject: boolean;
 }
 /** Motivul liniei e mai scurt în bază decât comentariul deciziei, care se păstrează întreg. */
 const LINE_REASON_LENGTH = 300;
-const readDecision = (l: RequestLine): LineDecision => ({ qty: Number(l.approvedQty ?? l.qty), reject: false });
+const readDecision = (l: RequestLine): LineDecision => ({ qty: quantityForEdit(l.approvedQty ?? l.qty), reject: false });
 
 /** a2-01: fișa referatului cu panoul de aprobare (micșorarea sau respingerea liniilor, returnarea, respingerea). */
 export function PurchaseRequestPage() {
@@ -167,6 +171,7 @@ export function PurchaseRequestPage() {
 }
 
 function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; readonly readAt: number }) {
+  const stopped = useErrorStop();
   const { header: h, lines, approvals } = detail;
   const user = useCurrentUser().data;
   const { error, setError, busy, run } = useNeedsAction();
@@ -176,6 +181,7 @@ function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; reado
   const [comment, setComment] = useState('');
   const read: Readonly<Record<string, LineDecision>> = Object.fromEntries(lines.map((l) => [l.id, readDecision(l)]));
   const { draft, isChanged, set, saved, reset } = useMergedDraft(read, null, undefined, canDecide, readAt);
+  useConflictError(isChanged, setError);
   if (!canDecide && comment !== '') {
     // Ajustare la randare (UI-19): comentariul ține de decizia care nu se mai poate lua.
     setComment('');
@@ -184,16 +190,17 @@ function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; reado
   const change = (l: RequestLine, patch: Partial<LineDecision>) => set({ [l.id]: { ...decisionOf(l), ...patch } });
   const lineChanges = lines.flatMap((l) => {
     const { qty, reject } = decisionOf(l);
-    const isQtyChanged = qty !== readDecision(l).qty;
+    const isQtyChanged = parseDecimal(qty) !== Number(l.approvedQty ?? l.qty);
     if (!isQtyChanged && !reject) return [];
     const reason = comment.trim() === '' && reject ? t('purch.req.rejectedLine') : comment.trim().slice(0, LINE_REASON_LENGTH);
-    return [{ lineId: l.id, approvedQty: isQtyChanged ? decimalOf(qty) : null, reject, reason }];
+    return [{ lineId: l.id, approvedQty: isQtyChanged ? decimalForApi(qty) : null, reject, reason }];
   });
   const changed = lines.map((l) => {
     const c = lineChanges.find((x) => x.lineId === l.id);
     return { ...l, approvedQty: c?.approvedQty ?? l.approvedQty, lineStatus: c?.reject === true ? 2 : l.lineStatus };
   });
-  const valueAfter = useRequestValue(lineChanges.length > 0 ? changed : null);
+  const isUnreadable = lines.some((l) => Number.isNaN(parseDecimal(decisionOf(l).qty)));
+  const valueAfter = useRequestValue(lineChanges.length > 0 && !isUnreadable ? changed : null);
   const closeLine = (lineId: number) => {
     const reason = window.prompt(t('purch.req.closeReason'));
     if (reason !== null && reason.trim() !== '') void run(() => needsApi.closeRequestLine(h.id, lineId, reason.trim()), 'purch.req.lineClosed');
@@ -201,6 +208,10 @@ function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; reado
   const approve = () => {
     if (isChanged) {
       setError(t('app.changedByOther'));
+      return;
+    }
+    if (stopped(isUnreadable)) {
+      setError(t('validation.number'));
       return;
     }
     // Linia schimbată de aprobator are motiv (A2 3.1): la cantitate e comentariul deciziei.
@@ -311,14 +322,12 @@ function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; reado
                 <td className="num">
                   {canDecide ? (
                     <input
-                      type="number"
-                      className="num"
-                      min={0}
-                      max={l.qty}
-                      step="any"
+                      className="cell-input num"
+                      inputMode="decimal"
                       aria-label={t('purch.req.approved')}
+                      aria-invalid={Number.isNaN(parseDecimal(decisionOf(l).qty))}
                       value={decisionOf(l).qty}
-                      onChange={(e) => change(l, { qty: Number(e.target.value) })}
+                      onChange={(e) => change(l, { qty: e.target.value })}
                     />
                   ) : (
                     qtyText(l.approvedQty ?? l.qty)
@@ -500,38 +509,43 @@ const CODE_FORM = 'card:code';
 function NeedQty({
   line,
   onSave,
-  onChangedByOther,
+  onRefused,
 }: {
   readonly line: NeedLine;
   readonly onSave: (qty: number) => Promise<boolean | undefined>;
-  readonly onChangedByOther: () => void;
+  readonly onRefused: (reason: TextKey) => void;
 }) {
   const [typed, setTyped] = useState<{ readonly text: string; readonly from: string } | undefined>();
   const [isSaving, setIsSaving] = useState(false);
   useUnsavedChanges(typed !== undefined && !isSaving, 'card:qty');
   const leave = async () => {
     if (typed === undefined) return;
-    if (typed.text.trim() === '' || Number(typed.text) === Number(line.qtyBase)) {
+    if (typed.text.trim() === '' || parseDecimal(typed.text) === Number(line.qtyBase)) {
       setTyped(undefined);
       return;
     }
     if (Number(typed.from) !== Number(line.qtyBase)) {
-      onChangedByOther();
+      onRefused('app.changedByOther');
+      return;
+    }
+    const qty = parseDecimal(typed.text);
+    // Textul care nu se poate citi rămâne în câmp, păzit și marcat; scrierea ambiguă e explicată la ieșirea din orice câmp (WorkArea).
+    if (Number.isNaN(qty)) {
+      if (ambiguousNumberMessage(typed.text) === undefined) onRefused('purch.need.qtyInvalid');
       return;
     }
     setIsSaving(true);
-    const done = await onSave(Number(typed.text));
+    const done = await onSave(qty);
     setIsSaving(false);
     if (done === true) setTyped(undefined);
   };
   return (
     <input
-      type="number"
-      className="num"
-      min={0}
-      step="any"
+      className="cell-input num"
+      inputMode="decimal"
       aria-label={t('purch.need.qty')}
-      value={typed?.text ?? line.qtyBase}
+      aria-invalid={typed !== undefined && typed.text.trim() !== '' && Number.isNaN(parseDecimal(typed.text))}
+      value={typed?.text ?? quantityForEdit(line.qtyBase)}
       onChange={(e) => setTyped({ text: e.target.value, from: typed?.from ?? line.qtyBase })}
       onBlur={() => void leave()}
     />
@@ -567,7 +581,7 @@ function NeedBody({ need, readAt }: { readonly need: NeedDetail; readonly readAt
     setVariant(undefined);
   }
   /** Pe calea erorilor de scriere: în pagină și ca notificare, fiindcă linia poate fi departe de antet. */
-  const refuseChanged = () => void run(() => Promise.reject(new Error(t('app.changedByOther'))), 'purch.need.lineSaved');
+  const refuse = (reason: TextKey) => void run(() => Promise.reject(new Error(t(reason))), 'purch.need.lineSaved');
   const save = (l: NeedLine, changes: Parameters<typeof needsApi.saveNeedLine>[1], shown: Partial<NeedLine>) =>
     run(
       () => needsApi.saveNeedLine(l, changes),
@@ -650,7 +664,7 @@ function NeedBody({ need, readAt }: { readonly need: NeedDetail; readonly readAt
                 </td>
                 <td className="num">
                   {draft ? (
-                    <NeedQty key={round} line={l} onSave={(qty) => save(l, { qtyBase: qty }, { qtyBase: decimalOf(qty) })} onChangedByOther={refuseChanged} />
+                    <NeedQty key={round} line={l} onSave={(qty) => save(l, { qtyBase: qty }, { qtyBase: decimalOf(qty) })} onRefused={refuse} />
                   ) : (
                     qtyText(l.qtyBase)
                   )}
@@ -1308,6 +1322,7 @@ function ComparisonBody({ base }: { readonly base: Comparison }) {
   const chosen = base.lines.flatMap((l) => chosenOn(l.rfqLineId));
   const shown = useComparison(base.rfqId, isDirty ? chosen : undefined);
   const { error, setError, busy, run } = useNeedsAction();
+  useConflictError(isChanged, setError);
   // Recalcularea eșuată lasă pe ecran compararea salvată, cu alegerile făcute.
   const data = shown.data ?? base;
   const save = () => {
@@ -1512,7 +1527,7 @@ function RulesForm({ documentType, rules, readAt }: { readonly documentType: str
   const { error, setError, busy, run } = useNeedsAction();
   const read: readonly ApprovalRuleInput[] = rules.map((r) => ({
     level: r.level,
-    thresholdRon: r.thresholdRon,
+    thresholdRon: decimalText(r.thresholdRon),
     basis: r.basis,
     costCenterId: r.costCenterId ?? null,
     approverKind: r.approverKind,
@@ -1521,6 +1536,7 @@ function RulesForm({ documentType, rules, readAt }: { readonly documentType: str
     userIds: r.users.map((u) => u.userId),
   }));
   const { draft, isDirty, isChanged, set, saved } = useMergedDraft({ rows: read }, null, undefined, true, readAt);
+  useConflictError(isChanged, setError);
   const { rows } = draft;
   const setRows = (next: readonly ApprovalRuleInput[]) => set({ rows: next });
   const problems = ruleProblems(rows);
@@ -1531,7 +1547,11 @@ function RulesForm({ documentType, rules, readAt }: { readonly documentType: str
       return;
     }
     void run(
-      () => needsApi.saveRules(documentType, [...rows]),
+      () =>
+        needsApi.saveRules(
+          documentType,
+          rows.map((r) => ({ ...r, thresholdRon: decimalForApi(r.thresholdRon) })),
+        ),
       'purch.rules.saved',
       () => saved(draft),
     );
@@ -1576,14 +1596,12 @@ function RulesForm({ documentType, rules, readAt }: { readonly documentType: str
                   </td>
                   <td className="num">
                     <input
-                      type="number"
-                      className="num"
-                      min={0}
-                      step="any"
+                      className="cell-input num"
+                      inputMode="decimal"
                       aria-label={t('purch.rules.threshold')}
                       aria-invalid={p?.has('threshold') === true}
                       value={r.thresholdRon}
-                      onChange={(e) => update(i, { thresholdRon: e.target.value.trim().replace(',', '.') })}
+                      onChange={(e) => update(i, { thresholdRon: e.target.value })}
                     />
                   </td>
                   <td>

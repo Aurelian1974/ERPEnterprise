@@ -6,7 +6,6 @@ import {
   methodLabel,
   quantityForApi,
   quantityForInput,
-  quantityPattern,
   trackingLabel,
   useItemStock,
   ValuationMethod,
@@ -16,11 +15,12 @@ import { LoadError } from '../components/LoadError';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useToastAction } from '../components/useServerAction';
+import { isQuantity } from '../format/typedNumber';
 
 const methods = [ValuationMethod.Fifo, ValuationMethod.WeightedAverage, ValuationMethod.Lifo, ValuationMethod.SpecificIdentification];
 const trackings = [0, 1, 2, 3, 4];
 
-const validQuantity = (value: string) => value.trim() === '' || quantityPattern.test(value.trim());
+const validQuantity = (value: string) => value.trim() === '' || isQuantity(value);
 
 /**
  * Tab-ul Stoc pe fisa articolului (02.05, S1 3.4; macheta s1-03), pentru firma curenta: metoda de evaluare (aleasa la prima configurare,

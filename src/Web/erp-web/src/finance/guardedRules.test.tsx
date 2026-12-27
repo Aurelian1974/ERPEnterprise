@@ -116,6 +116,20 @@ describe('regulile de mapare', () => {
     await expectSaveCycle(() => press(t('common.save')));
   });
 
+  it('procentul se vede și se scrie cu virgulă, dar pleacă în formatul serverului', async () => {
+    showScreen(<MappingRulesPage />, {
+      reads: { ...reads, [rulesPath]: [{ ...rule(1, 10, 'Prima'), targets: [{ accountId: 11, code: 'T1', name: 'Țintă', percent: '62.50' }] }] },
+      permissions,
+      writes: { [`${rulesPath}/{ruleId}`]: { id: 1, rowVersion: 'NOU' } },
+    });
+    fireEvent.click(await screen.findByText(/T1/));
+    const percent = await screen.findByLabelText(t('map.percent'));
+    expect(percent).toHaveDisplayValue(/^62,50?$/);
+    type(percent, '37,5');
+    await expectSaveCycle(() => press(t('common.save')));
+    expect(writes.at(-1)?.body).toMatchObject({ targets: [{ accountId: 11, percent: '37.5' }] });
+  });
+
   it('„Renunț” deschide regula aleasă, respectiv alt plan', async () => {
     await openFirst();
     type(field(t('map.note')), 'De aruncat');

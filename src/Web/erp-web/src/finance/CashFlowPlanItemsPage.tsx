@@ -26,6 +26,8 @@ import {
   type SaveCashFlowPlanItem,
 } from './cashFlowApi';
 import { useTreasuryAccounts } from './treasuryApi';
+import { decimalForApi, typedDecimal } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 type Filter = 'active' | 'recurring' | 'once' | 'inactive';
 
@@ -64,7 +66,7 @@ const toDraft = (i: CashFlowPlanItem): SaveCashFlowPlanItem => ({
   categoryId: i.categoryId,
   description: i.description,
   currencyCode: i.currencyCode,
-  amount: i.amount,
+  amount: decimalText(i.amount),
   treasuryAccountId: i.treasuryAccountId,
   firstDate: i.firstDate,
   recurrence: i.recurrence,
@@ -205,6 +207,7 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
     const body: SaveCashFlowPlanItem = {
       ...form,
       categoryId,
+      amount: decimalForApi(form.amount),
       description: form.description.trim(),
       recurrenceDay: needsRecurrenceDay(form.recurrence) ? (form.recurrenceDay ?? defaultRecurrenceDay(form.firstDate)) : null,
     };
@@ -234,7 +237,7 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
     }
   });
 
-  const valid = form.description.trim() !== '' && /^-?\d+([.,]\d+)?$/.test(form.amount.trim()) && categoryId > 0 && form.firstDate !== '';
+  const valid = form.description.trim() !== '' && typedDecimal(form.amount) !== undefined && categoryId > 0 && form.firstDate !== '';
 
   return (
     <div>
@@ -259,7 +262,7 @@ function PlanItemForm({ initial, canPlan, onDone }: { readonly initial: SaveCash
         </label>
         <label className="inline-field">
           {t('cfp.f.amount')}
-          <input className="cell-input num" inputMode="decimal" value={form.amount} onChange={(e) => patch({ amount: e.target.value.replace(',', '.') })} />
+          <input className="cell-input num" inputMode="decimal" value={form.amount} onChange={(e) => patch({ amount: e.target.value })} />
         </label>
         <label className="inline-field">
           {t('cfp.f.currency')}

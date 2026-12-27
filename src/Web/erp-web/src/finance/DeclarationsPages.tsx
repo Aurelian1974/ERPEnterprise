@@ -17,9 +17,12 @@ import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useGuardedSelection } from '../components/useGuardedSelection';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { decimalForApi, optionalDecimalForApi } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 type TaxReturn = components['schemas']['TaxReturnDto'];
 type TaxLine = components['schemas']['TaxReturnLineDto'];
@@ -647,7 +650,7 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
   // Campurile neatinse urmeaza setarile recitite: salvarea le trimite pe toate.
   const { draft, isChanged, set, saved } = useMergedDraft(
     {
-      prorata: data.data?.prorataPercent ?? '',
+      prorata: decimalText(data.data?.prorataPercent ?? ''),
       account: data.data?.taxPaymentAccountId == null ? '' : String(data.data.taxPaymentAccountId),
       iban: data.data?.budgetIban ?? '',
       contact: data.data?.saftContactPerson ?? '',
@@ -661,6 +664,7 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
     canEdit,
     data.dataUpdatedAt,
   );
+  useConflictError(isChanged, setError);
   const loadErrors = [data, accounts].map((q, i) => q.isError && <LoadError key={i} message={q.error.message} onRetry={() => void q.refetch()} />);
   if (data.data === undefined) {
     return <>{loadErrors}</>;
@@ -675,7 +679,7 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
       unwrap(
         await api.PUT('/api/finance/vat-settings', {
           body: {
-            prorataPercent: draft.prorata.trim() === '' ? null : draft.prorata.trim().replace(',', '.'),
+            prorataPercent: optionalDecimalForApi(draft.prorata),
             taxPaymentAccountId: draft.account === '' ? null : Number(draft.account),
             budgetIban: draft.iban.trim() === '' ? null : draft.iban.trim(),
             saftContactPerson: draft.contact.trim(),
@@ -782,7 +786,7 @@ function VatSettingsCard({ canEdit }: { readonly canEdit: boolean }) {
 function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly line: TaxLine; readonly canEdit: boolean }) {
   const { act, error } = useAct();
   // Randul ramane pe ecran la reincarcarea declaratiei: neatins, ia valoarea noua, ca sa nu o readuca pe cea veche cu versiunea noua.
-  const { draft, set, version, saved } = useMergedDraft({ value: line.manualValue ?? '', reason: line.manualReason ?? '' }, ret.rowVersion);
+  const { draft, set, version, saved } = useMergedDraft({ value: decimalText(line.manualValue ?? ''), reason: line.manualReason ?? '' }, ret.rowVersion);
   const { value, reason } = draft;
   const effective = line.manualValue ?? line.calculatedValue;
   return (
@@ -827,7 +831,7 @@ function ManualRow({ ret, line, canEdit }: { readonly ret: TaxReturn; readonly l
                         rowVersion: version ?? ret.rowVersion,
                         rowCode: line.rowCode,
                         columnCode: line.columnCode,
-                        value: value.trim() === '' ? null : value.trim().replace(',', '.'),
+                        value: optionalDecimalForApi(value),
                         reason: reason.trim() === '' ? null : reason.trim(),
                       },
                     }),
@@ -1407,7 +1411,7 @@ export function ProfitTaxPage() {
                                   unwrap(
                                     await api.POST('/api/finance/profit-tax/{year}/{quarter}/manual-row', {
                                       ...path,
-                                      body: { year, quarter, rowCode: l.rowCode, amount: edit.amount, reason: edit.reason.trim() },
+                                      body: { year, quarter, rowCode: l.rowCode, amount: decimalForApi(edit.amount), reason: edit.reason.trim() },
                                     }),
                                   );
                                   loadEdit(undefined);
@@ -1418,7 +1422,11 @@ export function ProfitTaxPage() {
                             </button>
                           </div>
                         ) : (
-                          <button type="button" className="link" onClick={() => void replaceEdit({ row: l.rowCode, amount: l.amount, reason: l.reason ?? '' })}>
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => void replaceEdit({ row: l.rowCode, amount: decimalText(l.amount), reason: l.reason ?? '' })}
+                          >
                             {t('tax.edit')}
                           </button>
                         ))}
@@ -1574,7 +1582,7 @@ function ProfitTaxRegimeCard({ manage }: { readonly manage: boolean }) {
                     body: {
                       validFrom: `${form.validFrom}-01`,
                       regime: form.regime,
-                      rate: form.rate.trim() === '' ? null : form.rate.trim(),
+                      rate: optionalDecimalForApi(form.rate),
                       note: form.note.trim() === '' ? null : form.note.trim(),
                     },
                   }),

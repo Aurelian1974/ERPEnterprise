@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -339,6 +340,7 @@ export function NewReturnPage() {
 }
 
 function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof useDeliveryNote>['data']> }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const leave = useLeave();
   const h = note.header;
@@ -364,7 +366,7 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
   const errors = returnLineErrors(lines.map((l) => ({ lineId: l.id, qty: drafts[l.id]?.qty ?? '', max: left(l) })));
   const save = () => {
     setShow(true);
-    if (reasonId === undefined || errors.none || errors.bad.length > 0) return;
+    if (stopped(errors.none || errors.bad.length > 0) || reasonId === undefined) return;
     void run(
       () =>
         returnsApi.save({
@@ -528,6 +530,7 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
   const [reasonNote, setReasonNote] = useState('');
   const [customerDocRef, setCustomerDocRef] = useState('');
   const [warehouseId, setWarehouseId] = useState<number | undefined>();
+  const stopped = useErrorStop();
   const [lines, setLines] = useState<readonly ManualLine[]>([{ key: 1, qty: '', cost: '' }]);
   const [show, setShow] = useState(false);
   const { busy, error, run } = useRunner();
@@ -545,14 +548,8 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
   const update = (key: number, patch: Partial<ManualLine>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const save = () => {
     setShow(true);
-    if (
-      reasonId === undefined ||
-      (!deposit && reasonNote.trim() === '') ||
-      warehouseId === undefined ||
-      filled.length === 0 ||
-      filled.some((l) => badQty(l) || badCost(l))
-    )
-      return;
+    if (stopped(filled.some((l) => badQty(l) || badCost(l)))) return;
+    if (reasonId === undefined || (!deposit && reasonNote.trim() === '') || warehouseId === undefined || filled.length === 0) return;
     void run(
       () =>
         returnsApi.save({
@@ -754,6 +751,7 @@ export function ReturnPage() {
 }
 
 function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
+  const stopped = useErrorStop();
   const h = detail.header;
   const navigate = useNavigate();
   const user = useCurrentUser();
@@ -789,7 +787,7 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
     .map((l) => l.id);
   const receive = () => {
     setShow(true);
-    if (badReceived.length > 0) return;
+    if (stopped(badReceived.length > 0)) return;
     const changed = detail.lines
       .filter((l) => (received[l.id] ?? '').trim() !== '')
       .map((l) => ({ lineId: l.id, qtyReceived: parseNumber(received[l.id] ?? '') }));

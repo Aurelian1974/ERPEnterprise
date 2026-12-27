@@ -79,12 +79,15 @@ export function expiryTone(daysLeft: number | null | undefined, warningDays = 30
   return daysLeft <= warningDays ? 'warn' : undefined;
 }
 
-/** Cantitate invarianta (12000.000000) → afisare romaneasca fara zecimalele nule (12.000, 2,5). */
+/** Cantitate invarianta (12000.000000) → afisare romaneasca fara zecimalele nule (12.000, 2,5); „—” daca lipseste sau e o scriere necitibila („1.500”). */
 export function qtyToRo(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') {
     return '—';
   }
   const text = typeof value === 'number' ? String(value) : value;
+  if (text.startsWith('„')) {
+    return '—';
+  }
   const negative = text.startsWith('-');
   const [whole = '0', fraction = ''] = text.replace('-', '').split('.');
   const trimmed = fraction.replace(/0+$/, '');

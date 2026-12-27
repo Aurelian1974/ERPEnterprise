@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { signInFirstTime, todayRo } from './helpers';
 
 // Mijloace fixe M4 (pasul M4.9, fluxurile criteriilor 02.15-M4-A1…A10): o fisa noua (intrarea si PIF-ul prin API) pusa in conservare din ecranul m4-06,
 // apoi raportul „Bunuri in conservare” si tab-ul „Istoric” al fisei cu documentul; ecranele m4-01…m4-08 si rapoartele M4 fotografiate pentru
@@ -23,7 +23,7 @@ async function apiHeaders(page: Page): Promise<Record<string, string>> {
 }
 
 function monthStart(offset: number): string {
-  const now = new Date();
+  const now = new Date(todayRo());
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 10);
 }
 

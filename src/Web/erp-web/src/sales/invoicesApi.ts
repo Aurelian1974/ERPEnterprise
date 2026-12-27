@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
+import { typedNumber } from '../format/typedNumber';
 
 // Vanzari V5 (02.03): facturile, facturarea in masa, avansurile, e-Factura emisa, facturarea recurenta si setarile facturarii (ecranele v5-01…v5-09).
 
@@ -472,7 +473,7 @@ export function ruleInForce(rules: readonly EInvoiceRule[], scope: number, date:
 /** Transele unui sablon de scadente: 1–12, procente pozitive cu suma exact 100, zile intregi 0–730 distincte (V5 3.8). */
 export function templateLinesError(lines: readonly { pct: string; days: string }[]): TextKey | null {
   if (lines.length === 0 || lines.length > 12) return 'sales.tpl.err.count';
-  const pcts = lines.map((l) => Number(l.pct.replace(',', '.')));
+  const pcts = lines.map((l) => typedNumber(l.pct));
   const days = lines.map((l) => Number(l.days));
   if (pcts.some((p) => !Number.isFinite(p) || p <= 0) || days.some((d) => !Number.isInteger(d) || d < 0 || d > 730)) return 'sales.tpl.err.values';
   if (new Set(days).size !== days.length) return 'sales.tpl.err.days';

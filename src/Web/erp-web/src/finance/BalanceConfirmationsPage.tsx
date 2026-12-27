@@ -21,6 +21,7 @@ import { parseAmount } from './TreasurySettingsTab';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { optionalDecimalForApi } from '../format/typedNumber';
 
 type Confirmation = components['schemas']['BalanceConfirmationDto'];
 export type ConfirmationFilter = 'all' | 'confirmed' | 'contested' | 'unanswered';
@@ -368,7 +369,7 @@ function Detail({ confirmation: c, canManage }: { readonly confirmation: Confirm
             id: c.id,
             status: draft.status,
             responseDate: draft.status === ConfirmationStatus.NoAnswer ? null : draft.responseDate,
-            partnerBalance: contested ? parseAmount(draft.partnerBalance) : null,
+            partnerBalance: contested ? optionalDecimalForApi(draft.partnerBalance) : null,
             note: draft.note === '' ? null : draft.note,
             isResolved: draft.isResolved,
             fileName: file?.name ?? null,

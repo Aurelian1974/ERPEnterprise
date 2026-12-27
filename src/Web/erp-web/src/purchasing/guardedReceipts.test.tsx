@@ -262,6 +262,32 @@ describe('liniile NIR-ului', () => {
     expect(sent().at(-1)).toMatchObject({ call: `PUT ${RECEIPT}`, body: { rowVersion: 'V1', lines: [{ id: 10, countedQty: '9' }, { id: 11 }] } });
   });
 
+  it.each(['1.500', 'abc'])('cantitatea „%s” nu pleacă drept zero: nici salvarea, nici validarea nu pornesc', async (text) => {
+    const notify = vi.spyOn(notifierMock.useNotifier(), 'notify');
+    await openReceipt();
+    type(counted(), text);
+    for (const start of [save, validate]) {
+      start();
+      await settle();
+      if (text === 'abc') expect(screen.getByText(/^Linia \d+: Introduceți un număr/)).toBeInTheDocument();
+      else expect(notify).toHaveBeenLastCalledWith('„1.500” se poate citi în două feluri. Scrieți 1500 sau 1,5.', 'error');
+    }
+    expect(sent()).toEqual([]);
+    expect(counted()).toHaveValue(text);
+    notify.mockRestore();
+  });
+
+  it('din alt tab, cantitatea ambiguă oprește salvarea cu linia ei și deschide „Linii”', async () => {
+    await openReceipt();
+    type(counted(1), '1.500');
+    tab(discrepanciesTab);
+    expect(screen.queryByLabelText(t('purch.receipt.col.counted'))).toBeNull();
+    save();
+    expect(await screen.findByText(/^Linia \d+: „1\.500” se poate citi în două feluri\. Scrieți 1500 sau 1,5\.$/)).toBeInTheDocument();
+    expect(counted(1)).toHaveValue('1.500');
+    expect(sent()).toEqual([]);
+  });
+
   it('salvare reușită cu recitirea eșuată: formularul e curat, iar a doua salvare pleacă cu versiunea nouă', async () => {
     await openReceipt();
     type(counted(), '9');
@@ -708,7 +734,7 @@ describe('returul la furnizor', () => {
     },
     lines,
   });
-  const open = async (writeAnswers: Values = {}) => {
+  const open = async (writeAnswers: Values = {}, data: unknown = returnOf()) => {
     const permissions = ['Purch.Return.Edit', 'Purch.Return.Validate'];
     const view = showScreen(<ReturnPage />, {
       permissions,
@@ -717,7 +743,7 @@ describe('returul la furnizor', () => {
       reads: {
         '/api/core/me': { companyId: 1, permissions, modules: [], companies: [] },
         '/api/inventory/warehouses': { warehouses: [] },
-        [RETURN]: returnOf(),
+        [RETURN]: data,
         '/api/core/document-links/trail': { links: [], numbers: [] },
       },
       writes: writeAnswers,
@@ -728,6 +754,15 @@ describe('returul la furnizor', () => {
   };
   const qty = (i = 0) => screen.getAllByLabelText(t('purch.return.qtyOf', { item: 'ART' }))[i] as HTMLElement;
   const saveReturn = () => press(t('purch.return.act.save'));
+
+  it('o cantitate de peste o mie, neatinsă, nu oprește salvarea celeilalte', async () => {
+    await open({}, returnOf({}, [returnLine(1, { qty: '1500' }), returnLine(2)]));
+    expect(qty()).toHaveValue('1500');
+    type(qty(1), '4');
+    saveReturn();
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.body).toMatchObject({ lines: [{ qty: '1500' }, { qty: '4' }] });
+  });
 
   it('cantitatea scrisă întreabă la plecare; pleacă numai ce s-a schimbat, iar a doua salvare are versiunea nouă', async () => {
     const { router } = await open();
@@ -796,6 +831,27 @@ describe('returul la furnizor', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/retururi'));
     expect(calls()).toEqual(['POST /api/purchasing/returns/{id}/cancel']);
     noQuestion();
+  });
+
+  it('scrierea ambiguă la care se renunță nu oprește anularea confirmată', async () => {
+    const { router } = await open();
+    type(qty(), '1.500');
+    press(t('purch.return.act.cancel'));
+    await answerLeave(true);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/retururi'));
+    expect(calls()).toEqual(['POST /api/purchasing/returns/{id}/cancel']);
+  });
+
+  it.each(['', 'abc', '0'])('cantitatea „%s” nu se salvează și nu se validează: eroarea spune ce se cere', async (text) => {
+    await open();
+    type(qty(), text);
+    saveReturn();
+    expect(await screen.findByText(t('purch.return.qtyInvalid'))).toBeInTheDocument();
+    press(t('purch.return.act.validate'));
+    await settle();
+    expect(qty()).toHaveAttribute('aria-invalid', 'true');
+    expect(qty(1)).toHaveAttribute('aria-invalid', 'false');
+    expect(sent()).toHaveLength(0);
   });
 });
 

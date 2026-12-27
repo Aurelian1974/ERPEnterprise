@@ -173,6 +173,14 @@ describe('DVI-ul', () => {
     await waitFor(() => expect(screen.queryByLabelText(t('purch.imp.notes'))).toBeNull());
   });
 
+  it('cursul „4.975” nu pleacă, iar câmpul arată cele două scrieri', async () => {
+    await open();
+    type(field(t('purch.customs.rate')), '4.975');
+    save();
+    expect(await screen.findByText('„4.975” se poate citi în două feluri. Scrieți 4975 sau 4,975.')).toBeInTheDocument();
+    expect(writes).toEqual([]);
+  });
+
   it('cu avertismente formularul rămâne curat, iar a doua salvare are versiunea nouă și când recitirea eșuează', async () => {
     await open({ [CUSTOMS]: { id: 5, rowVersion: 'NOU', warnings: ['Taxa diferă'] } });
     type(notes(), 'Colet');

@@ -32,6 +32,8 @@ import { InvoiceSelect } from './InvoicePicker';
 import { Role } from './settlementApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { decimalForApi } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 const lineFilters: readonly { readonly value: LineFilter; readonly label: Parameters<typeof t>[0] }[] = [
   { value: 'all', label: 'bank.filter.all' },
@@ -399,7 +401,7 @@ function LineEditor({
   const [parts, setParts] = useState<PartDraft[]>(() =>
     line.parts.map((p) => ({
       operationTypeId: p.operationTypeId,
-      amount: p.amount,
+      amount: decimalText(p.amount),
       counterTreasuryAccountId: p.counterTreasuryAccountId ?? null,
       note: p.note ?? '',
       paymentOrderId: p.paymentOrderId ?? null,
@@ -422,7 +424,7 @@ function LineEditor({
         line.id,
         draft.map((p) => ({
           operationTypeId: p.operationTypeId,
-          amount: p.amount.replace(',', '.'),
+          amount: decimalForApi(p.amount),
           partnerId: typeById.get(p.operationTypeId)?.requiresPartner ? (line.partnerId ?? null) : null,
           employeeId: null,
           settlementRef: p.settlementRef,
@@ -482,7 +484,7 @@ function LineEditor({
                     void save([
                       {
                         operationTypeId: supplierType.id,
-                        amount: line.amount,
+                        amount: decimalText(line.amount),
                         counterTreasuryAccountId: null,
                         note: '',
                         paymentOrderId: s.paymentOrderId ?? null,
@@ -583,7 +585,7 @@ function LineEditor({
                 <td>
                   <input
                     className="cell-input num"
-                    value={p.amount.replace('.', ',')}
+                    value={p.amount}
                     disabled={locked}
                     aria-label={t('bank.col.amount')}
                     onChange={(e) => update(index, { amount: e.target.value })}
@@ -615,7 +617,14 @@ function LineEditor({
             onClick={() =>
               setParts([
                 ...parts,
-                { operationTypeId: types[0]?.id ?? 0, amount: rest, counterTreasuryAccountId: null, note: '', paymentOrderId: null, settlementRef: null },
+                {
+                  operationTypeId: types[0]?.id ?? 0,
+                  amount: decimalText(rest),
+                  counterTreasuryAccountId: null,
+                  note: '',
+                  paymentOrderId: null,
+                  settlementRef: null,
+                },
               ])
             }
           >
@@ -643,7 +652,7 @@ function LineEditor({
                 void save([
                   {
                     operationTypeId: unknownType.id,
-                    amount: line.amount,
+                    amount: decimalText(line.amount),
                     counterTreasuryAccountId: null,
                     note: t('bank.toClarify'),
                     paymentOrderId: null,

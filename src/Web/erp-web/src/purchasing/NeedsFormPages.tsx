@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -332,6 +333,7 @@ function RequestForm({
   readonly initialHeader: RequestHeader;
   readonly initialLines: readonly FormLine[];
 }) {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const [header, setHeader] = useState(initialHeader);
   const [lines, setLines] = useState(initialLines);
@@ -351,7 +353,7 @@ function RequestForm({
   const set = (patch: Partial<RequestHeader>) => setHeader({ ...header, ...patch });
   const save = async () => {
     setShowErrors(true);
-    if (hasErrors(errors)) return;
+    if (stopped(hasErrors(errors))) return;
     let savedId = 0;
     const done = await run(
       () => needsApi.saveRequest(toSaveRequest(id, header, lines, opened.rowVersion)),
@@ -425,6 +427,7 @@ function RequestForm({
 
 /** Achiziții › Cereri de ofertă › Cerere nouă (CO-MAN, a2-03): liniile și furnizorii invitați; se trimite din fișă. */
 export function NewRfqPage() {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const currencies = useCurrencies();
   const [initialHeader] = useState<RfqHeader>(() => ({
@@ -447,7 +450,7 @@ export function NewRfqPage() {
   const set = (patch: Partial<RfqHeader>) => setHeader({ ...header, ...patch });
   const save = async () => {
     setShowErrors(true);
-    if (hasErrors(errors)) return;
+    if (stopped(hasErrors(errors))) return;
     let savedId = 0;
     const done = await run(
       () => needsApi.saveRfq(toSaveRfq(header, lines, suppliers)),
@@ -585,6 +588,7 @@ export function NewRfqPage() {
 
 /** Achiziții › Oferte › Ofertă manuală (OF-MAN, a2-04): oferta primită fără cerere, înregistrată direct (cu numărul OF). */
 export function NewQuotationPage() {
+  const stopped = useErrorStop();
   const navigate = useNavigate();
   const currencies = useCurrencies();
   const [initialHeader] = useState<QuotationHeader>(() => ({
@@ -612,7 +616,7 @@ export function NewQuotationPage() {
   const bad = (key: keyof typeof errors.header) => showErrors && errors.header[key] === true;
   const save = async () => {
     setShowErrors(true);
-    if (hasErrors(errors)) return;
+    if (stopped(hasErrors(errors))) return;
     let savedId = 0;
     const done = await run(
       () => needsApi.saveQuotation(toSaveQuotation(header, lines)),

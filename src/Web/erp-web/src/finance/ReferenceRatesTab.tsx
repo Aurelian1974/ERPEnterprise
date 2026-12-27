@@ -12,6 +12,7 @@ import { percent } from './PenaltiesPage';
 import { DateInput } from '../components/DateInput';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { decimalForApi } from '../format/typedNumber';
 
 /**
  * Configurare › Finanțe › Rate de referință BNR (02.02, F3 3.10 regula 2, OG 13/2011): rata valabilă de la fiecare dată, din care se
@@ -28,7 +29,7 @@ export function ReferenceRatesTab() {
   const save = exclusive(async (validFrom: string, rate: string, remove: boolean) => {
     setError(undefined);
     try {
-      unwrap(await api.POST('/api/finance/reference-rates', { body: { validFrom, rate: rate.replace(',', '.'), delete: remove } }));
+      unwrap(await api.POST('/api/finance/reference-rates', { body: { validFrom, rate: decimalForApi(rate), delete: remove } }));
       // Ștergerea unei rate din listă nu salvează rata în curs de completare.
       if (!remove) guard.markClean();
       notify(t('pen.rateSaved'));

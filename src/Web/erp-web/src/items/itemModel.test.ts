@@ -55,6 +55,8 @@ describe('articolele (02.01, 3.3)', () => {
     expect(conversionExample(set, [{ uomId: 4, factorToBase: '12,', ...base }], units)?.total).toBe('36,2 U1');
     expect(effectiveLines(set, [{ uomId: 4, factorToBase: '12,', ...base }]).map((l) => l.uomId)).toEqual([2, 1, 4]);
     expect(conversionExample(set, [{ uomId: 4, factorToBase: '12,5x', ...base }], units)?.expression).toBe('3 U2 (3 × 0,1)');
+    // „1.500” se poate citi în două feluri, deci tabelul nu arată niciun factor (R239).
+    expect(effectiveLines(set, [{ uomId: 4, factorToBase: '1.500', ...base }]).find((l) => l.uomId === 4)?.factorToBase).toBe('');
   });
 
   it('procentele și numerele trec între formatul românesc și cel al API-ului', () => {

@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { decimalText } from '../format/money';
+import { decimalForApi, optionalDecimalForApi, typedNumber } from '../format/typedNumber';
 
 type Schemas = components['schemas'];
 export type StockSettings = Schemas['StockSettingsDto'];
@@ -30,7 +32,22 @@ export const useMovementReasons = () =>
 export const useAgingBuckets = () =>
   useQuery({ queryKey: stockConfigKeys.buckets, queryFn: async () => unwrap(await api.GET('/api/inventory/aging-buckets')) });
 
-/** Comanda de salvare din setarile citite: toate campurile, cu setarile S4/S6/S7 (Extras) incluse. */
+/** Zecimalele setarilor, asa cum se scriu in campuri. */
+export const extrasForEdit = (x: StockSettingsExtras): StockSettingsExtras => ({
+  ...x,
+  countRecountPct: decimalText(x.countRecountPct),
+  countRecountValue: decimalText(x.countRecountValue),
+  countApprovalThreshold: x.countApprovalThreshold == null ? null : decimalText(x.countApprovalThreshold),
+});
+
+const extrasForApi = (x: StockSettingsExtras): StockSettingsExtras => ({
+  ...x,
+  countRecountPct: decimalForApi(x.countRecountPct),
+  countRecountValue: decimalForApi(x.countRecountValue),
+  countApprovalThreshold: optionalDecimalForApi(x.countApprovalThreshold ?? ''),
+});
+
+/** Comanda de salvare din setarile formularului: toate campurile, cu setarile S4/S6/S7 (Extras) incluse. */
 export function toSaveCommand(s: StockSettings): SaveStockSettings {
   return {
     defaultValuationMethod: s.defaultValuationMethod,
@@ -48,7 +65,7 @@ export function toSaveCommand(s: StockSettings): SaveStockSettings {
     rowVersion: s.rowVersion,
     autoAllocateWaiting: s.autoAllocateWaiting,
     reservationWarnDays: s.reservationWarnDays,
-    extras: s.extras ?? null,
+    extras: s.extras == null ? null : extrasForApi(s.extras),
   };
 }
 
@@ -57,6 +74,6 @@ export function bucketsError(buckets: readonly AgingBucketInput[]): 'first' | 'd
   if (buckets.length === 0 || buckets.length > 10) return 'count';
   if (!buckets.some((b) => b.fromDays === 0)) return 'first';
   if (new Set(buckets.map((b) => b.fromDays)).size !== buckets.length) return 'duplicate';
-  if (buckets.some((b) => Number(b.depreciationPct) < 0 || Number(b.depreciationPct) > 100 || Number.isNaN(Number(b.depreciationPct)))) return 'pct';
+  if (buckets.some((b) => !(typedNumber(b.depreciationPct) >= 0 && typedNumber(b.depreciationPct) <= 100))) return 'pct';
   return undefined;
 }

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { signInFirstTime, todayRo } from './helpers';
 
 // Mijloace fixe M3 (pasul M3.9, criteriile 02.15-M3-A4 si A8): fluxul lunar al amortizarii pe o fisa noua — intrarea si PIF-ul (prin API) cu doua luni in
 // urma, ciorna lunii trecute generata si validata din ecranul Amortizarea lunii, nota 6811 = 28xx, pasul C3 DEPRECIATION indeplinit — si ecranele m3-01,
@@ -25,7 +25,7 @@ async function apiHeaders(page: Page): Promise<Record<string, string>> {
 
 /** Prima zi a lunii de acum `offset` luni („2026-10-01”). */
 function monthStart(offset: number): string {
-  const now = new Date();
+  const now = new Date(todayRo());
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
   return d.toISOString().slice(0, 10);
 }

@@ -64,6 +64,7 @@ import {
   type CustomsDetail,
   type InvoiceTrade,
 } from './importApi';
+import { typedNumber } from '../format/typedNumber';
 
 /** O scriere din ecranele importului: recitește datele importului, facturile și nomenclatoarele din Nucleu, cu drumul documentelor. */
 const useImportAction = () => useServerAction(importKeys.all, invoiceKeys.all, ['core']);
@@ -493,7 +494,7 @@ function GenerateCustomsForm({
   const generate = async () => {
     let declarationId = 0;
     const done = await run(
-      () => importApi.generateCustoms(invoiceId, mrn, date, Number(rate.replace(',', '.')), mode),
+      () => importApi.generateCustoms(invoiceId, mrn, date, typedNumber(rate), mode),
       'purch.customs.generated',
       (saved) => {
         declarationId = saved.id;
@@ -506,7 +507,13 @@ function GenerateCustomsForm({
     <div className="actions">
       <input aria-label="MRN" placeholder="MRN" value={mrn} maxLength={18} onChange={(e) => setMrn(e.target.value.toUpperCase())} />
       <input aria-label={t('purch.customs.date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      <input aria-label={t('purch.customs.rate')} placeholder={t('purch.customs.rate')} value={rate} onChange={(e) => setRate(e.target.value)} />
+      <input
+        inputMode="decimal"
+        aria-label={t('purch.customs.rate')}
+        placeholder={t('purch.customs.rate')}
+        value={rate}
+        onChange={(e) => setRate(e.target.value)}
+      />
       <select aria-label={t('purch.customs.vatMode')} value={mode} onChange={(e) => setMode(Number(e.target.value))}>
         <option value={1}>{t('purch.customs.vatMode.1')}</option>
         <option value={2}>{t('purch.customs.vatMode.2')}</option>
@@ -514,7 +521,7 @@ function GenerateCustomsForm({
       <button
         type="button"
         className="btn primary"
-        disabled={busy || mrn.length !== 18 || date === '' || !(Number(rate.replace(',', '.')) > 0)}
+        disabled={busy || mrn.length !== 18 || date === '' || !(typedNumber(rate) > 0)}
         onClick={() => void generate()}
       >
         {t('purch.customs.act.generate')}

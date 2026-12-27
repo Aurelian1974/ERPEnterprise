@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { DataType, PartnerType, type AnafCompany, type PartnerListItem, type PropertyDefinition, type PropertyValue } from './partnerApi';
+import { ambiguousNumberMessage, decimalForApi, isQuantity } from '../format/typedNumber';
 
 /**
  * Valoarea unei proprietati in formular: text (text, numar in format romanesc, data zz.ll.aaaa), da/nu, optiunea sau
@@ -33,8 +34,6 @@ export function roToIso(value: string): string | undefined {
   }
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
-
-const numberPattern = /^-?\d{1,13}([.,]\d{1,6})?$/;
 
 /** Valorile salvate ale partenerului, in forma formularului, pentru toate proprietatile cunoscute. */
 export function toFormProps(definitions: readonly PropertyDefinition[], values: readonly PropertyValue[]): Record<string, PropInput> {
@@ -76,8 +75,8 @@ export function propError(definition: PropertyDefinition, value: PropInput | und
   if (isEmpty(value)) {
     return applicable && definition.isRequired && definition.dataType !== DataType.Bool ? t('common.required') : undefined;
   }
-  if (definition.dataType === DataType.Number && (typeof value !== 'string' || !numberPattern.test(value.trim()))) {
-    return t('validation.number');
+  if (definition.dataType === DataType.Number && (typeof value !== 'string' || !isQuantity(value.trim().replace(/^-/, '')))) {
+    return (typeof value === 'string' ? ambiguousNumberMessage(value) : undefined) ?? t('validation.number');
   }
   if (definition.dataType === DataType.Date && (typeof value !== 'string' || roToIso(value) === undefined)) {
     return t('validation.date');
@@ -110,7 +109,7 @@ export function fromFormProps(definitions: readonly PropertyDefinition[], props:
         result.push({ propertyDefinitionId: id, valueUserId: Number(value) });
         break;
       case DataType.Number:
-        result.push({ propertyDefinitionId: id, valueNumber: (value as string).trim().replace(',', '.') });
+        result.push({ propertyDefinitionId: id, valueNumber: decimalForApi(value as string) });
         break;
       case DataType.Date:
         result.push({ propertyDefinitionId: id, valueDate: roToIso(value as string) ?? null });

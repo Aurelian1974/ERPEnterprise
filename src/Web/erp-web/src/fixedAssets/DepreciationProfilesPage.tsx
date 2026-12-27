@@ -11,6 +11,7 @@ import { t, type TextKey } from '../i18n';
 import { money } from './DocumentParts';
 import { fixedAssetApi, fixedAssetKeys, useDepreciationPreview, useDepreciationProfiles, type DepreciationProfile } from './fixedAssetsApi';
 import { useExclusive } from '../components/useExclusive';
+import { decimalForApi, typedNumber } from '../format/typedNumber';
 
 const METHODS = [1, 2, 3, 4, 5] as const;
 const BOOKS = [
@@ -46,7 +47,7 @@ const COEFFICIENTS = /^(\d+(\.\d+)?-(\d+(\.\d+)?)?:\d+(\.\d+)?)(;\d+(\.\d+)?-(\d
 /** Erorile formularului (aceleasi reguli ca validatorul serverului, pentru semnalarea pe camp). */
 export function profileErrors(d: ProfileDraft): Partial<Record<'code' | 'name' | 'coefficients' | 'pct' | 'units' | 'books' | 'start' | 'life', TextKey>> {
   const p = d.profile;
-  const pct = Number(d.pct.replace(',', '.'));
+  const pct = typedNumber(d.pct);
   return {
     ...(/^[A-Za-z0-9_.-]{1,20}$/.test(p.code.trim()) ? {} : { code: 'fa.prof.codeInvalid' as const }),
     ...(p.name.trim() === '' ? { name: 'fa.prof.nameRequired' as const } : {}),
@@ -195,7 +196,7 @@ function ProfileForm({
         ...p,
         code: p.code.trim(),
         name: p.name.trim(),
-        acceleratedFirstYearPct: p.method === 3 ? draft.pct.trim().replace(',', '.') : null,
+        acceleratedFirstYearPct: p.method === 3 ? decimalForApi(draft.pct) : null,
         defaultLifeMonths: draft.life === '' ? null : Number(draft.life),
         degressiveCoefficients: p.method === 2 ? (p.degressiveCoefficients ?? '').replace(/\s/g, '') : null,
       };

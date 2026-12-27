@@ -19,6 +19,7 @@ import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
 import { useKeptTabs } from '../components/useKeptTabs';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 
 type Detail = components['schemas']['GlAccountDetailDto'];
@@ -675,6 +676,7 @@ function Dimensions({ a, readAt, canManage }: { readonly a: Detail; readonly rea
     saved,
   } = useMergedDraft<Record<string, number | undefined>>(Object.fromEntries(own.map((d) => [d.dimensionType, d.mode])), null, undefined, canManage, readAt);
   const [error, setError] = useState<string | undefined>();
+  useConflictError(isChanged, setError);
   const inherited = (type: string) => a.dimensions.find((d) => d.dimensionType === type && d.isInherited);
 
   const save = exclusive(async () => {

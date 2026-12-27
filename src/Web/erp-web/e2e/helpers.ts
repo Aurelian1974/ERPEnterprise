@@ -2,6 +2,9 @@ import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
+/** Ziua României („aaaa-ll-zz”), ca pe server (NET-29): între miezul nopții și ora 2–3, ziua UTC e încă cea de ieri. */
+export const todayRo = (): string => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+
 /** Parola nouă a utilizatorului, după prima schimbare din rularea curentă (fișierul de lângă parola temporară, mai nou decât ea). */
 export function changedPasswordFile(passwordFile: string): string {
   return `${passwordFile}.changed`;

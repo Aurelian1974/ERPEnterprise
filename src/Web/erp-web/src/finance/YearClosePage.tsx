@@ -15,6 +15,8 @@ import { useGuardedSelection } from '../components/useGuardedSelection';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { ProfitAppropriationStep } from './ProfitAppropriationStep';
 import { OpeningBalancesSection } from './OpeningBalancesSection';
+import { decimalForApi, typedNumber } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 /**
  * Inchideri › Inchiderea anului (02.02, C3 3.6, 4.3; macheta c3-05): anii firmei cu starea lor; pentru anul ales, cifrele rezervei legale si
@@ -82,7 +84,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
   });
   const s = state.data;
   const canClose = s?.status === 1 && can('Fin.FiscalYear.Close');
-  const guard = useUnsavedChanges(canClose && amount !== undefined && amount !== s.proposedReserve);
+  const guard = useUnsavedChanges(canClose && amount !== undefined && typedNumber(amount) !== Number(s.proposedReserve));
   const steps = useQuery({
     queryKey: ['finance', 'year-close-steps', year],
     queryFn: async () => unwrap(await api.GET('/api/finance/fiscal-years/{year}/close-steps', { params: { path: { year } } })),
@@ -113,7 +115,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
       </section>
     );
   }
-  const reserve = amount ?? s.proposedReserve;
+  const reserve = amount ?? decimalText(s.proposedReserve);
   // Inchiderea si blocarea nu iau in seama suma sau repartizarea nesalvata si ii inchid formularul: intreaba intai (UI-18).
   const closeYear = async () => {
     if (!(await unsavedChanges.confirmDiscard('form'))) return;
@@ -157,7 +159,7 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
                     unwrap(
                       await api.POST('/api/finance/fiscal-years/{year}/legal-reserve', {
                         params: { path: { year } },
-                        body: { year, amount: reserve, reason: reason.trim() === '' ? null : reason.trim() },
+                        body: { year, amount: decimalForApi(reserve), reason: reason.trim() === '' ? null : reason.trim() },
                       }),
                     );
                     guard.markClean();

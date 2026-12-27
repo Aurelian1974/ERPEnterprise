@@ -627,7 +627,7 @@ function TemplatesCard({ canSave }: { readonly canSave: boolean }) {
                       name: edit.name.trim(),
                       isActive: edit.isActive,
                       rowVersion: edit.rowVersion,
-                      lines: edit.lines.map((l) => ({ pct: decimalOf(Number(l.pct.replace(',', '.'))), daysAfter: Number(l.days) })),
+                      lines: edit.lines.map((l) => ({ pct: decimalOf(parseNumber(l.pct)), daysAfter: Number(l.days) })),
                     }),
                   t('common.saved'),
                   () => show(undefined),

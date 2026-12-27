@@ -27,8 +27,8 @@ vi.mock('../components/Notifier', async () => (await import('../testing/formHarn
 vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
 vi.mock('../components/Field', async (original) => {
   const { fieldMock } = await import('../testing/formHarness');
-  const { TextField } = fieldMock;
-  const NumberField = (props: Parameters<typeof TextField>[0]) => <TextField {...props} numeric />;
+  const { SelectField } = fieldMock;
+  const NumberField = (props: Parameters<typeof SelectField>[0]) => <SelectField {...props} numeric />;
   return { ...(await original<object>()), ...fieldMock, NumberField, SwitchField: () => null };
 });
 
@@ -198,6 +198,7 @@ describe('cotele TVA, editate în tabel', () => {
     const { client } = await open();
     press(t('nom.addRow'));
     type(screen.getAllByLabelText(t('nom.vat.name'), { exact: false }).at(-1) as HTMLElement, 'Nouă');
+    type(screen.getAllByLabelText(t('nom.vat.percent'), { exact: false }).at(-1) as HTMLElement, '9');
     changeReads({ [lookupsPath]: fails });
     await expectSaveCycle(() => saveRows(1));
     expect(lastRows()).toMatchObject([{ id: null, name: 'Nouă' }]);

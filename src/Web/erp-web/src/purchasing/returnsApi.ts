@@ -6,6 +6,7 @@ import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
 import type { ReceiptLine } from './receiptsApi';
+import { decimalForApi } from '../format/typedNumber';
 
 export type ReturnRow = components['schemas']['SupplierReturnRow'];
 export type ReturnDetail = components['schemas']['SupplierReturnDetail'];
@@ -116,7 +117,7 @@ export function toSaveReturn(detail: ReturnDetail, quantities: Readonly<Record<n
     rowVersion: h.rowVersion,
     lines: detail.lines.map((l) => {
       const typed = quantities[l.id];
-      const qty = typed === undefined ? l.qty : decimalOf(Number(typed.replace(',', '.')));
+      const qty = typed === undefined ? l.qty : decimalForApi(typed);
       return {
         sourceTrackingId: l.sourceTrackingId,
         itemVariantId: l.itemVariantId,

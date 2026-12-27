@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
+import { explainAmbiguousNumbers } from './ambiguousFields';
+import { useNotifier } from './Notifier';
 import { screenLock } from './screenLock';
 
 /** Ce ar face o alegere într-o listă deschisă: mausul, tastele și textul scris în căutarea ei. */
@@ -70,6 +72,7 @@ export function WorkArea({ children }: { readonly children: ReactNode }) {
   const locked = useSyncExternalStore(screenLock.subscribe, screenLock.isLocked);
   const area = useRef<HTMLElement | null>(null);
   const { pathname } = useLocation();
+  const { notify } = useNotifier();
 
   // De așezare: ecranul nou își poate porni propriile acțiuni abia după aceea.
   useLayoutEffect(() => screenLock.clear, [pathname]);
@@ -86,6 +89,8 @@ export function WorkArea({ children }: { readonly children: ReactNode }) {
       arrived();
     };
   }, []);
+
+  useEffect(() => explainAmbiguousNumbers(notify), [notify]);
 
   useEffect(() => {
     const main = area.current;

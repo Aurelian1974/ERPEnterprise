@@ -23,6 +23,7 @@ import { usePartnerLookups } from '../partners/partnerApi';
 import { isoToRo, roToIso } from '../partners/partnerModel';
 import { DateInput } from '../components/DateInput';
 import { useFormReset } from '../components/useFormReset';
+import { ambiguousNumberMessage, decimalForApi, isQuantity, typedDecimal, typedNumber, typedNumberError } from '../format/typedNumber';
 
 type List = 'vat' | 'units' | 'sets' | 'groups';
 
@@ -230,7 +231,7 @@ const categories = ['S', 'Z', 'E', 'AE', 'K', 'G', 'O'];
 
 /** Aceeasi cota: procentul se compara ca numar („9” scris, „9,00” intors de server). */
 const sameVatRate = (a: VatRow, b: VatRow) =>
-  Number(a.percent.replace(',', '.')) === Number(b.percent.replace(',', '.')) &&
+  typedNumber(a.percent) === typedNumber(b.percent) &&
   a.code === b.code &&
   a.name === b.name &&
   a.category === b.category &&
@@ -267,6 +268,11 @@ function VatRatesEditor({
         if (badDate !== undefined) {
           throw new Error(t('nom.invalidRow', { row: rows.indexOf(badDate) + 1, message: t('validation.date') }));
         }
+        const badPercent = changed.find((r) => typedDecimal(r.percent) === undefined);
+        if (badPercent !== undefined) {
+          const message = ambiguousNumberMessage(badPercent.percent) ?? t('validation.number');
+          throw new Error(t('nom.invalidRow', { row: rows.indexOf(badPercent) + 1, message }));
+        }
         const sent = await toSend(
           async () => (await onReread())?.map(toVatRow),
           (r) => ({ ...r, code: r.code.trim(), name: r.name.trim(), percent: r.percent.trim() }),
@@ -279,7 +285,7 @@ function VatRatesEditor({
                   id: r.id,
                   code: r.code,
                   name: r.name,
-                  percent: r.percent.replace(',', '.'),
+                  percent: decimalForApi(r.percent),
                   category: r.category,
                   validFrom: roToIso(r.validFrom) ?? '',
                   validTo: r.validTo === '' ? null : (roToIso(r.validTo) ?? null),
@@ -677,7 +683,7 @@ const setSchema = z
           factorToBase: z
             .string()
             .trim()
-            .regex(/^\d{1,13}([.,]\d{1,6})?$/, t('validation.number')),
+            .refine(isQuantity, { error: typedNumberError(t('validation.number')) }),
           isBase: z.boolean(),
           isDefaultSales: z.boolean(),
           isDefaultPurchase: z.boolean(),
@@ -691,10 +697,10 @@ const setSchema = z
       ctx.addIssue({ code: 'custom', path: ['lines'], message: t('nom.set.oneBase') });
     }
     v.lines.forEach((l, i) => {
-      const factor = Number(l.factorToBase.trim().replace(',', '.'));
+      const factor = typedNumber(l.factorToBase);
       if (l.isBase && factor !== 1) {
         ctx.addIssue({ code: 'custom', path: ['lines', i, 'factorToBase'], message: t('nom.invalidRow', { row: i + 1, message: t('nom.set.baseFactor') }) });
-      } else if (!l.isBase && /^\d{1,13}([.,]\d{1,6})?$/.test(l.factorToBase.trim()) && !(factor > 0)) {
+      } else if (!l.isBase && isQuantity(l.factorToBase) && !(factor > 0)) {
         ctx.addIssue({
           code: 'custom',
           path: ['lines', i, 'factorToBase'],
@@ -822,7 +828,7 @@ function UomSetForm({ set, units, onDone }: { readonly set: UomSet | undefined; 
         ...values,
         id: set?.id ?? null,
         rowVersion: set?.rowVersion ?? null,
-        lines: values.lines.map((l) => ({ ...l, factorToBase: l.factorToBase.replace(',', '.') })),
+        lines: values.lines.map((l) => ({ ...l, factorToBase: decimalForApi(l.factorToBase) })),
       };
       try {
         if (set === undefined) {

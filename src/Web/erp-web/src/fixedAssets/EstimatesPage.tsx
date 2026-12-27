@@ -34,6 +34,7 @@ import {
 import { useExclusive } from '../components/useExclusive';
 import { useDocumentAction } from '../components/useServerAction';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { decimalText } from '../format/money';
 
 const BOOKS = ['BOOK', 'TAX', 'IFRS'] as const;
 const BOOK_BITS: Record<string, number> = { BOOK: 1, TAX: 2, IFRS: 4 };
@@ -331,8 +332,8 @@ const linesOf = (document: ValueChange | undefined): EstimateLineDraft[] =>
     bookCode: l.bookCode ?? 'BOOK',
     remainingLife: l.remainingLifeMonths == null ? '' : String(l.remainingLifeMonths),
     profileId: l.newDepreciationProfileId ?? null,
-    salvage: l.newSalvageValue == null ? '' : l.newSalvageValue,
-    units: l.newUnitsTotal == null ? '' : l.newUnitsTotal,
+    salvage: l.newSalvageValue == null ? '' : decimalText(l.newSalvageValue),
+    units: l.newUnitsTotal == null ? '' : decimalText(l.newUnitsTotal),
     groupId: l.newAssetGroupId ?? null,
     classificationId: l.newClassificationId ?? null,
     cause: l.reclassCause ?? null,

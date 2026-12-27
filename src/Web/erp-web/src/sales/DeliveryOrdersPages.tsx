@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -318,6 +319,7 @@ export function pickPayload(order: OrderDetail, draft: PickDraft) {
 }
 
 function OrderBody({ order }: { readonly order: OrderDetail }) {
+  const stopped = useErrorStop();
   const h = order.header;
   const navigate = useNavigate();
   const leave = useLeave();
@@ -383,12 +385,12 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
   });
   const savePicks = () => {
     setShow(true);
-    if (pickErrors) return;
+    if (stopped(pickErrors)) return;
     void run(recordPicks, t('sales.do.picksSaved'), hideErrors);
   };
   const complete = () => {
     setShow(true);
-    if (pickErrors || payload.missingReason.length > 0) return;
+    if (stopped(pickErrors || payload.missingReason.length > 0)) return;
     void run(
       tracked(async () => {
         const saved = await recordPicks();

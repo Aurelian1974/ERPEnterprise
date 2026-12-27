@@ -41,8 +41,8 @@ vi.mock('../components/Notifier', async () => (await import('../testing/formHarn
 vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
 vi.mock('../components/Field', async (original) => {
   const { fieldMock } = await import('../testing/formHarness');
-  const { TextField } = fieldMock;
-  const NumberField = (props: Parameters<typeof TextField>[0]) => <TextField {...props} numeric />;
+  const { SelectField } = fieldMock;
+  const NumberField = (props: Parameters<typeof SelectField>[0]) => <SelectField {...props} numeric />;
   return { ...(await original<object>()), ...fieldMock, NumberField, SwitchField: () => null };
 });
 vi.mock('../api/session', async (original) => ({ ...(await original<object>()), useCurrentUser: () => ({ data: { modules: [] } }) }));

@@ -11,6 +11,8 @@ import { useExclusive } from '../components/useExclusive';
 import { t } from '../i18n';
 import { cashFlowKeys, FlowDirection } from './cashFlowApi';
 import { useTreasuryAccounts } from './treasuryApi';
+import { decimalForApi, isMoney } from '../format/typedNumber';
+import { decimalText } from '../format/money';
 
 type ForecastSettings = components['schemas']['ForecastSettingsDto'];
 type DelayBucket = components['schemas']['DelayBucketDto'];
@@ -307,7 +309,7 @@ export function AlertRulesSection({ canSave }: { readonly canSave: boolean }) {
 const toInput = (r: components['schemas']['CashFlowAlertRuleDto']): AlertRuleInput => ({
   id: r.id,
   treasuryAccountId: r.treasuryAccountId,
-  minBalanceRon: r.minBalanceRon,
+  minBalanceRon: decimalText(r.minBalanceRon),
   horizonDays: r.horizonDays,
   notifyRoleId: r.notifyRoleId,
   isActive: r.isActive,
@@ -330,15 +332,13 @@ function AlertRulesForm({
   const [error, setError] = useState<string | undefined>();
   const guard = useUnsavedChanges(JSON.stringify(draft) !== JSON.stringify(initial));
   const patch = (index: number, change: Partial<AlertRuleInput>) => setDraft((current) => current.map((r, i) => (i === index ? { ...r, ...change } : r)));
-  const invalid = draft.some(
-    (r) => !/^\d+(\.\d{1,2})?$/.test(r.minBalanceRon.trim()) || !Number.isInteger(r.horizonDays) || r.horizonDays < 1 || r.horizonDays > 365,
-  );
+  const invalid = draft.some((r) => !isMoney(r.minBalanceRon) || !Number.isInteger(r.horizonDays) || r.horizonDays < 1 || r.horizonDays > 365);
 
   const save = exclusive(async () => {
     setError(undefined);
     try {
       const saved = unwrap(
-        await api.PUT('/api/finance/cash-flow/alert-rules', { body: { rules: draft.map((r) => ({ ...r, minBalanceRon: r.minBalanceRon.trim() })) } }),
+        await api.PUT('/api/finance/cash-flow/alert-rules', { body: { rules: draft.map((r) => ({ ...r, minBalanceRon: decimalForApi(r.minBalanceRon) })) } }),
       );
       guard.markClean();
       setDraft(saved.map(toInput));
@@ -398,7 +398,7 @@ function AlertRulesForm({
                     inputMode="decimal"
                     aria-label={t('cfg.alerts.min')}
                     value={r.minBalanceRon}
-                    onChange={(e) => patch(index, { minBalanceRon: e.target.value.replace(',', '.') })}
+                    onChange={(e) => patch(index, { minBalanceRon: e.target.value })}
                   />
                 </td>
                 <td className="num">
@@ -452,7 +452,7 @@ function AlertRulesForm({
             onClick={() =>
               setDraft((current) => [
                 ...current,
-                { id: null, treasuryAccountId: null, minBalanceRon: '0.00', horizonDays: 30, notifyRoleId: null, isActive: true },
+                { id: null, treasuryAccountId: null, minBalanceRon: '0,00', horizonDays: 30, notifyRoleId: null, isActive: true },
               ])
             }
           >

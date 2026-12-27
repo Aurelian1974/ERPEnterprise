@@ -32,12 +32,13 @@ import { formatDateTime, todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ExpenseReceipts } from './ExpenseReceipts';
 import { ReportInvoiceCell } from './ReportInvoiceCell';
+import { decimalForApi, isMoney, typedNumberError } from '../format/typedNumber';
 
 const amount = z
   .string()
   .trim()
-  .refine((v) => v === '' || /^\d{1,15}([.,]\d{1,2})?$/.test(v), t('validation.money'))
-  .transform((v) => v.replace(',', '.'));
+  .refine((v) => v === '' || isMoney(v), { error: typedNumberError(t('validation.money')) })
+  .transform(decimalForApi);
 const lineSchema = z.object({
   expenseTypeId: z
     .number()
@@ -122,7 +123,7 @@ export function toReportBody(values: Values, report: ExpenseReportDetail | undef
         vatAmount: perDiem || invoiceId !== null || l.vatAmount === '' ? null : l.vatAmount,
         costCenterId: l.costCenterId,
         projectId: l.projectId,
-        days: perDiem ? l.days.replace(',', '.') : null,
+        days: perDiem ? decimalForApi(l.days) : null,
         note: l.note === '' ? null : l.note,
       };
     }),

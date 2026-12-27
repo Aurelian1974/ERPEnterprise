@@ -463,6 +463,17 @@ describe('listele de prețuri ale furnizorilor', () => {
     expect(writes.at(-1)?.body).toMatchObject({ name: 'Scris iar', rowVersion: 'V2' });
   });
 
+  it('prețul ambiguu oprește salvarea și din „Antet”: tabul lui se deschide, cu cele două scrieri', async () => {
+    await show(row(1));
+    price('37', '1.500');
+    openTab('header');
+    expect(shown('1.500')).toBe(false);
+    press('common.save');
+    expect(await screen.findByText(/Scrieți 1500 sau 1,5\.$/)).toHaveTextContent(t('purch.price.err.fix'));
+    expect(shown('1.500')).toBe(true);
+    expect(writes).toEqual([]);
+  });
+
   it('prețul scris după salvare rămâne când sosește recitirea ei', async () => {
     const { client } = await show(row(1));
     price('37', '38');

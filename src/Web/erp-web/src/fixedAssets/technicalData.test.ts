@@ -38,6 +38,12 @@ describe('Mijloace fixe › datele tehnice (M2.7e)', () => {
     ]);
   });
 
+  it('un număr care nu se poate citi pleacă așa cum e scris, ca serverul să îl refuze pe câmp', () => {
+    for (const text of ['1.500', '1.500 kW']) {
+      expect(technicalValues({ 1: text }, definitions)[0]?.valueNumber).toContain(text);
+    }
+  });
+
   it('cere proprietățile obligatorii și numerele valide', () => {
     expect(technicalErrors({ 1: '', 2: '', 3: [], 4: '' }, definitions)).toEqual({ 1: 'fa.tech.required' });
     expect(technicalErrors({ 1: '12,3,4' }, definitions)).toEqual({ 1: 'fa.tech.numberInvalid' });

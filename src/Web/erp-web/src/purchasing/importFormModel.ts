@@ -145,7 +145,8 @@ export function customsProblems(d: CustomsDraft): Record<string, TextKey> {
   const problems: Record<string, TextKey> = {};
   if (!MRN_PATTERN.test(d.mrn.trim().toUpperCase())) problems.mrn = 'purch.imp.err.mrn';
   if (d.declarationDate === '') problems.declarationDate = 'purch.imp.err.required';
-  if (!(parseDecimal(d.customsExchangeRate) > 0)) problems.customsExchangeRate = 'purch.imp.err.positive';
+  const exchangeRate = parseDecimal(d.customsExchangeRate);
+  if (!(exchangeRate > 0)) problems.customsExchangeRate = Number.isNaN(exchangeRate) ? 'validation.number' : 'purch.imp.err.positive';
   for (const [key, value] of [
     ['dispatchCountryCode', d.dispatchCountryCode],
     ['originCountryCode', d.originCountryCode],

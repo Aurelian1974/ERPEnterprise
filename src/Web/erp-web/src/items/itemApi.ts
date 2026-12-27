@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, paths } from '../api/schema';
 import { pagedQuery } from '../components/useListPage';
+import { optionalDecimalForApi } from '../format/typedNumber';
 
 type Schemas = components['schemas'];
 export type ItemPage = Schemas['ItemPageDto'];
@@ -150,4 +151,4 @@ export function percentText(percent: string): string {
 
 /** Numar invariant („0.523”) in format romanesc pentru campuri („0,523”) si inapoi. */
 export const toRo = (value: string | null | undefined) => (value == null ? null : value.replace('.', ','));
-export const fromRo = (value: string | null) => (value === null || value.trim() === '' ? null : value.trim().replace(',', '.'));
+export const fromRo = (value: string | null) => (value === null ? null : optionalDecimalForApi(value));

@@ -1,9 +1,10 @@
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction, useToastAction } from '../components/useServerAction';
-import { addDecimals, isDecimalText } from '../format/money';
+import { addDecimals, decimalText } from '../format/money';
 import { t } from '../i18n';
 import type { components } from '../api/schema';
 import { problemText } from '../purchasing/purchasingApi';
@@ -21,6 +22,7 @@ import {
   type Variant,
   type VariantPage,
 } from './modelApi';
+import { decimalForApi, typedDecimal } from '../format/typedNumber';
 
 type Schemas = components['schemas'];
 type SaveModel = Schemas['SaveItemModel'];
@@ -78,16 +80,16 @@ type AttributeValues = Readonly<Record<string, AttributeValue>>;
 /** Valorile permise, fiecare un camp („slot:valoare”): bifele puse intre timp de altcineva raman langa cele de aici, deci nu au ce contrazice. */
 type AllowedValues = Readonly<Record<string, true | undefined>>;
 
-/** Numarul scris cu virgula sau cu zerouri la coada („2,50”), ca pe server („2.5”). */
+/** Numarul scris cu zerouri la coada („2,50”), ca cel citit de pe server („2,5”). */
 const cleanNumber = (value: string) => {
-  const text = value.trim().replace(',', '.');
-  return isDecimalText(text) ? addDecimals(text) : text;
+  const text = typedDecimal(value);
+  return text === undefined ? value.trim() : decimalText(addDecimals(text));
 };
 const attributesOf = (model: ItemModel): AttributeValues =>
   Object.fromEntries(
     model.attributes.map((a) => [
       String(a.attributeId),
-      { number: a.numberValue == null ? '' : cleanNumber(a.numberValue), text: a.textValue ?? '', valueId: a.valueId ?? null },
+      { number: a.numberValue == null ? '' : decimalText(addDecimals(a.numberValue)), text: a.textValue ?? '', valueId: a.valueId ?? null },
     ]),
   );
 const allowedKey = (slot: number, valueId: number) => `${String(slot)}:${String(valueId)}`;
@@ -123,6 +125,7 @@ function ModelEditor({
   // Dupa prima folosire atributele nu se mai schimba, dar valorile permise se mai adauga: schite separate.
   const attributes = useMergedDraft(attributesOf(model), null, MODEL_FORM, canManage && !locked, readAt);
   const permitted = useMergedDraft(allowedOf(model), null, MODEL_FORM, canManage, readAt);
+  useConflictError(attributes.isChanged, setError);
   const values = attributes.draft;
   const allowed = slotValues(permitted.draft);
   const proposed = model.allowed.length === 0 && model.palette.length > 0;
@@ -137,7 +140,7 @@ function ModelEditor({
       if (a.dataType === 1) {
         return v.number.trim() === ''
           ? []
-          : [{ attributeId: a.attributeId, numberValue: cleanNumber(v.number), textValue: null, valueId: null, measureSystemValueId: null }];
+          : [{ attributeId: a.attributeId, numberValue: decimalForApi(v.number), textValue: null, valueId: null, measureSystemValueId: null }];
       }
       if (a.dataType === 2) {
         return v.text.trim() === ''

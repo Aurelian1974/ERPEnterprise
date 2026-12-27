@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { useErrorStop } from '../components/useErrorStop';
 import { openRecord } from '../components/openRecord';
 import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -225,6 +226,7 @@ const actOnRow = (isOpen: boolean, close: () => void, write: () => void, scope: 
 };
 
 function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readonly canManage: boolean }) {
+  const stopped = useErrorStop();
   const queryClient = useQueryClient();
   const [includeInactive, setIncludeInactive] = useState(false);
   const items = useSupplierItems(partnerId, includeInactive);
@@ -248,7 +250,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
   const save = () => {
     if (draft === undefined) return;
     setShowErrors(true);
-    if (Object.keys(errors).length > 0) return;
+    if (stopped(Object.keys(errors).length > 0)) return;
     void run(
       () => catalogApi.saveItem(toSaveItem(draft, partnerId)),
       'purch.cat.saved',
@@ -532,6 +534,7 @@ const draftOfRule = (r: MatchRule): RuleDraft => ({
 });
 
 function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readonly canManage: boolean }) {
+  const stopped = useErrorStop();
   const rules = useMatchRules(partnerId);
   const [draft, setDraft] = useState<RuleDraft | undefined>();
   const [showErrors, setShowErrors] = useState(false);
@@ -550,7 +553,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
   const save = () => {
     if (draft === undefined) return;
     setShowErrors(true);
-    if (invalid || draft.variant === undefined) return;
+    if (stopped(invalid) || draft.variant === undefined) return;
     const body = {
       id: draft.id,
       partnerId,
@@ -699,6 +702,7 @@ const draftOfUom = (m: UomMap): UomDraft => ({
 });
 
 function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonly canManage: boolean }) {
+  const stopped = useErrorStop();
   const maps = useUomMaps(partnerId);
   const lookups = useItemLookups();
   const [draft, setDraft] = useState<UomDraft | undefined>();
@@ -718,7 +722,7 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
   const save = () => {
     if (draft === undefined) return;
     setShowErrors(true);
-    if (invalid || draft.uomId === null) return;
+    if (stopped(invalid) || draft.uomId === null) return;
     const body = {
       id: draft.id,
       partnerId,

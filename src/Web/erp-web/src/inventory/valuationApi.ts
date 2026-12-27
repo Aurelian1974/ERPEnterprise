@@ -3,6 +3,7 @@ import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
+import { typedDecimal } from '../format/typedNumber';
 
 type Schemas = components['schemas'];
 export type LandedCost = Schemas['LandedCostDto'];
@@ -56,8 +57,8 @@ export function monthStart(iso: string): string {
 
 /** Suma cu doua zecimale scrisa de utilizator (virgula sau punct, cu semn) → text invariant pentru API; null daca nu e valida. */
 export function moneyForApi(value: string): string | null {
-  const text = value.trim().replace(/\s/g, '').replace(',', '.');
-  return /^-?\d{1,15}(\.\d{1,2})?$/.test(text) ? text : null;
+  const text = typedDecimal(value);
+  return text !== undefined && /^-?\d{1,15}(\.\d{1,2})?$/.test(text) ? text : null;
 }
 
 /** Valoare invarianta → afisare romaneasca (virgula zecimala, separator de mii). */

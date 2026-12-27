@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import { typedDecimal } from '../format/typedNumber';
 
 // Diferențele inventarului (02.15 M7 3.3; pasul M7.3; ecranul m7-03): rezolvările permise pe felul diferenței și al bunului (aceeași matrice ca
 // serverul, fa.usp_AssetCount_Resolve), verificarea formularului, salvarea, validarea cu ciornele generate, închiderea și procesul-verbal.
@@ -68,8 +69,8 @@ export const differenceKey = (d: Pick<Difference, 'assetCountLineId' | 'assetCou
   d.assetCountLineId !== null ? `L${String(d.assetCountLineId)}-${String(d.differenceKind)}` : `S${String(d.assetCountScanId)}`;
 
 const amount = (v: string): number | null => {
-  const text = v.trim().replace(/\./g, '').replace(',', '.');
-  return text === '' || !/^\d+(\.\d{1,2})?$/.test(text) ? null : Number(text);
+  const value = typedDecimal(v);
+  return value !== undefined && /^\d+(\.\d{1,2})?$/.test(value) ? Number(value) : null;
 };
 
 /** Cheia textului de eroare al rezolvării incomplete, sau undefined. */

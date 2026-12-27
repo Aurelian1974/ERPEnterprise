@@ -5,7 +5,7 @@ import { ErrorBanner } from '../components/Field';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { formatDate } from '../format/date';
-import { decimalOrNull, inputNumber } from '../format/money';
+import { decimalOrNull, decimalText } from '../format/money';
 import { t } from '../i18n';
 import {
   asDate,
@@ -17,6 +17,7 @@ import {
   type SourceDocument,
   type TransactionType,
 } from './transactionsApi';
+import { typedNumber } from '../format/typedNumber';
 
 /** Ce se preia dintr-o linie sursa; masura (cantitate sau valoare) o fixeaza sursa tranzactiei. */
 export interface GenerationPickInput {
@@ -55,8 +56,8 @@ const number = (value: number | string) => Number(value).toLocaleString('ro-RO',
 const percent = (value: string | null | undefined) =>
   value == null ? '—' : Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 const parseQty = (text: string): number | null => {
-  const value = inputNumber(Number(text.replace(',', '.')));
-  return text.trim() === '' || Number.isNaN(value) ? null : value;
+  const value = typedNumber(text);
+  return Number.isNaN(value) ? null : value;
 };
 
 /**
@@ -126,7 +127,7 @@ export function GenerationWizard<T>({ documentType, header, onManual, onGenerate
     (lineQueries[i]?.data ?? []).map((line) => ({ spec, line })),
   );
   const keyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => `${spec.sourceDocumentType}|${lineKey(line)}`;
-  const qtyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => parseQty(quantities[keyOf(spec, line)] ?? line.available);
+  const qtyOf = (spec: { sourceDocumentType: string }, line: GenerationLine) => parseQty(quantities[keyOf(spec, line)] ?? decimalText(line.available));
 
   const selected = lines.filter(({ spec, line }) => !skipped.has(keyOf(spec, line)) && (qtyOf(spec, line) ?? 0) > 0);
   const anyOver = selected.some(({ spec, line }) => pickStatus(line, qtyOf(spec, line)).state === 'over');
@@ -312,7 +313,7 @@ export function GenerationWizard<T>({ documentType, header, onManual, onGenerate
                         inputMode="decimal"
                         disabled={!on}
                         aria-label={`${t('wizard.col.take')}: ${line.label ?? key}`}
-                        value={quantities[key] ?? line.available}
+                        value={quantities[key] ?? decimalText(line.available)}
                         onChange={(e) => setQuantities((q) => ({ ...q, [key]: e.target.value }))}
                       />
                     </td>

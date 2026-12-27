@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signInFirstTime } from './helpers';
+import { newFiscalCode, signInFirstTime, todayRo } from './helpers';
 import { apiHeaders, company, purchasingData, validatedReceipt } from './purchasing-fixture';
 
 // Vanzari V6: fluxul returului de la client din interfata (RC-AV din aviz si RC-MAN fara aviz): salvarea, autorizarea, receptia in gestiunea de retur,
@@ -145,7 +145,7 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
   // Firma de test primeste setarile si seriile Vanzarilor la prima deschidere (ca ecranul de setari).
   const settings = await page.request.get('/api/sales/settings', { headers });
   expect(settings.ok(), await settings.text()).toBeTruthy();
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
+  const today = todayRo();
   const saved = await page.request.post('/api/sales/delivery-notes', {
     headers,
     data: {

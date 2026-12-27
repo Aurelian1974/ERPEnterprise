@@ -35,6 +35,7 @@ import {
   type CashDeskLookups,
   type CashDocumentDetail,
 } from './cashApi';
+import { ambiguousNumberMessage, decimalForApi, isMoney, typedNumberError } from '../format/typedNumber';
 
 /** Plătitorul / beneficiarul documentului: partener, angajat, persoană fără fișă sau niciunul. */
 type PayerMode = 'partner' | 'employee' | 'person' | 'none';
@@ -47,8 +48,8 @@ async function searchPartners(text: string): Promise<Option[]> {
 const money = z
   .string()
   .trim()
-  .refine((v) => /^\d{1,15}([.,]\d{1,2})?$/.test(v), t('validation.money'))
-  .transform((v) => v.replace(',', '.'));
+  .refine((v) => isMoney(v), { error: typedNumberError(t('validation.money')) })
+  .transform(decimalForApi);
 
 const lineSchema = z.object({
   operationTypeId: z
@@ -91,8 +92,8 @@ const documentSchema = z
     if (v.kind === CashKind.Receipt && v.payer !== 'partner' && v.payer !== 'person') {
       ctx.addIssue({ code: 'custom', path: ['payer'], message: t('cash.validation.receiptPayer') });
     }
-    if (v.kind === CashKind.OpeningBalance && !/^\d{1,15}([.,]\d{1,2})?$/.test(v.openingAmount)) {
-      ctx.addIssue({ code: 'custom', path: ['openingAmount'], message: t('validation.money') });
+    if (v.kind === CashKind.OpeningBalance && !isMoney(v.openingAmount)) {
+      ctx.addIssue({ code: 'custom', path: ['openingAmount'], message: ambiguousNumberMessage(v.openingAmount) ?? t('validation.money') });
     }
     if (v.kind !== CashKind.OpeningBalance && v.lines.length === 0) {
       ctx.addIssue({ code: 'custom', path: ['description'], message: t('cash.validation.lines') });
@@ -211,7 +212,7 @@ export function toCashBody(values: DocumentValues, document: CashDocumentDetail 
     personName: values.payer === 'person' ? values.personName : null,
     personIdDocument: values.payer === 'person' && values.personIdDocument !== '' ? values.personIdDocument : null,
     description: values.description === '' ? null : values.description,
-    openingAmount: opening ? values.openingAmount.replace(',', '.') : null,
+    openingAmount: opening ? decimalForApi(values.openingAmount) : null,
     lines: opening
       ? []
       : values.lines.map((l) => ({
@@ -566,7 +567,9 @@ function CashDocumentForm({
                 </>
               )}
               <DateField control={form.control} name="documentDate" label={`${t('cash.field.date')} *`} required />
-              {kind === CashKind.OpeningBalance && <TextField control={form.control} name="openingAmount" label={`${t('cash.field.openingAmount')} *`} />}
+              {kind === CashKind.OpeningBalance && (
+                <TextField control={form.control} name="openingAmount" numeric label={`${t('cash.field.openingAmount')} *`} />
+              )}
               <TextField control={form.control} name="description" label={t('cash.field.description')} className="span3" />
             </div>
 

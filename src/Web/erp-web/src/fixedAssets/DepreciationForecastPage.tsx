@@ -23,6 +23,7 @@ import {
 } from './depreciationApi';
 import { useExclusive } from '../components/useExclusive';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { useConflictError } from '../components/useConflictError';
 import { useMergedDraft } from '../components/useMergedDraft';
 
 const BOOKS = ['BOOK', 'TAX', 'IFRS'] as const;
@@ -272,6 +273,7 @@ function ConstructionRow({
   const { value } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  useConflictError(isChanged, setError);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
 

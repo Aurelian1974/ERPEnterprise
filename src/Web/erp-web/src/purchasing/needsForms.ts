@@ -295,7 +295,7 @@ export function ruleProblems(rows: readonly ApprovalRuleInput[]): ReadonlyMap<nu
     if (r.approverKind === 1 && r.approverRoleId === null) add(i, 'role');
     if (r.approverKind === 2 && (r.userIds?.length ?? 0) < r.minApprovers) add(i, 'users');
     if (!Number.isInteger(r.level) || r.level < 1 || r.level > 3) add(i, 'level');
-    if (!Number.isFinite(Number(r.thresholdRon)) || Number(r.thresholdRon) < 0) add(i, 'threshold');
+    if (Number.isNaN(parseDecimal(r.thresholdRon))) add(i, 'threshold');
     if (!Number.isInteger(r.minApprovers) || r.minApprovers < 1) add(i, 'min');
   });
   const general = rows
@@ -305,7 +305,7 @@ export function ruleProblems(rows: readonly ApprovalRuleInput[]): ReadonlyMap<nu
   general.forEach((x, k) => {
     if (x.r.level !== k + 1) add(x.i, 'level');
     const previous = general[k - 1];
-    if (previous !== undefined && Number(x.r.thresholdRon) <= Number(previous.r.thresholdRon)) add(x.i, 'threshold');
+    if (previous !== undefined && parseDecimal(x.r.thresholdRon) <= parseDecimal(previous.r.thresholdRon)) add(x.i, 'threshold');
   });
   return map;
 }

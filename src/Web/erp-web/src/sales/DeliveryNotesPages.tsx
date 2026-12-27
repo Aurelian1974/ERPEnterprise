@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -312,6 +313,7 @@ function toSave(d: NoteDraft, transactionTypeId: number, consignment: boolean): 
 
 /** Avizul fara comanda (AV-MAN, pretul din motorul de pret daca nu e scris) sau de consignatie (AV-CSG, catre gestiunea „La terti” a clientului, fara valori). */
 export function NewDeliveryNotePage() {
+  const stopped = useErrorStop();
   const [params] = useSearchParams();
   const tx = Number(params.get('tx')) || undefined;
   const consignment = params.get('consignatie') === '1';
@@ -346,7 +348,7 @@ export function NewDeliveryNotePage() {
     );
   const save = () => {
     setShow(true);
-    if (errors.partner || errors.warehouse || errors.consignment || errors.lines) return;
+    if (stopped(errors.partner || errors.warehouse || errors.consignment || errors.lines)) return;
     void run(
       () => deliveryApi.saveNote(toSave(d, tx, consignment)),
       t('common.saved'),
@@ -970,6 +972,7 @@ function ConfirmForm({
   readonly onCancel: () => void;
   readonly onConfirm: (deliveredAt: string, receivedBy: string | null, lines: { lineId: number; receivedQtyBase: number; reasonId: number | null }[]) => void;
 }) {
+  const stopped = useErrorStop();
   const reasons = useReasons(DeliveryReason.difference);
   const [at, setAt] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
   const [by, setBy] = useState('');
@@ -985,7 +988,7 @@ function ConfirmForm({
   const refused = note.lines.some((l) => (received[l.id] ?? Number(l.qtyBase)) < Number(l.qtyBase));
   const submit = () => {
     setShow(true);
-    if (invalid.length > 0 || issues.over.length > 0 || issues.missingReason.length > 0 || at === '') return;
+    if (stopped(invalid.length > 0 || issues.over.length > 0 || issues.missingReason.length > 0) || at === '') return;
     onConfirm(
       new Date(at).toISOString(),
       by.trim() === '' ? null : by.trim(),
