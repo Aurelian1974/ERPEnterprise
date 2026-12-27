@@ -129,7 +129,7 @@ describe('Vânzări › Alte rapoarte', () => {
 
 describe('vizualizarea salvată', () => {
   it('nouă: garda urmează salvarea, iar vizualizarea salvată devine cea aleasă', async () => {
-    await show({ [viewsPath]: 7 });
+    await show({ [viewsPath]: { id: 7, rowVersion: 'V7' } });
     press(t('reports.views.saveNew'));
     expect(unsavedChanges.any()).toBe(false);
     typeName('Săptămânal');
@@ -165,7 +165,7 @@ describe('vizualizarea salvată', () => {
   });
 
   it('actualizarea pleacă la vizualizarea și cu versiunea de la deschidere, oricare ar fi implicita recitită între timp', async () => {
-    const { client } = await show({ [viewsPath]: 5 }, { [viewsPath]: [view(5, 'Lunar', { isDefault: true }), view(6, 'Anual')] });
+    const { client } = await show({ [viewsPath]: { id: 5, rowVersion: 'V5c' } }, { [viewsPath]: [view(5, 'Lunar', { isDefault: true }), view(6, 'Anual')] });
     await waitFor(() => expect(picker().value).toBe('5'));
     press(t('reports.views.update'));
     typeName('Scris');
@@ -175,6 +175,74 @@ describe('vizualizarea salvată', () => {
     press(t('common.save'));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]?.body).toMatchObject({ id: 5, name: 'Scris', rowVersion: 'V5' });
+  });
+
+  it('a doua modificare după o recitire eșuată pleacă de la ce s-a salvat, cu versiunea întoarsă', async () => {
+    await show({ [viewsPath]: { id: 5, rowVersion: 'V5b' } });
+    pick('5');
+    changeReads({
+      [viewsPath]: () => {
+        throw new Error('Fără rețea');
+      },
+    });
+    press(t('reports.views.update'));
+    typeName('Scris');
+    press(t('common.save'));
+    await waitFor(() => expect(screen.queryByLabelText(t('reports.views.name'))).toBeNull());
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+    press(t('reports.views.update'));
+    expect(nameField().value).toBe('Scris');
+    typeName('Din nou');
+    press(t('common.save'));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body).toMatchObject({ id: 5, name: 'Din nou', rowVersion: 'V5b' });
+  });
+
+  it('implicita mutată pe altă vizualizare, cu recitirea eșuată: cea veche se modifică de la versiunea ei nouă', async () => {
+    const former = { id: 6, rowVersion: 'V6b' };
+    await show(
+      { [viewsPath]: { id: 5, rowVersion: 'V5b', formerDefault: former } },
+      { [viewsPath]: [view(5, 'Lunar'), view(6, 'Anual', { isDefault: true }), view(8, 'Alt raport')] },
+    );
+    pick('5');
+    changeReads({
+      [viewsPath]: () => {
+        throw new Error('Fără rețea');
+      },
+    });
+    press(t('reports.views.update'));
+    fireEvent.click(screen.getByRole('checkbox', { name: t('reports.views.default') }));
+    press(t('common.save'));
+    await screen.findByRole('option', { name: 'Lunar ★' });
+    expect(screen.getByRole('option', { name: 'Anual' })).toBeInTheDocument();
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+    pick('6');
+    press(t('reports.views.update'));
+    typeName('Pe an');
+    press(t('common.save'));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body).toMatchObject({ id: 6, name: 'Pe an', isDefault: false, rowVersion: 'V6b' });
+  });
+
+  it('modificarea refuzată păstrează ce s-a scris; formularul redeschis pleacă de la versiunea recitită', async () => {
+    await show({ [viewsPath]: { id: 5, rowVersion: 'V5d' } });
+    pick('5');
+    press(t('reports.views.update'));
+    typeName('Scris');
+    changeReads({ [viewsPath]: [view(5, 'Din altă fereastră', { rowVersion: 'V5c' }), view(6, 'Anual')] });
+    failWrites(true);
+    press(t('common.save'));
+    expect(await screen.findByRole('option', { name: 'Din altă fereastră' })).toBeInTheDocument();
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+    expect(nameField().value).toBe('Scris');
+    failWrites(false);
+    press(t('common.cancel'));
+    press(t('reports.views.update'));
+    expect(nameField().value).toBe('Din altă fereastră');
+    typeName('Pe lună');
+    press(t('common.save'));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]?.body).toMatchObject({ id: 5, name: 'Pe lună', rowVersion: 'V5c' });
   });
 
   it('prima citire eșuată se vede', async () => {
@@ -243,7 +311,7 @@ describe('programarea unei vizualizări', () => {
   });
 
   it('actualizarea vizualizării și bifa „Activă” lasă deschisă programarea începută', async () => {
-    await show({ [viewsPath]: 5, [`${schedulesPath}/{id}/active`]: true });
+    await show({ [viewsPath]: { id: 5, rowVersion: 'V5b' }, [`${schedulesPath}/{id}/active`]: true });
     pick('5');
     await startSchedule();
     typeTime('10:15');

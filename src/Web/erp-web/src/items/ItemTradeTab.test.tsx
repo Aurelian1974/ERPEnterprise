@@ -24,13 +24,14 @@ const item = (extra: Record<string, unknown> = {}) =>
     cnCodeOverridden: true,
     countryOfOriginCode: null,
     tradeInfoRowVersion: null,
+    rowVersion: 'V1',
     ...extra,
   }) as unknown as ItemDetail;
 
 function renderTab(detail: ItemDetail, canManage = true) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ItemTradeTab item={detail} canManage={canManage} />
+      <ItemTradeTab item={detail} canManage={canManage} onFamilySaved={() => undefined} />
     </QueryClientProvider>,
   );
 }
@@ -39,7 +40,7 @@ describe('tab-ul Comerț exterior al articolului', () => {
   beforeEach(() => {
     get.mockReset();
     put.mockReset();
-    put.mockResolvedValue(ok({ id: 7, rowVersion: 'AA==' }));
+    put.mockResolvedValue(ok({ id: 7, rowVersion: 'AA==', itemFamilyId: 3, cnCode: '22011011', cnCodeOverridden: false }));
     get.mockResolvedValue(ok([{ id: 3, code: 'APA', name: 'Apă', cnCode: '22011011', isActive: true, activeItems: 2, followingItems: 1, rowVersion: 'AAAA' }]));
   });
 
@@ -48,7 +49,10 @@ describe('tab-ul Comerț exterior al articolului', () => {
     expect(await screen.findByText('cod propriu al articolului', { exact: false })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Revino la codul familiei' }));
     await waitFor(() =>
-      expect(put).toHaveBeenCalledWith('/api/core/items/{id}/family', { params: { path: { id: 7 } }, body: { itemId: 7, familyId: 3, resetCnCode: true } }),
+      expect(put).toHaveBeenCalledWith('/api/core/items/{id}/family', {
+        params: { path: { id: 7 } },
+        body: { itemId: 7, familyId: 3, rowVersion: 'V1', resetCnCode: true },
+      }),
     );
   });
 

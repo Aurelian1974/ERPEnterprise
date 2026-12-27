@@ -275,7 +275,7 @@ function ReportForm({
               supplierInvoiceLabel: [l.supplierInvoiceNo ?? l.documentNo, l.supplierName].filter(Boolean).join(' · '),
               amount: l.isPerDiem ? '' : l.amount.replace('.', ','),
               vatAmount: l.isPerDiem ? '' : l.vatAmount.replace('.', ','),
-              days: l.days ?? '',
+              days: (l.days ?? '').replace('.', ','),
             })),
           },
     [report],

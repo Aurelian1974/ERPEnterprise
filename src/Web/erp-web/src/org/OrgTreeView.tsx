@@ -69,13 +69,16 @@ export const OrgTreeView = memo(function OrgTreeView({
   // lista interna de selectie e aceeasi, deci o golim intai ca reaplicarea sa marcheze nodul.
   useEffect(() => {
     const view = tree.current;
-    if (view === null || selectedId === undefined) {
+    if (view === null) {
       return;
     }
     view.selectedNodes = [];
     view.dataBind();
-    view.selectedNodes = [selectedId];
-    view.dataBind();
+    // Fara nod ales (unul nou in formular) nu ramane marcat cel dinainte: un clic pe nodul marcat nu l-ar mai deschide.
+    if (selectedId !== undefined) {
+      view.selectedNodes = [selectedId];
+      view.dataBind();
+    }
   }, [selectedId, nodes]);
 
   // Handler-e stabile: citesc valorile curente prin referinte, deci TreeView nu primeste proprietati noi la randare.

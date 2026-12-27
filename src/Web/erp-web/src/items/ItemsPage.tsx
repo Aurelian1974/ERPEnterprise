@@ -30,7 +30,7 @@ import { ItemTradeTab } from './ItemTradeTab';
 import { ItemModelTab } from './ItemModelTab';
 import { useItemVariants } from './modelApi';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
-import { ItemForm, effectiveLines, type ItemSection } from './ItemForm';
+import { ItemForm, effectiveLines, type ItemFormHandle, type ItemSection } from './ItemForm';
 import {
   groupPath,
   ITEM_TYPES,
@@ -424,6 +424,7 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
   // Tab-ul Achizitii (A5 regula 3, A6 4.3): felul liniei de factura propus pentru un serviciu nestocabil, cu modulul Achizitii licentiat.
   const showPurchasing = user.modules.includes('Purchasing') && (isStockable === false || visited.has('purchasing'));
   const tabButtons = useRef(new Map<ItemTab, HTMLButtonElement>());
+  const formRef = useRef<ItemFormHandle | null>(null);
   const history = useItemHistory(itemId, tab === 'history');
 
   if (item.data === undefined) {
@@ -511,6 +512,7 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
       </div>
       <div id="item-form" role="tabpanel" aria-labelledby={`tab-${formSection ?? 'general'}`} hidden={formSection === undefined}>
         <ItemForm
+          handleRef={formRef}
           item={data}
           lookups={lookups}
           section={formSection}
@@ -521,7 +523,7 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
         />
       </div>
       {panel('barcodes', <BarcodesTab item={data} lookups={lookups} canManage={canManage} />)}
-      {panel('trade', <ItemTradeTab item={data} canManage={canManage} />)}
+      {panel('trade', <ItemTradeTab item={data} canManage={canManage} onFamilySaved={(version) => formRef.current?.acted(version)} />)}
       {panel('variants', <ItemModelTab itemId={itemId} canManage={canManage} active={tab === 'variants'} />)}
       {panel('references', <ItemReferencesTab item={data} lookups={lookups} canManage={canManage} active={tab === 'references'} />)}
       {panel('translations', <ItemTranslationsTab itemId={itemId} itemName={data.name} canManage={canManage} active={tab === 'translations'} />)}

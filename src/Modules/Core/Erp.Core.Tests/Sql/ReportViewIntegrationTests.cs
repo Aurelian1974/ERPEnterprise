@@ -50,8 +50,8 @@ public sealed class ReportViewIntegrationTests(NotificationDatabase database) : 
     public async Task A_view_is_personal_until_shared_on_a_role_and_only_its_owner_changes_or_deletes_it()
     {
         var auditor = await AuditorRoleId();
-        var shared = await Send(database.Ana, new SaveReportView(null, "inv.StockAtDate", "Echipa", """{"w":1}""", null, null, auditor, false, null));
-        var personal = await Send(database.Ana, New("inv.StockAtDate", "Doar eu"));
+        var shared = (await Send(database.Ana, new SaveReportView(null, "inv.StockAtDate", "Echipa", """{"w":1}""", null, null, auditor, false, null))).Id;
+        var personal = (await Send(database.Ana, New("inv.StockAtDate", "Doar eu"))).Id;
 
         var forBogdan = await Send(database.Bogdan, new ListReportViews("inv.StockAtDate"));
         var seen = Assert.Single(forBogdan, v => v.Id == shared);
@@ -74,9 +74,12 @@ public sealed class ReportViewIntegrationTests(NotificationDatabase database) : 
     [Trait("Criteriu", "02.01-3.5")]
     public async Task One_default_per_user_and_report_a_duplicate_name_is_refused_and_a_stale_version_is_a_conflict()
     {
-        var first = await Send(database.Ana, New("purch.Spend", "Prima", isDefault: true));
-        var second = await Send(database.Ana, New("purch.Spend", "A doua", isDefault: true));
+        var first = (await Send(database.Ana, New("purch.Spend", "Prima", isDefault: true))).Id;
+        var saved = await Send(database.Ana, New("purch.Spend", "A doua", isDefault: true));
+        var second = saved.Id;
         var list = await Send(database.Ana, new ListReportViews("purch.Spend"));
+        // Fosta implicita isi schimba si ea versiunea: salvarea o intoarce, ca modificarea ei urmatoare sa nu fie refuzata fara recitire.
+        Assert.Equal((first, list.Single(v => v.Id == first).RowVersion), (saved.FormerDefault?.Id, Convert.ToBase64String(saved.FormerDefault!.RowVersion)));
         Assert.Equal(second, list[0].Id);
         Assert.True(list[0].IsDefault);
         Assert.False(list.Single(v => v.Id == first).IsDefault);
@@ -87,10 +90,13 @@ public sealed class ReportViewIntegrationTests(NotificationDatabase database) : 
         Assert.Equal("CORE_REPORT_VIEW_DUPLICATE", duplicate.Code);
 
         var current = list.Single(v => v.Id == first);
-        await Send(database.Ana, new SaveReportView(first, "purch.Spend", "Prima (nou)", current.FiltersJson, null, null, null, false, current.RowVersion));
+        saved = await Send(database.Ana, new SaveReportView(first, "purch.Spend", "Prima (nou)", current.FiltersJson, null, null, null, false, current.RowVersion));
+        Assert.Null(saved.FormerDefault);
         var stale = await Assert.ThrowsAsync<ErpException>(() => Send(database.Ana,
             new SaveReportView(first, "purch.Spend", "Prima (alt nume)", null, null, null, null, false, current.RowVersion)));
         Assert.Equal("CORE_REPORT_VIEW_STALE", stale.Code);
+        // Versiunea intoarsa de salvare ajunge pentru modificarea urmatoare, fara recitirea listei.
+        await Send(database.Ana, new SaveReportView(first, "purch.Spend", "Prima (din nou)", null, null, null, null, false, Convert.ToBase64String(saved.RowVersion)));
     }
 
     [Fact]

@@ -31872,6 +31872,18 @@ export interface components {
             /** Format: byte */
             tradeInfoRowVersion?: null | string;
         };
+        ItemFamilyChanged: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            /** Format: int32 */
+            itemFamilyId: null | number;
+            itemFamilyName: null | string;
+            itemFamilyCnCode: null | string;
+            cnCode: null | string;
+            cnCodeOverridden: boolean;
+        };
         ItemFamilyCnPreviewDto: {
             /** Format: int32 */
             willChange: number;
@@ -38488,6 +38500,13 @@ export interface components {
             ownerName: string;
             rowVersion: string;
         };
+        ReportViewSaved: {
+            /** Format: int32 */
+            id: number;
+            /** Format: byte */
+            rowVersion: string;
+            formerDefault: null | components["schemas"]["SavedEntity"];
+        };
         RepostChangeDto: {
             /** Format: int64 */
             entryId: number;
@@ -44860,6 +44879,8 @@ export interface components {
             itemId: number;
             /** Format: int32 */
             familyId: null | number;
+            /** Format: byte */
+            rowVersion: null | string;
             /** @default false */
             resetCnCode: boolean;
         };
@@ -54910,7 +54931,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedEntity"];
+                    "application/json": components["schemas"]["ItemFamilyChanged"];
                 };
             };
             /** @description Bad Request */
@@ -54933,6 +54954,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56998,7 +57028,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": number;
+                    "application/json": components["schemas"]["ReportViewSaved"];
                 };
             };
             /** @description Bad Request */
@@ -57008,6 +57038,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -57259,6 +57298,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

@@ -46,16 +46,14 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
   throw new ApiError(result.response.status, result.error);
 }
 
+/** Serverul a raspuns si a refuzat cererea (400-499: validare, drepturi, lipsa, conflict); reteaua cazuta si 5xx nu sunt refuzuri. */
+export const isRefusal = (error: unknown): boolean => error instanceof ApiError && error.status >= 400 && error.status < 500;
+
 /**
- * Reincercarea unei interogari: o eroare de client (400-499: validare, drepturi, lipsa, conflict) nu se schimba la reincercare si se arata
- * imediat; celelalte (retea, 5xx) se reincearca de cel mult trei ori, ca implicitul TanStack Query.
+ * Reincercarea unei interogari: un refuz nu se schimba la reincercare si se arata imediat; celelalte erori (retea, 5xx) se reincearca de
+ * cel mult trei ori, ca implicitul TanStack Query.
  */
-export function retryQuery(failureCount: number, error: unknown): boolean {
-  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-    return false;
-  }
-  return failureCount < 3;
-}
+export const retryQuery = (failureCount: number, error: unknown): boolean => !isRefusal(error) && failureCount < 3;
 
 /** Optiunile de cerere pentru o firma anume (sau instalarea), independent de firma curenta din antet. */
 export function forCompany(companyId: number) {

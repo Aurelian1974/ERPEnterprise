@@ -1,6 +1,7 @@
 using Dapper;
 using Erp.Core.Application;
 using Erp.Core.Application.Items;
+using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
 using Microsoft.Data.SqlClient;
 
@@ -14,6 +15,9 @@ public sealed partial class PartnerIntegrationTests
         await using var connection = new SqlConnection(database.ConnectionString);
         return await connection.QuerySingleAsync<(string?, bool)>("SELECT CnCode, CnCodeOverridden FROM core.Item WHERE Id = @itemId", new { itemId });
     }
+
+    private async Task<ItemFamilyChanged> SetFamily(int itemId, int? familyId, bool resetCnCode = false) =>
+        await Send(new SetItemFamily(itemId, familyId, (await Send(new GetItem(itemId))).RowVersion, resetCnCode));
 
     [Fact]
     [Trait("Criteriu", "02.01-3.3.1")]
@@ -29,8 +33,8 @@ public sealed partial class PartnerIntegrationTests
         // Intra in familie: fara cod propriu preia codul familiei; cu alt cod il pastreaza ca propriu.
         var follower = (await Send(await NewItem(ItemCode(), "Urmăritor"))).Id;
         var own = (await Send(await NewItem(ItemCode(), "Propriu") with { CnCode = "22021000" })).Id;
-        await Send(new SetItemFamily(follower, family.Id));
-        await Send(new SetItemFamily(own, family.Id));
+        await SetFamily(follower, family.Id);
+        await SetFamily(own, family.Id);
         Assert.Equal(("22011011", false), await ItemCn(follower));
         Assert.Equal(("22021000", true), await ItemCn(own));
 
@@ -48,7 +52,17 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal((2, 1), (listed.ActiveItems, listed.FollowingItems));
 
         // „Revino la codul familiei”; un cod pus de mana in fisa articolului il face din nou propriu.
-        await Send(new SetItemFamily(own, family.Id, ResetCnCode: true));
+        // Familia se schimba numai pe versiunea citita: altfel modificarea facuta intre timp de altcineva ar trece drept a celui de aici.
+        var read = await Send(new GetItem(own));
+        var reset = await SetFamily(own, family.Id, resetCnCode: true);
+        // Raspunsul are familia si codul NC8 de dupa schimbare, cu versiunea noua: ecranul le preia si fara recitire.
+        var after = await Send(new GetItem(own));
+        Assert.Equal((after.ItemFamilyId, after.ItemFamilyName, after.ItemFamilyCnCode, after.CnCode, after.CnCodeOverridden),
+            (reset.ItemFamilyId, reset.ItemFamilyName, reset.ItemFamilyCnCode, reset.CnCode, reset.CnCodeOverridden));
+        Assert.Equal(("22011019", false), (reset.CnCode, reset.CnCodeOverridden));
+        Assert.Equal(after.RowVersion, reset.RowVersion);
+        Assert.Equal(CoreErrorCodes.ConcurrencyConflict, (await Assert.ThrowsAsync<ErpException>(() => Send(new SetItemFamily(own, null, read.RowVersion)))).Code);
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new SetItemFamily(own, null, null)));
         Assert.Equal(("22011019", false), await ItemCn(own));
         var detail = await Send(new GetItem(follower));
         await Send(await NewItem(null, "x") with { Id = follower, Code = detail.Code, Name = detail.Name, UomSetId = detail.UomSetId, DefaultVatRateId = detail.DefaultVatRateId,
@@ -97,13 +111,13 @@ public sealed partial class PartnerIntegrationTests
         var item = (await Send(await NewItem(ItemCode(), "Cu eveniment"))).Id;
         Assert.Equal((1, (int?)null), await ItemChangedEvents(item));
 
-        await Send(new SetItemFamily(item, family.Id));
+        await SetFamily(item, family.Id);
         Assert.Equal((2, (int?)family.Id), await ItemChangedEvents(item));
 
         await Send(new SaveItemModel(item, [], []));
         Assert.Equal((3, (int?)family.Id), await ItemChangedEvents(item));
 
-        await Send(new SetItemFamily(item, null));
+        await SetFamily(item, null);
         Assert.Equal((4, (int?)null), await ItemChangedEvents(item));
     }
 

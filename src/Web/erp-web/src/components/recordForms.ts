@@ -45,6 +45,8 @@ interface Read {
   /** Valorile de la care pornesc modificarile, ca text: cele citite sau cele trimise de propria salvare. */
   readonly base: string;
   readonly version: string | null;
+  /** Versiunea intoarsa de o actiune proprie din alt tab al fisei, cat datele cu ea nu au ajuns inca aici. */
+  readonly own: string | null;
   /** Campurile scrise aici si schimbate intre timp si de altcineva, cu versiunea dinaintea schimbarii. */
   readonly conflicts: Readonly<Record<string, string | null>>;
   readonly editable: boolean;
@@ -54,8 +56,11 @@ interface Read {
  * Ca `useMergedDraft`, pentru un formular React Hook Form care ramane pe ecran la reincarcarea datelor lui: campurile neatinse iau valorile
  * noi, cele scrise raman. Cat un camp scris aici e schimbat si de altcineva, `version()` ramane cea dinaintea acelei schimbari, deci serverul
  * refuza salvarea. `saved` se apeleaza dupa raspunsul reusit, inaintea recitirii: daca recitirea esueaza, salvarea urmatoare pleaca de la ce
- * s-a salvat acum (`base` = acele valori). `cancel` („Anuleaza”) revine la ultimele valori citite sau salvate. Garda e inclusa; `editable` false =
- * fisa numai de citit: ce s-a scris nu se mai poate salva, deci formularul revine la datele citite.
+ * s-a salvat acum (`base` = acele valori). `acted` retine versiunea intoarsa de o actiune proprie din alt tab al fisei: datele care sosesc cu ea
+ * nu sunt modificarea altcuiva. Versiunea cu care pleaca salvarea se schimba abia odata cu datele, altfel valorile vechi ar trece peste ce a
+ * scris actiunea. Numai de la o actiune careia i s-a trimis versiunea, altfel ar ascunde modificarea altcuiva. `cancel` („Anuleaza”) revine la
+ * ultimele valori citite sau salvate. Garda e inclusa; `editable` false = fisa numai de citit: ce s-a scris nu se mai poate salva, deci
+ * formularul revine la datele citite.
  *
  * `unseen` = campurile pe care serverul nu le intoarce niciodata (CNP): schimbarea lor de altcineva nu se vede din valoare, deci cat sunt
  * scrise aici, orice versiune noua a altcuiva e un conflict.
@@ -71,7 +76,7 @@ export function useMergedForm<I extends FieldValues, O>(
 ) {
   const { markClean } = useUnsavedChanges(editable && form.formState.isDirty);
   const text = JSON.stringify(server);
-  const state = useRef<Read>({ seen: text, seenVersion: version, base: text, version, conflicts: {}, editable });
+  const state = useRef<Read>({ seen: text, seenVersion: version, base: text, version, own: null, conflicts: {}, editable });
 
   useEffect(() => {
     const read = state.current;
@@ -80,7 +85,7 @@ export function useMergedForm<I extends FieldValues, O>(
     }
     if (!editable) {
       form.reset(server);
-      state.current = { seen: text, seenVersion: version, base: text, version, conflicts: {}, editable };
+      state.current = { seen: text, seenVersion: version, base: text, version, own: null, conflicts: {}, editable };
       return;
     }
     if (read.seen === text && read.seenVersion === version) {
@@ -89,8 +94,8 @@ export function useMergedForm<I extends FieldValues, O>(
     }
     const typed = byPath(form.getValues());
     const before = byPath(JSON.parse(read.base) as Values);
-    // La versiunea propriei salvari, diferentele sunt valorile curatate de server, nu modificarea altcuiva.
-    const isOwn = version !== null && version === read.version;
+    // La versiunea propriei salvari sau actiuni, diferentele sunt valorile curatate de server, nu modificarea altcuiva.
+    const isOwn = version !== null && (version === read.version || version === read.own);
     const kept: Record<string, unknown> = {};
     const conflicts: Record<string, string | null> = {};
     for (const [path, value] of Object.entries(byPath(server))) {
@@ -109,7 +114,7 @@ export function useMergedForm<I extends FieldValues, O>(
     if (Object.keys(kept).length > 0) {
       form.reset(server, { keepValues: true });
     }
-    state.current = { seen: text, seenVersion: version, base: text, version, conflicts, editable };
+    state.current = { seen: text, seenVersion: version, base: text, version, own: null, conflicts, editable };
   }, [editable, form, server, text, unseen, version]);
 
   return {
@@ -125,9 +130,12 @@ export function useMergedForm<I extends FieldValues, O>(
     /** `kept` = valorile ramase in formular, cand serverul nu le aplica pe loc pe toate cele trimise. */
     saved: (newVersion: string | null, kept: I = form.getValues()) => {
       const sent = JSON.stringify(kept);
-      state.current = { ...state.current, base: sent, version: newVersion, conflicts: {} };
+      state.current = { ...state.current, base: sent, version: newVersion, own: null, conflicts: {} };
       form.reset(JSON.parse(sent) as DefaultValues<I>);
       markClean();
+    },
+    acted: (newVersion: string) => {
+      state.current = { ...state.current, own: newVersion };
     },
     cancel: () => {
       state.current = { ...state.current, conflicts: {} };

@@ -2,12 +2,15 @@ CREATE OR ALTER PROCEDURE core.usp_Item_SetFamily
     @ItemId       int,
     @FamilyId     int = NULL,
     @ResetCnCode  bit = 0,
+    @RowVersion   binary(8),
     @UserId       int
 AS
 BEGIN
     -- Familia articolului si codul NC8 mostenit (02.01, 3.3.1; Achizitii A6 3.6). Articolul intra in familie: fara cod propriu preia codul familiei
     -- (CnCodeOverridden = 0); cu un cod diferit il pastreaza ca cod propriu (CnCodeOverridden = 1). Cu @ResetCnCode = 1 („Revino la codul familiei”) preia
     -- codul familiei si urmeaza din nou familia. Fara familie, codul ramane al articolului si nu mai e „mostenit”.
+    -- 50006: articolul a fost modificat intre timp (versiunea primita nu mai e cea curenta). Intoarce versiunea noua si coloanele schimbate, cu numele din
+    -- usp_Item_Get.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -40,7 +43,11 @@ BEGIN
                                 ELSE 1 END,
         ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @UserId
     FROM core.Item AS i
-    WHERE i.Id = @ItemId;
+    WHERE i.Id = @ItemId AND i.RowVersion = @RowVersion;
+    IF @@ROWCOUNT = 0
+        THROW 50006, N'Articolul a fost modificat de alt utilizator; reîncărcați datele.', 1;
 
-    SELECT Id, RowVersion FROM core.Item WHERE Id = @ItemId;
+    SELECT i.Id, i.RowVersion, i.ItemFamilyId, f.Name AS ItemFamilyName, f.CnCode AS ItemFamilyCnCode, i.CnCode, i.CnCodeOverridden
+    FROM core.Item AS i LEFT JOIN core.ItemFamily AS f ON f.Id = i.ItemFamilyId
+    WHERE i.Id = @ItemId;
 END;

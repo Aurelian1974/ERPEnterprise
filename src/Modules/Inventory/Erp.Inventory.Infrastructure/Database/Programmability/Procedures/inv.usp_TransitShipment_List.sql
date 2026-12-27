@@ -5,7 +5,8 @@ CREATE OR ALTER PROCEDURE inv.usp_TransitShipment_List
 AS
 BEGIN
     -- Expeditiile in tranzit (02.05, S2 3.4; „De primit” si raportul Transferuri in tranzit), cu vechimea lor si nota de primire in ciorna, daca
-    -- exista (cel mult una, inv.usp_TransitShipment_CreateReceipt), ca sa se poata redeschide (R240); expeditia inchisa nu mai are ce primi.
+    -- exista (cel mult una, inv.usp_TransitShipment_CreateReceipt), ca sa se poata redeschide (R240). O expeditie inchisa are o ciorna numai daca nota de
+    -- predare a fost stornata inainte ca stornarea sa o anuleze: nu se mai valideaza (54114), dar se poate deschide si anula.
     -- TransitShipment.Status: 1 trimis, 2 primit partial, 3 primit, 4 primit cu diferente, 5 inchis. StockDocument.Status: 1 ciorna.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -18,7 +19,6 @@ BEGIN
     JOIN inv.Warehouse AS fw ON fw.Id = s.FromWarehouseId
     JOIN inv.Warehouse AS tw ON tw.Id = s.ToWarehouseId
     LEFT JOIN inv.StockDocument AS nr ON nr.CompanyId = @CompanyId AND nr.Status = 1 AND nr.DocumentType = 'NR' AND nr.TransitShipmentId = s.Id
-        AND s.Status IN (1, 2)
     WHERE s.CompanyId = @CompanyId AND (@ToWarehouseId IS NULL OR s.ToWarehouseId = @ToWarehouseId) AND (@OpenOnly = 0 OR s.Status IN (1, 2))
     ORDER BY s.ShippedDate, s.Id;
 END;

@@ -359,6 +359,92 @@ describe('notele de primire', () => {
     expect(screen.queryByRole('button', { name: t('inv.receipts.continue') })).toBeNull();
   });
 
+  /** Nota în ciornă, deschisă din „Continuă nota”; anularea răspunde ce spune testul. */
+  const openDraft = async (cancelled: () => unknown) => {
+    showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
+      writes: { [`${INV}/documents/{id}/cancel`]: cancelled },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
+    await screen.findByRole('heading', { level: 2, name: /^NR R31 / });
+    await settled();
+  };
+
+  it('anularea refuzată, fiindcă un coleg a salvat cantitățile, reia de la versiunea lui', async () => {
+    let refused = true;
+    await openDraft(() => {
+      if (!refused) return { id: 31, rowVersion: 'C' };
+      changeReads({ [detail]: receipt(31, { rowVersion: 'B', lines: [{ ...receipt(31).lines[0], receivedQtyBase: '6' }] }) });
+      throw new ApiError(409, { detail: 'Documentul a fost modificat între timp.' });
+    });
+    press(t('inv.doc.cancel'));
+    await waitFor(() => expect(received()).toHaveValue('6'));
+    await settled();
+    refused = false;
+    press(t('inv.doc.cancel'));
+    await waitFor(() => expect(writes.map((w) => w.body)).toMatchObject([{ rowVersion: 'A' }, { rowVersion: 'B' }]));
+    await wasNotified(t('inv.receipts.cancelled'));
+  });
+
+  it('fără răspuns de la server, eroarea se arată imediat, fără să aștepte recitirea', async () => {
+    const { gate, open: answerReads } = held();
+    await openDraft(() => {
+      changeReads({ [`${INV}/transit-shipments`]: () => gate.then(() => [shipment(1)]), [detail]: () => gate.then(() => receipt(31)) });
+      throw new ApiError(503, { detail: 'Serverul nu răspunde.' });
+    });
+    press(t('inv.doc.cancel'));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Serverul nu răspunde.', 'error'));
+    await settled();
+    await answerReads();
+    await screen.findByRole('button', { name: t('inv.receipts.receive') });
+  });
+
+  it('validarea rămasă fără răspuns: cantitatea scrisă după eroare nu se pierde la recitirea sosită târziu', async () => {
+    const { gate, open: answerReads } = held();
+    const saved = () => receipt(21, { rowVersion: 'B', lines: [{ ...receipt(21).lines[0], receivedQtyBase: '8', differenceResolution: 1 }] });
+    await open({
+      [`${detail}/receipt`]: { id: 21, rowVersion: 'B' },
+      [`${detail}/validate`]: () => {
+        changeReads({ [detail]: () => gate.then(saved) });
+        throw new ApiError(503, { detail: 'Serverul nu răspunde.' });
+      },
+    });
+    type(t('inv.receipts.received'), '8');
+    type(t('inv.receipts.resolution'), '1');
+    press(t('inv.doc.validate'));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Serverul nu răspunde.', 'error'));
+    await settled();
+    await expectClean();
+    type(t('inv.receipts.received'), '7');
+    await answerReads();
+    await settled();
+    expect(received()).toHaveValue('7');
+    await expectDirty();
+    press(t('common.save'));
+    await waitFor(() => expect(writes.at(-1)).toMatchObject({ call: `PUT ${detail}/receipt`, body: { rowVersion: 'B', lines: [{ receivedQtyBase: '7' }] } }));
+  });
+
+  it('cantitatea salvată de un coleg pe aceeași linie nu se suprascrie: ce s-a scris aici rămâne, iar salvarea pleacă cu versiunea veche', async () => {
+    const byColleague = (id: number) => receipt(id, { rowVersion: 'B', lines: [{ ...receipt(id).lines[0], receivedQtyBase: '6' }] });
+    const { client } = showScreen(<ReceiptsPage />, {
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
+    await screen.findByRole('heading', { level: 2, name: /^NR R31 / });
+    type(t('inv.receipts.received'), '8');
+    changeReads({ [detail]: byColleague(31) });
+    await rereadAll(client);
+    expect(received()).toHaveValue('8');
+    failWrites(true);
+    press(t('common.save'));
+    await waitFor(() => expect(writes.at(-1)?.body).toMatchObject({ rowVersion: 'A' }));
+    await settled();
+    expect(received()).toHaveValue('8');
+    failWrites(false);
+    type(t('inv.receipts.received'), '6');
+    await expectClean();
+  });
+
   it('cantitatea și rezolvarea se încheie numai cu salvarea reușită; după ea și cu recitirea picată, ce se scrie e din nou păzit', async () => {
     const stored = () => {
       changeReads({ [detail]: broken });

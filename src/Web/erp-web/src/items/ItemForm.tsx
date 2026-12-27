@@ -186,6 +186,10 @@ function remapPropertyErrors(error: unknown): unknown {
 
 export type ItemSection = 'general' | 'uom' | 'properties';
 
+export interface ItemFormHandle {
+  acted(version: string): void;
+}
+
 /**
  * Fisa articolului, tab-urile Date generale, UM si conversii si Proprietati (macheta 05/05b), intr-un singur formular cu o
  * singura salvare. `section` alege partea vizibila; undefined = ramane montat, ascuns, pe alte tab-uri (UI-18).
@@ -199,6 +203,7 @@ export function ItemForm({
   onSaved,
   onCancel,
   newOwner,
+  handleRef,
 }: {
   /** Proprietarul unui articol nou: nodul din antet (cheia din org/owner si numele afisat). */
   readonly newOwner?: NewOwner;
@@ -210,6 +215,8 @@ export function ItemForm({
   readonly canManage: boolean;
   readonly onSaved: (saved: Saved) => void;
   readonly onCancel: () => void;
+  /** Alt tab al fisei a salvat ceva din articol: ce schimba acolo utilizatorul nu e modificarea altcuiva. */
+  readonly handleRef?: { current: ItemFormHandle | null };
 }) {
   const definitions = lookups.properties;
   const isNew = item === undefined;
@@ -218,6 +225,11 @@ export function ItemForm({
   const form = useForm<ItemInput, unknown, ItemValues>({ resolver: zodResolver(schema), defaultValues: defaults });
   // Codul CPV, familia si modelul schimba si ele versiunea articolului: ce s-a scris aici ramane peste recitire (UI-18).
   const merged = useMergedForm(form, defaults, item?.rowVersion ?? null, canManage);
+  useEffect(() => {
+    if (handleRef !== undefined) {
+      handleRef.current = { acted: merged.acted };
+    }
+  });
   const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [itemKeys.all], remapPropertyErrors);
   const root = useErrorSection(form, onSection);
   const [itemType, uomSetId, uoms] = useWatch({ control: form.control, name: ['itemType', 'uomSetId', 'uoms'] });

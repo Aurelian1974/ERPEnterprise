@@ -64,7 +64,7 @@ describe('vizualizările salvate ale unui raport', () => {
     get.mockReset();
     put.mockReset();
     del.mockReset();
-    put.mockResolvedValue(ok(7));
+    put.mockResolvedValue(ok({ id: 7, rowVersion: 'V7' }));
     del.mockResolvedValue(ok(true));
   });
 
@@ -97,7 +97,7 @@ describe('vizualizările salvate ale unui raport', () => {
 
   it('actualizează peste vizualizarea aleasă cu versiunea ei și o poate șterge', async () => {
     get.mockResolvedValue(ok([view(5, 'Lunar', 2)]));
-    put.mockResolvedValue(ok(5));
+    put.mockResolvedValue(ok({ id: 5, rowVersion: 'V5' }));
     renderHost();
     await screen.findByRole('option', { name: 'Lunar' });
     await userEvent.selectOptions(screen.getByRole('combobox'), '5');

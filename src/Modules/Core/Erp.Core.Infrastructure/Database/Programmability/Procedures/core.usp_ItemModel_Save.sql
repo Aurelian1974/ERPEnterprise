@@ -8,7 +8,8 @@ AS
 BEGIN
     -- Modelul articolului (02.01, 3.3.1): valorile atributelor de identitate ale familiei si valorile permise pe slot. Atributele: numai ale familiei, valoarea potrivita tipului
     -- (50021), cele obligatorii completate (50086). Valorile permise: din lista axei slotului; cele folosite de variante raman (50084). Cu @ApplyDefaults, un slot fara valori primeste
-    -- paleta grupei de articole (sau a familiei). Dupa prima utilizare, valorile atributelor nu se mai schimba (50085); valorile permise se pot doar adauga.
+    -- valorile propuse (core.fn_ItemModel_Palette), aceleasi pe care le arata ecranul. Dupa prima utilizare, valorile atributelor nu se mai schimba (50085); valorile permise se pot doar adauga.
+    -- Cifrele (SP-29): atributul (DataType) 1 numar, 2 text, 3 valoare din lista; axa familiei (Slot) 1, 2, 3, in ordinea Axis1-Axis3AttributeId.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -55,17 +56,7 @@ BEGIN
     BEGIN
         INSERT INTO @Final (Slot, ValueId)
         SELECT p.Slot, p.ValueId
-        FROM (
-            SELECT d.Slot, d.ValueId FROM core.ItemFamilyDefaultValue AS d WHERE d.ItemFamilyId = @FamilyId
-            AND NOT EXISTS (SELECT 1 FROM core.ItemGroupDefaultValue AS gv JOIN core.ValueListValue AS v ON v.Id = gv.ValueId
-                            JOIN @Slots AS s ON s.Slot = d.Slot AND s.ValueListId = v.ValueListId
-                            WHERE gv.ItemGroupId IN (SELECT g.Id FROM core.ItemGroup AS g JOIN core.Item AS i ON i.Id = @ItemId AND i.ItemGroupId = g.Id))
-            UNION
-            SELECT s.Slot, gv.ValueId
-            FROM @Slots AS s JOIN core.ValueListValue AS v ON v.ValueListId = s.ValueListId
-            JOIN core.ItemGroupDefaultValue AS gv ON gv.ValueId = v.Id
-            JOIN core.Item AS i ON i.Id = @ItemId AND i.ItemGroupId = gv.ItemGroupId
-        ) AS p
+        FROM core.fn_ItemModel_Palette(@ItemId) AS p
         WHERE NOT EXISTS (SELECT 1 FROM @Final AS f WHERE f.Slot = p.Slot) AND NOT EXISTS (SELECT 1 FROM core.ItemAllowedValue AS e WHERE e.ItemId = @ItemId AND e.Slot = p.Slot);
     END;
 

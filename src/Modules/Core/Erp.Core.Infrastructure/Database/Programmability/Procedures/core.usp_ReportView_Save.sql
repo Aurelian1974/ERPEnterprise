@@ -13,7 +13,8 @@ CREATE OR ALTER PROCEDURE core.usp_ReportView_Save
 AS
 BEGIN
     -- Creeaza sau modifica o vizualizare proprie (02.01, 3.5). 50061: nu exista sau nu e a utilizatorului; 50062: numele exista deja la acelasi raport;
-    -- 50063: versiune depasita (modificata intre timp). Implicita noua o inlocuieste pe cea veche a aceluiasi raport. Intoarce Id-ul.
+    -- 50063: versiune depasita (modificata intre timp). Implicita noua o inlocuieste pe cea veche a aceluiasi raport (cel mult una, UX_ReportView_Default).
+    -- Intoarce Id-ul si versiunea noua, plus Id-ul si versiunea noua ale fostei implicite (goale daca nu s-a schimbat).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,10 +30,13 @@ BEGIN
     IF EXISTS (SELECT 1 FROM core.ReportView WHERE CompanyId = @CompanyId AND OwnerUserId = @UserId AND ReportCode = @ReportCode AND [Name] = @Name AND (@Id IS NULL OR Id <> @Id))
         THROW 50062, N'Aveți deja o vizualizare cu acest nume la acest raport.', 1;
 
+    DECLARE @Former TABLE (Id int NOT NULL, RowVersion binary(8) NOT NULL);
+
     BEGIN TRANSACTION;
 
     IF @IsDefault = 1
         UPDATE core.ReportView SET IsDefault = 0, ModifiedAt = SYSUTCDATETIME()
+        OUTPUT inserted.Id, inserted.RowVersion INTO @Former (Id, RowVersion)
         WHERE CompanyId = @CompanyId AND OwnerUserId = @UserId AND ReportCode = @ReportCode AND IsDefault = 1 AND (@Id IS NULL OR Id <> @Id);
 
     IF @Id IS NULL
@@ -52,5 +56,7 @@ BEGIN
     END;
 
     COMMIT TRANSACTION;
-    SELECT @Id AS Id;
+    SELECT v.Id, v.RowVersion, f.Id AS FormerDefaultId, f.RowVersion AS FormerDefaultRowVersion
+    FROM core.ReportView AS v LEFT JOIN @Former AS f ON f.Id <> v.Id
+    WHERE v.Id = @Id;
 END;

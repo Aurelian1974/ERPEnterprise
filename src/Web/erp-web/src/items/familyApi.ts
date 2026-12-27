@@ -33,8 +33,8 @@ export const familyApi = {
   async save(body: SaveFamily) {
     return unwrap(await api.PUT('/api/core/item-families', { body }));
   },
-  async setFamily(itemId: number, familyId: number | null, resetCnCode: boolean) {
-    return unwrap(await api.PUT('/api/core/items/{id}/family', { params: { path: { id: itemId } }, body: { itemId, familyId, resetCnCode } }));
+  async setFamily(itemId: number, familyId: number | null, resetCnCode: boolean, rowVersion: string) {
+    return unwrap(await api.PUT('/api/core/items/{id}/family', { params: { path: { id: itemId } }, body: { itemId, familyId, rowVersion, resetCnCode } }));
   },
   async saveTradeInfo(itemId: number, countryOfOriginCode: string | null, rowVersion: string | null) {
     return unwrap(await api.PUT('/api/core/items/{id}/trade-info', { params: { path: { id: itemId } }, body: { itemId, countryOfOriginCode, rowVersion } }));

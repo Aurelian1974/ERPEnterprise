@@ -34,6 +34,9 @@ public sealed record ItemFamilySaved(int Id, byte[] RowVersion, int UpdatedItems
 /// <param name="KeepOwn">Articolele cu cod propriu, neschimbate.</param>
 public sealed record ItemFamilyCnPreviewDto(int WillChange, int KeepOwn);
 
+/// <summary>Articolul dupa schimbarea familiei: ce s-a schimbat pe el, cu versiunea noua, ca ecranul sa nu tina versiunea noua langa codul NC8 vechi.</summary>
+public sealed record ItemFamilyChanged(int Id, byte[] RowVersion, int? ItemFamilyId, string? ItemFamilyName, string? ItemFamilyCnCode, string? CnCode, bool CnCodeOverridden);
+
 public sealed record ItemTradeInfoDto(string? CountryOfOriginCode, byte[]? RowVersion);
 
 public interface IItemFamilyStore
@@ -46,7 +49,7 @@ public interface IItemFamilyStore
 
     Task<ItemFamilyCnPreviewDto> PreviewCnAsync(int id, string? cnCode, CancellationToken ct);
 
-    Task<SavedEntity> SetItemFamilyAsync(int itemId, int? familyId, bool resetCnCode, int userId, CancellationToken ct);
+    Task<ItemFamilyChanged> SetItemFamilyAsync(int itemId, int? familyId, bool resetCnCode, byte[]? rowVersion, int userId, CancellationToken ct);
 
     Task<SavedEntity> SaveTradeInfoAsync(int itemId, string? countryOfOriginCode, byte[]? rowVersion, int userId, CancellationToken ct);
 }
@@ -76,17 +79,22 @@ public sealed record SaveItemFamily(int? Id, string Code, string Name, string? C
 [RequiresPermission(CorePermissions.ItemFamilyManage)]
 public sealed record PreviewItemFamilyCnCode(int Id, string? CnCode) : IQuery<ItemFamilyCnPreviewDto>;
 
-/// <summary>Muta articolul in familia data (null = fara familie). Cu ResetCnCode preia si codul NC8 al familiei si il urmeaza din nou („Revino la codul familiei”).</summary>
+/// <summary>Muta articolul in familia data (null = fara familie). Cu ResetCnCode preia si codul NC8 al familiei si il urmeaza din nou („Revino la codul familiei”). RowVersion e versiunea articolului.</summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemManage)]
 [Audited("Core.Item.SetFamily")]
-public sealed record SetItemFamily(int ItemId, int? FamilyId, bool ResetCnCode = false) : ICommand<SavedEntity>;
+public sealed record SetItemFamily(int ItemId, int? FamilyId, byte[]? RowVersion, bool ResetCnCode = false) : ICommand<ItemFamilyChanged>;
 
 /// <summary>Datele de comert exterior ale articolului: tara de origine (cod ISO din core.Country), propusa pe facturile de import, DVI si Intrastat.</summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemManage)]
 [Audited("Core.ItemTradeInfo.Save")]
 public sealed record SaveItemTradeInfo(int ItemId, string? CountryOfOriginCode, byte[]? RowVersion) : ICommand<SavedEntity>;
+
+internal sealed class SetItemFamilyValidator : AbstractValidator<SetItemFamily>
+{
+    public SetItemFamilyValidator() => RuleFor(x => x.RowVersion).NotNull().WithMessage("Lipsește versiunea înregistrării.");
+}
 
 internal sealed class SaveItemFamilyValidator : AbstractValidator<SaveItemFamily>
 {
@@ -155,13 +163,13 @@ internal sealed class PreviewItemFamilyCnCodeHandler(IItemFamilyStore store) : I
 }
 
 internal sealed class SetItemFamilyHandler(IItemFamilyStore store, IItemStore items, IOwnerAccess owners, ICurrentContext context, IAuditScope audit, IOutbox outbox)
-    : ICommandHandler<SetItemFamily, SavedEntity>
+    : ICommandHandler<SetItemFamily, ItemFamilyChanged>
 {
-    public async Task<SavedEntity> Handle(SetItemFamily request, CancellationToken cancellationToken)
+    public async Task<ItemFamilyChanged> Handle(SetItemFamily request, CancellationToken cancellationToken)
     {
         await owners.EnsureManageAsync(OwnedEntities.Item, request.ItemId, null, CorePermissions.ItemManage, cancellationToken).ConfigureAwait(false);
         var cnCodes = await CnCodeChanges.ForItemAsync(items, request.ItemId, cancellationToken).ConfigureAwait(false);
-        var saved = await store.SetItemFamilyAsync(request.ItemId, request.FamilyId, request.ResetCnCode, context.UserId, cancellationToken).ConfigureAwait(false);
+        var saved = await store.SetItemFamilyAsync(request.ItemId, request.FamilyId, request.ResetCnCode, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         await cnCodes.PublishAsync(outbox, CnCodeChangeSources.Family, context.CompanyId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Core.Item", request.ItemId, new { request.FamilyId, request.ResetCnCode });
         await ItemEvents.PublishChangedAsync(items, outbox, request.ItemId, context.CompanyId, cancellationToken).ConfigureAwait(false);

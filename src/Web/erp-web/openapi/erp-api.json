@@ -8854,7 +8854,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedEntity"
+                  "$ref": "#/components/schemas/ItemFamilyChanged"
                 }
               }
             }
@@ -8881,6 +8881,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11562,8 +11572,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32"
+                  "$ref": "#/components/schemas/ReportViewSaved"
                 }
               }
             }
@@ -11574,6 +11583,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -11889,6 +11908,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -146053,6 +146082,56 @@
           }
         }
       },
+      "ItemFamilyChanged": {
+        "required": [
+          "id",
+          "rowVersion",
+          "itemFamilyId",
+          "itemFamilyName",
+          "itemFamilyCnCode",
+          "cnCode",
+          "cnCodeOverridden"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "itemFamilyId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemFamilyName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemFamilyCnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cnCodeOverridden": {
+            "type": "boolean"
+          }
+        }
+      },
       "ItemFamilyCnPreviewDto": {
         "required": [
           "willChange",
@@ -169582,6 +169661,34 @@
           },
           "rowVersion": {
             "type": "string"
+          }
+        }
+      },
+      "ReportViewSaved": {
+        "required": [
+          "id",
+          "rowVersion",
+          "formerDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
+          },
+          "formerDefault": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SavedEntity"
+              }
+            ]
           }
         }
       },
@@ -193407,7 +193514,8 @@
       "SetItemFamily": {
         "required": [
           "itemId",
-          "familyId"
+          "familyId",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -193421,6 +193529,13 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "rowVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "byte"
           },
           "resetCnCode": {
             "type": "boolean",

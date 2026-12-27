@@ -1,26 +1,49 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useMergedDraft } from '../components/useMergedDraft';
+import { useRereadOnRefusal } from '../components/useRereadOnRefusal';
 import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { problemText } from '../purchasing/purchasingApi';
 import { familyApi, familyWriteKeys, useItemFamilies } from './familyApi';
-import type { ItemDetail } from './itemApi';
+import { itemKeys, type ItemDetail } from './itemApi';
 import { MODEL_FORM } from './modelApi';
 
 /**
  * Tab-ul „Comerț exterior” al articolului (02.01, 3.3.1; A3): familia, codul NC8 (moștenit de la familie sau propriu, cu „Revino la codul familiei”) și țara de
  * origine, propusă pe facturile de import, DVI și Intrastat. Codul propriu se schimbă din fișa articolului (tab-ul General).
  */
-export function ItemTradeTab({ item, canManage }: { readonly item: ItemDetail; readonly canManage: boolean }) {
+export function ItemTradeTab({
+  item,
+  canManage,
+  onFamilySaved,
+}: {
+  readonly item: ItemDetail;
+  readonly canManage: boolean;
+  /** Versiunea noua a articolului: codul NC8 scris si nesalvat in fisa ramane si se poate salva peste cel al familiei. */
+  readonly onFamilySaved: (version: string) => void;
+}) {
   const families = useItemFamilies();
+  const queryClient = useQueryClient();
   const { busy, error, run } = useServerAction(...familyWriteKeys);
+  // Versiunea citita poate fi in urma celei salvate din fisa, daca recitirea ei a esuat: dupa refuz, a doua incercare pleaca de la cea noua.
+  const write = useRereadOnRefusal(itemKeys.detail(item.id));
   const merged = useMergedDraft({ country: item.countryOfOriginCode ?? '' }, item.tradeInfoRowVersion ?? null, undefined, canManage);
   const { country } = merged.draft;
+  const changeFamily = (familyId: number | null, resetCnCode: boolean) =>
+    void run(
+      () => write(() => familyApi.setFamily(item.id, familyId, resetCnCode, item.rowVersion)),
+      resetCnCode ? 'item.trade.cnReset' : 'item.trade.familySaved',
+      (changed) => {
+        onFamilySaved(changed.rowVersion);
+        // Daca recitirea esueaza, fisa are totusi codul NC8 de acum, cu versiunea lui: altfel salvarea ei ar pune la loc codul vechi.
+        queryClient.setQueryData<ItemDetail>(itemKeys.detail(item.id), (read) => read && { ...read, ...changed });
+      },
+    );
   // Modelul inceput in fila Variante tine de familia veche: cu alta familie nu mai are pe ce se salva.
-  const setFamily = (familyId: number | null) =>
-    unsavedChanges.whenDiscarded(() => void run(() => familyApi.setFamily(item.id, familyId, false), 'item.trade.familySaved'), MODEL_FORM);
+  const setFamily = (familyId: number | null) => unsavedChanges.whenDiscarded(() => changeFamily(familyId, false), MODEL_FORM);
 
   const options = (families.data ?? []).filter((f) => f.isActive || f.id === item.itemFamilyId);
   const normalized = country.trim().toUpperCase();
@@ -88,12 +111,7 @@ export function ItemTradeTab({ item, canManage }: { readonly item: ItemDetail; r
       {canManage && (
         <div className="actions item-trade-actions">
           {item.cnCodeOverridden && item.itemFamilyId !== null && item.itemFamilyId !== undefined && (
-            <button
-              type="button"
-              className="btn ghost"
-              disabled={busy}
-              onClick={() => void run(() => familyApi.setFamily(item.id, item.itemFamilyId ?? null, true), 'item.trade.cnReset')}
-            >
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => changeFamily(item.itemFamilyId ?? null, true)}>
               {t('item.trade.resetCn')}
             </button>
           )}

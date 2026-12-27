@@ -29,7 +29,8 @@ BEGIN
     SELECT r.TransactionTypeId, r.RoleId, r.IsDefault
     FROM core.TransactionTypeRole AS r
     JOIN core.TransactionType AS t ON t.Id = r.TransactionTypeId
-    WHERE t.CompanyId IS NULL OR t.CompanyId = @CompanyId;
+    WHERE t.CompanyId IS NULL OR t.CompanyId = @CompanyId
+    ORDER BY r.TransactionTypeId, r.RoleId;
 
     SELECT Id, Code, Name FROM core.Role ORDER BY Name;
 END;

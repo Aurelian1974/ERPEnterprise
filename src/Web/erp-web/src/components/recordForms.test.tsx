@@ -93,6 +93,18 @@ describe('formularul fișei care rămâne pe ecran la reîncărcare (UI-18)', ()
     expect(form.version()).toBe('B');
   });
 
+  it('datele aduse de o acțiune proprie nu sunt ale altcuiva; până la ele, salvarea pleacă tot cu versiunea veche', () => {
+    const form = show();
+    form.write('name', 'Scris');
+    act(() => form.result.current.merged.acted('B'));
+    expect(form.version()).toBe('A');
+    form.read(card({ name: 'Al acțiunii', days: 5 }), 'B');
+    expect(form.values()).toEqual(card({ name: 'Scris', days: 5 }));
+    expect(form.version()).toBe('B');
+    form.read(card({ name: 'Altul', days: 5 }), 'C');
+    expect(form.version()).toBe('B');
+  });
+
   it('valorile pe care serverul nu le aplică pe loc nu rămân în formular după salvare', () => {
     const form = show();
     form.write('name', 'Programat');

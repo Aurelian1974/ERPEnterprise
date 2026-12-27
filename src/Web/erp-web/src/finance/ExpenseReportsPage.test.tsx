@@ -230,7 +230,7 @@ describe('Deconturi de cheltuieli pentru cine nu le întocmește (F1 8)', () => 
     const perDiem = { ...receiptLine, expenseTypeId: 8, isPerDiem: true, justificationKind: Justification.Other, vatAmount: '0.00', days: '2.00' };
     renderPage(['Fin.ExpenseReport.Create'], ReportStatus.Draft, '?id=5', [perDiem]);
     const days = await screen.findByRole('textbox', { name: 'Zile de diurnă' });
-    expect(days).toHaveValue('2.00');
+    expect(days).toHaveValue('2,00');
     await userEvent.clear(days);
     await userEvent.type(days, '1.500');
     await userEvent.click(screen.getByRole('button', { name: 'Salvează ciorna' }));

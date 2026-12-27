@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import {
@@ -17,28 +17,11 @@ import {
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { unsavedChanges } from '../components/UnsavedChanges';
-import { useDraftGuard } from '../components/useDraftGuard';
+import { useMergedDraft } from '../components/useMergedDraft';
+import { useRereadOnRefusal } from '../components/useRereadOnRefusal';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
 import { decimalForApi } from '../format/typedNumber';
 import { decimalText } from '../format/money';
-
-/**
- * Refuzul spune de obicei că un coleg a lucrat pe expediție între timp: lista se recitește, ca rândul ei să arate starea de acum („Primește”,
- * „Continuă nota” sau nimic). `alsoReread`: ce mai trebuie recitit după refuz.
- */
-function useShipmentWrite() {
-  const queryClient = useQueryClient();
-  return async <R,>(write: () => Promise<R>, ...alsoReread: readonly QueryKey[]): Promise<R> => {
-    try {
-      return await write();
-    } catch (e) {
-      for (const queryKey of [documentKeys.shipments, ...alsoReread]) {
-        await queryClient.invalidateQueries({ queryKey });
-      }
-      throw e;
-    }
-  };
-}
 
 /**
  * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit spre gestiunile permise; nota de primire cu cantitatile
@@ -50,7 +33,8 @@ export function ReceiptsPage() {
   const [receiptId, setReceiptId] = useState<number | undefined>();
   // Nota nouă ia locul celei deschise, deci întreabă de cantitățile nesalvate din ea.
   const { run: receive } = useToastDocumentAction(documentKeys.all, documentKeys.shipments);
-  const write = useShipmentWrite();
+  // Refuzul „Primește”: un coleg a lucrat pe expediție, iar rândul ei arată starea de acum („Primește”, „Continuă nota” sau nimic).
+  const write = useRereadOnRefusal(documentKeys.shipments);
   const queryClient = useQueryClient();
   const reopen = (id: number) => {
     if (id !== receiptId) {
@@ -148,23 +132,38 @@ function ReceiptPanel({ id, onCancelled }: { readonly id: number; readonly onCan
   if (receipt.data === undefined) {
     return receipt.isError ? <LoadError message={receipt.error.message} onRetry={() => void receipt.refetch()} /> : <p role="status">{t('app.loading')}</p>;
   }
-  return <ReceiptEditor key={receipt.data.rowVersion} receipt={receipt.data} onCancelled={onCancelled} />;
+  return <ReceiptEditor receipt={receipt.data} onCancelled={onCancelled} />;
+}
+
+interface ReceivedRow {
+  readonly received: string;
+  readonly resolution: number | null;
 }
 
 function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocument; readonly onCancelled: () => void }) {
   const draft = receipt.status === DocumentStatus.Draft;
-  const [rows, setRows] = useState(() =>
-    receipt.lines.map((l) => ({
-      lineId: l.id,
-      received: (l.receivedQtyBase ?? l.qtyBase).replace('.', ','),
-      resolution: l.differenceResolution ?? null,
-    })),
+  // Pe linie, ca nota să țină ce s-a scris la orice recitire, și la cea sosită după o eroare.
+  const read: Readonly<Record<number, ReceivedRow>> = Object.fromEntries(
+    receipt.lines.map((l) => [l.id, { received: (l.receivedQtyBase ?? l.qtyBase).replace('.', ','), resolution: l.differenceResolution ?? null }]),
   );
-  const guard = useDraftGuard(draft ? rows : null);
+  const form = useMergedDraft(read, receipt.rowVersion, undefined, draft);
+  const rowOf = (line: StockDocument['lines'][number]): ReceivedRow => form.draft[line.id] ?? { received: decimalText(line.qtyBase), resolution: null };
   const { run } = useToastAction(['inventory']);
-  const write = useShipmentWrite();
-  const body = () => rows.map((r) => ({ lineId: r.lineId, receivedQtyBase: decimalForApi(r.received), resolution: r.resolution }));
-  const save = () => write(() => documentsApi.saveReceipt(receipt.id, body(), receipt.rowVersion));
+  const write = useRereadOnRefusal(documentKeys.shipments, documentKeys.detail(receipt.id));
+  const save = async () => {
+    const lines = receipt.lines.map((line) => {
+      const { received, resolution } = rowOf(line);
+      return { lineId: line.id, receivedQtyBase: decimalForApi(received), resolution };
+    });
+    const saved = await write(() => documentsApi.saveReceipt(receipt.id, lines, form.version ?? receipt.rowVersion));
+    form.saved(form.draft, saved.rowVersion);
+    return saved;
+  };
+  // Pleacă de la nota salvată; refuzată, fiindcă un coleg a salvat cantitățile, a doua încercare pleacă de la versiunea lui.
+  const cancel = () => {
+    const version = form.reset() ?? receipt.rowVersion;
+    return write(() => documentsApi.cancel(receipt.id, version));
+  };
 
   return (
     <div className="node-form">
@@ -181,8 +180,8 @@ function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocume
           </tr>
         </thead>
         <tbody>
-          {receipt.lines.map((line, index) => {
-            const row = rows[index] ?? { lineId: line.id, received: decimalText(line.qtyBase), resolution: null };
+          {receipt.lines.map((line) => {
+            const row = rowOf(line);
             const difference = receiptDifference(line.qtyBase, row.received);
             return (
               <tr key={line.id}>
@@ -195,7 +194,7 @@ function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocume
                     disabled={!draft}
                     aria-invalid={difference === 'invalid'}
                     aria-label={t('inv.receipts.received')}
-                    onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, received: e.target.value } : r)))}
+                    onChange={(e) => form.set({ [line.id]: { ...row, received: e.target.value } })}
                   />
                 </td>
                 <td>
@@ -205,9 +204,7 @@ function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocume
                       value={row.resolution ?? ''}
                       disabled={!draft}
                       aria-label={t('inv.receipts.resolution')}
-                      onChange={(e) =>
-                        setRows(rows.map((r, i) => (i === index ? { ...r, resolution: e.target.value === '' ? null : Number(e.target.value) } : r)))
-                      }
+                      onChange={(e) => form.set({ [line.id]: { ...row, resolution: e.target.value === '' ? null : Number(e.target.value) } })}
                     >
                       <option value="">{t('inv.receipts.choose')}</option>
                       {resolutions
@@ -231,29 +228,21 @@ function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocume
         <div className="form-footer">
           <span className="muted">{t('inv.receipts.hint')}</span>
           <div className="actions">
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => void run(() => write(() => documentsApi.cancel(receipt.id, receipt.rowVersion)), 'inv.receipts.cancelled', onCancelled, 'form')}
-            >
+            <button type="button" className="btn ghost" onClick={() => void run(cancel, 'inv.receipts.cancelled', onCancelled, 'form')}>
               {t('inv.doc.cancel')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => void run(save, 'common.saved', guard.markClean)}>
+            <button type="button" className="btn ghost" onClick={() => void run(save, 'common.saved')}>
               {t('common.save')}
             </button>
             <button
               type="button"
               className="btn primary"
               onClick={() =>
-                void run(
-                  async () => {
-                    const saved = await save();
-                    // Cantitățile sunt salvate și la refuz: fără nota recitită, a doua încercare ar pleca de la versiunea de dinainte.
-                    await write(() => documentsApi.validate(receipt.id, saved.rowVersion), documentKeys.detail(receipt.id));
-                  },
-                  'common.saved',
-                  guard.markClean,
-                )
+                void run(async () => {
+                  const saved = await save();
+                  // Cantitățile sunt salvate și dacă validarea e refuzată: a doua încercare pleacă de la versiunea lor.
+                  await write(() => documentsApi.validate(receipt.id, saved.rowVersion));
+                }, 'common.saved')
               }
             >
               {t('inv.doc.validate')}

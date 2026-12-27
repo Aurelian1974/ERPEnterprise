@@ -20,8 +20,12 @@ AS
 BEGIN
     -- Familia de articole (02.01, 3.3.1; A3): cod unic fara diferenta de majuscule (50071); codul NC8 din nomenclatorul in vigoare (50051); schimbarea lui se aplica
     -- articolelor care il urmeaza (Achizitii A6 3.6). Axele sunt atribute active de tip lista (cel mult 3, fara repetari); atributele familiei au cod de sablon unic;
-    -- nivelurile arborelui de stoc (1..3, fara goluri) trimit la sloturi cu axa; valorile implicite apartin listei axei. Sabloanele folosesc numai jetoane cunoscute (50081).
+    -- nivelurile arborelui de stoc (1..3, fara goluri) trimit la sloturi cu axa; valorile implicite apartin listei axei, iar una nou pusa
+    -- trebuie sa fie activa (cea dezactivata dupa ce a intrat ramane). Sabloanele folosesc numai jetoane cunoscute (50081).
     -- Dupa prima utilizare a unei variante, familia e blocata (LockedAt): axele si atributele existente nu se mai schimba (50080). O familie cu articole active nu se dezactiveaza (50074).
+    -- Cifrele (SP-29): CnCode.Kind 5 = codul NC8; ItemAttributeDefinition.DataType 3 = valoare din lista; Slot 1, 2, 3 = axele, in ordinea
+    -- Axis1-Axis3AttributeId; nivelul de stoc: Source 1 = grupa valorii, la adancimea GroupDepth, 2 = valoarea insasi; VariantCreationMode 1 = la
+    -- prima utilizare, 2 = imediat.
     -- Intoarce Id, RowVersion si numarul articolelor actualizate.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -130,6 +134,11 @@ BEGIN
             SET @Updated = @@ROWCOUNT;
         END;
     END;
+
+    -- Dupa verificarea versiunii: pe o versiune depasita, o valoare scoasa intre timp de un coleg ar parea nou pusa.
+    IF EXISTS (SELECT 1 FROM @Defaults AS d JOIN core.ValueListValue AS v ON v.Id = d.ValueId
+               WHERE v.IsActive = 0 AND NOT EXISTS (SELECT 1 FROM core.ItemFamilyDefaultValue AS o WHERE o.ItemFamilyId = @Id AND o.ValueId = d.ValueId))
+        THROW 50021, N'O valoare implicită nouă este inactivă.', 1;
 
     DELETE FROM core.ItemFamilyAttribute WHERE ItemFamilyId = @Id;
     INSERT INTO core.ItemFamilyAttribute (ItemFamilyId, AttributeId, SortOrder, IsRequired, TemplateCode) SELECT @Id, AttributeId, SortOrder, IsRequired, TemplateCode FROM @Attributes;

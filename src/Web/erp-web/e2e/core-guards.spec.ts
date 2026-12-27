@@ -104,4 +104,12 @@ test('Arborele firmelor: „Rămân” readuce nodul fișei, „Renunț” desch
   await dialog(page).getByRole('button', { name: 'Renunț la modificări' }).click();
   await expect(activeNode(page)).toHaveText(otherName);
   await expect(page.locator('#f-name')).toHaveValue(otherName);
+
+  // Cu un nod nou în formular nu rămâne marcat cel dinainte, iar un clic pe el îl redeschide.
+  await page.getByRole('button', { name: '+ Grup' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Grup nou' })).toBeVisible();
+  await expect(activeNode(page)).toHaveCount(0);
+  await other.click();
+  await expect(activeNode(page)).toHaveText(otherName);
+  await expect(page.locator('#f-name')).toHaveValue(otherName);
 });

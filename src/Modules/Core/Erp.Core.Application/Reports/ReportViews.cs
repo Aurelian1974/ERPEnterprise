@@ -1,3 +1,4 @@
+using Erp.Core.Application.Organization;
 using Erp.Core.Contracts;
 using FluentValidation;
 
@@ -15,11 +16,14 @@ public sealed record ReportViewDto(int Id, string ReportCode, string Name, strin
 [AuthenticatedUser]
 public sealed record ListReportViews(string? ReportCode = null) : IQuery<IReadOnlyList<ReportViewDto>>;
 
-/// <summary>Creeaza (Id gol) sau modifica o vizualizare proprie; RowVersion e obligatoriu la modificare. Intoarce Id-ul.</summary>
+/// <param name="FormerDefault">Vizualizarea care era implicita la acelasi raport si nu mai e: salvarea ii schimba si ei versiunea.</param>
+public sealed record ReportViewSaved(int Id, byte[] RowVersion, SavedEntity? FormerDefault);
+
+/// <summary>Creeaza (Id gol) sau modifica o vizualizare proprie; RowVersion e obligatoriu la modificare. Intoarce Id-ul si versiunea noua.</summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.ReportViewManageOwn)]
 public sealed record SaveReportView(int? Id, string ReportCode, string Name, string? FiltersJson, string? ColumnsJson, string? SortJson, int? SharedWithRoleId,
-    bool IsDefault, string? RowVersion) : ICommand<int>;
+    bool IsDefault, string? RowVersion) : ICommand<ReportViewSaved>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.ReportViewManageOwn)]
@@ -29,7 +33,7 @@ public interface IReportViewStore
 {
     Task<IReadOnlyList<ReportViewDto>> ListAsync(int userId, int companyId, string? reportCode, CancellationToken ct);
 
-    Task<int> SaveAsync(int userId, int companyId, SaveReportView view, CancellationToken ct);
+    Task<ReportViewSaved> SaveAsync(int userId, int companyId, SaveReportView view, CancellationToken ct);
 
     Task DeleteAsync(int userId, int companyId, int id, CancellationToken ct);
 }
@@ -40,9 +44,9 @@ internal sealed class ListReportViewsHandler(IReportViewStore store, ICurrentCon
         store.ListAsync(context.UserId, context.CompanyId, request.ReportCode, cancellationToken);
 }
 
-internal sealed class SaveReportViewHandler(IReportViewStore store, ICurrentContext context) : ICommandHandler<SaveReportView, int>
+internal sealed class SaveReportViewHandler(IReportViewStore store, ICurrentContext context) : ICommandHandler<SaveReportView, ReportViewSaved>
 {
-    public Task<int> Handle(SaveReportView request, CancellationToken cancellationToken) =>
+    public Task<ReportViewSaved> Handle(SaveReportView request, CancellationToken cancellationToken) =>
         store.SaveAsync(context.UserId, context.CompanyId, request, cancellationToken);
 }
 

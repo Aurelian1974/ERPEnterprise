@@ -1,9 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
+import { useRereadOnRefusal } from '../components/useRereadOnRefusal';
 import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { problemText } from '../purchasing/purchasingApi';
@@ -32,9 +34,12 @@ interface Props<T> {
  * partajarea pe un rol, vizualizarea implicita (aplicata la deschidere) si stergerea. Doar proprietarul modifica sau sterge.
  */
 export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>) {
+  const queryClient = useQueryClient();
   const views = useReportViews(reportCode);
   const user = useCurrentUser();
   const { busy, error, setError, run } = useServerAction(reportViewKeys.report(reportCode));
+  // Vizualizarea schimbată din altă fereastră: formularul redeschis după refuz pleacă de la versiunea ei de acum.
+  const write = useRereadOnRefusal(reportViewKeys.report(reportCode));
   // undefined = nealeasa inca: se foloseste vizualizarea implicita proprie, daca exista (derivata, nu copiata in stare).
   const [picked, setPicked] = useState<number | null | undefined>(undefined);
   // Actualizarea suprascrie vizualizarea aleasa, cu versiunea de la deschiderea formularului (si o poate redenumi); „Salvează vizualizarea” creează alta.
@@ -77,11 +82,19 @@ export function SavedViews<T>({ reportCode, state, onApply, isState }: Props<T>)
   const submit = async (view: Pick<SaveView, 'name' | 'isDefault' | 'sharedWithRoleId'>, markClean: () => void) => {
     const target = editing === 'new' ? undefined : editing;
     const answers: number[] = [];
+    const filtersJson = JSON.stringify(state);
     await run(
-      () => reportViewApi.save({ ...view, id: target?.id ?? null, reportCode, filtersJson: JSON.stringify(state), rowVersion: target?.rowVersion ?? null }),
+      () => write(() => reportViewApi.save({ ...view, id: target?.id ?? null, reportCode, filtersJson, rowVersion: target?.rowVersion ?? null })),
       'reports.views.saved',
-      (id) => {
+      ({ id, rowVersion, formerDefault }) => {
         markClean();
+        // Daca recitirea esueaza, modificarea urmatoare pleaca de la ce s-a salvat acum, nu de la versiunea veche.
+        queryClient.setQueryData<readonly ReportView[]>(reportViewKeys.report(reportCode), (views) =>
+          views?.map((v) => {
+            if (v.id === id) return { ...v, ...view, filtersJson, rowVersion };
+            return v.id === formerDefault?.id ? { ...v, isDefault: false, rowVersion: formerDefault.rowVersion } : v;
+          }),
+        );
         answers.push(id);
       },
     );

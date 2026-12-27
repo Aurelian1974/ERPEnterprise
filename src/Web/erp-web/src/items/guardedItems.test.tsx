@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/problem';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
@@ -700,8 +701,9 @@ describe('comerțul exterior', () => {
   const panel = () => document.querySelector<HTMLElement>('#panel-trade') as HTMLElement;
   const origin = () => within(panel()).getByLabelText(new RegExp(`^${t('item.trade.origin').slice(0, 14)}`));
   const family = () => within(panel()).getByLabelText(t('item.trade.family'));
-  const show = async (reads: Readonly<Record<string, unknown>> = {}) => {
-    const view = await openItem(reads);
+  const familyCall = '/api/core/items/{id}/family';
+  const show = async (reads: Readonly<Record<string, unknown>> = {}, answers: Readonly<Record<string, unknown>> = {}) => {
+    const view = await openItem(reads, undefined, answers);
     openTab('item.tab.trade');
     return view;
   };
@@ -767,6 +769,87 @@ describe('comerțul exterior', () => {
     noQuestion();
     await settled(1);
     expect(shown('Scris în fișă')).toBe(true);
+  });
+
+  it('codul NC8 scris în fișă rămâne când familia aleasă aici aduce codul ei și pleacă cu versiunea nouă', async () => {
+    await show({}, { [familyCall]: changedFamily({}) });
+    await screen.findByRole('option', { name: 'Suc' });
+    const cnCode = () => within(itemForm()).getByLabelText('cod NC8');
+    type(cnCode(), '22021000');
+    changeReads({ '/api/core/items/{id}': item({ itemFamilyId: 4, itemFamilyName: 'Suc', cnCode: '22029999', rowVersion: 'NOU' }) });
+    fireEvent.change(family(), { target: { value: '4' } });
+    await settled(1);
+    expect(lastBody()).toMatchObject({ familyId: 4, rowVersion: 'V1' });
+    expect(cnCode()).toHaveValue('22021000');
+    openTab('item.tab.general');
+    pressIn(itemForm(), 'common.save');
+    await settled(2);
+    expect(lastBody()).toMatchObject({ cnCode: '22021000', rowVersion: 'NOU' });
+  });
+
+  const changedFamily = (patch: object) => ({
+    id: 7,
+    rowVersion: 'NOU',
+    itemFamilyId: 4,
+    itemFamilyName: 'Suc',
+    itemFamilyCnCode: '22029999',
+    cnCode: '22029999',
+    cnCodeOverridden: false,
+    ...patch,
+  });
+
+  it.each([
+    ['familia aleasă', { cnCode: null }, () => fireEvent.change(family(), { target: { value: '4' } })],
+    ['„Revino la codul familiei”', { cnCode: '22021000', cnCodeOverridden: true }, () => pressIn(panel(), 'item.trade.resetCn')],
+  ])('%s, cu recitirea eșuată: salvarea fișei pleacă cu codul NC8 de acum, nu cu cel vechi peste versiunea nouă', async (_, before, change) => {
+    await show({ '/api/core/items/{id}': item(before) }, { [familyCall]: changedFamily({}) });
+    await screen.findByRole('option', { name: 'Suc' });
+    changeReads({ '/api/core/items/{id}': broken });
+    change();
+    await settled(1);
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+    expect(within(panel()).getByText('22029999')).toBeInTheDocument();
+    openTab('item.tab.general');
+    type(nameField(), 'Apă plată');
+    pressIn(itemForm(), 'common.save');
+    await settled(2);
+    expect(lastBody()).toMatchObject({ name: 'Apă plată', cnCode: '22029999', rowVersion: 'NOU' });
+  });
+
+  it('familia refuzată, fiindcă versiunea citită a rămas în urmă: articolul se recitește, iar a doua încercare pleacă de la versiunea lui', async () => {
+    let refused = true;
+    await show(
+      {},
+      {
+        [familyCall]: () => {
+          if (!refused) return changedFamily({ rowVersion: 'V3' });
+          changeReads({ '/api/core/items/{id}': item({ rowVersion: 'V2' }) });
+          throw new ApiError(409, { detail: 'Articolul a fost modificat de alt utilizator; reîncărcați datele.' });
+        },
+      },
+    );
+    await screen.findByRole('option', { name: 'Suc' });
+    type(nameField(), 'Scris în fișă');
+    fireEvent.change(family(), { target: { value: '4' } });
+    expect(await within(panel()).findByText(/modificat de alt utilizator/)).toBeInTheDocument();
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+    expect(shown('Scris în fișă')).toBe(true);
+    refused = false;
+    fireEvent.change(family(), { target: { value: '4' } });
+    await settled(2);
+    expect(writes.map((w) => w.body)).toMatchObject([{ rowVersion: 'V1' }, { rowVersion: 'V2' }]);
+  });
+
+  it('a doua schimbare a familiei după o recitire eșuată pleacă de la versiunea întoarsă de prima', async () => {
+    await show({}, { [familyCall]: changedFamily({}) });
+    await screen.findByRole('option', { name: 'Suc' });
+    changeReads({ '/api/core/items/{id}': broken });
+    fireEvent.change(family(), { target: { value: '4' } });
+    await settled(1);
+    await waitFor(() => expect(screenLock.isLocked()).toBe(false));
+    fireEvent.change(family(), { target: { value: '' } });
+    await settled(2);
+    expect(lastBody()).toMatchObject({ familyId: null, rowVersion: 'NOU' });
   });
 
   it('familiile necitite se văd ca eroare', async () => {

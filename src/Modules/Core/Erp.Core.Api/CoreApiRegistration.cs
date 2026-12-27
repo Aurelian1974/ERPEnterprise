@@ -451,8 +451,8 @@ public static class CoreApiRegistration
         core.MapGet("/item-families/{id:int}/cn-preview", (int id, string? cnCode, ISender sender, CancellationToken ct) => sender.Send(new PreviewItemFamilyCnCode(id, cnCode), ct))
             .WithName("PreviewItemFamilyCnCode").Produces<ItemFamilyCnPreviewDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapPut("/items/{id:int}/family", (int id, SetItemFamily body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
-            .WithName("SetItemFamily").Produces<SavedEntity>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .WithName("SetItemFamily").Produces<ItemFamilyChanged>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         core.MapPut("/items/{id:int}/trade-info", (int id, SaveItemTradeInfo body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
             .WithName("SaveItemTradeInfo").Produces<SavedEntity>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
@@ -641,7 +641,7 @@ public static class CoreApiRegistration
         core.MapGet("/report-views", ([AsParameters] ListReportViews query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("ListReportViews").Produces<IReadOnlyList<ReportViewDto>>();
         core.MapPut("/report-views", (SaveReportView command, ISender sender, CancellationToken ct) => sender.Send(command, ct))
-            .WithName("SaveReportView").Produces<int>().ProducesValidationProblem()
+            .WithName("SaveReportView").Produces<ReportViewSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         core.MapGet("/report-schedules", ([AsParameters] ListReportSchedules query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("ListReportSchedules").Produces<IReadOnlyList<ReportScheduleDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
@@ -653,7 +653,7 @@ public static class CoreApiRegistration
         core.MapDelete("/report-schedules/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteReportSchedule(id), ct))
             .WithName("DeleteReportSchedule").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         core.MapDelete("/report-views/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new DeleteReportView(id), ct))
-            .WithName("DeleteReportView").Produces<bool>().ProducesProblem(StatusCodes.Status404NotFound);
+            .WithName("DeleteReportView").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static void MapNotifications(RouteGroupBuilder core)

@@ -62,8 +62,9 @@ public sealed class ItemFamilyStore(IDbSession session) : IItemFamilyStore
         return new ItemFamilyCnPreviewDto(row.WillChange ?? 0, row.KeepOwn ?? 0);
     }
 
-    public Task<SavedEntity> SetItemFamilyAsync(int itemId, int? familyId, bool resetCnCode, int userId, CancellationToken ct) =>
-        session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_Item_SetFamily", new { ItemId = itemId, FamilyId = familyId, ResetCnCode = resetCnCode, UserId = userId }, ct));
+    public Task<ItemFamilyChanged> SetItemFamilyAsync(int itemId, int? familyId, bool resetCnCode, byte[]? rowVersion, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<ItemFamilyChanged>(session.Proc("core.usp_Item_SetFamily",
+            new { ItemId = itemId, FamilyId = familyId, ResetCnCode = resetCnCode, RowVersion = rowVersion, UserId = userId }, ct));
 
     public Task<SavedEntity> SaveTradeInfoAsync(int itemId, string? countryOfOriginCode, byte[]? rowVersion, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<SavedEntity>(session.Proc("core.usp_ItemTradeInfo_Save",

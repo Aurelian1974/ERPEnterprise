@@ -91,7 +91,7 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal([new SlotValueInput(1, colors["ROSU"])], detail.Defaults);
 
         var item = await Send((await NewItem(ItemCode(), "Tricou Basic")));
-        await Send(new SetItemFamily(item.Id, family.Id));
+        await SetFamily(item.Id, family.Id);
 
         // Atributul obligatoriu lipseste, apoi modelul se salveaza; paleta familiei da culorile implicite.
         var required = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveItemModel(item.Id, [], [], true)));
@@ -146,7 +146,7 @@ public sealed partial class PartnerIntegrationTests
         var axesLocked = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveItemFamily(family.Id, "FAM" + tag, "Tricouri", null, true, lockedFamily.RowVersion, sizeAxis, colorAxis, null, 1, false,
             lockedFamily.NameTemplate, lockedFamily.SkuTemplate, lockedFamily.Attributes, [], [])));
         Assert.Equal("CORE_ITEM_FAMILY_LOCKED", axesLocked.Code);
-        var moveFamily = await Assert.ThrowsAsync<ErpException>(() => Send(new SetItemFamily(item.Id, null)));
+        var moveFamily = await Assert.ThrowsAsync<ErpException>(() => SetFamily(item.Id, null));
         Assert.Equal("CORE_ITEM_FAMILY_CHANGE_BLOCKED", moveFamily.Code);
     }
 
@@ -165,7 +165,7 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal(2, (await Send(new GetItemGroupPalette(group.Id))).Count);
 
         var item = await Send((await NewItem(ItemCode(), "Pantof")) with { ItemGroupId = group.Id });
-        await Send(new SetItemFamily(item.Id, family.Id));
+        await SetFamily(item.Id, family.Id);
         await Send(new SaveItemModel(item.Id, [], [], true));
         var model = await Send(new GetItemModel(item.Id));
         // Slot 1 (marimi) din valorile implicite ale familiei, slot 2 (culori) din paleta grupei.
@@ -188,7 +188,7 @@ public sealed partial class PartnerIntegrationTests
         // Varianta implicita primeste un cod de bare inainte ca articolul sa aiba axe: nefolosita (FirstUsedAt NULL), dar referita.
         var item = await Send(await NewItem(ItemCode(), "Șapcă"));
         await Send(new SaveItemBarcode(null, item.Id, NewEan13(), 1, null, true, null));
-        await Send(new SetItemFamily(item.Id, family.Id));
+        await SetFamily(item.Id, family.Id);
         await Send(new SaveItemModel(item.Id, [], [new SlotValueInput(1, sizes["S"]), new SlotValueInput(1, sizes["M"])], true));
 
         // In tranzactia apelantului (ca in conducta comenzilor): varianta implicita nu poate fi stearsa, iar varianta noua se creeaza totusi.
@@ -199,6 +199,65 @@ public sealed partial class PartnerIntegrationTests
         var variants = (await Send(new GetItemVariants(item.Id))).Variants;
         Assert.Equal(3, variants.Count);
         Assert.Contains(variants, v => v.Axis1ValueId is null);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.01-3.3.1")]
+    public async Task A_palette_keeps_a_value_deactivated_meanwhile_but_refuses_a_new_inactive_one_and_the_defaults_skip_it()
+    {
+        var (listId, colors) = await NewList("Culori", "ROSU", "ALB", "NEGRU", "VERDE");
+        var colorAxis = await NewAxis("Culoare", listId);
+        var familyCode = "FAM" + Tag();
+        var family = await Send(new SaveItemFamily(null, familyCode, "Mănuși", null, true, null, colorAxis, null, null, 1, false, null, null, [], [],
+            [new SlotValueInput(1, colors["NEGRU"]), new SlotValueInput(1, colors["VERDE"])]));
+        var otherCode = "FAM" + Tag();
+        var other = await Send(new SaveItemFamily(null, otherCode, "Mănuși", null, true, null, colorAxis, null, null, 1, false, null, null, [], [], [new SlotValueInput(1, colors["NEGRU"])]));
+        var group = await Send(new SaveItemGroup(null, "GR" + Tag(), "Accesorii", null, 10, true, null));
+        await Send(new SaveItemGroupPalette(group.Id, [colors["ROSU"]]));
+        foreach (var value in (await Send(new GetValueList(listId))).Values.Where(v => v.Code is "ROSU" or "NEGRU"))
+        {
+            await Send(new SaveValueListValue(value.Id, listId, null, value.Code, value.Name, null, value.SortOrder, false, value.RowVersion));
+        }
+
+        // Rosu era in paleta: ramane, iar paleta se poate salva. Negru nu era, deci nu mai intra.
+        Assert.Equal(2, await Send(new SaveItemGroupPalette(group.Id, [colors["ROSU"], colors["ALB"]])));
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new SaveItemGroupPalette(group.Id, [colors["ROSU"], colors["ALB"], colors["NEGRU"]])));
+        Assert.Equal("CORE_INVALID_REFERENCE", refused.Code);
+
+        // La fel la valorile implicite ale familiei: Negru era intre ele, Rosu nu.
+        SaveItemFamily Defaults(ItemFamilySaved from, params string[] codes) => new(from.Id, from.Id == other.Id ? otherCode : familyCode, "Mănuși", null, true, from.RowVersion, colorAxis, null, null, 1, false,
+            null, null, [], [], [.. codes.Select(c => new SlotValueInput(1, colors[c]))]);
+        var kept = await Send(Defaults(family, "NEGRU", "VERDE", "ALB"));
+        var refusedDefault = await Assert.ThrowsAsync<ErpException>(() => Send(Defaults(kept, "NEGRU", "VERDE", "ROSU")));
+        Assert.Equal("CORE_INVALID_REFERENCE", refusedDefault.Code);
+        family = await Send(Defaults(kept, "NEGRU", "VERDE"));
+
+        // Pe o versiune depasita se spune ca familia s-a schimbat, nu ca valoarea scoasa intre timp de un coleg ar fi nou pusa.
+        var withoutBlack = await Send(Defaults(other, "VERDE"));
+        Assert.Equal("CORE_ITEM_FAMILY_STALE", (await Assert.ThrowsAsync<ErpException>(() => Send(Defaults(other, "NEGRU", "VERDE")))).Code);
+        Assert.Equal("CORE_INVALID_REFERENCE", (await Assert.ThrowsAsync<ErpException>(() => Send(Defaults(withoutBlack, "NEGRU", "VERDE")))).Code);
+
+        // Modelul nou primeste numai valorile active: din paleta grupei lui, din cea a grupei parinte, iar fara grupa din cea a familiei. Grupa care are in
+        // paleta numai valori dezactivate conteaza ca una fara paleta.
+        var child = await Send(new SaveItemGroup(null, "GR" + Tag(), "Mănuși de iarnă", group.Id, 10, true, null));
+        var inactiveOnly = await Send(new SaveItemGroup(null, "GR" + Tag(), "Mănuși de vară", group.Id, 20, true, null));
+        await Send(new SaveItemGroupPalette(inactiveOnly.Id, [colors["VERDE"]]));
+        var green = (await Send(new GetValueList(listId))).Values.Single(v => v.Code == "VERDE");
+        var off = await Send(new SaveValueListValue(green.Id, listId, null, green.Code, green.Name, null, green.SortOrder, false, green.RowVersion));
+        Assert.Equal("ALB", await ProposedAndSaved(inactiveOnly.Id));
+        await Send(new SaveValueListValue(green.Id, listId, null, green.Code, green.Name, null, green.SortOrder, true, off.RowVersion));
+        Assert.Equal(["ALB", "ALB", "VERDE"], [await ProposedAndSaved(group.Id), await ProposedAndSaved(child.Id), await ProposedAndSaved(null)]);
+
+        // Propunerea din ecran si salvarea cu valorile implicite dau aceeasi paleta.
+        async Task<string> ProposedAndSaved(int? groupId)
+        {
+            var item = await Send((await NewItem(ItemCode(), "Mănușă")) with { ItemGroupId = groupId });
+            await SetFamily(item.Id, family.Id);
+            var proposed = (await Send(new GetItemModel(item.Id))).Palette;
+            await Send(new SaveItemModel(item.Id, [], [], true));
+            Assert.Equal(proposed, (await Send(new GetItemModel(item.Id))).Allowed);
+            return string.Join(',', proposed.Select(p => colors.Single(c => c.Value == p.ValueId).Key));
+        }
     }
 
     private Task<T> InTransaction<TService, T>(Func<TService, Task<T>> action) where TService : notnull => Use(action);

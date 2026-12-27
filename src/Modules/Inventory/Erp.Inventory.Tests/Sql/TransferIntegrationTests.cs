@@ -216,13 +216,15 @@ public sealed class TransferIntegrationTests(InventoryDatabase database) : Inven
         var closed = (await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == first.TransitShipmentId);
         Assert.Equal(((byte)5, (int?)null), (closed.Status, closed.DraftReceiptId));
 
-        // Ciorna ramasa dintr-o stornare de dinainte de aceasta regula: nu se mai arata si nu se mai valideaza peste marfa celeilalte expeditii.
+        // Ciorna ramasa dintr-o stornare de dinainte de aceasta regula: nu se mai valideaza peste marfa celeilalte expeditii, dar se vede si se anuleaza.
         await Query<int>("UPDATE inv.StockDocument SET Status = 1 WHERE Id = @Id; SELECT 1", new { draft.Id });
-        Assert.Null((await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == first.TransitShipmentId).DraftReceiptId);
+        Assert.Equal(draft.Id, (await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == first.TransitShipmentId).DraftReceiptId);
         var orphan = await Send(new GetStockDocument(draft.Id));
         var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ValidateStockDocument(draft.Id, orphan.RowVersion)));
         Assert.Equal("INV_REVERSAL_INVALID", refused.Code);
         Assert.Equal((4m, 20m), await Stock(transit, variants[0]));
+        await Send(new CancelStockDocument(draft.Id, orphan.RowVersion));
+        Assert.Null((await Send(new GetTransitShipments(ploiesti, false))).Single(s => s.Id == first.TransitShipmentId).DraftReceiptId);
 
         // Nota celeilalte expeditii ramane neatinsa si se valideaza.
         await Send(new ValidateStockDocument(otherDraft.Id, otherDraft.RowVersion));

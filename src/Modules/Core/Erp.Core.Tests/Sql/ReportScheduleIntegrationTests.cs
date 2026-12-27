@@ -68,7 +68,7 @@ public sealed class ReportScheduleIntegrationTests(NotificationDatabase database
         """, new { company = database.CompanyId });
 
     private async Task<int> NewView(string name, string filters = "{}") =>
-        await Send(database.Ana, new SaveReportView(null, "test.Report", name, filters, null, null, null, false, null));
+        (await Send(database.Ana, new SaveReportView(null, "test.Report", name, filters, null, null, null, false, null))).Id;
 
     private static SaveReportSchedule Schedule(int view, IReadOnlyList<int> recipients, bool onlyIfRows = false, bool active = true, ReportFormat format = ReportFormat.Csv) =>
         new(null, view, ReportFrequencies.Daily, "09:00", null, null, format, onlyIfRows, active, recipients, null);
@@ -125,7 +125,7 @@ public sealed class ReportScheduleIntegrationTests(NotificationDatabase database
         await EnsureCompanyVersion();
         var view = await NewView("Programat rulare");
         var id = await Send(database.Ana, Schedule(view, [database.Ana, database.Admin]));
-        var off = await Send(database.Ana, new SaveReportView(null, "test.Report", "Oprit", "{}", null, null, null, false, null));
+        var off = (await Send(database.Ana, new SaveReportView(null, "test.Report", "Oprit", "{}", null, null, null, false, null))).Id;
         var inactiveId = await Send(database.Ana, Schedule(off, [database.Admin], active: false));
         await Query<int>("UPDATE core.ReportSchedule SET NextRunAt = DATEADD(HOUR, -1, @now) WHERE Id IN (@id, @inactiveId); SELECT 1;",
             new { now = Now.UtcDateTime, id, inactiveId });
