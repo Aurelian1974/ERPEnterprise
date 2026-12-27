@@ -10,7 +10,6 @@ import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useGuardedSelection } from '../components/useGuardedSelection';
-import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
@@ -113,7 +112,6 @@ export function CompensationsPage() {
 
   const exclusive = useExclusive();
   const fromProposal = exclusive(async (partnerId: number, currencyCode: string) => {
-    if (!(await unsavedChanges.confirmDiscard('form'))) return;
     setError(undefined);
     try {
       const lines = unwrap(await api.GET('/api/finance/compensations/propose', { params: { query: { partnerId, currencyCode } } }));
@@ -129,7 +127,7 @@ export function CompensationsPage() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  }, 'form');
 
   return (
     <div className="page wide">

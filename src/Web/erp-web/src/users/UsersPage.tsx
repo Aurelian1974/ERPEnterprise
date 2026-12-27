@@ -477,7 +477,15 @@ function UserPanel({
       </div>
       {/* Cont, Roluri si Preferinte sunt un singur formular, cu o singura salvare; ramane montat pe celelalte tab-uri. */}
       <div id="user-form" role="tabpanel" aria-labelledby={`tab-${formSection ?? 'account'}`} hidden={formSection === undefined}>
-        <UserForm user={data} lookups={lookups} section={formSection} currentUserId={currentUserId} onSaved={() => undefined} onCancel={() => undefined} />
+        <UserForm
+          user={data}
+          lookups={lookups}
+          section={formSection}
+          onSection={open}
+          currentUserId={currentUserId}
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />
       </div>
       {panel('security', <UserSecurityTab user={data} onPassword={(password) => onPassword(data.userName, password)} />)}
       {panel('substitutes', <SubstitutesPanel userId={userId} active={tab === 'substitutes'} />)}

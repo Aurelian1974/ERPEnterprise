@@ -8,9 +8,9 @@ export const NEW_MODE = ['new'] as const;
  * Selectia unui ecran cu lista si fisa, in care fisa deschisa implicit e a primului rand (UI-12, UI-18).
  *
  * - Randul deschis implicit se tine minte: ramane deschis cat e in lista (o salvare sau o reincarcare care aduce alt rand
- *   pe primul loc nu muta fisa). Daca iese din lista cat fisa are modificari nesalvate, devine alegere explicita: fisa
- *   ramane deschisa si dupa salvare (cand formularul se marcheaza curat inaintea reincarcarii listei), pana la alta
- *   alegere sau la schimbarea filtrului.
+ *   pe primul loc nu muta fisa). De la prima modificare devine alegere explicita: fisa ramane deschisa si cand randul iese
+ *   din lista, inclusiv prin propria salvare (formularul se marcheaza curat inaintea reincarcarii listei), pana la alta alegere
+ *   sau la schimbarea filtrului.
  * - `select` (alegerea altui rand sau a unui mod special, de exemplu 'new') intreaba inainte sa piarda modificarile nesalvate.
  * - `reset` (s-a schimbat filtrul listei) readuce fisa pe primul rand numai daca nu are modificari nesalvate.
  * - `initial` e randul deschis de la inceput (de exemplu cel cerut prin adresa).
@@ -44,16 +44,15 @@ export function useGuardedSelection<K extends string | number, S extends string 
   // UI-19, exceptie: starea se schimba intr-un efect fiindca garda e un depozit din afara React, pe care formularele il scriu
   // in efectele lor; decizia se poate lua numai dupa ele, nu la randare.
   useLayoutEffect(() => {
-    if (follow && (implicit === undefined || !unsavedChanges.anyInForm())) {
-      // Fara fisa deschisa nu e nimic de pierdut; altfel fisa se muta numai fara modificari nesalvate.
+    if (selected === undefined && implicit !== undefined && unsavedChanges.anyInForm()) {
+      // Fisa modificata ramane aleasa: nici salvarea care ii scoate randul din lista (formularul se marcheaza curat inaintea
+      // reincarcarii ei), nici „Renunt” la alegerea altui rand nu o muta intai pe primul rand.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- UI-19, exceptie: garda se poate citi numai dupa efectele formularelor
-      setImplicit(first);
-    } else if (follow) {
-      // Fisa cu modificari nesalvate, iesita din lista, ramane aleasa: nici salvarea ei (formularul se marcheaza curat
-      // inaintea reincarcarii listei), nici „Renunt” la alegerea altui rand nu o muta intai pe primul rand.
       setSelected(implicit);
+    } else if (follow) {
+      setImplicit(first);
     }
-  }, [follow, hasChanges, first, implicit]);
+  }, [follow, hasChanges, first, implicit, selected]);
 
   const special = selected !== undefined && (specials as readonly (K | S)[]).includes(selected);
   // Cat nu e nimic deschis, primul rand se arata din prima randare, fara un cadru gol (UI-12).

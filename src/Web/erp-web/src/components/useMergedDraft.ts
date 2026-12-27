@@ -1,16 +1,19 @@
 import { useCallback, useState } from 'react';
+import { typedDecimal } from '../format/typedNumber';
 import { useUnsavedChanges, type ChangeScope } from './UnsavedChanges';
 
 type Values = Readonly<Record<string, unknown>>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /**
- * Valoarea fără forma ei: textul fără spațiile de la capete, zecimalele fără zerourile de la sfârșit, listele indiferent de ordine.
- * Fără versiune, numai așa se deosebește propria salvare curățată de server („250” → „250.0000”) de modificarea altcuiva.
+ * Valoarea fără forma ei: textul fără spațiile de la capete, zecimalele citite ca în ecrane („1.500,50” = „1500.5000”), listele indiferent de
+ * ordine. Fără versiune, numai așa se deosebește propria salvare curățată de server („250” → „250.0000”) de modificarea altcuiva. „1.500” e
+ * forma serverului (1,5): scris de mână nu se poate salva.
  */
 const canonical = (value: unknown): string => {
   if (typeof value === 'string') {
-    const text = value.trim().replace(',', '.');
-    return JSON.stringify(/^-?\d+\.\d+$/.test(text) ? text.replace(/\.?0+$/, '') : value.trim());
+    const text = value.trim();
+    const decimal = /^-?\d+\.\d+$/.test(text) ? text : /[\s,.]/.test(text) ? typedDecimal(text) : undefined;
+    return JSON.stringify(decimal?.includes('.') === true ? decimal.replace(/\.?0+$/, '') : (decimal ?? text));
   }
   if (Array.isArray(value)) return `[${value.map(canonical).sort().join()}]`;
   if (typeof value !== 'object' || value === null) return JSON.stringify(value) ?? 'null';

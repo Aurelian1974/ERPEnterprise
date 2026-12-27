@@ -28,7 +28,8 @@ export function AppShell() {
     );
   }
 
-  if (user.isError) {
+  // Numai prima citire esuata: la o recitire esuata ecranul si formularele raman, iar `ReloadError` o anunta (UI-12, UI-18).
+  if (user.isLoadingError) {
     return (
       <div className="center" role="alert">
         <p>{t('app.loadError')}</p>

@@ -502,6 +502,8 @@ describe('extrasul de cont', () => {
       },
     });
     type(await screen.findByLabelText(t('bank.note')), 'Nesalvat');
+    // „1.500”, scriere ambiguă (R239), nu oprește acțiunea: după „Renunț” nu mai pleacă nicăieri.
+    type(screen.getByLabelText(t('bank.col.amount')), '1.500');
     fireEvent.click(screen.getAllByRole('checkbox', { name: t('bank.select') })[0] as HTMLElement);
     await expectDirty();
     start();
@@ -525,6 +527,7 @@ describe('extrasul de cont', () => {
       permissions,
     });
     type(await screen.findByLabelText(t('bank.note')), 'Nesalvat');
+    type(screen.getByLabelText(t('bank.col.amount')), '1.500');
     await expectDirty();
     press(t('bank.newOrder'));
     await answerLeave(false);
@@ -737,6 +740,15 @@ describe('propunerile de plată', () => {
     noQuestion();
   });
 
+  it('trimiterea la aprobare după „Renunț” nu e oprită de suma ambiguă la care s-a renunțat (R239)', async () => {
+    show();
+    type(await screen.findByRole('textbox', { name: t('pp.col.amount') }), '1.500');
+    await expectDirty();
+    press(t('pp.act.submit'));
+    await answerLeave(true);
+    await waitFor(() => expect(writes.map((w) => w.call)).toEqual(['POST /api/finance/payment-proposals/{id}/submit']));
+  });
+
   it('o reîncărcare eșuată nu scoate fișa cu sume nesalvate', async () => {
     const { client } = show();
     type(await screen.findByRole('textbox', { name: t('pp.col.amount') }), '60');
@@ -890,13 +902,14 @@ describe('compensările', () => {
       permissions: ['Fin.Compensation.Create'],
       writes: { '/api/finance/compensations': () => answer.gate },
     });
-    type((await screen.findAllByLabelText(t('comp.col.settled')))[0] as HTMLElement, '60');
+    // „1.500”, scriere ambiguă (R239), nu oprește acțiunea: după „Renunț” nu mai pleacă nicăieri.
+    type((await screen.findAllByLabelText(t('comp.col.settled')))[0] as HTMLElement, '1.500');
     await expectDirty();
     const create = await screen.findByRole('button', { name: t('comp.createDraft') });
     fireEvent.click(create);
     await answerLeave(false);
     expect(writes).toHaveLength(0);
-    expect(screen.getAllByLabelText(t('comp.col.settled'))[0]).toHaveValue('60');
+    expect(screen.getAllByLabelText(t('comp.col.settled'))[0]).toHaveValue('1.500');
     changeReads({
       '/api/finance/compensations': [compensation, { ...compensation, id: 900, number: 'PV-900' }],
       '/api/finance/compensations/{id}': (init: { params: { path: { id: number } } }) => ({

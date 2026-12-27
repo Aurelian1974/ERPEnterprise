@@ -158,6 +158,22 @@ describe('useGuardedSelection (UI-12, UI-18)', () => {
     expect(seen).not.toContain('2');
   });
 
+  it('salvarea care scoate din listă rândul implicit nu arată altă fișă', async () => {
+    setKeys([1, 2]);
+    render(<Screen />);
+    type('text');
+    reloaded = Promise.resolve();
+    seen = [];
+    await act(async () => {
+      fireEvent.click(screen.getByText('salvează'));
+      // Lista recitită ajunge înaintea selecției pusă de ecran după salvare.
+      setKeys([2]);
+      await reloaded;
+    });
+    expect(shown()).toBe('1');
+    expect(seen).not.toContain('2');
+  });
+
   it('alegerea altui rând sau a modului special întreabă înainte să piardă modificările', async () => {
     setKeys([1, 2]);
     render(<Screen />);

@@ -8,6 +8,7 @@ import { unwrap } from '../api/problem';
 import { DateField, type Option, ErrorBanner, SelectField, SwitchField, TextField } from '../components/Field';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useFormSave, useMergedForm } from '../components/recordForms';
+import { useErrorSection } from '../components/useErrorSection';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { optionalEmail, optionalPhone, optionalText, required } from '../components/forms';
 import { formatDate } from '../format/date';
@@ -211,6 +212,7 @@ export function UserForm({
   user,
   lookups,
   section,
+  onSection,
   currentUserId,
   onSaved,
   onCancel,
@@ -218,6 +220,8 @@ export function UserForm({
   readonly user: UserDetail | undefined;
   readonly lookups: UserLookups;
   readonly section: UserSection | undefined;
+  /** Deschide tab-ul primei erori. */
+  readonly onSection?: (section: UserSection) => void;
   readonly currentUserId: number;
   readonly onSaved: (saved: UserSaved, userName: string) => void;
   readonly onCancel: () => void;
@@ -229,6 +233,7 @@ export function UserForm({
   // Fisa ramane pe ecran dupa salvare si la recitiri: ce e scris in ea se pastreaza peste valorile noi, cu versiunea potrivita (UI-18).
   const merged = useMergedForm(form, defaults, user?.rowVersion ?? null, true);
   const save = useFormSave(form, fields, [userKeys.all]);
+  const root = useErrorSection(form, onSection);
   const roles = useFieldArray({ control: form.control, name: 'roles' });
   const [kind, accessType] = useWatch({ control: form.control, name: ['kind', 'externalAccessType'] });
   const self = user?.id === currentUserId;
@@ -321,6 +326,7 @@ export function UserForm({
   return (
     <form
       className="node-form user-form"
+      ref={root}
       noValidate
       hidden={section === undefined}
       onSubmit={(e) => void submit(e)}
@@ -328,7 +334,7 @@ export function UserForm({
     >
       {isNew && <h2 className="form-title">{t('user.newTitle')}</h2>}
       <ErrorBanner message={save.error} />
-      <fieldset className="form-body plain" hidden={section !== 'account'}>
+      <fieldset className="form-body plain" data-section="account" hidden={section !== 'account'}>
         {kind !== UserKind.System && (
           <Controller
             control={form.control}
@@ -430,7 +436,7 @@ export function UserForm({
         </div>
       </fieldset>
 
-      <fieldset className="form-body plain" hidden={section !== 'roles'} disabled={self}>
+      <fieldset className="form-body plain" data-section="roles" hidden={section !== 'roles'} disabled={self}>
         {self && <div className="banner info">{t('user.roles.selfHint')}</div>}
         <table className="simple roles-table">
           <thead>
@@ -468,7 +474,7 @@ export function UserForm({
         <p className="muted small">{t('user.roles.hint')}</p>
       </fieldset>
 
-      <fieldset className="form-body plain" hidden={section !== 'preferences'}>
+      <fieldset className="form-body plain" data-section="preferences" hidden={section !== 'preferences'}>
         <NotificationPreferences form={form} lookups={lookups} />
       </fieldset>
 

@@ -131,6 +131,16 @@ describe('fișa utilizatorului', () => {
     expect(writes.at(-1)?.body).toMatchObject({ accessReason: 'Scris', rowVersion: 'U1', roles: null, notificationPreferences: null });
   });
 
+  it('salvarea oprită de un rol neales deschide tab-ul rolurilor (R232)', async () => {
+    await show();
+    openTab(t('user.tab.roles'));
+    press(t('user.roles.add'));
+    openTab(t('user.tab.account'));
+    save();
+    await waitFor(() => expect(screen.getByRole('tab', { name: t('user.tab.roles') })).toHaveAttribute('aria-selected', 'true'));
+    expect(writes).toHaveLength(0);
+  });
+
   it('refuzul arată eroarea și păstrează ce e scris', async () => {
     await show();
     typeReason('Scris');

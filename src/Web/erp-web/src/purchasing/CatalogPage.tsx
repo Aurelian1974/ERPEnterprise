@@ -62,7 +62,7 @@ export function CatalogPage() {
   const [tab, setTab] = useState<Tab>('items');
   const overview = useCatalogOverview();
   const rows = suppliersWithCatalog(overview.data ?? []);
-  const { selected, current: currentId, select, set } = useGuardedSelection<number>(rows.map((s) => s.partnerId));
+  const { current: currentId, select, set } = useGuardedSelection<number>(rows.map((s) => s.partnerId));
   const currentRow = rows.find((s) => s.partnerId === currentId);
   // Numele furnizorului deschis, ținut minte: cel căutat sau cel ieșit din listă nu are rând din care să se citească.
   const [known, setKnown] = useState<{ id: number; name: string } | undefined>();
@@ -71,16 +71,20 @@ export function CatalogPage() {
   }
   const currentName = currentRow?.partnerName ?? (known?.id === currentId ? known?.name : undefined) ?? '';
   const current = currentId === undefined ? undefined : { id: currentId, name: currentName };
+  // Căutarea arată numai furnizorul ales de utilizator, nu și primul din listă, chiar dacă modificările lui îl țin deschis.
+  const [isPicked, setIsPicked] = useState(false);
   /** UI-18: alt furnizor înlocuiește fișa deschisă numai cu acordul utilizatorului, dacă are modificări nesalvate. */
   const pick = (p: { id: number; name: string }) =>
     void select(p.id, () => {
       setKnown(p);
+      setIsPicked(true);
       setTab('items');
     });
   /** Fără furnizor ales se deschide primul din listă; dacă e chiar cel deschis, fișa lui rămâne cum e. */
   const clear = () => {
     const first = () => {
       set(undefined);
+      setIsPicked(false);
       setTab('items');
     };
     if (rows[0]?.partnerId === currentId) first();
@@ -104,7 +108,7 @@ export function CatalogPage() {
           <label className="stacked">
             {t('purch.cat.supplier')}
             <PartnerPicker
-              value={selected === undefined ? undefined : current}
+              value={isPicked ? current : undefined}
               placeholder={t('purch.cat.supplierPlaceholder')}
               onChange={(p) => (p === undefined ? clear() : pick(p))}
             />

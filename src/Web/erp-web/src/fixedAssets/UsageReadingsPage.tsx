@@ -65,22 +65,26 @@ export function UsageReadingsPage() {
     return unitsOf(d.units) === undefined || (d.meter !== '' && unitsOf(d.meter) === undefined);
   });
 
-  const save = exclusive(async (items: UsageReadingInput[], source: 1 | 2, message: TextKey) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const count = await saveUsageReadings(items, source);
-      setDrafts(new Map());
-      guard.markClean();
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'usage-readings'] });
-      await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'assets', 'depreciation-plan'] });
-      notify(t(message, { count }));
-    } catch (e) {
-      setError(problemMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  });
+  const save = exclusive(
+    async (items: UsageReadingInput[], source: 1 | 2, message: TextKey) => {
+      setBusy(true);
+      setError(undefined);
+      try {
+        const count = await saveUsageReadings(items, source);
+        setDrafts(new Map());
+        guard.markClean();
+        await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'usage-readings'] });
+        await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'assets', 'depreciation-plan'] });
+        notify(t(message, { count }));
+      } catch (e) {
+        setError(problemMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    // Fisierul reincarca tabelul: citirile scrise si nesalvate se pierd numai cu acordul utilizatorului (UI-18).
+    (_items, source) => (source === 2 ? 'form' : undefined),
+  );
 
   const onSave = () =>
     void save(
@@ -109,8 +113,7 @@ export function UsageReadingsPage() {
       setError(parsed.readings.length === 0 ? t('fa.reading.importEmpty') : t('fa.reading.importRejected', { rows: parsed.rejected.join(', ') }));
       return;
     }
-    // Fisierul reincarca tabelul: citirile scrise si nesalvate se pierd numai cu acordul utilizatorului (UI-18).
-    unsavedChanges.whenDiscarded(() => void save(parsed.readings, 2, 'fa.reading.imported'), 'form');
+    void save(parsed.readings, 2, 'fa.reading.imported');
   };
 
   return (

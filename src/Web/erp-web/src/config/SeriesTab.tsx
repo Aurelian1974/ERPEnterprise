@@ -11,7 +11,7 @@ import { ErrorBanner, NumberField, SelectField, SwitchField, TextField } from '.
 import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { openRecord } from '../components/openRecord';
-import { unsavedChanges, useUnsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
+import { useUnsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors, required } from '../components/forms';
 import { formatDate } from '../format/date';
@@ -237,9 +237,9 @@ function SeriesForm({
     () => notify(t('common.notSaved'), 'error'),
   );
 
+  // Inchiderea pleaca de la seria salvata: ce e scris in fisa si nesalvat se pierde numai cu acord (UI-18).
   const close = exclusive(async () => {
-    // Inchiderea pleaca de la seria salvata: ce e scris in fisa si nesalvat se pierde numai cu acord (UI-18).
-    if (series === undefined || !(await unsavedChanges.confirmDiscard(SERIES_FORM))) {
+    if (series === undefined) {
       return;
     }
     if (!window.confirm(t('series.closeConfirm', { name: `${series.prefix} ${series.year}` }))) {
@@ -257,7 +257,7 @@ function SeriesForm({
       setError(message);
       notify(message ?? t('common.notSaved'), 'error');
     }
-  });
+  }, SERIES_FORM);
 
   return (
     <form className="node-form" noValidate onSubmit={(e) => void submit(e)}>

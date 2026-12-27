@@ -411,13 +411,15 @@ describe('stabilirea diferențelor', () => {
     await open();
     await openLine();
     const input = what === 'linia' ? shrinkage : pairQty;
-    type(input(), '1');
+    // „1.500”, scriere ambiguă (R239), nu oprește acțiunea: după „Renunț” nu mai pleacă nicăieri.
+    type(input(), '1.500');
     await expectDirty();
     press(t(label));
     await answerLeave(false);
     await settled();
     expect(writes).toEqual([]);
-    expect(input()).toHaveValue('1');
+    expect(input()).toHaveValue('1.500');
+    expect(notify).not.toHaveBeenCalled();
     press(t(label));
     await answerLeave(true);
     await waitFor(() => expect(calls()).toEqual([`POST ${SETTLEMENT}/${path}`]));

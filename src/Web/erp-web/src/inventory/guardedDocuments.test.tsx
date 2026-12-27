@@ -574,6 +574,22 @@ it('costul adăugat cu suma greșită nu pleacă și spune de ce', async () => {
   await expectDirty();
 });
 
+it('costul adăugat repartizat manual: suma necitibilă nu pleacă drept gol; câmpul golit pleacă', async () => {
+  await open(caseOf('CA'));
+  write(t('inv.landed.basis'), '5');
+  const manual = screen.getByLabelText(t('inv.landed.manual'));
+  write(t('inv.landed.manual'), 'abc');
+  expect(manual).toHaveAttribute('aria-invalid', 'true');
+  press(t('common.save'));
+  await waitFor(() => expect(notify).toHaveBeenLastCalledWith(t('inv.landed.manualInvalid'), 'error'));
+  expect(writes).toEqual([]);
+  write(t('inv.landed.manual'), '');
+  expect(manual).toHaveAttribute('aria-invalid', 'false');
+  press(t('common.save'));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]?.body).toMatchObject({ allocationBasis: 5, lines: [{ manualAmount: null }] });
+});
+
 describe('alegerile care țin de altă înregistrare', () => {
   it('schimbarea de lot: altă gestiune golește loturile alese și oprește salvarea', async () => {
     const c = caseOf('SL');

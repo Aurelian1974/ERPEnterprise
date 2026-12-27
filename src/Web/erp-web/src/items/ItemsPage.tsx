@@ -397,6 +397,7 @@ function NewItemPanel({
           item={undefined}
           lookups={lookups}
           section={section}
+          onSection={setSection}
           canManage={canManage}
           onSaved={(saved) => onSaved(saved.id)}
           onCancel={onCancel}
@@ -509,7 +510,15 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
         ))}
       </div>
       <div id="item-form" role="tabpanel" aria-labelledby={`tab-${formSection ?? 'general'}`} hidden={formSection === undefined}>
-        <ItemForm item={data} lookups={lookups} section={formSection} canManage={canManage} onSaved={() => undefined} onCancel={() => undefined} />
+        <ItemForm
+          item={data}
+          lookups={lookups}
+          section={formSection}
+          onSection={open}
+          canManage={canManage}
+          onSaved={() => undefined}
+          onCancel={() => undefined}
+        />
       </div>
       {panel('barcodes', <BarcodesTab item={data} lookups={lookups} canManage={canManage} />)}
       {panel('trade', <ItemTradeTab item={data} canManage={canManage} />)}

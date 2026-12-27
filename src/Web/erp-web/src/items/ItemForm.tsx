@@ -15,6 +15,7 @@ import { t, type TextKey } from '../i18n';
 import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps } from '../partners/partnerModel';
 import { useFormSave, useMergedForm } from '../components/recordForms';
+import { useErrorSection } from '../components/useErrorSection';
 import {
   fromRo,
   groupPath,
@@ -161,6 +162,15 @@ function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups): ItemIn
   };
 }
 
+/** Eroarea unui camp dintr-un rand de tabel, unde eticheta e capul coloanei. */
+function CellError({ message }: { readonly message: string | undefined }) {
+  return message === undefined ? null : (
+    <span className="field-error" role="alert">
+      {message}
+    </span>
+  );
+}
+
 /** Erorile serverului pe proprietati vin ca „properties.12”; in formular campul e „props.p12”. */
 function remapPropertyErrors(error: unknown): unknown {
   if (!(error instanceof ApiError)) {
@@ -184,6 +194,7 @@ export function ItemForm({
   item,
   lookups,
   section,
+  onSection,
   canManage,
   onSaved,
   onCancel,
@@ -194,6 +205,8 @@ export function ItemForm({
   readonly item: ItemDetail | undefined;
   readonly lookups: ItemLookups;
   readonly section: ItemSection | undefined;
+  /** Deschide tab-ul primei erori. */
+  readonly onSection?: (section: ItemSection) => void;
   readonly canManage: boolean;
   readonly onSaved: (saved: Saved) => void;
   readonly onCancel: () => void;
@@ -206,6 +219,7 @@ export function ItemForm({
   // Codul CPV, familia si modelul schimba si ele versiunea articolului: ce s-a scris aici ramane peste recitire (UI-18).
   const merged = useMergedForm(form, defaults, item?.rowVersion ?? null, canManage);
   const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [itemKeys.all], remapPropertyErrors);
+  const root = useErrorSection(form, onSection);
   const [itemType, uomSetId, uoms] = useWatch({ control: form.control, name: ['itemType', 'uomSetId', 'uoms'] });
   const exceptions = useFieldArray({ control: form.control, name: 'uoms' });
   const packaging = usePackagingItems();
@@ -290,6 +304,7 @@ export function ItemForm({
   return (
     <form
       className="node-form partner-form"
+      ref={root}
       noValidate
       hidden={section === undefined}
       onSubmit={(e) => void submit(e)}
@@ -298,7 +313,7 @@ export function ItemForm({
       {isNew && <h2 className="form-title">{t('item.newTitle')}</h2>}
       <ErrorBanner message={save.error} />
       {packaging.isLoadingError && <LoadError message={packaging.error.message} onRetry={() => void packaging.refetch()} />}
-      <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'general'}>
+      <fieldset className="form-body plain" data-section="general" disabled={readOnly} hidden={section !== 'general'}>
         <div className="grid g3">
           <TextField control={form.control} name="code" label={isNew ? t('item.field.codeAuto') : t('item.field.code')} upper />
           <TextField control={form.control} name="name" label={t('item.field.name')} className="span2" />
@@ -371,7 +386,7 @@ export function ItemForm({
         </div>
         <p className="banner dashed small">{t('item.accountingHint')}</p>
       </fieldset>
-      <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'uom'}>
+      <fieldset className="form-body plain" data-section="uom" disabled={readOnly} hidden={section !== 'uom'}>
         <h3 className="section">{t('item.uom.set', { set: set?.name ?? '' })}</h3>
         <table className="simple uom-table">
           <thead>
@@ -430,6 +445,7 @@ export function ItemForm({
                     <select
                       className="cell-input"
                       aria-label={`${t('item.uom.col.uom')} ${index + 1}`}
+                      aria-invalid={form.formState.errors.uoms?.[index]?.uomId !== undefined}
                       {...form.register(`uoms.${index}.uomId`, { valueAsNumber: true })}
                     >
                       <option value={0}>{t('common.select')}</option>
@@ -439,6 +455,7 @@ export function ItemForm({
                         </option>
                       ))}
                     </select>
+                    <CellError message={form.formState.errors.uoms?.[index]?.uomId?.message} />
                   </td>
                   <td>
                     <input
@@ -447,6 +464,7 @@ export function ItemForm({
                       aria-invalid={form.formState.errors.uoms?.[index]?.factorToBase !== undefined}
                       {...form.register(`uoms.${index}.factorToBase`)}
                     />
+                    <CellError message={form.formState.errors.uoms?.[index]?.factorToBase?.message} />
                   </td>
                   {(['isDefaultSales', 'isDefaultPurchase', 'isDefaultPos'] as const).map((flag) => (
                     <td key={flag}>
@@ -486,7 +504,7 @@ export function ItemForm({
         </div>
         <p className="muted small">{t('item.uom.rule')}</p>
       </fieldset>
-      <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'properties'}>
+      <fieldset className="form-body plain" data-section="properties" disabled={readOnly} hidden={section !== 'properties'}>
         <ItemProperties control={form.control as never} definitions={definitions} lookups={lookups} />
       </fieldset>
       <div className="form-footer">

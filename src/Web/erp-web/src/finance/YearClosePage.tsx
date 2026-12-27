@@ -12,7 +12,7 @@ import { formatAmount } from './cashApi';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 import { useGuardedSelection } from '../components/useGuardedSelection';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { useUnsavedChanges, type AskScope } from '../components/UnsavedChanges';
 import { ProfitAppropriationStep } from './ProfitAppropriationStep';
 import { OpeningBalancesSection } from './OpeningBalancesSection';
 import { decimalForApi, typedNumber } from '../format/typedNumber';
@@ -92,7 +92,8 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
   const dates = steps.data;
   const done = (at: string | null | undefined) =>
     at == null ? null : <div className="small check-ok">{t('year.doneAt', { date: isoToRo(at.slice(0, 10)) })}</div>;
-  const act = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  type Act = [action: () => Promise<unknown>, message: TextKey, asks?: AskScope];
+  const perform = async (...[action, message]: Act) => {
     setError(undefined);
     try {
       await action();
@@ -101,7 +102,8 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  };
+  const act = exclusive(perform, (...call) => call[2]);
   if (s === undefined) {
     return (
       <section className="card">
@@ -117,15 +119,17 @@ function YearDetail({ year, can }: { readonly year: number; readonly can: (permi
   }
   const reserve = amount ?? decimalText(s.proposedReserve);
   // Inchiderea si blocarea nu iau in seama suma sau repartizarea nesalvata si ii inchid formularul: intreaba intai (UI-18).
-  const closeYear = async () => {
-    if (!(await unsavedChanges.confirmDiscard('form'))) return;
-    setAmount(undefined);
-    await act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } })), 'year.closed');
-  };
-  const lockYear = async () => {
-    if (!(await unsavedChanges.confirmDiscard('form'))) return;
-    await act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/lock', { params: { path: { year } } })), 'year.locked');
-  };
+  const closeYear = () =>
+    act(
+      async () => {
+        setAmount(undefined);
+        return unwrap(await api.POST('/api/finance/fiscal-years/{year}/close', { params: { path: { year } } }));
+      },
+      'year.closed',
+      'form',
+    );
+  const lockYear = () =>
+    act(async () => unwrap(await api.POST('/api/finance/fiscal-years/{year}/lock', { params: { path: { year } } })), 'year.locked', 'form');
 
   return (
     <section className="card" aria-label={String(year)}>

@@ -9,7 +9,6 @@ import { useNotifier } from '../components/Notifier';
 import { openRecord } from '../components/openRecord';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
-import { useGuardedSelection } from '../components/useGuardedSelection';
 import { useKeptTabs } from '../components/useKeptTabs';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
 import { useWarehouses } from '../inventory/inventoryApi';
@@ -34,6 +33,7 @@ import {
   type DeliveryPoint,
   type SaveCustomerItem,
 } from './salesApi';
+import { useOpenCustomer, type OpenCustomer } from './useOpenCustomer';
 
 type Tab = 'items' | 'points';
 
@@ -50,21 +50,8 @@ export function CustomerCatalogPage() {
   const [tab, setTab] = useState<Tab>('items');
   const term = fold(search.trim());
   const rows = (customers.data ?? []).filter((c) => term === '' || fold(`${c.partnerName} ${c.partnerCode}`).includes(term));
-  const { selected, current: currentId, select, reset } = useGuardedSelection<number>(rows.map((c) => c.partnerId));
-  const currentRow = customers.data?.find((c) => c.partnerId === currentId);
-  // Numele clientului deschis, tinut minte: cel cautat sau cel iesit din lista nu are rand din care sa se citeasca.
-  const [known, setKnown] = useState<{ id: number; name: string } | undefined>();
-  if (currentRow !== undefined && (known?.id !== currentRow.partnerId || known.name !== currentRow.partnerName)) {
-    setKnown({ id: currentRow.partnerId, name: currentRow.partnerName });
-  }
-  const currentName = currentRow?.partnerName ?? (known?.id === currentId ? known?.name : undefined) ?? '';
-  // La „Ramân” campul de cautare se recreeaza, ca sa nu arate un client care nu s-a deschis.
-  const [pickerRevision, setPickerRevision] = useState(0);
-  const pick = (p: { id: number; name: string }) =>
-    select(p.id, () => {
-      setKnown(p);
-      setTab('items');
-    });
+  const { current, row: currentRow, pick, followFilter, pickerKey } = useOpenCustomer(customers.data, rows);
+  const open = (customer: OpenCustomer) => pick(customer, () => setTab('items'));
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -82,12 +69,12 @@ export function CustomerCatalogPage() {
           <label className="stacked">
             {t('sales.cust.open')}
             <PartnerPicker
-              key={pickerRevision}
+              key={pickerKey}
               value={undefined}
               placeholder={t('sales.cust.openPlaceholder')}
               onChange={(p) => {
                 if (p !== undefined) {
-                  void pick(p).then((opened) => !opened && setPickerRevision((r) => r + 1));
+                  open(p);
                 }
               }}
             />
@@ -99,8 +86,7 @@ export function CustomerCatalogPage() {
             placeholder={t('sales.cust.search')}
             aria-label={t('sales.cust.search')}
             onChange={(e) => {
-              // Clientul deschis implicit urmeaza lista filtrata, dar numai fara modificari nesalvate (UI-18); cel ales ramane.
-              if (selected === undefined) reset();
+              followFilter();
               setSearch(e.target.value);
             }}
           />
@@ -109,17 +95,13 @@ export function CustomerCatalogPage() {
             <table className="simple pick-list">
               <tbody>
                 {rows.map((c) => (
-                  <tr
-                    key={c.partnerId}
-                    className={c.partnerId === currentId ? 'current' : ''}
-                    onClick={() => void pick({ id: c.partnerId, name: c.partnerName })}
-                  >
+                  <tr key={c.partnerId} className={c.partnerId === current?.id ? 'current' : ''} onClick={() => open({ id: c.partnerId, name: c.partnerName })}>
                     <td>
                       <button
                         type="button"
                         className="link-button"
-                        aria-current={c.partnerId === currentId}
-                        onClick={() => void pick({ id: c.partnerId, name: c.partnerName })}
+                        aria-current={c.partnerId === current?.id}
+                        onClick={() => open({ id: c.partnerId, name: c.partnerName })}
                       >
                         {c.partnerName}
                       </button>
@@ -133,22 +115,22 @@ export function CustomerCatalogPage() {
           <p className="muted small">{t('sales.cat.scopeNote')}</p>
         </section>
         <section className="card">
-          {currentId === undefined ? (
+          {current === undefined ? (
             <p className="muted">{t('sales.cust.pick')}</p>
           ) : (
             <>
-              <h2>{currentName}</h2>
+              <h2>{current.name}</h2>
               {currentRow !== undefined && (
                 <div className="muted">{[currentRow.customerGroupName, currentRow.salesAgentName].filter((x) => x != null).join(' · ')}</div>
               )}
-              <div className="tabs" role="tablist" aria-label={currentName}>
+              <div className="tabs" role="tablist" aria-label={current.name}>
                 {(['items', 'points'] as const).map((key) => (
                   <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'tab on' : 'tab'} onClick={() => setTab(key)}>
                     {t(key === 'items' ? 'sales.cat.tab.items' : 'sales.cat.tab.points')}
                   </button>
                 ))}
               </div>
-              <CustomerTabs key={currentId} partnerId={currentId} tab={tab} canItems={canItems} canPoints={canPoints} />
+              <CustomerTabs key={current.id} partnerId={current.id} tab={tab} canItems={canItems} canPoints={canPoints} />
             </>
           )}
         </section>

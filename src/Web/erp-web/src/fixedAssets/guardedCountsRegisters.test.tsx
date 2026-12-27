@@ -170,7 +170,8 @@ describe('citirile utilajelor', () => {
 
   it('importul întreabă de citirile nesalvate', async () => {
     await open();
-    type(units(), '12');
+    // „1.500”, scriere ambiguă (R239), nu oprește acțiunea: după „Renunț” nu mai pleacă nicăieri.
+    type(units(), '1.500');
     await expectDirty();
     const choose = async () => {
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -182,7 +183,7 @@ describe('citirile utilajelor', () => {
     await choose();
     await answerLeave(false);
     expect(writes).toEqual([]);
-    expect(units()).toHaveValue('12');
+    expect(units()).toHaveValue('1.500');
     await choose();
     await answerLeave(true);
     await waitFor(() => expect(writes).toHaveLength(1));

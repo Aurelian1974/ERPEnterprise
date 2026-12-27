@@ -251,6 +251,16 @@ describe('fișa partenerului: datele generale și proprietățile', () => {
     expect(lastBody()).toMatchObject({ id: 5, name: 'Alfa SA', rowVersion: 'V1' });
   });
 
+  it('salvarea oprită de un câmp din alt tab deschide tab-ul lui (R232)', async () => {
+    await openPartner();
+    type(nameField(), '');
+    openTab('partner.tab.properties');
+    save();
+    await waitFor(() => expect(screen.getByRole('tab', { name: t('partner.tab.general') })).toHaveAttribute('aria-selected', 'true'));
+    expect(nameField()).toBeInvalid();
+    expect(writes).toHaveLength(0);
+  });
+
   it('salvare reușită cu recitirea eșuată: ce se scrie apoi rămâne și pleacă cu versiunea nouă', async () => {
     const { client } = await openPartner();
     type(nameField(), 'Alfa SA');

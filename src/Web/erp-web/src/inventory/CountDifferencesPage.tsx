@@ -247,7 +247,7 @@ function SettlementActions({
   const { notify } = useNotifier();
   const action = useToastAction(countKeys.all);
   // Toate pleacă de la starea salvată și refac sau închid și linia, și perechea în lucru: întreabă de tot ce e nesalvat pe ecran.
-  const run = (work: () => Promise<unknown>, done: TextKey) => action.run(async () => (await unsavedChanges.confirmDiscard()) && (await work()), done, onDone);
+  const run = (work: () => Promise<unknown>, done: TextKey) => action.run(work, done, onDone, 'screen');
   const s = settlement.summary;
   return (
     <div className="actions">

@@ -5003,6 +5003,7 @@ export const ro = {
   'inv.landed.split': 'Pe stoc: {stock} lei · pe ieșirile deja făcute (607): {expense} lei.',
   'inv.landed.hint': 'Validarea ajustează costul recepțiilor, recalculează ieșirile și publică CostStocAjustat',
   'inv.landed.amountInvalid': 'Suma are cel mult două zecimale.',
+  'inv.landed.manualInvalid': 'O sumă repartizată manual nu poate fi citită. Scrieți un număr cu cel mult două zecimale sau lăsați câmpul gol.',
   'inv.mp.subtitle': 'Prețul cu amănuntul al stocului din magazine: diferența cu adaosul și TVA-ul',
   'inv.mp.new': '+ Modificare de preț',
   'inv.mp.empty': 'Nicio modificare de preț.',

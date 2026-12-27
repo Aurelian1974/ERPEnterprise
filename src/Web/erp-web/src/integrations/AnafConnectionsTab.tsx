@@ -128,16 +128,18 @@ function ConnectionsSection({ connections, canManage }: { readonly connections: 
 
   // Browserul pleacă la ANAF, deci se pierde tot ce e nesalvat pe ecran, nu numai formularul conexiunii.
   const authorize = (c: AnafConnection) =>
-    unsavedChanges.whenDiscarded(
-      () =>
-        void run(async () => {
-          const start = await startAnafAuthorization(c.id);
-          // Formularele rămase pe ecran se anunță din nou după „Renunț”; browserul ar întreba a doua oară.
-          unsavedChanges.clear();
-          browser.go(start.authorizeUrl);
-          // Nimic de anunțat: ecranul se părăsește.
-          return false;
-        }, 'intg.connection.authorize'),
+    void run(
+      async () => {
+        const start = await startAnafAuthorization(c.id);
+        // Formularele rămase pe ecran se anunță din nou după „Renunț”; browserul ar întreba a doua oară.
+        unsavedChanges.clear();
+        browser.go(start.authorizeUrl);
+        // Nimic de anunțat: ecranul se părăsește.
+        return false;
+      },
+      'intg.connection.authorize',
+      undefined,
+      'screen',
     );
 
   return (

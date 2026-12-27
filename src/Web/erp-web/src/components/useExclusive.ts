@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { refuseAmbiguousNumbers } from './ambiguousFields';
 import { useNotifier } from './Notifier';
 import { screenLock } from './screenLock';
-import { unsavedChanges } from './UnsavedChanges';
+import { unsavedChanges, type AskScope } from './UnsavedChanges';
 
 /**
  * O singură acțiune pe server odată în componentă: al doilea clic pe „Salvează” / „Validează” cât rulează prima cerere se ignoră
@@ -14,29 +14,40 @@ import { unsavedChanges } from './UnsavedChanges';
  *
  * O scriere nu pornește cât pe ecran e un număr ambiguu („1.500”): `refuseAmbiguousNumbers` arată cum se scrie. După „Renunț la modificări”
  * se caută pe ecranul desenat din nou: scrierea la care s-a renunțat nu mai oprește acțiunea confirmată.
+ *
+ * `asks`, al doilea argument al învelirii: acțiunea pleacă numai de la ce e salvat pe server, deci pierde ce e scris și nesalvat în raza dată
+ * (UI-18). Întrebarea se pune aici, nu în funcția învelită: întâi ea, apoi căutarea numerelor. După „Renunț” scrierile de pe ecran nu mai
+ * pleacă nicăieri, deci nu mai opresc acțiunea. Ca funcție, primește argumentele apelului și întoarce `undefined` când nu se pierde nimic.
  */
 export function useExclusive({ blocksScreen = true }: { readonly blocksScreen?: boolean } = {}) {
   const running = useRef(false);
   const { notify } = useNotifier();
   return useCallback(
-    <A extends unknown[], R>(work: (...args: A) => Promise<R>) =>
+    <A extends unknown[], R>(work: (...args: A) => Promise<R>, asks?: AskScope | ((...args: A) => AskScope | undefined)) =>
       async (...args: A): Promise<R | undefined> => {
         if (running.current) {
           return undefined;
         }
-        if (blocksScreen) {
-          if (unsavedChanges.isDiscarding()) {
-            running.current = true;
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            running.current = false;
-          }
-          if (refuseAmbiguousNumbers(notify)) {
+        running.current = true;
+        let release: (() => void) | undefined;
+        try {
+          const scope = typeof asks === 'function' ? asks(...args) : asks;
+          const only = scope === 'screen' ? undefined : scope;
+          const hasDraft = scope !== undefined && unsavedChanges.wouldAsk(only);
+          if (hasDraft && !(await unsavedChanges.confirmDiscard(only))) {
             return undefined;
           }
-        }
-        running.current = true;
-        const release = blocksScreen ? screenLock.acquire() : undefined;
-        try {
+          if (blocksScreen) {
+            if (!hasDraft) {
+              if (unsavedChanges.isDiscarding()) {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+              }
+              if (refuseAmbiguousNumbers(notify)) {
+                return undefined;
+              }
+            }
+            release = screenLock.acquire();
+          }
           return await work(...args);
         } finally {
           running.current = false;

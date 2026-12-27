@@ -133,6 +133,10 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
     if (value === null) {
       throw new Error(t('inv.landed.amountInvalid'));
     }
+    // Gol = fără parte din cost; textul necitibil nu pleacă drept gol, ar fi repartizat tăcut 0.
+    if (basis === 5 && targets.some((x) => x.manual.trim() !== '' && moneyForApi(x.manual) === null)) {
+      throw new Error(t('inv.landed.manualInvalid'));
+    }
     return valuationApi.saveLandedCost({
       id: document?.id ?? null,
       documentDate: date,
@@ -211,6 +215,7 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
                     value={x.manual}
                     disabled={!draft}
                     aria-label={t('inv.landed.manual')}
+                    aria-invalid={x.manual.trim() !== '' && moneyForApi(x.manual) === null}
                     onChange={(e) => setTargets(targets.map((r, i) => (i === index ? { ...r, manual: e.target.value } : r)))}
                   />
                 </td>

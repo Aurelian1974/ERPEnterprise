@@ -94,9 +94,10 @@ const nativeField = <T extends FieldValues>({ control, name, label, numeric }: N
   <Controller
     control={control}
     name={name}
-    render={({ field, formState }) => (
+    render={({ field, fieldState, formState }) => (
       <input
         aria-label={label}
+        aria-invalid={fieldState.invalid}
         value={field.value ?? ''}
         onChange={(e) => field.onChange(numeric === true ? Number(e.target.value) : emptyLike(e.target.value, get(formState.defaultValues, name)))}
       />

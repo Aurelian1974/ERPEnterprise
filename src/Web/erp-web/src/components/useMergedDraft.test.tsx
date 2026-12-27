@@ -74,6 +74,19 @@ describe('schița care rămâne pe ecran la reîncărcare (UI-18)', () => {
   });
 
   it.each([
+    ['1.500,50', '1500.5000'],
+    ['1 500', '1500.0000'],
+    ['1,5', '1.500'],
+  ])('fără versiune pe server: „%s” scris de mână și „%s” de pe server sunt aceeași valoare', (typed, stored) => {
+    const { result, rerender } = show({ name: '7', days: 1 }, null);
+    act(() => result.current.set({ name: typed }));
+    act(() => result.current.saved(result.current.draft));
+    act(() => result.current.set({ name: '9' }));
+    rerender({ server: { name: stored, days: 1 }, version: null });
+    expect(result.current).toMatchObject({ draft: { name: '9' }, isChanged: false });
+  });
+
+  it.each([
     ['recitirea de după salvare e identică', true],
     ['recitirea de după salvare eșuează', false],
   ])('fără versiune pe server: %s, iar ce schimbă apoi un coleg nu trece drept propriu', (_, isReread) => {

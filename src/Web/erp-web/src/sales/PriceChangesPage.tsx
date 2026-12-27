@@ -249,7 +249,11 @@ function ChangeEditor({
   /** Calculul inlocuieste liniile: preturile corectate, bifele si liniile adaugate de mana se pierd numai cu acordul utilizatorului (UI-18). */
   const startCalculation = () => {
     if (rows.some((r) => r.newPrice !== r.served?.newPrice || r.isExcluded !== r.served.isExcluded))
-      unsavedChanges.whenDiscarded(() => void calculate(), 'form');
+      unsavedChanges.whenDiscarded(() => {
+        // Prețul la care s-a renunțat nu mai oprește calculul (R239); valoarea și data din antet pleacă, deci rămân.
+        setRows(rows.flatMap((r) => (r.served === undefined ? [] : [{ ...r, newPrice: r.served.newPrice, isExcluded: r.served.isExcluded }])));
+        void calculate();
+      }, 'form');
     else void calculate();
   };
 

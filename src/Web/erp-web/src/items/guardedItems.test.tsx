@@ -275,6 +275,30 @@ describe('fișa articolului: datele generale, UM și proprietățile', () => {
     expect(lastBody()).toMatchObject({ id: 7, name: 'Apă plată', rowVersion: 'V1' });
   });
 
+  it('salvarea oprită de un câmp din alt tab deschide tab-ul lui (R232)', async () => {
+    await openItem();
+    type(weight(), 'abc');
+    openTab('item.tab.properties');
+    pressIn(itemForm(), 'common.save');
+    await waitFor(() => expect(screen.getByRole('tab', { name: t('item.tab.uom') })).toHaveAttribute('aria-selected', 'true'));
+    expect(weight()).toBeInvalid();
+    expect(writes).toHaveLength(0);
+  });
+
+  it('conversia fără unitate aleasă, din alt tab, se vede la salvare: tab-ul ei, câmpul și motivul (R232)', async () => {
+    await openItem();
+    const inForm = () => within(itemForm());
+    fireEvent.click(inForm().getByRole('button', { name: t('item.uom.addException'), hidden: true }));
+    type(inForm().getByLabelText(`${t('item.uom.col.factor', { base: 'BUC' })} 1`), '6');
+    openTab('item.tab.properties');
+    pressIn(itemForm(), 'common.save');
+    await waitFor(() => expect(screen.getByRole('tab', { name: t('item.tab.uom') })).toHaveAttribute('aria-selected', 'true'));
+    const unit = inForm().getByLabelText(`${t('item.uom.col.uom')} 1`);
+    expect(unit).toBeInvalid();
+    expect(within(unit.closest('td') as HTMLElement).getByRole('alert')).toHaveTextContent(t('common.required'));
+    expect(writes).toHaveLength(0);
+  });
+
   it('salvare reușită cu recitirea eșuată: ce se scrie apoi rămâne și pleacă cu versiunea nouă', async () => {
     const { client } = await openItem();
     type(nameField(), 'Apă plată');

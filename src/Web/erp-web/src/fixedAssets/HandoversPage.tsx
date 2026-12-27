@@ -26,7 +26,7 @@ import {
   type HandoverItem,
   type Resolution,
 } from './handoverApi';
-import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
+import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
@@ -283,9 +283,7 @@ function HandoverPanel({ id }: { readonly id: number }) {
               type="button"
               className="btn primary"
               disabled={busy}
-              onClick={() =>
-                unsavedChanges.whenDiscarded(() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed', guard.markClean), 'form')
-              }
+              onClick={() => void run(() => handoverApi.close(h.id, h.rowVersion, basis), 'fa.plp.closed', guard.markClean, 'form')}
             >
               {t('fa.plp.close')}
             </button>
@@ -306,9 +304,7 @@ function HandoverPanel({ id }: { readonly id: number }) {
               type="button"
               className="btn ghost"
               disabled={busy}
-              onClick={() =>
-                unsavedChanges.whenDiscarded(() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled', guard.markClean), 'form')
-              }
+              onClick={() => void run(() => handoverApi.cancel(h.id, h.rowVersion), 'fa.plp.cancelled', guard.markClean, 'form')}
             >
               {t('fa.plp.cancel')}
             </button>

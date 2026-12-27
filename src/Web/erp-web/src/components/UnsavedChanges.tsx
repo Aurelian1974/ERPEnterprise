@@ -24,6 +24,8 @@ type Listener = () => void;
 export type ChangeScope = 'page' | DiscardScope;
 /** De ce modificari intreaba o actiune: de toata fisa deschisa sau numai de formularul unui card. */
 export type DiscardScope = 'form' | `card:${string}`;
+/** De ce modificări întreabă o scriere pornită prin `useExclusive`: ca `DiscardScope`, sau `screen`, de tot ce e nesalvat pe ecran. */
+export type AskScope = 'screen' | DiscardScope;
 
 const dirty = new Map<string, ChangeScope>();
 /** Starea anuntata de fiecare formular afisat: dupa „Renunt”, cel care ramane pe ecran cu modificarile lui se anunta din nou. */
@@ -55,6 +57,10 @@ export const unsavedChanges = {
   /** Exista modificari in fisa deschisa (fara cele ale ecranului intreg). */
   anyInForm(this: void): boolean {
     return !nothingToLose('form');
+  },
+  /** Întrebarea ar avea ce pierde: `confirmDiscard` cu aceeași rază ar aștepta un răspuns. */
+  wouldAsk(this: void, only?: DiscardScope): boolean {
+    return !nothingToLose(only);
   },
   set(id: string, isDirty: boolean, scope: ChangeScope = 'form'): void {
     const had = dirty.has(id);

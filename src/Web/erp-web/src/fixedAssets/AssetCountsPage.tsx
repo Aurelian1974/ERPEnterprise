@@ -496,7 +496,7 @@ function CountPanel({ id, onEdit }: { readonly id: number; readonly onEdit: (c: 
             type="button"
             className="btn danger"
             disabled={busy}
-            onClick={() => unsavedChanges.whenDiscarded(() => void run(() => countApi.cancel(c.id, c.rowVersion), 'fa.inv.cancelled'), 'form')}
+            onClick={() => void run(() => countApi.cancel(c.id, c.rowVersion), 'fa.inv.cancelled', undefined, 'form')}
           >
             {t('fa.inv.cancel')}
           </button>

@@ -97,6 +97,15 @@ describe('Vânzări › Clienți: alegerea altui client cu modificări nesalvate
     expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
   });
 
+  it('fără modificări, clientul deschis implicit urmează filtrul; cel ales rămâne', async () => {
+    await show();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'beta' } });
+    expect(heading()).toBe('Beta SRL');
+    fireEvent.click(screen.getByText('Beta SRL', { selector: 'button' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'alfa' } });
+    expect(heading()).toBe('Beta SRL');
+  });
+
   it('reîncărcarea listei cu alt client pe primul rând nu schimbă fișa deschisă implicit cât are modificări nesalvate', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -129,14 +138,12 @@ describe('Vânzări › Clienți: alegerea altui client cu modificări nesalvate
     await waitFor(() => expect(screen.queryByText('Alfa SRL', { selector: 'button' })).toBeNull());
     expect([heading(), limit()]).toEqual(['Alfa SRL', '7500']);
 
-    // Fără modificări nesalvate, fișa urmează din nou primul rând al listei.
+    // Fișa modificată rămâne aleasă și după ce modificările s-au salvat sau s-au scos, ca în celelalte ecrane (R202).
     fireEvent.change(screen.getByLabelText('limita'), { target: { value: '' } });
-    await reload([
-      [5, 'Aaa Nou SRL'],
-      [1, 'Alfa SRL'],
-    ]);
+    await reload([[5, 'Aaa Nou SRL']]);
+    expect(heading()).toBe('Alfa SRL');
+    fireEvent.click(screen.getByText('Aaa Nou SRL', { selector: 'button' }));
     await screen.findByRole('heading', { level: 2, name: 'Aaa Nou SRL' });
-    expect(limit()).toBe('');
   });
 
   it('fără dreptul de a modifica condițiile, limitele vechi nu se cer și nu apar', async () => {

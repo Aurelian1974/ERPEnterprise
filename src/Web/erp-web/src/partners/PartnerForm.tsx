@@ -32,6 +32,7 @@ import {
 } from './partnerApi';
 import { anafToForm, applies, fromFormProps, propError, propKey, toFormProps } from './partnerModel';
 import { useFormSave, useMergedForm } from '../components/recordForms';
+import { useErrorSection } from '../components/useErrorSection';
 
 const propValue = z.union([z.string(), z.boolean(), z.array(z.string()), z.null()]);
 
@@ -205,6 +206,7 @@ export function PartnerForm({
   lookups,
   orgLookups,
   section,
+  onSection,
   canManage,
   canViewPersonalData,
   onSaved,
@@ -217,6 +219,8 @@ export function PartnerForm({
   readonly lookups: PartnerLookups;
   readonly orgLookups: OrgLookups;
   readonly section: PartnerSection | undefined;
+  /** Deschide tab-ul primei erori. */
+  readonly onSection?: (section: PartnerSection) => void;
   readonly canManage: boolean;
   readonly canViewPersonalData: boolean;
   readonly onSaved: (saved: Saved) => void;
@@ -233,6 +237,7 @@ export function PartnerForm({
   // Dupa salvare sau reincarcare formularul preia datele serverului; ce s-a scris intre timp ramane (UI-18).
   const merged = useMergedForm(form, defaults, partner?.rowVersion ?? null, canManage, unseen);
   const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [partnerKeys.all], remapPropertyErrors);
+  const root = useErrorSection(form, onSection);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const exclusive = useExclusive();
@@ -356,6 +361,7 @@ export function PartnerForm({
   return (
     <form
       className="node-form partner-form"
+      ref={root}
       noValidate
       hidden={section === undefined}
       onSubmit={(e) => void submit(e)}
@@ -363,7 +369,7 @@ export function PartnerForm({
     >
       {isNew && <h2 className="form-title">{t('partner.newTitle')}</h2>}
       <ErrorBanner message={save.error} />
-      <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'general'}>
+      <fieldset className="form-body plain" data-section="general" disabled={readOnly} hidden={section !== 'general'}>
         <Controller
           control={form.control}
           name="partnerType"
@@ -509,7 +515,7 @@ export function PartnerForm({
           <SwitchField control={form.control} name="isActive" label={t('field.isActive')} />
         </div>
       </fieldset>
-      <fieldset className="form-body plain" disabled={readOnly} hidden={section !== 'properties'}>
+      <fieldset className="form-body plain" data-section="properties" disabled={readOnly} hidden={section !== 'properties'}>
         <PropertiesSection form={form} definitions={definitions} lookups={lookups} isCustomer={isCustomer} isSupplier={isSupplier} />
       </fieldset>
       <div className="form-footer">

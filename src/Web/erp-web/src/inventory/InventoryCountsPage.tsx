@@ -297,11 +297,8 @@ function CountCard({ count, readAt }: { readonly count: CountDetail; readonly re
             className="btn danger"
             disabled={reason.trim() === ''}
             onClick={() =>
-              void run(
-                // Anularea pierde și comisia, și declarația nesalvate: întreabă de amândouă.
-                async () => (await unsavedChanges.confirmDiscard()) && (await countsApi.cancel(count.id, reason.trim(), count.rowVersion)),
-                'inv.count.cancelled',
-              )
+              // Anularea pierde și comisia, și declarația nesalvate: întreabă de amândouă.
+              void run(() => countsApi.cancel(count.id, reason.trim(), count.rowVersion), 'inv.count.cancelled', undefined, 'screen')
             }
           >
             {t('inv.count.cancel')}

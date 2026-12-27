@@ -550,6 +550,14 @@ describe('modificarea de prețuri în ciornă', () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
+  it('prețul ambiguu la care s-a renunțat nu oprește calculul (R239)', async () => {
+    await open();
+    type(price(), '1.500');
+    press('sales.pc.calculate');
+    await answerLeave(true);
+    await waitFor(() => expect(calls()).toEqual(['POST /api/sales/price-changes/preview']));
+  });
+
   it('acțiunea pe modificarea salvată readuce ce e pe server, după „Renunț”', async () => {
     await open();
     type(price(), '6');

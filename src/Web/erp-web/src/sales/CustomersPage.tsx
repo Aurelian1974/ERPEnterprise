@@ -1,70 +1,21 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { useCurrentUser } from '../api/session';
 import { LoadError } from '../components/LoadError';
-import { unsavedChanges } from '../components/UnsavedChanges';
 import { PartnerPicker } from '../inventory/LotPickers';
 import { t } from '../i18n';
 import { CustomerTermsPanel } from './CustomerTermsPanel';
 import { errorText, fold, moneyText, useCustomers, useFormerCreditLimits } from './salesApi';
+import { useOpenCustomer } from './useOpenCustomer';
 
 /** Vânzări › Clienți (02.03, V1 3.1; macheta v1-03): clienții cu condiții în firmă, vizibili după portofoliu (V1 3.7), și fișa lor de vânzări. */
 export function CustomersPage() {
   const user = useCurrentUser();
   const [onlyBlocked, setOnlyBlocked] = useState(false);
   const [search, setSearch] = useState('');
-  const [picked, setPicked] = useState<{ id: number; name: string } | undefined>();
-  // La „Rămân” câmpul de căutare se recreează, ca să nu arate un client care nu s-a deschis.
-  const [pickerRevision, setPickerRevision] = useState(0);
   const customers = useCustomers(onlyBlocked);
   const term = fold(search.trim());
   const rows = (customers.data ?? []).filter((c) => term === '' || fold(`${c.partnerName} ${c.partnerCode} ${c.fiscalCode ?? ''}`).includes(term));
-  // Clientul deschis implicit e primul din listă, ținut minte: rămâne deschis cât e în listă (o salvare sau o reîncărcare care
-  // aduce alt client pe primul rând nu mută fișa, UI-12) și, cât fișa are modificări nesalvate, chiar dacă iese din listă (UI-18).
-  const hasChanges = useSyncExternalStore(unsavedChanges.subscribe, unsavedChanges.any);
-  const firstId = rows[0]?.partnerId;
-  const firstName = rows[0]?.partnerName;
-  const first = firstId === undefined || firstName === undefined ? undefined : { id: firstId, name: firstName };
-  const [implicit, setImplicit] = useState<{ id: number; name: string } | undefined>();
-  const implicitRow = implicit === undefined ? undefined : rows.find((c) => c.partnerId === implicit.id);
-  const noneOpen = implicit === undefined;
-  const follow = picked === undefined && implicitRow === undefined && firstId !== implicit?.id;
-  // Într-un efect de așezare (mutarea se vede în același cadru, UI-12), nu la randare: efectul formularului (care își anunță modificările) rulează înaintea acestuia, deci prima tastă
-  // sosită în aceeași randare cu lista reîncărcată e văzută aici. Garda e citită direct, nu din randare, din același motiv.
-  // UI-19, excepție: starea se schimbă într-un efect fiindcă garda e un depozit din afara React, scris de formulare în efectele lor.
-  const asking = useRef<object | undefined>(undefined);
-  useLayoutEffect(() => {
-    // Fără fișă deschisă nu e nimic de pierdut; altfel fișa se mută numai fără modificări nesalvate.
-    if (follow && asking.current === undefined && (noneOpen || !unsavedChanges.any())) {
-      setImplicit(firstId === undefined || firstName === undefined ? undefined : { id: firstId, name: firstName });
-    }
-  }, [follow, noneOpen, hasChanges, firstId, firstName]);
-  // Cât nu e nimic deschis, primul client se arată din prima randare, fără un cadru gol (UI-12).
-  const current = picked ?? (implicit === undefined ? first : implicitRow === undefined ? implicit : { id: implicit.id, name: implicitRow.partnerName });
-
-  /** UI-18: alt client înlocuiește fișa deschisă, deci condițiile nesalvate se pierd numai cu acordul utilizatorului. */
-  const pick = async (next: { id: number; name: string }) => {
-    if (next.id !== current?.id) {
-      // Cât întrebarea așteaptă răspuns, fișa nu se mută: la „Renunț” se deschide direct clientul ales.
-      const question = {};
-      asking.current = question;
-      const discard = await unsavedChanges.confirmDiscard();
-      // O întrebare mai nouă rămâne în așteptare: numai cea de aici se închide.
-      if (asking.current === question) {
-        asking.current = undefined;
-      }
-      if (!discard) {
-        setPickerRevision((r) => r + 1);
-        return;
-      }
-    }
-    setPicked(next);
-  };
-  /** Clientul deschis implicit (primul din listă) rămâne deschis la filtrare cât are modificări nesalvate. */
-  const keepOpenCustomer = () => {
-    if (picked === undefined && unsavedChanges.any()) {
-      setPicked(current);
-    }
-  };
+  const { current, pick, followFilter, pickerKey } = useOpenCustomer(customers.data, rows);
 
   return (
     <div className="page wide purchasing-page sales-panel">
@@ -77,18 +28,18 @@ export function CustomersPage() {
           <div className="sub2">{t('sales.cust.subtitle')}</div>
         </div>
       </div>
-      {user.data?.permissions.includes('Sales.CustomerTerms.Manage') === true && <FormerLimits onPick={(p) => void pick(p)} />}
+      {user.data?.permissions.includes('Sales.CustomerTerms.Manage') === true && <FormerLimits onPick={(p) => pick(p)} />}
       <div className="split">
         <section className="card list-card" aria-label={t('menu.salesCustomers')}>
           <label className="stacked">
             {t('sales.cust.open')}
             <PartnerPicker
-              key={pickerRevision}
+              key={pickerKey}
               value={undefined}
               placeholder={t('sales.cust.openPlaceholder')}
               onChange={(p) => {
                 if (p !== undefined) {
-                  void pick(p);
+                  pick(p);
                 }
               }}
             />
@@ -101,7 +52,7 @@ export function CustomersPage() {
               placeholder={t('sales.cust.search')}
               aria-label={t('sales.cust.search')}
               onChange={(e) => {
-                keepOpenCustomer();
+                followFilter();
                 setSearch(e.target.value);
               }}
             />
@@ -110,7 +61,7 @@ export function CustomersPage() {
                 type="checkbox"
                 checked={onlyBlocked}
                 onChange={(e) => {
-                  keepOpenCustomer();
+                  followFilter();
                   setOnlyBlocked(e.target.checked);
                 }}
               />
@@ -131,21 +82,13 @@ export function CustomersPage() {
               </thead>
               <tbody>
                 {rows.map((c) => (
-                  <tr
-                    key={c.partnerId}
-                    className={c.partnerId === current?.id ? 'current' : ''}
-                    onClick={() => void pick({ id: c.partnerId, name: c.partnerName })}
-                  >
+                  <tr key={c.partnerId} className={c.partnerId === current?.id ? 'current' : ''} onClick={() => pick({ id: c.partnerId, name: c.partnerName })}>
                     <td>
                       <button
                         type="button"
                         className="link-button"
                         aria-current={c.partnerId === current?.id}
-                        onClick={(e) => {
-                          // Randul are aceeasi actiune: fara oprire, confirmarea s-ar cere de doua ori.
-                          e.stopPropagation();
-                          void pick({ id: c.partnerId, name: c.partnerName });
-                        }}
+                        onClick={() => pick({ id: c.partnerId, name: c.partnerName })}
                       >
                         {c.partnerName}
                       </button>

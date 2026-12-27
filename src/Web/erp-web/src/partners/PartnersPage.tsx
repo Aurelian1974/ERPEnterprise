@@ -404,6 +404,7 @@ function NewPartnerPanel({
           lookups={lookups}
           orgLookups={orgLookups}
           section={section}
+          onSection={setSection}
           canManage={canManage}
           canViewPersonalData={false}
           onSaved={(saved) => onSaved(saved.id)}
@@ -528,6 +529,7 @@ function PartnerPanel({
           lookups={lookups}
           orgLookups={orgLookups}
           section={formSection}
+          onSection={open}
           canManage={canManage}
           canViewPersonalData={canViewPersonalData}
           onSaved={() => undefined}

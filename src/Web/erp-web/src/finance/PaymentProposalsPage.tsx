@@ -9,7 +9,7 @@ import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useGuardedSelection } from '../components/useGuardedSelection';
-import { unsavedChanges } from '../components/UnsavedChanges';
+import type { AskScope } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -318,7 +318,8 @@ function DetailBody({ p, user, onDeleted }: { readonly p: ProposalDetail; readon
   );
   const groups = groupByPartner(p.lines);
 
-  const run = exclusive(async (action: () => Promise<unknown>, message: TextKey) => {
+  type Run = [action: () => Promise<unknown>, message: TextKey, asks?: AskScope];
+  const perform = async (...[action, message]: Run) => {
     setError(undefined);
     try {
       await action();
@@ -328,7 +329,8 @@ function DetailBody({ p, user, onDeleted }: { readonly p: ProposalDetail; readon
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  });
+  };
+  const run = exclusive(perform, (...call) => call[2]);
   const toggle = (lineId: number) =>
     setUnchecked((current) => {
       const next = new Set(current);
@@ -538,12 +540,8 @@ function DetailBody({ p, user, onDeleted }: { readonly p: ProposalDetail; readon
             <button
               type="button"
               className="btn primary"
-              onClick={() =>
-                // La aprobare pleacă propunerea salvată: sumele și bifele nesalvate se pierd numai cu acordul utilizatorului (UI-18).
-                void unsavedChanges
-                  .confirmDiscard('form')
-                  .then((discard) => (discard ? run(() => post('/api/finance/payment-proposals/{id}/submit'), 'pp.submitted') : undefined))
-              }
+              // La aprobare pleacă propunerea salvată: sumele și bifele nesalvate se pierd numai cu acordul utilizatorului (UI-18).
+              onClick={() => void run(() => post('/api/finance/payment-proposals/{id}/submit'), 'pp.submitted', 'form')}
             >
               {t('pp.act.submit')}
             </button>

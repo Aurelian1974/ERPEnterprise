@@ -821,11 +821,12 @@ describe('închiderea anului', () => {
 
   it('alt an și închiderea întreabă de suma scrisă', async () => {
     open(1);
-    type(await amount(), '30');
+    // „1.500”, scriere ambiguă (R239), nu oprește acțiunea: după „Renunț” nu mai pleacă nicăieri.
+    type(await amount(), '1.500');
     await expectDirty();
     fireEvent.click(screen.getByText('2025'));
     await answerLeave(false);
-    expect(await amount()).toHaveValue('30');
+    expect(await amount()).toHaveValue('1.500');
     await expectAsks(t('year.close'), 'POST /api/finance/fiscal-years/{year}/close');
     expect(await amount()).toHaveValue('40,00');
     await expectClean();
@@ -886,6 +887,7 @@ describe('închiderea anului', () => {
   it('blocarea anului și alt an întreabă de repartizarea începută', async () => {
     await openAppropriation();
     type(screen.getByLabelText(t('appropriation.decisionNumber')), '12');
+    type(screen.getByLabelText(t('appropriation.amount')), '1.500');
     await expectDirty();
     fireEvent.click(screen.getByText('2025'));
     await answerLeave(false);

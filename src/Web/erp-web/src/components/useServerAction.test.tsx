@@ -50,7 +50,7 @@ function Sheet() {
   return (
     <>
       <output>{JSON.stringify(read.data)}</output>
-      <input aria-label="text" value={text} onChange={(e) => setText(e.target.value)} />
+      <input aria-label="text" className="num" value={text} onChange={(e) => setText(e.target.value)} />
       <button onClick={() => void saving.run(send, 'common.saved', clear)}>salvează</button>
       <button onClick={() => void saving.run(() => Promise.resolve(false), 'common.saved', clear)}>renunță</button>
       <button onClick={() => void document.run(send, () => 'Validat 900')}>validează</button>
@@ -119,6 +119,20 @@ describe('acțiunea unui document salvat', () => {
     await answerLeave(true);
     await waitFor(() => expect(writes).toHaveLength(1));
     await waitFor(() => expect(notify).toHaveBeenCalledExactlyOnceWith('Validat 900'));
+  });
+
+  it('un număr ambiguu din schiță nu oprește acțiunea după „Renunț”: ea nu trimite schița', async () => {
+    showScreen(<Sheet />, { reads: {} });
+    write('1.500');
+    press('salvează');
+    expect(writes).toHaveLength(0);
+    expect(notify).toHaveBeenCalledTimes(1);
+    press('validează');
+    press('validează');
+    await answerLeave(true);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Validat 900'));
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   it('fără modificări pleacă fără întrebare', async () => {
