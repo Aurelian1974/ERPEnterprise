@@ -2,7 +2,7 @@ import { compareDecimals, decimalOf, subtractDecimals } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { usePreview } from '../components/usePreview';
-import { parseDecimal } from './purchasingApi';
+import { parseDecimal, wrongSupplierEmail } from './purchasingApi';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
@@ -624,7 +624,7 @@ export function validateOrder(d: OrderDraft): OrderErrors {
     const pct = parse(d.advancePct);
     if (Number.isNaN(pct) || pct > 100) header.advancePct = 'range';
   }
-  if (d.supplierEmail.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.supplierEmail.trim())) header.supplierEmail = 'invalid';
+  if (wrongSupplierEmail(d.supplierEmail)) header.supplierEmail = 'invalid';
   if (d.lines.length === 0) header.lines = 'required';
   const lines = new Map<number, Partial<Record<LineField, true>>>();
   for (const l of d.lines) {

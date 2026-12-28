@@ -298,6 +298,28 @@ describe('formularele care pleacă după salvare', () => {
       'POST /api/purchasing/quotations',
     ],
   ];
+  it('cererea de ofertă arată adresa greșită pe rândul furnizorului ei, iar cererea nu pleacă', async () => {
+    show(<NewRfqPage />, {});
+    await screen.findByRole('button', { name: t('common.save') });
+    for (const partner of ['8', '9']) {
+      type(input('partener'), partner);
+      await screen.findByRole('cell', { name: partner });
+    }
+    type(input('varianta'), '3');
+    type(input(t('purch.quote.qty')), '2');
+    const contacts = screen.getAllByRole('textbox', { name: t('purch.form.contactEmail') });
+    fireEvent.change(contacts[1] as HTMLElement, { target: { value: 'Ion <ion@exemplu.ro>' } });
+    press('common.save');
+    const wrong = await screen.findByText(t('validation.email'));
+    expect(wrong.closest('tr')).toBe((contacts[1] as HTMLElement).closest('tr'));
+    expect(sent()).toHaveLength(0);
+
+    fireEvent.change(contacts[1] as HTMLElement, { target: { value: 'ion@exemplu.ro' } });
+    expect(screen.queryByText(t('validation.email'))).toBeNull();
+    press('common.save');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+  });
+
   it.each(cases)('%s: păzit până la salvare, apoi deschide documentul fără întrebare', async (_, element, reads, fill, call) => {
     const { router } = show(element, reads);
     await screen.findByRole('button', { name: t('common.save') });

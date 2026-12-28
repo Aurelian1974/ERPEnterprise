@@ -8,7 +8,8 @@
       - verificari.log  compilarea, testele si lint-ul cerute de fisierele atinse, fiecare cu codul de iesire,
                         plus runda si amprenta fisierelor revizuite.
     cerinta.md se scrie inaintea codului: -Init creeaza sablonul (00_Proces/StepDefinition.md) si iese.
-    -Runda 2 pastreaza intai rapoartele si diff-ul rundei 1 cu sufixul -runda1.
+    -Runda <n> (de la 2) pastreaza intai diff-ul, jurnalul si rapoartele rundei dinainte cu sufixul -runda<n-1>. O runda se incheie cu verdict sau,
+    daca o constatare a specialistilor schimba deja pachetul, numai cu rapoartele lor (CodeReview.md, sectiunea 5).
     -TesteSql ruleaza si build/test-sql.ps1 pe proiectele date (cere Docker), daca restul verificarilor a trecut.
     -Verifica nu scrie nimic: confirma, inainte de commit, ca review.md e APROBAT si ca fisierele sunt cele revizuite.
     Scriptul nu repara nimic si nu face commit. Un Host pornit blocheaza compilarea: ./build/dev-stop-backend.ps1.
@@ -25,7 +26,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string] $Pas,
     [switch] $Init,
     [string] $Base = 'HEAD',
-    [ValidateSet(1, 2)][int] $Runda = 1,
+    [ValidateRange(1, 10)][int] $Runda = 1,
     [string[]] $TesteSql = @(),
     [switch] $Verifica
 )
@@ -80,7 +81,7 @@ if ($Verifica) {
 
     $logLines = @(Get-Content $logPath -Encoding utf8)
     $reviewLines = @(Get-Content $reviewPath -Encoding utf8 | ForEach-Object { $_.TrimEnd() })
-    $round = @($logLines | Where-Object { $_ -cmatch '^Runda: [12]$' } | Select-Object -First 1)
+    $round = @($logLines | Where-Object { $_ -cmatch '^Runda: \d+$' } | Select-Object -First 1)
     $problems = [System.Collections.Generic.List[string]]::new()
     if ($logLines.Count -eq 0 -or $logLines[-1] -cne 'REZULTAT: TRECUT') { $problems.Add('verificari.log nu se termina cu REZULTAT: TRECUT') }
     if ($reviewLines -cnotcontains 'Verdict: APROBAT') { $problems.Add('review.md nu are Verdict: APROBAT') }
@@ -123,25 +124,28 @@ if (@($template | Where-Object { "$requirementText".Contains($_) }).Count -gt 0)
     exit 2
 }
 
-if ($Runda -eq 2) {
-    $archivedReview = Join-Path $folder 'review-runda1.md'
-    # review-runda1.md se scrie ultimul: daca exista, arhiva e completa si o rulare repetata nu o atinge.
-    if (-not (Test-Path $archivedReview)) {
-        if (-not (Test-Path $reviewPath)) {
-            Write-Host "prepare-review: runda 2 cere $reviewPath, raportul rundei 1." -ForegroundColor Red
+if ($Runda -gt 1) {
+    $previous = $Runda - 1
+    # Jurnalul se copiaza ultimul: daca exista, arhiva e completa si o rulare repetata nu o atinge.
+    if (-not (Test-Path (Join-Path $folder "verificari-runda$previous.log"))) {
+        # Un raport ramas dintr-o runda mai veche (stratul lui n-a mai fost atins) nu tine de runda dinainte.
+        $reports = @('review-sql.md', 'review-csharp.md', 'review-ui.md', 'review.md' | Where-Object {
+                $path = Join-Path $folder $_
+                (Test-Path $path) -and @(Get-Content $path -Encoding utf8 -TotalCount 10) -cmatch "\bRunda: $previous\s*$"
+            })
+        $isPrevious = (Test-Path $logPath) -and @(Get-Content $logPath -Encoding utf8) -ccontains "Runda: $previous"
+        if ($reports.Count -eq 0 -or -not $isPrevious) {
+            Write-Host "prepare-review: runda $Runda cere pachetul si rapoartele rundei $previous in $folder." -ForegroundColor Red
             exit 2
         }
-        foreach ($name in 'diff.patch', 'review-sql.md', 'review-csharp.md', 'review-ui.md', 'review.md') {
-            $source = Join-Path $folder $name
-            if (Test-Path $source) {
-                $target = [System.IO.Path]::GetFileNameWithoutExtension($name) + '-runda1' + [System.IO.Path]::GetExtension($name)
-                Copy-Item $source (Join-Path $folder $target) -Force
-            }
+        foreach ($name in @('diff.patch') + $reports + @('verificari.log')) {
+            $target = [System.IO.Path]::GetFileNameWithoutExtension($name) + "-runda$previous" + [System.IO.Path]::GetExtension($name)
+            Copy-Item (Join-Path $folder $name) (Join-Path $folder $target) -Force
         }
     }
 }
 elseif (Test-Path $reviewPath) {
-    Write-Host "prepare-review: exista deja $reviewPath. Pentru runda a doua foloseste -Runda 2." -ForegroundColor Yellow
+    Write-Host "prepare-review: exista deja $reviewPath. Pentru runda urmatoare foloseste -Runda <n>." -ForegroundColor Yellow
 }
 
 # git, dotnet si npm scriu UTF-8: fara asta diacriticele din diff si din jurnal ies stricate.

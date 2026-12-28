@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
 import { t } from '../i18n';
-import { applyServerErrors, money } from './forms';
+import { applyServerErrors, isEmailAddress, money, optionalEmail } from './forms';
 
 describe('formulare', () => {
   it('erorile 400 ajung pe câmpuri, fără banner când toate sunt ale formularului', () => {
@@ -26,6 +26,36 @@ describe('formulare', () => {
   it('mesajul erorii vine din „detail”; „title” (numele statusului) e numai rezervă', () => {
     expect(new ApiError(409, { type: 'about:blank', title: 'Conflict', detail: 'Perioada este închisă.' }).message).toBe('Perioada este închisă.');
     expect(new ApiError(404, { title: 'Not Found' }).message).toBe('Not Found');
+  });
+
+  it('adresa de email e numai adresa, ca pe server: fără nume în față și fără paranteze', () => {
+    expect(isEmailAddress('ion.pop+erp@exemplu.ro')).toBe(true);
+    for (const good of ["o'neil@exemplu.ro", 'ion@sub.exemplu.ro']) expect(isEmailAddress(good)).toBe(true);
+    for (const wrong of ['', 'ion', 'ion@exemplu', 'Ion <ion@exemplu.ro>', '<ion@exemplu.ro>', 'ion@exemplu.ro, ana@exemplu.ro', `${'a'.repeat(250)}@b.ro`])
+      expect(isEmailAddress(wrong)).toBe(false);
+    // Aceleași texte ca în EmailAddressesTests (Erp.Core.Tests): serverul le refuză pe toate.
+    for (const wrong of [
+      'ion@exemplu.ro;',
+      'ion@exemplu.ro,',
+      'ion,ana@exemplu.ro',
+      'ion;ana@exemplu.ro',
+      'mailto:ion@exemplu.ro',
+      '.ion@exemplu.ro',
+      'ion..pop@exemplu.ro',
+      'ion@exemplu..ro',
+      'ion@.exemplu.ro',
+      '(ion)@exemplu.ro',
+      'ion[1]@exemplu.ro',
+      'ion"pop@exemplu.ro',
+      'ion\\pop@exemplu.ro',
+      'ion@exem:plu.ro',
+    ])
+      expect(isEmailAddress(wrong), wrong).toBe(false);
+    expect(isEmailAddress('ion@exemplu.ro', 14)).toBe(true);
+    expect(isEmailAddress('ion@exemplu.ro', 13)).toBe(false);
+    expect(optionalEmail.parse(' ion@exemplu.ro ')).toBe('ion@exemplu.ro');
+    expect(optionalEmail.parse('')).toBeNull();
+    expect(optionalEmail.safeParse('<ion@exemplu.ro>').error?.issues.map((i) => i.message)).toEqual([t('validation.email')]);
   });
 
   it('un conflict 409 devine mesajul de sus', () => {

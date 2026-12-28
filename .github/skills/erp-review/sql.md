@@ -9,7 +9,7 @@ Stratul tau: fisierele `*.sql` din diff si SQL-ul din C# din `src/**/Erp.*.Infra
 3. [ReviewSeverity.md](../../../Docs/arhitectura/bune-practici/00_Proces/ReviewSeverity.md).
 4. Daca diff-ul atinge sume, timp, documente validate, numerotare sau concurenta: fisierele potrivite din [05_ERP_Domain](../../../Docs/arhitectura/bune-practici/05_ERP_Domain/Money_Rounding.md), cate unul pentru fiecare tema atinsa.
 
-Apoi `cerinta.md` si `diff.patch` din `artifacts/review/<pas>/` si, in runda 2, `review.md` si `review-sql.md` din runda 1.
+Apoi `cerinta.md` si `diff.patch` din `artifacts/review/<pas>/` si, de la runda 2, `review-runda<n-1>.md` (daca exista) si `review-sql-runda<n-1>.md`.
 
 La urma, fisierele stratului atinse de diff, integral, nu numai liniile schimbate, si definitiile tabelelor, tipurilor si functiilor folosite in ele, cat e nevoie pentru tipuri, null, chei si indecsi. Pentru o procedura, functie, vedere sau tip schimbat, cauta cu Grep toti apelantii, din SQL si din C#.
 
@@ -78,6 +78,7 @@ Daca exista o regula pentru ele, citeaza-i ID-ul; altfel, „defect” cu demons
 ## Testele
 
 - Testele de integrare se citesc, nu se ruleaza. Testul pentru un `THROW` verifica numarul erorii, nu numai ca a aparut o exceptie.
+- Un test al carui rezultat depinde de ziua rularii e constatare: datele pregatite fata de „azi” (`SYSDATETIMEOFFSET`, `Today`) nu trec printr-un capat de luna, de an sau de perioada fara ca testul sa o ceara; demonstratia numeste zilele in care pica.
 - La rotunjiri, asteptarea trebuie sa difere de cea a modului fix. La modul 0 (ToEven), o jumatate desparte modurile numai daca cifra dinaintea ei e para: 0,125 da 0,12 fata de 0,13, dar 0,135 da 0,14 in ambele.
 - Izolarea pe firma se testeaza cu date existente in a doua firma, nu cu un identificator inexistent.
 

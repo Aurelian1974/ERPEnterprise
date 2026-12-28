@@ -9,7 +9,7 @@ Stratul tau: fisierele `*.cs` si `*.csproj` din afara `src/Web`, inclusiv testel
 3. [ReviewSeverity.md](../../../Docs/arhitectura/bune-practici/00_Proces/ReviewSeverity.md).
 4. Daca diff-ul atinge sume, timp, documente validate, numerotare, audit sau concurenta: fisierele potrivite din [05_ERP_Domain](../../../Docs/arhitectura/bune-practici/05_ERP_Domain/Money_Rounding.md), cate unul pentru fiecare tema atinsa.
 
-Apoi `cerinta.md` si `diff.patch` din `artifacts/review/<pas>/` si, in runda 2, `review.md` si `review-csharp.md` din runda 1.
+Apoi `cerinta.md` si `diff.patch` din `artifacts/review/<pas>/` si, de la runda 2, `review-runda<n-1>.md` (daca exista) si `review-csharp-runda<n-1>.md`.
 
 La urma, fisierele stratului atinse de diff, integral, nu numai liniile schimbate. Pentru o comanda, un contract, o interfata sau o metoda publica schimbata, cauta cu Grep toti apelantii si toate implementarile.
 
@@ -80,7 +80,8 @@ Daca exista o regula pentru ele, citeaza-i ID-ul; altfel, „defect” cu demons
 - Un test existent slabit, sters sau sarit (`Skip`, asertiune mai larga, asteptare schimbata) fara justificare in cerinta e constatare.
 - La erori, testul verifica tipul si codul, nu numai ca a aparut o exceptie.
 - La teste care schimba o politica (de exemplu modul de rotunjire): datele se pregatesc inaintea schimbarii, ca diferenta sa vina din codul verificat, iar valoarea initiala se readuce in `finally`.
-- Fara dependenta de ordine, de ora curenta sau de date lasate de alte teste.
+- Fara dependenta de ordine sau de date lasate de alte teste.
+- Fara dependenta de ziua sau de ora rularii: un test care porneste de la „azi” si trece printr-un capat de luna, de an, de perioada inchisa sau de saptamana e constatare, cu zilele in care pica. Cauta `Today`, `GetUtcNow`, `AddDays`, `AddMonths` si zile fixe comparate cu „azi”.
 - Testele de integrare se citesc, nu se ruleaza.
 
 Raspunsul: in forma din [raspuns.md](raspuns.md), cu `Specialist: C#` si identificatorii `R-CS-<nr>`.

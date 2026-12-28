@@ -24,6 +24,7 @@ import {
   validateQuotation,
   validateRequest,
   validateRfq,
+  wrongContact,
   type FormErrors,
   type FormLine,
   type LineError,
@@ -33,7 +34,7 @@ import {
   type RfqSupplier,
 } from './needsForms';
 import { RequestStatus, needsApi, needsKeys, useRequest, type RequestDetail } from './needsApi';
-import { problemText } from './purchasingApi';
+import { SUPPLIER_EMAIL_MAX, problemText } from './purchasingApi';
 import { UomSelect } from './UomSelect';
 
 // Formularele A2 (02.04 A2 3.1, 3.4, 3.5; machetele a2-01, a2-03, a2-04): referatul (nou sau ciorna proprie), cererea de ofertă manuală CO-MAN și
@@ -545,11 +546,17 @@ export function NewRfqPage() {
                       className="cell-input"
                       type="email"
                       value={s.contactEmail}
-                      maxLength={200}
+                      maxLength={SUPPLIER_EMAIL_MAX}
                       placeholder={t('purch.form.contactDefault')}
                       aria-label={t('purch.form.contactEmail')}
+                      aria-invalid={showErrors && wrongContact(s)}
                       onChange={(e) => setSuppliers(suppliers.map((x) => (x.partnerId === s.partnerId ? { ...x, contactEmail: e.target.value } : x)))}
                     />
+                    {showErrors && wrongContact(s) && (
+                      <span className="field-error" role="alert">
+                        {t('validation.email')}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <button

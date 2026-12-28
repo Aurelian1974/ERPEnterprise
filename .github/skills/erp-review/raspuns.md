@@ -3,7 +3,7 @@
 Comun pentru [SQL](sql.md), [C#](csharp.md) si [UI](ui.md). Raspunsul este numai acest text:
 
 ```text
-Specialist: SQL | C# | UI · Pas: <id> · Runda: 1 | 2
+Specialist: SQL | C# | UI · Pas: <id> · Runda: <n>
 Fisiere citite integral: <lista>
 Fisiere citite partial sau necitite: <lista, fiecare cu motivul> (sau „niciunul”)
 
@@ -13,7 +13,7 @@ Fisiere citite partial sau necitite: <lista, fiecare cu motivul> (sau „niciunu
   Corectie propusa: <...>
 (sau „Nicio constatare.”)
 
-## Constatarile rundei 1        (numai in runda 2, fiecare constatare a stratului)
+## Constatarile rundei dinainte        (numai de la runda 2, fiecare constatare a stratului)
 - R-<SQL|CS|UI>-<nr>: rezolvat | nerezolvat
   Dovada: <fisier:linie si ce s-a schimbat sau ce a ramas gresit>
 
@@ -48,11 +48,12 @@ Fisiere citite partial sau necitite: <lista, fiecare cu motivul> (sau „niciunu
 ## Testele
 
 - Testele de integrare se citesc, nu se ruleaza. Faptul ca un criteriu e acoperit numai de ele sau ca nu au fost rulate nu e constatare.
+- Un test al carui rezultat depinde de ziua sau de ora rularii e constatare: demonstratia numeste zilele in care pica sau in care nu mai verifica nimic.
 - Un test care ar trece si fara schimbarea pe care pretinde ca o verifica e constatare: demonstratia arata de ce ar trece. La fel, o asteptare copiata din rezultatul codului, daca se poate demonstra ca e gresita fata de cerinta.
 
-## Runda 2
+## De la runda 2
 
-- Constatarile isi pastreaza identificatorul din runda 1; cele noi continua numerotarea. Prefixul `R-` le deosebeste de ID-urile regulilor (`SQL-16`, `UI-11`).
+- Constatarile isi pastreaza identificatorul din runda dinainte; cele noi continua numerotarea. Rapoartele rundei dinainte sunt fisierele cu sufixul `-runda<n-1>`. Prefixul `R-` le deosebeste de ID-urile regulilor (`SQL-16`, `UI-11`).
 - „Rezolvat” cere dovada in cod. Afirmatia autorului ca a corectat nu e dovada.
 - Verifica si daca o corectie a introdus un defect nou; acesta e o constatare noua.
 

@@ -61,6 +61,10 @@ describe('cererea de ofertă manuală', () => {
     expect(suppliers).toHaveLength(1);
     expect(hasErrors(validateRfq({ ...header, responseDueAt: '2026-12-20', deliveryDate: '2026-12-15' }, lines, suppliers))).toBe(true);
     expect(hasErrors(validateRfq(header, lines, suppliers))).toBe(false);
+    // Adresa scrisă la un furnizor e numai adresa; câmpul gol înseamnă adresa din condițiile lui.
+    for (const contactEmail of ['x', 'Ion <ion@exemplu.ro>', '<ion@exemplu.ro>', 'ion@exemplu.ro;', `${'a'.repeat(190)}@exemplu.ro`])
+      expect(validateRfq(header, lines, [...suppliers, { partnerId: 5, partnerName: 'B', contactEmail }]).header).toEqual({ contactEmail: true });
+    expect(hasErrors(validateRfq(header, lines, [{ partnerId: 5, partnerName: 'B', contactEmail: ' ion@exemplu.ro ' }]))).toBe(false);
   });
 
   it('termenul gol înseamnă implicitul din setări; specificația vine din observațiile liniei', () => {

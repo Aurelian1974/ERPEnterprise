@@ -295,8 +295,4 @@ export function zoneTree(zones: readonly SalesZone[]): { zone: SalesZone; depth:
 /** Normalizare pentru cautare: fara diacritice si fara majuscule. */
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export const errorText = (error: unknown): string => {
-  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : t('app.loadError');
-  const fields = Object.values(error.fieldErrors).flat();
-  return fields.length > 0 ? [...new Set(fields)].join(' · ') : error.message;
-};
+export const errorText = (error: unknown): string => (error instanceof Error ? error.message : t('app.loadError'));

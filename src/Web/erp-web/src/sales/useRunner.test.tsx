@@ -219,6 +219,23 @@ describe('formularele acțiunilor unui document', () => {
     expect(writes.at(-1)?.body).toEqual({ reasonId: 4, note: 'nota' });
   });
 
+  it('trimite numai la o adresă pe care o primește serverul', () => {
+    const sent: (string | null)[] = [];
+    showScreen(<SendForm defaultRecipient="<ion@exemplu.ro>" busy={false} onSend={(_, to) => sent.push(to)} onCancel={() => undefined} />, { reads: {} });
+    const send = screen.getByRole('button', { name: 'Trimite' });
+    expect(send).toBeDisabled();
+    expect(screen.getByRole('textbox')).toBeInvalid();
+    expect(screen.getByText('E-mailul nu este valid.')).toBeVisible();
+    // Câmpul gol cere adresa prin butonul oprit, nu printr-o eroare.
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(send).toBeDisabled();
+    expect(screen.queryByText('E-mailul nu este valid.')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' ion@exemplu.ro ' } });
+    expect(screen.queryByText('E-mailul nu este valid.')).toBeNull();
+    fireEvent.click(send);
+    expect(sent).toEqual(['ion@exemplu.ro']);
+  });
+
   it('adresa propusă nu e o modificare, cea scrisă da', async () => {
     const { router } = showScreen(<SendForm defaultRecipient="a@b.ro" busy={false} onSend={() => undefined} onCancel={() => undefined} />, { reads: {} });
     await expectClean();

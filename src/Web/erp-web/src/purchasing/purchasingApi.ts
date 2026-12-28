@@ -1,13 +1,19 @@
 import { decimalOf } from '../format/money';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
+import { isEmailAddress } from '../components/forms';
 import { t } from '../i18n';
 import type { components } from '../api/schema';
 import { typedNumber } from '../format/typedNumber';
 
 export type PurchaseSettings = components['schemas']['PurchaseSettingsDto'];
 export type SavePurchaseSettings = components['schemas']['SavePurchaseSettings'];
+
+/** Adresa furnizorului pe comandă și pe cererea de ofertă are cel mult 200 de caractere (EmailRules din Achiziții), nu 254 ca în restul sistemului. */
+export const SUPPLIER_EMAIL_MAX = 200;
+/** Adresa scrisă pentru un furnizor e greșită; câmpul gol nu e: înseamnă adresa din condițiile lui sau din fișă. */
+export const wrongSupplierEmail = (text: string) => text.trim() !== '' && !isEmailAddress(text.trim(), SUPPLIER_EMAIL_MAX);
 
 export const purchasingKeys = {
   settings: ['purchasing', 'settings'] as const,
@@ -253,8 +259,4 @@ export function toSaveSettings(d: SettingsDraft): SavePurchaseSettings {
   };
 }
 
-export const problemText = (error: unknown): string => {
-  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : t('app.loadError');
-  const fields = Object.values(error.fieldErrors).flat();
-  return fields.length > 0 ? [...new Set(fields)].join(' · ') : error.message;
-};
+export const problemText = (error: unknown): string => (error instanceof Error ? error.message : t('app.loadError'));

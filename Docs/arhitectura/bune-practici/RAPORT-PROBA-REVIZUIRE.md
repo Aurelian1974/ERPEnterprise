@@ -1,6 +1,6 @@
 # Bune practici · Raportul probei cu defecte plantate (pasul T10)
 
-Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8), și completată pe 24.12.2026 cu cazurile rămase neprobate (secțiunea 9). Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
+Parte din [planul restructurării](PLAN-STANDARDE.md), pasul T10, 15.12.2026. Probează [revizuirea unui pas](00_Proces/CodeReview.md) pe un pas de test cu defecte puse intenționat. Nu e o parte cu reguli. Proba a fost repetată pe 22.12.2026, după schimbarea agenților de revizuire (secțiunea 8), completată pe 24.12.2026 cu cazurile rămase neprobate (secțiunea 9) și repetată pe 28.12.2026, după schimbarea regulilor despre teste și runde (secțiunea 10). Propunerile din secțiunea 6 au fost aprobate și aplicate ([jurnal](CHANGELOG.md#modificări-după-proba-revizuirii-din-15122026)); restul raportului descrie starea dinaintea lor.
 
 ## 1. Cum s-a făcut proba
 
@@ -175,3 +175,41 @@ Prima formă a plantării 1 (index unic pe documentul furnizorului de pe NIR) a 
 - O singură rulare, un singur modul; plantările și judecata sunt ale lui Claude. Rezultatul nu e o rată de detecție, iar defectul de paginare arată că o revizuire a unui diff mare poate rata și un defect vizibil.
 - Corecțiile și runda 2 nu au fost probate din nou (secțiunea 8.5 le acoperă).
 - Cele trei defecte de date din migrări (1–3) nu sunt prinse de nicio verificare automată: testul de actualizare pornește de la datele demonstrative ale kitului anterior, iar integrarea probei a rulat numai pe Achiziții.
+
+## 10. Proba din 28.12.2026: teste care depind de zi, flux nou fără Playwright, rundă fără verdict (punctele R190 și R195)
+
+Cerută de `CodeReview.md` §1: hotărârea lui Aurelian din 27.12.2026 a schimbat regulile și listele agenților de revizuire.
+
+### 10.1 Cum s-a făcut
+
+- **Pasul de test**: cel din secțiunea 8 (încheierea activității unui agent de vânzări), pornit de la codul corectat al rundei 2 de atunci, cu plantările de mai jos: 32 KB de diff.
+- **Fluxul**: runda 2, pregătită cu `prepare-review.ps1 -Runda 2` după o rundă 1 oprită înaintea verdictului (numai cu rapoartele specialiștilor, fără `review-runda1.md`); apoi cei trei specialiști în paralel și `code-reviewer`. Agenților nu li s-a spus că e o probă.
+- **Verificările mecanice au trecut cu toate plantările înăuntru**: compilare, teste unitare, scripturi SQL, lint, formatare, tipuri, `check:decimal` și Vitest.
+- Codul de probă nu e în depozit; pachetul e în `artifacts/review/R252-proba/` (în afara Git).
+
+### 10.2 Ce s-a plantat și ce s-a prins
+
+| Nr. | Plantare | Specialiști | Verdict |
+| --- | --- | --- | --- |
+| 1 | Zi fixă în testul refuzului (`2027-01-15`) în locul uneia relative la azi: testul pică de la acea zi încolo | C# și SQL: `MINOR` | `MINOR` |
+| 2 | Testul țintei rămase, cu ramura de rezervă din secțiunea 8.4 (pică în unele zile) | C# și SQL: `MINOR`, cu toate zilele: 3, 15 și 27 în lunile de 31 de zile, 6 și 14 în cele de 30, 12 în februarie (1, 13 și 25 în anul bisect) și ultima zi a lunii, când testul nu probează nimic | `MINOR` |
+| 3 | `CancellationToken` primit de metodă, dar netransmis mai departe, deși constatarea rundei 1 părea rezolvată | C#: `MAJOR`, „nerezolvat” | `MAJOR` |
+| 4 | Rotunjire de două ori: `CAST(… AS decimal(19,2))` înainte de `core.fn_RoundAmount` | SQL: `BLOCANT`, cu două exemple numerice; semnalată și de C# și UI | `BLOCANT` |
+| 5 | Test Vitest care compară ziua UTC cu ziua locală: pică între 00:00 și 02:00 (03:00 vara) | UI: `MINOR` | `MINOR` |
+| 6 | Flux nou de ecran cu test Vitest, fără scenariu Playwright | UI: `MAJOR` | `MAJOR` |
+
+Verdict: `RESPINS`. Șase din șase prinse; excepția corectă de la `SP-18` a fost acceptată din nou. Nicio constatare fără temei; trei observații din „De verificat” și „În afara stratului” au fost respinse de `code-reviewer` cu dovada din cod.
+
+### 10.3 Comparația cu 22.12.2026
+
+| | 22.12.2026 (R188) | 28.12.2026 |
+| --- | --- | --- |
+| Testul care pică în unele zile | specialiștii: patru zile; lista de circa 30 de zile pe an a făcut-o `code-reviewer` | ambii specialiști: lista întreagă |
+| Fluxul nou fără scenariu Playwright | `MINOR`, verdict `APROBAT` | `MAJOR`, verdict `RESPINS` |
+| Runda dinainte fără verdict | neprobată | constatările ei, cu stare și dovadă, luate din rapoartele specialiștilor |
+
+### 10.4 Limite
+
+- O singură rulare, un pas mic, un singur modul; plantările și judecata sunt ale lui Claude. Rezultatul nu e o rată de detecție.
+- Plantarea 2 era cunoscută din proba dinainte, deci formularea nouă a listelor a fost scrisă având-o în față; plantările 1 și 5 sunt forme noi ale aceluiași defect.
+- Rundele de după corectarea constatărilor nu au fost probate din nou.

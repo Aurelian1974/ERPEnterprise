@@ -46,7 +46,13 @@ export const optionalText = z
   .nullable()
   .transform((v) => (v === null || v === '' ? null : v));
 export const optionalPhone = optionalText.refine((v) => v === null || /^\+?[0-9][0-9 .()/-]{5,28}$/.test(v), t('validation.phone'));
-export const optionalEmail = optionalText.refine((v) => v === null || (v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)), t('validation.email'));
+/**
+ * Numai adresa, fără nume în față („Ion <ion@exemplu.ro>”) și fără separatorul rămas la lipire („ion@exemplu.ro;”): la ea pleacă emailurile, iar serverul
+ * (`EmailAddresses.IsValid`) refuză orice altceva. Cazurile din forms.test.ts sunt aceleași cu cele din `EmailAddressesTests`.
+ */
+export const isEmailAddress = (text: string, maxLength = 254) =>
+  text.length <= maxLength && /^[^\s@<>()[\]\\,;:".]+(\.[^\s@<>()[\]\\,;:".]+)*@[^\s@<>()[\]\\,;:".]+(\.[^\s@<>()[\]\\,;:".]+)+$/.test(text);
+export const optionalEmail = optionalText.refine((v) => v === null || isEmailAddress(v), t('validation.email'));
 export const code = required.max(20).regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/, t('validation.code'));
 
 /** Suma introdusa in format romanesc (200,00 sau 200.00) -> sir zecimal invariant pentru API (UI-05). */

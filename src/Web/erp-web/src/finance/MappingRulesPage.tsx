@@ -588,7 +588,8 @@ function RuleForm({
       <ErrorBanner message={error} />
       {canManage && (
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => void save()}>
+          {/* Contul sursă se caută în planul românesc: până se citește, orice cont ar părea inexistent. */}
+          <button type="button" className="btn primary" disabled={kind !== 2 && ro.data === undefined} onClick={() => void save()}>
             {t('common.save')}
           </button>
         </div>

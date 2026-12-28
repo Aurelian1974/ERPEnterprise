@@ -27,15 +27,15 @@ Un strat fara fisiere in diff nu primeste specialist. Scripturile, configurarile
 
 ## 4. Salvarea
 
-Fiecare raspuns se salveaza **neschimbat** ca `artifacts/review/<id>/review-<domeniu>.md` (`sql`, `csharp`, `ui`). Agentul principal nu filtreaza, nu reformuleaza si nu decide ce constatari conteaza. `code-reviewer` porneste dupa salvarea tuturor rapoartelor, si in runda 1: fara `review.md` nu exista runda 2.
+Fiecare raspuns se salveaza **neschimbat** ca `artifacts/review/<id>/review-<domeniu>.md` (`sql`, `csharp`, `ui`). Agentul principal nu filtreaza, nu reformuleaza si nu decide ce constatari conteaza. `code-reviewer` porneste dupa salvarea tuturor rapoartelor, in fiecare runda. Constatarile nu se repara inaintea verdictului, ca `code-reviewer` sa le adune pe toate intr-o singura runda; daca totusi se corecteaza ceva, runda se incheie acolo si urmeaza una noua (sectiunea 6), cu toti specialistii.
 
 ## 5. Verdictul
 
-Ruleaza ultimul `code-reviewer` (Copilot: `erp-reviewer`), cu `Pas: <id>. Runda: <n>. Pachetul este in artifacts/review/<id> (cerinta.md, diff.patch, verificari.log, review-*.md[, review.md cu runda 1]).` El urmeaza [verdict.md](verdict.md) si intoarce raportul unic ([ReviewReport.md](../../../Docs/arhitectura/bune-practici/00_Proces/ReviewReport.md)), salvat ca `review.md`.
+Ruleaza ultimul `code-reviewer` (Copilot: `erp-reviewer`), cu `Pas: <id>. Runda: <n>. Pachetul este in artifacts/review/<id> (cerinta.md, diff.patch, verificari.log, review-*.md[, rapoartele cu sufixul -runda<n-1>]).` El urmeaza [verdict.md](verdict.md) si intoarce raportul unic ([ReviewReport.md](../../../Docs/arhitectura/bune-practici/00_Proces/ReviewReport.md)), salvat ca `review.md`.
 
-## 6. Runda 2
+## 6. Runda urmatoare
 
-Dupa corectii: `./build/prepare-review.ps1 -Pas <id> -Runda 2`, care pastreaza runda 1 cu sufixul `-runda1` si rescrie `diff.patch` si `verificari.log`. Rapoartele rundei 1 raman la locul lor pana le citesc agentii rundei 2. Repornesc specialistii tuturor straturilor atinse de noul diff, apoi `code-reviewer`. Doua runde `RESPINS` opresc pasul si ajung la Aurelian, cu `review-runda1.md` si `review.md`.
+Dupa corectii, facute la verdict sau inaintea lui: `./build/prepare-review.ps1 -Pas <id> -Runda <n>`, care pastreaza runda dinainte cu sufixul `-runda<n-1>` si rescrie `diff.patch` si `verificari.log`. Agentii citesc rapoartele rundei dinainte din fisierele cu sufix. Repornesc specialistii tuturor straturilor atinse de noul diff, nu numai cel care a gasit problema, apoi `code-reviewer`. Doua runde care au cerut corectii opresc pasul si ajung la Aurelian, cu rapoartele ambelor runde.
 
 ## 7. Dupa verdict
 

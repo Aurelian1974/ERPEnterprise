@@ -1,10 +1,10 @@
 # Bune practici · Raportul de revizuire
 
-Parte din [Bune practici](../BUNE_PRACTICI.md). Forma textului pe care îl întoarce [agentul de revizuire](CodeReview.md); se salvează ca `artifacts/review/<pas>/review.md`. Stare: forma e cerută de Aurelian (15.12.2026); secțiunile „Constatările rundei 1”, „Dovedite după push” și „Note pentru apelant” au fost adăugate după [proba cu defecte plantate](../RAPORT-PROBA-REVIZUIRE.md) (decizia DS26).
+Parte din [Bune practici](../BUNE_PRACTICI.md). Forma textului pe care îl întoarce [agentul de revizuire](CodeReview.md); se salvează ca `artifacts/review/<pas>/review.md`. Stare: forma e cerută de Aurelian (15.12.2026); secțiunile „Constatările rundei dinainte” (până pe 28.12.2026, „Constatările rundei 1”), „Dovedite după push” și „Note pentru apelant” au fost adăugate după [proba cu defecte plantate](../RAPORT-PROBA-REVIZUIRE.md) (decizia DS26).
 
 ```text
 Verdict: APROBAT | RESPINS
-Runda: 1 | 2
+Runda: <n>
 Pas: <identificator>
 
 ## Constatări
@@ -12,7 +12,7 @@ Pas: <identificator>
 - [MAJOR]   ...
 - [MINOR]   ...
 
-## Constatările rundei 1
+## Constatările rundei dinainte
 - <constatarea, pe scurt> — rezolvat | nerezolvat — <fișier>:<linie>
 
 ## Excepții acceptate
@@ -30,7 +30,7 @@ Pas: <identificator>
 ```
 
 - `Verdict: RESPINS` dacă există cel puțin o constatare `BLOCANT` sau `MAJOR` ([severități](ReviewSeverity.md)).
-- Fără constatări, secțiunea spune „Nicio constatare.”; secțiunile goale se păstrează, cu „Niciuna.”. „Constatările rundei 1” apare numai în runda 2, iar „Note pentru apelant” numai când are conținut; alte secțiuni nu se adaugă.
+- Fără constatări, secțiunea spune „Nicio constatare.”; secțiunile goale se păstrează, cu „Niciuna.”. „Constatările rundei dinainte” apare numai de la runda 2, iar „Note pentru apelant” numai când are conținut; alte secțiuni nu se adaugă.
 - „Dovedite după push” numește criteriile care cer test de integrare: testul a fost citit, nu rulat ([revizuire](CodeReview.md), secțiunea 4). Un test care ar trece și fără schimbarea verificată nu se trece aici; e constatare.
 - Notele pentru apelant nu sunt constatări și nu schimbă verdictul; ce e defect sau regulă încălcată stă la „Constatări”. Un defect demonstrat nu se coboară la note.
 - Apelantul scrie rezultatul fiecărei note „neverificat” înainte de commit sau, dacă cere test de integrare, imediat după push.
@@ -38,4 +38,4 @@ Pas: <identificator>
 - O omisiune (apelant neactualizat, migrare sau test absent) se raportează la linia din diff care o face necesară, cu numele fișierului în care lipsește schimbarea.
 - Excepție de la linie: constatarea despre pachetul de revizuire (fișier lipsă, `verificari.log` fără `REZULTAT: TRECUT`, raport de specialist lipsă sau incomplet) numește fișierul din pachet, fără linie.
 - Prefixul `R-` deosebește constatările specialiștilor de identificatorii regulilor. O problemă găsită de doi specialiști apare o singură dată, cu ambii identificatori.
-- În runda 2 se verifică întâi constatările rundei 1, fiecare cu starea ei în secțiunea proprie, apoi schimbările făcute pentru ele; „Constatări” cuprinde numai ce e încă deschis sau nou. „Rezolvat” cere dovada în cod, la linia indicată.
+- De la runda 2 se verifică întâi constatările rundei dinainte (din `review-runda<n-1>.md` sau, dacă runda s-a oprit înaintea verdictului, din rapoartele specialiștilor cu același sufix), fiecare cu starea ei în secțiunea proprie, apoi schimbările făcute pentru ele; „Constatări” cuprinde numai ce e încă deschis sau nou. „Rezolvat” cere dovada în cod, la linia indicată.

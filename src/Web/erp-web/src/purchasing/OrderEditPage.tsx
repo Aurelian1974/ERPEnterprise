@@ -37,7 +37,7 @@ import {
   useOrderSupplierTerms,
 } from './ordersApi';
 import { UomSelect } from './UomSelect';
-import { problemText } from './purchasingApi';
+import { SUPPLIER_EMAIL_MAX, problemText } from './purchasingApi';
 import { trailKeys } from './trailApi';
 import { todayIso } from '../format/date';
 
@@ -285,6 +285,7 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
                 className="cell-input"
                 type="email"
                 value={draft.supplierEmail}
+                maxLength={SUPPLIER_EMAIL_MAX}
                 placeholder={terms.data?.orderEmail ?? terms.data?.partnerEmail ?? t('purch.order.edit.fromSupplier')}
                 onChange={(e) => set({ supplierEmail: e.target.value })}
               />

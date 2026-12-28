@@ -1,7 +1,7 @@
 import { decimalOf, decimalOrNull } from '../format/money';
 import type { components } from '../api/schema';
 import type { ApprovalRuleInput } from './needsApi';
-import { parseDecimal } from './purchasingApi';
+import { parseDecimal, wrongSupplierEmail } from './purchasingApi';
 
 type S = components['schemas'];
 export type SavePurchaseRequest = S['SavePurchaseRequest'];
@@ -152,13 +152,17 @@ export interface RfqHeader {
   readonly message: string;
 }
 
-export type RfqField = 'suppliers' | 'responseDueAt';
+export type RfqField = 'suppliers' | 'responseDueAt' | 'contactEmail';
+
+/** Adresa scrisă la un furnizor nu e bună; câmpul gol înseamnă adresa din condițiile lui. */
+export const wrongContact = (s: RfqSupplier) => wrongSupplierEmail(s.contactEmail);
 
 /** Cererea are cel puțin o linie și un furnizor invitat; termenul de răspuns gol = implicitul din setări. */
 export function validateRfq(h: RfqHeader, lines: readonly FormLine[], suppliers: readonly RfqSupplier[]): FormErrors<RfqField> {
   const header: Partial<Record<RfqField | 'lines', true>> = {};
   if (lines.length === 0) header.lines = true;
   if (suppliers.length === 0) header.suppliers = true;
+  if (suppliers.some(wrongContact)) header.contactEmail = true;
   if (h.responseDueAt !== '' && h.deliveryDate !== '' && h.responseDueAt > h.deliveryDate) header.responseDueAt = true;
   return { header, lines: collect(lines, (l) => lineErrors(l, { allowFreeText: true, priceRequired: false })) };
 }

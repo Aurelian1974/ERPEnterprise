@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
+import { isEmailAddress } from '../components/forms';
 import { LoadError } from '../components/LoadError';
 import type { DocumentVersion } from '../components/useDocumentVersion';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -184,7 +185,8 @@ export function SendForm({
   const [channel, setChannel] = useState<number>(defaultRecipient === null ? Channel.manual : Channel.email);
   const [recipient, setRecipient] = useState(defaultRecipient ?? '');
   useDraftGuard([channel, recipient], ACTION_FORM);
-  const emailMissing = channel === Channel.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient.trim());
+  const emailMissing = channel === Channel.email && !isEmailAddress(recipient.trim());
+  const emailWrong = emailMissing && recipient.trim() !== '';
   return (
     <div className="banner info reason-form">
       <div className="grid g3">
@@ -198,13 +200,12 @@ export function SendForm({
         {channel === Channel.email && (
           <label className="stacked">
             {t('sales.doc.recipient')} *
-            <input
-              className="cell-input"
-              type="email"
-              value={recipient}
-              aria-invalid={emailMissing && recipient !== ''}
-              onChange={(e) => setRecipient(e.target.value)}
-            />
+            <input className="cell-input" type="email" value={recipient} aria-invalid={emailWrong} onChange={(e) => setRecipient(e.target.value)} />
+            {emailWrong && (
+              <span className="field-error" role="alert">
+                {t('validation.email')}
+              </span>
+            )}
           </label>
         )}
       </div>

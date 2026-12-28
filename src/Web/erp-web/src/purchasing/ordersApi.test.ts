@@ -214,6 +214,14 @@ describe('formularul comenzii manuale', () => {
     expect(validateOrder(d).header).toMatchObject({ requestedDate: 'order', advancePct: 'range', paymentTermDays: 'invalid', lines: 'required' });
   });
 
+  it('adresa furnizorului e numai adresa, fără nume în față; goală înseamnă cea din condiții', () => {
+    // Serverul primește cel mult 200 de caractere: 190 + „@exemplu.ro” are 201, 189 + „@exemplu.ro” are 200.
+    for (const supplierEmail of ['x', 'Ion <ion@exemplu.ro>', '<ion@exemplu.ro>', 'ion@exemplu.ro;', `${'a'.repeat(190)}@exemplu.ro`])
+      expect(validateOrder({ ...filled(), supplierEmail }).header).toEqual({ supplierEmail: 'invalid' });
+    for (const supplierEmail of ['', ' ion@exemplu.ro ', `${'a'.repeat(189)}@exemplu.ro`])
+      expect(validateOrder({ ...filled(), supplierEmail }).header).toEqual({});
+  });
+
   it('trimite numerele ca numere, prețul gol ca propus și fără livrări pentru o linie nouă', () => {
     const body = toSaveOrder(filled());
     expect(body).toMatchObject({

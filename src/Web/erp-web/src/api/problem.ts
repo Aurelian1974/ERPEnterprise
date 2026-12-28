@@ -3,7 +3,10 @@ import { t } from '../i18n';
 /** Antetul firmei pe care se verifica permisiunile; 0 = nivelul instalarii (grupuri si firme noi). */
 export const companyHeader = 'X-Company-Id';
 
-/** Eroarea unui apel API, din ProblemDetails (NET-10): mesajul in „detail” (RFC 9457), codul stabil, erorile pe camp. */
+/**
+ * Eroarea unui apel API, din ProblemDetails (NET-10): mesajul in „detail” (RFC 9457), codul stabil, erorile pe camp. La o cerere refuzata la validare,
+ * „detail” spune doar ca datele nu sunt valide, deci mesajul e cel al campurilor (unice, unite cu „ · ”): orice ecran care il arata spune si motivul.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
@@ -11,25 +14,19 @@ export class ApiError extends Error {
 
   constructor(status: number, problem: unknown) {
     const body = typeof problem === 'object' && problem !== null ? (problem as Record<string, unknown>) : {};
+    const fieldErrors = typeof body.errors === 'object' && body.errors !== null ? (body.errors as Record<string, string[]>) : {};
+    const messages = [...new Set(Object.values(fieldErrors).flat())];
     // „title” e numele statusului HTTP; ramane rezerva pentru raspunsurile fara „detail”.
-    super(typeof body.detail === 'string' ? body.detail : typeof body.title === 'string' ? body.title : t('app.loadError'));
+    const general = typeof body.detail === 'string' ? body.detail : typeof body.title === 'string' ? body.title : t('app.loadError');
+    super(messages.length > 0 ? messages.join(' · ') : general);
     this.status = status;
     this.code = typeof body.code === 'string' ? body.code : undefined;
-    this.fieldErrors = typeof body.errors === 'object' && body.errors !== null ? (body.errors as Record<string, string[]>) : {};
+    this.fieldErrors = fieldErrors;
   }
 }
 
-/**
- * Mesajul unei erori pentru un banner, cand formularul nu are campuri legate de server: erorile pe camp (unice, unite cu „ · ”),
- * altfel titlul; o eroare care nu vine de la API devine `fallback`.
- */
-export function problemMessage(error: unknown, fallback: string = t('common.notSaved')): string {
-  if (!(error instanceof ApiError)) {
-    return fallback;
-  }
-  const messages = Object.values(error.fieldErrors).flat();
-  return messages.length > 0 ? [...new Set(messages)].join(' · ') : error.message;
-}
+/** Mesajul unei erori pentru un banner; o eroare care nu vine de la API devine `fallback`. */
+export const problemMessage = (error: unknown, fallback: string = t('common.notSaved')): string => (error instanceof ApiError ? error.message : fallback);
 
 /**
  * Ca `problemMessage`, dar o eroare aruncata de ecran inainte de cerere („suma nu e valida”) isi pastreaza textul: `fallback` e numai

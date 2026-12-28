@@ -2,6 +2,16 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Rundele revizuirii și testele din 28.12.2026
+
+Făcută de Claude pe 28.12.2026 (R190 și R195 din [Rămase generale](../RAMASE-GENERALE.md)), după hotărârea lui Aurelian din 27.12.2026. Nicio regulă nouă. Probată din nou cu defecte plantate: [raportul probei](RAPORT-PROBA-REVIZUIRE.md), secțiunea 10.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| [Revizuirea](00_Proces/CodeReview.md) §3, §5, [raportul](00_Proces/ReviewReport.md) | O corecție făcută după rapoartele specialiștilor, dar înaintea verdictului, încheie runda: pachet nou și toți specialiștii. Rundele se numără fără limita de două în script (`prepare-review.ps1 -Runda <n>`), iar rapoartele rundei dinainte se citesc din fișierele cu sufixul `-runda<n-1>` | La R141, după corecție a repornit numai specialistul UI, iar procedura nu spunea dacă e admis |
+| [Revizuirea](00_Proces/CodeReview.md) §4.6, [severitățile](00_Proces/ReviewSeverity.md) | Un flux nou de ecran fără scenariu Playwright e `MAJOR`, chiar dacă are test Vitest | `TST-08` e regulă recomandată, deci lipsa scenariului nu oprea verdictul |
+| [Revizuirea](00_Proces/CodeReview.md) §4.6, listele specialiștilor | Un test al cărui rezultat depinde de ziua sau de ora rulării e constatare, cu zilele în care pică | În proba R188, un test corectat pica în circa 30 de zile pe an, iar specialiștii au găsit patru |
+
 ## Sursele regulilor de securitate din 25.12.2026
 
 Făcută de Claude pe 25.12.2026 (R74 din [Rămase generale](../RAMASE-GENERALE.md)), aprobată de Aurelian în aceeași zi. Nicio regulă nouă. Ce spune fiecare sursă și ce rămâne decizie proprie: [raportul](RAPORT-BIBLIOGRAFIE-SECURITATE.md).

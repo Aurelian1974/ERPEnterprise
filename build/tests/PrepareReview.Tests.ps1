@@ -45,16 +45,16 @@ Describe 'prepare-review.ps1' {
         $LASTEXITCODE | Should -Be 2
     }
 
-    It 'iese cu 2 la -Runda 2 cand raportul rundei 1 lipseste, fara sa scrie pachetul' {
+    It 'iese cu 2 la -Runda 2 cand rapoartele rundei 1 lipsesc, fara sa scrie pachetul' {
         # Starea proprie: o cerinta completata, ca iesirea sa vina din ramura rundei 2, nu din lipsa cerintei.
         New-Item -ItemType Directory -Force $script:Folder | Out-Null
         Set-Content $script:Requirement 'cerinta completata' -Encoding utf8
-        Remove-Item (Join-Path $script:Folder 'review.md'), (Join-Path $script:Folder 'review-runda1.md') -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path $script:Folder 'review.md'), (Join-Path $script:Folder 'verificari-runda1.log') -ErrorAction SilentlyContinue
         $output = (& pwsh -NoProfile -File $script:Script -Pas $script:Step -Runda 2) -join "`n"
         $LASTEXITCODE | Should -Be 2
         $output | Should -Match 'runda 2 cere'
         Test-Path (Join-Path $script:Folder 'diff.patch') | Should -BeFalse
-        Test-Path (Join-Path $script:Folder 'review-runda1.md') | Should -BeFalse
+        Test-Path (Join-Path $script:Folder 'verificari-runda1.log') | Should -BeFalse
     }
 
     It 'iese cu 1 la -Verifica fara jurnal si fara raport' {
@@ -145,6 +145,52 @@ exit 0
 
         Set-Review 'APROBAT' 2
         (Invoke-Prepare '-Verifica').Code | Should -Be 0
+    }
+
+    It 'trece la runda urmatoare si fara verdict, cu rapoartele specialistilor din runda dinainte' {
+        # Runda 1: numai specialistul SQL; constatarea lui schimba pachetul, deci nu se cere verdict (CodeReview.md, sectiunea 5).
+        Set-Content (Join-Path $script:Package 'review-sql.md') 'Specialist: SQL · Pas: P1 · Runda: 1' -Encoding utf8
+        Set-Content (Join-Path $script:Trial 'nota.md') 'v3'
+        (Invoke-Prepare '-Runda', '2').Code | Should -Be 0
+        Get-Content (Join-Path $script:Package 'review-sql-runda1.md') | Should -Match 'Runda: 1$'
+        Get-Content (Join-Path $script:Package 'verificari-runda1.log') | Should -Contain 'Runda: 1'
+
+        # Runda 2 n-a primit inca niciun raport: cel din runda 1 nu tine locul lui.
+        $early = Invoke-Prepare '-Runda', '3'
+        $early.Code | Should -Be 2
+        $early.Output | Should -Match 'rapoartele rundei 2'
+
+        # O runda sarita nu trece: niciun raport nu e al rundei 3.
+        (Invoke-Prepare '-Runda', '4').Code | Should -Be 2
+
+        Set-Content (Join-Path $script:Package 'review-csharp.md') 'Specialist: C# · Pas: P1 · Runda: 2' -Encoding utf8
+        Set-Content (Join-Path $script:Trial 'nota.md') 'v4'
+        (Invoke-Prepare '-Runda', '3').Code | Should -Be 0
+        Test-Path (Join-Path $script:Package 'review-csharp-runda2.md') | Should -BeTrue
+        Test-Path (Join-Path $script:Package 'review-sql-runda2.md') | Should -BeFalse
+        Get-Content (Join-Path $script:Package 'diff-runda2.patch') -Raw | Should -Match '\+v3'
+        Set-Review 'APROBAT' 3
+        (Invoke-Prepare '-Verifica').Code | Should -Be 0
+    }
+
+    It 'refuza rapoartele unei runde al carei pachet nu a fost regenerat' {
+        # Raportul spune runda 2, dar jurnalul si diff-ul din folder sunt inca ale rundei 1 (R195).
+        Set-Review 'RESPINS' 2
+        $stale = Invoke-Prepare '-Runda', '3'
+        $stale.Code | Should -Be 2
+        $stale.Output | Should -Match 'cere pachetul si rapoartele rundei 2'
+        Test-Path (Join-Path $script:Package 'review-runda2.md') | Should -BeFalse
+    }
+
+    It 'pastreaza arhiva cand aceeasi runda se ruleaza din nou' {
+        Set-Review 'RESPINS' 1
+        $first = Get-Content (Join-Path $script:Package 'diff.patch') -Raw
+        foreach ($text in 'v3', 'v4') {
+            Set-Content (Join-Path $script:Trial 'nota.md') $text
+            (Invoke-Prepare '-Runda', '2').Code | Should -Be 0
+        }
+        Get-Content (Join-Path $script:Package 'diff-runda1.patch') -Raw | Should -Be $first
+        Get-Content (Join-Path $script:Package 'diff.patch') -Raw | Should -Match '\+v4'
     }
 
     It 'refuza la -Verifica un raport mai vechi decat jurnalul' {

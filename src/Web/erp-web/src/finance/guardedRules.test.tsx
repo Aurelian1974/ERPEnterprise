@@ -90,13 +90,45 @@ describe('regulile de mapare', () => {
   };
   const permissions = ['Fin.Mapping.Manage'];
   const show = () => showScreen(<MappingRulesPage />, { reads, permissions, writes: { [`${rulesPath}/{ruleId}`]: { id: 1, rowVersion: 'NOU' } } });
+  /** Salvarea așteaptă planul românesc, în care caută contul sursă. */
+  const chartRead = () => waitFor(() => expect(screen.getByRole('button', { name: t('common.save') })).toBeEnabled());
   const openFirst = async () => {
     const view = show();
     fireEvent.click(await screen.findByText(/T1/));
     await screen.findByDisplayValue('Prima');
+    await chartRead();
     await expectClean();
     return view;
   };
+
+  it('până se citește planul românesc salvarea e oprită, ca un cont bun să nu pară inexistent', async () => {
+    const chart = held();
+    showScreen(<MappingRulesPage />, {
+      reads: {
+        ...reads,
+        '/api/finance/gl-accounts': async (init?: { params: { query: { chartId?: number } } }) => {
+          if (init?.params.query.chartId === undefined) await chart.gate;
+          return reads['/api/finance/gl-accounts'];
+        },
+      },
+      permissions,
+      writes: { [`${rulesPath}/{ruleId}`]: { id: 1, rowVersion: 'NOU' } },
+    });
+    fireEvent.click(await screen.findByText(/T1/));
+    type(await screen.findByLabelText(t('map.note')), 'Schimbată');
+    await expectDirty();
+    expect(screen.getByRole('button', { name: t('common.save') })).toBeDisabled();
+    press(t('common.save'));
+    expect(screen.queryByText(t('map.unknownSource'))).toBeNull();
+    // Regula pe interval de conturi nu caută în plan.
+    type(field(t('map.sourceKind')), '2');
+    expect(screen.getByRole('button', { name: t('common.save') })).toBeEnabled();
+    type(field(t('map.sourceKind')), '1');
+    expect(screen.getByRole('button', { name: t('common.save') })).toBeDisabled();
+    await chart.open();
+    await chartRead();
+    await expectSaveCycle(() => press(t('common.save')));
+  });
 
   it('regula deschisă cere confirmare la altă regulă, la una nouă și la alt plan, până la salvarea reușită', async () => {
     await openFirst();
@@ -126,6 +158,7 @@ describe('regulile de mapare', () => {
     const percent = await screen.findByLabelText(t('map.percent'));
     expect(percent).toHaveDisplayValue(/^62,50?$/);
     type(percent, '37,5');
+    await chartRead();
     await expectSaveCycle(() => press(t('common.save')));
     expect(writes.at(-1)?.body).toMatchObject({ targets: [{ accountId: 11, percent: '37.5' }] });
   });
@@ -152,6 +185,7 @@ describe('regulile de mapare', () => {
     press(t('map.new'));
     await screen.findByRole('heading', { name: t('map.new') });
     await waitFor(() => expect(within(field(t('map.col.target'))).getAllByRole('option')).toHaveLength(2));
+    await chartRead();
     await expectClean();
     type(field(t('map.source.1')), '628');
     await expectSaveCycle(() => press(t('common.save')));
@@ -163,6 +197,7 @@ describe('regulile de mapare', () => {
     await screen.findByText(/T1/);
     press(t('map.new'));
     await waitFor(() => expect(within(field(t('map.col.target'))).getAllByRole('option')).toHaveLength(2));
+    await chartRead();
     type(field(t('map.source.1')), '628');
     const list = slowly(reads[rulesPath]);
     changeReads({ [rulesPath]: list.read });
