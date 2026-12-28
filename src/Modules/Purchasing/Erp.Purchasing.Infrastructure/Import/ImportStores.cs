@@ -69,10 +69,11 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
     }
 
     public async Task<IReadOnlyList<CustomsDeclarationRow>> ListAsync(int companyId, DateOnly? from, DateOnly? to, CustomsDeclarationStatus? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<CustomsDeclarationRow>(session.Proc("purch.usp_CustomsDeclaration_List", new
+        await KeysetPages.ReadAllAsync<CustomsDeclarationRow>(last => session.Connection.QueryAsync<CustomsDeclarationRow>(
+            session.Proc("purch.usp_CustomsDeclaration_List", new
             {
-                CompanyId = companyId, From = from, To = to, Status = (byte?)status,
-            }, ct)).ConfigureAwait(false))];
+                CompanyId = companyId, From = from, To = to, Status = (byte?)status, AfterDate = last?.DeclarationDate, AfterId = last?.Id, Take = KeysetPages.Size,
+            }, ct))).ConfigureAwait(false);
 
     public async Task<CostSourcePage<CustomsDeclarationRow>> RegisterAsync(int companyId, CostSourceSearch search, CancellationToken ct)
     {
@@ -219,12 +220,14 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore, IImp
     public async Task<ImportShipmentDto?> GetShipmentAsync(int companyId, long id, CancellationToken ct) =>
         (await Shipments(companyId, id, false, ct).ConfigureAwait(false)).FirstOrDefault();
 
-    public Task<IReadOnlyList<ImportShipmentDto>> ListShipmentsAsync(int companyId, bool openOnly, CancellationToken ct) => Shipments(companyId, null, openOnly, ct);
+    public Task<IReadOnlyList<ImportShipmentDto>> ListShipmentsAsync(int companyId, bool openOnly, bool all, CancellationToken ct) =>
+        KeysetPages.ReadAsync<ImportShipmentDto>(all, (last, take) => Shipments(companyId, null, openOnly, ct, last, take));
 
-    private async Task<IReadOnlyList<ImportShipmentDto>> Shipments(int companyId, long? id, bool openOnly, CancellationToken ct)
+    private async Task<IEnumerable<ImportShipmentDto>> Shipments(int companyId, long? id, bool openOnly, CancellationToken ct, ImportShipmentDto? last = null,
+        int take = KeysetPages.Screen)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_ImportShipment_List",
-            new { CompanyId = companyId, Id = id, OpenOnly = openOnly }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, Id = id, OpenOnly = openOnly, AfterEta = last?.Eta, AfterId = last?.Id, Take = take }, ct)).ConfigureAwait(false);
         var rows = (await grid.ReadAsync<ShipmentRow>().ConfigureAwait(false)).ToList();
         var docs = (await grid.ReadAsync<(long ShipmentId, string DocumentType, long DocumentId, string? Number, byte? Status)>().ConfigureAwait(false))
             .ToLookup(d => d.ShipmentId);

@@ -682,6 +682,65 @@ describe('ordinele de plată', () => {
     await expectClean();
   });
 
+  it('cât se încarcă altă vedere a contului fișa rămâne deschisă; la alt cont se închide, ca să nu se lucreze pe contul nou (R258)', async () => {
+    const view = held();
+    const account = held();
+    showScreen(<PaymentOrdersPage />, {
+      reads: {
+        ...reads,
+        '/api/finance/payment-orders': async (init: { params: { query: { View: number; TreasuryAccountId?: number } } }) => {
+          const { View, TreasuryAccountId } = init.params.query;
+          if (TreasuryAccountId === 2) await account.gate;
+          else if (View === 2) await view.gate;
+          return reads['/api/finance/payment-orders'];
+        },
+      },
+      permissions,
+    });
+    const busy = (value: string) => waitFor(() => expect(document.querySelector('table')).toHaveAttribute('aria-busy', value));
+    await screen.findByRole('button', { name: t('order.edit') });
+    await busy('false');
+    press(t('order.filter.drafts'));
+    await busy('true');
+    expect(screen.getByRole('button', { name: t('order.edit') })).toBeInTheDocument();
+    await view.open();
+    await busy('false');
+    type(screen.getByRole('combobox', { name: t('bank.account') }), '2');
+    await busy('true');
+    expect(screen.queryByRole('button', { name: t('order.edit') })).toBeNull();
+    await account.open();
+    expect(await screen.findByRole('button', { name: t('order.edit') })).toBeInTheDocument();
+  });
+
+  it('altă vedere a aceluiași cont se cere serverului și păstrează ciorna în modificare; totalul neconfirmat vine tot de la server (R258)', async () => {
+    const views: unknown[] = [];
+    const list = held();
+    showScreen(<PaymentOrdersPage />, {
+      reads: {
+        ...reads,
+        '/api/finance/payment-orders': async (init: { params: { query: { View: number } } }) => {
+          views.push(init.params.query.View);
+          if (init.params.query.View === 2) await list.gate;
+          return reads['/api/finance/payment-orders'];
+        },
+        '/api/finance/payment-orders/counters': [
+          { view: 4, currencyCode: 'EUR', count: 1, amount: '20.00' },
+          { view: 4, currencyCode: 'RON', count: 700, amount: '1234567.50' },
+        ],
+      },
+      permissions,
+    });
+    expect(await screen.findByText(t('order.unconfirmedTotal', { total: '20,00 EUR + 1.234.567,50 RON' }))).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: t('order.edit') }));
+    type(await screen.findByLabelText(t('bank.col.amount')), '777');
+    press(t('order.filter.drafts'));
+    await waitFor(() => expect(views.at(-1)).toBe(2));
+    expect(screen.getByLabelText(t('bank.col.amount'))).toHaveValue('777');
+    await list.open();
+    await waitFor(() => expect(document.querySelector('table')).toHaveAttribute('aria-busy', 'false'));
+    expect(screen.getByLabelText(t('bank.col.amount'))).toHaveValue('777');
+  });
+
   it('tipul operațiunii schimbat într-o ciornă e o modificare', async () => {
     const twoTypes = { ...reconciliation, operationTypes: [...reconciliation.operationTypes, { ...reconciliation.operationTypes[0], id: 6, name: 'Alt tip' }] };
     showScreen(<PaymentOrdersPage />, { reads: { ...reads, '/api/finance/bank-reconciliation/{accountId}': twoTypes }, permissions });

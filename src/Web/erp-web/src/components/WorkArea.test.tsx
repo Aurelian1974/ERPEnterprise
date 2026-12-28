@@ -200,7 +200,8 @@ describe('zona de lucru cât rulează o salvare (UI-18)', () => {
     const close = document.querySelector('.e-toast-close-icon');
     if (close === null) throw new Error('Notificarea nu are buton de închidere.');
     fireEvent.click(close);
-    await vi.waitFor(() => expect(document.querySelector('.e-toast[role="alert"]')).toBeNull());
+    // Animația de închidere trece de secunda implicită când rulează toată suita.
+    await vi.waitFor(() => expect(document.querySelector('.e-toast[role="alert"]')).toBeNull(), { timeout: 3_000 });
     toast.destroy();
     host.remove();
     await answer(0);

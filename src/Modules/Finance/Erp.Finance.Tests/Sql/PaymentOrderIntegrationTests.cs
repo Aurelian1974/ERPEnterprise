@@ -56,8 +56,55 @@ public sealed class PaymentOrderIntegrationTests : BankTestBase, IClassFixture<F
         return (account, iban, partner, partnerIban, draft.Id, validated.RowVersion);
     }
 
+    /// <summary>Ordine scrise direct în tabel, pentru liste: starea, confirmarea și originea sunt cele cerute, fără fluxul care duce la ele.</summary>
+    private Task<int> Insert(int companyId, int account, int count, DateOnly day, PaymentOrderStatus status, decimal amount, byte? confirmation = null, bool approved = false,
+        PaymentOrderOrigin origin = PaymentOrderOrigin.PaymentOrders, string currency = "RON") => Query<int>("""
+            WITH N AS (SELECT TOP (@count) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_columns AS a CROSS JOIN sys.all_columns AS b)
+            INSERT INTO fin.PaymentOrder (CompanyId, TreasuryAccountId, Number, DocumentDate, RequestedExecutionDate, Origin, Purpose, BeneficiaryName, BeneficiaryIban,
+                CurrencyCode, Amount, Status, ConfirmationStatus, ValidatedAt, ValidatedBy, ApprovedAt, ApprovedBy, CreatedBy)
+            SELECT @companyId, @account, CASE WHEN @status > 1 THEN CONCAT(@prefix, n) END, @day, @day, @origin, 1, N'Furnizor Test SRL', 'RO00TEST', @currency, @amount, @status,
+                   @confirmation, CASE WHEN @status > 1 THEN SYSUTCDATETIME() END, CASE WHEN @status > 1 THEN 1 END, CASE WHEN @approved = 1 THEN SYSUTCDATETIME() END,
+                   CASE WHEN @approved = 1 THEN 1 END, 1
+            FROM N;
+            SELECT @@ROWCOUNT;
+            """, new { companyId, account, count, day = day.ToDateTime(TimeOnly.MinValue), status = (byte)status, amount, confirmation, approved, origin = (byte)origin, currency,
+            prefix = Unique("OP-") });
+
     private Task<int> Events(string type, string pattern) =>
         Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE @Type AND Payload LIKE @Pattern", new { Type = "%" + type, Pattern = pattern });
+
+    [Fact]
+    [Trait("Regula", "SP-10")]
+    [Trait("Regula", "SP-25")]
+    public async Task The_views_and_the_unconfirmed_total_cover_every_order_and_not_the_newest_five_hundred()
+    {
+        var (account, other) = ((await NewBank()).Id, (await NewBank()).Id);
+        var before = await Send(new GetPaymentOrderCounters());
+        // 600 de ordine noi, confirmate, umplu lista; cele de verificat sunt vechi.
+        await Insert(Database.CompanyId, account, 600, Day, PaymentOrderStatus.Validated, 1m, confirmation: 2);
+        var old = Day.AddDays(-60);
+        await Insert(Database.CompanyId, account, 2, old, PaymentOrderStatus.Draft, 1000m);
+        await Insert(Database.CompanyId, account, 1, old, PaymentOrderStatus.Validated, 100.25m, confirmation: 1);
+        await Insert(Database.CompanyId, account, 1, old, PaymentOrderStatus.Validated, 50.10m, confirmation: 1, approved: true);
+        await Insert(Database.CompanyId, account, 1, old, PaymentOrderStatus.Validated, 7m, confirmation: 1, origin: PaymentOrderOrigin.BankStatement);
+        await Insert(Database.CompanyId, account, 1, old, PaymentOrderStatus.Validated, 9m, confirmation: 1, currency: "EUR");
+        await Insert(Database.CompanyId, account, 3, old, PaymentOrderStatus.Validated, 1000m, confirmation: 3);
+        await Insert(Database.CompanyId, other, 1, old, PaymentOrderStatus.Validated, 20m, confirmation: 1);
+        // Același cont, dar ordinul altei firme: nu se numără și nu se arată.
+        await Insert(Database.OtherCompanyId, account, 1, old, PaymentOrderStatus.Validated, 5000m, confirmation: 1);
+
+        var counters = await Send(new GetPaymentOrderCounters(account));
+        Assert.Equal([new ListCounter((byte)PaymentOrderView.Unconfirmed, "EUR", 1, 9m), new((byte)PaymentOrderView.Unconfirmed, "RON", 3, 157.35m)], counters);
+        Assert.Equal(177.35m, (await Send(new GetPaymentOrderCounters())).Single(c => c.CurrencyCode == "RON").Amount - before.Where(c => c.CurrencyCode == "RON").Sum(c => c.Amount));
+
+        Assert.Equal(500, (await Send(new GetPaymentOrders(account))).Count);
+        Assert.Equal(2, (await Send(new GetPaymentOrders(account, PaymentOrderView.Drafts))).Count);
+        // De aprobat: fără cel aprobat și fără cel venit din extras, unde plata e deja făcută.
+        Assert.Equal(["100.25", "9.00"], (await Send(new GetPaymentOrders(account, PaymentOrderView.ToApprove))).Select(o => o.Amount).Order(StringComparer.Ordinal));
+        Assert.Equal(4, (await Send(new GetPaymentOrders(account, PaymentOrderView.Unconfirmed))).Count);
+        Assert.Equal(3, (await Send(new GetPaymentOrders(account, PaymentOrderView.Rejected))).Count);
+        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new GetPaymentOrders(account, (PaymentOrderView)6)));
+    }
 
     [Fact]
     [Trait("Criteriu", "02.02-F2-A17")]
@@ -81,7 +128,7 @@ public sealed class PaymentOrderIntegrationTests : BankTestBase, IClassFixture<F
 
         var locked = await Assert.ThrowsAsync<ErpException>(() => Draft(account, partner, bankAccount, "1", "FA-1", draft.Id, order.RowVersion));
         Assert.Equal("FIN_PAYMENT_ORDER_NOT_DRAFT", locked.Code);
-        Assert.Contains(await Send(new GetPaymentOrders(account, Unconfirmed: true)), o => o.Id == draft.Id && !o.IsApproved);
+        Assert.Contains(await Send(new GetPaymentOrders(account, PaymentOrderView.Unconfirmed)), o => o.Id == draft.Id && !o.IsApproved);
     }
 
     [Fact]
@@ -221,7 +268,8 @@ public sealed class PaymentOrderIntegrationTests : BankTestBase, IClassFixture<F
         var reversed = await Send(new GetPaymentOrder(reversal.Id));
         Assert.Equal(("-1000.00", orderId, PaymentOrderStatus.Validated), (reversed.Amount, reversed.ReversalOfId, reversed.Status));
         Assert.Equal(PaymentOrderStatus.Reversed, (await Send(new GetPaymentOrder(orderId))).Status);
-        Assert.Equal(1, await Events("DocumentTrezorerieStornat", $"%\"reversalDocumentId\":{reversal.Id},%"));
+        // Cu ordinul stornat: linia de extras desfacuta mai sus are evenimentul ei, iar numarul ei poate fi acelasi cu al stornarii.
+        Assert.Equal(1, await Events("DocumentTrezorerieStornat", $"%\"originalDocumentId\":{orderId},\"reversalDocumentId\":{reversal.Id},%"));
     }
 
     [Fact]

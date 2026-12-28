@@ -54,7 +54,7 @@ internal sealed class FxExportHandlers(IFxRevaluationStore revaluations, IFxRepo
 {
     public async Task<ExportedFile> Handle(ExportFxRevaluation request, CancellationToken cancellationToken)
     {
-        var run = await new GetFxRevaluationHandler(revaluations, context).Handle(new GetFxRevaluation(request.Id), cancellationToken).ConfigureAwait(false);
+        var run = await new GetFxRevaluationHandler(revaluations, context).Handle(new GetFxRevaluation(request.Id, AllLines: true), cancellationToken).ConfigureAwait(false);
         return await exporter.ExportAsync(FxReportTables.Revaluation(run), request.Format, $"Reevaluare_{FileSafe(run.Number)}", run.RevaluationDate,
             cancellationToken).ConfigureAwait(false);
     }
@@ -62,7 +62,7 @@ internal sealed class FxExportHandlers(IFxRevaluationStore revaluations, IFxRepo
     public async Task<ExportedFile> Handle(ExportFxDifferences request, CancellationToken cancellationToken)
     {
         var dto = await new GetFxDifferencesHandler(reports, context, time).Handle(new GetFxDifferences(request.From, request.To, request.Source,
-            request.CurrencyCode, request.PartnerId, request.Search), cancellationToken).ConfigureAwait(false);
+            request.CurrencyCode, request.PartnerId, request.Search, All: true), cancellationToken).ConfigureAwait(false);
         return await exporter.ExportAsync(FxReportTables.Differences(dto), request.Format,
             string.Create(CultureInfo.InvariantCulture, $"DiferenteCurs_{dto.From:yyyy-MM-dd}_{dto.To:yyyy-MM-dd}"), dto.To, cancellationToken).ConfigureAwait(false);
     }

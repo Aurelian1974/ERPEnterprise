@@ -11,11 +11,11 @@ namespace Erp.Purchasing.Infrastructure.Receipts;
 public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
 {
     public async Task<IReadOnlyList<GoodsReceiptRow>> ListAsync(int companyId, GoodsReceiptStatus? status, int? partnerId, int? warehouseId, DateOnly? from, DateOnly? to, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_GoodsReceipt_List", new
+        [.. (await KeysetPages.ReadAllAsync<ListRow>(last => session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_GoodsReceipt_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, WarehouseId = warehouseId, From = from,
-            To = to,
-        }, ct)).ConfigureAwait(false)).Select(r => new GoodsReceiptRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReceiptDate,
+            To = to, AfterDate = last?.ReceiptDate, AfterId = last?.Id, Take = KeysetPages.Size,
+        }, ct))).ConfigureAwait(false)).Select(r => new GoodsReceiptRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReceiptDate,
             (GoodsReceiptStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.SupplierDocNo, r.InvoicedPct, r.RowVersion))];
 
     public async Task<IReadOnlyList<int>> GetWarehousesAsync(int companyId, CancellationToken ct) =>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Inventory.Contracts;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Settings;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
@@ -65,10 +66,25 @@ public static class PurchaseOrderRules
     public static bool ShouldAutoSend(byte sendMode, string? recipient) => sendMode == 2 && !string.IsNullOrWhiteSpace(recipient);
 }
 
-internal sealed class ListPurchaseOrdersHandler(IPurchaseOrderStore store, ICurrentContext context, TimeProvider time) : IQueryHandler<ListPurchaseOrders, IReadOnlyList<PurchaseOrderRow>>
+internal sealed class SearchPurchaseOrdersHandler(IPurchaseOrderStore store, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<SearchPurchaseOrders, CostSourcePage<PurchaseOrderRow>>
 {
-    public Task<IReadOnlyList<PurchaseOrderRow>> Handle(ListPurchaseOrders request, CancellationToken cancellationToken) =>
-        store.ListAsync(context.CompanyId, request.View, request.PartnerId, request.BuyerUserId, OrderDays.Today(time), cancellationToken);
+    public Task<CostSourcePage<PurchaseOrderRow>> Handle(SearchPurchaseOrders request, CancellationToken cancellationToken) =>
+        store.RegisterAsync(context.CompanyId, request.View, request.PartnerId, request.BuyerUserId, CostSources.Of(request), OrderDays.Today(time), cancellationToken);
+}
+
+internal sealed class GetPurchaseOrderCountersHandler(IPurchaseOrderStore store, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetPurchaseOrderCounters, IReadOnlyList<ListCounter>>
+{
+    public Task<IReadOnlyList<ListCounter>> Handle(GetPurchaseOrderCounters request, CancellationToken cancellationToken) =>
+        store.CountersAsync(context.CompanyId, OrderDays.Today(time), cancellationToken);
+}
+
+internal sealed class ListOpenPurchaseOrdersHandler(IPurchaseOrderStore store, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<ListOpenPurchaseOrders, IReadOnlyList<PurchaseOrderRow>>
+{
+    public Task<IReadOnlyList<PurchaseOrderRow>> Handle(ListOpenPurchaseOrders request, CancellationToken cancellationToken) =>
+        store.ListOpenAsync(context.CompanyId, request.From, request.To, OrderDays.Today(time), cancellationToken);
 }
 
 internal sealed class GetPurchaseOrderHandler(IPurchaseOrderStore store, ICurrentContext context) : IQueryHandler<GetPurchaseOrder, PurchaseOrderDetail>

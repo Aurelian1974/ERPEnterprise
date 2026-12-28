@@ -41,6 +41,6 @@ public sealed class RegisterInvoices(InvoiceOpenItems invoices, IDbSession sessi
         session.Connection.ExecuteAsync(session.Proc("fin.usp_OpenItem_SetPaymentBlockBySource", new
         {
             CompanyId = companyId != 0 ? companyId : context.CompanyId, SourceDocumentType = FacturaFurnizorValidata.DocumentType, SourceDocumentId = invoiceId,
-            Role = (byte)PartnerRole.Supplier, IsBlocked = blocked, UserId = context.UserId == 0 ? 1 : context.UserId,
+            Role = (byte)PartnerRole.Supplier, IsBlocked = blocked, UserId = context.UserId,
         }, ct));
 }

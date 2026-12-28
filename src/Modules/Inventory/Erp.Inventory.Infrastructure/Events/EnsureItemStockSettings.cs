@@ -12,6 +12,6 @@ public sealed class EnsureItemStockSettings(IDbSession session, IItemStockSettin
     public Task HandleAsync(ArticolModificat evt, CancellationToken ct)
     {
         session.RequireTransaction();
-        return store.EnsureDefaultsAsync(evt.ItemId, context.UserId == 0 ? 1 : context.UserId, ct);
+        return store.EnsureDefaultsAsync(evt.ItemId, context.UserId, ct);
     }
 }

@@ -9,7 +9,7 @@ using Erp.Finance.Domain.Accounting;
 namespace Erp.Finance.Infrastructure.Accounting;
 
 /// <summary>Contarea prin fin.usp_PostingModel_Load, fin.usp_AccountResolution_LoadContext, fin.usp_JournalEntry_Insert, fin.usp_PostingQueue_Upsert (NET-06).</summary>
-public sealed class PostingStore(IDbSession session) : IPostingStore
+public sealed class PostingStore(IDbSession session, ICurrentContext context) : IPostingStore
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -72,7 +72,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         {
             request.CompanyId, JournalId = journalId, AccountingDate = p.AccountingDate, DocumentDate = p.DocumentDate, p.SourceModule,
             SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
-            SourceEventId = request.EventId, VariantId = variantId, Description = Description(p), UserId = PostingService.SystemUserId,
+            SourceEventId = request.EventId, VariantId = variantId, Description = Description(p), UserId = context.UserId,
             request.EventType, Payload = JsonSerializer.Serialize(p, Json),
             Lines = LinesJson(lines), p.IsReclassification,
         }, ct)).ConfigureAwait(false);
@@ -86,7 +86,7 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         {
             request.CompanyId, OriginalDocumentType = p.DocumentType, OriginalDocumentId = originalDocumentId, SourceEventId = request.EventId,
             AccountingDate = p.AccountingDate, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
-            Black = black, UserId = PostingService.SystemUserId, ReversedAt = p.OccurredAtUtc,
+            Black = black, UserId = context.UserId, ReversedAt = p.OccurredAtUtc,
         }, ct)).ConfigureAwait(false);
         return await Written(grid).ConfigureAwait(false);
     }

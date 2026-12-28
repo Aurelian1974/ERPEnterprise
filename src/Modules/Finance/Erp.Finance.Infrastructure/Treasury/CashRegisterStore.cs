@@ -105,7 +105,6 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
     /// <summary>Zilnic la 00:05, ora Romaniei.</summary>
     public const string Schedule = "5 0 * * *";
 
-    private const int SystemUserId = 1;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<CashAutoCloseResult> RunAsync(CancellationToken ct)
@@ -126,7 +125,7 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
                 await using var transaction = (SqlTransaction)await sql.BeginTransactionAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    var result = await CashRegisterStore.CloseAsync(sql, transaction, candidate.CompanyId, candidate.TreasuryAccountId, day, SystemUserId, ct)
+                    var result = await CashRegisterStore.CloseAsync(sql, transaction, candidate.CompanyId, candidate.TreasuryAccountId, day, SystemUser.Id, ct)
                         .ConfigureAwait(false);
                     await EnqueueAsync(sql, transaction, candidate.CompanyId, CashRegisterEvents.Closed(candidate.TreasuryAccountId, result), ct)
                         .ConfigureAwait(false);
@@ -180,7 +179,7 @@ public sealed class CashDayAutoClose(FinanceConnection connection, TimeProvider 
     private async Task AuditAsync(SqlConnection sql, SqlTransaction transaction, int companyId, CashDayClosing day, CancellationToken ct) =>
         await sql.ExecuteAsync(DbCommands.Proc("core.usp_AuditEntry_Insert", new
         {
-            OccurredAt = clock.GetUtcNow().UtcDateTime, UserId = SystemUserId, CompanyId = companyId, Action = "Fin.Cash.CloseDay",
+            OccurredAt = clock.GetUtcNow().UtcDateTime, UserId = SystemUser.Id, CompanyId = companyId, Action = "Fin.Cash.CloseDay",
             EntityType = "Fin.CashRegisterDay", EntityId = (long)day.CashRegisterDayId,
             Changes = JsonSerializer.Serialize(new { day.Day, day.ClosingBalance, day.FirstPageNo, day.LastPageNo, Automatic = true }, Json),
             IpAddress = (string?)null, CorrelationId = Guid.NewGuid(),
@@ -203,7 +202,7 @@ public sealed class CashAdvanceOverdue(FinanceConnection connection, TimeProvide
         await using var sql = new SqlConnection(connection.ConnectionString);
         await sql.OpenAsync(ct).ConfigureAwait(false);
         var marked = (await sql.QueryAsync<int>(DbCommands.Proc("fin.usp_CashAdvance_MarkOverdue",
-            new { Today = BusinessDay.Today(clock) }, null, ct))
+            new { Today = BusinessDay.Today(clock), UserId = SystemUser.Id }, null, ct))
             .ConfigureAwait(false)).Count();
         log.LogInformation("Avansuri spre decontare marcate depășite: {Count}.", marked);
         return marked;

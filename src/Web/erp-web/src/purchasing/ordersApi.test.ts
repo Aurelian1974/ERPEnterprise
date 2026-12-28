@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isoToRo } from '../partners/partnerModel';
 import {
   OrderStatus,
+  OrderView,
   amountLine,
   sendRoute,
   canWithdraw,
@@ -9,6 +10,7 @@ import {
   deliveryDateOf,
   newOrderDraft,
   orderHasErrors,
+  orderQuery,
   priceRequests,
   toSaveOrder,
   validateOrder,
@@ -20,7 +22,6 @@ import {
   scheduleDiff,
   versionOfSnapshot,
 } from './ordersApi';
-import { totalsByCurrency } from './OrdersPage';
 import { priceText, qtyText } from './pricesApi';
 import { draftOfSettings, settingsErrors, type PurchaseSettings } from './purchasingApi';
 
@@ -70,12 +71,9 @@ describe('lista de comenzi (a3-01)', () => {
     expect(orderAlert(base)).toBeUndefined();
   });
 
-  it('totalurile nu amestecă monedele', () => {
-    const row = (currencyCode: string, netAmount: string) => ({ currencyCode, netAmount }) as Parameters<typeof totalsByCurrency>[0][number];
-    expect(totalsByCurrency([row('RON', '100.00'), row('EUR', '20.00'), row('RON', '50.50')])).toEqual([
-      { currency: 'EUR', amount: '20.00' },
-      { currency: 'RON', amount: '150.50' },
-    ]);
+  it('vederea, textul căutat și pagina ajung în cererea registrului (R258)', () => {
+    expect(orderQuery({ view: OrderView.overdue, search: '  arta ', page: 3 })).toEqual({ View: 5, Search: 'arta', Skip: 100, Take: 50 });
+    expect(orderQuery({ view: OrderView.all, search: ' ', page: 1 })).toEqual({ View: 7, Skip: 0, Take: 50 });
   });
 
   it('retragerea e posibilă numai din „De aprobat” și „Aprobată”', () => {

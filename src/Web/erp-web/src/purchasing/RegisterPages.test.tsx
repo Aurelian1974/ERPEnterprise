@@ -90,6 +90,10 @@ const serve = <T,>(make: (id: number) => T, query: Query) => {
   return { total, rows };
 };
 
+/** Comenzile așteptate până azi și contoarele lor, așa cum le dă serverul. */
+let awaited: object = { total: 0, rows: [] };
+let counters: readonly object[] = [];
+
 let today: object = { working: [], workingTotal: 0, countingTotal: 0, validatedCount: 0, validatedTotals: [], recent: [] };
 
 /** Răspunsul unei pagini ținut în așteptare până îl eliberează testul: așa se vede ce arată ecranul cât cererea e pe drum. */
@@ -127,6 +131,8 @@ function renderAt(element: React.ReactElement) {
 beforeEach(() => {
   all = 120;
   held = null;
+  awaited = { total: 0, rows: [] };
+  counters = [];
   get.mockReset();
   get.mockImplementation((path: string, init: { params?: { query?: Query } } | undefined) => {
     const query = init?.params?.query;
@@ -135,6 +141,10 @@ beforeEach(() => {
         return paged(invoice, query ?? { Skip: 0, Take: 50 });
       case '/api/purchasing/customs-declarations/register':
         return paged(declaration, query ?? { Skip: 0, Take: 50 });
+      case '/api/purchasing/orders':
+        return Promise.resolve(ok(awaited));
+      case '/api/purchasing/orders/counters':
+        return Promise.resolve(ok(counters));
       case '/api/purchasing/receipts/today':
         return Promise.resolve(ok(today));
       case '/api/core/me':
@@ -346,6 +356,23 @@ describe('Recepții de azi (a4-01)', () => {
     expect(within(working).getByText('1.500')).toBeInTheDocument();
     expect(within(working).getByText('1.200 în numărare')).toBeInTheDocument();
     expect(within(screen.getByText('NIR validate azi').closest('div') as HTMLElement).getByText('niciunul')).toBeInTheDocument();
+  });
+
+  it('comenzile așteptate se numără pe server; când sunt mai multe decât rândurile aduse, ecranul o spune (R258)', async () => {
+    awaited = { total: 1300, rows: [{ id: 5, number: 'CF 0005', partnerName: 'COS 2000', status: 3, nextExpectedDate: '2026-01-05' }] };
+    counters = [
+      { view: 8, currencyCode: 'EUR', count: 300, amount: '20.00' },
+      { view: 8, currencyCode: 'RON', count: 1000, amount: '10.00' },
+      { view: 5, currencyCode: 'RON', count: 1200, amount: '10.00' },
+    ];
+    renderAt(<PurchaseReceiptsPage />);
+    expect(await screen.findByText(/Sunt 1\.300 comenzi așteptate până azi; se arată cele mai întârziate 1\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Toate, în Comenzi' })).toHaveAttribute('href', '/achizitii/comenzi');
+    const expected = screen.getByText('Așteptate azi și întârziate').closest('button') as HTMLElement;
+    expect(within(expected).getByText('1.300')).toBeInTheDocument();
+    expect(within(expected).getByText('1.200 întârziate')).toBeInTheDocument();
+    expect(expected).toHaveClass('bad');
+    expect(queries('/api/purchasing/orders')).toEqual([{ View: 8, Take: 100 }]);
   });
 
   it('scrie românește și numărul NIR-urilor validate azi', async () => {

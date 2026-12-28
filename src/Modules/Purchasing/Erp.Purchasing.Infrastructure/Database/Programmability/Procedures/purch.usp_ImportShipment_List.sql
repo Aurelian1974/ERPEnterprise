@@ -1,18 +1,26 @@
 CREATE OR ALTER PROCEDURE purch.usp_ImportShipment_List
     @CompanyId int,
     @Id        bigint = NULL,
-    @OpenOnly  bit = 1
+    @OpenOnly  bit = 1,
+    @AfterEta  date = NULL,
+    @AfterId   bigint = NULL,
+    @Take      int = 500
 AS
 BEGIN
     -- Dosarele de import (02.04 A6 4.6, „Importuri deschise”): pana la „Costuri complete”, cu documentele (numarul si starea lor) si costurile asteptate.
+    -- Pe pagini (SP-10): @Take dosare, in ordinea sosirii estimate (cele fara data, la sfarsit), de dupa ultimul citit (@AfterEta, @AfterId; @AfterId NULL =
+    -- prima pagina). Starea dosarului (ImportShipment.Status): 1 comandat, 2 expediat, 3 in vama, 4 sosit, 5 receptionat, 6 costuri complete.
+    -- SP-09, exceptie: pagina continua dupa expresia de sortare (ISNULL pe Eta): dosarele fara data stau la sfarsit, iar randurile se cauta dupa firma si stare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     DECLARE @S TABLE (Id bigint PRIMARY KEY);
     INSERT INTO @S
-    SELECT TOP (500) Id FROM purch.ImportShipment
+    SELECT TOP (@Take) Id FROM purch.ImportShipment
     WHERE CompanyId = @CompanyId AND (@Id IS NULL OR Id = @Id) AND (@OpenOnly = 0 OR [Status] < 6)
-    ORDER BY ISNULL(Eta, '99991231'), Id;
+      AND (@AfterId IS NULL OR ISNULL(Eta, '99991231') > ISNULL(@AfterEta, '99991231') OR (ISNULL(Eta, '99991231') = ISNULL(@AfterEta, '99991231') AND Id > @AfterId))
+    ORDER BY ISNULL(Eta, '99991231'), Id
+    OPTION (RECOMPILE);
 
     SELECT s.Id, s.Number, s.PartnerId, p.Name AS PartnerName, s.Incoterm, s.IncotermPlace, s.TransportModeCode, s.ContainerOrVehicleNo, s.Uit, s.Etd, s.Eta,
            s.ArrivedAt, s.[Status], s.Notes, s.RowVersion

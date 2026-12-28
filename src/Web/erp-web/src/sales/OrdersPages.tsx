@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { ErrorBanner } from '../components/Field';
+import { CounterCards, type CounterCard } from '../components/ListCounters';
 import { LoadError } from '../components/LoadError';
 import { useDocumentForms } from '../components/useActionForm';
 import { useDocumentVersion, type DocumentVersion } from '../components/useDocumentVersion';
@@ -22,6 +23,7 @@ import {
   LineKind,
   ORDER_PILL,
   ORDER_VIEWS,
+  OrderCounter,
   OrderStatus,
   PROFORMA_PILL,
   ReasonKind,
@@ -35,11 +37,11 @@ import {
   proformaStatusKey,
   snapshotOfOrder,
   toSaveOrder,
-  totalsByCurrency,
   useLinePromise,
   useOrderSends,
   useProformas,
   useSalesOrder,
+  useSalesOrderCounters,
   useSalesOrders,
   withSplit,
   type OrderSign,
@@ -61,6 +63,21 @@ const SIGN_PILL: Record<OrderSign, string> = {
   pending: 'pill info',
 };
 
+const orderCard = (key: keyof typeof OrderCounter, tone?: 'warn' | 'bad'): CounterCard<OrderViewKey> => ({
+  key,
+  view: OrderCounter[key],
+  label: t(`sales.order.view.${key}`),
+  ...(tone === undefined ? {} : { tone }),
+});
+const ORDER_CARDS = [
+  orderCard('open'),
+  orderCard('drafts'),
+  orderCard('toApprove', 'warn'),
+  orderCard('atRisk', 'warn'),
+  orderCard('late', 'bad'),
+  orderCard('holds', 'bad'),
+];
+
 /**
  * Vânzări › Comenzi (02.03, V3 3.4–3.9; macheta v3-04): comenzile cu starea, data promisă, acoperirea din orizontul de rezervare și semnele care
  * opresc livrarea (credit, avans, aprobare); vederile pe stări și căutarea după număr, client sau referința clientului.
@@ -72,27 +89,8 @@ export function SalesOrdersPage() {
   const [view, setView] = useState<OrderViewKey>('open');
   const [search, setSearch] = useState('');
   const orders = useSalesOrders({ ...orderViewFilter(view), ...(search.trim() === '' ? {} : { search: search.trim() }) });
-  const open = useSalesOrders({ status: OrderStatus.confirmed });
-  const pending = useSalesOrders({ status: OrderStatus.pending });
-  const holds = useSalesOrders({ onlyHolds: true });
-  const atRisk = useSalesOrders(orderViewFilter('atRisk'));
-  const late = useSalesOrders(orderViewFilter('late'));
-  const drafts = useSalesOrders({ status: OrderStatus.draft });
+  const counters = useSalesOrderCounters();
   const rows = orders.data ?? [];
-
-  const kpi = (key: OrderViewKey, list: readonly { currencyCode: string; netAmount: string }[] | undefined, tone?: string) => (
-    <button type="button" className={`kpi link-card ${tone ?? ''}`} aria-pressed={view === key} onClick={() => setView(key)}>
-      <span className="kpi-label">{t(`sales.order.view.${key}` as TextKey)}</span>
-      <span className="kpi-value">{list?.length ?? '…'}</span>
-      <span className="muted small">
-        {list === undefined || list.length === 0
-          ? '—'
-          : totalsByCurrency(list)
-              .map((x) => `${moneyText(x.amount)} ${x.currency}`)
-              .join(' + ')}
-      </span>
-    </button>
-  );
 
   return (
     <div className="page wide purchasing-page">
@@ -117,14 +115,7 @@ export function SalesOrdersPage() {
           )}
         </div>
       </div>
-      <div className="kpi-row">
-        {kpi('open', open.data)}
-        {kpi('drafts', drafts.data)}
-        {kpi('toApprove', pending.data, (pending.data?.length ?? 0) > 0 ? 'warn' : undefined)}
-        {kpi('atRisk', atRisk.data, (atRisk.data?.length ?? 0) > 0 ? 'warn' : undefined)}
-        {kpi('late', late.data, (late.data?.length ?? 0) > 0 ? 'bad' : undefined)}
-        {kpi('holds', holds.data, (holds.data?.length ?? 0) > 0 ? 'bad' : undefined)}
-      </div>
+      <CounterCards cards={ORDER_CARDS} counters={counters} active={view} onPick={setView} noneText="—" />
       <section className="card">
         <div className="toolbar-row">
           <input

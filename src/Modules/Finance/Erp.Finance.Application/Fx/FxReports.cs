@@ -14,8 +14,15 @@ public sealed record FxDifferenceDto(long Id, DateOnly DifferenceDate, byte Sour
 /// <summary>Totalul pe cont de diferenta (765, 768, 665, 668) pe interval.</summary>
 public sealed record FxAccountTotalDto(string GlAccountCode, string DifferenceRon);
 
+/// <summary>Diferentele de pe interval; totalurile si <paramref name="Total"/> sunt pe toate randurile filtrului, chiar daca ecranul arata numai primele (Items).</summary>
 public sealed record FxDifferencesDto(DateOnly From, DateOnly To, string GainRon, string LossRon, string NetRon, string CorrectionsRon,
-    IReadOnlyList<FxAccountTotalDto> Accounts, IReadOnlyList<FxDifferenceDto> Items);
+    IReadOnlyList<FxAccountTotalDto> Accounts, IReadOnlyList<FxDifferenceDto> Items, int Total);
+
+/// <summary>Totalul unui cont pe toate randurile filtrului: castigurile si pierderile pozitive, corectiile cu semn.</summary>
+public sealed record FxAccountTotalRow(string GlAccountCode, int Lines, decimal GainRon, decimal LossRon, decimal CorrectionsRon);
+
+/// <summary>Filtrul diferentelor de curs, acelasi pentru lista si pentru totaluri.</summary>
+public sealed record FxDifferenceFilter(int CompanyId, DateOnly From, DateOnly To, byte? Source, string? CurrencyCode, int? PartnerId, string? Search);
 
 public sealed record FxDifferenceRow(long Id, DateOnly DifferenceDate, byte Source, int? PartnerId, string? PartnerName, PartnerRole? Role, long? OpenItemId,
     string? DocumentNo, long? AllocationId, string? CounterDocumentNo, string? AccountCode, string? CounterAccountCode, string CurrencyCode, decimal ForeignAmount,
@@ -32,11 +39,13 @@ public sealed record FxExposureCurrencyDto(string CurrencyCode, string Treasury,
 
 public sealed record FxExposureDto(DateOnly AsOf, bool IncludesAdvances, string? TotalRon, string? TotalImpactRon, IReadOnlyList<FxExposureCurrencyDto> Currencies);
 
-/// <summary>Rapoartele multivaluta (fin.usp_FxDifference_List, fin.usp_FxExposure_Report, NET-06).</summary>
+/// <summary>Rapoartele multivaluta (fin.usp_FxDifference_List, fin.usp_FxDifference_Totals, fin.usp_FxExposure_Report, NET-06).</summary>
 public interface IFxReportStore
 {
-    Task<IReadOnlyList<FxDifferenceRow>> DifferencesAsync(int companyId, DateOnly from, DateOnly to, byte? source, string? currencyCode, int? partnerId,
-        string? search, CancellationToken ct);
+    /// <summary>Diferentele, cele mai noi intai: prima pagina (ecranul) sau toate (exportul, SP-10).</summary>
+    Task<IReadOnlyList<FxDifferenceRow>> DifferencesAsync(FxDifferenceFilter filter, bool all, CancellationToken ct);
+
+    Task<IReadOnlyList<FxAccountTotalRow>> DifferenceTotalsAsync(FxDifferenceFilter filter, CancellationToken ct);
 
     Task<IReadOnlyList<FxExposureRow>> ExposureAsync(int companyId, DateOnly asOf, bool includeAdvances, CancellationToken ct);
 }
@@ -45,7 +54,7 @@ public interface IFxReportStore
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.FxView)]
 public sealed record GetFxDifferences(DateOnly? From = null, DateOnly? To = null, byte? Source = null, string? CurrencyCode = null, int? PartnerId = null,
-    string? Search = null) : IQuery<FxDifferencesDto>;
+    string? Search = null, bool All = false) : IQuery<FxDifferencesDto>;
 
 internal sealed class GetFxDifferencesHandler(IFxReportStore store, ICurrentContext context, TimeProvider time) : IQueryHandler<GetFxDifferences, FxDifferencesDto>
 {
@@ -54,18 +63,20 @@ internal sealed class GetFxDifferencesHandler(IFxReportStore store, ICurrentCont
         var today = BusinessDay.Today(time);
         var to = request.To ?? today;
         var from = request.From ?? new DateOnly(to.Year, to.Month, 1);
-        var rows = await store.DifferencesAsync(context.CompanyId, from, to, request.Source, string.IsNullOrWhiteSpace(request.CurrencyCode) ? null
-            : request.CurrencyCode.Trim().ToUpperInvariant(), request.PartnerId, string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim(),
-            cancellationToken).ConfigureAwait(false);
-        var gain = rows.Where(r => r.DifferenceRon > 0).Sum(r => r.DifferenceRon);
-        var loss = -rows.Where(r => r.DifferenceRon < 0).Sum(r => r.DifferenceRon);
-        var accounts = rows.GroupBy(r => r.GlAccountCode).OrderBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g => new FxAccountTotalDto(g.Key, Money.Format(g.Sum(r => r.DifferenceRon)))).ToList();
+        var filter = new FxDifferenceFilter(context.CompanyId, from, to, request.Source, string.IsNullOrWhiteSpace(request.CurrencyCode) ? null
+            : request.CurrencyCode.Trim().ToUpperInvariant(), request.PartnerId, string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim());
+        var rows = await store.DifferencesAsync(filter, request.All, cancellationToken).ConfigureAwait(false);
+        // Totalurile vin din SQL, pe toate randurile filtrului: ecranul arata numai prima pagina.
+        var totals = await store.DifferenceTotalsAsync(filter, cancellationToken).ConfigureAwait(false);
+        var (gain, loss) = (totals.Sum(t => t.GainRon), totals.Sum(t => t.LossRon));
+        var accounts = totals.OrderBy(t => t.GlAccountCode, StringComparer.Ordinal)
+            .Select(t => new FxAccountTotalDto(t.GlAccountCode, Money.Format(t.GainRon - t.LossRon))).ToList();
         return new FxDifferencesDto(from, to, Money.Format(gain), Money.Format(loss), Money.Format(gain - loss),
-            Money.Format(rows.Where(r => r.IsCorrection).Sum(r => r.DifferenceRon)), accounts,
+            Money.Format(totals.Sum(t => t.CorrectionsRon)), accounts,
             rows.Select(r => new FxDifferenceDto(r.Id, r.DifferenceDate, r.Source, r.PartnerId, r.PartnerName, r.Role, r.OpenItemId, r.DocumentNo, r.AllocationId,
                 r.CounterDocumentNo, r.AccountCode, r.CounterAccountCode, r.CurrencyCode, Money.Format(r.ForeignAmount), Money.Format(r.CarryingAmountRon),
-                Money.Format(r.SettlementAmountRon), Money.Format(r.DifferenceRon), r.GlAccountCode, r.IsIndexed, r.IsReversal, r.IsCorrection)).ToList());
+                Money.Format(r.SettlementAmountRon), Money.Format(r.DifferenceRon), r.GlAccountCode, r.IsIndexed, r.IsReversal, r.IsCorrection)).ToList(),
+            totals.Sum(t => t.Lines));
     }
 }
 

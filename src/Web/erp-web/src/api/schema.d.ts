@@ -7381,6 +7381,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/payment-orders/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPaymentOrderCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/payment-orders/{id}": {
         parameters: {
             query?: never;
@@ -10156,9 +10172,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListPurchaseOrders"];
+        get: operations["SearchPurchaseOrders"];
         put?: never;
         post: operations["CreatePurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchasing/orders/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPurchaseOrderCounters"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13621,6 +13653,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/quotes/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuoteCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/quotes/{id}": {
         parameters: {
             query?: never;
@@ -13807,6 +13855,22 @@ export interface paths {
         get: operations["GetSalesOrders"];
         put?: never;
         post: operations["CreateSalesOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/orders/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSalesOrderCounters"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -25431,6 +25495,11 @@ export interface components {
             total: number;
             rows: components["schemas"]["CustomsDeclarationRow"][];
         };
+        CostSourcePageOfPurchaseOrderRow: {
+            /** Format: int32 */
+            total: number;
+            rows: components["schemas"]["PurchaseOrderRow"][];
+        };
         CostSourcePageOfSupplierInvoiceRow: {
             /** Format: int32 */
             total: number;
@@ -29447,6 +29516,8 @@ export interface components {
             correctionsRon: string;
             accounts: components["schemas"]["FxAccountTotalDto"][];
             items: components["schemas"]["FxDifferenceDto"][];
+            /** Format: int32 */
+            total: number;
         };
         FxExposureCurrencyDto: {
             currencyCode: string;
@@ -32624,6 +32695,15 @@ export interface components {
             amountRon: string;
         };
         LinkState: number;
+        ListCounter: {
+            /** Format: uint8 */
+            view: number;
+            currencyCode: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: decimal */
+            amount: string;
+        };
         LoadDeliveryPlan: {
             /** Format: int64 */
             id: number;
@@ -34739,6 +34819,7 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        PaymentOrderView: number;
         PaymentPurpose: number;
         PaymentScheduleLineDto: {
             /** Format: decimal */
@@ -78871,8 +78952,7 @@ export interface operations {
         parameters: {
             query?: {
                 TreasuryAccountId?: number;
-                Status?: components["schemas"]["PaymentOrderStatus"];
-                Unconfirmed?: boolean;
+                View?: components["schemas"]["PaymentOrderView"];
                 From?: string;
                 To?: string;
             };
@@ -78949,6 +79029,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPaymentOrderCounters: {
+        parameters: {
+            query?: {
+                TreasuryAccountId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounter"][];
                 };
             };
             /** @description Bad Request */
@@ -90091,12 +90229,15 @@ export interface operations {
             };
         };
     };
-    ListPurchaseOrders: {
+    SearchPurchaseOrders: {
         parameters: {
             query?: {
                 View?: components["schemas"]["OrderListView"];
                 PartnerId?: number;
                 BuyerUserId?: number;
+                Search?: string;
+                Skip?: number;
+                Take?: number;
             };
             header?: never;
             path?: never;
@@ -90110,7 +90251,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PurchaseOrderRow"][];
+                    "application/json": components["schemas"]["CostSourcePageOfPurchaseOrderRow"];
                 };
             };
             /** @description Bad Request */
@@ -90184,6 +90325,35 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPurchaseOrderCounters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounter"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -95880,8 +96050,8 @@ export interface operations {
     ListPurchaseRequests: {
         parameters: {
             query?: {
-                OnlyMine?: boolean;
-                Status?: components["schemas"]["PurchaseRequestStatus"];
+                onlyMine?: boolean;
+                status?: components["schemas"]["PurchaseRequestStatus"];
             };
             header?: never;
             path?: never;
@@ -103024,6 +103194,35 @@ export interface operations {
             };
         };
     };
+    GetQuoteCounters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounter"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetQuote: {
         parameters: {
             query?: never;
@@ -103773,6 +103972,35 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSalesOrderCounters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCounter"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

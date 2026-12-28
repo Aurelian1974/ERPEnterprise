@@ -77,7 +77,7 @@ public interface ILandedCostStore
 
     Task<ImportShipmentDto?> GetShipmentAsync(int companyId, long id, CancellationToken ct);
 
-    Task<IReadOnlyList<ImportShipmentDto>> ListShipmentsAsync(int companyId, bool openOnly, CancellationToken ct);
+    Task<IReadOnlyList<ImportShipmentDto>> ListShipmentsAsync(int companyId, bool openOnly, bool all, CancellationToken ct);
 }
 
 /// <summary>
@@ -164,7 +164,7 @@ public sealed record GetImportShipment(long Id) : IQuery<ImportShipmentDto>;
 /// <summary>Importurile deschise (A6 4.6): dosarele pana la „Costuri complete”, cu documentele si costurile asteptate.</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ImportShipmentManage)]
-public sealed record ListImportShipments(bool OpenOnly = true) : IQuery<IReadOnlyList<ImportShipmentDto>>;
+public sealed record ListImportShipments(bool OpenOnly = true, bool All = false) : IQuery<IReadOnlyList<ImportShipmentDto>>;
 
 /// <summary>Costurile ating numai NIR-uri din firma curenta si din gestiunile utilizatorului (A4 8); un NIR nepermis se trateaza ca unul inexistent.</summary>
 public sealed class LandedCostReceiptAccess(ILandedCostStore store, ReceiptWarehouseAccess access, ICurrentContext context)
@@ -440,5 +440,5 @@ internal sealed class GetImportShipmentHandler(ILandedCostStore store, ICurrentC
 internal sealed class ListImportShipmentsHandler(ILandedCostStore store, ICurrentContext context) : IQueryHandler<ListImportShipments, IReadOnlyList<ImportShipmentDto>>
 {
     public Task<IReadOnlyList<ImportShipmentDto>> Handle(ListImportShipments request, CancellationToken cancellationToken) =>
-        store.ListShipmentsAsync(context.CompanyId, request.OpenOnly, cancellationToken);
+        store.ListShipmentsAsync(context.CompanyId, request.OpenOnly, request.All, cancellationToken);
 }

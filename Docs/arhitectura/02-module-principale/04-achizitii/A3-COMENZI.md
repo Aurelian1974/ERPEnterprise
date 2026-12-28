@@ -180,7 +180,7 @@ O confirmare nouă (furnizorul schimbă din nou data) se înregistrează la fel;
 
 ### 4.5 Urmărirea livrărilor
 
-Lista „Comenzi” (`a3-01`) are vederile: De aprobat · De trimis · Neconfirmate · De primit săptămâna aceasta · Întârziate · Primite nefacturate · Toate. Pe fiecare comandă: furnizorul, valoarea, data așteptată a următoarei livrări, procentul primit și facturat, alertele.
+Lista „Comenzi” (`a3-01`) are vederile: De aprobat · De trimis · Neconfirmate · De primit săptămâna aceasta · Întârziate · Primite nefacturate · Toate. Pe fiecare comandă: furnizorul, valoarea, data așteptată a următoarei livrări, procentul primit și facturat, alertele. Lista e paginată pe server; căutarea se face după număr și după începutul numelui furnizorului, pe toate comenzile.
 
 Jobul zilnic `PurchaseOrderFollowUp` (Nucleu, joburi programate), pe fiecare firmă:
 
@@ -478,7 +478,7 @@ Teste: `PurchaseOrderLifecycleIntegrationTests` (A3-A11: valoarea cu TVA la livr
 
 Implementat ca pasul A3.4 din [planul Achizițiilor](PLAN-ACHIZITII.md): ecranele `a3-01…a3-05` și setările A3 în configurare. Aplicația web (`src/Web/erp-web/src/purchasing/`), rutele `/achizitii/comenzi…`, intrarea „Comenzi” în meniul Achiziții (permisiunea `Purch.Order.View`).
 
-1. **a3-01 Comenzi** (`OrdersPage`): cartonașele „De aprobat”, „De trimis”, „Neconfirmate”, „Întârziate” (număr și valoare pe monede, nu o sumă între monede) și vederile din 4.5 (`GET /orders?View=`). Rândul arată starea, valoarea, următoarea livrare, procentul primit și facturat și alerta (întârziată, nivelul de aprobare, de trimis, neconfirmată).
+1. **a3-01 Comenzi** (`OrdersPage`): cartonașele „De aprobat”, „De trimis”, „Neconfirmate”, „Întârziate” (număr și valoare pe monede, nu o sumă între monede) și vederile din 4.5 (`GET /orders?View=&Search=&Skip=&Take=`, `purch.usp_PurchaseOrder_Register`). Cartonașele și subsolul vin din `GET /orders/counters` (`purch.usp_PurchaseOrder_Counters`), pe toate comenzile, nu pe pagina adusă (R258). Rândul arată starea, valoarea, următoarea livrare, procentul primit și facturat și alerta (întârziată, nivelul de aprobare, de trimis, neconfirmată).
 2. **a3-02 Fișa comenzii** (`OrderPage`): antet cu valorile și nivelul cerut, liniile cu sursa prețului și motivul, livrările, `DocumentTrailPanel` (drumul documentului), planul de aprobare pe niveluri și jurnalul deciziilor. Aprobatorul (cel din `GET /approvals/pending`) vede Aprobă / Returnează / Respinge; returnarea și respingerea cer comentariu. Acțiunile după stare: trimitere spre aprobare, ștergerea ciornei nenumerotate, retragerea în ciornă, închiderea restului (pe linie sau pe toată comanda), redeschiderea liniei, anularea cu motiv.
 3. **a3-03 Trimiterea** (`OrderSendPage`): liniile care pleacă, destinatarul, subiectul, atașamentul (`CF…_revN.pdf`) și dacă se cere confirmare. Fără adresă de email comanda se marchează doar trimisă.
 4. **a3-04 Confirmarea** (`OrderConfirmationPage`): cerut și confirmat pe livrări, propuse egale cu cele cerute; cantitatea mai mică cere „Închide restul” sau „Restanță” (cu data furnizorului), data mai târzie și prețul peste toleranță cer „Acceptă” sau „Contestă”. Toleranța de preț e calculată ca în `purch.usp_PurchaseOrder_Confirm` (procent și valoare pe linie, `priceNeedsDecision`); salvarea rămâne dezactivată cât timp o diferență nu e decisă (serverul o refuză oricum cu 53211).

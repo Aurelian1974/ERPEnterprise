@@ -6,6 +6,7 @@ import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
+import { CounterCards, type CounterCard } from '../components/ListCounters';
 import { LoadError } from '../components/LoadError';
 import { useDocumentForms } from '../components/useActionForm';
 import { useDocumentVersion, type DocumentVersion } from '../components/useDocumentVersion';
@@ -23,6 +24,7 @@ import {
   LineKind,
   QUOTE_PILL,
   QUOTE_VIEWS,
+  QuoteCounter,
   QuoteStatus,
   ReasonKind,
   acceptRowsOf,
@@ -35,8 +37,8 @@ import {
   quoteViewFilter,
   snapshotOfQuote,
   toggleAccept,
-  totalsByCurrency,
   useQuote,
+  useQuoteCounters,
   useQuotes,
   type AcceptRow,
   type QuoteDetail,
@@ -45,10 +47,12 @@ import {
 import { dateText, errorText, moneyText, numberText, parseNumber } from './salesApi';
 
 const label = (number: string | null | undefined, id: number) => docLabel('OV', number, id);
-const totalsText = (rows: readonly { currencyCode: string; netAmount: string }[]) =>
-  totalsByCurrency(rows)
-    .map((x) => `${moneyText(x.amount)} ${x.currency}`)
-    .join(' + ');
+
+const QUOTE_CARDS: readonly CounterCard<QuoteViewKey>[] = [
+  { key: 'toApprove', view: QuoteCounter.toApprove, label: t('sales.quote.view.toApprove'), tone: 'warn' },
+  { key: 'expiring', view: QuoteCounter.expiring, label: t('sales.quote.view.expiring'), tone: 'warn' },
+  { key: 'unanswered', view: QuoteCounter.unanswered, label: t('sales.quote.view.unanswered') },
+];
 
 /**
  * Vânzări › Oferte (02.03, V3 3.1–3.3; macheta v3-01): ofertele cu starea, valoarea principală și maximă, valabilitatea, „expiră curând” și
@@ -60,18 +64,8 @@ export function QuotesPage() {
   const [view, setView] = useState<QuoteViewKey>('all');
   const [search, setSearch] = useState('');
   const quotes = useQuotes({ ...quoteViewFilter(view), ...(search.trim() === '' ? {} : { search: search.trim() }) });
-  const expiring = useQuotes({ expiringSoon: true });
-  const unanswered = useQuotes({ unanswered: true });
-  const pending = useQuotes({ status: QuoteStatus.pending });
+  const counters = useQuoteCounters();
   const rows = quotes.data ?? [];
-
-  const kpi = (key: QuoteViewKey, list: readonly { currencyCode: string; netAmount: string }[] | undefined, tone?: string) => (
-    <button type="button" className={`kpi link-card ${tone ?? ''}`} aria-pressed={view === key} onClick={() => setView(key)}>
-      <span className="kpi-label">{t(`sales.quote.view.${key}` as TextKey)}</span>
-      <span className="kpi-value">{list?.length ?? '…'}</span>
-      <span className="muted small">{list === undefined || list.length === 0 ? '—' : totalsText(list)}</span>
-    </button>
-  );
 
   return (
     <div className="page wide purchasing-page">
@@ -91,11 +85,7 @@ export function QuotesPage() {
           </div>
         )}
       </div>
-      <div className="kpi-row">
-        {kpi('toApprove', pending.data, (pending.data?.length ?? 0) > 0 ? 'warn' : undefined)}
-        {kpi('expiring', expiring.data, (expiring.data?.length ?? 0) > 0 ? 'warn' : undefined)}
-        {kpi('unanswered', unanswered.data)}
-      </div>
+      <CounterCards cards={QUOTE_CARDS} counters={counters} active={view} onPick={setView} noneText="—" />
       <section className="card">
         <div className="toolbar-row">
           <input

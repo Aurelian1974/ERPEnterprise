@@ -182,9 +182,9 @@ public sealed class PriceChangeStore(IDbSession session) : IPriceChangeStore
         return (new SalesSaved(r.Id, r.RowVersion), (PriceChangeStatus)r.Status);
     }
 
-    public async Task<IReadOnlyList<int>> ApplyDueAsync(int companyId, DateOnly today, CancellationToken ct) =>
+    public async Task<IReadOnlyList<int>> ApplyDueAsync(int companyId, DateOnly today, int userId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<int>(session.Proc("sales.usp_PriceChange_ApplyDue",
-            new { CompanyId = companyId, Today = today }, ct)).ConfigureAwait(false)).ToList();
+            new { CompanyId = companyId, Today = today, UserId = userId }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<AppliedPriceChange?> PricesAsync(int companyId, int priceChangeId, CancellationToken ct)
     {

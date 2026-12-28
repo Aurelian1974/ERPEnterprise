@@ -1,12 +1,13 @@
 CREATE OR ALTER PROCEDURE core.usp_User_DeactivateExpired
     @Today         date,
-    @CorrelationId uniqueidentifier
+    @CorrelationId uniqueidentifier,
+    @UserId        int
 AS
 BEGIN
     -- SP-25, exceptie: lucrator de sistem sau operatie a instalarii: prelucreaza randurile tuturor firmelor.
     -- Jobul zilnic (02.01, 3.4): dezactiveaza externii al caror acces a expirat (ValidUntil < azi) si angajatii cu contractul
     -- incetat (LeaveDate <= azi). Autentificarea ii refuza deja (core.v_UserLoginStatus); jobul trece contul pe inactiv, scrie
-    -- auditul ca utilizatorul „system” si evenimentul UtilizatorDezactivat in outbox, in aceeasi tranzactie (P8).
+    -- auditul in numele lui @UserId (utilizatorul „system” al jobului) si evenimentul UtilizatorDezactivat in outbox, in aceeasi tranzactie (P8).
     -- Intoarce conturile dezactivate, ca jobul sa le inchida sesiunile (ids). Conturile de sistem nu expira.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -16,7 +17,7 @@ BEGIN
         EventId uniqueidentifier NOT NULL DEFAULT (NEWID()));
 
     UPDATE u
-    SET IsActive = 0, ModifiedAt = @Now, ModifiedBy = 1
+    SET IsActive = 0, ModifiedAt = @Now, ModifiedBy = @UserId
     OUTPUT inserted.Id, inserted.SubjectId,
            CASE WHEN inserted.IsEmployee = 1 THEN 'EmployeeLeft' ELSE 'AccessExpired' END
     INTO @Done (Id, SubjectId, Reason)
@@ -27,7 +28,7 @@ BEGIN
         OR (u.IsEmployee = 1 AND e.LeaveDate <= @Today));
 
     INSERT INTO core.AuditEntry (OccurredAt, UserId, CompanyId, Action, EntityType, EntityId, Changes, IpAddress, CorrelationId)
-    SELECT @Now, 1, NULL, N'Core.User.DeactivateExpired', N'Core.User', d.Id,
+    SELECT @Now, @UserId, NULL, N'Core.User.DeactivateExpired', N'Core.User', d.Id,
            (SELECT CAST(0 AS bit) AS isActive, d.Reason AS reason FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
            NULL, @CorrelationId
     FROM @Done AS d;

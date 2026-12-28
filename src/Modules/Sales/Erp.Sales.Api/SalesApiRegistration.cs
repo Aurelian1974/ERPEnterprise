@@ -299,6 +299,8 @@ public static class SalesApiRegistration
         sales.MapGet("/quotes", (QuoteStatus? status, int? partnerId, int? salesAgentId, string? search, bool? expiringSoon, bool? unanswered, ISender sender,
                 CancellationToken ct) => sender.Send(new GetQuotes(status, partnerId, salesAgentId, search, expiringSoon ?? false, unanswered ?? false), ct))
             .WithName("GetQuotes").Produces<IReadOnlyList<QuoteRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/quotes/counters", (ISender sender, CancellationToken ct) => sender.Send(new GetQuoteCounters(), ct))
+            .WithName("GetQuoteCounters").Produces<IReadOnlyList<ListCounter>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/quotes/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetQuote(id), ct))
             .WithName("GetQuote").Produces<QuoteDetail>().ProducesProblem(StatusCodes.Status404NotFound);
         sales.MapPost("/quotes", (SaveQuote body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))
@@ -339,6 +341,8 @@ public static class SalesApiRegistration
                 ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesOrders(status, partnerId, salesAgentId, search, onlyHolds ?? false, attention), ct))
             .WithName("GetSalesOrders").Produces<IReadOnlyList<SalesOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        sales.MapGet("/orders/counters", (ISender sender, CancellationToken ct) => sender.Send(new GetSalesOrderCounters(), ct))
+            .WithName("GetSalesOrderCounters").Produces<IReadOnlyList<ListCounter>>().ProducesProblem(StatusCodes.Status403Forbidden);
         sales.MapGet("/orders/{id:long}/lines/{lineId:long}/promise", (long id, long lineId, ISender sender, CancellationToken ct) =>
                 sender.Send(new GetSalesOrderLinePromise(id, lineId), ct))
             .WithName("GetSalesOrderLinePromise").Produces<SalesOrderLinePromiseDto>().ProducesProblem(StatusCodes.Status404NotFound);

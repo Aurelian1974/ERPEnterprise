@@ -1,4 +1,4 @@
-import { addDecimals, compareDecimals, decimalOf, decimalOrNull, sumAmounts } from '../format/money';
+import { addDecimals, compareDecimals, decimalOf, decimalOrNull } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
@@ -91,9 +91,11 @@ export const docLabel = (prefix: string, number: string | null | undefined, id: 
 export const docKeys = {
   all: ['sales', 'docs'] as const,
   quotes: (filter: QuoteFilter) => ['sales', 'docs', 'quotes', filter] as const,
+  quoteCounters: ['sales', 'docs', 'quotes', 'counters'] as const,
   quote: (id: number) => ['sales', 'docs', 'quote', id] as const,
   revisions: (type: number, id: number) => ['sales', 'docs', 'revisions', type, id] as const,
   orders: (filter: OrderFilter) => ['sales', 'docs', 'orders', filter] as const,
+  orderCounters: ['sales', 'docs', 'orders', 'counters'] as const,
   order: (id: number) => ['sales', 'docs', 'order', id] as const,
   sends: (id: number) => ['sales', 'docs', 'sends', id] as const,
   approvals: (type: number, id: number) => ['sales', 'docs', 'approvals', type, id] as const,
@@ -145,6 +147,14 @@ export function useQuotes(filter: QuoteFilter) {
   });
 }
 
+/** Contoarele din capul listei de oferte (v3-01), din toate ofertele pe care le vede utilizatorul. */
+export function useQuoteCounters() {
+  return useQuery({
+    queryKey: docKeys.quoteCounters,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/quotes/counters', { signal })),
+  });
+}
+
 export function useQuote(id: number | undefined) {
   return useQuery({
     queryKey: docKeys.quote(id ?? 0),
@@ -168,6 +178,14 @@ export function useSalesOrders(filter: OrderFilter) {
     queryKey: docKeys.orders(filter),
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/orders', { params: { query: query(filter) }, signal })),
+  });
+}
+
+/** Contoarele din capul listei de comenzi (v3-04), din toate comenzile pe care le vede utilizatorul. */
+export function useSalesOrderCounters() {
+  return useQuery({
+    queryKey: docKeys.orderCounters,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/sales/orders/counters', { signal })),
   });
 }
 
@@ -775,6 +793,8 @@ export function orderSigns(
 
 export const ORDER_VIEWS = ['open', 'atRisk', 'late', 'drafts', 'toApprove', 'holds', 'closed', 'all'] as const;
 export type OrderViewKey = (typeof ORDER_VIEWS)[number];
+/** Vederile cu contor, cu numerele serverului (SalesOrderCounter). */
+export const OrderCounter = { open: 1, atRisk: 2, late: 3, drafts: 4, toApprove: 5, holds: 6 } as const;
 
 export function orderViewFilter(view: OrderViewKey): Pick<OrderFilter, 'status' | 'onlyHolds' | 'attention'> {
   switch (view) {
@@ -799,6 +819,8 @@ export function orderViewFilter(view: OrderViewKey): Pick<OrderFilter, 'status' 
 
 export const QUOTE_VIEWS = ['all', 'drafts', 'toApprove', 'sent', 'expiring', 'unanswered', 'accepted', 'lost'] as const;
 export type QuoteViewKey = (typeof QUOTE_VIEWS)[number];
+/** Vederile cu contor, cu numerele serverului (QuoteCounter). */
+export const QuoteCounter = { toApprove: 1, expiring: 2, unanswered: 3 } as const;
 
 export function quoteViewFilter(view: QuoteViewKey): Pick<QuoteFilter, 'status' | 'expiringSoon' | 'unanswered'> {
   switch (view) {
@@ -819,13 +841,6 @@ export function quoteViewFilter(view: QuoteViewKey): Pick<QuoteFilter, 'status' 
     default:
       return {};
   }
-}
-
-/** Sumele pe monede (o suma intre monede diferite nu are sens). */
-export function totalsByCurrency(rows: readonly { currencyCode: string; netAmount: string }[]): { currency: string; amount: string }[] {
-  const totals = new Map<string, string>();
-  for (const r of rows) totals.set(r.currencyCode, sumAmounts([totals.get(r.currencyCode), r.netAmount]));
-  return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
 // ---------- Acceptarea ofertei (v3-03) ----------

@@ -6,18 +6,27 @@ using Erp.Finance.Contracts.Settlement;
 
 namespace Erp.Finance.Infrastructure.Settlement;
 
-/// <summary>Rapoartele multivaluta prin fin.usp_FxDifference_List si fin.usp_FxExposure_Report (NET-06).</summary>
+/// <summary>Rapoartele multivaluta prin fin.usp_FxDifference_List, fin.usp_FxDifference_Totals si fin.usp_FxExposure_Report (NET-06).</summary>
 public sealed class FxReportStore(IDbSession session) : IFxReportStore
 {
-    public async Task<IReadOnlyList<FxDifferenceRow>> DifferencesAsync(int companyId, DateOnly from, DateOnly to, byte? source, string? currencyCode, int? partnerId,
-        string? search, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<Row>(session.Proc("fin.usp_FxDifference_List", new
+    public async Task<IReadOnlyList<FxDifferenceRow>> DifferencesAsync(FxDifferenceFilter filter, bool all, CancellationToken ct)
+    {
+        Task<IEnumerable<Row>> Page(Row? last, int take) => session.Connection.QueryAsync<Row>(session.Proc("fin.usp_FxDifference_List", new
         {
-            CompanyId = companyId, From = from, To = to, Source = source, CurrencyCode = currencyCode, PartnerId = partnerId, Search = search,
-        }, ct)).ConfigureAwait(false))
-        .Select(r => new FxDifferenceRow(r.Id, r.DifferenceDate, r.Source, r.PartnerId, r.PartnerName, (PartnerRole?)r.Role, r.OpenItemId,
+            filter.CompanyId, filter.From, filter.To, filter.Source, filter.CurrencyCode, filter.PartnerId, filter.Search, AfterDate = last?.DifferenceDate,
+            AfterId = last?.Id, Take = take,
+        }, ct));
+        var rows = await KeysetPages.ReadAsync<Row>(all, Page).ConfigureAwait(false);
+        return [.. rows.Select(r => new FxDifferenceRow(r.Id, r.DifferenceDate, r.Source, r.PartnerId, r.PartnerName, (PartnerRole?)r.Role, r.OpenItemId,
             r.DocumentNo, r.AllocationId, r.CounterDocumentNo, r.AccountCode, r.CounterAccountCode, r.CurrencyCode.Trim(), r.ForeignAmount, r.CarryingAmountRon,
-            r.SettlementAmountRon, r.DifferenceRon, r.GlAccountCode, r.IsIndexed, r.IsReversal, r.IsCorrection)).ToList();
+            r.SettlementAmountRon, r.DifferenceRon, r.GlAccountCode, r.IsIndexed, r.IsReversal, r.IsCorrection))];
+    }
+
+    public async Task<IReadOnlyList<FxAccountTotalRow>> DifferenceTotalsAsync(FxDifferenceFilter filter, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<FxAccountTotalRow>(session.Proc("fin.usp_FxDifference_Totals", new
+        {
+            filter.CompanyId, filter.From, filter.To, filter.Source, filter.CurrencyCode, filter.PartnerId, filter.Search,
+        }, ct)).ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<FxExposureRow>> ExposureAsync(int companyId, DateOnly asOf, bool includeAdvances, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(byte Category, string CurrencyCode, string Name, string? Description, DateOnly? DueDate, decimal Amount,

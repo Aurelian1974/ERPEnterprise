@@ -377,6 +377,8 @@ Proceduri stocate principale:
 | `fin.usp_FxDifference_Insert` | Scrie diferențele calculate de `FxCalculator` (TVP) | Nu |
 | `fin.usp_FxRevaluation_Generate` | Ciorna: cursuri, resturi la dată, linii (pe seturi) | Nu |
 | `fin.usp_FxRevaluation_Validate`, `_Reverse` | Validare, stornare | Nu |
+| `fin.usp_FxDifference_List`, `_Totals` | Diferențele unui interval, pe pagini, și totalurile lor (pe tot intervalul, pe cont), din aceleași rânduri: `fin.fn_FxDifferenceRows` | Nu |
+| `fin.usp_FxRevaluation_Get`, `_Lines` | Rularea cu cursurile și totalurile pe monedă; liniile ei, pe pagini | Nu |
 | `fin.usp_TreasuryAccount_RonValue` | Valoarea în lei a soldului unui cont în valută la o dată | Nu (prin `IFxValuationQueries`) |
 | `fin.usp_FxExposure_Report` | Poziția pe monede la o dată | Nu |
 
@@ -439,7 +441,7 @@ Tiparul comun: listă cu filtre → fișă cu tab-uri → istoric (`UI-08`). Mac
 | Ecran | Conținut principal | Note |
 | --- | --- | --- |
 | Reevaluare valutară | Listă pe luni și firme, cu starea; fișa rulării: cursurile folosite, totaluri pe monedă și tip de element, liniile cu filtre, cele mai mari diferențe; acțiuni: Generează / Regenerează, Validează, Stornează | Avertizare dacă au apărut documente în lună după generare |
-| Diferențe de curs | Listă pe interval cu filtre pe sursă, partener, monedă; link spre alocare sau linia de extras | Doar citire |
+| Diferențe de curs | Listă pe interval cu filtre pe sursă, partener, monedă; link spre alocare sau linia de extras | Doar citire; ecranul arată cel mult 500 de rânduri și spune câte sunt, totalurile și exportul sunt pe toate |
 | Poziția valutară | Tabel pe monede, cu detaliere | — |
 | Configurare Finanțe | Tab nou în familia „Finanțe”: Multivalută (regula implicită de curs încrucișat, reevaluarea avansurilor, realizarea la ieșire din cont, blocarea alocărilor în luni reevaluate) | — |
 

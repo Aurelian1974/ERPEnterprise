@@ -41,9 +41,9 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
         return new SupplierEvaluationDetail(header, criteria, actions);
     }
 
-    public async Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<SupplierEvaluationRow>(session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
-        .ToList();
+    public Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, bool all, CancellationToken ct) =>
+        KeysetPages.ReadAsync<SupplierEvaluationRow>(all, (last, take) => session.Connection.QueryAsync<SupplierEvaluationRow>(
+            session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status, AfterId = last?.Id, Take = take }, ct)));
 
     public Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
         SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct) =>

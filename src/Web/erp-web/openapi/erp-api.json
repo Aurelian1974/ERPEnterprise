@@ -39733,18 +39733,11 @@
             }
           },
           {
-            "name": "Status",
+            "name": "View",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/PaymentOrderStatus"
-            }
-          },
-          {
-            "name": "Unconfirmed",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
+              "default": 1,
+              "$ref": "#/components/schemas/PaymentOrderView"
             }
           },
           {
@@ -39842,6 +39835,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FinanceSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/payment-orders/counters": {
+      "get": {
+        "tags": [
+          "Finance"
+        ],
+        "operationId": "GetPaymentOrderCounters",
+        "parameters": [
+          {
+            "name": "TreasuryAccountId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListCounter"
+                  }
                 }
               }
             }
@@ -54479,7 +54545,7 @@
         "tags": [
           "Purchasing"
         ],
-        "operationId": "ListPurchaseOrders",
+        "operationId": "SearchPurchaseOrders",
         "parameters": [
           {
             "name": "View",
@@ -54504,6 +54570,31 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Skip",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "Take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
           }
         ],
         "responses": {
@@ -54512,10 +54603,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PurchaseOrderRow"
-                  }
+                  "$ref": "#/components/schemas/CostSourcePageOfPurchaseOrderRow"
                 }
               }
             }
@@ -54600,6 +54688,39 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/purchasing/orders/counters": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetPurchaseOrderCounters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListCounter"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -62086,15 +62207,14 @@
         "operationId": "ListPurchaseRequests",
         "parameters": [
           {
-            "name": "OnlyMine",
+            "name": "onlyMine",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": true
+              "type": "boolean"
             }
           },
           {
-            "name": "Status",
+            "name": "status",
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/PurchaseRequestStatus"
@@ -71252,6 +71372,39 @@
         }
       }
     },
+    "/api/sales/quotes/counters": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetQuoteCounters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListCounter"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sales/quotes/{id}": {
       "get": {
         "tags": [
@@ -72246,6 +72399,39 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sales/orders/counters": {
+      "get": {
+        "tags": [
+          "Sales"
+        ],
+        "operationId": "GetSalesOrderCounters",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListCounter"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -122315,6 +122501,25 @@
           }
         }
       },
+      "CostSourcePageOfPurchaseOrderRow": {
+        "required": [
+          "total",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderRow"
+            }
+          }
+        }
+      },
       "CostSourcePageOfSupplierInvoiceRow": {
         "required": [
           "total",
@@ -136955,7 +137160,8 @@
           "netRon",
           "correctionsRon",
           "accounts",
-          "items"
+          "items",
+          "total"
         ],
         "type": "object",
         "properties": {
@@ -136990,6 +137196,10 @@
             "items": {
               "$ref": "#/components/schemas/FxDifferenceDto"
             }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -148912,6 +149122,32 @@
       "LinkState": {
         "type": "integer"
       },
+      "ListCounter": {
+        "required": [
+          "view",
+          "currencyCode",
+          "count",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
       "LoadDeliveryPlan": {
         "required": [
           "id",
@@ -156905,6 +157141,9 @@
             "format": "byte"
           }
         }
+      },
+      "PaymentOrderView": {
+        "type": "integer"
       },
       "PaymentPurpose": {
         "type": "integer"

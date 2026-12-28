@@ -194,6 +194,16 @@ internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentCont
 
     private static string N(decimal? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 
+    /// <summary>Decizia evaluarii cu textele ecranului (a7-06), nu cu cifra ei.</summary>
+    private static string DecisionText(byte? decision) => decision switch
+    {
+        null => string.Empty,
+        (byte)EvaluationDecision.Approved => "Aprobat",
+        (byte)EvaluationDecision.ConditionallyApproved => "Aprobat condiționat",
+        (byte)EvaluationDecision.NotApproved => "Neaprobat",
+        _ => decision.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
     public async Task<ReportTable> Handle(GetPurchaseReportTable request, CancellationToken cancellationToken)
     {
         var today = OrderDays.Today(time);
@@ -239,7 +249,7 @@ internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentCont
 
             case "exceptions":
                 {
-                    var rows = await sender.Send(new ListExceptionLog(from, to, Take: 1000), cancellationToken).ConfigureAwait(false);
+                    var rows = await sender.Send(new ListAllExceptions(from, to), cancellationToken).ConfigureAwait(false);
                     report = ("Jurnalul de excepții", "Exceptii", [Col("date", "Data"), Col("code", "Excepția"), Col("doc", "Document"), Col("supplier", "Furnizor"), Num("amount", "Valoare (lei)"),
                         Col("requested", "Cerut de"), Col("approved", "Aprobat de"), Col("reason", "Motiv")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.OccurredAt.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
@@ -291,10 +301,11 @@ internal sealed class GetPurchaseReportTableHandler(ISender sender, ICurrentCont
 
             case "evaluations":
                 {
-                    var rows = await sender.Send(new ListSupplierEvaluations(), cancellationToken).ConfigureAwait(false);
+                    var rows = await sender.Send(new ListSupplierEvaluations(All: true), cancellationToken).ConfigureAwait(false);
+                    periodNote = "Toate evaluările";
                     report = ("Evaluările furnizorilor", "Evaluari", [Col("number", "Număr"), Col("supplier", "Furnizor"), Num("final", "Scor final"), Col("decision", "Decizie"),
                         Col("next", "Următoarea evaluare"), Num("actions", "Acțiuni deschise")],
-                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.Number, r.PartnerName, N(r.FinalScore), r.Decision?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        [.. rows.Select(r => (IReadOnlyList<string?>)[r.Number, r.PartnerName, N(r.FinalScore), DecisionText(r.Decision),
                             r.NextEvaluationDate?.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture),
                             r.OpenActions.ToString(System.Globalization.CultureInfo.InvariantCulture)])]);
                     break;

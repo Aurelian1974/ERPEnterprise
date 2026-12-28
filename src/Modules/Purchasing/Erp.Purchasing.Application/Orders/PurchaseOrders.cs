@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
 using FluentValidation;
@@ -23,6 +24,12 @@ public enum OrderListView : byte
     Overdue = 5,
     ReceivedNotInvoiced = 6,
     All = 7,
+
+    /// <summary>Așteptate până azi, cu cele întârziate („Recepții de azi”, A4 4.1).</summary>
+    DueByToday = 8,
+
+    /// <summary>În lucru: nici ciorne, nici închise, nici anulate.</summary>
+    Open = 9,
 }
 
 public sealed record PurchaseOrderRow(long Id, string? Number, DateOnly DocDate, int PartnerId, string PartnerName, int BuyerUserId, string CurrencyCode,
@@ -115,7 +122,15 @@ public sealed record PurchaseApprovalRuleInput(byte Level, decimal ThresholdRon,
 
 public interface IPurchaseOrderStore
 {
-    Task<IReadOnlyList<PurchaseOrderRow>> ListAsync(int companyId, OrderListView view, int? partnerId, int? buyerUserId, DateOnly today, CancellationToken ct);
+    /// <summary>O pagină a registrului de pe ecran (usp_PurchaseOrder_Register): vederea și căutarea se aplică înaintea paginării.</summary>
+    Task<CostSourcePage<PurchaseOrderRow>> RegisterAsync(int companyId, OrderListView view, int? partnerId, int? buyerUserId, CostSourceSearch search, DateOnly today,
+        CancellationToken ct);
+
+    /// <summary>Contoarele vederilor, din toate comenzile firmei (R258).</summary>
+    Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, DateOnly today, CancellationToken ct);
+
+    /// <summary>Toate comenzile deschise (aprobate, trimise, confirmate) din perioada datei comenzii, pentru raport: citite pe pagini, fara limita ecranului.</summary>
+    Task<IReadOnlyList<PurchaseOrderRow>> ListOpenAsync(int companyId, DateOnly? from, DateOnly? to, DateOnly today, CancellationToken ct);
 
     Task<PurchaseOrderDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
@@ -195,7 +210,23 @@ public interface IPurchaseOrderSender
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.OrderView)]
-public sealed record ListPurchaseOrders(OrderListView View = OrderListView.All, int? PartnerId = null, int? BuyerUserId = null) : IQuery<IReadOnlyList<PurchaseOrderRow>>;
+public sealed record SearchPurchaseOrders(OrderListView View = OrderListView.All, int? PartnerId = null, int? BuyerUserId = null, string? Search = null, int Skip = 0,
+    int Take = CostSources.DefaultTake) : IQuery<CostSourcePage<PurchaseOrderRow>>, ICostSourceQuery;
+
+internal sealed class SearchPurchaseOrdersValidator : CostSourceValidator<SearchPurchaseOrders>
+{
+    public SearchPurchaseOrdersValidator() => RuleFor(x => x.View).IsInEnum();
+}
+
+/// <summary>Contoarele din capul listei de comenzi și din „Recepții de azi” (A3 4.5, A4 4.1): câte comenzi și ce valoare fără TVA are fiecare vedere, pe monede.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderView)]
+public sealed record GetPurchaseOrderCounters : IQuery<IReadOnlyList<ListCounter>>;
+
+/// <summary>Raportul „Comenzi deschise” (A7 10): toate comenzile aprobate, trimise sau confirmate, cu perioada datei comenzii cand e ceruta.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.OrderView)]
+public sealed record ListOpenPurchaseOrders(DateOnly? From = null, DateOnly? To = null) : IQuery<IReadOnlyList<PurchaseOrderRow>>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.OrderView)]

@@ -495,12 +495,17 @@ public sealed partial class UserIntegrationTests(UserDatabase database) : IClass
             new { created.Id }));
         Assert.False(await Query<bool>("SELECT CanSignIn FROM core.v_UserLoginStatus WHERE UserId = @Id", new { created.Id }));
 
+        // Autorul e cel primit, nu unul scris in procedura: altul decat utilizatorul „system” (NET-23).
+        var author = (await Send(Employee(await NewEmployee()))).Id;
         await using var connection = new SqlConnection(database.ConnectionString);
         var deactivated = (await connection.QueryAsync<(int Id, Guid SubjectId, string Reason)>("core.usp_User_DeactivateExpired",
-            new { Today = Today.ToDateTime(TimeOnly.MinValue), CorrelationId = Guid.NewGuid() }, commandType: System.Data.CommandType.StoredProcedure)).ToList();
+            new { Today = Today.ToDateTime(TimeOnly.MinValue), CorrelationId = Guid.NewGuid(), UserId = author }, commandType: System.Data.CommandType.StoredProcedure)).ToList();
         Assert.Contains(deactivated, d => d.Id == created.Id && d.Reason == "EmployeeLeft");
         Assert.False(await Query<bool>("SELECT IsActive FROM core.[User] WHERE Id = @Id", new { created.Id }));
         Assert.Contains(await Send(new GetUserHistory(created.Id)), h => h.Action == "Core.User.DeactivateExpired");
+        Assert.Equal(author, await Query<int>("SELECT ModifiedBy FROM core.[User] WHERE Id = @Id", new { created.Id }));
+        Assert.Equal(author, await Query<int>(
+            "SELECT UserId FROM core.AuditEntry WHERE EntityType = N'Core.User' AND EntityId = @Id AND Action = N'Core.User.DeactivateExpired'", new { created.Id }));
     }
 
     [Fact]

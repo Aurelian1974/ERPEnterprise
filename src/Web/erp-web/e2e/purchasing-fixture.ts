@@ -54,7 +54,7 @@ async function warehouse(page: Page, headers: Record<string, string>): Promise<n
 }
 
 /**
- * Seriile implicite pe anul curent, create daca lipsesc: documentele de Achizitii (NIR, factura de furnizor, retur, costuri adaugate), ordinul de plata si
+ * Seriile implicite pe anul curent, create daca lipsesc: documentele de Achizitii (comanda, NIR, factura de furnizor, retur, costuri adaugate), ordinul de plata si
  * dispozitia de plata.
  */
 async function series(page: Page, headers: Record<string, string>) {
@@ -63,6 +63,7 @@ async function series(page: Page, headers: Record<string, string>) {
   expect(listed.ok(), await listed.text()).toBeTruthy();
   const existing = (await listed.json()) as { documentTypeCode: string; branchId: number | null; isDefault: boolean; closedAt: string | null }[];
   const needed = [
+    ['Purchasing.PurchaseOrder', 'E2ECF', false],
     ['Purchasing.GoodsReceipt', 'E2ENIR', false],
     ['Purchasing.SupplierInvoice', 'E2EFF', false],
     ['Purchasing.SupplierReturn', 'E2ERT', true],

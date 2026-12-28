@@ -721,6 +721,13 @@ internal sealed class GetSalesOrdersHandler(ISalesOrderStore store, ICurrentCont
         store.ListAsync(context.CompanyId, request, context.UserId, SalesDays.Today(time), cancellationToken);
 }
 
+internal sealed class GetSalesOrderCountersHandler(ISalesOrderStore store, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetSalesOrderCounters, IReadOnlyList<ListCounter>>
+{
+    public Task<IReadOnlyList<ListCounter>> Handle(GetSalesOrderCounters request, CancellationToken cancellationToken) =>
+        store.CountersAsync(context.CompanyId, context.UserId, SalesDays.Today(time), cancellationToken);
+}
+
 internal sealed class GetSalesOrderHandler(ISalesOrderStore store, ICurrentContext context, TimeProvider time) : IQueryHandler<GetSalesOrder, SalesOrderDetail>
 {
     public async Task<SalesOrderDetail> Handle(GetSalesOrder request, CancellationToken cancellationToken) =>

@@ -20,7 +20,6 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
     /// <summary>La :15 si :45, intre 13 si 16, de luni pana vineri, ora Romaniei.</summary>
     public const string Schedule = "15,45 13-16 * * 1-5";
 
-    private const int SystemUserId = 1;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static TimeZoneInfo Romania => RomaniaTime.Zone;
@@ -63,7 +62,7 @@ public sealed class BnrRatesJob(Func<SqlConnection> connect, BnrRatesClient clie
         }
 
         var rows = await connection.QueryAsync<(string CurrencyCode, DateOnly RateDate, decimal Rate, int Multiplier)>(DbCommands.Proc(
-            "core.usp_ExchangeRate_SaveBatch", new { Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = SystemUserId }, transaction, ct));
+            "core.usp_ExchangeRate_SaveBatch", new { Rates = table.AsTableValuedParameter("core.ExchangeRateList"), UserId = SystemUser.Id }, transaction, ct));
         return [.. rows.Select(r => new BnrRate(r.CurrencyCode.Trim(), r.RateDate, r.Rate, r.Multiplier))];
     }
 

@@ -46,9 +46,9 @@ public sealed class QuotationStore(IDbSession session) : IRfqStore, IQuotationSt
             h.Language.Trim(), h.EstimatedValueRon, h.Status, h.SentAt, h.AwardedAt, h.CancelReason, h.RowVersion), lines, suppliers);
     }
 
-    public async Task<IReadOnlyList<RfqRow>> ListAsync(int companyId, byte? status, CancellationToken ct) =>
-        (await session.Connection.QueryAsync<RfqRow>(session.Proc("purch.usp_Rfq_List", new { CompanyId = companyId, Status = status }, ct)).ConfigureAwait(false))
-        .ToList();
+    public Task<IReadOnlyList<RfqRow>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, bool all, CancellationToken ct) =>
+        KeysetPages.ReadAsync<RfqRow>(all, (last, take) => session.Connection.QueryAsync<RfqRow>(session.Proc("purch.usp_Rfq_List",
+            new { CompanyId = companyId, Status = status, From = from, To = to, AfterId = last?.Id, Take = take }, ct)));
 
     public async Task<IReadOnlyList<RfqNeedLine>> GetNeedLinesAsync(int companyId, long needId, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<NeedLineRow>(session.Proc("purch.usp_Rfq_NeedLines", new { CompanyId = companyId, NeedId = needId }, ct)).ConfigureAwait(false))

@@ -22,7 +22,7 @@ public sealed class UserAccessExpirationJob(Func<SqlConnection> connect, TimePro
         var correlationId = Guid.NewGuid();
         var deactivated = (await connection.QueryAsync<(int Id, Guid SubjectId, string Reason)>(DbCommands.Proc(
             "core.usp_User_DeactivateExpired",
-            new { Today = RomaniaTime.Today(clock), CorrelationId = correlationId }, transaction, ct))).ToList();
+            new { Today = RomaniaTime.Today(clock), CorrelationId = correlationId, UserId = SystemUser.Id }, transaction, ct))).ToList();
 
         foreach (var user in deactivated)
         {
@@ -40,7 +40,7 @@ public sealed class UserAccessExpirationJob(Func<SqlConnection> connect, TimePro
                 PasswordHash = (string?)null,
                 SecurityStamp = Stamp(),
                 ConcurrencyStamp = Stamp(),
-                ModifiedBy = 1,
+                ModifiedBy = SystemUser.Id,
             }, transaction, ct));
         }
 

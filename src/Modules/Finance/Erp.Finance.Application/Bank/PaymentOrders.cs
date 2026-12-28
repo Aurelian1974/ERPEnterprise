@@ -53,8 +53,10 @@ public interface IPaymentOrderStore
 
     Task<PaymentOrderState?> GetAsync(int companyId, int id, CancellationToken ct);
 
-    Task<IReadOnlyList<PaymentOrderItemDto>> ListAsync(int companyId, int? treasuryAccountId, PaymentOrderStatus? status, bool unconfirmed, DateOnly? from,
-        DateOnly? to, CancellationToken ct);
+    Task<IReadOnlyList<PaymentOrderItemDto>> ListAsync(int companyId, int? treasuryAccountId, PaymentOrderView view, DateOnly? from, DateOnly? to, CancellationToken ct);
+
+    /// <summary>Ordinele neconfirmate ale contului, numarate si adunate din toate, pe monede (R258).</summary>
+    Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, int? treasuryAccountId, CancellationToken ct);
 
     Task<byte[]> ValidateAsync(int companyId, int id, string number, bool anafInactiveConfirmed, byte[] rowVersion, int userId, CancellationToken ct);
 
@@ -195,16 +197,43 @@ internal sealed class GetPaymentOrderHandler(IPaymentOrderStore store, ICurrentC
         (await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw PaymentOrderErrors.NotFound()).Order;
 }
 
-/// <summary>Lista ordinelor de plata (macheta f2-03): pe cont, stare, neconfirmate, interval.</summary>
+/// <summary>Vederile listei de ordine de plata (macheta f2-03); conditiile lor stau in fin.fn_PaymentOrderViews.</summary>
+public enum PaymentOrderView : byte
+{
+    All = 1,
+    Drafts = 2,
+    ToApprove = 3,
+    Unconfirmed = 4,
+    Rejected = 5,
+}
+
+/// <summary>Lista ordinelor de plata (macheta f2-03): pe cont, vedere, interval.</summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.BankView)]
-public sealed record GetPaymentOrders(int? TreasuryAccountId = null, PaymentOrderStatus? Status = null, bool Unconfirmed = false, DateOnly? From = null,
-    DateOnly? To = null) : IQuery<IReadOnlyList<PaymentOrderItemDto>>;
+public sealed record GetPaymentOrders(int? TreasuryAccountId = null, PaymentOrderView View = PaymentOrderView.All, DateOnly? From = null, DateOnly? To = null)
+    : IQuery<IReadOnlyList<PaymentOrderItemDto>>;
+
+internal sealed class GetPaymentOrdersValidator : AbstractValidator<GetPaymentOrders>
+{
+    public GetPaymentOrdersValidator() => RuleFor(x => x.View).IsInEnum();
+}
 
 internal sealed class GetPaymentOrdersHandler(IPaymentOrderStore store, ICurrentContext context) : IQueryHandler<GetPaymentOrders, IReadOnlyList<PaymentOrderItemDto>>
 {
     public Task<IReadOnlyList<PaymentOrderItemDto>> Handle(GetPaymentOrders request, CancellationToken cancellationToken) =>
-        store.ListAsync(context.CompanyId, request.TreasuryAccountId, request.Status, request.Unconfirmed, request.From, request.To, cancellationToken);
+        store.ListAsync(context.CompanyId, request.TreasuryAccountId, request.View, request.From, request.To, cancellationToken);
+}
+
+/// <summary>Totalul neconfirmat al contului (macheta f2-03), din toate ordinele lui, nu din cele aduse in lista.</summary>
+[Module(FinanceModule.Code)]
+[RequiresPermission(FinancePermissions.BankView)]
+public sealed record GetPaymentOrderCounters(int? TreasuryAccountId = null) : IQuery<IReadOnlyList<ListCounter>>;
+
+internal sealed class GetPaymentOrderCountersHandler(IPaymentOrderStore store, ICurrentContext context)
+    : IQueryHandler<GetPaymentOrderCounters, IReadOnlyList<ListCounter>>
+{
+    public Task<IReadOnlyList<ListCounter>> Handle(GetPaymentOrderCounters request, CancellationToken cancellationToken) =>
+        store.CountersAsync(context.CompanyId, request.TreasuryAccountId, cancellationToken);
 }
 
 /// <summary>

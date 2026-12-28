@@ -42,7 +42,7 @@ public interface IPeriodCloseStore
 
     Task<ClosingWrite> GenerateClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, int userId, CancellationToken ct);
 
-    Task<IReadOnlyList<ClosingLineDto>> PreviewClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, CancellationToken ct);
+    Task<IReadOnlyList<ClosingLineDto>> PreviewClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, int userId, CancellationToken ct);
 
     Task<Accounting.JournalEntryHeader> HeaderAsync(long entryId, CancellationToken ct);
 
@@ -92,11 +92,11 @@ public sealed class ClosingEntries(IPeriodCloseStore store, IOutbox outbox)
         }
     }
 
-    public async Task<ClosingPreviewDto> PreviewAsync(int companyId, int periodId, CancellationToken ct)
+    public async Task<ClosingPreviewDto> PreviewAsync(int companyId, int periodId, int userId, CancellationToken ct)
     {
         var annualOnly = await store.AnnualOnlyAsync(companyId, ct).ConfigureAwait(false);
-        return new ClosingPreviewDto(await store.PreviewClosingAsync(companyId, periodId, ClosingKind.VatSettlement, annualOnly, ct).ConfigureAwait(false),
-            await store.PreviewClosingAsync(companyId, periodId, ClosingKind.ProfitAndLoss, annualOnly, ct).ConfigureAwait(false));
+        return new ClosingPreviewDto(await store.PreviewClosingAsync(companyId, periodId, ClosingKind.VatSettlement, annualOnly, userId, ct).ConfigureAwait(false),
+            await store.PreviewClosingAsync(companyId, periodId, ClosingKind.ProfitAndLoss, annualOnly, userId, ct).ConfigureAwait(false));
     }
 }
 
@@ -194,7 +194,7 @@ public sealed record PreviewClosingEntries(int PeriodId) : IQuery<ClosingPreview
 internal sealed class PreviewClosingEntriesHandler(ClosingEntries closing, ICurrentContext context) : IQueryHandler<PreviewClosingEntries, ClosingPreviewDto>
 {
     public Task<ClosingPreviewDto> Handle(PreviewClosingEntries request, CancellationToken cancellationToken) =>
-        closing.PreviewAsync(context.CompanyId, request.PeriodId, cancellationToken);
+        closing.PreviewAsync(context.CompanyId, request.PeriodId, context.UserId, cancellationToken);
 }
 
 /// <summary>Concordantele la o data (C3 3.4, macheta c3-03): diferentele dintre contabilitate si evidenta operativa, cu documentele care le explica.</summary>

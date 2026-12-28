@@ -76,6 +76,10 @@ public sealed class QuoteStore(IDbSession session) : IQuoteStore
             query.ExpiringSoon, query.Unanswered,
         }, ct)).ConfigureAwait(false)).ToList();
 
+    public async Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, int userId, DateOnly today, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ListCounter>(session.Proc("sales.usp_Quote_Counters", new { CompanyId = companyId, UserId = userId, Today = today }, ct))
+            .ConfigureAwait(false)];
+
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("sales.usp_Quote_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 

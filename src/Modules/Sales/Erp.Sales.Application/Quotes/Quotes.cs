@@ -128,6 +128,19 @@ public sealed record ExpireQuotes(DateOnly Today) : ICommand<int>;
 public sealed record GetQuotes(QuoteStatus? Status = null, int? PartnerId = null, int? SalesAgentId = null, string? Search = null, bool ExpiringSoon = false,
     bool Unanswered = false) : IQuery<IReadOnlyList<QuoteRow>>;
 
+/// <summary>Vederile cu contor ale listei de oferte (macheta v3-01), in ordinea cardurilor; conditiile lor stau in sales.usp_Quote_Counters.</summary>
+public enum QuoteCounter : byte
+{
+    ToApprove = 1,
+    ExpiringSoon = 2,
+    Unanswered = 3,
+}
+
+/// <summary>Contoarele din capul listei de oferte (V3 11), din toate ofertele vizibile utilizatorului; vederea e un <see cref="QuoteCounter"/>.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.QuoteView)]
+public sealed record GetQuoteCounters : IQuery<IReadOnlyList<ListCounter>>;
+
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.QuoteView)]
 public sealed record GetQuote(long Id) : IQuery<QuoteDetail>;
@@ -226,6 +239,9 @@ public interface IQuoteStore
     Task<QuoteDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<QuoteRow>> ListAsync(int companyId, GetQuotes query, int userId, DateOnly today, CancellationToken ct);
+
+    /// <summary>Contoarele vederilor, din toate documentele vizibile utilizatorului (R258).</summary>
+    Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, int userId, DateOnly today, CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 

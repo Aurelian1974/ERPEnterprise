@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using Erp.Core.Application.Licensing;
+using Erp.Core.Contracts;
 using Erp.Data;
 using Erp.Licensing;
 using Microsoft.Data.SqlClient;
@@ -17,7 +18,6 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
     ILogger<LicenseRefresher> log) : BackgroundService, ILicenseRefresh
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
-    private const int SystemUserId = 1;
     private TaskCompletionSource signal = NewSignal();
 
     public void RequestRefresh() => Volatile.Read(ref signal).TrySetResult();
@@ -88,7 +88,7 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
     {
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
         var clock = await connection.QuerySingleAsync<ClockRow>(DbCommands.Proc("core.usp_LicenseClock_Touch",
-            new { Today = today, UserId = SystemUserId }, transaction, ct)).ConfigureAwait(false);
+            new { Today = today, UserId = SystemUser.Id }, transaction, ct)).ConfigureAwait(false);
         var highest = clock.Highest;
         if (today < highest.AddDays(-1) && !info.ClockBehind)
         {
@@ -97,7 +97,7 @@ public sealed class LicenseRefresher(string connectionString, LicenseInfo info, 
             await connection.ExecuteAsync(DbCommands.Proc("core.usp_AuditEntry_Insert", new
             {
                 OccurredAt = time.GetUtcNow().UtcDateTime,
-                UserId = SystemUserId,
+                UserId = SystemUser.Id,
                 CompanyId = (int?)null,
                 Action = "Core.License.ClockBehind",
                 EntityType = "Core.Setting",

@@ -99,6 +99,9 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
 
     private async Task<PurchaseOrderDetail> Get(long id) => await Send(new GetPurchaseOrder(id));
 
+    private async Task<IReadOnlyList<PurchaseOrderRow>> Orders(OrderListView view, int supplier, int? buyer = null) =>
+        (await Send(new SearchPurchaseOrders(view, supplier, buyer))).Rows;
+
     [Fact]
     [Trait("Criteriu", "02.04-A3-A8")]
     public async Task A_saved_order_has_server_computed_amounts_base_quantities_and_one_default_delivery_per_line()
@@ -649,8 +652,7 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
         Assert.Equal((50m, Today, false), (row.OpenQtyBase, row.ExpectedDate, row.IsConfirmed));
         Assert.Equal((id, order.Header.Number), (row.PurchaseOrderId, row.Number));
 
-        var unconfirmed = await Send(new ListPurchaseOrders(OrderListView.Unconfirmed));
-        Assert.Contains(unconfirmed, o => o.Id == id);
+        Assert.Contains(await Orders(OrderListView.Unconfirmed, supplier), o => o.Id == id);
     }
 
     [Fact]
@@ -666,18 +668,18 @@ public sealed class PurchaseOrderIntegrationTests(PurchasingDatabase database) :
         await Send(new SendPurchaseOrder(late), Database.BuyerId);
         await AddReceipt(late, (await Get(late)).Lines[0].Id, 4m);
 
-        Assert.Contains(await Send(new ListPurchaseOrders(OrderListView.ToApprove)), o => o.Id == toApprove);
-        Assert.DoesNotContain(await Send(new ListPurchaseOrders(OrderListView.ToApprove)), o => o.Id == toSend);
-        Assert.Contains(await Send(new ListPurchaseOrders(OrderListView.ToSend)), o => o.Id == toSend);
-        var row = (await Send(new ListPurchaseOrders(OrderListView.DueThisWeek, supplier))).Single(o => o.Id == late);
+        Assert.Contains(await Orders(OrderListView.ToApprove, supplier), o => o.Id == toApprove);
+        Assert.DoesNotContain(await Orders(OrderListView.ToApprove, supplier), o => o.Id == toSend);
+        Assert.Contains(await Orders(OrderListView.ToSend, supplier), o => o.Id == toSend);
+        var row = (await Orders(OrderListView.DueThisWeek, supplier)).Single(o => o.Id == late);
         Assert.Equal((40m, 0m, false), (row.ReceivedPct, row.InvoicedPct, row.IsOverdue));
-        Assert.Contains(await Send(new ListPurchaseOrders(OrderListView.All, supplier, Database.BuyerId)), o => o.Id == late);
-        Assert.DoesNotContain(await Send(new ListPurchaseOrders(OrderListView.All, supplier, Database.ChiefBuyerId)), o => o.Id == late);
+        Assert.Contains(await Orders(OrderListView.All, supplier, Database.BuyerId), o => o.Id == late);
+        Assert.DoesNotContain(await Orders(OrderListView.All, supplier, Database.ChiefBuyerId), o => o.Id == late);
 
         // Date cerute in trecut fata de azi nu se pot salva; o livrare cu data trecuta a unei comenzi trimise se vede ca intarziata.
         await Query<int>("UPDATE purch.PurchaseOrderSchedule SET RequestedDate = DATEADD(DAY, -3, RequestedDate), ConfirmedDate = DATEADD(DAY, -3, ConfirmedDate) WHERE LineId IN (SELECT Id FROM purch.PurchaseOrderLine WHERE OrderId = @late); SELECT 1",
             new { late });
-        Assert.True((await Send(new ListPurchaseOrders(OrderListView.Overdue))).Single(o => o.Id == late).IsOverdue);
+        Assert.True((await Orders(OrderListView.Overdue, supplier)).Single(o => o.Id == late).IsOverdue);
 
         // O comanda aprobata si netrimisa revine in ciorna la modificare, cu aprobarile de refacut; furnizorul nu se mai schimba.
         var approved = await Get(toSend);

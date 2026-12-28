@@ -17,7 +17,7 @@ internal sealed record DocumentReport(string Title, string Sheet, ReportColumn[]
 
 /// <summary>
 /// Rapoartele A1–A6 din catalog (A7 10) pentru export si trimiterea programata: fiecare trece prin lista documentului (drepturile ei se verifica in pipeline) si
-/// primeste filtrul comun de perioada. Rapoartele „care expira”, „in aprobare”, „deschise” arata starea curenta; perioada le filtreaza doar cand e data explicit.
+/// primeste filtrul comun de perioada, iar lista se citeste intreaga, pe pagini (SP-10), nu cat arata ecranul. Rapoartele „care expira”, „in aprobare”, „deschise” arata starea curenta; perioada le filtreaza doar cand e data explicit.
 /// </summary>
 internal static class DocumentReportTables
 {
@@ -72,7 +72,7 @@ internal static class DocumentReportTables
 
             case "requests-pending":
                 {
-                    var rows = (await sender.Send(new ListPurchaseRequests(OnlyMine: false, Status: PurchaseRequestStatus.PendingApproval), ct).ConfigureAwait(false))
+                    var rows = (await sender.Send(new ListPurchaseRequests(OnlyMine: false, Status: PurchaseRequestStatus.PendingApproval, All: true), ct).ConfigureAwait(false))
                         .Where(r => !explicitPeriod || In(r.DocDate, from, to)).ToList();
                     return new("Referate în aprobare", "Referate", [Col("number", "Număr"), Col("date", "Data"), Col("requester", "Solicitant"), Col("neededBy", "Necesar la"),
                         Num("value", "Valoare estimată (lei)"), Num("level", "Nivelul curent")],
@@ -82,7 +82,7 @@ internal static class DocumentReportTables
 
             case "rfqs":
                 {
-                    var rows = (await sender.Send(new ListRfqs(), ct).ConfigureAwait(false)).Where(r => In(r.DocDate, from, to)).ToList();
+                    var rows = await sender.Send(new ListRfqs(From: from, To: to, All: true), ct).ConfigureAwait(false);
                     return new("Cereri de ofertă", "Cereri", [Col("number", "Număr"), Col("date", "Data"), Col("buyer", "Achizitor"), Col("due", "Răspuns până la"),
                         Col("status", "Stare"), Num("suppliers", "Furnizori"), Num("quotes", "Oferte"), Num("value", "Valoare estimată (lei)")],
                         [.. rows.Select(r => (IReadOnlyList<string?>)[r.Number, D(r.DocDate), r.BuyerName, D(r.ResponseDueAt), Status(RfqStatusText, r.Status),
@@ -91,9 +91,7 @@ internal static class DocumentReportTables
 
             case "orders-open":
                 {
-                    var rows = (await sender.Send(new ListPurchaseOrders(), ct).ConfigureAwait(false))
-                        .Where(r => r.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent or PurchaseOrderStatus.Confirmed)
-                        .Where(r => !explicitPeriod || In(r.DocDate, from, to)).ToList();
+                    var rows = await sender.Send(new ListOpenPurchaseOrders(explicitPeriod ? from : null, explicitPeriod ? to : null), ct).ConfigureAwait(false);
                     return new("Comenzi deschise", "Comenzi", [Col("number", "Număr"), Col("date", "Data"), Col("supplier", "Furnizor"), Col("status", "Stare"),
                         Col("currency", "Moneda"), Num("net", "Valoare fără TVA"), Num("netRon", "Valoare (lei)"), Col("next", "Următoarea livrare"), Num("received", "Recepționat %"),
                         Num("invoiced", "Facturat %"), Col("overdue", "Întârziată")],
@@ -134,7 +132,7 @@ internal static class DocumentReportTables
 
             case "import-shipments":
                 {
-                    var rows = (await sender.Send(new ListImportShipments(), ct).ConfigureAwait(false))
+                    var rows = (await sender.Send(new ListImportShipments(All: true), ct).ConfigureAwait(false))
                         .Where(r => !explicitPeriod || (r.Eta ?? r.Etd) is not { } d || In(d, from, to)).ToList();
                     return new("Importuri deschise", "Importuri", [Col("number", "Număr"), Col("supplier", "Furnizor"), Col("incoterm", "Incoterm"), Col("container", "Container"),
                         Col("etd", "Plecare"), Col("eta", "Sosire estimată"), Col("status", "Stare"), Num("documents", "Documente")],

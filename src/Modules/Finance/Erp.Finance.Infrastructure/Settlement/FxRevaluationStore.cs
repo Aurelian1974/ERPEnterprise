@@ -69,7 +69,23 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
             (FxRunStatus)r.Status, Money.Format(r.TotalGainRon), Money.Format(r.TotalLossRon), Money.Format(r.NetRon), r.LineCount, r.IsStale, r.GeneratedAt,
             r.ValidatedAt, r.ReversedAt)).ToList();
 
-    public async Task<FxRunDto?> GetAsync(int companyId, int runId, CancellationToken ct)
+    public async Task<FxRunDto?> GetAsync(int companyId, int runId, bool allLines, CancellationToken ct)
+    {
+        var run = await HeaderAsync(companyId, runId, ct).ConfigureAwait(false);
+        return run is null ? null : run with { Lines = [.. (await LinesAsync(companyId, runId, allLines, ct).ConfigureAwait(false)).Select(l => l.ToDto())] };
+    }
+
+    /// <summary>Liniile rularii, cele mai mari diferente intai: prima pagina (ecranul) sau toate (exportul, SP-10).</summary>
+    private Task<IReadOnlyList<LineRow>> LinesAsync(int companyId, int runId, bool all, CancellationToken ct)
+    {
+        Task<IEnumerable<LineRow>> Page(LineRow? last, int take) => session.Connection.QueryAsync<LineRow>(session.Proc("fin.usp_FxRevaluation_Lines", new
+        {
+            CompanyId = companyId, RunId = runId, AfterDifference = last is null ? (decimal?)null : Math.Abs(last.DifferenceRon), AfterId = last?.Id, Take = take,
+        }, ct));
+        return KeysetPages.ReadAsync<LineRow>(all, Page);
+    }
+
+    private async Task<FxRunDto?> HeaderAsync(int companyId, int runId, CancellationToken ct)
     {
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_FxRevaluation_Get", new { CompanyId = companyId, RunId = runId }, ct))
             .ConfigureAwait(false);
@@ -85,13 +101,9 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
                 decimal GainRon, decimal LossRon)>().ConfigureAwait(false))
             .Select(c => new FxRunCurrencyDto(c.CurrencyCode.Trim(), c.Lines, Money.Format(c.ForeignAmount), Money.Format(c.CarryingAmountRon),
                 Money.Format(c.RevaluedAmountRon), Money.Format(c.GainRon), Money.Format(c.LossRon))).ToList();
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false))
-            .Select(l => new FxRunLineDto(l.Id, l.ElementKind, l.OpenItemId, l.DocumentNo, l.PartnerId, l.PartnerName, (PartnerRole?)l.Role, l.CurrencyCode.Trim(),
-                Money.Format(l.ForeignAmount), Rate(l.Rate), Money.Format(l.CarryingAmountRon), Money.Format(l.RevaluedAmountRon), Money.Format(l.DifferenceRon),
-                l.GlAccountCode, l.CounterGlAccountCode, l.IsCorrection, l.CorrectedRunId)).ToList();
         return new FxRunDto(h.Id, h.Number, h.PeriodYear, h.PeriodMonth, h.RevaluationDate, h.RateDate,
             (FxRunStatus)h.Status, h.IncludesAdvances, Money.Format(h.TotalGainRon), Money.Format(h.TotalLossRon), h.GeneratedAt, h.ValidatedAt, h.ValidatedByName,
-            h.ReversedAt, h.LineCount, rates, currencies, lines, h.RowVersion);
+            h.ReversedAt, h.LineCount, rates, currencies, [], h.RowVersion);
     }
 
     private static async Task<IReadOnlyList<FxDifferenceMade>> ReadFxAsync(SqlMapper.GridReader grid) =>
@@ -120,5 +132,10 @@ public sealed class FxRevaluationStore(IDbSession session) : IFxRevaluationStore
 
     private sealed record LineRow(long Id, byte ElementKind, long? OpenItemId, string? DocumentNo, int? PartnerId, string? PartnerName, byte? Role, string CurrencyCode,
         decimal ForeignAmount, decimal Rate, decimal CarryingAmountRon, decimal RevaluedAmountRon, decimal DifferenceRon, string GlAccountCode,
-        string? CounterGlAccountCode, bool IsCorrection, int? CorrectedRunId);
+        string? CounterGlAccountCode, bool IsCorrection, int? CorrectedRunId)
+    {
+        public FxRunLineDto ToDto() => new(Id, ElementKind, OpenItemId, DocumentNo, PartnerId, PartnerName, (PartnerRole?)Role, CurrencyCode.Trim(),
+            Money.Format(ForeignAmount), FxRevaluationStore.Rate(Rate), Money.Format(CarryingAmountRon), Money.Format(RevaluedAmountRon), Money.Format(DifferenceRon),
+            GlAccountCode, CounterGlAccountCode, IsCorrection, CorrectedRunId);
+    }
 }

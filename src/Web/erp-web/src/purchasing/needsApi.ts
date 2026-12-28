@@ -138,7 +138,7 @@ export const needsKeys = {
 export function useRequests(onlyMine: boolean) {
   return useQuery({
     queryKey: needsKeys.requests(onlyMine),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/requests', { params: { query: { OnlyMine: onlyMine } }, signal })),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/requests', { params: { query: { onlyMine } }, signal })),
   });
 }
 

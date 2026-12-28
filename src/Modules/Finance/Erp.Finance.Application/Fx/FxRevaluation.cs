@@ -55,7 +55,8 @@ public interface IFxRevaluationStore
 
     Task<IReadOnlyList<FxRunItemDto>> ListAsync(int companyId, int? year, CancellationToken ct);
 
-    Task<FxRunDto?> GetAsync(int companyId, int runId, CancellationToken ct);
+    /// <summary>Fisa rularii, cu primele linii (cele mai mari diferente) sau, pentru export, cu toate; LineCount si totalurile pe moneda sunt mereu pe toate.</summary>
+    Task<FxRunDto?> GetAsync(int companyId, int runId, bool allLines, CancellationToken ct);
 }
 
 internal static class FxRevaluationRules
@@ -83,12 +84,12 @@ internal sealed class GetFxRevaluationsHandler(IFxRevaluationStore store, ICurre
 
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.FxView)]
-public sealed record GetFxRevaluation(int Id) : IQuery<FxRunDto>;
+public sealed record GetFxRevaluation(int Id, bool AllLines = false) : IQuery<FxRunDto>;
 
 internal sealed class GetFxRevaluationHandler(IFxRevaluationStore store, ICurrentContext context) : IQueryHandler<GetFxRevaluation, FxRunDto>
 {
     public async Task<FxRunDto> Handle(GetFxRevaluation request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw FxRevaluationRules.NotFound();
+        await store.GetAsync(context.CompanyId, request.Id, request.AllLines, cancellationToken).ConfigureAwait(false) ?? throw FxRevaluationRules.NotFound();
 }
 
 // ---------- Generare ----------
@@ -186,7 +187,7 @@ internal sealed class ValidateFxRevaluationHandler(IFxRevaluationStore store, IP
 {
     public async Task<FinanceSaved> Handle(ValidateFxRevaluation request, CancellationToken cancellationToken)
     {
-        var run = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw FxRevaluationRules.NotFound();
+        var run = await store.GetAsync(context.CompanyId, request.Id, false, cancellationToken).ConfigureAwait(false) ?? throw FxRevaluationRules.NotFound();
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, run.RevaluationDate, cancellationToken).ConfigureAwait(false);
         var changed = await store.ValidateAsync(context.CompanyId, request.Id, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new ReevaluareValutaraValidata(changed.Id, changed.PeriodYear, changed.PeriodMonth, changed.RevaluationDate, changed.Totals,
@@ -211,7 +212,7 @@ internal sealed class ReverseFxRevaluationHandler(IFxRevaluationStore store, IPe
 {
     public async Task<FinanceSaved> Handle(ReverseFxRevaluation request, CancellationToken cancellationToken)
     {
-        var run = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw FxRevaluationRules.NotFound();
+        var run = await store.GetAsync(context.CompanyId, request.Id, false, cancellationToken).ConfigureAwait(false) ?? throw FxRevaluationRules.NotFound();
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, run.RevaluationDate, cancellationToken).ConfigureAwait(false);
         var today = BusinessDay.Today(time);
         var changed = await store.ReverseAsync(context.CompanyId, request.Id, request.RowVersion, today, context.UserId, cancellationToken).ConfigureAwait(false);

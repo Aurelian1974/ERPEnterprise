@@ -68,7 +68,7 @@ public interface IPriceChangeStore
 
     Task<(SalesSaved Saved, PriceChangeStatus Status)> ApproveAsync(int companyId, int id, byte[] rowVersion, DateOnly today, int userId, CancellationToken ct);
 
-    Task<IReadOnlyList<int>> ApplyDueAsync(int companyId, DateOnly today, CancellationToken ct);
+    Task<IReadOnlyList<int>> ApplyDueAsync(int companyId, DateOnly today, int userId, CancellationToken ct);
 
     Task<AppliedPriceChange?> PricesAsync(int companyId, int priceChangeId, CancellationToken ct);
 }
@@ -311,7 +311,7 @@ internal sealed class ApplyDuePriceChangesHandler(IPriceChangeStore store, ICurr
 {
     public async Task<int> Handle(ApplyDuePriceChanges request, CancellationToken cancellationToken)
     {
-        var applied = await store.ApplyDueAsync(context.CompanyId, request.Today, cancellationToken).ConfigureAwait(false);
+        var applied = await store.ApplyDueAsync(context.CompanyId, request.Today, context.UserId, cancellationToken).ConfigureAwait(false);
         foreach (var id in applied)
         {
             await PriceChangeEvents.PublishAsync(store, outbox, context, id, cancellationToken).ConfigureAwait(false);

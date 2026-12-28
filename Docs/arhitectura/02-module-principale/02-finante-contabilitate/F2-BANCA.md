@@ -494,6 +494,7 @@ Proceduri stocate principale:
 | `fin.usp_PaymentOrder_Save`, `_Validate`, `_Reverse`, `_Approve`, `_Reject` | Ciclul OP-ului: salvare ciornă (TVP `fin.tt_PaymentOrderLine`), validare la legarea de factură, storno, aprobare pe lot, respingere | Nu |
 | `fin.usp_PaymentBatch_Save`, `_MarkExported`, `_Cancel` | Loturile de export | Nu |
 | `fin.usp_PaymentOrder_Unconfirmed` | OP-uri validate și neconfirmate pe cont (sold scriptic) | Da (prin `IPaymentOrderQueries`) |
+| `fin.usp_PaymentOrder_Counters` | Numărul și suma pe monede ale OP-urilor neconfirmate ale contului (subsolul listei), din toate ordinele, nu din cele aduse în ecran; vederile listei sunt scrise o singură dată, în `fin.fn_PaymentOrderViews`, folosită și de `fin.usp_PaymentOrder_List` (R258) | Nu |
 | `fin.usp_CardSettlement_Register` | Decontare așteptată, idempotentă | Da (prin `ICardSettlementWriter`) |
 | `fin.usp_TransitItem_List` | Sumele în tranzit, pe vechime (citește `fin.v_TransitItem`) | Nu |
 

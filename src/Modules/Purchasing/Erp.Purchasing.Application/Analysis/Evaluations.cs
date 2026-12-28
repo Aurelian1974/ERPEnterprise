@@ -92,7 +92,7 @@ public interface ISupplierEvaluationStore
 
     Task<SupplierEvaluationDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
-    Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, CancellationToken ct);
+    Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, bool all, CancellationToken ct);
 
     Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
         SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct);
@@ -106,7 +106,7 @@ public interface ISupplierEvaluationStore
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.PerformanceView)]
-public sealed record ListSupplierEvaluations(byte? Status = null) : IQuery<IReadOnlyList<SupplierEvaluationRow>>;
+public sealed record ListSupplierEvaluations(byte? Status = null, bool All = false) : IQuery<IReadOnlyList<SupplierEvaluationRow>>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.PerformanceView)]
@@ -185,7 +185,7 @@ public sealed class EvaluationIndicatorSource(ISupplierPerformanceStore performa
 internal sealed class ListSupplierEvaluationsHandler(ISupplierEvaluationStore store, ICurrentContext context) : IQueryHandler<ListSupplierEvaluations, IReadOnlyList<SupplierEvaluationRow>>
 {
     public Task<IReadOnlyList<SupplierEvaluationRow>> Handle(ListSupplierEvaluations request, CancellationToken cancellationToken) =>
-        store.ListAsync(context.CompanyId, request.Status, cancellationToken);
+        store.ListAsync(context.CompanyId, request.Status, request.All, cancellationToken);
 }
 
 internal sealed class GetSupplierEvaluationHandler(ISupplierEvaluationStore store, ICurrentContext context) : IQueryHandler<GetSupplierEvaluation, SupplierEvaluationDetail>

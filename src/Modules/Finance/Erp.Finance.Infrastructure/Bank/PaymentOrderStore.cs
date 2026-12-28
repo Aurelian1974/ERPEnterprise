@@ -58,12 +58,15 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
             lines.Select(l => new PaymentOrderLineRecord(l.LineNumber, l.OperationTypeId, l.SettlementRef, l.Amount, l.CostCenterId, l.ProjectId)).ToList());
     }
 
-    public async Task<IReadOnlyList<PaymentOrderItemDto>> ListAsync(int companyId, int? treasuryAccountId, PaymentOrderStatus? status, bool unconfirmed,
-        DateOnly? from, DateOnly? to, CancellationToken ct) =>
+    public async Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, int? treasuryAccountId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ListCounter>(session.Proc("fin.usp_PaymentOrder_Counters",
+            new { CompanyId = companyId, TreasuryAccountId = treasuryAccountId }, ct)).ConfigureAwait(false)];
+
+    public async Task<IReadOnlyList<PaymentOrderItemDto>> ListAsync(int companyId, int? treasuryAccountId, PaymentOrderView view, DateOnly? from, DateOnly? to,
+        CancellationToken ct) =>
         (await session.Connection.QueryAsync<ItemRow>(session.Proc("fin.usp_PaymentOrder_List", new
         {
-            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, Status = (byte?)status, Unconfirmed = unconfirmed,
-            From = from, To = to,
+            CompanyId = companyId, TreasuryAccountId = treasuryAccountId, View = (byte)view, From = from, To = to,
         }, ct)).ConfigureAwait(false)).Select(o => new PaymentOrderItemDto(o.Id, o.TreasuryAccountId, o.AccountCode, o.Number, o.DocumentDate,
             o.RequestedExecutionDate, (PaymentOrderOrigin)o.Origin, (PaymentPurpose)o.Purpose, o.PartnerId, o.BeneficiaryName,
             o.BeneficiaryIban, o.CurrencyCode.Trim(), Money.Format(o.Amount), o.RemittanceInfo, (PaymentOrderStatus)o.Status,

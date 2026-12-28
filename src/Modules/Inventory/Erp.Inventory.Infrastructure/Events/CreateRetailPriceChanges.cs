@@ -41,11 +41,10 @@ public sealed class CreateRetailPriceChanges(IDbSession session, IRetailValuatio
         }
 
         var lines = byVariant.OrderBy(p => p.Key).Select(p => (p.Key, p.Value)).ToList();
-        var userId = context.UserId == 0 ? 1 : context.UserId;
         var notes = $"Prețuri noi din lista cu amănuntul, în vigoare de la {evt.EffectiveFrom:dd.MM.yyyy}.";
         foreach (var warehouseId in targets.WarehouseIds)
         {
-            await store.SavePriceChangeAsync(evt.CompanyId, null, warehouseId, evt.EffectiveFrom, notes, lines, null, userId, ct).ConfigureAwait(false);
+            await store.SavePriceChangeAsync(evt.CompanyId, null, warehouseId, evt.EffectiveFrom, notes, lines, null, context.UserId, ct).ConfigureAwait(false);
         }
     }
 }

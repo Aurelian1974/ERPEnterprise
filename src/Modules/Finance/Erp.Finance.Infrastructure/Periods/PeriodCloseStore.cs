@@ -102,10 +102,10 @@ public sealed class PeriodCloseStore(IDbSession session, IEnumerable<ISubledgerB
         return new ClosingWrite(r.EntryId, r.IsNew, r.OldVersion, r.OldTotal);
     }
 
-    public async Task<IReadOnlyList<ClosingLineDto>> PreviewClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, CancellationToken ct) =>
+    public async Task<IReadOnlyList<ClosingLineDto>> PreviewClosingAsync(int companyId, int periodId, ClosingKind kind, bool annualOnly, int userId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(string Code, string Name, byte Side, decimal Amount)>(session.Proc("fin.usp_ClosingEntry_Generate", new
         {
-            CompanyId = companyId, PeriodId = periodId, Kind = (byte)kind, AnnualOnly = annualOnly, Preview = true, UserId = 1,
+            CompanyId = companyId, PeriodId = periodId, Kind = (byte)kind, AnnualOnly = annualOnly, Preview = true, UserId = userId,
         }, ct)).ConfigureAwait(false)).Select(l => new ClosingLineDto(l.Code, l.Name, l.Side, Domain.Money.Format(l.Amount))).ToList();
 
     public async Task<Application.Accounting.JournalEntryHeader> HeaderAsync(long entryId, CancellationToken ct)

@@ -11,9 +11,9 @@ namespace Erp.Purchasing.Infrastructure.Requests;
 /// <summary>Referatele de necesitate prin purch.usp_PurchaseRequest_* (02.04 A2 7).</summary>
 public sealed class PurchaseRequestStore(IDbSession session) : IPurchaseRequestStore
 {
-    public async Task<IReadOnlyList<PurchaseRequestRow>> ListAsync(int companyId, int? requesterUserId, PurchaseRequestStatus? status, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<PurchaseRequestRow>(session.Proc("purch.usp_PurchaseRequest_List",
-                new { CompanyId = companyId, RequesterUserId = requesterUserId, Status = (byte?)status }, ct)).ConfigureAwait(false))];
+    public Task<IReadOnlyList<PurchaseRequestRow>> ListAsync(int companyId, int? requesterUserId, PurchaseRequestStatus? status, bool all, CancellationToken ct) =>
+        KeysetPages.ReadAsync<PurchaseRequestRow>(all, (last, take) => session.Connection.QueryAsync<PurchaseRequestRow>(session.Proc("purch.usp_PurchaseRequest_List",
+            new { CompanyId = companyId, RequesterUserId = requesterUserId, Status = (byte?)status, AfterId = last?.Id, Take = take }, ct)));
 
     public async Task<PurchaseRequestDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {

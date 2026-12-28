@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCurrentUser } from '../api/session';
-import { sumAmounts } from '../format/money';
+import { CounterCards, counterCount, counterTotals, countText } from '../components/ListCounters';
+import { useDebounced } from '../components/useDebounced';
+import { settleList, useListPage } from '../components/useListPage';
 import { t } from '../i18n';
+import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
+import { Pager } from '../partners/PartnersPage';
 import {
   ORDER_VIEWS,
-  OrderStatus,
   OrderView,
   STATUS_LABEL,
   STATUS_PILL,
@@ -14,6 +17,7 @@ import {
   orderAlert,
   orderLabel,
   pctText,
+  useOrderCounters,
   useOrders,
   type OrderRow,
   type OrderViewKey,
@@ -21,21 +25,6 @@ import {
 import { problemText } from './purchasingApi';
 import { LoadError } from '../components/LoadError';
 import { PageHelp } from '../components/PageHelp';
-
-/** Comenzile care mai au de trecut printr-un pas (nu ciorne, nu inchise, nu anulate). */
-const isOpen = (r: OrderRow) => r.status !== OrderStatus.draft && r.status !== OrderStatus.closed && r.status !== OrderStatus.cancelled;
-
-/** Valorile fara TVA ale comenzilor, pe monede (o suma intre monede diferite nu are sens). */
-export function totalsByCurrency(rows: readonly OrderRow[]): { currency: string; amount: string }[] {
-  const totals = new Map<string, string>();
-  for (const r of rows) totals.set(r.currencyCode, sumAmounts([totals.get(r.currencyCode), r.netAmount]));
-  return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => a.currency.localeCompare(b.currency));
-}
-
-const totalsText = (rows: readonly OrderRow[]) =>
-  totalsByCurrency(rows)
-    .map((x) => `${moneyText(x.amount)} ${x.currency}`)
-    .join(' + ');
 
 /**
  * Achizitii › Comenzi (02.04, A3 4.5; macheta a3-01): comenzile la furnizori cu vederile „De aprobat”, „De trimis”, „Neconfirmate”, „Intarziate”,
@@ -46,26 +35,13 @@ export function OrdersPage() {
   const canManage = useCurrentUser().data?.permissions.includes('Purch.Order.Manage') ?? false;
   const [view, setView] = useState<OrderViewKey>('all');
   const [search, setSearch] = useState('');
-  const all = useOrders(OrderView.all);
-  const current = useOrders(OrderView[view]);
-  const rows = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return (current.data ?? []).filter((r) => needle === '' || (r.number ?? '').toLowerCase().includes(needle) || r.partnerName.toLowerCase().includes(needle));
-  }, [current.data, search]);
-
-  const open = (all.data ?? []).filter(isOpen);
-  const toApprove = open.filter((r) => r.status === OrderStatus.pendingApproval);
-  const toSend = open.filter((r) => r.status === OrderStatus.approved);
-  const unconfirmed = open.filter((r) => r.status === OrderStatus.sent && r.confirmationRequired);
-  const overdue = open.filter((r) => r.isOverdue);
-
-  const kpi = (key: OrderViewKey, label: string, list: readonly OrderRow[], tone?: 'warn' | 'bad') => (
-    <button type="button" className={`kpi link-card ${tone ?? ''}`} aria-pressed={view === key} onClick={() => setView(key)}>
-      <span className="kpi-label">{label}</span>
-      <span className="kpi-value">{list.length}</span>
-      <span className="muted small">{list.length === 0 ? t('purch.order.kpi.none') : totalsText(list)}</span>
-    </button>
-  );
+  const debounced = useDebounced(search);
+  const paging = useListPage(JSON.stringify([view, debounced]));
+  const current = useOrders({ view: OrderView[view], search: debounced, page: paging.page });
+  const empty = settleList(current, paging, PAGE_SIZE);
+  const rows = current.data?.rows ?? [];
+  const counters = useOrderCounters();
+  const open = counterCount(counters.data, OrderView.open);
 
   return (
     <div className="page wide purchasing-page">
@@ -86,18 +62,25 @@ export function OrdersPage() {
           <PageHelp chapter="comenzi-furnizor" />
         </div>
       </div>
-      <div className="kpi-row">
-        {kpi('toApprove', t('purch.order.view.toApprove'), toApprove, toApprove.length > 0 ? 'warn' : undefined)}
-        {kpi('toSend', t('purch.order.view.toSend'), toSend)}
-        {kpi('unconfirmed', t('purch.order.view.unconfirmed'), unconfirmed, unconfirmed.length > 0 ? 'warn' : undefined)}
-        {kpi('overdue', t('purch.order.view.overdue'), overdue, overdue.length > 0 ? 'bad' : undefined)}
-      </div>
+      <CounterCards
+        cards={[
+          { key: 'toApprove', view: OrderView.toApprove, label: t('purch.order.view.toApprove'), tone: 'warn' },
+          { key: 'toSend', view: OrderView.toSend, label: t('purch.order.view.toSend') },
+          { key: 'unconfirmed', view: OrderView.unconfirmed, label: t('purch.order.view.unconfirmed'), tone: 'warn' },
+          { key: 'overdue', view: OrderView.overdue, label: t('purch.order.view.overdue'), tone: 'bad' },
+        ]}
+        counters={counters}
+        active={view}
+        onPick={setView}
+        noneText={t('purch.order.kpi.none')}
+      />
       <section className="card">
         <div className="toolbar-row">
           <input
             className="cell-input search"
             type="search"
             value={search}
+            maxLength={100}
             placeholder={t('purch.order.search')}
             aria-label={t('purch.order.search')}
             onChange={(e) => setSearch(e.target.value)}
@@ -118,9 +101,9 @@ export function OrdersPage() {
               {t('app.loading')}
             </p>
           ))}
-        {current.data !== undefined && rows.length === 0 && <p className="muted">{t('purch.order.none')}</p>}
-        {rows.length > 0 && (
-          <table className="simple">
+        {empty && <p className="muted">{t('purch.order.none')}</p>}
+        {current.data !== undefined && !empty && (
+          <table className="simple" aria-busy={current.isFetching}>
             <thead>
               <tr>
                 <th scope="col">{t('purch.order.col.order')}</th>
@@ -146,11 +129,14 @@ export function OrdersPage() {
             </tbody>
           </table>
         )}
-        <p className="muted small">
-          {open.length === 0
-            ? t('purch.order.count.zero')
-            : t(open.length === 1 ? 'purch.order.count.one' : 'purch.order.count', { count: open.length, total: totalsText(open) })}
-        </p>
+        {current.data !== undefined && current.data.total > 0 && <Pager page={paging.page} total={current.data.total} onPage={paging.setPage} />}
+        {open !== undefined && (
+          <p className="muted small">
+            {open === 0
+              ? t('purch.order.count.zero')
+              : t(open === 1 ? 'purch.order.count.one' : 'purch.order.count', { count: countText(open), total: counterTotals(counters.data, OrderView.open) })}
+          </p>
+        )}
         <p className="muted small">{t('purch.order.note')}</p>
       </section>
     </div>

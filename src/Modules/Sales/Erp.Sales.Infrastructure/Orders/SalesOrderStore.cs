@@ -70,6 +70,10 @@ public sealed class SalesOrderStore(IDbSession session) : ISalesOrderStore
             r.SalesAgentName, r.CustomerOrderRef, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount, (SalesOrderStatus)r.Status, r.Revision, r.CreditHold,
             r.AdvanceHold, r.ApprovalHold, r.FirstPromisedDate, r.IsFullyReserved, r.TransactionCode, r.AtRisk, r.IsLate)).ToList();
 
+    public async Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, int userId, DateOnly today, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ListCounter>(session.Proc("sales.usp_SalesOrder_Counters", new { CompanyId = companyId, UserId = userId, Today = today }, ct))
+            .ConfigureAwait(false)];
+
     public Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("sales.usp_SalesOrder_Delete", new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct));
 

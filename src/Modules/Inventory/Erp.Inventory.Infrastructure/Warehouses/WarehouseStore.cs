@@ -134,6 +134,6 @@ public sealed class StockCompanySetup(IDbSession session, IDimensionLookup dimen
 
         var transit = await dimensions.EnsureAsync(companyId, DimensionTypes.Warehouse, "TRANZIT", "Tranzit", ct).ConfigureAwait(false);
         await session.Connection.ExecuteAsync(session.Proc("inv.usp_StockSettings_Ensure",
-            new { CompanyId = companyId, TransitDimensionValueId = transit, UserId = context.UserId == 0 ? 1 : context.UserId }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, TransitDimensionValueId = transit, UserId = context.UserId }, ct)).ConfigureAwait(false);
     }
 }

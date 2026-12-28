@@ -67,7 +67,7 @@ public sealed record PurchaseRequestDecided(long Id, string Number, PurchaseRequ
 
 public interface IPurchaseRequestStore
 {
-    Task<IReadOnlyList<PurchaseRequestRow>> ListAsync(int companyId, int? requesterUserId, PurchaseRequestStatus? status, CancellationToken ct);
+    Task<IReadOnlyList<PurchaseRequestRow>> ListAsync(int companyId, int? requesterUserId, PurchaseRequestStatus? status, bool all, CancellationToken ct);
 
     Task<PurchaseRequestDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
@@ -94,7 +94,7 @@ public interface IPurchaseRequestStore
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.RequestCreate)]
-public sealed record ListPurchaseRequests(bool OnlyMine = true, PurchaseRequestStatus? Status = null) : IQuery<IReadOnlyList<PurchaseRequestRow>>;
+public sealed record ListPurchaseRequests(bool OnlyMine = true, PurchaseRequestStatus? Status = null, bool All = false) : IQuery<IReadOnlyList<PurchaseRequestRow>>;
 
 [Module(PurchasingModule.Code)]
 [AuthenticatedUser]
@@ -204,7 +204,7 @@ internal sealed class ListPurchaseRequestsHandler(IPurchaseRequestStore store, I
 {
     public Task<IReadOnlyList<PurchaseRequestRow>> Handle(ListPurchaseRequests request, CancellationToken cancellationToken) =>
         store.ListAsync(context.CompanyId, request.OnlyMine || !context.HasPermission(PurchasingPermissions.RequestViewAll) ? context.UserId : null, request.Status,
-            cancellationToken);
+            request.All, cancellationToken);
 }
 
 internal sealed class GetPurchaseRequestHandler(IPurchaseRequestStore store, ICurrentContext context) : IQueryHandler<GetPurchaseRequest, PurchaseRequestDetail>

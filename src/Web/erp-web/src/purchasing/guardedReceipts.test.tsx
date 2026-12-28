@@ -64,6 +64,7 @@ const open = async () => {
     permissions,
     reads: {
       '/api/core/me': { companyId: 0, permissions, modules: [], companies: [] },
+      '/api/purchasing/orders': { total: 0, rows: [] },
       '/api/purchasing/receipts/today': { working: [], workingTotal: 0, countingTotal: 0, validatedCount: 0, validatedTotals: [], recent: [] },
       '/api/inventory/warehouses': { warehouses: [{ id: 3, code: 'DEP', name: 'Depozit', isActive: true }] },
       '/api/core/document-generation/transactions': [{ id: 4, code: 'AVF', name: 'Aviz din comandă', isDefault: true, mode: 2 }],

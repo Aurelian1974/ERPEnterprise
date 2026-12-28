@@ -9,6 +9,7 @@ import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { signClass, signed } from './fxModel';
 import { DateInput } from '../components/DateInput';
+import { countText } from '../components/ListCounters';
 import { LoadError } from '../components/LoadError';
 import { ReportExport } from './reportExport';
 
@@ -109,7 +110,7 @@ export function FxDifferencesPage() {
             <div className={`kpi-value ${signClass(d.netRon)}`}>
               {signed(d.netRon)} <span className="muted small">RON</span>
             </div>
-            <div className="muted small">{d.items.length}</div>
+            <div className="muted small">{countText(d.total)}</div>
           </div>
           <div className="kpi">
             <div className="kpi-label">{t('fx.diff.corrections')}</div>
@@ -205,6 +206,9 @@ export function FxDifferencesPage() {
               })}
             </tbody>
           </table>
+        )}
+        {d !== undefined && d.items.length < d.total && (
+          <p className="muted small">{t('fx.diff.shown', { shown: countText(d.items.length), total: countText(d.total) })}</p>
         )}
         <p className="muted small">{t('fx.diff.note')}</p>
       </section>

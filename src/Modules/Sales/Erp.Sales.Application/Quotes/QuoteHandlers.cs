@@ -456,6 +456,13 @@ internal sealed class GetQuotesHandler(IQuoteStore store, ICurrentContext contex
         store.ListAsync(context.CompanyId, request, context.UserId, SalesDays.Today(time), cancellationToken);
 }
 
+internal sealed class GetQuoteCountersHandler(IQuoteStore store, ICurrentContext context, TimeProvider time)
+    : IQueryHandler<GetQuoteCounters, IReadOnlyList<ListCounter>>
+{
+    public Task<IReadOnlyList<ListCounter>> Handle(GetQuoteCounters request, CancellationToken cancellationToken) =>
+        store.CountersAsync(context.CompanyId, context.UserId, SalesDays.Today(time), cancellationToken);
+}
+
 internal sealed class GetQuoteHandler(IQuoteStore store, ICurrentContext context, TimeProvider time) : IQueryHandler<GetQuote, QuoteDetail>
 {
     public async Task<QuoteDetail> Handle(GetQuote request, CancellationToken cancellationToken) =>

@@ -1,4 +1,4 @@
-import { amountSign, negateAmount, sumAmounts } from '../format/money';
+import { negateAmount, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { Check, RefreshCw } from 'lucide-react';
 import { useOutletContext } from 'react-router';
@@ -14,6 +14,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { formatAmount } from './cashApi';
 import { monthLabel, previousMonth, rateText, signClass, signed } from './fxModel';
+import { countText } from '../components/ListCounters';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 import { ReportExport } from './reportExport';
@@ -216,11 +217,10 @@ function Detail({
         {t('app.loading')}
       </p>
     );
-  // Ciorna nu are inca totalurile scrise: se aduna liniile ei.
+  // Ciorna nu are inca totalurile scrise: se aduna cele pe moneda, care sunt pe toate liniile (tabelul arata numai primele).
   const draft = r.status === 1;
-  const differences = r.lines.map((l) => l.differenceRon);
-  const gain = draft ? sumAmounts(differences.filter((d) => amountSign(d) > 0)) : r.totalGainRon;
-  const loss = draft ? negateAmount(sumAmounts(differences.filter((d) => amountSign(d) < 0))) : r.totalLossRon;
+  const gain = draft ? sumAmounts(r.currencies.map((c) => c.gainRon)) : r.totalGainRon;
+  const loss = draft ? sumAmounts(r.currencies.map((c) => c.lossRon)) : r.totalLossRon;
   const shownNet = sumAmounts([gain, negateAmount(loss)]);
 
   const run = exclusive(async (action: () => Promise<unknown>, message: TextKey, after?: () => void) => {
@@ -312,6 +312,7 @@ function Detail({
           ))}
         </tbody>
       </table>
+      {r.lines.length < r.lineCount && <p className="muted small">{t('fx.run.shown', { shown: countText(r.lines.length), total: countText(r.lineCount) })}</p>}
       <p className="muted small">{t('fx.run.note')}</p>
       <ReportExport path={`/api/finance/fx/revaluations/${id}/export`} fileName={`Reevaluare_${r.number.replace(/[^A-Za-z0-9-]/g, '_')}`} query={{}} />
       <ErrorBanner message={error} />

@@ -957,6 +957,8 @@ public static class FinanceApiRegistration
             .WithName("UnvalidateBankStatementLine").Produces<BankLineSaved>().Problems();
         finance.MapGet("/payment-orders", ([AsParameters] GetPaymentOrders query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetPaymentOrders").Produces<IReadOnlyList<PaymentOrderItemDto>>().Problems();
+        finance.MapGet("/payment-orders/counters", ([AsParameters] GetPaymentOrderCounters query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("GetPaymentOrderCounters").Produces<IReadOnlyList<ListCounter>>().Problems();
         finance.MapGet("/payment-orders/{id:int}", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetPaymentOrder(id), ct))
             .WithName("GetPaymentOrder").Produces<PaymentOrderDetailDto>().Problems();
         finance.MapPost("/payment-orders", (SavePaymentOrder body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = null }, ct))

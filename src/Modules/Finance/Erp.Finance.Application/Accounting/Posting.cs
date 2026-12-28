@@ -168,7 +168,6 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
     public const string ReversalStyleSetting = "Fin.Posting.ReversalStyle";
     public const string MaxRoundingSetting = "Fin.Posting.MaxRoundingDiff";
     public const string DefaultCostCenterSetting = "Fin.Posting.DefaultCostCenterId";
-    public const int SystemUserId = 1;
 
     public async Task<PostingOutcome> PostAsync(PostingRequest request, CancellationToken ct)
     {

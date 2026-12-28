@@ -116,7 +116,7 @@ public sealed class CashFlowStore(IDbSession session) : ICashFlowStore
 
 /// <summary>
 /// Jobul lunar al istoricului de plata (02.02, F5 3.4): in prima zi a lunii, la 01:30 ora Romaniei, recalculeaza distributia pe intervale
-/// pentru fiecare firma cu partide de client, fiecare in tranzactia ei, in numele utilizatorului tehnic (Id 1).
+/// pentru fiecare firma cu partide de client, fiecare in tranzactia ei, in numele utilizatorului „system”.
 /// </summary>
 public sealed class PaymentBehaviorRecalculation(FinanceConnection connection, TimeProvider clock, ILogger<PaymentBehaviorRecalculation> log)
 {
@@ -134,7 +134,7 @@ public sealed class PaymentBehaviorRecalculation(FinanceConnection connection, T
         foreach (var (companyId, months) in companies)
         {
             var partners = await sql.QuerySingleAsync<int>(DbCommands.Proc("fin.usp_PartnerPaymentBehavior_Recalculate",
-                new { CompanyId = companyId, AsOf = today, HistoryMonths = months is >= 1 and <= 60 ? months : 12, UserId = 1 }, null, ct)).ConfigureAwait(false);
+                new { CompanyId = companyId, AsOf = today, HistoryMonths = months is >= 1 and <= 60 ? months : 12, UserId = SystemUser.Id }, null, ct)).ConfigureAwait(false);
             log.LogInformation("Istoric de plată recalculat pentru firma {CompanyId}: {Partners} clienți.", companyId, partners);
         }
 

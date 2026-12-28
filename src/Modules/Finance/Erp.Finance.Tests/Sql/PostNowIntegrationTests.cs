@@ -58,6 +58,9 @@ public sealed class PostNowIntegrationTests : FinanceTestBase, IClassFixture<Fin
         var result = await Send(new PostInTransitNow());
         Assert.Equal(new PostNowDto(1, 1, 0), result);
         Assert.Equal(1, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM fin.JournalEntry WHERE SourceEventId = @Id", new { Id = sale.EventId }));
+        // Autorul notei e cel care a apasat butonul, nu utilizatorul „system” (NET-23).
+        Assert.NotEqual(SystemUser.Id, Database.AdminId);
+        Assert.Equal(Database.AdminId, await connection.ExecuteScalarAsync<int>("SELECT CreatedBy FROM fin.JournalEntry WHERE SourceEventId = @Id", new { Id = sale.EventId }));
         Assert.Equal((byte)PostingFailureReason.AccountNotFound,
             await connection.ExecuteScalarAsync<byte>("SELECT Reason FROM fin.PostingQueue WHERE EventId = @Id", new { Id = receipt.EventId }));
         Assert.Equal(0, (await Send(new GetPostingInTransit())).Count);

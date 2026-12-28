@@ -29,8 +29,9 @@ const purposeLabels: Readonly<Record<number, TextKey>> = {
 };
 export const purposeLabel = (purpose: number): TextKey => purposeLabels[purpose] ?? 'order.purpose.other';
 
-/** Filtrul listei de OP-uri (macheta f2-03). */
-export type OrderFilter = 'all' | 'drafts' | 'toApprove' | 'unconfirmed' | 'rejected';
+/** Vederile listei de OP-uri (macheta f2-03), cu numerele serverului (PaymentOrderView). */
+export const OrderView = { all: 1, drafts: 2, toApprove: 3, unconfirmed: 4, rejected: 5 } as const;
+export type OrderFilter = keyof typeof OrderView;
 
 /** Un OP asteapta aprobarea cand e validat, nestornat, neconfirmat si nu vine din extras (acolo plata e deja facuta). */
 export const awaitsApproval = (o: Pick<PaymentOrderItem, 'status' | 'isApproved' | 'origin' | 'confirmationStatus' | 'reversalOfId'>) =>
@@ -39,23 +40,6 @@ export const awaitsApproval = (o: Pick<PaymentOrderItem, 'status' | 'isApproved'
   o.origin !== Origin.BankStatement &&
   o.confirmationStatus === Confirmation.Unconfirmed &&
   o.reversalOfId == null;
-
-export function filterOrders(orders: readonly PaymentOrderItem[], filter: OrderFilter): PaymentOrderItem[] {
-  return orders.filter((o) => {
-    switch (filter) {
-      case 'drafts':
-        return o.status === OrderStatus.Draft;
-      case 'toApprove':
-        return awaitsApproval(o);
-      case 'unconfirmed':
-        return o.status === OrderStatus.Validated && o.confirmationStatus === Confirmation.Unconfirmed;
-      case 'rejected':
-        return o.confirmationStatus === Confirmation.Rejected;
-      default:
-        return true;
-    }
-  });
-}
 
 export function documentLabel(o: Pick<PaymentOrderItem, 'status' | 'reversalOfId'>): { readonly label: TextKey; readonly pill: string } {
   if (o.status === OrderStatus.Draft) return { label: 'order.status.draft', pill: 'pill' };
@@ -78,22 +62,42 @@ export function confirmationLabel(status: number | null | undefined): { readonly
 
 export const orderKeys = {
   all: ['finance', 'orders'] as const,
-  list: (accountId: number | undefined) => ['finance', 'orders', 'list', accountId ?? 0] as const,
+  /** Tot ce se citește despre ordinele unui cont: listele pe vederi și contoarele. */
+  account: (accountId: number | undefined) => ['finance', 'orders', 'list', accountId ?? 0] as const,
+  list: (accountId: number | undefined, filter: OrderFilter) => ['finance', 'orders', 'list', accountId ?? 0, filter] as const,
+  counters: (accountId: number | undefined) => ['finance', 'orders', 'list', accountId ?? 0, 'counters'] as const,
   detail: (id: number) => ['finance', 'orders', 'detail', id] as const,
   batches: (accountId: number | undefined) => ['finance', 'orders', 'batches', accountId ?? 0] as const,
 };
 
-export function usePaymentOrders(accountId: number | undefined) {
+/** Ordinele contului din vederea aleasă, filtrate de server înainte de a tăia lista la cele mai noi; `accountId` spune al cui cont sunt rândurile de pe ecran. */
+export function usePaymentOrders(accountId: number | undefined, filter: OrderFilter) {
   return useQuery({
-    queryKey: orderKeys.list(accountId),
+    queryKey: orderKeys.list(accountId, filter),
+    queryFn: async ({ signal }) => ({
+      accountId,
+      orders: unwrap(
+        await api.GET('/api/finance/payment-orders', {
+          params: { query: { ...(accountId === undefined ? {} : { TreasuryAccountId: accountId }), View: OrderView[filter] } },
+          signal,
+        }),
+      ),
+    }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Totalul neconfirmat al contului, din toate ordinele lui. */
+export function usePaymentOrderCounters(accountId: number | undefined) {
+  return useQuery({
+    queryKey: orderKeys.counters(accountId),
     queryFn: async ({ signal }) =>
       unwrap(
-        await api.GET('/api/finance/payment-orders', {
+        await api.GET('/api/finance/payment-orders/counters', {
           params: { query: accountId === undefined ? {} : { TreasuryAccountId: accountId } },
           signal,
         }),
       ),
-    placeholderData: keepPreviousData,
   });
 }
 

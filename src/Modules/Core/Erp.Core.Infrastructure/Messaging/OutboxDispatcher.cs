@@ -35,8 +35,6 @@ public sealed record IntegrationEventRegistration(Type EventType, Type HandlerTy
 /// </summary>
 public sealed class SystemEventContext : ICurrentContext, ISystemContextScope
 {
-    public const int SystemUserId = 1;
-
     public bool IsAuthenticated => true;
 
     public int CompanyId { get; set; }
@@ -47,7 +45,7 @@ public sealed class SystemEventContext : ICurrentContext, ISystemContextScope
 
     public string? IpAddress => null;
 
-    private int userId = SystemUserId;
+    private int userId = SystemUser.Id;
 
     private HashSet<string>? permissions;
 
@@ -60,7 +58,7 @@ public sealed class SystemEventContext : ICurrentContext, ISystemContextScope
     {
         CompanyId = companyId;
         CorrelationId = correlationId ?? Guid.NewGuid();
-        userId = SystemUserId;
+        userId = SystemUser.Id;
         permissions = null;
     }
 

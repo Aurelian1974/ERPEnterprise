@@ -95,7 +95,7 @@ public interface IRfqStore
 
     Task<RfqDetail?> GetAsync(int companyId, long id, CancellationToken ct);
 
-    Task<IReadOnlyList<RfqRow>> ListAsync(int companyId, byte? status, CancellationToken ct);
+    Task<IReadOnlyList<RfqRow>> ListAsync(int companyId, byte? status, DateOnly? from, DateOnly? to, bool all, CancellationToken ct);
 
     Task<IReadOnlyList<RfqNeedLine>> GetNeedLinesAsync(int companyId, long needId, CancellationToken ct);
 
@@ -165,7 +165,7 @@ internal static class RfqErrors
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.RfqManage)]
-public sealed record ListRfqs(byte? Status = null) : IQuery<IReadOnlyList<RfqRow>>;
+public sealed record ListRfqs(byte? Status = null, DateOnly? From = null, DateOnly? To = null, bool All = false) : IQuery<IReadOnlyList<RfqRow>>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.RfqManage)]
@@ -240,7 +240,8 @@ public sealed record RfqResponseFileDto(string FileName, byte[] Content);
 
 internal sealed class ListRfqsHandler(IRfqStore store, ICurrentContext context) : IQueryHandler<ListRfqs, IReadOnlyList<RfqRow>>
 {
-    public Task<IReadOnlyList<RfqRow>> Handle(ListRfqs request, CancellationToken cancellationToken) => store.ListAsync(context.CompanyId, request.Status, cancellationToken);
+    public Task<IReadOnlyList<RfqRow>> Handle(ListRfqs request, CancellationToken cancellationToken) =>
+        store.ListAsync(context.CompanyId, request.Status, request.From, request.To, request.All, cancellationToken);
 }
 
 internal sealed class GetRfqHandler(IRfqStore store, Suppliers.SupplierBlockGuard blocks, ICurrentContext context) : IQueryHandler<GetRfq, RfqDetail>

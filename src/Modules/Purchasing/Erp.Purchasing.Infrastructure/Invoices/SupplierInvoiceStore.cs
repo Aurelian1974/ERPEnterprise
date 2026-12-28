@@ -15,11 +15,11 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
 {
     public async Task<IReadOnlyList<SupplierInvoiceRow>> ListAsync(int companyId, SupplierInvoiceStatus? status, int? partnerId, DateOnly? from, DateOnly? to,
         CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierInvoice_List", new
+        [.. (await KeysetPages.ReadAllAsync<ListRow>(last => session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_SupplierInvoice_List", new
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, From = from,
-            To = to,
-        }, ct)).ConfigureAwait(false)).Select(r => new SupplierInvoiceRow(r.Id, (SupplierInvoiceKind)r.DocKind, r.Number, r.SupplierDocNo, r.PartnerId, r.PartnerName,
+            To = to, AfterDate = last?.DocumentDate, AfterId = last?.Id, Take = KeysetPages.Size,
+        }, ct))).ConfigureAwait(false)).Select(r => new SupplierInvoiceRow(r.Id, (SupplierInvoiceKind)r.DocKind, r.Number, r.SupplierDocNo, r.PartnerId, r.PartnerName,
             r.DocumentDate, r.AccountingDate, (SupplierInvoiceStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.TotalAmount,
             r.TotalAmountRon, r.MatchStatus, r.ApprovalStatus, r.PaymentBlockReason, r.EInvoiceStatus, r.TransactionCode, r.RowVersion))];
 

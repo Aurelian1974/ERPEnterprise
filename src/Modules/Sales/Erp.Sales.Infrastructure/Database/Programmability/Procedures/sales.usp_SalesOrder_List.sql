@@ -11,9 +11,10 @@ CREATE OR ALTER PROCEDURE sales.usp_SalesOrder_List
 AS
 BEGIN
     -- Lista comenzilor vizibile (V3 11, macheta v3-04): prima data promisa deschisa si daca restul stocabil e acoperit de livrarile din orizont;
-    -- „doar oprite” = confirmate cu CreditHold, AdvanceHold sau ApprovalHold. Semnele livrarilor deschise (V3 11, V3.5): „in risc” = o livrare cu data de
-    -- risc (acoperirea calculata azi e dupa data promisa); „intarziata” = o livrare cu data promisa (sau ceruta, fara promisiune) trecuta.
-    -- @Attention: 1 doar cele in risc, 2 doar cele intarziate.
+    -- „doar oprite” = confirmate cu CreditHold, AdvanceHold sau ApprovalHold. Semnele livrarilor deschise („in risc”, „intarziata”): sales.fn_SalesOrderSigns.
+    -- Cel mult 1.000, cele mai noi intai; cate sunt in fiecare vedere spune sales.usp_SalesOrder_Counters, cu aceleasi conditii.
+    -- @Attention: 1 doar cele in risc, 2 doar cele intarziate. Starea comenzii (SalesOrder.Status, @Status): 1 ciorna, 2 de aprobat, 3 confirmata, 4 inchisa,
+    -- 9 anulata. @Scope: 1 = utilizatorul vede toti clientii.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -31,15 +32,7 @@ BEGIN
     JOIN core.Partner AS p ON p.Id = o.PartnerId
     JOIN core.TransactionType AS tt ON tt.Id = o.TransactionTypeId
     LEFT JOIN sales.SalesAgent AS a ON a.Id = o.SalesAgentId
-    OUTER APPLY (
-        SELECT MIN(x.PromisedDate) AS FirstPromisedDate,
-               MAX(CASE WHEN x.IsInReservationHorizon = 0 THEN 1 ELSE 0 END) AS OutsideHorizon,
-               MAX(CASE WHEN s.PromiseRiskDate IS NOT NULL THEN 1 ELSE 0 END) AS AtRisk,
-               MAX(CASE WHEN ISNULL(x.PromisedDate, x.RequestedDate) < @Today THEN 1 ELSE 0 END) AS IsLate
-        FROM sales.fn_SalesOrderOpenSchedule(@CompanyId) AS x
-        JOIN sales.SalesOrderSchedule AS s ON s.Id = x.ScheduleId
-        WHERE x.SalesOrderId = o.Id AND x.OpenQtyBase > 0
-    ) AS sg
+    LEFT JOIN sales.fn_SalesOrderSigns(@CompanyId, @Today) AS sg ON sg.SalesOrderId = o.Id
     WHERE o.CompanyId = @CompanyId
       AND (@Status IS NULL OR o.[Status] = @Status)
       AND (@PartnerId IS NULL OR o.PartnerId = @PartnerId)

@@ -74,7 +74,7 @@ public sealed class FiscalYearCreation(FinanceConnection connection, TimeProvide
         {
             await sql.ExecuteAsync(DbCommands.Proc("fin.usp_FiscalYear_Create", new
             {
-                y.CompanyId, y.Year, y.StartDate, y.EndDate, y.VatPeriodicity, UserId = 1,
+                y.CompanyId, y.Year, y.StartDate, y.EndDate, y.VatPeriodicity, UserId = SystemUser.Id,
             }, null, ct)).ConfigureAwait(false);
             log.LogInformation("An financiar {Year} creat pentru firma {CompanyId}.", y.Year, y.CompanyId);
         }

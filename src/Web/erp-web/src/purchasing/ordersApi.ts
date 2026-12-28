@@ -1,7 +1,9 @@
 import { compareDecimals, decimalOf, subtractDecimals } from '../format/money';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { pagedQuery } from '../components/useListPage';
 import { usePreview } from '../components/usePreview';
+import { PAGE_SIZE } from '../partners/partnerApi';
 import { parseDecimal, wrongSupplierEmail } from './purchasingApi';
 import { unwrap } from '../api/problem';
 import type { TextKey } from '../i18n';
@@ -22,9 +24,19 @@ export type OrderLineInput = components['schemas']['OrderLineInput'];
 /** Starile comenzii (A3 3.2). „Partial primita”, „intarziata” si „neconfirmata” sunt calculate, nu stari. */
 export const OrderStatus = { draft: 1, pendingApproval: 2, confirmed: 3, closed: 4, approved: 5, sent: 6, cancelled: 9 } as const;
 
-/** Vederile listei (A3 4.5); numerele sunt cele din OrderListView. */
-export const OrderView = { toApprove: 1, toSend: 2, unconfirmed: 3, dueThisWeek: 4, overdue: 5, receivedNotInvoiced: 6, all: 7 } as const;
-export type OrderViewKey = keyof typeof OrderView;
+/** Vederile comenzilor, cu numerele serverului (OrderListView); `dueByToday` (cu cele întârziate) și `open` (în lucru) nu sunt filtre ale listei. */
+export const OrderView = {
+  toApprove: 1,
+  toSend: 2,
+  unconfirmed: 3,
+  dueThisWeek: 4,
+  overdue: 5,
+  receivedNotInvoiced: 6,
+  all: 7,
+  dueByToday: 8,
+  open: 9,
+} as const;
+export type OrderViewKey = Exclude<keyof typeof OrderView, 'dueByToday' | 'open'>;
 export const ORDER_VIEWS: readonly OrderViewKey[] = ['all', 'toApprove', 'toSend', 'unconfirmed', 'dueThisWeek', 'overdue', 'receivedNotInvoiced'];
 
 export const STATUS_LABEL: Record<number, TextKey> = {
@@ -57,7 +69,9 @@ export const PRICE_SOURCE_LABEL: Record<number, TextKey> = {
 
 export const orderKeys = {
   all: ['purchasing', 'orders'] as const,
-  list: (view: number) => ['purchasing', 'orders', 'list', view] as const,
+  list: (criteria: OrderCriteria) => ['purchasing', 'orders', 'list', criteria.view, criteria.search.trim(), criteria.page] as const,
+  dueByToday: ['purchasing', 'orders', 'due-by-today'] as const,
+  counters: ['purchasing', 'orders', 'counters'] as const,
   detail: (id: number) => ['purchasing', 'orders', 'detail', id] as const,
   plan: (id: number) => ['purchasing', 'orders', 'plan', id] as const,
   revisions: (id: number) => ['purchasing', 'orders', 'revisions', id] as const,
@@ -67,10 +81,45 @@ export const orderKeys = {
   confirmedPrices: (id: number) => ['purchasing', 'confirmed-prices', id] as const,
 };
 
-export function useOrders(view: number) {
+/** Registrul comenzilor (a3-01): vederea, textul căutat și pagina (de la 1), toate aplicate pe server, pe toate comenzile firmei. */
+export interface OrderCriteria {
+  readonly view: number;
+  readonly search: string;
+  readonly page: number;
+}
+
+export const orderQuery = (criteria: OrderCriteria) => ({
+  View: criteria.view,
+  ...(criteria.search.trim() === '' ? {} : { Search: criteria.search.trim() }),
+  Skip: (criteria.page - 1) * PAGE_SIZE,
+  Take: PAGE_SIZE,
+});
+
+export function useOrders(criteria: OrderCriteria) {
   return useQuery({
-    queryKey: orderKeys.list(view),
-    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/orders', { params: { query: { View: view } }, signal })),
+    queryKey: orderKeys.list(criteria),
+    ...pagedQuery(criteria.page),
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/orders', { params: { query: orderQuery(criteria) }, signal })),
+  });
+}
+
+/** Cât aduce serverul cel mult într-o pagină de comenzi. */
+const ORDER_PAGE_MAX = 100;
+
+/** Comenzile așteptate până azi, cu cele întârziate (A4 4.1): cele mai întârziate, cel mult o pagină; `total` spune câte sunt. */
+export function useOrdersDueByToday() {
+  return useQuery({
+    queryKey: orderKeys.dueByToday,
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET('/api/purchasing/orders', { params: { query: { View: OrderView.dueByToday, Take: ORDER_PAGE_MAX } }, signal })),
+  });
+}
+
+/** Contoarele vederilor (A3 4.5, A4 4.1), din toate comenzile firmei. */
+export function useOrderCounters() {
+  return useQuery({
+    queryKey: orderKeys.counters,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/orders/counters', { signal })),
   });
 }
 

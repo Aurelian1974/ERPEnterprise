@@ -11,9 +11,10 @@ import { ItemsPage } from '../items/ItemsPage';
 import { PartnersPage } from '../partners/PartnersPage';
 import { CustomsDeclarationsPage } from '../purchasing/ImportPages';
 import { InvoicesPage } from '../purchasing/InvoicePages';
+import { OrdersPage } from '../purchasing/OrdersPage';
 import { UsersPage } from '../users/UsersPage';
 
-// Cele șapte liste paginate pe server au aceleași reguli (R227): filtrul nou începe de la prima pagină, textul de listă goală vine numai din
+// Cele opt liste paginate pe server au aceleași reguli (R227): filtrul nou începe de la prima pagină, textul de listă goală vine numai din
 // răspunsul filtrului ales, iar de pe o pagină rămasă fără rânduri se revine la cea care există.
 
 const get = vi.fn();
@@ -103,11 +104,20 @@ const lists: readonly PagedList[] = [
     isChosen: (query) => query.Search === '26ro',
     emptyTexts: ['Nu există DVI-uri.', 'Niciun DVI pentru căutarea făcută.'],
   },
+  {
+    name: 'Comenzi la furnizori',
+    element: <OrdersPage />,
+    path: '/api/purchasing/orders',
+    choose: click('De aprobat'),
+    leave: click('Toate'),
+    isChosen: (query) => query.View === 1,
+    emptyTexts: ['Nicio comandă în această vedere.'],
+  },
 ];
 
 const label = (id: number) => `Rând ${id}`;
 
-/** Un rând cu toate câmpurile citite de cele șapte ecrane. */
+/** Un rând cu toate câmpurile citite de cele opt ecrane. */
 const row = (id: number) => ({
   id,
   code: `C${id}`,
@@ -142,6 +152,11 @@ const row = (id: number) => ({
   vatRon: '217.77',
   vatPercent: '21',
   vatPaymentMode: 1,
+  docDate: '2026-12-02',
+  netAmount: '100.00',
+  nextExpectedDate: null,
+  receivedPct: '0',
+  invoicedPct: '0',
 });
 
 /** Câte înregistrări are serverul fără filtru și pentru filtrul al doilea; testele le schimbă între două citiri. */
@@ -227,6 +242,7 @@ function renderList(list: PagedList) {
         return Promise.resolve(ok(user));
       case '/api/core/owner-options/{entity}':
         return Promise.resolve(ok(null));
+      case '/api/purchasing/orders/counters':
       case '/api/fixed-assets/groups':
         return Promise.resolve(ok([]));
       default:

@@ -33,11 +33,18 @@ public sealed class PurchaseTraceStore(IDbSession session) : IPurchaseTraceStore
 
     public async Task<IReadOnlyList<ExceptionLogRow>> ListExceptionsAsync(int companyId, DateOnly from, DateOnly to, string? code, int? approvedBy, int? partnerId, int skip,
         int take, CancellationToken ct) =>
-        [.. await session.Connection.QueryAsync<ExceptionLogRow>(session.Proc("purch.usp_ExceptionLog_List", new
+        [.. await ExceptionsAsync(companyId, from, to, code, approvedBy, partnerId, skip, take, null, ct).ConfigureAwait(false)];
+
+    public Task<IReadOnlyList<ExceptionLogRow>> ListAllExceptionsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        KeysetPages.ReadAllAsync<ExceptionLogRow>(last => ExceptionsAsync(companyId, from, to, null, null, null, 0, KeysetPages.Size, last?.Id, ct));
+
+    private Task<IEnumerable<ExceptionLogRow>> ExceptionsAsync(int companyId, DateOnly from, DateOnly to, string? code, int? approvedBy, int? partnerId, int skip, int take,
+        long? afterId, CancellationToken ct) =>
+        session.Connection.QueryAsync<ExceptionLogRow>(session.Proc("purch.usp_ExceptionLog_List", new
         {
             CompanyId = companyId, FromUtc = RomaniaMidnightUtc(from), ToUtc = RomaniaMidnightUtc(to.AddDays(1)), ExceptionCode = code, ApprovedBy = approvedBy,
-            PartnerId = partnerId, Skip = skip, Take = take,
-        }, ct)).ConfigureAwait(false)];
+            PartnerId = partnerId, Skip = skip, Take = take, AfterId = afterId,
+        }, ct));
 
     /// <summary>
     /// Inceputul zilei Romaniei (Europe/Bucharest) ca moment UTC: OccurredAt e UTC, iar perioada ceruta e in zile locale

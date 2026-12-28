@@ -48,8 +48,9 @@ public sealed class FxExposureRoundingTests
 
     private sealed class Store(FxExposureRow row) : IFxReportStore
     {
-        public Task<IReadOnlyList<FxDifferenceRow>> DifferencesAsync(int companyId, DateOnly from, DateOnly to, byte? source, string? currencyCode,
-            int? partnerId, string? search, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FxDifferenceRow>> DifferencesAsync(FxDifferenceFilter filter, bool all, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FxAccountTotalRow>> DifferenceTotalsAsync(FxDifferenceFilter filter, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FxExposureRow>> ExposureAsync(int companyId, DateOnly asOf, bool includeAdvances, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<FxExposureRow>>([row]);

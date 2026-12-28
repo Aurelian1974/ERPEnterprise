@@ -45,6 +45,9 @@ public interface IPurchaseTraceStore
 
     Task<(OrderLineQuantities Quantities, IReadOnlyList<OrderLineInvoice> Invoices)> GetOrderLineAsync(int companyId, long orderLineId, CancellationToken ct);
 
+    /// <summary>Toate exceptiile perioadei, pentru raport: citite pe pagini, fara limita ecranului.</summary>
+    Task<IReadOnlyList<ExceptionLogRow>> ListAllExceptionsAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
+
     Task<IReadOnlyList<ExceptionLogRow>> ListExceptionsAsync(int companyId, DateOnly from, DateOnly to, string? code, int? approvedBy, int? partnerId, int skip, int take,
         CancellationToken ct);
 }
@@ -75,6 +78,11 @@ public sealed record GetOrderLineTrace(long OrderLineId) : IQuery<OrderLineTrace
 [RequiresPermission(PurchasingPermissions.ExceptionLogView)]
 public sealed record ListExceptionLog(DateOnly From, DateOnly To, string? ExceptionCode = null, int? ApprovedBy = null, int? PartnerId = null, int Skip = 0, int Take = 200)
     : IQuery<IReadOnlyList<ExceptionLogRow>>;
+
+/// <summary>Jurnalul de excepții pentru export (A7 10): toate excepțiile perioadei, nu o pagină de ecran.</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.ExceptionLogView)]
+public sealed record ListAllExceptions(DateOnly From, DateOnly To) : IQuery<IReadOnlyList<ExceptionLogRow>>;
 
 internal sealed class GetDocumentTraceHandler(IDocumentLinkService links, IPurchaseTraceStore store, IOpenItemAllocationQuery allocations, ICurrentContext context)
     : IQueryHandler<GetDocumentTrace, DocumentTraceDto>
@@ -168,4 +176,10 @@ internal sealed class ListExceptionLogHandler(IPurchaseTraceStore store, ICurren
     public Task<IReadOnlyList<ExceptionLogRow>> Handle(ListExceptionLog request, CancellationToken cancellationToken) =>
         store.ListExceptionsAsync(context.CompanyId, request.From, request.To, request.ExceptionCode, request.ApprovedBy, request.PartnerId, Math.Max(0, request.Skip),
             Math.Clamp(request.Take, 1, 1000), cancellationToken);
+}
+
+internal sealed class ListAllExceptionsHandler(IPurchaseTraceStore store, ICurrentContext context) : IQueryHandler<ListAllExceptions, IReadOnlyList<ExceptionLogRow>>
+{
+    public Task<IReadOnlyList<ExceptionLogRow>> Handle(ListAllExceptions request, CancellationToken cancellationToken) =>
+        store.ListAllExceptionsAsync(context.CompanyId, request.From, request.To, cancellationToken);
 }

@@ -101,6 +101,22 @@ public sealed record RecheckCreditHolds(int PartnerId) : ICommand<int>;
 public sealed record GetSalesOrders(SalesOrderStatus? Status = null, int? PartnerId = null, int? SalesAgentId = null, string? Search = null,
     bool OnlyHolds = false, SalesOrderAttention? Attention = null) : IQuery<IReadOnlyList<SalesOrderRow>>;
 
+/// <summary>Vederile cu contor ale listei de comenzi (macheta v3-04), in ordinea cardurilor; conditiile lor stau in sales.usp_SalesOrder_Counters.</summary>
+public enum SalesOrderCounter : byte
+{
+    Open = 1,
+    AtRisk = 2,
+    Late = 3,
+    Drafts = 4,
+    ToApprove = 5,
+    Holds = 6,
+}
+
+/// <summary>Contoarele din capul listei de comenzi (V3 11), din toate comenzile vizibile utilizatorului; vederea e un <see cref="SalesOrderCounter"/>.</summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.OrderView)]
+public sealed record GetSalesOrderCounters : IQuery<IReadOnlyList<ListCounter>>;
+
 /// <summary>Vederile de atentie ale listei (V3 11, macheta v3-04): livrari in risc (acoperirea de azi e dupa data promisa) sau intarziate (data promisa trecuta).</summary>
 public enum SalesOrderAttention : byte
 {
@@ -214,6 +230,9 @@ public interface ISalesOrderStore
     Task<SalesOrderDetail?> GetAsync(int companyId, long id, int userId, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<SalesOrderRow>> ListAsync(int companyId, GetSalesOrders query, int userId, DateOnly today, CancellationToken ct);
+
+    /// <summary>Contoarele vederilor, din toate documentele vizibile utilizatorului (R258).</summary>
+    Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, int userId, DateOnly today, CancellationToken ct);
 
     Task DeleteAsync(int companyId, long id, byte[] rowVersion, CancellationToken ct);
 

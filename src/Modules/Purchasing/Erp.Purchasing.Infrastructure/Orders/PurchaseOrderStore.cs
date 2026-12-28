@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Data;
+using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Contracts;
 
@@ -10,11 +11,27 @@ namespace Erp.Purchasing.Infrastructure.Orders;
 /// <summary>Comenzile la furnizor, aprobarile si „de primit” prin purch.usp_PurchaseOrder*, usp_PurchaseApproval* si usp_PurchaseOrderSupply_Open (A3 7).</summary>
 public sealed class PurchaseOrderStore(IDbSession session) : IPurchaseOrderStore
 {
-    public async Task<IReadOnlyList<PurchaseOrderRow>> ListAsync(int companyId, OrderListView view, int? partnerId, int? buyerUserId, DateOnly today, CancellationToken ct) =>
-        [.. (await session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseOrder_List", new
+    public async Task<CostSourcePage<PurchaseOrderRow>> RegisterAsync(int companyId, OrderListView view, int? partnerId, int? buyerUserId, CostSourceSearch search,
+        DateOnly today, CancellationToken ct)
+    {
+        // Două seturi: rândurile paginii și totalul pe filtru, numărat separat (o pagină de dincolo de capăt e goală, dar își păstrează totalul).
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_PurchaseOrder_Register", new
         {
-            CompanyId = companyId, View = (byte)view, PartnerId = partnerId, BuyerUserId = buyerUserId, Today = today,
-        }, ct)).ConfigureAwait(false)).Select(r => r.ToRow())];
+            CompanyId = companyId, Today = today, View = (byte)view, PartnerId = partnerId, BuyerUserId = buyerUserId, Search = search.Text, search.Skip, search.Take,
+        }, ct)).ConfigureAwait(false);
+        var rows = (await sets.ReadAsync<ListRow>().ConfigureAwait(false)).ToList();
+        return new(await sets.ReadSingleAsync<int>().ConfigureAwait(false), [.. rows.Select(r => r.ToRow())]);
+    }
+
+    public async Task<IReadOnlyList<ListCounter>> CountersAsync(int companyId, DateOnly today, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ListCounter>(session.Proc("purch.usp_PurchaseOrder_Counters", new { CompanyId = companyId, Today = today }, ct))
+            .ConfigureAwait(false)];
+
+    public async Task<IReadOnlyList<PurchaseOrderRow>> ListOpenAsync(int companyId, DateOnly? from, DateOnly? to, DateOnly today, CancellationToken ct) =>
+        [.. (await KeysetPages.ReadAllAsync<ListRow>(last => session.Connection.QueryAsync<ListRow>(session.Proc("purch.usp_PurchaseOrder_List", new
+        {
+            CompanyId = companyId, Today = today, From = from, To = to, AfterDate = last?.DocDate, AfterId = last?.Id, Take = KeysetPages.Size,
+        }, ct))).ConfigureAwait(false)).Select(r => r.ToRow())];
 
     public async Task<IReadOnlyList<OrderAwardRow>> AwardSnapshotAsync(int companyId, long id, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<OrderAwardRow>(session.Proc("purch.usp_PurchaseOrder_AwardSnapshot", new { CompanyId = companyId, OrderId = id }, ct))

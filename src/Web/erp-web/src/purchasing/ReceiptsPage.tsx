@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
+import { counterCount, countText } from '../components/ListCounters';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -11,7 +13,7 @@ import { useWarehouses } from '../inventory/inventoryApi';
 import { WarehouseSelect } from '../inventory/LotPickers';
 import { isoToRo } from '../partners/partnerModel';
 import { GenerationWizard, type GenerationPickInput } from '../transactions/GenerationWizard';
-import { OrderView, moneyText, pctText, useOrders } from './ordersApi';
+import { OrderView, moneyText, pctText, useOrderCounters, useOrdersDueByToday } from './ordersApi';
 import { problemText } from './purchasingApi';
 import {
   STATUS_LABEL,
@@ -64,7 +66,8 @@ export function PurchaseReceiptsPage() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const can = (permission: string) => user.data?.permissions.includes(permission) ?? false;
-  const orders = useOrders(OrderView.all);
+  const orders = useOrdersDueByToday();
+  const counters = useOrderCounters();
   const notes = useDeliveryNotes(true);
   const receipts = useReceiptsToday();
   const warehouses = useWarehouses('');
@@ -78,7 +81,10 @@ export function PurchaseReceiptsPage() {
   };
   const day = today();
 
-  const all = useMemo(() => todayRows(orders.data ?? [], notes.data ?? [], receipts.data?.working ?? [], day), [orders.data, notes.data, receipts.data, day]);
+  const all = useMemo(
+    () => todayRows(orders.data?.rows ?? [], notes.data ?? [], receipts.data?.working ?? [], day),
+    [orders.data, notes.data, receipts.data, day],
+  );
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return all.filter((r) => matches(r, filter) && (needle === '' || r.search.includes(needle)));
@@ -93,7 +99,11 @@ export function PurchaseReceiptsPage() {
   const countingTotal = receipts.data?.countingTotal ?? 0;
   const overflow = receipts.data === undefined ? null : workingOverflow(receipts.data);
   const recent = receipts.data?.recent ?? [];
-  const expected = all.filter((r) => r.state === 'overdue' || r.state === 'expected');
+  // Câte comenzi sunt așteptate până azi și câte din ele au întârziat spune serverul, pe toate, nu numai pe cele aduse.
+  const expected = counterCount(counters.data, OrderView.dueByToday);
+  const overdue = counterCount(counters.data, OrderView.overdue);
+  const ordersShown = orders.data?.rows.length ?? 0;
+  const ordersMore = (orders.data?.total ?? 0) > ordersShown;
   const notesRows = all.filter((r) => r.state === 'noteArrived');
   const loading = orders.data === undefined || notes.data === undefined || receipts.data === undefined;
   const failure = orders.error ?? notes.error ?? receipts.error;
@@ -121,11 +131,12 @@ export function PurchaseReceiptsPage() {
           )}
         </div>
       </div>
+      {counters.isError && <LoadError message={problemText(counters.error)} onRetry={() => void counters.refetch()} />}
       <div className="kpi-row compact">
-        <button type="button" className={`kpi link-card ${expected.some((r) => r.state === 'overdue') ? 'bad' : ''}`} onClick={() => setFilter('overdue')}>
+        <button type="button" className={`kpi link-card ${(overdue ?? 0) > 0 ? 'bad' : ''}`} onClick={() => setFilter('overdue')}>
           <span className="kpi-label">{t('purch.receipt.today.kpi.expected')}</span>
-          <span className="kpi-value">{expected.length}</span>
-          <span className="muted small">{t('purch.receipt.today.kpi.overdue', { count: expected.filter((r) => r.state === 'overdue').length })}</span>
+          <span className="kpi-value">{countText(expected)}</span>
+          <span className="muted small">{t('purch.receipt.today.kpi.overdue', { count: countText(overdue) })}</span>
         </button>
         <button type="button" className="kpi link-card" onClick={() => setFilter('notes')}>
           <span className="kpi-label">{t('purch.receipt.today.kpi.notes')}</span>
@@ -240,7 +251,15 @@ export function PurchaseReceiptsPage() {
             </tbody>
           </table>
         )}
-        <p className="muted small">{t('purch.receipt.today.count', { rows: rows.length, notes: notesRows.length, orders: expected.length })}</p>
+        <p className="muted small">
+          {t('purch.receipt.today.count', { rows: countText(rows.length), notes: countText(notesRows.length), orders: countText(expected) })}
+        </p>
+        {ordersMore && (
+          <p className="muted small" role="status">
+            {t('purch.receipt.today.ordersMore', { total: countText(orders.data?.total), shown: countText(ordersShown) })}{' '}
+            <Link to="/achizitii/comenzi">{t('purch.receipt.today.ordersAll')}</Link>
+          </p>
+        )}
         {overflow !== null && (
           <p className="muted small" role="status">
             {t('purch.receipt.today.workingMore', { total: overflow.total.toLocaleString('ro-RO'), shown: overflow.shown.toLocaleString('ro-RO') })}

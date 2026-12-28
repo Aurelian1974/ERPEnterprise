@@ -150,11 +150,13 @@ public static class PurchasingApiRegistration
     public sealed record CloseBody(DateOnly ClosedOn);
 
     /// <summary>Corpul cererii de activare/dezactivare a unui rand de catalog.</summary>
-    // Comenzile la furnizor (A3 3–4): lista cu vederile, fisa, salvarea, trimiterea spre aprobare, retragerea, stergerea ciornei si trimiterea catre furnizor.
+    // Comenzile la furnizor (A3 3–4): registrul cu vederile si contoarele lor, fisa, salvarea, trimiterea spre aprobare, retragerea, stergerea ciornei si trimiterea catre furnizor.
     private static void MapOrders(RouteGroupBuilder purchasing)
     {
-        purchasing.MapGet("/orders", ([AsParameters] ListPurchaseOrders query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
-            .WithName("ListPurchaseOrders").Produces<IReadOnlyList<PurchaseOrderRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/orders", ([AsParameters] SearchPurchaseOrders query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchPurchaseOrders").Produces<CostSourcePage<PurchaseOrderRow>>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        purchasing.MapGet("/orders/counters", (ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrderCounters(), ct))
+            .WithName("GetPurchaseOrderCounters").Produces<IReadOnlyList<ListCounter>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/orders/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseOrder(id), ct))
             .WithName("GetPurchaseOrder").Produces<PurchaseOrderDetail>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         purchasing.MapGet("/orders/{id:long}/pdf", async (long id, ISender sender, CancellationToken ct) =>
@@ -513,7 +515,8 @@ public static class PurchasingApiRegistration
             .WithName("CreatePriceListFromQuotation").Produces<PurchasingSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status409Conflict);
 
         // Referatele de necesitate (A2 3.1, 3.2).
-        purchasing.MapGet("/requests", ([AsParameters] ListPurchaseRequests query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+        purchasing.MapGet("/requests", (bool? onlyMine, PurchaseRequestStatus? status, ISender sender, CancellationToken ct) =>
+                sender.Send(new ListPurchaseRequests(onlyMine ?? true, status), ct))
             .WithName("ListPurchaseRequests").Produces<IReadOnlyList<PurchaseRequestRow>>().ProducesProblem(StatusCodes.Status403Forbidden);
         purchasing.MapGet("/requests/{id:long}", (long id, ISender sender, CancellationToken ct) => sender.Send(new GetPurchaseRequest(id), ct))
             .WithName("GetPurchaseRequest").Produces<PurchaseRequestDetail>().ProducesProblem(StatusCodes.Status404NotFound);

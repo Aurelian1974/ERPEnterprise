@@ -1,4 +1,3 @@
-import { sumAmounts } from '../format/money';
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router';
@@ -24,7 +23,6 @@ import {
   confirmationLabel,
   documentLabel,
   downloadFile,
-  filterOrders,
   OrderStatus,
   orderApi,
   orderKeys,
@@ -33,7 +31,9 @@ import {
   purposes,
   usePaymentBatches,
   usePaymentOrder,
+  usePaymentOrderCounters,
   usePaymentOrders,
+  OrderView,
   type OrderFilter,
   type PaymentOrderDetail,
 } from './paymentOrderApi';
@@ -41,6 +41,7 @@ import { parseAmount } from './TreasurySettingsTab';
 import { todayIso } from '../format/date';
 import { orderConfirmations, orderWarnings } from './paymentWarnings';
 import { confirmingWarnings } from '../components/confirmingWarnings';
+import { counterTotals } from '../components/ListCounters';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 
@@ -68,25 +69,27 @@ export function PaymentOrdersPage() {
   const bankAccounts = useMemo(() => (accounts.data ?? []).filter((a) => a.kind === 1), [accounts.data]);
   const [chosen, setChosen] = useState<number | undefined>();
   const account = chosen ?? bankAccounts[0]?.id;
-  const list = usePaymentOrders(account);
-  const batches = usePaymentBatches(account);
   const [filter, setFilter] = useState<OrderFilter>('all');
-  const orders = filterOrders(list.data ?? [], filter);
+  const list = usePaymentOrders(account, filter);
+  const counters = usePaymentOrderCounters(account);
+  const batches = usePaymentBatches(account);
+  const orders = list.data?.orders ?? [];
+  const otherAccount = list.data !== undefined && list.data.accountId !== account;
   const {
     selected,
     current,
     select,
     set: setSelected,
   } = useGuardedSelection(
-    // Cât se încarcă alt cont, lista lui dinainte rămâne pe ecran, dar fișa ei nu: s-ar salva pe contul nou.
-    list.isPlaceholderData ? [] : orders.map((o) => o.id),
+    // Cât se încarcă alt cont, lista lui dinainte rămâne pe ecran, dar fișa ei nu: s-ar salva pe contul nou. La altă vedere a aceluiași cont rămâne și fișa.
+    otherAccount ? [] : orders.map((o) => o.id),
     NEW_MODE,
   );
   const openBatch = (batches.data ?? []).find((b) => b.status === BatchStatus.Open);
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
   const can = (permission: string) => user.permissions.includes(permission);
-  const unconfirmedTotal = sumAmounts((list.data ?? []).filter((o) => o.status === OrderStatus.Validated && o.confirmationStatus === 1).map((o) => o.amount));
+  const unconfirmedTotal = counterTotals(counters.data, OrderView.unconfirmed);
 
   const exclusive = useExclusive();
   const exportBatch = exclusive(async () => {
@@ -164,7 +167,7 @@ export function PaymentOrdersPage() {
             ))}
           </div>
           {list.isError && <LoadError message={list.error.message} onRetry={() => void list.refetch()} />}
-          {list.data !== undefined && orders.length === 0 ? (
+          {list.data !== undefined && !list.isPlaceholderData && orders.length === 0 ? (
             <p className="muted">{t('order.empty')}</p>
           ) : (
             <table className="partner-list cash-list" aria-busy={list.isFetching}>
@@ -217,10 +220,9 @@ export function PaymentOrdersPage() {
               </tbody>
             </table>
           )}
+          {counters.isError && <LoadError message={counters.error.message} onRetry={() => void counters.refetch()} />}
           <div className="muted small footer-hint">
-            {t('order.unconfirmedTotal', {
-              total: formatAmount(unconfirmedTotal),
-            })}
+            {t('order.unconfirmedTotal', { total: counters.data === undefined ? '…' : unconfirmedTotal === '' ? formatAmount('0') : unconfirmedTotal })}
           </div>
         </section>
         <aside className="card cash-side">
@@ -388,7 +390,7 @@ function OrderPanel({
               void run(async () => {
                 await orderApi.remove(order.id, order.rowVersion);
                 // Întâi lista, apoi selecția: altfel fișa ciornei șterse ar rămâne deschisă.
-                await queryClient.invalidateQueries({ queryKey: orderKeys.list(accountId) });
+                await queryClient.invalidateQueries({ queryKey: orderKeys.account(accountId) });
                 onDeleted();
               }, 'order.deleted');
             }}

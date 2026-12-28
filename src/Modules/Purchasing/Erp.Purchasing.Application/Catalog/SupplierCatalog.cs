@@ -278,7 +278,7 @@ public sealed class SupplierCatalogService(ISupplierCatalogStore catalogStore, I
         var name = SupplierMatcher.Normalize(line.Name);
         await catalogStore.LearnAsync(companyId, partnerId, string.IsNullOrWhiteSpace(line.SellerCode) ? null : line.SellerCode.Trim(),
             string.IsNullOrWhiteSpace(line.Name) ? null : line.Name.Trim(), name.Length == 0 ? null : name,
-            string.IsNullOrWhiteSpace(line.Gtin) ? null : line.Gtin.Trim(), itemVariantId, uomId, context.UserId == 0 ? 1 : context.UserId, ct).ConfigureAwait(false);
+            string.IsNullOrWhiteSpace(line.Gtin) ? null : line.Gtin.Trim(), itemVariantId, uomId, context.UserId, ct).ConfigureAwait(false);
         await outbox.EnqueueAsync(new CatalogFurnizorModificat(partnerId, itemVariantId, string.IsNullOrWhiteSpace(line.SellerCode) ? null : line.SellerCode.Trim(),
             uomId, false, true) { CompanyId = companyId, CorrelationId = context.CorrelationId }, ct).ConfigureAwait(false);
     }
