@@ -113061,6 +113061,12 @@
               "null",
               "string"
             ]
+          },
+          "invoiceText": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -114811,6 +114817,16 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          "scheduleIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },
@@ -116386,6 +116402,12 @@
             ]
           },
           "glAccountCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invoiceText": {
             "type": [
               "null",
               "string"
@@ -123596,6 +123618,16 @@
           },
           "openItemIds": {
             "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "scheduleIds": {
+            "type": [
+              "null",
+              "array"
+            ],
             "items": {
               "type": "integer",
               "format": "int64"
@@ -132233,6 +132265,7 @@
       "DueItemDto": {
         "required": [
           "openItemId",
+          "scheduleId",
           "partnerId",
           "partnerName",
           "anafInactive",
@@ -132247,12 +132280,20 @@
           "partnerBlocked",
           "eInvoiceStatus",
           "spvExempt",
-          "partnerBankAccountId"
+          "partnerBankAccountId",
+          "isOnDraftOrder"
         ],
         "type": "object",
         "properties": {
           "openItemId": {
             "type": "integer",
+            "format": "int64"
+          },
+          "scheduleId": {
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int64"
           },
           "partnerId": {
@@ -132306,6 +132347,9 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "isOnDraftOrder": {
+            "type": "boolean"
           }
         }
       },
@@ -153078,6 +153122,7 @@
           "documentNo",
           "documentDate",
           "dueDate",
+          "nextDueDate",
           "currencyCode",
           "amount",
           "openAmount",
@@ -153089,6 +153134,7 @@
           "vatAmount",
           "vatNonExigibleRon",
           "closedAt",
+          "supplierDocNo",
           "rowVersion"
         ],
         "type": "object",
@@ -153118,6 +153164,10 @@
             "format": "date"
           },
           "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextDueDate": {
             "type": "string",
             "format": "date"
           },
@@ -153160,6 +153210,12 @@
               "string"
             ],
             "format": "date"
+          },
+          "supplierDocNo": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "rowVersion": {
             "type": "string",
@@ -156779,6 +156835,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "invoiceText": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -204602,6 +204664,10 @@
             "format": "byte"
           },
           "confirmAnafInactive": {
+            "type": "boolean",
+            "default": false
+          },
+          "confirmWarnings": {
             "type": "boolean",
             "default": false
           }

@@ -23,11 +23,13 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
 
     public CashFlowIntegrationTests(FinanceDatabase database) : base(database)
     {
+        Company = database.CashFlowCompanyId;
         Permissions.UnionWith([FinancePermissions.CashFlowView, FinancePermissions.CashFlowPlan, FinancePermissions.CashFlowSnapshot, FinancePermissions.BankView, FinancePermissions.BankStatementImport,
             FinancePermissions.PaymentOrderCreate, FinancePermissions.PaymentOrderValidate]);
     }
 
-    private int Company => Database.CashFlowCompanyId;
+    // Firma prognozei; testul care lasa facturi deschise foloseste alta, fiindca totalurile prognozei sunt pe firma.
+    private int Company { get; set; }
 
     private Task<T> Run<T>(MediatR.IRequest<T> request) => Send(request, companyId: Company);
 
@@ -194,6 +196,56 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
         await Run(new SavePaymentOrder(null, account, date, date, false, PaymentPurpose.Suppliers, partner, null, partnerBank, null, null, null, null, null, null,
             [new PaymentOrderLineInput(await OperationType("PLATA-FURNIZOR"), amount, TreasurySettlement.Reference([invoice]), null, null)], null));
 
+    /// <summary>R251: o factura in rate intra in prognoza cu fiecare rata la scadenta ei; numai ce e pe un ordin in ciorna iese, prin ordinul acela.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F5-A9")]
+    public async Task An_invoice_in_instalments_enters_the_forecast_with_each_instalment_on_its_due_date()
+    {
+        Company = Database.OtherCompanyId;
+        var today = BusinessDay.Today(TimeProvider.System);
+        var (account, _) = await NewBank("RON", Company);
+        var (supplier, supplierBank) = await Supplier();
+        async Task<List<(DateOnly DueDate, decimal Amount)>> Items(int partner) => [.. (await InTransaction(sp => sp.GetRequiredService<ICashFlowStore>()
+            .InputsAsync(Company, today, today.AddDays(60), null, null, Ct), Company)).OpenItems.Where(i => i.PartnerId == partner).Select(i => (i.DueDate, i.OpenAmount))
+            .Order()];
+
+        // Doua rate egale in aceeasi zi raman doua.
+        var invoice = await SupplierInvoice(supplier, 400m, today.AddDays(5), (today.AddDays(5), 100m), (today.AddDays(20), 100m), (today.AddDays(35), 100m), (today.AddDays(35), 100m));
+        Assert.Equal([(today.AddDays(5), -100m), (today.AddDays(20), -100m), (today.AddDays(35), -100m), (today.AddDays(35), -100m)], await Items(supplier));
+        var before = Amount(Row((await Run(new GetCashFlowForecast(today, today.AddDays(60), Granularity.Day))).Base, "PLATI-FURNIZORI").AmountsRon[35]);
+
+        await Order(account, supplier, supplierBank, "100", invoice, today.AddDays(1));
+        Assert.Equal([(today.AddDays(20), -100m), (today.AddDays(35), -100m), (today.AddDays(35), -100m)], await Items(supplier));
+        var after = Row((await Run(new GetCashFlowForecast(today, today.AddDays(60), Granularity.Day))).Base, "PLATI-FURNIZORI");
+        Assert.Equal(before, Amount(after.AmountsRon[35]));
+        await SupplierInvoice(supplier, 200m, today.AddDays(35), (today.AddDays(35), 100m), (today.AddDays(35), 100m));
+        Assert.Equal(before - 200m, Amount(Row((await Run(new GetCashFlowForecast(today, today.AddDays(60), Granularity.Day))).Base, "PLATI-FURNIZORI").AmountsRon[35]));
+    }
+
+    /// <summary>Un ordin in ciorna mai mic decat factura scade din prognoza numai suma lui: restul ramane la scadenta (R251).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F5-A9")]
+    public async Task The_part_of_an_invoice_left_out_of_a_draft_order_stays_in_the_forecast()
+    {
+        Company = Database.OtherCompanyId;
+        var today = BusinessDay.Today(TimeProvider.System);
+        var (account, _) = await NewBank("RON", Company);
+        var (supplier, supplierBank) = await Supplier();
+        async Task<List<(DateOnly DueDate, decimal Amount)>> Items() => [.. (await InTransaction(sp => sp.GetRequiredService<ICashFlowStore>()
+            .InputsAsync(Company, today, today.AddDays(60), null, null, Ct), Company)).OpenItems.Where(i => i.PartnerId == supplier).Select(i => (i.DueDate, i.OpenAmount))
+            .Order()];
+
+        // 150 din ratele de 100 si 200: prima iese intreaga, din a doua raman 150.
+        var instalments = await SupplierInvoice(supplier, 300m, today.AddDays(5), (today.AddDays(5), 100m), (today.AddDays(35), 200m));
+        await Order(account, supplier, supplierBank, "150", instalments, today.AddDays(1));
+        Assert.Equal([(today.AddDays(35), -150m)], await Items());
+
+        // Fara rate: la fel, din restul facturii.
+        var whole = await SupplierInvoice(supplier, 500m, today.AddDays(40));
+        await Order(account, supplier, supplierBank, "499.99", whole, today.AddDays(1));
+        Assert.Equal([(today.AddDays(35), -150m), (today.AddDays(40), -0.01m)], await Items());
+    }
+
     private async Task<(int Partner, int BankAccount)> Supplier()
     {
         var iban = StatementFiles.RomanianIban("BTRL", $"{Random.Shared.NextInt64(1_000_000_000_000_000, 9_999_999_999_999_999)}");
@@ -220,9 +272,10 @@ public sealed class CashFlowIntegrationTests : BankTestBase, IClassFixture<Finan
             """, new { Code = Unique("CCF-"), FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
     }
 
-    private Task<long> SupplierInvoice(int partner, decimal total, DateOnly due) =>
+    private Task<long> SupplierInvoice(int partner, decimal total, DateOnly due, params (DateOnly Due, decimal Amount)[] rates) =>
         InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(new FacturaFurnizorValidata(Interlocked.Increment(ref sequence), partner,
-            $"FF-{sequence}", due.AddDays(-30), due.AddDays(-30), "RON", 1m, total, total, 0, 0, false, false, null, false, [new InvoiceDueDate(due, total)], null,
+            $"FF-{sequence}", due.AddDays(-30), due.AddDays(-30), "RON", 1m, total, total, 0, 0, false, false, null, false,
+            rates.Length == 0 ? [new InvoiceDueDate(due, total)] : [.. rates.Select(r => new InvoiceDueDate(r.Due, r.Amount))], null,
             null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Company }, Ct), Company);
 
     private Task<long> CustomerInvoice(int partner, decimal total, DateOnly due) =>

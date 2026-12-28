@@ -729,6 +729,23 @@ describe('drepturile pe documente', () => {
     expect(writes[0]?.body).toMatchObject({ rowVersion: 'A' });
   });
 
+  it('aprobarea nu cere dreptul de editare: documentul e numai de citit, iar „Aprobă” pleacă pe versiunea salvată', async () => {
+    const c = caseOf('NI');
+    const detail = detailOf(c);
+    await open(
+      c,
+      {},
+      { [`${detail}/approve`]: saves(c, { approvalStatus: 2 }) },
+      permissions.filter((p) => p !== 'Inv.LoadUnload.Edit'),
+    );
+    expect(screen.getByRole('button', { name: t('inv.doc.reject') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('common.save') })).toBeNull();
+    press(t('inv.doc.approve'));
+    noQuestion();
+    await waitFor(() => expect(calls()).toEqual([`POST ${detail}/approve`]));
+    expect(writes[0]?.body).toMatchObject({ approve: true, rowVersion: 'A' });
+  });
+
   it('retragerea deschisă: rezultatul clienților și închiderea au drepturi diferite', async () => {
     const c = caseOf('RL');
     const customers = [{ id: 31, partnerName: 'Client', sourceDocumentType: 'AV', sourceDocumentNumber: '3', movementDate: '2026-12-01', qtyBase: '1' }];
@@ -788,13 +805,16 @@ describe('alegerile salvate care nu mai sunt în listă', () => {
     const document = documentOf(c, { ...chosen, number: 'D1', status });
     showScreen(<StockDocumentsPage types={['BC']} title="menu.consumption" />, {
       permissions: rights,
-      reads: { ...common, [`${INV}/documents`]: [document], [`${INV}/documents/{id}`]: document, [`${INV}/receivers`]: receivers },
+      reads: { ...common, [`${INV}/documents`]: [document], [`${INV}/documents/{id}`]: document, [`${INV}/receivers`]: readReceivers },
       writes: { [`${INV}/documents`]: { id: 1, rowVersion: 'B' } },
       at: '/?id=1',
     });
     await screen.findByRole('heading', { level: 2, name: /^BC D1 / });
   };
-  const receivers = { locations: [{ id: 3, code: 'B3', name: 'Birou' }], employees: [] };
+  const readReceivers = vi.fn(() => ({ locations: [{ id: 3, code: 'B3', name: 'Birou' }], employees: [] }));
+  beforeEach(() => {
+    readReceivers.mockClear();
+  });
 
   it('ciorna le arată și le păstrează la salvare', async () => {
     await show(1, permissions);
@@ -814,6 +834,7 @@ describe('alegerile salvate care nu mai sunt în listă', () => {
     await show(status, rights);
     expect(screen.getByRole('cell', { name: 'B9 · Birou desființat' })).toBeInTheDocument();
     expect(screen.queryByLabelText(t('inv.doc.receiverLocation'))).toBeNull();
+    expect(readReceivers).not.toHaveBeenCalled();
   });
 
   it.each(['SL', 'MP'])('%s: gestiunea dezactivată rămâne aleasă în ciornă și pe fișa numai de citit', async (prefix) => {

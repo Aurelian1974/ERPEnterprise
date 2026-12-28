@@ -176,6 +176,7 @@ test('Alocare: „Rămân” la alt partener readuce partenerul în câmp, cu li
           documentNo: 'FF-1',
           documentDate: '2026-12-01',
           dueDate: '2026-12-20',
+          nextDueDate: '2026-12-20',
           currencyCode: 'RON',
           amount: '100.00',
           openAmount: '100.00',

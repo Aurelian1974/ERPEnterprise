@@ -4,12 +4,12 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ApiError } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
+import { confirmingWarnings } from '../components/confirmingWarnings';
 import { applyServerErrors, money } from '../components/forms';
 import { t } from '../i18n';
 import { isoToRo, roToIso } from '../partners/partnerModel';
@@ -221,35 +221,28 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
   );
   const purposeOptions = useMemo<Option[]>(() => purposes.map((p) => ({ value: String(p), text: t(purposeLabel(p)) })), []);
 
-  const send = async (v: Values, confirmOverdue: boolean): Promise<void> => {
+  const send = async (v: Values): Promise<void> => {
     setError(undefined);
     try {
-      const result = await advanceApi.create({
-        employeeId: v.employeeId ?? 0,
-        purpose: v.purpose,
-        amount: v.amount ?? '0',
-        treasuryAccountId: v.treasuryAccountId ?? 0,
-        documentDate: roToIso(v.documentDate) ?? '',
-        tripStartDate: roToIso(v.tripStartDate) ?? null,
-        tripEndDate: roToIso(v.tripEndDate) ?? null,
-        description: v.description === '' ? null : v.description,
-        confirmOverdue,
-      });
+      const result = await confirmingWarnings({ FIN_ADVANCE_OVERDUE_UNCONFIRMED: t('cash.confirmWarning') }, (confirmed) =>
+        advanceApi.create({
+          employeeId: v.employeeId ?? 0,
+          purpose: v.purpose,
+          amount: v.amount ?? '0',
+          treasuryAccountId: v.treasuryAccountId ?? 0,
+          documentDate: roToIso(v.documentDate) ?? '',
+          tripStartDate: roToIso(v.tripStartDate) ?? null,
+          tripEndDate: roToIso(v.tripEndDate) ?? null,
+          description: v.description === '' ? null : v.description,
+          confirmOverdue: confirmed.size > 0,
+        }),
+      );
       form.reset(form.getValues());
       guard.markClean();
       await Promise.all([queryClient.invalidateQueries({ queryKey: advanceKeys.all }), queryClient.invalidateQueries({ queryKey: cashKeys.all })]);
       notify(t('advance.created', { due: isoToRo(result.settlementDueDate) }));
       setCreated(result.cashDocumentId);
     } catch (e) {
-      if (
-        !confirmOverdue &&
-        e instanceof ApiError &&
-        e.code === 'FIN_ADVANCE_OVERDUE_UNCONFIRMED' &&
-        window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)
-      ) {
-        await send(v, true);
-        return;
-      }
       const message = applyServerErrors(e, form.setError, [
         'employeeId',
         'purpose',
@@ -264,7 +257,7 @@ function NewAdvance({ lookups, onDone }: { readonly lookups: AdvanceLookups; rea
       notify(message ?? t('common.notSaved'), 'error');
     }
   };
-  const submit = form.handleSubmit(exclusive((v) => send(v, false)));
+  const submit = form.handleSubmit(exclusive(send));
 
   if (created !== undefined) {
     return (

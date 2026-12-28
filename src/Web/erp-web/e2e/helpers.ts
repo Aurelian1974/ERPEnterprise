@@ -75,6 +75,17 @@ export function newFiscalCode(): string {
   return body + String(((sum * 10) % 11) % 10);
 }
 
+/** Un IBAN românesc valid (mod 97), diferit la fiecare rulare; codul băncii deosebește două conturi făcute în aceeași clipă. */
+export function newIban(bank = 'AAAA'): string {
+  const account = `${bank}${String(Date.now()).padStart(16, '0').slice(-16)}`;
+  const numeric = `${account}RO00`.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  let remainder = 0;
+  for (const digit of numeric) {
+    remainder = (remainder * 10 + Number(digit)) % 97;
+  }
+  return `RO${String(98 - remainder).padStart(2, '0')}${account}`;
+}
+
 /** Simulatorul ANAF al mediului e2e din Docker (build/test-e2e.ps1, WireMock); fara el, testele care interogheaza ANAF se sar. */
 export const anafSimulator = process.env.ERP_E2E_ANAF_SIMULATOR === '1';
 

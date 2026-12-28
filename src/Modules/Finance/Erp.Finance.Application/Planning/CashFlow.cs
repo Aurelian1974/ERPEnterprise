@@ -21,6 +21,7 @@ public enum CashFlowSource : byte
 
 public sealed record ForecastAccountRow(int TreasuryAccountId, string Code, string Name, byte Kind, string CurrencyCode, decimal Balance);
 
+/// <summary>O partida deschisa sau, la o factura in rate, o rata a ei cu scadenta ei (R251).</summary>
 public sealed record ForecastOpenItemRow(long OpenItemId, int PartnerId, byte Role, byte Kind, string DocumentNo, DateOnly DueDate, string CurrencyCode,
     decimal OpenAmount);
 
@@ -131,8 +132,10 @@ public sealed class CashFlowForecaster(ICashFlowStore store, IExchangeRateProvid
 
         DateOnly Clamp(DateOnly date) => date < start ? start : date;
         var common = new List<CashFlowEntry>();
-        var customers = inputs.OpenItems.Where(i => i.Role == 1 && i.OpenAmount > 0 && i.Kind != 8).ToList();
-        foreach (var item in inputs.OpenItems.Except(customers))
+        // Impartire pe conditie, nu Except: doua rate egale cu aceeasi scadenta sunt doua randuri, nu unul.
+        var byKind = inputs.OpenItems.ToLookup(i => i.Role == 1 && i.OpenAmount > 0 && i.Kind != 8);
+        var customers = byKind[true].ToList();
+        foreach (var item in byKind[false])
         {
             var category = item.Role == 1 ? CustomersCategory : SuppliersCategory;
             common.Add(new CashFlowEntry(Clamp(item.DueDate), categories[category], null, item.CurrencyCode, item.OpenAmount,

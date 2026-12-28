@@ -26,7 +26,7 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
                 item.CompanyId, item.PartnerId, Role = (byte)item.Role, Kind = (byte)item.Kind, item.SourceModule, item.SourceDocumentType, item.SourceDocumentId,
                 item.SourceLineKey, item.DocumentNo, DocumentDate = item.DocumentDate, AccountingDate = item.AccountingDate, DueDate = item.DueDate,
                 item.CurrencyCode, item.ExchangeRate, item.Amount, item.AmountRon, item.VatAmount, item.VatAmountRon, item.IsVatOnCollection, item.GlAccountCode,
-                EInvoiceStatus = (byte)item.EInvoiceStatus, item.EInvoiceIndexNo, item.CostCenterId, item.ProjectId, item.ReversalOfId, item.VatOnCollectionAmountRon,
+                EInvoiceStatus = (byte)item.EInvoiceStatus, item.EInvoiceIndexNo, item.CostCenterId, item.ProjectId, item.ReversalOfId, item.VatOnCollectionAmountRon, item.SupplierDocNo,
                 Schedules = schedules.AsTableValuedParameter("fin.OpenItemScheduleList"), UserId = userId,
             }, ct)).ConfigureAwait(false);
         return new OpenItemCreated(row.Id, row.Created, (AutoAllocationMode)row.AutoAllocationMode, row.IsPartnerPaymentBlocked);
@@ -142,9 +142,9 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
             To = to,
         }, ct)).ConfigureAwait(false))
         .Select(r => new OpenItemListDto(r.OpenItemId, (PartnerRole)r.Role, (OpenItemKind)r.Kind, r.SourceDocumentType, r.SourceDocumentId, r.DocumentNo,
-            r.DocumentDate, r.DueDate, r.CurrencyCode, Money.Format(r.Amount), Money.Format(r.OpenAmount), r.IsDisputed,
+            r.DocumentDate, r.DueDate, r.NextDueDate, r.CurrencyCode, Money.Format(r.Amount), Money.Format(r.OpenAmount), r.IsDisputed,
             r.DisputeNote, r.IsBlockedForPayment, (EInvoiceStatus)r.EInvoiceStatus, r.IsVatOnCollection, Money.Format(r.VatAmount), Money.Format(r.VatNonExigibleRon),
-            r.ClosedAt, r.RowVersion)).ToList();
+            r.ClosedAt, r.SupplierDocNo, r.RowVersion)).ToList();
 
     public async Task<PartnerBalanceListDto> ListBalancesAsync(int companyId, PartnerBalanceFilter filter, CancellationToken ct)
     {
@@ -170,9 +170,13 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
             Money.Format(a.Amount), a.CurrencyCode, a.DebitOpenItemId, a.DebitDocumentNo, (OpenItemKind)a.DebitKind, a.CreditOpenItemId, a.CreditDocumentNo,
             (OpenItemKind)a.CreditKind, a.UndoneAt, a.UndoReason, a.CreatedAt, a.CreatedByName)).ToList();
 
-    public async Task<IReadOnlyList<InvoiceToPay>> InvoicesToPayAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct) =>
+    public async Task<IReadOnlyList<InvoiceToPay>> InvoicesToPayAsync(int companyId, IReadOnlyCollection<long> ids, IReadOnlyCollection<long> scheduleIds,
+        DateOnly? dueUntil, CancellationToken ct) =>
         (await session.Connection.QueryAsync<InvoiceToPay>(session.Proc("fin.usp_OpenItem_ForPaymentOrders",
-            new { CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(ids) }, ct)).ConfigureAwait(false)).ToList();
+            new
+            {
+                CompanyId = companyId, Ids = System.Text.Json.JsonSerializer.Serialize(ids), ScheduleIds = Tvp.Ids(scheduleIds, "core.BigIdList"), DueUntil = dueUntil,
+            }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<DueScheduleDayDto>> DueScheduleAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(DateOnly? DueDay, int ReceivableCount, decimal ReceivableRon, int PayableCount, decimal PayableRon)>(session.Proc(
@@ -185,9 +189,9 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         {
             CompanyId = companyId, Role = (byte)role, Day = day, Before = before,
         }, ct)).ConfigureAwait(false))
-        .Select(r => new DueItemDto(r.OpenItemId, r.PartnerId, r.PartnerName, r.AnafInactive, r.DocumentNo, r.DocumentDate,
+        .Select(r => new DueItemDto(r.OpenItemId, r.ScheduleId, r.PartnerId, r.PartnerName, r.AnafInactive, r.DocumentNo, r.DocumentDate,
             r.DueDate, r.CurrencyCode, Money.Format(r.OpenAmount), Money.Format(r.OpenRon), r.IsDisputed, r.IsBlockedForPayment,
-            r.PartnerBlocked, (EInvoiceStatus)r.EInvoiceStatus, r.SpvExempt, r.PartnerBankAccountId)).ToList();
+            r.PartnerBlocked, (EInvoiceStatus)r.EInvoiceStatus, r.SpvExempt, r.PartnerBankAccountId, r.IsOnDraftOrder)).ToList();
 
     public async Task<IReadOnlyList<PartnerBalanceDto>> BalanceAsync(int companyId, int partnerId, PartnerRole? role, DateOnly asOf, CancellationToken ct) =>
         (await session.Connection.QueryAsync<BalanceRow>(session.Proc("fin.usp_PartnerBalance_Get",
@@ -278,8 +282,8 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         decimal? IndexRate);
 
     private sealed record OpenRow(long OpenItemId, byte Role, byte Kind, string SourceDocumentType, long SourceDocumentId, string DocumentNo, DateOnly DocumentDate,
-        DateOnly DueDate, string CurrencyCode, decimal Amount, decimal OpenAmount, bool IsDisputed, string? DisputeNote, bool IsBlockedForPayment, byte EInvoiceStatus,
-        bool IsVatOnCollection, decimal VatAmount, decimal VatNonExigibleRon, DateOnly? ClosedAt, byte[] RowVersion);
+        DateOnly DueDate, DateOnly NextDueDate, string CurrencyCode, decimal Amount, decimal OpenAmount, bool IsDisputed, string? DisputeNote, bool IsBlockedForPayment,
+        byte EInvoiceStatus, bool IsVatOnCollection, decimal VatAmount, decimal VatNonExigibleRon, DateOnly? ClosedAt, string? SupplierDocNo, byte[] RowVersion);
 
     private sealed record BalanceListRow(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, byte Role, bool HasOtherRole, decimal BalanceRon,
         decimal OverdueRon, decimal CurrentRon, decimal Days30Ron, decimal Days60Ron, decimal Over60Ron, int MaxOverdueDays, decimal UnallocatedRon, int UnallocatedCount);
@@ -287,9 +291,9 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
     private sealed record TotalsRow(decimal ReceivablesRon, int CustomersWithBalance, decimal OverdueReceivablesRon, int CustomersOverdue, decimal PayablesRon,
         int SuppliersWithBalance, decimal UnallocatedRon, int UnallocatedCount, decimal VatNonExigibleCollectedRon, decimal VatNonExigibleDeductibleRon);
 
-    private sealed record DueItemRow(long OpenItemId, int PartnerId, string PartnerName, bool AnafInactive, string DocumentNo, DateOnly DocumentDate,
+    private sealed record DueItemRow(long OpenItemId, long? ScheduleId, int PartnerId, string PartnerName, bool AnafInactive, string DocumentNo, DateOnly DocumentDate,
         DateOnly DueDate, string CurrencyCode, decimal OpenAmount, decimal OpenRon, bool IsDisputed, bool IsBlockedForPayment, bool PartnerBlocked,
-        byte EInvoiceStatus, bool SpvExempt, int? PartnerBankAccountId);
+        byte EInvoiceStatus, bool SpvExempt, int? PartnerBankAccountId, bool IsOnDraftOrder);
 
     private sealed record PartnerAllocationRow(long Id, byte Role, DateOnly AllocationDate, byte Source, byte Status, decimal Amount, string CurrencyCode,
         long DebitOpenItemId, string DebitDocumentNo, byte DebitKind, long CreditOpenItemId, string CreditDocumentNo, byte CreditKind, DateTime? UndoneAt,

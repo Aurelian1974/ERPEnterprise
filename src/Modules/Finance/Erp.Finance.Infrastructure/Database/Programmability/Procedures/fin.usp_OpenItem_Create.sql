@@ -25,13 +25,16 @@ CREATE OR ALTER PROCEDURE fin.usp_OpenItem_Create
     @ProjectId          int = NULL,
     @ReversalOfId       bigint = NULL,
     @VatOnCollectionAmountRon decimal(19,2) = NULL,
+    @SupplierDocNo      nvarchar(40) = NULL,
     @Schedules          fin.OpenItemScheduleList READONLY,
     @UserId             int
 AS
 BEGIN
     -- Partida deschisa a unui document (02.02, F3 3.1, 4.1, 4.2), idempotenta pe documentul sursa: a doua livrare intoarce partida existenta
     -- (Created = 0). Creeaza profilul financiar al partenerului la prima partida (3.2). Partenerul si moneda exista (51021); scadentele, daca
-    -- exista, dau exact valoarea (51021). Intoarce partida si modul de alocare automata al partenerului.
+    -- exista, dau exact valoarea (51021). Intoarce partida si modul de alocare automata al partenerului. @SupplierDocNo: numarul scris de furnizor pe
+    -- factura (R245), numai la facturile de furnizor.
+    -- Cifrele (SP-29): @Kind 3 = factura de avans, partida nemonetara (IsMonetary 0); alocarea automata lipsa = 2, facturile indicate, apoi FIFO.
     -- Partida e pe partenerul documentului; profilul (alocarea, blocarea la plata) e al celui efectiv (N5.6, SP-24). Intre unire si consumatorul
     -- Finantelor profilul poate fi inca pe un partener unit (R129): nu se creeaza alt profil daca grupul are unul, alocarea se ia de la profilul
     -- efectivului sau, daca nu il are, de la al celui unit, iar blocarea la plata a oricarui membru se aplica (ca dupa mutarea profilului).
@@ -57,10 +60,10 @@ BEGIN
 
         INSERT INTO fin.OpenItem (CompanyId, PartnerId, Role, Kind, SourceModule, SourceDocumentType, SourceDocumentId, SourceLineKey, DocumentNo,
             DocumentDate, AccountingDate, DueDate, CurrencyCode, ExchangeRate, Amount, AmountRon, OpenAmount, OpenAmountRon, CarryingRate, IsMonetary, VatAmount, VatAmountRon, IsVatOnCollection,
-            VatOnCollectionAmountRon, GlAccountCode, EInvoiceStatus, EInvoiceIndexNo, CostCenterId, ProjectId, ReversalOfId, CreatedBy)
+            VatOnCollectionAmountRon, GlAccountCode, EInvoiceStatus, EInvoiceIndexNo, CostCenterId, ProjectId, ReversalOfId, SupplierDocNo, CreatedBy)
         VALUES (@CompanyId, @PartnerId, @Role, @Kind, @SourceModule, @SourceDocumentType, @SourceDocumentId, @SourceLineKey, @DocumentNo,
             @DocumentDate, @AccountingDate, @DueDate, @CurrencyCode, @ExchangeRate, @Amount, @AmountRon, @Amount, @AmountRon, @ExchangeRate, CASE WHEN @Kind = 3 THEN 0 ELSE 1 END, @VatAmount, @VatAmountRon, @IsVatOnCollection,
-            @VatOnCollectionAmountRon, @GlAccountCode, @EInvoiceStatus, @EInvoiceIndexNo, @CostCenterId, @ProjectId, @ReversalOfId, @UserId);
+            @VatOnCollectionAmountRon, @GlAccountCode, @EInvoiceStatus, @EInvoiceIndexNo, @CostCenterId, @ProjectId, @ReversalOfId, @SupplierDocNo, @UserId);
         SET @Id = SCOPE_IDENTITY();
         SET @Created = 1;
 

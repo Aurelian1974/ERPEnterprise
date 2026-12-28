@@ -166,7 +166,7 @@ public static class FinanceInfrastructureRegistration
 }
 
 /// <summary>
-/// Codurile THROW ale Finantelor (02.02, F1 7): plaja 51000–51999, impartita pe sub-parti (F1 51000–51199, F2 51200–51399, F3 51400–51599; 51224–51226 si 51418 adaugate la implementare). 51010 e retras
+/// Codurile THROW ale Finantelor (02.02, F1 7): plaja 51000–51999, impartita pe sub-parti (F1 51000–51199, F2 51200–51399, F3 51400–51599; 51224–51227 si 51418 adaugate la implementare). 51010 e retras
 /// (anularea chitantei nu mai exista, decizia din 15.11.2026) si nu se refoloseste.
 /// </summary>
 public sealed class FinanceSqlErrors : ISqlErrorMap
@@ -223,6 +223,7 @@ public sealed class FinanceSqlErrors : ISqlErrorMap
         [51224] = (ErpErrorKind.NotFound, "FIN_BANK_STATEMENT_NOT_FOUND"),
         [51225] = (ErpErrorKind.NotFound, "FIN_PAYMENT_ORDER_NOT_FOUND"),
         [51226] = (ErpErrorKind.NotFound, "FIN_PAYMENT_BATCH_NOT_FOUND"),
+        [51227] = (ErpErrorKind.Conflict, "FIN_PAYMENT_ORDER_INVOICE_ON_DRAFT"),
         [51401] = (ErpErrorKind.Validation, "FIN_ALLOCATION_SIDES_INVALID"),
         [51402] = (ErpErrorKind.Validation, "FIN_ALLOCATION_PARTNER_MISMATCH"),
         [51403] = (ErpErrorKind.Conflict, "FIN_ALLOCATION_EXCEEDS_OPEN"),

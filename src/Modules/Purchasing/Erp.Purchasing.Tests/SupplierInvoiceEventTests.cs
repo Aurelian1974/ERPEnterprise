@@ -45,6 +45,15 @@ public sealed class SupplierInvoiceEventTests
         Assert.Equal(0m, SupplierInvoiceRules.ToEvent(Invoice(true, Line(1, InvoiceLineKind.Service, 100m, 21m, 100m, 0m) with { VatOperationType = "A-AE" }),
             "FF-4", 1, Guid.NewGuid()).VatOnCollectionAmountRon);
 
+    [Fact]
+    [Trait("Criteriu", "02.02-F2-3.6")]
+    public void The_event_carries_the_number_written_by_the_supplier_besides_the_internal_one()
+    {
+        var evt = SupplierInvoiceRules.ToEvent(Invoice(false, Line(1, InvoiceLineKind.Service, 100m, 21m, 100m, 0m)), "FF-5", 1, Guid.NewGuid());
+
+        Assert.Equal(("FF-5", "F-1"), (evt.Number, evt.SupplierDocNo));
+    }
+
     private static SupplierInvoiceDetail Invoice(bool vatOnCollection, params SupplierInvoiceLineDto[] lines)
     {
         decimal net = lines.Sum(l => l.NetAmountRon), vat = lines.Sum(l => l.VatAmountRon);

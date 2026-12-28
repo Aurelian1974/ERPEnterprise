@@ -4,6 +4,7 @@ CREATE OR ALTER PROCEDURE fin.usp_PaymentOrder_Get
 AS
 BEGIN
     -- Un ordin de plata cu liniile lui (02.02, F2 3.6): antetul (cu partenerul, inactiv la ANAF, si filiala contului pentru serie), apoi liniile.
+    -- InvoiceText = referinta liniei aratata omului: numerele facturilor in locul lui „OI:<id>” (fin.fn_OpenItem_RefText).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -24,9 +25,10 @@ BEGIN
     WHERE o.Id = @Id;
 
     SELECT l.Id, l.LineNumber, l.TreasuryOperationTypeId AS OperationTypeId, t.Code AS OperationTypeCode, t.Name AS OperationTypeName, l.SettlementRef,
-        l.Amount, l.CostCenterId, l.ProjectId
+        l.Amount, l.CostCenterId, l.ProjectId, n.InvoiceText
     FROM fin.PaymentOrderLine AS l
     JOIN fin.TreasuryOperationType AS t ON t.Id = l.TreasuryOperationTypeId
+    CROSS APPLY fin.fn_OpenItem_RefText(@CompanyId, l.SettlementRef) AS n
     WHERE l.PaymentOrderId = @Id
     ORDER BY l.LineNumber;
 END;

@@ -6,12 +6,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
+import { confirmingWarnings } from '../components/confirmingWarnings';
 import { useExclusive } from '../components/useExclusive';
 import { applyServerErrors } from '../components/forms';
 import { t } from '../i18n';
@@ -19,6 +20,7 @@ import { isoToRo, roToIso } from '../partners/partnerModel';
 import { documentPath } from './CashDeskPage';
 import { dimensionOptions } from './dimensionOptions';
 import { InvoicePicker } from './InvoicePicker';
+import { cashWarnings } from './paymentWarnings';
 import { Role, useOpenItems } from './settlementApi';
 import {
   CashKind,
@@ -391,15 +393,7 @@ function CashDocumentForm({
       setError(undefined);
       try {
         const saved = form.formState.isDirty || document === undefined ? await save(values) : { id: document.id, rowVersion: document.rowVersion };
-        let result;
-        try {
-          result = await cashApi.validate(saved.id, saved.rowVersion, false);
-        } catch (e) {
-          if (!(e instanceof ApiError && e.code === 'FIN_CASH_LIMIT_WARNING_UNCONFIRMED' && window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`))) {
-            throw e;
-          }
-          result = await cashApi.validate(saved.id, saved.rowVersion, true);
-        }
+        const result = await confirmingWarnings(cashWarnings(), (confirmed) => cashApi.validate(saved.id, saved.rowVersion, confirmed.size > 0));
         await refresh();
         notify(t('cash.validated', { number: result.number ?? t('cash.noNumber'), balance: formatAmount(result.dayClosingBalance) }));
         void navigate(documentPath({ id: result.cashDocumentId }), { replace: true });
@@ -642,6 +636,7 @@ function CashDocumentForm({
                               role={invoiceRole(index) ?? 1}
                               label={t('cash.line.settlement')}
                               className="compact"
+                              saved={document?.lines}
                             />
                           ) : (
                             <TextField control={form.control} name={`lines.${index}.settlementRef`} label={t('cash.line.settlement')} className="compact" />

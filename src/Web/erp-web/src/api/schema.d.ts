@@ -22877,6 +22877,7 @@ export interface components {
             /** Format: int32 */
             projectId: null | number;
             note: null | string;
+            invoiceText?: null | string;
         };
         BankLinePartInput: {
             /** Format: int32 */
@@ -23355,6 +23356,7 @@ export interface components {
             /** @default false */
             limitToAvailableFunds: boolean;
             openItemIds?: null | number[];
+            scheduleIds?: null | number[];
         };
         BuildPerformanceResult: {
             months: string[];
@@ -23803,6 +23805,7 @@ export interface components {
             projectId: null | number;
             note: null | string;
             glAccountCode?: null | string;
+            invoiceText?: null | string;
         };
         CashDocumentStatus: number;
         CashEmployeeOptionDto: {
@@ -25782,6 +25785,7 @@ export interface components {
             /** Format: int32 */
             treasuryAccountId: number;
             openItemIds: number[];
+            scheduleIds?: null | number[];
         };
         CreatePostingModel: {
             eventType: string;
@@ -28153,6 +28157,8 @@ export interface components {
         DueItemDto: {
             /** Format: int64 */
             openItemId: number;
+            /** Format: int64 */
+            scheduleId: null | number;
             /** Format: int32 */
             partnerId: number;
             partnerName: string;
@@ -28172,6 +28178,7 @@ export interface components {
             spvExempt: boolean;
             /** Format: int32 */
             partnerBankAccountId: null | number;
+            isOnDraftOrder: boolean;
         };
         DueScheduleDayDto: {
             /** Format: date */
@@ -33743,6 +33750,8 @@ export interface components {
             documentDate: string;
             /** Format: date */
             dueDate: string;
+            /** Format: date */
+            nextDueDate: string;
             currencyCode: string;
             amount: string;
             openAmount: string;
@@ -33755,6 +33764,7 @@ export interface components {
             vatNonExigibleRon: string;
             /** Format: date */
             closedAt: null | string;
+            supplierDocNo: null | string;
             /** Format: byte */
             rowVersion: string;
         };
@@ -34709,6 +34719,7 @@ export interface components {
             costCenterId: null | number;
             /** Format: int32 */
             projectId: null | number;
+            invoiceText?: null | string;
         };
         PaymentOrderLineInput: {
             /** Format: int32 */
@@ -47851,6 +47862,8 @@ export interface components {
             rowVersion: string;
             /** @default false */
             confirmAnafInactive: boolean;
+            /** @default false */
+            confirmWarnings: boolean;
         };
         ValidateRetailDischarge: {
             /** Format: int32 */

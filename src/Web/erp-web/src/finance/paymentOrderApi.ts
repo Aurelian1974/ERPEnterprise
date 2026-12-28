@@ -138,8 +138,8 @@ export const orderApi = {
   async remove(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/finance/payment-orders/{id}/delete', { params: { path: { id } }, body: { rowVersion } }));
   },
-  async validate(id: number, rowVersion: string, confirmAnafInactive: boolean) {
-    return unwrap(await api.POST('/api/finance/payment-orders/{id}/validate', { params: { path: { id } }, body: { rowVersion, confirmAnafInactive } }));
+  async validate(id: number, rowVersion: string, confirmations: { readonly confirmAnafInactive: boolean; readonly confirmWarnings: boolean }) {
+    return unwrap(await api.POST('/api/finance/payment-orders/{id}/validate', { params: { path: { id } }, body: { rowVersion, ...confirmations } }));
   },
   async approve(id: number, rowVersion: string) {
     return unwrap(await api.POST('/api/finance/payment-orders/approve', { body: { orders: [{ id, rowVersion }] } }));

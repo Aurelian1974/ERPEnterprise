@@ -733,6 +733,7 @@ public static class SupplierInvoiceRules
             [.. invoice.Schedule.Select(s => new InvoiceDueDate(s.DueDate, s.Amount))], h.CostCenterId, h.ProjectId, (EInvoiceStatus)h.EInvoiceStatus, h.EInvoiceIndexNo)
         {
             Accounting = accounting, CompanyId = companyId, CorrelationId = correlationId, IsBlockedForPayment = h.PaymentBlockReason is not null,
+            SupplierDocNo = h.SupplierDocNo,
             // TVA la incasare (F3 3.7; R131): devine exigibil la plata numai TVA-ul trecut pe 4428, adica TVA-ul deductibil al liniilor („Vat”) si al
             // receptiilor preluate („VatReceived”), fara taxarea inversa; partea nedeductibila e cheltuiala.
             VatOnCollectionAmountRon = h.IsVatOnCollection

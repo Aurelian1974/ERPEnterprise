@@ -8,12 +8,15 @@ CREATE OR ALTER PROCEDURE fin.usp_PaymentProposal_Save
     @DueDateUntil              date,
     @DefaultTreasuryAccountId  int,
     @Lines                     fin.PaymentProposalLineList READONLY,
+    @ScheduleIds               core.BigIdList READONLY,
     @RowVersion                binary(8) = NULL,
     @UserId                    int
 AS
 BEGIN
     -- Salveaza o propunere ciorna cu liniile ei (F5 3.1, 4.1 pasul 6). Doar ciorna se modifica (51703); versiune diferita 51702; o factura
     -- aflata deja intr-o propunere activa (indexul unic) 51707; suma propusa peste rest 51708. Totalul = suma liniilor propuse, in lei.
+    -- @ScheduleIds: ratele alese in Scadentar (R251), retinute la creare pentru verificarea de la generare; numai ale facturilor din @Lines.
+    -- Cifrele (SP-29): PaymentProposal.Status 1 = ciorna; PaymentProposalLine.LineStatus 1 = propusa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -32,6 +35,10 @@ BEGIN
         INSERT INTO fin.PaymentProposal (CompanyId, Number, Name, ProposalDate, PlannedPaymentDate, DueDateUntil, DefaultTreasuryAccountId, CreatedBy)
         VALUES (@CompanyId, @Number, @Name, @ProposalDate, @PlannedPaymentDate, @DueDateUntil, @DefaultTreasuryAccountId, @UserId);
         SET @Id = SCOPE_IDENTITY();
+        INSERT INTO fin.PaymentProposalSchedule (PaymentProposalId, OpenItemScheduleId, CreatedBy)
+        SELECT @Id, s.Id, @UserId
+        FROM @ScheduleIds AS c JOIN fin.OpenItemSchedule AS s ON s.Id = c.Id
+        WHERE EXISTS (SELECT 1 FROM @Lines AS l WHERE l.OpenItemId = s.OpenItemId);
     END
     ELSE
     BEGIN

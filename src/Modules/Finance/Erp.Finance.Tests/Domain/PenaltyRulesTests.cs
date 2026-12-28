@@ -35,6 +35,18 @@ public sealed class PenaltyRulesTests
             lines.Select(l => (l.From, l.To, l.Days, l.AnnualRate!.Value, l.PenaltyAmount)));
     }
 
+    /// <summary>R254: alocarile sting ratele in ordinea scadentei; o plata care trece de o rata continua in urmatoarea.</summary>
+    [Fact]
+    public void The_payments_of_an_instalment_are_the_parts_that_settle_it()
+    {
+        (DateOnly Date, decimal Amount)[] payments = [(D(10, 25), 350m), (D(10, 15), 100m), (D(11, 5), 200m)];
+
+        Assert.Equal([(D(10, 15), 100m), (D(10, 25), 200m)], PenaltyRules.PaymentsOf(payments, 0, 300m));
+        Assert.Equal([(D(10, 25), 150m), (D(11, 5), 150m)], PenaltyRules.PaymentsOf(payments, 300m, 300m));
+        Assert.Equal([(D(11, 5), 50m)], PenaltyRules.PaymentsOf(payments, 600m, 300m));
+        Assert.Empty(PenaltyRules.PaymentsOf(payments, 900m, 300m));
+    }
+
     [Fact]
     public void Grace_days_disputed_bases_already_charged_days_and_the_cap_at_principal_limit_the_penalty()
     {

@@ -44,6 +44,10 @@ export const settlementKeys = {
   all: ['finance', 'settlement'] as const,
   balances: (q: BalanceQuery) => ['finance', 'settlement', 'balances', q] as const,
   partner: (id: number) => ['finance', 'settlement', 'partner', id] as const,
+  /** Scadențarul: programul pe zile și facturile unei zile se recitesc împreună, fiindcă un ordin le schimbă pe amândouă. */
+  due: ['finance', 'settlement', 'due'] as const,
+  dueDays: (from: string, to: string) => ['finance', 'settlement', 'due', 'days', from, to] as const,
+  dueItems: (role: number, day: string, overdue: boolean) => ['finance', 'settlement', 'due', 'items', role, day, overdue] as const,
 };
 
 /** Parametrii API ai filtrului: rolul si comutatoarele. */

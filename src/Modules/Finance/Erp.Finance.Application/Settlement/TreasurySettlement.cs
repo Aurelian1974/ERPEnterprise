@@ -30,15 +30,24 @@ public sealed partial class TreasurySettlement(ISettlementStore store, ISettleme
         settlementRef is null ? [] : OpenItemReference().Matches(settlementRef).Select(m => long.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
             .Distinct().ToList();
 
+    /// <summary>
+    /// Referinta e un text liber (numarul unei facturi neinregistrate) sau exact forma din <see cref="Reference"/>: partidele scrise altfel ar fi stinse la
+    /// validare, dar nu s-ar vedea pe ordinul in ciorna (fin.fn_PaymentOrder_DraftedItems; R245).
+    /// </summary>
+    public static bool IsReadable(string? settlementRef) => settlementRef is null || !settlementRef.Contains("OI:", StringComparison.Ordinal)
+        || settlementRef.Replace(" ", "", StringComparison.Ordinal) == Reference(Targets(settlementRef));
+
     /// <summary>Referinta scrisa pe linia documentului pentru partidele alese din lista facturilor deschise.</summary>
     public static string Reference(IEnumerable<long> openItemIds) => string.Join(',', openItemIds.Select(id => $"OI:{id}"));
 
-    public async Task RegisterAsync(TreasurySettlementDocument document, CancellationToken ct)
+    /// <summary>Inregistreaza platile liniilor; intoarce avertizarile trecute prin confirmare, pe care comanda le scrie in audit.</summary>
+    public async Task<IReadOnlyList<ConfirmedInvoiceWarning>> RegisterAsync(TreasurySettlementDocument document, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(document);
         var kinds = await store.OperationTypeKindsAsync(ct).ConfigureAwait(false);
         // Un document revalidat (linia de extras dupa desfacerea validarii) primeste partide noi: cele vechi sunt stornate (cheia + „/n”).
         var (existing, _) = await store.PaymentItemsAsync(document.CompanyId, document.SourceDocumentType, document.SourceDocumentId, null, ct).ConfigureAwait(false);
+        var warnings = new List<ConfirmedInvoiceWarning>();
         foreach (var line in document.Lines)
         {
             if (line.PartnerId is not { } partnerId || line.Amount == 0 || !kinds.TryGetValue(line.OperationTypeCode, out var type))
@@ -70,9 +79,12 @@ public sealed partial class TreasurySettlement(ISettlementStore store, ISettleme
             var key = previous.Count == 0 ? line.Key : $"{line.Key}/{previous.Count + 1}";
             var isRefund = partnerRole == PartnerRole.Customer ? !incoming : incoming;
             var targets = fifo ? Targets(line.SettlementRef).Select(id => new SettlementTarget(id, null)).ToList() : [];
-            await settlement.RegisterPaymentAsync(new PaymentSettlementRequest(document.CompanyId, partnerId, partnerRole, document.SourceDocumentType,
+            var result = await settlement.RegisterPaymentAsync(new PaymentSettlementRequest(document.CompanyId, partnerId, partnerRole, document.SourceDocumentType,
                 document.SourceDocumentId, key, document.DocumentNo, document.DocumentDate, document.CurrencyCode, document.ExchangeRate, Math.Abs(line.Amount),
                 Math.Abs(line.AmountRon), isRefund, targets, document.ConfirmWarnings) { AllowFifo = fifo }, ct).ConfigureAwait(false);
+            warnings.AddRange(result.ConfirmedWarnings);
         }
+
+        return warnings;
     }
 }

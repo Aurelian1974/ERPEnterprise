@@ -6,6 +6,7 @@ using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Domain;
 using Erp.Finance.Domain.Bank;
+using Erp.Finance.Domain.Settlement;
 using FluentValidation;
 
 namespace Erp.Finance.Application.Planning;
@@ -37,8 +38,9 @@ public enum ApprovalDecision : byte
     Reject = 3,
 }
 
+/// <summary>O factura de propus la plata: OpenAmount = cat se poate propune din restul ei, DueAmount = cat se propune (la o factura in rate, ratele scadente sau alese; R251).</summary>
 public sealed record PayableCandidate(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateOnly DueDate, string CurrencyCode, decimal OpenAmount,
-    decimal ExchangeRate, byte PaymentPriority, int? PreferredTreasuryAccountId, bool AnafInactive, EInvoiceStatus EInvoiceStatus, bool SpvExempt,
+    decimal DueAmount, decimal ExchangeRate, byte PaymentPriority, int? PreferredTreasuryAccountId, bool AnafInactive, EInvoiceStatus EInvoiceStatus, bool SpvExempt,
     int? PartnerBankAccountId);
 
 public sealed record AccountFunds(int TreasuryAccountId, string Code, string CurrencyCode, decimal BookBalance, decimal OverdraftLimit, decimal AlreadyProposed)
@@ -73,13 +75,17 @@ public sealed record ApprovalRulesDto(IReadOnlyList<ApprovalRuleDto> Rules, IRea
 /// <summary>Accesul la date pentru propunerile de plata (fin.usp_PaymentProposal_*, fin.usp_PaymentApprovalRule_*, NET-06).</summary>
 public interface IPaymentProposalStore
 {
+    /// <summary>La o factura in rate se propun ratele din <paramref name="scheduleIds"/> sau, fara vreuna aleasa la ea, cele scadente (R251).</summary>
     Task<IReadOnlyList<PayableCandidate>> CandidatesAsync(int companyId, DateOnly dueUntil, IReadOnlyList<int>? partnerIds, IReadOnlyList<string>? currencies,
-        byte? maxPriority, int? excludeProposalId, CancellationToken ct);
+        byte? maxPriority, int? excludeProposalId, IReadOnlyCollection<long> scheduleIds, CancellationToken ct);
 
     Task<IReadOnlyList<AccountFunds>> FundsAsync(int companyId, int? excludeProposalId, CancellationToken ct);
 
+    /// <summary><paramref name="scheduleIds"/>: ratele alese in Scadentar, retinute la crearea propunerii (R251).</summary>
     Task<FinanceSaved> SaveAsync(int companyId, int? id, string? name, DateOnly proposalDate, DateOnly plannedPaymentDate, DateOnly dueDateUntil, int defaultAccountId,
-        IReadOnlyList<ProposalLineRecord> lines, byte[]? rowVersion, int userId, CancellationToken ct);
+        IReadOnlyList<ProposalLineRecord> lines, IReadOnlyCollection<long> scheduleIds, byte[]? rowVersion, int userId, CancellationToken ct);
+
+    Task<IReadOnlyList<long>> ChosenSchedulesAsync(int companyId, int id, CancellationToken ct);
 
     Task<ProposalDto?> GetAsync(int companyId, int id, CancellationToken ct);
 
@@ -180,6 +186,7 @@ internal sealed class GetPaymentProposalHandler(IPaymentProposalStore store, ICu
 /// <summary>
 /// Construieste o propunere ciorna (F5 4.1): partidele de furnizor scadente pana la data-limita, dupa filtre (furnizori, monede, prioritate,
 /// valoare minima in lei), cu excluderile din F3 si din propunerile active; contul sursa: cel preferat al furnizorului sau cel implicit;
+/// la o factura in rate se propun numai ratele scadente pana la data-limita sau, din Scadentar, cele alese (ScheduleIds; R251);
 /// cu „Limiteaza la bani disponibili”, liniile se bifeaza in ordine pana la soldul scriptic + descoperit − sumele deja propuse, restul raman
 /// respinse cu motivul „fonduri insuficiente”.
 /// </summary>
@@ -188,7 +195,7 @@ internal sealed class GetPaymentProposalHandler(IPaymentProposalStore store, ICu
 [Audited("Fin.PaymentProposal.Build")]
 public sealed record BuildPaymentProposal(string? Name, DateOnly PlannedPaymentDate, DateOnly DueDateUntil, int DefaultTreasuryAccountId,
     IReadOnlyList<int>? PartnerIds = null, IReadOnlyList<string>? Currencies = null, byte? MaxPriority = null, string? MinAmountRon = null,
-    bool LimitToAvailableFunds = false, IReadOnlyList<long>? OpenItemIds = null) : ICommand<FinanceSaved>;
+    bool LimitToAvailableFunds = false, IReadOnlyList<long>? OpenItemIds = null, IReadOnlyList<long>? ScheduleIds = null) : ICommand<FinanceSaved>;
 
 internal sealed class BuildPaymentProposalValidator : AbstractValidator<BuildPaymentProposal>
 {
@@ -198,12 +205,15 @@ internal sealed class BuildPaymentProposalValidator : AbstractValidator<BuildPay
         RuleFor(x => x.MaxPriority).InclusiveBetween((byte)1, (byte)4).When(x => x.MaxPriority is not null);
         RuleFor(x => x.MinAmountRon).Must(v => Money.TryParse(v, out var m) && m >= 0).When(x => !string.IsNullOrWhiteSpace(x.MinAmountRon))
             .WithMessage("Valoarea minimă este o sumă pozitivă.");
+        RuleFor(x => x.ScheduleIds).Must((x, ids) => ids is not { Count: > 0 } || x.OpenItemIds is { Count: > 0 }).WithMessage("Ratele se aleg împreună cu facturile lor.");
+        RuleFor(x => x.OpenItemIds).Must(ids => ids is not { Count: > 0 })
+            .When(x => x.PartnerIds is { Count: > 0 } || x.Currencies is { Count: > 0 } || x.MaxPriority is not null || !string.IsNullOrWhiteSpace(x.MinAmountRon))
+            .WithMessage("Facturile alese intră toate în propunere: filtrele de furnizor, monedă, prioritate și valoare nu li se aplică.");
     }
 }
 
-internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, IExchangeRateProvider rates, PaymentBlocks blocks, IPrecisionService precision,
-    ICurrentContext context,
-    TimeProvider time, IAuditScope audit) : ICommandHandler<BuildPaymentProposal, FinanceSaved>
+internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, ISettlementStore settlement, IExchangeRateProvider rates, PaymentBlocks blocks,
+    IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<BuildPaymentProposal, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(BuildPaymentProposal request, CancellationToken cancellationToken)
     {
@@ -215,16 +225,24 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
         }
 
         var candidates = await store.CandidatesAsync(context.CompanyId, request.DueDateUntil, request.PartnerIds is { Count: > 0 } ? request.PartnerIds : null,
-            request.Currencies is { Count: > 0 } ? request.Currencies : null, request.MaxPriority, null, cancellationToken).ConfigureAwait(false);
+            request.Currencies is { Count: > 0 } ? request.Currencies : null, request.MaxPriority, null, request.ScheduleIds ?? [], cancellationToken).ConfigureAwait(false);
         candidates = await blocks.WithoutBlockedAsync(candidates, cancellationToken).ConfigureAwait(false);
         if (request.OpenItemIds is { Count: > 0 })
         {
-            // „Trimite in propunere de plata” din Scadentar: numai partidele alese; cele deja cuprinse in alta propunere nu mai sunt candidate.
-            var chosen = request.OpenItemIds.ToHashSet();
+            // „Trimite in propunere de plata” din Scadentar: numai partidele alese, toate; una care nu mai poate intra opreste propunerea, cu numele ei (R251).
+            var chosen = request.OpenItemIds.Distinct().ToList();
+            var schedules = (request.ScheduleIds ?? []).Distinct().ToList();
             candidates = candidates.Where(c => chosen.Contains(c.OpenItemId)).ToList();
-            if (candidates.Count == 0)
+            var invoices = await blocks.MarkAsync(await settlement.InvoicesToPayAsync(context.CompanyId, chosen, schedules, request.DueDateUntil, cancellationToken)
+                .ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            var problems = ChosenInvoices.Problems(invoices, chosen, schedules);
+            problems.AddRange(invoices.Where(i => ChosenInvoices.Refusal(i) is null && candidates.All(c => c.OpenItemId != i.OpenItemId))
+                .Select(i => $"{i.DocumentNo} ({i.PartnerName}) " + (i.Kind == OpenItemKind.AdvanceInvoice
+                    ? "este o factură de avans; se plătește cu un ordin de plată, nu prin propunere"
+                    : "este deja în altă propunere de plată sau nu este scadentă până la data-limită")));
+            if (problems.Count > 0)
             {
-                throw SettlementErrors.Invalid("openItemIds", "Partidele alese nu mai pot intra într-o propunere: sunt deja în altă propunere, sunt blocate la plată sau nu mai sunt de plată.");
+                throw SettlementErrors.Invalid("openItemIds", "Nu se poate face propunerea: " + string.Join("; ", problems) + ".");
             }
         }
 
@@ -246,7 +264,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
         var lines = new List<ProposalLineRecord>();
         foreach (var c in candidates)
         {
-            var ron = PrecisionRounding.Amount(c.OpenAmount * await Rate(c.CurrencyCode).ConfigureAwait(false), amounts);
+            var ron = PrecisionRounding.Amount(c.DueAmount * await Rate(c.CurrencyCode).ConfigureAwait(false), amounts);
             if (ron < minRon)
             {
                 continue;
@@ -258,7 +276,7 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
             string? reason = null;
             if (request.LimitToAvailableFunds)
             {
-                var inAccount = account.CurrencyCode == c.CurrencyCode ? c.OpenAmount
+                var inAccount = account.CurrencyCode == c.CurrencyCode ? c.DueAmount
                     : PrecisionRounding.Amount(ron / await Rate(account.CurrencyCode).ConfigureAwait(false), amounts);
                 if (inAccount <= available[accountId])
                 {
@@ -270,12 +288,12 @@ internal sealed class BuildPaymentProposalHandler(IPaymentProposalStore store, I
                 }
             }
 
-            lines.Add(new ProposalLineRecord(lines.Count + 1, c.OpenItemId, c.PartnerId, c.DueDate, c.CurrencyCode, c.OpenAmount, c.OpenAmount, ron, accountId,
-                c.PaymentPriority, ProposalRules.Warnings(c, account.CurrencyCode, c.OpenAmount), status, reason));
+            lines.Add(new ProposalLineRecord(lines.Count + 1, c.OpenItemId, c.PartnerId, c.DueDate, c.CurrencyCode, c.OpenAmount, c.DueAmount, ron, accountId,
+                c.PaymentPriority, ProposalRules.Warnings(c, account.CurrencyCode, c.DueAmount), status, reason));
         }
 
         var saved = await store.SaveAsync(context.CompanyId, null, string.IsNullOrWhiteSpace(request.Name) ? null : request.Name.Trim(), today, request.PlannedPaymentDate,
-            request.DueDateUntil, request.DefaultTreasuryAccountId, lines, null, context.UserId, cancellationToken).ConfigureAwait(false);
+            request.DueDateUntil, request.DefaultTreasuryAccountId, lines, request.ScheduleIds ?? [], null, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.PaymentProposal", saved.Id, new { request.DueDateUntil, request.PlannedPaymentDate, Lines = lines.Count, request.LimitToAvailableFunds });
         return saved;
     }
@@ -325,7 +343,7 @@ internal sealed class SavePaymentProposalHandler(IPaymentProposalStore store, IE
 
             var perUnit = l.CurrencyCode == "RON" ? 1m : (await rates.GetRateAsync(l.CurrencyCode, today, cancellationToken).ConfigureAwait(false)).PerUnit;
             var status = input is null ? l.LineStatus : input.Included ? ProposalLineStatus.Proposed : ProposalLineStatus.Rejected;
-            var candidate = new PayableCandidate(l.OpenItemId, l.PartnerId, l.PartnerName, l.DocumentNo, l.DueDate, l.CurrencyCode, open, perUnit, l.Priority, null,
+            var candidate = new PayableCandidate(l.OpenItemId, l.PartnerId, l.PartnerName, l.DocumentNo, l.DueDate, l.CurrencyCode, open, amount, perUnit, l.Priority, null,
                 l.Warnings.Contains("Furnizor inactiv fiscal la ANAF"), l.Warnings.Contains("Factură neprimită în SPV") ? EInvoiceStatus.NotReceivedFromSpv
                     : EInvoiceStatus.NotApplicable, false, l.Warnings.Any(w => w.StartsWith("Furnizorul nu are cont", StringComparison.Ordinal)) ? null : 0);
             lines.Add(new ProposalLineRecord(lines.Count + 1, l.OpenItemId, l.PartnerId, l.DueDate, l.CurrencyCode, open, amount,
@@ -334,7 +352,7 @@ internal sealed class SavePaymentProposalHandler(IPaymentProposalStore store, IE
         }
 
         var saved = await store.SaveAsync(context.CompanyId, request.Id, string.IsNullOrWhiteSpace(request.Name) ? null : request.Name.Trim(), current.ProposalDate,
-            request.PlannedPaymentDate, request.DueDateUntil, request.DefaultTreasuryAccountId, lines, request.RowVersion, context.UserId, cancellationToken)
+            request.PlannedPaymentDate, request.DueDateUntil, request.DefaultTreasuryAccountId, lines, [], request.RowVersion, context.UserId, cancellationToken)
             .ConfigureAwait(false);
         audit.Describe("Fin.PaymentProposal", request.Id, new { Lines = lines.Select(l => new { l.OpenItemId, l.ProposedAmount, l.TreasuryAccountId, l.LineStatus }) });
         return saved;
@@ -479,7 +497,10 @@ internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, 
 
         var today = BusinessDay.Today(time);
         var proposed = p.Lines.Where(l => l.LineStatus == ProposalLineStatus.Proposed).ToList();
-        var payable = await settlement.InvoicesToPayAsync(context.CompanyId, proposed.Select(l => l.OpenItemId).ToList(), cancellationToken).ConfigureAwait(false);
+        // Ratele alese in Scadentar se verifica ele, nu tot ce e scadent la factura: altfel plata uneia deja achitate ar cadea pe alta, nealeasa (R251).
+        var chosen = await store.ChosenSchedulesAsync(context.CompanyId, p.Id, cancellationToken).ConfigureAwait(false);
+        var payable = await settlement.InvoicesToPayAsync(context.CompanyId, proposed.Select(l => l.OpenItemId).ToList(), chosen, p.DueDateUntil, cancellationToken)
+            .ConfigureAwait(false);
         var invoices = (await blocks.MarkAsync(payable, cancellationToken).ConfigureAwait(false))
             .ToDictionary(i => i.OpenItemId);
         var marks = new List<(long LineId, int? PaymentOrderId, string? Reason)>();
@@ -492,6 +513,12 @@ internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, 
                 : i.OpenAmount < amount ? "factura a fost plătită sau stornată între timp"
                 : i.IsDisputed ? "factura e în litigiu"
                 : i.IsBlockedForPayment || i.PartnerBlocked ? "plata e blocată"
+                // Intre monede diferite, ordinul in ciorna conteaza cu tot restul facturii (fin.fn_PaymentOrder_DraftedItems), deci si cel de aici.
+                : i.DraftedAmount > 0 && (l.TreasuryCurrencyCode != l.CurrencyCode || i.DraftedAmount + amount > i.OpenAmount)
+                    ? "factura e deja pe un ordin de plată în ciornă"
+                // Factura in rate (R251): restul ei acopera suma, dar rata propusa s-a platit sau s-a pus pe alt ordin intre timp; ce a mai ramas nu e scadent.
+                : i.OpenAmount - i.DraftedAmount < (Money.ParseOptional(l.OpenAmount) ?? 0) && i.DueAmount - i.DueDrafted < amount
+                    ? i.DueDrafted > 0 ? "rata e deja pe un ordin de plată în ciornă" : "rata a fost plătită sau stornată între timp"
                 : i.PartnerBankAccountId is null ? $"furnizorul nu are cont bancar în {i.CurrencyCode}" : null;
             if (reason is null)
             {
@@ -527,7 +554,7 @@ internal sealed class GeneratePaymentOrdersHandler(IPaymentProposalStore store, 
 
             var draft = new PaymentOrderDraft(null, group.Key.TreasuryAccountId, today, p.PlannedPaymentDate < today ? today : p.PlannedPaymentDate, false,
                 PaymentOrderOrigin.Proposal, PaymentPurpose.Suppliers, group.Key.PartnerId, null, group.Key.PartnerBankAccountId, null, null, null, null, false,
-                PaymentOrderRules.Remittance(group.Select(r => r.Line.DocumentNo), 140), null, p.Id, lines, null);
+                PaymentOrderRules.Remittance(group.Select(r => r.Invoice.PaidNumber), 140), null, p.Id, lines, null);
             var saved = await orders.SaveAsync(context.CompanyId, draft, context.UserId, cancellationToken).ConfigureAwait(false);
             await workflow.ValidateAsync(saved.Id, saved.RowVersion, confirmAnafInactive: true, cancellationToken, confirmWarnings: true).ConfigureAwait(false);
             created.Add(saved.Id);

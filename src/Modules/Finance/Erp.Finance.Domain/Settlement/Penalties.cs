@@ -32,6 +32,29 @@ public static class PenaltyRules
     public const decimal FixedRecoveryCostEur = 40m;
 
     /// <summary>
+    /// Alocarile unei facturi care sting rata aflata dupa <paramref name="before"/> din valoarea facturii (F3 3.1): alocarile, in ordinea datei, sting ratele
+    /// in ordinea scadentei, deci o alocare se poate imparti pe mai multe rate (R254).
+    /// </summary>
+    public static IReadOnlyList<(DateOnly Date, decimal Amount)> PaymentsOf(IEnumerable<(DateOnly Date, decimal Amount)> payments, decimal before, decimal amount)
+    {
+        ArgumentNullException.ThrowIfNull(payments);
+        var result = new List<(DateOnly Date, decimal Amount)>();
+        var paid = 0m;
+        foreach (var payment in payments.OrderBy(p => p.Date))
+        {
+            var part = Math.Min(paid + payment.Amount, before + amount) - Math.Max(paid, before);
+            if (part > 0)
+            {
+                result.Add((payment.Date, part));
+            }
+
+            paid += payment.Amount;
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Intervalele penalizate ale unei partide in [from, to] (F3 3.10 regulile 1–3): de la scadenta + zilele de gratie + 1 (sau de dupa ultima
     /// zi deja calculata) pana la fiecare alocare, inclusiv ziua ei; de a doua zi baza scade cu suma alocata. Cu dobanda legala, intervalele se
     /// rup si la schimbarea ratei de referinta (semestrul). Penalitatea: baza × rata pe zi × zile, sau baza × rata anuala × zile / 365,

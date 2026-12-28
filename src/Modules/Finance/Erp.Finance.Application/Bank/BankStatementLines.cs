@@ -32,7 +32,11 @@ public sealed record BankLineSaved(long Id, byte[] RowVersion);
 
 public sealed record BankLinePartDto(short PartNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName, string Amount, int? PartnerId,
     string? PartnerName, int? EmployeeId, string? SettlementRef, int? PaymentOrderId, int? CashDocumentId, int? CounterTreasuryAccountId,
-    string? BudgetObligationRef, int? CostCenterId, int? ProjectId, string? Note);
+    string? BudgetObligationRef, int? CostCenterId, int? ProjectId, string? Note)
+{
+    /// <summary>Referinta partii aratata omului: numerele facturilor in locul lui „OI:&lt;id&gt;”; textul liber, cum e scris.</summary>
+    public string? InvoiceText { get; init; }
+}
 
 /// <summary>O linie de extras cu explicatia ei (panoul de reconciliere din macheta f2-02).</summary>
 public sealed record BankLineDetailDto(long Id, int BankStatementId, string? StatementNo, int LineNumber, DateOnly BookingDate, DateOnly? ValueDate,
@@ -61,7 +65,8 @@ public sealed record BankLineValidationResult(long Id, bool Validated, string? E
 
 public sealed record BankLinePartRow(long BankStatementLineId, short PartNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName,
     decimal Amount, int? PartnerId, string? PartnerName, int? EmployeeId, string? SettlementRef, int? PaymentOrderId, int? CashDocumentId,
-    int? CounterTreasuryAccountId, string? BudgetObligationRef, int? CostCenterId, int? ProjectId, string? Note, bool RequiresPartner);
+    int? CounterTreasuryAccountId, string? BudgetObligationRef, int? CostCenterId, int? ProjectId, string? Note, bool RequiresPartner,
+    string? InvoiceText);
 
 /// <summary>Accesul la date pentru liniile de extras (fin.usp_BankStatementLine_*, NET-06).</summary>
 public interface IBankStatementLineStore
@@ -94,7 +99,7 @@ public static class BankLineRules
         l.MatchStatus, l.PartnerId, l.PartnerName, l.TreasuryAccountId, l.CurrencyCode, l.ValidatedAt,
         parts.Select(p => new BankLinePartDto(p.PartNumber, p.OperationTypeId, p.OperationTypeCode, p.OperationTypeName, Money.Format(p.Amount), p.PartnerId,
             p.PartnerName, p.EmployeeId, p.SettlementRef, p.PaymentOrderId, p.CashDocumentId, p.CounterTreasuryAccountId, p.BudgetObligationRef,
-            p.CostCenterId, p.ProjectId, p.Note)).ToList(), l.RowVersion);
+            p.CostCenterId, p.ProjectId, p.Note) { InvoiceText = p.InvoiceText }).ToList(), l.RowVersion);
 }
 
 /// <summary>Linia de extras cu partile ei (panoul de reconciliere, macheta f2-02).</summary>

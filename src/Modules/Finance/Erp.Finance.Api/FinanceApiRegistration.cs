@@ -967,7 +967,7 @@ public static class FinanceApiRegistration
                 sender.Send(new DeletePaymentOrder(id, body.RowVersion), ct))
             .WithName("DeletePaymentOrder").Produces<bool>().Problems();
         finance.MapPost("/payment-orders/{id:int}/validate", (int id, ValidateOrderBody body, ISender sender, CancellationToken ct) =>
-                sender.Send(new ValidatePaymentOrder(id, body.RowVersion, body.ConfirmAnafInactive), ct))
+                sender.Send(new ValidatePaymentOrder(id, body.RowVersion, body.ConfirmAnafInactive, body.ConfirmWarnings), ct))
             .WithName("ValidatePaymentOrder").Saves();
         finance.MapPost("/payment-orders/{id:int}/reverse", (int id, RowVersionBody body, ISender sender, CancellationToken ct) =>
                 sender.Send(new ReversePaymentOrder(id, body.RowVersion), ct))
@@ -1048,8 +1048,8 @@ public sealed record ResolveCardBody(string Note, byte[] RowVersion);
 /// <summary>Exportul unui lot: versiunea si, la reexport, motivul.</summary>
 public sealed record ExportBatchBody(byte[] RowVersion, string? ReExportReason = null);
 
-/// <summary>Validarea unui OP: versiunea si confirmarea platii catre un partener inactiv la ANAF.</summary>
-public sealed record ValidateOrderBody(byte[] RowVersion, bool ConfirmAnafInactive = false);
+/// <summary>Validarea unui OP: versiunea si confirmarile platii catre un partener inactiv la ANAF si a unei facturi neprimite in SPV sau in litigiu.</summary>
+public sealed record ValidateOrderBody(byte[] RowVersion, bool ConfirmAnafInactive = false, bool ConfirmWarnings = false);
 
 /// <summary>Explicatia unei linii de extras: partile si versiunea liniei.</summary>
 public sealed record ExplainLineBody(IReadOnlyList<BankLinePartInput> Parts, byte[] RowVersion);

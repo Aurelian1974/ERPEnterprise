@@ -229,7 +229,8 @@ function ItemsTable({
         <tbody>
           {items.map((i) => {
             const isInvoice = i.kind <= 4 || i.kind === 6;
-            const delay = isInvoice ? overdueDays(i.dueDate, today) : 0;
+            // La o factură în rate, scadența și întârzierea sunt ale celei mai vechi rate neachitate (R254).
+            const delay = isInvoice ? overdueDays(i.nextDueDate, today) : 0;
             const einv = eInvoiceLabel(i.eInvoiceStatus);
             return (
               <tr key={i.openItemId}>
@@ -238,14 +239,14 @@ function ItemsTable({
                   <div className="muted small">{t(kindLabel(i.kind))}</div>
                 </td>
                 <td>{isoToRo(i.documentDate)}</td>
-                <td>{isInvoice ? isoToRo(i.dueDate) : '—'}</td>
+                <td>{isInvoice ? isoToRo(i.nextDueDate) : '—'}</td>
                 <td>
                   {!isInvoice ? (
                     <span className="pill">{t('settle.unallocatedPill')}</span>
                   ) : delay > 0 ? (
                     <span className="pill bad">{t('settle.days', { count: delay })}</span>
                   ) : (
-                    <span className="muted">{i.dueDate === today ? t('settle.dueToday') : t('settle.inTerm')}</span>
+                    <span className="muted">{i.nextDueDate === today ? t('settle.dueToday') : t('settle.inTerm')}</span>
                   )}
                 </td>
                 <td className="num">

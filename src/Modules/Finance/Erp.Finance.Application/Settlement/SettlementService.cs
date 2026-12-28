@@ -26,7 +26,17 @@ public sealed record PaymentSettlementRequest(int CompanyId, int PartnerId, Part
 /// <summary>O factura indicata de plata; Amount null = pana la restul ei.</summary>
 public sealed record SettlementTarget(long OpenItemId, decimal? Amount);
 
-public sealed record PaymentSettlementResult(long PaymentOpenItemId, decimal AllocatedAmount, decimal UnallocatedAmount, IReadOnlyList<long> ClosedOpenItemIds);
+/// <summary>
+/// O avertizare a F3 (factura neprimita in SPV, factura in litigiu) trecuta numai fiindca utilizatorul a confirmat-o: factura si codul refuzului fara
+/// confirmare. Comanda o scrie in audit (F3 4.2).
+/// </summary>
+public sealed record ConfirmedInvoiceWarning(string DocumentNo, string Code);
+
+public sealed record PaymentSettlementResult(long PaymentOpenItemId, decimal AllocatedAmount, decimal UnallocatedAmount, IReadOnlyList<long> ClosedOpenItemIds)
+{
+    /// <summary>Avertizarile trecute prin confirmare, pentru audit.</summary>
+    public IReadOnlyList<ConfirmedInvoiceWarning> ConfirmedWarnings { get; init; } = [];
+}
 
 /// <summary>Alocarea la plata (F3 4.2), apelata de F1 si F2 in tranzactia documentului de plata.</summary>
 public interface ISettlementService
@@ -46,6 +56,9 @@ public sealed record OpenItemRecord(int CompanyId, int PartnerId, PartnerRole Ro
 {
     /// <summary>TVA la incasare trecut pe 4428, cu semnul partidei (R131); lipsa: tot VatAmountRon.</summary>
     public decimal? VatOnCollectionAmountRon { get; init; }
+
+    /// <summary>Numarul scris de furnizor pe factura; lipsa la celelalte partide.</summary>
+    public string? SupplierDocNo { get; init; }
 }
 
 public sealed record WriteOffCreated(int WriteOffId, long WriteOffOpenItemId, decimal Amount, bool ItemIsDebit);
@@ -114,6 +127,9 @@ public sealed record AllocationOutcome(IReadOnlyList<AllocationMade> Allocations
 {
     public IReadOnlyList<FxDifferenceMade> FxDifferences => Fx ?? [];
 
+    /// <summary>Avertizarile trecute prin confirmare la alocarea manuala, pentru audit.</summary>
+    public IReadOnlyList<ConfirmedInvoiceWarning> ConfirmedWarnings { get; init; } = [];
+
     public static AllocationOutcome Empty { get; } = new([], [], []);
 }
 
@@ -122,9 +138,10 @@ public sealed record PaymentOpenItem(long Id, int PartnerId, PartnerRole Role, O
 
 public sealed record ActiveAllocation(long Id, long DebitOpenItemId, long CreditOpenItemId, DateOnly AllocationDate, AllocationSource Source);
 
+/// <summary>O partida din fisa partenerului; NextDueDate = scadenta celei mai vechi rate neachitate, de la care se numara intarzierea.</summary>
 public sealed record OpenItemListDto(long OpenItemId, PartnerRole Role, OpenItemKind Kind, string SourceDocumentType, long SourceDocumentId, string DocumentNo,
-    DateOnly DocumentDate, DateOnly DueDate, string CurrencyCode, string Amount, string OpenAmount, bool IsDisputed, string? DisputeNote, bool IsBlockedForPayment,
-    EInvoiceStatus EInvoiceStatus, bool IsVatOnCollection, string VatAmount, string VatNonExigibleRon, DateOnly? ClosedAt, byte[] RowVersion);
+    DateOnly DocumentDate, DateOnly DueDate, DateOnly NextDueDate, string CurrencyCode, string Amount, string OpenAmount, bool IsDisputed, string? DisputeNote, bool IsBlockedForPayment,
+    EInvoiceStatus EInvoiceStatus, bool IsVatOnCollection, string VatAmount, string VatNonExigibleRon, DateOnly? ClosedAt, string? SupplierDocNo, byte[] RowVersion);
 
 /// <summary>Un partener pe rol in lista soldurilor (macheta f3-01); sumele in lei, cu semnul conventiei (debit +, credit −).</summary>
 public sealed record PartnerBalanceRowDto(int PartnerId, string PartnerCode, string PartnerName, string? FiscalCode, PartnerRole Role, bool HasOtherRole,
@@ -148,14 +165,26 @@ public sealed record DueScheduleDayDto(DateOnly? Day, int ReceivableCount, strin
 
 public sealed record DueScheduleDto(DateOnly From, DateOnly To, IReadOnlyList<DueScheduleDayDto> Days);
 
-/// <summary>O partida scadenta in detaliul zilei (f3-04), cu observatiile pentru OP: litigiu, blocari, e-Factura, ANAF, contul partenerului.</summary>
-public sealed record DueItemDto(long OpenItemId, int PartnerId, string PartnerName, bool AnafInactive, string DocumentNo, DateOnly DocumentDate, DateOnly DueDate,
+/// <summary>
+/// O partida scadenta in detaliul zilei (f3-04), cu observatiile pentru OP: litigiu, blocari, e-Factura, ANAF, contul partenerului; IsOnDraftOrder = e deja
+/// pe un ordin de plata in ciorna (R245).
+/// </summary>
+public sealed record DueItemDto(long OpenItemId, long? ScheduleId, int PartnerId, string PartnerName, bool AnafInactive, string DocumentNo, DateOnly DocumentDate, DateOnly DueDate,
     string CurrencyCode, string OpenAmount, string OpenRon, bool IsDisputed, bool IsBlockedForPayment, bool PartnerBlocked, EInvoiceStatus EInvoiceStatus,
-    bool SpvExempt, int? PartnerBankAccountId);
+    bool SpvExempt, int? PartnerBankAccountId, bool IsOnDraftOrder);
 
-/// <summary>O factura aleasa pentru OP (F2 „Din facturi scadente”): restul de plata pozitiv si contul bancar al partenerului.</summary>
+/// <summary>
+/// O factura aleasa pentru OP (F2 „Din facturi scadente”): restul de plata pozitiv, contul bancar al partenerului si cat din rest e deja pe ordine de plata
+/// in ciorna (R245). DueAmount e partea de plata acum: ratele alese sau scadente ale unei facturi in rate, altfel tot restul; DueDrafted, cat din ea e deja
+/// pe ciorne; ChosenSchedules, cate dintre ratele alese mai sunt de plata (R251).
+/// </summary>
 public sealed record InvoiceToPay(long OpenItemId, int PartnerId, string PartnerName, PartnerRole Role, OpenItemKind Kind, string DocumentNo, string CurrencyCode,
-    decimal OpenAmount, bool IsDisputed, bool IsBlockedForPayment, bool PartnerBlocked, int? PartnerBankAccountId);
+    decimal OpenAmount, bool IsDisputed, bool IsBlockedForPayment, bool PartnerBlocked, int? PartnerBankAccountId, decimal DraftedAmount,
+    decimal DueAmount, decimal DueDrafted, int ChosenSchedules, string? SupplierDocNo)
+{
+    /// <summary>Numarul pe care il recunoaste cine primeste plata: al furnizorului, daca se stie, altfel al documentului.</summary>
+    public string PaidNumber => SupplierDocNo ?? DocumentNo;
+}
 
 /// <summary>O alocare a partenerului (tab-ul Alocari din f3-02). Status: 1 Activa, 2 Desfacuta.</summary>
 public sealed record PartnerAllocationDto(long Id, PartnerRole Role, DateOnly AllocationDate, AllocationSource Source, byte Status, string Amount, string CurrencyCode,
@@ -205,7 +234,9 @@ public interface ISettlementStore
 
     Task<IReadOnlyList<PartnerAllocationDto>> ListAllocationsAsync(int companyId, int partnerId, PartnerRole? role, CancellationToken ct);
 
-    Task<IReadOnlyList<InvoiceToPay>> InvoicesToPayAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct);
+    /// <summary>Partea de plata a unei facturi in rate: ratele din <paramref name="scheduleIds"/>, altfel cele scadente pana la <paramref name="dueUntil"/> (null = toate).</summary>
+    Task<IReadOnlyList<InvoiceToPay>> InvoicesToPayAsync(int companyId, IReadOnlyCollection<long> ids, IReadOnlyCollection<long> scheduleIds, DateOnly? dueUntil,
+        CancellationToken ct);
 
     Task<IReadOnlyList<DueScheduleDayDto>> DueScheduleAsync(int companyId, DateOnly from, DateOnly to, CancellationToken ct);
 
@@ -354,6 +385,7 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         var side = sign > 0 ? (byte)2 : (byte)1;
         var spvRule = isSupplierPayment ? await settings.RequireSpvInvoiceAsync(request.CompanyId, ct).ConfigureAwait(false) : 0;
         var plan = new List<(long Id, decimal Amount)>();
+        var warnings = new List<ConfirmedInvoiceWarning>();
         var available = request.Amount;
         if (request.Targets.Count > 0)
         {
@@ -367,7 +399,7 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
                     throw SettlementErrors.NotAllocatable(target.OpenItemId);
                 }
 
-                Check(item, isSupplierPayment, spvRule, request.ConfirmWarnings, automatic: false);
+                warnings.AddRange(Check(item, isSupplierPayment, spvRule, request.ConfirmWarnings));
                 // Intre monede diferite suma e in moneda platii; FxCalculator o limiteaza la restul facturii, la cursul incrucisat (F4 3.3).
                 var amount = Math.Min(Math.Min(target.Amount ?? decimal.MaxValue,
                         item.CurrencyCode == request.CurrencyCode && !item.IsIndexed ? Math.Abs(item.OpenAmount) : decimal.MaxValue),
@@ -393,7 +425,10 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
             ? new AllocationRequest(created.Id, p.Id, p.Amount, null, AllocationSource.AutomaticOnPayment)
             : new AllocationRequest(p.Id, created.Id, p.Amount, null, AllocationSource.AutomaticOnPayment)).ToList(), ct).ConfigureAwait(false);
         var allocated = outcome.Allocations.Sum(a => sign > 0 ? a.Amount : a.CreditAmount);
-        return new PaymentSettlementResult(created.Id, allocated, request.Amount - allocated, outcome.ChangedItems.Select(i => i.Id).ToList());
+        return new PaymentSettlementResult(created.Id, allocated, request.Amount - allocated, outcome.ChangedItems.Select(i => i.Id).ToList())
+        {
+            ConfirmedWarnings = warnings,
+        };
     }
 
     public Task ReversePaymentAsync(int companyId, string sourceDocumentType, long sourceDocumentId, string? sourceLineKey, DateOnly reversalDate,
@@ -537,12 +572,9 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
 
         // La furnizor, partida de debit e plata: verificarile se fac pe facturile (credit) pe care le stinge.
         var spvRule = role == PartnerRole.Supplier ? await settings.RequireSpvInvoiceAsync(companyId, ct).ConfigureAwait(false) : 0;
-        foreach (var item in items.Where(i => role == PartnerRole.Supplier ? i.Amount < 0 : i.Amount > 0))
-        {
-            Check(item, role == PartnerRole.Supplier, spvRule, confirmWarnings, automatic: false);
-        }
-
-        return await AllocateAsync(companyId, pairs, ct).ConfigureAwait(false);
+        var warnings = items.Where(i => role == PartnerRole.Supplier ? i.Amount < 0 : i.Amount > 0)
+            .SelectMany(i => Check(i, role == PartnerRole.Supplier, spvRule, confirmWarnings)).ToList();
+        return await AllocateAsync(companyId, pairs, ct).ConfigureAwait(false) with { ConfirmedWarnings = warnings };
     }
 
     internal async Task<AllocationOutcome> AllocateAsync(int companyId, IReadOnlyList<AllocationRequest> allocations, CancellationToken ct)
@@ -634,9 +666,20 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
     private static bool Allowed(OpenItemCandidate c, bool isSupplierPayment, int spvRule) =>
         !isSupplierPayment || (!c.IsBlockedForPayment && (spvRule == 0 || c.SpvExempt || c.EInvoiceStatus != EInvoiceStatus.NotReceivedFromSpv));
 
-    /// <summary>Blocarile si avertizarile pe o factura indicata (F3 4.2, 3.8, 4.10).</summary>
-    private static void Check(OpenItemCandidate item, bool isSupplierPayment, int spvRule, bool confirmed, bool automatic)
+    /// <summary>Blocarile si avertizarile pe o factura indicata (F3 4.2, 3.8, 4.10); intoarce avertizarile trecute fiindca au fost confirmate.</summary>
+    private static List<ConfirmedInvoiceWarning> Check(OpenItemCandidate item, bool isSupplierPayment, int spvRule, bool confirmed)
     {
+        var passed = new List<ConfirmedInvoiceWarning>();
+        void Warn(ErpException refusal)
+        {
+            if (!confirmed)
+            {
+                throw refusal;
+            }
+
+            passed.Add(new ConfirmedInvoiceWarning(item.DocumentNo, refusal.Code));
+        }
+
         if (isSupplierPayment && item.IsBlockedForPayment)
         {
             throw SettlementErrors.Blocked(item.DocumentNo);
@@ -649,15 +692,14 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
                 throw SettlementErrors.NotInSpv(item.DocumentNo);
             }
 
-            if (!confirmed)
-            {
-                throw SettlementErrors.NotInSpvUnconfirmed(item.DocumentNo);
-            }
+            Warn(SettlementErrors.NotInSpvUnconfirmed(item.DocumentNo));
         }
 
-        if (item.IsDisputed && (automatic || !confirmed))
+        if (item.IsDisputed)
         {
-            throw SettlementErrors.DisputedUnconfirmed(item.DocumentNo);
+            Warn(SettlementErrors.DisputedUnconfirmed(item.DocumentNo));
         }
+
+        return passed;
     }
 }

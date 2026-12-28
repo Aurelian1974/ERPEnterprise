@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/problem';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
 import {
@@ -9,6 +10,7 @@ import {
   expectDirty,
   expectLockedUntil,
   expectSaveCycle,
+  failWrites,
   held,
   noQuestion,
   rereadAll,
@@ -69,6 +71,7 @@ const openItem = (id: number, documentNo: string, openAmount: string, role = 1) 
   documentNo,
   documentDate: '2026-12-01',
   dueDate: '2026-12-20',
+  nextDueDate: '2026-12-24',
   currencyCode: 'RON',
   amount: openAmount,
   openAmount,
@@ -148,6 +151,7 @@ describe('scadențarul', () => {
     anafInactive: false,
     eInvoiceStatus: null,
     spvExempt: false,
+    isOnDraftOrder: false,
   });
   const day = (date: string) => ({ day: date, receivableCount: 1, receivableRon: '50.00', payableCount: 1, payableRon: '100.00' });
   const show = async () => {
@@ -193,6 +197,82 @@ describe('scadențarul', () => {
     await expectClean();
     press(t('due.receipts'));
     noQuestion();
+  });
+
+  // R245: aceeasi factura nu mai intra pe doua ordine de plata.
+  it('după „Creează ordine”, factura nu se mai poate bifa, chiar dacă rămâne cu tot restul în listă', async () => {
+    await show();
+    fireEvent.click(tick(1));
+    changeReads({ '/api/finance/due-schedule/items': [{ ...due(1), isOnDraftOrder: true }, due(2)] });
+    press(t('due.createOrders', { count: 1 }));
+    expect(await screen.findByText(t('due.note.onDraftOrder'))).toBeInTheDocument();
+    expect(tick(1)).toBeDisabled();
+    expect(tick(1)).not.toBeChecked();
+    expect(tick(2)).toBeEnabled();
+  });
+
+  it.each(['due.createOrders', 'due.propose'] as const)('factura pusă de un coleg pe un ordin iese dintre cele alese după refuz (%s)', async (button) => {
+    await show();
+    fireEvent.click(tick(1));
+    fireEvent.click(tick(2));
+    failWrites(true);
+    changeReads({ '/api/finance/due-schedule/items': [{ ...due(1), isOnDraftOrder: true }, due(2)] });
+    press(t(button, { count: 2 }));
+    expect(await screen.findByText(t('due.note.onDraftOrder'))).toBeInTheDocument();
+    expect(tick(1)).toBeDisabled();
+    expect(tick(1)).not.toBeChecked();
+    expect(tick(2)).toBeChecked();
+    expect(screen.getByRole('button', { name: t(button, { count: 1 }) })).toBeEnabled();
+  });
+
+  it.each(['due.createOrders', 'due.propose'] as const)(
+    'refuzul se vede și când factura refuzată era singura bifată, cu ambele liste recitite; dispare la bifa următoare (%s)',
+    async (button) => {
+      await show();
+      fireEvent.click(tick(1));
+      failWrites(true);
+      changeReads({
+        '/api/finance/due-schedule': { days: [day('2026-12-27'), { ...day('2026-12-28'), payableRon: '777.00' }] },
+        '/api/finance/due-schedule/items': [{ ...due(1), isOnDraftOrder: true }, due(2)],
+      });
+      press(t(button, { count: 1 }));
+      expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+      expect(tick(1)).toBeDisabled();
+      expect(screen.getByText(/777,00/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Creează/ })).toBeNull();
+      fireEvent.click(tick(2));
+      expect(screen.queryByText('Refuzat de server.')).toBeNull();
+    },
+  );
+
+  it('refuzul unei facturi de plată nu rămâne deasupra încasărilor', async () => {
+    await show();
+    fireEvent.click(tick(1));
+    failWrites(true);
+    changeReads({ '/api/finance/due-schedule/items': [{ ...due(1), isOnDraftOrder: true }, due(2)] });
+    press(t('due.createOrders', { count: 1 }));
+    expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+    press(t('due.receipts'));
+    await waitFor(() => expect(screen.queryByText('Refuzat de server.')).toBeNull());
+  });
+
+  // R251: din factura in rate pleaca numai ratele bifate, fiecare cu randul ei.
+  it.each([
+    ['due.createOrders', '/api/finance/payment-orders/from-invoices'],
+    ['due.propose', '/api/finance/payment-proposals'],
+  ] as const)('ratele aceleiași facturi se bifează separat și pleacă cu rata lor (%s)', async (button, path) => {
+    await show();
+    const rate = (scheduleId: number, dueDate: string) => ({ ...due(1), scheduleId, dueDate });
+    changeReads({ '/api/finance/due-schedule/items': [rate(11, '2026-12-01'), rate(12, '2026-12-15'), rate(13, '2026-12-20'), due(2)] });
+    fireEvent.click(screen.getByText(/28\.12/));
+    const instalment = (day: string) => screen.getByRole('checkbox', { name: t('due.pickInstalment', { document: 'F-1', due: `${day}.12.2026` }) });
+    fireEvent.click(await screen.findByRole('checkbox', { name: t('due.pickInstalment', { document: 'F-1', due: '01.12.2026' }) }));
+    expect(instalment('15')).not.toBeChecked();
+    fireEvent.click(instalment('20'));
+    fireEvent.click(tick(2));
+    press(t(button, { count: 2 }));
+    await waitFor(() => expect(writes.map((w) => w.call)).toContain(`POST ${path}`));
+    expect(writes.at(-1)?.body).toMatchObject({ openItemIds: [1, 2], scheduleIds: [11, 13] });
   });
 
   it('propunerea de plată creată se deschide fără întrebare', async () => {
@@ -370,6 +450,12 @@ describe('alocarea', () => {
     expect(screen.getByLabelText(t('settle.alloc.writeOffReason'))).toHaveValue('2');
   });
 
+  it('arată scadența ratei neachitate, nu pe a primei rate', async () => {
+    await open();
+    expect(screen.getAllByText('24.12.2026')).not.toHaveLength(0);
+    expect(screen.queryByText('20.12.2026')).toBeNull();
+  });
+
   it('alt partener sau alt rol întreabă; „Rămân” păstrează partenerul și bifele', async () => {
     await open();
     const partner = () => screen.getByLabelText(t('settle.col.partner'));
@@ -410,7 +496,7 @@ describe('extrasul de cont', () => {
       suggestions: [],
     },
   };
-  const permissions = ['Fin.BankStatement.Reconcile', 'Fin.BankStatement.Validate'];
+  const permissions = ['Fin.BankStatement.Reconcile', 'Fin.BankStatement.Validate', 'Fin.PaymentOrder.Create', 'Fin.PaymentOrder.Validate'];
 
   it('explicația liniei cere confirmare la altă linie și se încheie la salvare', async () => {
     showScreen(<BankReconcilePage />, { reads, permissions });
@@ -516,7 +602,6 @@ describe('extrasul de cont', () => {
   });
 
   it('„OP nou” din linie întreabă de explicația nesalvată', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('FF-9');
     const supplier = { ...reconciliation.operationTypes[0], id: 8, code: 'PLATA-FURNIZOR', name: 'Plată furnizor' };
     showScreen(<BankReconcilePage />, {
       reads: {
@@ -534,7 +619,8 @@ describe('extrasul de cont', () => {
     expect(writes).toHaveLength(0);
     press(t('bank.newOrder'));
     await answerLeave(true);
-    await waitFor(() => expect(writes).toHaveLength(1));
+    type(await screen.findByLabelText(t('bank.newOrder.number')), 'FF-9');
+    await expectSaveCycle(() => press(t('bank.newOrder.create')));
   });
 });
 
@@ -604,6 +690,24 @@ describe('ordinele de plată', () => {
     await expectClean();
     type(screen.getByLabelText(t('bank.col.type')), '6');
     await expectDirty();
+  });
+
+  it('detaliile plății se păstrează la aceeași factură și se compun din nou la alta', async () => {
+    const paying = { ...order, remittanceInfo: 'Plata fact. TR 5', lines: [{ ...order.lines[0], settlementRef: 'OI:5', invoiceText: 'TR 5' }] };
+    showScreen(<PaymentOrdersPage />, { reads: { ...reads, '/api/finance/payment-orders/{id}': paying }, permissions });
+    // Fisa arata numarul facturii, nu referinta ei interna.
+    expect(await screen.findByRole('cell', { name: 'TR 5' })).toBeInTheDocument();
+    expect(screen.queryByText('OI:5')).toBeNull();
+    const save = async (label: string, value: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: t('order.edit') }));
+      type(await screen.findByLabelText(label), value);
+      const before = writes.length;
+      press(t('order.saveDraft'));
+      await waitFor(() => expect(writes).toHaveLength(before + 1));
+      return writes.at(-1)?.body;
+    };
+    expect(await save(t('bank.col.amount'), '90')).toMatchObject({ remittanceInfo: 'Plata fact. TR 5' });
+    expect(await save(t('order.col.invoice'), 'OI:6')).toMatchObject({ remittanceInfo: null, lines: [{ settlementRef: 'OI:6' }] });
   });
 });
 
@@ -848,6 +952,40 @@ describe('avansul nou', () => {
     await expectDirty();
     type(screen.getByLabelText(`${t('cash.field.employee')} *`), '3');
     await expectSaveCycle(() => press(t('advance.grant')));
+  });
+
+  it('angajatul cu un avans depășit îl primește numai după confirmare', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    showScreen(<AdvancesPage />, {
+      reads: {
+        '/api/finance/cash-advances': {
+          advances: [],
+          lookups: {
+            employees: [{ id: 3, name: 'Ana', employeeNo: '1' }],
+            cashAccounts: [{ id: 9, code: 'CASA', currencyCode: 'RON' }],
+            expenseTypes: [],
+            dimensions: [],
+          },
+        },
+      },
+      permissions: ['Fin.CashAdvance.Create'],
+      writes: {
+        '/api/finance/cash-advances': () => {
+          if ((writes.at(-1)?.body as { confirmOverdue: boolean }).confirmOverdue) return { cashDocumentId: 7, settlementDueDate: '2026-12-31' };
+          throw new ApiError(409, { detail: 'Are un avans depășit.', code: 'FIN_ADVANCE_OVERDUE_UNCONFIRMED' });
+        },
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('advance.new') }));
+    type(screen.getByLabelText(`${t('advance.col.amount')} *`), '300');
+    type(screen.getByLabelText(`${t('cash.field.employee')} *`), '3');
+    press(t('advance.grant'));
+    expect(await screen.findByText('Are un avans depășit.')).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+    press(t('advance.grant'));
+    expect(await screen.findByText(t('advance.createdHint'))).toBeInTheDocument();
+    expect(writes.map((w) => (w.body as { confirmOverdue: boolean }).confirmOverdue)).toEqual([false, false, true]);
+    confirm.mockRestore();
   });
 
   it('citirea eșuată a listei pentru alt filtru nu ia formularul', async () => {

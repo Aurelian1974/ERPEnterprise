@@ -616,6 +616,11 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             new { Id = source }));
     }
 
+    /// <summary>Ce a scris in audit ultima comanda cu actiunea data.</summary>
+    private Task<string> Audited(string action, long? id = null) => Query<string>("""
+        SELECT TOP (1) Changes FROM core.AuditEntry WHERE Action = @Action AND (@Id IS NULL OR EntityId = CAST(@Id AS nvarchar(20))) ORDER BY Id DESC
+        """, new { Action = action, Id = id });
+
     [Fact]
     public async Task A_disputed_invoice_is_skipped_by_fifo_and_needs_confirmation_when_allocated_manually()
     {
@@ -631,6 +636,10 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Assert.Equal("FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED", unconfirmed.Code);
         await Send(new AllocateManually(partner, PartnerRole.Customer, [new AllocationPairInput(disputed, payment.PaymentOpenItemId, "300")], true));
         Assert.Equal((300m, 0m), await Item(disputed));
+        // Confirmarea intra in audit, cu factura si avertizarea ei (F3 4.2).
+        var changes = await Audited("Fin.Allocation.Create");
+        Assert.Contains("FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED", changes, StringComparison.Ordinal);
+        Assert.Contains(await Query<string>("SELECT DocumentNo FROM fin.OpenItem WHERE Id = @Id", new { Id = disputed }), changes, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -699,6 +708,130 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
 
         var tooLong = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new GetDueSchedule(from, from.AddDays(200))));
         Assert.Contains("to", tooLong.Errors.Keys);
+    }
+
+    /// <summary>
+    /// R254: o factura in trei rate, cu prima platita tarziu si a doua numai in parte. Restanta, vechimea, penalitatile si istoricul de plata se socotesc pe
+    /// fiecare rata, nu pe toata factura de la prima scadenta.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-A11")]
+    public async Task Overdue_aging_penalties_and_payment_history_are_counted_per_instalment()
+    {
+        Permissions.UnionWith([FinancePermissions.PenaltyCalculate]);
+        var partner = await NewPartner();
+        var invoice = await Register(Sale(partner, 900m, Day, Day.AddDays(10)) with
+        {
+            DueDates = [new InvoiceDueDate(Day.AddDays(10), 300m), new InvoiceDueDate(Day.AddDays(20), 300m), new InvoiceDueDate(Day.AddDays(60), 300m)],
+        });
+        await Pay(partner, PartnerRole.Customer, 100m, Day.AddDays(15), false, new SettlementTarget(invoice, null));
+        await Pay(partner, PartnerRole.Customer, 350m, Day.AddDays(25), false, new SettlementTarget(invoice, null));
+
+        // La +30: 150 din rata a doua, de 10 zile; a treia e in termen. La +12, inainte de plati, numai prima rata e restanta.
+        var balance = Assert.Single(await Send(new GetPartnerBalance(partner, PartnerRole.Customer, Day.AddDays(30))));
+        Assert.Equal((450m, 450m, 150m, 10), (balance.Balance, balance.BalanceRon, balance.OverdueRon, balance.MaxOverdueDays));
+        var early = Assert.Single(await Send(new GetPartnerBalance(partner, PartnerRole.Customer, Day.AddDays(12))));
+        Assert.Equal((900m, 300m, 2), (early.BalanceRon, early.OverdueRon, early.MaxOverdueDays));
+        var code = await Query<string>("SELECT Code FROM core.Partner WHERE Id = @Id", new { Id = partner });
+        var aged = Assert.Single((await Send(new GetPartnerBalances(Day.AddDays(55), PartnerRole.Customer, Search: code))).Rows, r => r.PartnerId == partner);
+        Assert.Equal(("450.00", "150.00", "300.00", "0.00", "150.00", "0.00", 35),
+            (aged.BalanceRon, aged.OverdueRon, aged.CurrentRon, aged.Days30Ron, aged.Days60Ron, aged.Over60Ron, aged.MaxOverdueDays));
+
+        // Fisa partenerului: intarzierea se numara de la rata a doua, prima e achitata.
+        var row = Assert.Single(await Send(new GetOpenItems(partner, PartnerRole.Customer)), i => i.OpenItemId == invoice);
+        Assert.Equal((Day.AddDays(10), Day.AddDays(20)), (row.DueDate, row.NextDueDate));
+
+        // Penalitatile (1% pe zi): fiecare rata din ziua de dupa scadenta ei, cu platile care o sting; suma fixa de 40 EUR, o data pe factura.
+        await Query<int>("UPDATE fin.PartnerFinanceProfile SET PenaltyRatePerDay = 1, ApplyFixedRecoveryCost = 1 WHERE CompanyId = @Company AND PartnerId = @Id AND Role = 1; SELECT 1",
+            new { Company = Database.CompanyId, Id = partner });
+        var id = (await Send(new CalculatePenalties(Day.AddDays(1), Day.AddDays(30), partner))).Id;
+        var first = await Send(new GetPenaltyCalculation(id));
+        Assert.Equal(
+            [(Day.AddDays(10), Day.AddDays(11), 5, "300.00", "15.00"), (Day.AddDays(10), Day.AddDays(16), 10, "200.00", "20.00"),
+                (Day.AddDays(20), Day.AddDays(21), 5, "300.00", "15.00"), (Day.AddDays(20), Day.AddDays(26), 5, "150.00", "7.50")],
+            first.Lines.Where(l => l.Kind == PenaltyLineKind.Interval).Select(l => (l.DueDate, l.FromDate!.Value, l.Days, l.BaseAmount, l.PenaltyAmount)));
+        Assert.Single(first.Lines, l => l.Kind == PenaltyLineKind.FixedRecoveryCost);
+
+        // Zilele calculate nu se cer a doua oara; rata a treia intra numai dupa scadenta ei.
+        async Task<List<(DateOnly, DateOnly, int, string)>> Next()
+        {
+            var next = await Send(new CalculatePenalties(Day.AddDays(1), Day.AddDays(62), partner));
+            var lines = (await Send(new GetPenaltyCalculation(next.Id))).Lines.Select(l => (l.DueDate, l.FromDate!.Value, l.Days, l.PenaltyAmount)).ToList();
+            await Query<int>("DELETE FROM fin.PenaltyCalculationLine WHERE CalculationId = @Id; DELETE FROM fin.PenaltyCalculation WHERE Id = @Id; SELECT 1", new { next.Id });
+            return lines;
+        }
+
+        List<(DateOnly, DateOnly, int, string)> expected = [(Day.AddDays(20), Day.AddDays(31), 32, "48.00"), (Day.AddDays(60), Day.AddDays(61), 2, "6.00")];
+        Assert.Equal(expected, await Next());
+
+        // Fara liniile ratei a doua (scoase din ciorna), ea se calculeaza de la scadenta ei: zilele si sumele calculate pe prima rata nu o ating. Cu plafonul la
+        // debit, fiecare rata are plafonul ei (10% pe zi: 150 + 555 taiat la 150).
+        Task SetTerms(decimal rate, bool cap) => Query<int>("UPDATE fin.PartnerFinanceProfile SET PenaltyRatePerDay = @Rate, PenaltyCapAtPrincipal = @Cap "
+            + "WHERE CompanyId = @Company AND PartnerId = @Id AND Role = 1; SELECT 1", new { Rate = rate, Cap = cap, Company = Database.CompanyId, Id = partner });
+        await Query<int>("DELETE FROM fin.PenaltyCalculationLine WHERE CalculationId = @Id AND DueDate = @Second; SELECT 1", new { Id = id, Second = Day.AddDays(20) });
+        await SetTerms(10m, true);
+        Assert.Equal([(Day.AddDays(20), Day.AddDays(21), 5, "150.00"), (Day.AddDays(20), Day.AddDays(26), 37, "150.00"), (Day.AddDays(60), Day.AddDays(61), 2, "60.00")],
+            await Next());
+        await SetTerms(1m, false);
+
+        // Un calcul dinainte de R254 a socotit toata factura de la prima scadenta: zilele lui raman calculate pentru toate ratele, si cand baza lui, micsorata de
+        // plati, nu mai trece de valoarea primei rate (300 si 200 aici).
+        await Query<int>("DELETE FROM fin.PenaltyCalculationLine WHERE CalculationId = @Id AND DueDate <> @First; "
+            + "UPDATE fin.PenaltyCalculationLine SET IsInstalment = 0, ToDate = CASE WHEN Kind = 1 THEN @Through END WHERE CalculationId = @Id; SELECT 1",
+            new { Id = id, First = Day.AddDays(10), Through = Day.AddDays(30) });
+        Assert.Equal(expected, await Next());
+
+        // Ce a cerut el scade si din plafonul facturii: 700 din 900 deja ceruti lasa 200 pentru toate ratele (a doua ar cere 480, a treia 60).
+        await Query<int>("UPDATE fin.PenaltyCalculationLine SET PenaltyAmount = 350 WHERE CalculationId = @Id AND Kind = 1; SELECT 1", new { Id = id });
+        await SetTerms(10m, true);
+        Assert.Equal([(Day.AddDays(20), Day.AddDays(31), 32, "200.00")], await Next());
+
+        // Istoricul: 100 la 5 zile, 200 la 15 zile (prima rata) si 150 la 5 zile (a doua).
+        Assert.Equal((1, 450m, 9.44m), await Query<(int, decimal, decimal)>("""
+            SET NOCOUNT ON;
+            DECLARE @Out TABLE (Partners int);
+            INSERT INTO @Out EXEC fin.usp_PartnerPaymentBehavior_Recalculate @CompanyId = @Company, @AsOf = @AsOf, @HistoryMonths = 12, @UserId = 1;
+            SELECT SampleInvoices, SampleAmountRon, AvgDaysLate FROM fin.PartnerPaymentBehavior WHERE CompanyId = @Company AND PartnerId = @Id;
+            """, new { Company = Database.CompanyId, AsOf = Day.AddDays(40).ToDateTime(TimeOnly.MinValue), Id = partner }));
+    }
+
+    /// <summary>R254: leii partilor unei alocari se impart fara eroare si cand suma nu incape in tipurile inguste ale impartirii.</summary>
+    [Fact]
+    public async Task The_payment_history_handles_amounts_beyond_the_narrow_division_types()
+    {
+        var partner = await NewPartner();
+        var invoice = await Register(Sale(partner, 3_000_000_000_000m, Day, Day.AddDays(10)) with
+        {
+            DueDates = [new InvoiceDueDate(Day.AddDays(10), 1_500_000_000_000m), new InvoiceDueDate(Day.AddDays(20), 1_500_000_000_000m)],
+        });
+        await Pay(partner, PartnerRole.Customer, 3_000_000_000_000m, Day.AddDays(25), false, new SettlementTarget(invoice, null));
+        Assert.Equal((3_000_000_000_000m, 10m), await Query<(decimal, decimal)>("""
+            SET NOCOUNT ON;
+            DECLARE @Out TABLE (Partners int);
+            INSERT INTO @Out EXEC fin.usp_PartnerPaymentBehavior_Recalculate @CompanyId = @Company, @AsOf = @AsOf, @HistoryMonths = 12, @UserId = 1;
+            SELECT SampleAmountRon, AvgDaysLate FROM fin.PartnerPaymentBehavior WHERE CompanyId = @Company AND PartnerId = @Id;
+            """, new { Company = Database.CompanyId, AsOf = Day.AddDays(40).ToDateTime(TimeOnly.MinValue), Id = partner }));
+    }
+
+    /// <summary>R254: in expunerea valutara, factura in rate apare cu fiecare rata ramasa, la scadenta ei, iar leii randurilor dau exact valoarea contabila.</summary>
+    [Fact]
+    public async Task The_currency_exposure_lists_each_open_instalment_with_its_due_date()
+    {
+        var partner = await NewPartner();
+        var sale = Sale(partner, 100.03m, Day, Day.AddDays(10)) with
+        {
+            CurrencyCode = "EUR", ExchangeRate = 4.9777m, TotalAmountRon = 497.92m,
+            DueDates = [new InvoiceDueDate(Day.AddDays(10), 33.35m), new InvoiceDueDate(Day.AddDays(20), 33.34m), new InvoiceDueDate(Day.AddDays(30), 33.34m)],
+        };
+        var invoice = await Register(sale);
+        var number = await Query<string>("SELECT DocumentNo FROM fin.OpenItem WHERE Id = @Id", new { Id = invoice });
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        var rows = (await connection.QueryAsync<(byte Category, string Currency, string Name, string Description, DateOnly? DueDate, decimal Amount, decimal Ron)>(
+            "fin.usp_FxExposure_Report", new { Database.CompanyId, AsOf = Day.ToDateTime(TimeOnly.MinValue) }, commandType: System.Data.CommandType.StoredProcedure))
+            .Where(r => r.Description == number).OrderBy(r => r.DueDate).ToList();
+        Assert.Equal([(Day.AddDays(10), 33.35m), (Day.AddDays(20), 33.34m), (Day.AddDays(30), 33.34m)], rows.Select(r => (r.DueDate!.Value, r.Amount)));
+        Assert.Equal(497.92m, rows.Sum(r => r.Ron));
+        Assert.All(rows, r => Assert.InRange(r.Ron, 165.95m, 166.01m));
     }
 
     [Fact]
@@ -861,7 +994,13 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             Day.AddDays(1), Day.AddDays(40), null, [invoice2]));
         var supplier = await NewPartner();
         var supplierInvoice = await Register(Purchase(supplier, 1000m, Day));
-        await Send(new ChangeCommercialPaperStatus(note.Id, PaperStatus.Endorsed, Day.AddDays(2), null, null, supplier, [supplierInvoice], null, note.RowVersion));
+        // Factura furnizorului e in litigiu: girul pe ea cere confirmarea, care intra in audit.
+        await Send(new SetOpenItemDispute(supplierInvoice, true, "Marfă neconformă",
+            await Query<byte[]>("SELECT RowVersion FROM fin.OpenItem WHERE Id = @Id", new { Id = supplierInvoice })));
+        var endorsement = new ChangeCommercialPaperStatus(note.Id, PaperStatus.Endorsed, Day.AddDays(2), null, null, supplier, [supplierInvoice], null, note.RowVersion);
+        Assert.Equal("FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED", (await Assert.ThrowsAsync<ErpException>(() => Send(endorsement))).Code);
+        await Send(endorsement with { ConfirmWarnings = true });
+        Assert.Contains("FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED", await Audited("Fin.CommercialPaper.ChangeStatus", note.Id), StringComparison.Ordinal);
         Assert.Equal((0m, 0m), ((await Item(invoice2)).Open, (await Item(supplierInvoice)).Open));
         Assert.Contains((await Send(new GetCommercialPapers(PaperDirection.Received))).Items, p => p.Id == note.Id && p.Status == PaperStatus.Endorsed);
     }

@@ -18,12 +18,15 @@ describe('due schedule helpers', () => {
       isBlockedForPayment: false,
       partnerBlocked: false,
       partnerBankAccountId: 3,
+      isOnDraftOrder: false,
     };
     expect(notes(base)).toEqual([]);
     expect(notes({ ...base, anafInactive: true, eInvoiceStatus: 5 })).toEqual(['due.note.anaf', 'settle.einv.missing']);
     expect(notes({ ...base, eInvoiceStatus: 5, spvExempt: true, partnerBankAccountId: null })).toEqual(['due.note.noAccount']);
     expect(payable(base)).toBe(true);
     expect(payable({ ...base, partnerBlocked: true })).toBe(false);
+    expect(payable({ ...base, isOnDraftOrder: true })).toBe(false);
+    expect(notes({ ...base, isOnDraftOrder: true })).toEqual(['due.note.onDraftOrder']);
   });
 });
 

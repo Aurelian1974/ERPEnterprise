@@ -12,7 +12,11 @@ namespace Erp.Finance.Application.Treasury;
 /// <summary>O linie a documentului de casa (macheta f1-03). Sumele circula ca text.</summary>
 public sealed record CashDocumentLineDto(long Id, short LineNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName,
     CashDirection Direction, string Amount, string AmountRon, int? CounterTreasuryAccountId, string? CounterTreasuryAccountCode, string? SettlementRef,
-    int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode = null);
+    int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode = null)
+{
+    /// <summary>Referinta liniei aratata omului: numerele facturilor in locul lui „OI:&lt;id&gt;”; textul liber, cum e scris.</summary>
+    public string? InvoiceText { get; init; }
+}
 
 /// <summary>Documentul de casa (macheta f1-03), cu starea si legaturile de storno.</summary>
 public sealed record CashDocumentDetailDto(int Id, int TreasuryAccountId, string TreasuryAccountCode, string TreasuryAccountName, CashDocumentKind Kind,
@@ -393,9 +397,10 @@ internal sealed class ValidateCashDocumentHandler(ICashDocumentStore store, ICas
         await outbox.EnqueueAsync(Event(state, documentType ?? "Finance.OpeningBalance", number), cancellationToken).ConfigureAwait(false);
         // Incasarea sau plata catre partener stinge facturile indicate, apoi FIFO dupa profil (F1 4.1 pasul 5, F3 4.2); avertizarile F3
         // (factura neprimita in SPV, litigiu) se confirma cu aceeasi confirmare ca plafoanele.
+        IReadOnlyList<Settlement.ConfirmedInvoiceWarning> confirmedInvoices = [];
         if (doc.Kind != CashDocumentKind.OpeningBalance && doc.PartnerId is { } partnerId)
         {
-            await settlement.RegisterAsync(new Settlement.TreasurySettlementDocument(context.CompanyId, CashDocumentRules.SettlementSource, doc.Id, number ?? "",
+            confirmedInvoices = await settlement.RegisterAsync(new Settlement.TreasurySettlementDocument(context.CompanyId, CashDocumentRules.SettlementSource, doc.Id, number ?? "",
                 doc.DocumentDate, doc.CurrencyCode, TextDecimal.Parse(doc.ExchangeRate),
                 state.Lines.Select(l => new Settlement.TreasurySettlementLine(l.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), l.OperationTypeCode,
                     partnerId, l.Amount, l.AmountRon, l.SettlementRef)).ToList(), request.ConfirmWarnings), cancellationToken).ConfigureAwait(false);
@@ -410,7 +415,7 @@ internal sealed class ValidateCashDocumentHandler(ICashDocumentStore store, ICas
         audit.Describe("Fin.CashDocument", doc.Id, new
         {
             Number = number, doc.Kind, doc.TreasuryAccountId, doc.DocumentDate, doc.TotalAmount,
-            ConfirmedWarnings = confirmed.Select(b => new { b.Category, b.DayTotal, b.Limit }),
+            ConfirmedWarnings = confirmed.Select(b => new { b.Category, b.DayTotal, b.Limit }), ConfirmedInvoices = confirmedInvoices,
         });
         return new CashValidatedDto(result.CashDocumentId, result.Number, Money.Format(result.DayClosingBalance), result.RowVersion);
     }

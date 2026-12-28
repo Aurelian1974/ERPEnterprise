@@ -7,7 +7,8 @@ namespace Erp.Core.Tests.Sql;
 /// <summary>
 /// SQL-16a (R248) pe catalogul bazei construite din scripturile tuturor modulelor: fiecare cheie straina are index (prima coloana, sau a doua dupa CompanyId),
 /// in afara celor spre nomenclatoarele din lista de mai jos, ale caror randuri nu se sterg niciodata. Un index filtrat dupa altceva (o stare, de exemplu) nu
-/// se socoteste: verificarea cheii la stergerea parintelui are nevoie de toate randurile. O cheie spre un nomenclator din lista are index numai daca o
+/// se socoteste: verificarea cheii la stergerea parintelui are nevoie de toate randurile. La o cheie compusa conteaza prima ei coloana in afara de CompanyId
+/// (parintele), nu cele care o insotesc. O cheie spre un nomenclator din lista are index numai daca o
 /// procedura ajunge la randuri dupa ea; asta se verifica la revizuire. core.VatRate nu se sterge, dar lipseste din lista: core.usp_VatRate_SaveBatch cauta
 /// folosirile cotei dupa fiecare cheie spre ea, luata din sys.foreign_keys.
 /// </summary>
@@ -51,6 +52,9 @@ public sealed partial class ForeignKeyIndexTests(SqlServerFixture sql)
                            JOIN sys.indexes AS i ON i.object_id = ic.object_id AND i.index_id = ic.index_id AND i.is_disabled = 0
                                AND (i.has_filter = 0 OR i.filter_definition = CONCAT(N'([', c.name, N'] IS NOT NULL)'))
                            WHERE fc.constraint_object_id = f.object_id
+                             AND NOT EXISTS (
+                                 SELECT 1 FROM sys.foreign_key_columns AS fb JOIN sys.columns AS cb ON cb.object_id = fb.parent_object_id AND cb.column_id = fb.parent_column_id
+                                 WHERE fb.constraint_object_id = f.object_id AND fb.constraint_column_id < fc.constraint_column_id AND cb.name <> N'CompanyId')
                              AND (ic.key_ordinal = 1 OR (ic.key_ordinal = 2 AND EXISTS (
                                  SELECT 1 FROM sys.index_columns AS i1 JOIN sys.columns AS c1 ON c1.object_id = i1.object_id AND c1.column_id = i1.column_id
                                  WHERE i1.object_id = ic.object_id AND i1.index_id = ic.index_id AND i1.key_ordinal = 1 AND c1.name = N'CompanyId'))))

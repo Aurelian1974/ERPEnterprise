@@ -15,6 +15,9 @@ BEGIN
     -- 1) primele 500 de randuri (dupa sold, filtrate); 2) totalurile firmei (nefiltrate): creante, restante, datorii, nealocate, TVA neexigibil.
     -- @PartnerIds (JSON cu Id-uri, utilizatorul restrictionat, F3 8): doar acesti parteneri pe rolul de client, si in randuri, si in totaluri.
     -- Pe partenerul efectiv (N5.6): partidele celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
+    -- La o factura in rate, fiecare rata intra in vechime cu scadenta si restul ei (R254).
+    -- Cifrele (SP-29): Role 1 = client, 2 = furnizor; OpenItem.Kind 1 = factura, 3 = factura de avans, 4 = nota de debit, 5 = plata, 6 = sold initial,
+    -- 10 = plata prin angajat; Allocation.Status 1 = activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -26,9 +29,9 @@ BEGIN
     IF @PartnerIds IS NOT NULL
         INSERT INTO @Visible (PartnerId) SELECT DISTINCT CAST(j.value AS int) FROM OPENJSON(@PartnerIds) AS j;
 
-    DECLARE @Items TABLE (Id bigint PRIMARY KEY, PartnerId int, Role tinyint, Kind tinyint, DueDate date, OpenRon decimal(19,2), Natural bit);
-    INSERT INTO @Items (Id, PartnerId, Role, Kind, DueDate, OpenRon, Natural)
-    SELECT o.Id, COALESCE(e.EffectivePartnerId, o.PartnerId), o.Role, o.Kind, o.DueDate, x.OpenRon,
+    DECLARE @Items TABLE (PartnerId int, Role tinyint, Kind tinyint, DueDate date, OpenRon decimal(19,2), Natural bit);
+    INSERT INTO @Items (PartnerId, Role, Kind, DueDate, OpenRon, Natural)
+    SELECT COALESCE(e.EffectivePartnerId, o.PartnerId), o.Role, o.Kind, p.DueDate, x.OpenRon,
         CASE WHEN (o.Role = 1 AND x.OpenRon > 0) OR (o.Role = 2 AND x.OpenRon < 0) THEN 1 ELSE 0 END
     FROM fin.OpenItem AS o
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
@@ -36,7 +39,10 @@ BEGIN
                  WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
     OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
                  WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
-    CROSS APPLY (SELECT (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(CAST((o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS OpenRon) AS x
+    CROSS APPLY fin.fn_OpenItem_DueParts(o.Id, o.DueDate, o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0)) AS p
+    CROSS APPLY core.fn_RoundMagnitude(CAST(p.Later + p.Amount AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS upTo
+    CROSS APPLY core.fn_RoundMagnitude(CAST(p.Later AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS later
+    CROSS APPLY (SELECT CAST(upTo.Amount - later.Amount AS decimal(19,2)) AS OpenRon) AS x
     WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND x.OpenRon <> 0
       AND (@PartnerIds IS NULL OR (o.Role = 1 AND COALESCE(e.EffectivePartnerId, o.PartnerId) IN (SELECT PartnerId FROM @Visible)));
 

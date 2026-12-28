@@ -14,14 +14,15 @@ namespace Erp.Finance.Infrastructure.Settlement;
 public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalStore
 {
     public async Task<IReadOnlyList<PayableCandidate>> CandidatesAsync(int companyId, DateOnly dueUntil, IReadOnlyList<int>? partnerIds,
-        IReadOnlyList<string>? currencies, byte? maxPriority, int? excludeProposalId, CancellationToken ct) =>
+        IReadOnlyList<string>? currencies, byte? maxPriority, int? excludeProposalId, IReadOnlyCollection<long> scheduleIds, CancellationToken ct) =>
         (await session.Connection.QueryAsync<CandidateRow>(session.Proc("fin.usp_PaymentProposal_Candidates", new
         {
             CompanyId = companyId, DueUntil = dueUntil, PartnerIds = partnerIds is null ? null : JsonSerializer.Serialize(partnerIds),
             Currencies = currencies is null ? null : JsonSerializer.Serialize(currencies), MaxPriority = maxPriority, ExcludeProposalId = excludeProposalId,
+            ScheduleIds = Tvp.Ids(scheduleIds, "core.BigIdList"),
         }, ct)).ConfigureAwait(false))
         .Select(r => new PayableCandidate(r.OpenItemId, r.PartnerId, r.PartnerName, r.DocumentNo, r.DueDate, r.CurrencyCode.Trim(), r.OpenAmount,
-            r.ExchangeRate, r.PaymentPriority, r.PreferredTreasuryAccountId, r.AnafInactive, (EInvoiceStatus)r.EInvoiceStatus, r.SpvExempt, r.PartnerBankAccountId))
+            r.DueAmount, r.ExchangeRate, r.PaymentPriority, r.PreferredTreasuryAccountId, r.AnafInactive, (EInvoiceStatus)r.EInvoiceStatus, r.SpvExempt, r.PartnerBankAccountId))
         .ToList();
 
     public async Task<IReadOnlyList<AccountFunds>> FundsAsync(int companyId, int? excludeProposalId, CancellationToken ct) =>
@@ -31,7 +32,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         .Select(f => new AccountFunds(f.TreasuryAccountId, f.Code, f.CurrencyCode.Trim(), f.BookBalance, f.OverdraftLimit, f.AlreadyProposed)).ToList();
 
     public async Task<FinanceSaved> SaveAsync(int companyId, int? id, string? name, DateOnly proposalDate, DateOnly plannedPaymentDate, DateOnly dueDateUntil,
-        int defaultAccountId, IReadOnlyList<ProposalLineRecord> lines, byte[]? rowVersion, int userId, CancellationToken ct)
+        int defaultAccountId, IReadOnlyList<ProposalLineRecord> lines, IReadOnlyCollection<long> scheduleIds, byte[]? rowVersion, int userId, CancellationToken ct)
     {
         using var table = Tvp.Create(
             ("LineNumber", typeof(int)), ("OpenItemId", typeof(long)), ("PartnerId", typeof(int)), ("DueDate", typeof(DateTime)), ("CurrencyCode", typeof(string)),
@@ -48,10 +49,14 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         {
             Id = id, CompanyId = companyId, Name = name, ProposalDate = proposalDate, PlannedPaymentDate = plannedPaymentDate,
             DueDateUntil = dueDateUntil, DefaultTreasuryAccountId = defaultAccountId, Lines = table.AsTableValuedParameter("fin.PaymentProposalLineList"),
-            RowVersion = rowVersion, UserId = userId,
+            ScheduleIds = Tvp.Ids(scheduleIds, "core.BigIdList"), RowVersion = rowVersion, UserId = userId,
         }, ct)).ConfigureAwait(false);
         return new FinanceSaved(saved.Id, saved.RowVersion);
     }
+
+    public async Task<IReadOnlyList<long>> ChosenSchedulesAsync(int companyId, int id, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<long>(session.Proc("fin.usp_PaymentProposal_ChosenSchedules", new { CompanyId = companyId, Id = id }, ct))
+            .ConfigureAwait(false)).ToList();
 
     public async Task<ProposalDto?> GetAsync(int companyId, int id, CancellationToken ct)
     {
@@ -133,7 +138,7 @@ public sealed class PaymentProposalStore(IDbSession session) : IPaymentProposalS
         }, ct));
 
     private sealed record CandidateRow(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateOnly DueDate, string CurrencyCode, decimal OpenAmount,
-        decimal ExchangeRate, byte PaymentPriority, int? PreferredTreasuryAccountId, bool AnafInactive, byte EInvoiceStatus, bool SpvExempt, int? PartnerBankAccountId);
+        decimal DueAmount, decimal ExchangeRate, byte PaymentPriority, int? PreferredTreasuryAccountId, bool AnafInactive, byte EInvoiceStatus, bool SpvExempt, int? PartnerBankAccountId);
 
     private sealed record HeaderRow(int Id, string Number, string? Name, DateOnly ProposalDate, DateOnly PlannedPaymentDate, DateOnly DueDateUntil,
         int DefaultTreasuryAccountId, string DefaultTreasuryAccountCode, decimal TotalAmountRon, byte? RequiredApprovalLevel, byte CurrentApprovalLevel, int SubmissionNo,

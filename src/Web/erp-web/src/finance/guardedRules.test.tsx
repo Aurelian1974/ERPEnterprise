@@ -660,6 +660,8 @@ describe('modelele de contare', () => {
         type(await screen.findByLabelText(t('models.eventType')), 'AvansPrimit');
         type(field(t('models.modelName')), 'Avans primit');
         screen.getAllByLabelText(t('models.default')).forEach((input) => type(input, '419'));
+        // Butonul așteaptă lista jurnalelor, din care se propune jurnalul.
+        await waitFor(() => expect(screen.getByRole('button', { name: t('models.createModel') })).toBeEnabled());
         press(t('models.createModel'));
       },
     ],

@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Documentul de casa cu liniile lui (macheta f1-03) si datele necesare validarii: casa (serii, punct de lucru), tipul partenerului
     -- (plafoane PJ / PF; al celui efectiv, ca in fin.usp_CashLimit_GetDayTotals, SP-24: ciorna poate fi inca pe cel unit) si, pe linii, sensul si categoria de plafon a tipului de operatiune.
+    -- InvoiceText = referinta liniei aratata omului: numerele facturilor in locul lui „OI:<id>” (fin.fn_OpenItem_RefText).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,11 +30,12 @@ BEGIN
 
     SELECT l.Id, l.LineNumber, l.TreasuryOperationTypeId, t.Code AS OperationTypeCode, t.Name AS OperationTypeName, t.Direction,
            t.CashLimitCategory, l.Amount, l.AmountRon, l.CounterTreasuryAccountId, ca.Code AS CounterTreasuryAccountCode, l.SettlementRef,
-           l.CostCenterId, l.ProjectId, l.Note, l.GlAccountCode, t.CounterGlAccountCode AS OperationCounterGlAccountCode
+           l.CostCenterId, l.ProjectId, l.Note, l.GlAccountCode, t.CounterGlAccountCode AS OperationCounterGlAccountCode, n.InvoiceText
     FROM fin.CashDocumentLine AS l
     JOIN fin.CashDocument AS d ON d.Id = l.CashDocumentId
     JOIN fin.TreasuryOperationType AS t ON t.Id = l.TreasuryOperationTypeId
     LEFT JOIN fin.TreasuryAccount AS ca ON ca.Id = l.CounterTreasuryAccountId
+    CROSS APPLY fin.fn_OpenItem_RefText(@CompanyId, l.SettlementRef) AS n
     WHERE l.CashDocumentId = @CashDocumentId AND d.CompanyId = @CompanyId
     ORDER BY l.LineNumber;
 END;

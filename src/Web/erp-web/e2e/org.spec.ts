@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signInFirstTime } from './helpers';
+import { newFiscalCode, newIban, signInFirstTime } from './helpers';
 import { apiHeaders, company } from './purchasing-fixture';
 
 /** Alege o valoare dintr-un DropDownList Syncfusion ca utilizatorul de la tastatura: deschide lista, scrie, Enter. */
@@ -62,17 +62,6 @@ async function chooseCity(page: Page, name: string) {
   await option.click();
   await expect(popup).toBeHidden();
   await expect(page.locator('#f-city')).toHaveValue(new RegExp(`^${name}( ·|$)`));
-}
-
-/** Un IBAN romanesc valid (mod 97), diferit la fiecare rulare. */
-function newIban(): string {
-  const account = `AAAA${String(Date.now()).padStart(16, '0').slice(-16)}`;
-  const numeric = `${account}RO00`.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
-  let remainder = 0;
-  for (const digit of numeric) {
-    remainder = (remainder * 10 + Number(digit)) % 97;
-  }
-  return `RO${String(98 - remainder).padStart(2, '0')}${account}`;
 }
 
 test('administratorul creează un grup, o firmă cu cont bancar și o serie de facturi', async ({ page }) => {

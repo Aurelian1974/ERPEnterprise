@@ -53,7 +53,7 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
             h.ConfirmationStatus is { } c ? (PaymentConfirmationStatus)c : null, h.BankStatementLineId, h.PaymentBatchId, h.ValidatedAt, h.ValidatedByName,
             h.ApprovedAt, h.ApprovedByName, h.ReversalOfId, h.ReversedById,
             lines.Select(l => new PaymentOrderLineDto(l.Id, l.LineNumber, l.OperationTypeId, l.OperationTypeCode, l.OperationTypeName, l.SettlementRef,
-                Money.Format(l.Amount), l.CostCenterId, l.ProjectId)).ToList(), h.RowVersion);
+                Money.Format(l.Amount), l.CostCenterId, l.ProjectId) { InvoiceText = l.InvoiceText }).ToList(), h.RowVersion);
         return new PaymentOrderState(order, h.BranchId, h.ValidatedBy,
             lines.Select(l => new PaymentOrderLineRecord(l.LineNumber, l.OperationTypeId, l.SettlementRef, l.Amount, l.CostCenterId, l.ProjectId)).ToList());
     }
@@ -108,7 +108,7 @@ public sealed class PaymentOrderStore(IDbSession session) : IPaymentOrderStore
         string? ApprovedByName, int? ReversalOfId, int? ReversedById, byte[] RowVersion);
 
     private sealed record LineRow(long Id, short LineNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName, string? SettlementRef,
-        decimal Amount, int? CostCenterId, int? ProjectId);
+        decimal Amount, int? CostCenterId, int? ProjectId, string? InvoiceText);
 
     private sealed record ItemRow(int Id, int TreasuryAccountId, string AccountCode, string? Number, DateOnly DocumentDate, DateOnly RequestedExecutionDate,
         byte Origin, byte Purpose, int? PartnerId, string BeneficiaryName, string BeneficiaryIban, string CurrencyCode, decimal Amount, string? RemittanceInfo,

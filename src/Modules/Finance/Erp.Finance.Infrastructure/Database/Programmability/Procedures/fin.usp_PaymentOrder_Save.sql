@@ -26,7 +26,10 @@ BEGIN
     -- Ciorna unui ordin de plata (02.02, F2 3.6) cu liniile ei (lista inlocuieste liniile). Contul sursa e al firmei (51023), activ, de tip
     -- Banca sau Card (51021); moneda e a contului. Beneficiarul: partenerul cu un cont bancar al lui (IBAN-ul si numele din fisa, regulile
     -- 1 si 5) sau, doar cu @AllowFreeIban, un IBAN tastat (51215 fara el). Liniile sunt plati bancare active, pozitive (51021); suma OP-ului
-    -- e suma liniilor. Doar o ciorna se modifica (51212). EndToEndId = C<firma>-OP<Id>, unic.
+    -- e suma liniilor. Doar o ciorna se modifica (51212). EndToEndId = C<firma>-OP<Id>, unic. O factura aflata deja pe alt ordin in ciorna intra pe
+    -- acesta numai daca impreuna nu depasesc restul ei (51227; R245): altfel ar fi platita de doua ori.
+    -- Cifrele (SP-29): TreasuryAccount.Kind 1 = banca, 3 = card; PaymentOrder.Status 1 = ciorna; TreasuryOperationType.Direction 2 = plata, 3 = in ambele
+    -- sensuri.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -104,6 +107,32 @@ BEGIN
 
     INSERT INTO fin.PaymentOrderLine (PaymentOrderId, LineNumber, TreasuryOperationTypeId, SettlementRef, Amount, CostCenterId, ProjectId)
     SELECT @Id, LineNumber, TreasuryOperationTypeId, SettlementRef, Amount, CostCenterId, ProjectId FROM @Lines;
+
+    -- Facturile liniilor se blocheaza intai: din doua ordine salvate deodata pentru aceeasi factura, al doilea il vede pe primul.
+    -- Identificatorii se strang inainte, ca blocarea sa atinga numai facturile ordinului, nu si pe cele ale celorlalte ciorne prin care trece functia.
+    DECLARE @Ids TABLE (Id bigint NOT NULL PRIMARY KEY);
+    INSERT INTO @Ids (Id)
+    SELECT d.OpenItemId FROM fin.fn_PaymentOrder_DraftedItems(@CompanyId) AS d WHERE d.PaymentOrderId = @Id;
+    DECLARE @Invoices TABLE (Id bigint NOT NULL PRIMARY KEY, DocumentNo nvarchar(100) COLLATE DATABASE_DEFAULT NOT NULL, Rest decimal(19,2) NOT NULL);
+    INSERT INTO @Invoices (Id, DocumentNo, Rest)
+    SELECT i.Id, CASE WHEN i.SupplierDocNo IS NULL THEN i.DocumentNo ELSE CONCAT(i.SupplierDocNo, N' (', i.DocumentNo, N')') END, ABS(i.OpenAmount)
+    FROM fin.OpenItem AS i WITH (UPDLOCK, ROWLOCK)
+    WHERE i.CompanyId = @CompanyId AND i.Id IN (SELECT x.Id FROM @Ids AS x)
+    ORDER BY i.Id;
+
+    DECLARE @Document nvarchar(100);
+    SELECT TOP (1) @Document = i.DocumentNo
+    FROM @Invoices AS i
+    JOIN fin.fn_PaymentOrder_DraftedItems(@CompanyId) AS d ON d.OpenItemId = i.Id
+    GROUP BY i.Id, i.DocumentNo, i.Rest
+    HAVING SUM(CASE WHEN d.PaymentOrderId <> @Id THEN d.Amount ELSE 0 END) > 0 AND SUM(d.Amount) > i.Rest
+    ORDER BY i.Id;
+    IF @Document IS NOT NULL
+    BEGIN
+        DECLARE @Message nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Factura ', @Document,
+            N' este deja pe alt ordin de plată în ciornă, iar împreună ar depăși restul ei. Validați, modificați sau ștergeți ordinul acela.'));
+        THROW 51227, @Message, 1;
+    END;
 
     SELECT Id, RowVersion FROM fin.PaymentOrder WHERE Id = @Id;
 END;

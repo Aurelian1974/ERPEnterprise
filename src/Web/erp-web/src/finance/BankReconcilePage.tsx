@@ -28,10 +28,13 @@ import {
   type LineFilter,
 } from './bankApi';
 import { formatAmount } from './cashApi';
-import { InvoiceSelect } from './InvoicePicker';
-import { Role } from './settlementApi';
+import { InvoiceSelect, invoiceRef } from './InvoicePicker';
+import { Role, settlementKeys, useOpenItems } from './settlementApi';
+import { orderConfirmations, orderWarnings } from './paymentWarnings';
+import { confirmingWarnings } from '../components/confirmingWarnings';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
+import { useRereadOnRefusal } from '../components/useRereadOnRefusal';
 import { decimalForApi } from '../format/typedNumber';
 import { decimalText } from '../format/money';
 
@@ -43,6 +46,9 @@ const lineFilters: readonly { readonly value: LineFilter; readonly label: Parame
   { value: 'unmatched', label: 'bank.filter.unmatched' },
   { value: 'explained', label: 'bank.filter.explained' },
 ];
+
+/** „OP nou” creeaza ordinul, il valideaza si valideaza linia, deci cere toate drepturile lor (UI-07). */
+const newOrderRights = ['Fin.PaymentOrder.Create', 'Fin.PaymentOrder.Validate', 'Fin.BankStatement.Validate'];
 
 interface PartDraft {
   readonly operationTypeId: number;
@@ -308,6 +314,7 @@ export function BankReconcilePage() {
                     id={current}
                     data={data}
                     canReconcile={user.permissions.includes('Fin.BankStatement.Reconcile')}
+                    canOrder={newOrderRights.every((right) => user.permissions.includes(right))}
                     onChanged={refresh}
                   />
                 )}
@@ -365,14 +372,19 @@ function LinePanel({
   id,
   data,
   canReconcile,
+  canOrder,
   onChanged,
 }: {
   readonly id: number;
   readonly data: BankReconciliation;
   readonly canReconcile: boolean;
+  readonly canOrder: boolean;
   readonly onChanged: () => Promise<void>;
 }) {
   const line = useBankLine(id);
+  const [isOrdering, setIsOrdering] = useState(false);
+  // Refuzul ordinului nou se tine aici: cand linia a fost explicata intre timp de altcineva, formularul lui nu mai ramane pe ecran.
+  const [orderError, setOrderError] = useState<string | undefined>();
   const detail = line.data;
   if (detail === undefined) {
     return line.isError ? (
@@ -383,7 +395,79 @@ function LinePanel({
       </p>
     );
   }
-  return <LineEditor key={detail.rowVersion} line={detail} data={data} canReconcile={canReconcile} onChanged={onChanged} />;
+  const supplierType = data.operationTypes.find((ty) => ty.code === 'PLATA-FURNIZOR');
+  const isOrderable =
+    canReconcile &&
+    canOrder &&
+    detail.amount.startsWith('-') &&
+    detail.matchStatus !== LineStatus.Explained &&
+    detail.matchStatus !== LineStatus.Validated &&
+    detail.partnerId != null;
+  // Linia explicata intre timp inchide formularul de tot: daca redevine nepotrivita, el nu se redeschide singur.
+  if (isOrdering && !isOrderable) {
+    setIsOrdering(false);
+  }
+  if (isOrdering && isOrderable && supplierType !== undefined && detail.partnerId != null) {
+    return (
+      <NewOrderForm
+        key={detail.partnerId}
+        line={detail}
+        partnerId={detail.partnerId}
+        typeId={supplierType.id}
+        accountId={data.treasuryAccountId}
+        error={orderError}
+        onError={setOrderError}
+        onDone={onChanged}
+        onClose={() => {
+          setOrderError(undefined);
+          setIsOrdering(false);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <ErrorBanner message={orderError} />
+      <LineEditor
+        key={detail.rowVersion}
+        line={detail}
+        data={data}
+        canReconcile={canReconcile}
+        // Refuzul ordinului tine pana la urmatoarea scriere reusita sau pana la un alt ordin.
+        onChanged={async () => {
+          setOrderError(undefined);
+          await onChanged();
+        }}
+        // Ordinul nou inlocuieste explicatia liniei, deci si pe cea nesalvata.
+        onNewOrder={
+          isOrderable
+            ? () =>
+                unsavedChanges.whenDiscarded(() => {
+                  setOrderError(undefined);
+                  setIsOrdering(true);
+                }, 'form')
+            : undefined
+        }
+      />
+    </>
+  );
+}
+
+/** Linia de extras cum a venit de la banca: suma, contrapartida, starea si detaliile platii. */
+function LineHead({ line }: { readonly line: BankLineDetail }) {
+  return (
+    <>
+      <h2>
+        {`${formatAmount(line.amount)} ${line.currencyCode}`} · {line.partnerName ?? line.counterpartyName ?? '—'}{' '}
+        <span className={lineStatusPill(line.matchStatus)}>{t(lineStatusLabel(line.matchStatus))}</span>
+      </h2>
+      <p className="muted small">
+        {t('bank.bankData', { date: isoToRo(line.bookingDate), reference: line.bankReference })}
+        {line.counterpartyIban == null ? '' : ` · IBAN ${line.counterpartyIban}`}
+      </p>
+      <p className="mono small">{line.remittanceInfo}</p>
+    </>
+  );
 }
 
 function LineEditor({
@@ -391,11 +475,14 @@ function LineEditor({
   data,
   canReconcile,
   onChanged,
+  onNewOrder,
 }: {
   readonly line: BankLineDetail;
   readonly data: BankReconciliation;
   readonly canReconcile: boolean;
   readonly onChanged: () => Promise<void>;
+  /** Deschide „OP nou”; lipseste cand din linie nu se poate face un ordin. */
+  readonly onNewOrder: (() => void) | undefined;
 }) {
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
@@ -459,15 +546,7 @@ function LineEditor({
 
   return (
     <div className="bank-line">
-      <h2>
-        {`${formatAmount(line.amount)} ${line.currencyCode}`} · {line.partnerName ?? line.counterpartyName ?? '—'}{' '}
-        <span className={lineStatusPill(line.matchStatus)}>{t(lineStatusLabel(line.matchStatus))}</span>
-      </h2>
-      <p className="muted small">
-        {t('bank.bankData', { date: isoToRo(line.bookingDate), reference: line.bankReference })}
-        {line.counterpartyIban == null ? '' : ` · IBAN ${line.counterpartyIban}`}
-      </p>
-      <p className="mono small">{line.remittanceInfo}</p>
+      <LineHead line={line} />
 
       {(line.suggestions ?? []).length > 0 && (
         <>
@@ -568,6 +647,7 @@ function LineEditor({
                           role={Role.Customer}
                           label={t('order.col.invoice')}
                           disabled={locked}
+                          saved={line.parts}
                           onChange={(value) => update(index, { settlementRef: value })}
                         />
                       )}
@@ -666,8 +746,10 @@ function LineEditor({
               {t('bank.toClarifyButton')}
             </button>
           )}
-          {!incoming && line.matchStatus !== LineStatus.Explained && supplierType !== undefined && line.partnerId != null && (
-            <NewOrderButton line={line} typeId={supplierType.id} onDone={onChanged} />
+          {supplierType !== undefined && onNewOrder !== undefined && (
+            <button type="button" className="btn ghost" onClick={onNewOrder}>
+              {t('bank.newOrder')}
+            </button>
           )}
           <button type="button" className="btn primary" disabled={parts.length > 0 && rest !== '0.00'} onClick={() => void save(parts)}>
             {t('bank.saveExplanation')}
@@ -678,44 +760,116 @@ function LineEditor({
   );
 }
 
-/** „OP nou” din linie (F2 4.2a): OP-ul precompletat din linie, legat de factura data, validat și confirmat în același pas. */
-function NewOrderButton({ line, typeId, onDone }: { readonly line: BankLineDetail; readonly typeId: number; readonly onDone: () => Promise<void> }) {
+/** Cat tine referinta unei linii de ordin (`SettlementRef`); si numerele recunoscute, scrise ca „OI:id”, trebuie sa incapa. */
+const refLength = 100;
+
+/**
+ * „OP nou” din linie (F2 4.2a): ordinul precompletat din linie, legat de factura platita, validat si confirmat in acelasi pas. Factura se alege din cele
+ * deschise ale furnizorului, ca plata s-o stinga si ca o factura aflata pe un ordin in ciorna sa fie refuzata (R245); una inca neinregistrata se scrie.
+ */
+function NewOrderForm({
+  line,
+  partnerId,
+  typeId,
+  accountId,
+  error,
+  onError,
+  onDone,
+  onClose,
+}: {
+  readonly line: BankLineDetail;
+  readonly partnerId: number;
+  readonly typeId: number;
+  readonly accountId: number;
+  readonly error: string | undefined;
+  readonly onError: (message: string | undefined) => void;
+  readonly onDone: () => Promise<void>;
+  readonly onClose: () => void;
+}) {
   const { notify } = useNotifier();
   const exclusive = useExclusive();
-  // Ordinul nou înlocuiește explicația liniei, deci și pe cea nesalvată.
-  const create = exclusive(async (invoice: string) => {
+  const invoices = useOpenItems(partnerId, true, Role.Supplier);
+  // Lista reconcilierii se reciteste cu linia: altfel stanga ar arata-o nepotrivita, iar dreapta explicata.
+  const rereadOnRefusal = useRereadOnRefusal(bankKeys.line(line.id), bankKeys.reconciliation(accountId), settlementKeys.partner(partnerId));
+  const [invoice, setInvoice] = useState<string | null>(null);
+  const [number, setNumber] = useState('');
+  const guard = useDraftGuard([invoice, number.trim()]);
+  const create = exclusive(async () => {
+    const typed = invoice === null ? invoiceRef(number, invoices.data ?? []) : { ref: invoice };
+    if ('ambiguous' in typed) {
+      onError(t('bank.newOrder.ambiguous', { number: typed.ambiguous }));
+      return;
+    }
+    const settlementRef = typed.ref;
+    if (settlementRef === '' || settlementRef.length > refLength) {
+      onError(settlementRef === '' ? t('bank.newOrder.missing') : t('bank.newOrder.tooMany'));
+      return;
+    }
+    onError(undefined);
     try {
-      unwrap(
-        await api.POST('/api/finance/bank-statement-lines/{id}/payment-order', {
-          params: { path: { id: line.id } },
-          body: {
-            bankStatementLineId: line.id,
-            lineRowVersion: line.rowVersion,
-            purpose: 1,
-            partnerId: line.partnerId ?? null,
-            employeeId: null,
-            partnerBankAccountId: null,
-            beneficiaryFiscalCode: null,
-            budgetObligationRef: null,
-            lines: [{ operationTypeId: typeId, amount: line.amount.slice(1), settlementRef: invoice, costCenterId: null, projectId: null }],
-            confirmAnafInactive: false,
-            confirmWarnings: false,
-          },
-        }),
+      await rereadOnRefusal(() =>
+        confirmingWarnings(orderWarnings(), async (confirmed) =>
+          unwrap(
+            await api.POST('/api/finance/bank-statement-lines/{id}/payment-order', {
+              params: { path: { id: line.id } },
+              body: {
+                bankStatementLineId: line.id,
+                lineRowVersion: line.rowVersion,
+                purpose: 1,
+                partnerId,
+                employeeId: null,
+                partnerBankAccountId: null,
+                beneficiaryFiscalCode: null,
+                budgetObligationRef: null,
+                lines: [{ operationTypeId: typeId, amount: line.amount.slice(1), settlementRef, costCenterId: null, projectId: null }],
+                ...orderConfirmations(confirmed),
+              },
+            }),
+          ),
+        ),
       );
+      guard.markClean();
       notify(t('bank.newOrder.done'));
       await onDone();
+      onClose();
     } catch (e) {
-      notify(e instanceof Error ? e.message : t('common.notSaved'), 'error');
+      onError(e instanceof Error ? e.message : t('common.notSaved'));
     }
-  }, 'form');
-  const start = () => {
-    const invoice = window.prompt(t('bank.newOrder.invoice'))?.trim() ?? '';
-    if (invoice !== '') void create(invoice);
-  };
+  });
   return (
-    <button type="button" className="btn ghost" onClick={start}>
-      {t('bank.newOrder')}
-    </button>
+    <div className="bank-line">
+      <LineHead line={line} />
+      <h3 className="section-title">{t('bank.newOrder')}</h3>
+      {invoices.isError && <LoadError message={invoices.error.message} onRetry={() => void invoices.refetch()} />}
+      <div className="order-from-invoices">
+        <label>
+          {t('bank.newOrder.invoice')}
+          <InvoiceSelect
+            value={invoice}
+            partnerId={partnerId}
+            role={Role.Supplier}
+            label={t('bank.newOrder.invoice')}
+            emptyText={t('bank.newOrder.notListed')}
+            onChange={setInvoice}
+          />
+        </label>
+        {invoice === null && (
+          <label>
+            {t('bank.newOrder.number')}
+            <input className="cell-input" value={number} maxLength={refLength} onChange={(e) => setNumber(e.target.value)} />
+          </label>
+        )}
+      </div>
+      <ErrorBanner message={error} />
+      <div className="actions">
+        <button type="button" className="btn ghost" onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+        {/* Pana nu se citesc facturile deschise, un numar scris nu se poate recunoaste. */}
+        <button type="button" className="btn primary" disabled={invoices.data === undefined} onClick={() => void create()}>
+          {t('bank.newOrder.create')}
+        </button>
+      </div>
+    </div>
   );
 }

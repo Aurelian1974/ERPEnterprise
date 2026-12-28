@@ -23,8 +23,10 @@ public enum PenaltyLineKind : byte
     FixedRecoveryCost = 2,
 }
 
+/// <summary>O scadenta de penalizat: AlreadyCharged = cerut deja pe rata ei; InvoiceCharged = cerut deja pe toata factura, din InvoiceAmount.</summary>
 public sealed record PenaltySourceItem(long OpenItemId, int PartnerId, string PartnerName, string DocumentNo, DateOnly DueDate, decimal Amount, string CurrencyCode,
-    decimal RatePerDay, int GraceDays, bool CapAtPrincipal, bool ApplyFixedRecoveryCost, decimal AlreadyCharged, DateOnly? ChargedThrough, bool HasFixedCost);
+    decimal RatePerDay, int GraceDays, bool CapAtPrincipal, bool ApplyFixedRecoveryCost, decimal AlreadyCharged, DateOnly? ChargedThrough, bool HasFixedCost,
+    decimal InvoiceAmount, decimal InvoiceCharged);
 
 public sealed record PenaltySources(IReadOnlyList<PenaltySourceItem> Items, ILookup<long, (DateOnly Date, decimal Amount)> Payments, int DisputedCount,
     IReadOnlyList<ReferenceRate> Rates);
@@ -79,18 +81,26 @@ internal static class PenaltyCalculator
 
     /// <summary>
     /// Liniile calculului (F3 3.10): intervalele fiecarei partide, in ordinea partenerilor si a scadentelor, apoi suma fixa de 40 EUR pe factura
-    /// penalizata, o singura data, cand profilul o cere.
+    /// penalizata, o singura data, cand profilul o cere. La o factura in rate, fiecare rata are intervalele ei (R254).
     /// </summary>
     public static IReadOnlyList<PenaltyLineRecord> Build(PenaltySources sources, DateOnly from, DateOnly to, PrecisionInfo amounts)
     {
         var lines = new List<PenaltyLineRecord>();
+        // Valoarea ratelor dinainte ale facturii, penalitatile cerute acum pe ea si facturile care au primit deja suma fixa.
+        var before = new Dictionary<long, decimal>();
+        var charged = new Dictionary<long, decimal>();
+        var withFixedCost = new HashSet<long>();
         foreach (var i in sources.Items)
         {
+            var payments = PenaltyRules.PaymentsOf(sources.Payments[i.OpenItemId], before.GetValueOrDefault(i.OpenItemId), i.Amount);
+            before[i.OpenItemId] = before.GetValueOrDefault(i.OpenItemId) + i.Amount;
+            // Plafonul ratei e si cel ramas din factura: un calcul facut pe toata factura sau unul de dinaintea plafonului a putut cere mai mult decat o rata.
+            var invoiceRoom = i.InvoiceAmount - i.InvoiceCharged - charged.GetValueOrDefault(i.OpenItemId);
             IReadOnlyList<PenaltyInterval> intervals;
             try
             {
-                intervals = PenaltyRules.Calculate(new PenaltyItem(i.OpenItemId, i.DueDate, i.Amount, sources.Payments[i.OpenItemId].ToList(), i.GraceDays, i.RatePerDay,
-                    i.CapAtPrincipal, i.AlreadyCharged, i.ChargedThrough), from, to, sources.Rates, amounts);
+                intervals = PenaltyRules.Calculate(new PenaltyItem(i.OpenItemId, i.DueDate, i.Amount, payments, i.GraceDays, i.RatePerDay,
+                    i.CapAtPrincipal, Math.Max(i.AlreadyCharged, i.Amount - invoiceRoom), i.ChargedThrough), from, to, sources.Rates, amounts);
             }
             catch (ReferenceRateMissingException e)
             {
@@ -98,9 +108,10 @@ internal static class PenaltyCalculator
                     $"{e.Message} Adăugați rata de referință BNR (dobânda legală se aplică partenerilor fără penalitate în contract).");
             }
 
+            charged[i.OpenItemId] = charged.GetValueOrDefault(i.OpenItemId) + intervals.Sum(p => p.PenaltyAmount);
             lines.AddRange(intervals.Select(p => new PenaltyLineRecord(0, PenaltyLineKind.Interval, i.PartnerId, i.OpenItemId, i.DueDate, p.From, p.To, p.Days,
                 p.BaseAmount, i.CurrencyCode, p.RatePerDay, p.AnnualRate, p.PenaltyAmount)));
-            if (intervals.Count > 0 && i.ApplyFixedRecoveryCost && !i.HasFixedCost)
+            if (intervals.Count > 0 && i.ApplyFixedRecoveryCost && !i.HasFixedCost && withFixedCost.Add(i.OpenItemId))
             {
                 lines.Add(new PenaltyLineRecord(0, PenaltyLineKind.FixedRecoveryCost, i.PartnerId, i.OpenItemId, i.DueDate, null, null, 0, i.Amount, "EUR", null, null,
                     PenaltyRules.FixedRecoveryCostEur));

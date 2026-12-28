@@ -23,7 +23,11 @@ public sealed record PaymentOrderDraft(int? Id, int TreasuryAccountId, DateOnly 
 public sealed record PaymentOrderVersion(int Id, byte[] RowVersion);
 
 public sealed record PaymentOrderLineDto(long Id, short LineNumber, int OperationTypeId, string OperationTypeCode, string OperationTypeName, string? SettlementRef,
-    string Amount, int? CostCenterId, int? ProjectId);
+    string Amount, int? CostCenterId, int? ProjectId)
+{
+    /// <summary>Referinta aratata omului: numarul facturii (al furnizorului, daca se stie) in locul lui „OI:&lt;id&gt;”; textul liber ramane cum e scris.</summary>
+    public string? InvoiceText { get; init; }
+}
 
 public sealed record PaymentOrderDetailDto(int Id, int TreasuryAccountId, string AccountCode, string? Number, DateOnly DocumentDate, DateOnly RequestedExecutionDate,
     bool IsUrgent, PaymentOrderOrigin Origin, PaymentPurpose Purpose, int? PartnerId, string? PartnerName, bool PartnerAnafInactive, int? EmployeeId,
@@ -129,7 +133,8 @@ internal sealed class PaymentOrderLineInputValidator : AbstractValidator<Payment
     public PaymentOrderLineInputValidator()
     {
         RuleFor(l => l.Amount).Must(a => Money.TryParse(a, out var v) && v > 0).WithMessage("Suma liniei este pozitivă, cu cel mult 2 zecimale.");
-        RuleFor(l => l.SettlementRef).MaximumLength(100);
+        RuleFor(l => l.SettlementRef).MaximumLength(100).Must(Settlement.TreasurySettlement.IsReadable)
+            .WithMessage("Facturile indicate se scriu „OI:<număr>”, despărțite prin virgulă, fiecare o singură dată.");
     }
 }
 
@@ -139,10 +144,11 @@ public sealed class PaymentOrderWorkflow(IPaymentOrderStore store, INumberSeries
 {
     /// <summary>
     /// Valideaza un OP ciorna (F2 3.6 regula 2): partenerul inactiv la ANAF cere confirmare (regula 4), perioada documentului deschisa,
-    /// numarul din seria OP, apoi PlataInregistrata (cate o intrare pe linie) in aceeasi tranzactie.
+    /// numarul din seria OP, apoi PlataInregistrata (cate o intrare pe linie) in aceeasi tranzactie. ConfirmedInvoices = avertizarile facturilor trecute
+    /// prin confirmare (F3 4.2), pentru auditul comenzii.
     /// </summary>
-    public async Task<(PaymentOrderState Order, string Number, byte[] RowVersion)> ValidateAsync(int id, byte[] rowVersion, bool confirmAnafInactive,
-        CancellationToken ct, bool confirmWarnings = false)
+    public async Task<(PaymentOrderState Order, string Number, byte[] RowVersion, IReadOnlyList<Settlement.ConfirmedInvoiceWarning> ConfirmedInvoices)> ValidateAsync(
+        int id, byte[] rowVersion, bool confirmAnafInactive, CancellationToken ct, bool confirmWarnings = false)
     {
         var state = await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw PaymentOrderErrors.NotFound();
         var order = state.Order;
@@ -170,11 +176,11 @@ public sealed class PaymentOrderWorkflow(IPaymentOrderStore store, INumberSeries
             CompanyId = context.CompanyId,
         }, ct).ConfigureAwait(false);
         // Legarea de factura stinge factura prin F3, in aceeasi tranzactie (F2 4.2 pasul 2, F3 4.2).
-        await settlement.RegisterAsync(new Settlement.TreasurySettlementDocument(context.CompanyId, PaymentOrderRules.DocumentType, order.Id, number,
+        var warnings = await settlement.RegisterAsync(new Settlement.TreasurySettlementDocument(context.CompanyId, PaymentOrderRules.DocumentType, order.Id, number,
             order.DocumentDate, order.CurrencyCode, rate.PerUnit,
             state.Lines.Select((l, i) => new Settlement.TreasurySettlementLine(l.LineNumber.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 codes[l.LineNumber], order.PartnerId, l.Amount, ron[i], l.SettlementRef)).ToList(), confirmWarnings), ct).ConfigureAwait(false);
-        return (state, number, version);
+        return (state, number, version, warnings);
     }
 }
 
@@ -233,19 +239,20 @@ internal sealed class SavePaymentOrderValidator : AbstractValidator<SavePaymentO
     }
 }
 
-internal sealed class SavePaymentOrderHandler(IPaymentOrderStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SavePaymentOrder, FinanceSaved>
+internal sealed class SavePaymentOrderHandler(IPaymentOrderStore store, Settlement.ISettlementStore settlement, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<SavePaymentOrder, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(SavePaymentOrder request, CancellationToken cancellationToken)
     {
         var lines = PaymentOrderErrors.Lines(request.Lines);
         static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         var freeIban = request.PartnerBankAccountId is null;
+        var remittance = Clean(request.RemittanceInfo) ?? await settlement.RemittanceAsync(context.CompanyId, lines, 140, cancellationToken).ConfigureAwait(false);
         var draft = new PaymentOrderDraft(request.Id, request.TreasuryAccountId, request.DocumentDate, request.RequestedExecutionDate, request.IsUrgent,
             PaymentOrderOrigin.PaymentOrders, request.Purpose, request.PartnerId, request.EmployeeId, request.PartnerBankAccountId, Clean(request.BeneficiaryName),
             freeIban ? BankStatementRules.NormalizeIban(request.BeneficiaryIban) : null, Clean(request.BeneficiaryBic)?.ToUpperInvariant(),
             Clean(request.BeneficiaryFiscalCode), context.HasPermission(FinancePermissions.PaymentOrderFreeIban),
-            Clean(request.RemittanceInfo) ?? PaymentOrderRules.Remittance(lines.Select(l => l.SettlementRef), 140), Clean(request.BudgetObligationRef), null, lines,
-            request.RowVersion);
+            remittance, Clean(request.BudgetObligationRef), null, lines, request.RowVersion);
         var saved = await store.SaveAsync(context.CompanyId, draft, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.PaymentOrder", saved.Id, new
         {
@@ -256,16 +263,64 @@ internal sealed class SavePaymentOrderHandler(IPaymentOrderStore store, ICurrent
     }
 }
 
+internal static class PaymentRemittance
+{
+    /// <summary>
+    /// Detaliile platii compuse din facturile liniilor (F2 3.6): „OI:&lt;id&gt;” devine numarul facturii (al furnizorului, daca se stie), iar textul liber ramane
+    /// cum e scris. Null cand nicio linie nu indica o factura.
+    /// </summary>
+    public static async Task<string?> RemittanceAsync(this Settlement.ISettlementStore settlement, int companyId, IReadOnlyList<PaymentOrderLineRecord> lines, int maxLength,
+        CancellationToken ct)
+    {
+        var ids = lines.SelectMany(l => Settlement.TreasurySettlement.Targets(l.SettlementRef)).Distinct().ToList();
+        var numbers = ids.Count == 0 ? []
+            : (await settlement.InvoicesToPayAsync(companyId, ids, [], null, ct).ConfigureAwait(false)).ToDictionary(i => i.OpenItemId, i => i.PaidNumber);
+        return PaymentOrderRules.Remittance(lines.SelectMany(l => Settlement.TreasurySettlement.Targets(l.SettlementRef) is { Count: > 0 } targets
+            ? targets.Select(id => numbers.GetValueOrDefault(id)) : [l.SettlementRef]), maxLength);
+    }
+}
+
+/// <summary>Verificarea facturilor si a ratelor alese in Scadentar, aceeasi pentru ordinele de plata si pentru propunerea de plata.</summary>
+internal static class ChosenInvoices
+{
+    /// <summary>De ce factura aleasa nu se poate plati; null cand se poate.</summary>
+    public static string? Refusal(Settlement.InvoiceToPay i) =>
+        i.Role != Contracts.Settlement.PartnerRole.Supplier || i.OpenAmount <= 0 ? "nu este o datorie deschisă"
+        : i.IsDisputed ? "este în litigiu"
+        : i.IsBlockedForPayment ? "este blocată la plată"
+        : i.PartnerBlocked ? "furnizorul este blocat la plată"
+        : i.DueDrafted > 0 ? "este deja pe un ordin de plată în ciornă" : null;
+
+    /// <summary>
+    /// Toate motivele de refuz, cu numele facturilor: ce s-a ales si nu se mai poate plati se spune, nu se lasa tacut deoparte. O rata a altei facturi sau a
+    /// altei firme nu se potriveste cu nicio factura aleasa (R251).
+    /// </summary>
+    public static List<string> Problems(IReadOnlyList<Settlement.InvoiceToPay> invoices, IReadOnlyList<long> openItemIds, IReadOnlyList<long> schedules)
+    {
+        var problems = openItemIds.Where(id => invoices.All(i => i.OpenItemId != id)).Select(id => $"partida {id} nu există").ToList();
+        problems.AddRange(invoices.Select(i => (Invoice: i, Reason: Refusal(i))).Where(x => x.Reason is not null)
+            .Select(x => $"{x.Invoice.DocumentNo} ({x.Invoice.PartnerName}) {x.Reason}"));
+        if (invoices.Sum(i => i.ChosenSchedules) != schedules.Count)
+        {
+            problems.Add("o rată aleasă nu mai este de plată; reîncărcați lista");
+        }
+
+        return problems;
+    }
+}
+
 /// <summary>
 /// „Din facturi scadente” (F2 11, F3 macheta f3-04 „Creeaza OP-uri”): cate un OP ciorna pe furnizor, in contul ales, cu o linie
-/// PLATA-FURNIZOR pe fiecare factura (restul ei, legat prin „OI:id”), beneficiarul din contul bancar al partenerului in moneda facturii. Facturile
-/// in litigiu, blocate la plata, de la un furnizor blocat, fara cont bancar sau care nu sunt datorii deschise sunt refuzate, cu numele lor.
+/// PLATA-FURNIZOR pe fiecare factura (restul ei sau, la o factura in rate, suma ratelor alese din ScheduleIds; R251; legata prin „OI:id”), beneficiarul din contul bancar al partenerului in moneda facturii. Facturile
+/// in litigiu, blocate la plata, de la un furnizor blocat, fara cont bancar, aflate deja pe un OP in ciorna (R245) sau care nu sunt datorii deschise sunt
+/// refuzate, cu numele lor.
 /// OP-urile se valideaza apoi pe rand (cu avertizarile ANAF si SPV).
 /// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PaymentOrderCreate)]
 [Audited("Fin.PaymentOrder.CreateFromInvoices")]
-public sealed record CreatePaymentOrdersFromInvoices(int TreasuryAccountId, IReadOnlyList<long> OpenItemIds) : ICommand<IReadOnlyList<int>>;
+public sealed record CreatePaymentOrdersFromInvoices(int TreasuryAccountId, IReadOnlyList<long> OpenItemIds, IReadOnlyList<long>? ScheduleIds = null)
+    : ICommand<IReadOnlyList<int>>;
 
 internal sealed class CreatePaymentOrdersFromInvoicesValidator : AbstractValidator<CreatePaymentOrdersFromInvoices>
 {
@@ -279,22 +334,12 @@ internal sealed class CreatePaymentOrdersFromInvoicesHandler(IPaymentOrderStore 
 {
     public async Task<IReadOnlyList<int>> Handle(CreatePaymentOrdersFromInvoices request, CancellationToken cancellationToken)
     {
-        var invoices = await blocks.MarkAsync(await settlement.InvoicesToPayAsync(context.CompanyId, request.OpenItemIds, cancellationToken).ConfigureAwait(false),
+        var schedules = (request.ScheduleIds ?? []).Distinct().ToList();
+        var invoices = await blocks.MarkAsync(await settlement.InvoicesToPayAsync(context.CompanyId, request.OpenItemIds, schedules, null, cancellationToken).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
-        var problems = request.OpenItemIds.Where(id => invoices.All(i => i.OpenItemId != id)).Select(id => $"partida {id} nu există").ToList();
-        foreach (var i in invoices)
-        {
-            var reason = i.Role != Contracts.Settlement.PartnerRole.Supplier || i.OpenAmount <= 0 ? "nu este o datorie deschisă"
-                : i.IsDisputed ? "este în litigiu"
-                : i.IsBlockedForPayment ? "este blocată la plată"
-                : i.PartnerBlocked ? "furnizorul este blocat la plată"
-                : i.PartnerBankAccountId is null ? $"furnizorul nu are cont bancar în {i.CurrencyCode}" : null;
-            if (reason is not null)
-            {
-                problems.Add($"{i.DocumentNo} ({i.PartnerName}) {reason}");
-            }
-        }
-
+        var problems = ChosenInvoices.Problems(invoices, request.OpenItemIds, schedules);
+        problems.AddRange(invoices.Where(i => ChosenInvoices.Refusal(i) is null && i.PartnerBankAccountId is null)
+            .Select(i => $"{i.DocumentNo} ({i.PartnerName}) furnizorul nu are cont bancar în {i.CurrencyCode}"));
         if (problems.Count > 0)
         {
             throw Settlement.SettlementErrors.Invalid("openItemIds", "Nu se pot crea ordinele de plată: " + string.Join("; ", problems) + ".");
@@ -305,15 +350,15 @@ internal sealed class CreatePaymentOrdersFromInvoicesHandler(IPaymentOrderStore 
         var created = new List<int>();
         foreach (var group in invoices.GroupBy(i => (i.PartnerId, i.PartnerBankAccountId, i.CurrencyCode)))
         {
-            var lines = group.Select((i, n) => new PaymentOrderLineRecord((short)(n + 1), type, Settlement.TreasurySettlement.Reference([i.OpenItemId]), i.OpenAmount,
+            var lines = group.Select((i, n) => new PaymentOrderLineRecord((short)(n + 1), type, Settlement.TreasurySettlement.Reference([i.OpenItemId]), i.DueAmount,
                 null, null)).ToList();
             var draft = new PaymentOrderDraft(null, request.TreasuryAccountId, today, today, false, PaymentOrderOrigin.PaymentOrders, PaymentPurpose.Suppliers,
                 group.Key.PartnerId, null, group.Key.PartnerBankAccountId, null, null, null, null, false,
-                PaymentOrderRules.Remittance(group.Select(i => i.DocumentNo), 140), null, null, lines, null);
+                PaymentOrderRules.Remittance(group.Select(i => i.PaidNumber), 140), null, null, lines, null);
             created.Add((await store.SaveAsync(context.CompanyId, draft, context.UserId, cancellationToken).ConfigureAwait(false)).Id);
         }
 
-        audit.Describe("Fin.PaymentOrder", null, new { request.TreasuryAccountId, Orders = created, Invoices = request.OpenItemIds });
+        audit.Describe("Fin.PaymentOrder", null, new { request.TreasuryAccountId, Orders = created, Invoices = request.OpenItemIds, request.ScheduleIds });
         return created;
     }
 }
@@ -337,7 +382,8 @@ internal sealed class DeletePaymentOrderHandler(IPaymentOrderStore store, ICurre
 /// <summary>
 /// Valideaza un OP la legarea de obiectul platii (F2 3.6 regula 2, comanda LinkPaymentOrderSettlement din F2 6): liniile acopera suma si au
 /// factura (SettlementRef, pana la lista facturilor deschise din F3), partenerul, angajatul sau obligatia (51221, 51216); primeste numar,
-/// publica PlataInregistrata si devine Neconfirmat. Partenerul inactiv la ANAF cere ConfirmAnafInactive (auditat).
+/// publica PlataInregistrata si devine Neconfirmat. Partenerul inactiv la ANAF cere ConfirmAnafInactive, iar factura neprimita in SPV sau in litigiu
+/// (F3 3.8, 4.2) cere ConfirmWarnings; amandoua confirmarile intra in audit.
 /// </summary>
 [Module(FinanceModule.Code)]
 [RequiresPermission(FinancePermissions.PaymentOrderValidate)]
@@ -348,12 +394,12 @@ internal sealed class ValidatePaymentOrderHandler(PaymentOrderWorkflow workflow,
 {
     public async Task<FinanceSaved> Handle(ValidatePaymentOrder request, CancellationToken cancellationToken)
     {
-        var (state, number, version) = await workflow.ValidateAsync(request.Id, request.RowVersion, request.ConfirmAnafInactive, cancellationToken,
-            request.ConfirmWarnings)
-            .ConfigureAwait(false);
+        var (state, number, version, confirmedInvoices) = await workflow.ValidateAsync(request.Id, request.RowVersion, request.ConfirmAnafInactive, cancellationToken,
+            request.ConfirmWarnings).ConfigureAwait(false);
         audit.Describe("Fin.PaymentOrder", request.Id, new
         {
             Number = number, state.Order.Amount, state.Order.PartnerId, AnafInactiveConfirmed = state.Order.PartnerAnafInactive && request.ConfirmAnafInactive,
+            ConfirmedInvoices = confirmedInvoices,
         });
         return new FinanceSaved(request.Id, version);
     }
@@ -463,7 +509,7 @@ internal sealed class CreatePaymentOrderFromStatementLineValidator : AbstractVal
 }
 
 internal sealed class CreatePaymentOrderFromStatementLineHandler(IPaymentOrderStore store, IBankStatementLineStore lines, PaymentOrderWorkflow workflow,
-    BankLineValidation validation, ICurrentContext context, IAuditScope audit) : ICommandHandler<CreatePaymentOrderFromStatementLine, FinanceSaved>
+    Settlement.ISettlementStore settlement, BankLineValidation validation, ICurrentContext context, IAuditScope audit) : ICommandHandler<CreatePaymentOrderFromStatementLine, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(CreatePaymentOrderFromStatementLine request, CancellationToken cancellationToken)
     {
@@ -489,10 +535,11 @@ internal sealed class CreatePaymentOrderFromStatementLineHandler(IPaymentOrderSt
         var draft = new PaymentOrderDraft(null, line.TreasuryAccountId, line.BookingDate, line.BookingDate, false, PaymentOrderOrigin.BankStatement,
             request.Purpose, request.PartnerId, request.EmployeeId, request.PartnerBankAccountId, line.CounterpartyName ?? line.PartnerName ?? "Beneficiar",
             line.CounterpartyIban ?? "-", null, request.BeneficiaryFiscalCode?.Trim(), true,
-            PaymentOrderRules.Remittance(orderLines.Select(l => l.SettlementRef), 500) ?? line.RemittanceInfo, request.BudgetObligationRef?.Trim(), null,
+            await settlement.RemittanceAsync(context.CompanyId, orderLines, 500, cancellationToken).ConfigureAwait(false) ?? line.RemittanceInfo,
+            request.BudgetObligationRef?.Trim(), null,
             orderLines, null);
         var saved = await store.SaveAsync(context.CompanyId, draft, context.UserId, cancellationToken).ConfigureAwait(false);
-        var (state, number, version) = await workflow.ValidateAsync(saved.Id, saved.RowVersion, request.ConfirmAnafInactive, cancellationToken,
+        var (state, number, version, confirmedInvoices) = await workflow.ValidateAsync(saved.Id, saved.RowVersion, request.ConfirmAnafInactive, cancellationToken,
             request.ConfirmWarnings).ConfigureAwait(false);
 
         var codes = state.Order.Lines.ToDictionary(l => l.LineNumber, l => l.OperationTypeId);
@@ -501,7 +548,11 @@ internal sealed class CreatePaymentOrderFromStatementLineHandler(IPaymentOrderSt
         var lineVersion = await lines.ExplainAsync(context.CompanyId, line.Id, parts, request.LineRowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         await validation.ValidateAsync([new BankLineVersion(line.Id, lineVersion)], cancellationToken).ConfigureAwait(false);
 
-        audit.Describe("Fin.PaymentOrder", saved.Id, new { Number = number, line.Id, Amount = -line.Amount, request.PartnerId });
+        audit.Describe("Fin.PaymentOrder", saved.Id, new
+        {
+            Number = number, line.Id, Amount = -line.Amount, request.PartnerId,
+            AnafInactiveConfirmed = state.Order.PartnerAnafInactive && request.ConfirmAnafInactive, ConfirmedInvoices = confirmedInvoices,
+        });
         return new FinanceSaved(saved.Id, version);
     }
 }

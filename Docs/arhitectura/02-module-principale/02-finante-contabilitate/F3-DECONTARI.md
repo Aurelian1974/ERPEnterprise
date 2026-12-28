@@ -63,6 +63,7 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3 (`SQL-07
 | `SourceModule`, `SourceDocumentType`, `SourceDocumentId` | text, text, `bigint` | Documentul de origine (`Sales.Invoice`, `Purchasing.SupplierInvoice`, `Finance.PaymentOrder`, `Finance.CashDocument`, `Finance.BankStatementLine`...); unic împreună cu `SourceLineKey` |
 | `SourceLineKey` | `nvarchar(50)` | Partea din document (de exemplu linia de OP sau partea liniei de extras); gol pentru facturi |
 | `DocumentNo`, `DocumentDate`, `AccountingDate` | | Copiate din sursă |
+| `SupplierDocNo` | `nvarchar(40)` | Numărul scris de furnizor pe factură (A5 5.1), pe lângă `DocumentNo`, numărul intern al înregistrării: după el se recunoaște factura în extrasul de cont și el apare în detaliile plății (F2 3.6; R245). Gol la celelalte partide și la facturile validate înainte de 28.12.2026 |
 | `DueDate` | `date` | Scadența; pentru plăți = data documentului. Mai multe scadențe în `OpenItemSchedule` |
 | `CurrencyCode`, `ExchangeRate` | | Moneda și cursul documentului de origine |
 | `Amount`, `AmountRon` | `decimal(19,2)` | Valoarea cu semn (convenția de mai sus), în monedă și în lei |
@@ -76,7 +77,7 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3 (`SQL-07
 | `ClosedAt` | `date` | Data alocării care a adus restul la zero; folosit în vechime și penalități |
 | `ReversalOfId` | FK | La facturile storno, factura stornată |
 
-`OpenItemSchedule` (scadențe în rate): `OpenItemId`, `DueDate`, `Amount`, `OpenAmount`. Alocarea stinge ratele în ordinea scadenței. O partidă fără rânduri în `OpenItemSchedule` are o singură scadență, `DueDate`.
+`OpenItemSchedule` (scadențe în rate): `OpenItemId`, `DueDate`, `Amount`, `OpenAmount`. Alocarea stinge ratele în ordinea scadenței, oricare rată ar fi fost aleasă la plată; în Scadențar, în propunerile de plată și în prognoză fiecare rată intră cu scadența și restul ei (R251). La fel se numără restanța și vechimea (solduri, fișa partenerului, blocarea la vânzare), penalitățile, istoricul de plată și expunerea valutară: la orice dată, restul facturii e al ultimelor rate (`fin.fn_OpenItem_DueParts`, R254). O partidă fără rânduri în `OpenItemSchedule` are o singură scadență, `DueDate`.
 
 **Cum se nasc partidele:**
 
@@ -192,13 +193,13 @@ Motivul regulii: din 2024 facturile între firme din România trebuie să treac�
 
 **Antet**: `CompanyId`, `Number`, `CalculationDate`, `PeriodFrom`, `PeriodTo`, `PartnerId` (opțional: toți partenerii), `Status` (Ciornă, Aprobat, Facturat, Anulat).
 
-**Linie**: `OpenItemId`, `DueDate`, `PaidDate` (sau data calculului, dacă e încă neplătită), `BaseAmount` (restul de plată pe fiecare interval), `Days`, `RatePerDay` sau `AnnualRate`, `PenaltyAmount`, `FixedRecoveryCost`.
+**Linie**: `OpenItemId`, `DueDate`, `PaidDate` (sau data calculului, dacă e încă neplătită), `BaseAmount` (restul de plată pe fiecare interval), `Days`, `RatePerDay` sau `AnnualRate`, `PenaltyAmount`, `FixedRecoveryCost`, `IsInstalment` (linia unei rate, nu a întregii facturi).
 
 Reguli:
 
-1. Penalitatea se calculează pe fiecare interval în care restul de plată a fost constant, de la `DueDate + PenaltyGraceDays + 1` până la data fiecărei alocări (plățile parțiale micșorează baza).
+1. Penalitatea se calculează pe fiecare interval în care restul de plată a fost constant, de la `DueDate + PenaltyGraceDays + 1` până la data fiecărei alocări (plățile parțiale micșorează baza). La o factură în rate, fiecare rată are intervalele ei, de la scadența ei; alocările sting ratele în ordinea scadenței (R254).
 2. Rata vine din profilul partenerului (contract). Dacă profilul are 0, se aplică **dobânda legală penalizatoare** între profesioniști: rata de referință BNR + 8 puncte procentuale pe an (OG 13/2011), cu rata de referință valabilă în fiecare semestru, ținută în `fin.ReferenceRate` (`ValidFrom`, `Rate`, actualizată de echipa produsului sau manual).
-3. Opțional, valoarea totală a penalităților se plafonează la valoarea debitului, dacă așa prevede contractul (`PenaltyCapAtPrincipal` pe profil).
+3. Opțional, valoarea totală a penalităților se plafonează la valoarea debitului, dacă așa prevede contractul (`PenaltyCapAtPrincipal` pe profil); la o factură în rate, plafonul e pe rată și, împreună, pe factură. Un calcul făcut înainte de R254 pe toată factura (`IsInstalment = 0`) rămâne valabil: zilele lui nu se mai cer pe nicio rată, iar suma lui intră în plafonul facturii. Suma fixă de recuperare (`ApplyFixedRecoveryCost`) se cere o singură dată pe factură.
 4. Partidele în litigiu nu se penalizează.
 5. Aprobarea calculului publică `PenalitatiCalculate`, pe care Vânzări îl consumă ca să creeze factura de penalități ca ciornă (F3 nu poate apela Vânzări direct, pentru că Vânzări e deasupra Finanțelor, 02 „Dependențe”).
 
@@ -211,7 +212,7 @@ Reguli:
 3. Dacă partenerul are plăți nealocate și `AutoAllocationMode = 2`, F3 alocă automat plățile nealocate pe factura nouă (cele mai vechi întâi). Așa se închide automat avansul încasat înaintea facturii.
 4. O factură storno se alocă automat pe factura stornată (`Source = 4`).
 
-Conținutul minim cerut evenimentelor `FacturaEmisa` și `FacturaFurnizorValidata` (se va respecta în 02.03 și 02.04): `InvoiceId`, `PartnerId`, `Number`, `DocumentDate`, `AccountingDate`, `CurrencyCode`, `ExchangeRate`, `TotalAmount`, `TotalAmountRon`, `VatAmount`, `VatAmountRon`, `IsVatOnCollection`, `IsReversal`, `ReversedInvoiceId`, `IsAdvanceInvoice`, lista scadențelor `{DueDate, Amount}`, `CostCenterId`, `ProjectId`, `EInvoiceStatus`, `EInvoiceIndexNo`; la factura de furnizor cu TVA la încasare, opțional, `VatOnCollectionAmountRon` (TVA-ul trecut pe `4428`, 3.7; R131).
+Conținutul minim cerut evenimentelor `FacturaEmisa` și `FacturaFurnizorValidata` (se va respecta în 02.03 și 02.04): `InvoiceId`, `PartnerId`, `Number`, `SupplierDocNo` (opțional, la factura de furnizor: numărul ei, `Number` fiind cel intern), `DocumentDate`, `AccountingDate`, `CurrencyCode`, `ExchangeRate`, `TotalAmount`, `TotalAmountRon`, `VatAmount`, `VatAmountRon`, `IsVatOnCollection`, `IsReversal`, `ReversedInvoiceId`, `IsAdvanceInvoice`, lista scadențelor `{DueDate, Amount}`, `CostCenterId`, `ProjectId`, `EInvoiceStatus`, `EInvoiceIndexNo`; la factura de furnizor cu TVA la încasare, opțional, `VatOnCollectionAmountRon` (TVA-ul trecut pe `4428`, 3.7; R131).
 
 ### 4.2 Alocarea la încasare sau plată
 
@@ -222,7 +223,7 @@ Conținutul minim cerut evenimentelor `FacturaEmisa` și `FacturaFurnizorValidat
 5. Dacă alocarea închide o factură, F3 publică `FacturaAchitata` (Vânzări și Achiziții își actualizează starea, CRM vede istoricul).
 6. Stornarea plății (F1, F2) apelează `ISettlementService.ReversePaymentAsync`: alocările ei se desfac, iar facturile redevin deschise.
 
-Blocările se verifică înainte de alocare: factură de furnizor blocată la plată, furnizor blocat (în profilul firmei sau la plăți, pe fișa partenerului, comun tuturor firmelor; `PaymentBlocks`, R98, 17.12.2026), regula SPV (3.8), factură în litigiu. Toate dau o eroare clară (secțiunea 7) sau o avertizare care se confirmă, după caz.
+Blocările se verifică înainte de alocare: factură de furnizor blocată la plată, furnizor blocat (în profilul firmei sau la plăți, pe fișa partenerului, comun tuturor firmelor; `PaymentBlocks`, R98, 17.12.2026), regula SPV (3.8), factură în litigiu. Toate dau o eroare clară (secțiunea 7) sau o avertizare care se confirmă, după caz. Avertizările (factură neprimită în SPV, factură în litigiu, furnizor inactiv la ANAF, plafonul de numerar) se confirmă în ecranul care face plata, cu aceleași întrebări: ordinul de plată, „OP nou” din extras, documentul de casă, alocarea și efectul comercial (R245). Fiecare confirmare intră în audit, cu factura și avertizarea ei.
 
 ### 4.3 Alocarea manuală
 
@@ -395,6 +396,7 @@ CREATE TABLE fin.OpenItem (
     SourceDocumentId     bigint             NOT NULL,
     SourceLineKey        nvarchar(50)       NOT NULL CONSTRAINT DF_OpenItem_SourceLineKey DEFAULT (N''),
     DocumentNo           nvarchar(50)       NOT NULL,
+    SupplierDocNo        nvarchar(40)       NULL,
     DocumentDate         date               NOT NULL,
     AccountingDate       date               NOT NULL,
     DueDate              date               NOT NULL,
@@ -627,7 +629,7 @@ Tiparul comun: listă cu filtre → fișă cu tab-uri → istoric (`UI-08`). Mac
 | Solduri parteneri | Listă cu soldul pe client sau furnizor, restanța, vechimea maximă, plățile nealocate; filtre pe rol, restanțe, agent, grup | Deschide fișa partenerului |
 | Fișa partenerului (financiar) | Tab-uri: Partide deschise, Toate documentele, Alocări, Efecte, Confirmări, Profil financiar; în antet soldurile ca client și ca furnizor | Același ecran apare ca tab „Financiar” în fișa partenerului din Nucleu, dacă modulul e licențiat |
 | Alocare (lettraj) | Partener și rol; debit în stânga, credit în dreapta, cu rest; propuneri; diferența și ajustarea ei | Tastatură completă (`UI-09`) |
-| Scadențar | Calendar sau tabel pe zile cu încasări și plăți scadente; din el se pot crea OP-uri (F2) | — |
+| Scadențar | Calendar sau tabel pe zile cu încasări și plăți scadente; din el se pot crea OP-uri (F2). Factura aflată deja pe un OP ciornă e marcată și nu se poate bifa (F2 3.6 regula 8); la o factură în rate, fiecare rată are rândul ei și se bifează separat (regula 9) | — |
 | Compensări | Listă; fișa PV-ului cu partidele fiecărei părți și totalurile; tipărire, atașarea PV-ului semnat | Propunere automată pentru partenerii client și furnizor |
 | Efecte comerciale | Portofoliu pe stare și scadență; fișa efectului cu istoricul stărilor | — |
 | Confirmări de sold | Generare pe lot, trimitere, înregistrarea răspunsurilor | — |

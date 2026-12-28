@@ -49,6 +49,8 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3.
 
 **Linie** (`bigint`): `OpenItemId` (factura de furnizor din F3, sau o partidă de alt tip: salarii, obligații la buget, introduse ca partide în F3 de modulele lor), `PartnerId`, `DueDate`, `CurrencyCode`, `OpenAmount` (la data propunerii), `ProposedAmount`, `ProposedAmountRon`, `TreasuryAccountId` (contul sursă; implicit cel din antet, sau un cont în moneda facturii), `Priority`, `Warnings` (JSON `SQL-12`: furnizor inactiv ANAF, factură neprimită în SPV, plată parțială, sumă în altă monedă), `LineStatus` (1 Propusă, 2 Respinsă, 3 Generată), `RejectReason`, `PaymentOrderId` (OP-ul generat).
 
+**Rate alese** (`PaymentProposalSchedule`): `PaymentProposalId`, `OpenItemScheduleId`; ratele bifate în Scadențar, reținute la crearea propunerii și folosite la generarea OP-urilor (4.3, pasul 6). O factură fără rate reținute intră cu ratele scadente până la data-limită.
+
 **Ciclul de viață:**
 
 | Stare | Ce înseamnă | Tranziții |
@@ -103,7 +105,7 @@ Salariile și obligațiile la buget au implicit prioritatea 1 (setare pe tipul d
 
 Intervalele nu se suprapun și acoperă toată axa (validare la salvare). Aceleași intervale se folosesc în raportul de vechime a soldurilor din F3, ca utilizatorul să vadă o singură grilă.
 
-**Istoricul pe client** (`fin.PartnerPaymentBehavior` + `fin.PartnerPaymentBehaviorBucket`), recalculat lunar de un job (`fin.usp_PartnerPaymentBehavior_Recalculate`), din alocările din ultimele 12 luni (F3, `fin.Allocation`). Pentru fiecare sumă încasată se calculează zilele dintre scadența partidei și data încasării, iar suma intră în intervalul corespunzător:
+**Istoricul pe client** (`fin.PartnerPaymentBehavior` + `fin.PartnerPaymentBehaviorBucket`), recalculat lunar de un job (`fin.usp_PartnerPaymentBehavior_Recalculate`), din alocările din ultimele 12 luni (F3, `fin.Allocation`). Pentru fiecare sumă încasată se calculează zilele dintre scadența partidei (la o factură în rate, a ratei stinse; R254) și data încasării, iar suma intră în intervalul corespunzător:
 
 - antet: `CompanyId`, `PartnerId` (`NULL` = media firmei, pe toți clienții), `SampleInvoices`, `SampleAmountRon`, `AvgDaysLate` (medie ponderată cu suma, pentru afișare), `CalculatedAt`;
 - linii, câte una pe interval: `BucketId`, `AmountShare` (ponderea sumei încasate în interval, 0–1, suma liniilor = 1), `AvgDaysLate` (întârzierea medie ponderată în interval).
@@ -141,7 +143,7 @@ Instantaneele se iau manual sau automat (setare, implicit în fiecare luni dimin
 ### 4.1 Construirea propunerii de plată
 
 1. Contabilul alege data plății, data-limită a scadențelor, contul sursă implicit și filtrele (furnizori, monede, prioritate, valoare minimă).
-2. Sistemul aduce partidele deschise de furnizor (F3, `IOpenItemQueries`) care îndeplinesc filtrele și **exclude** automat: partidele în litigiu, blocate la plată (factura, furnizorul în firmă sau furnizorul pe fișa partenerului), cele aflate deja într-o propunere activă și partea deja acoperită de OP-uri validate. Furnizorul, profilul (blocarea, prioritatea, contul preferat) și contul bancar sunt ale partenerului efectiv: facturile unui furnizor unit în altul se propun și se plătesc pe cel păstrat, și dacă propunerea a fost aprobată înainte de unire (G43, 17.12.2026, N5.6).
+2. Sistemul aduce partidele deschise de furnizor (F3, `IOpenItemQueries`) care îndeplinesc filtrele și **exclude** automat: partidele în litigiu, blocate la plată (factura, furnizorul în firmă sau furnizorul pe fișa partenerului), cele aflate deja într-o propunere activă sau pe un OP ciornă (F2 3.6 regula 8) și partea deja acoperită de OP-uri validate. La o factură în rate se propune suma ratelor scadente până la data-limită sau, din Scadențar, a celor alese, fără ratele atinse de un OP ciornă; suma se poate mări până la restul facturii care nu e pe ciorne (R251, 27.12.2026). Din Scadențar, propunerea se face numai cu toate facturile și ratele alese: dacă una nu mai poate intra, e refuzată, cu numele și motivul fiecăreia (o factură de avans se plătește cu un OP, nu prin propunere). De aceea filtrele de la pasul 1 nu se pot trimite împreună cu facturi alese. Furnizorul, profilul (blocarea, prioritatea, contul preferat) și contul bancar sunt ale partenerului efectiv: facturile unui furnizor unit în altul se propun și se plătesc pe cel păstrat, și dacă propunerea a fost aprobată înainte de unire (G43, 17.12.2026, N5.6).
 3. Liniile se ordonează după prioritate, apoi scadență (FIFO, ca în F3).
 4. Dacă e pornită „Limitează la bani disponibili”, sistemul arată pentru fiecare cont soldul scriptic + descoperitul permis (`TreasuryAccount.OverdraftLimit`, coloană nouă) − plățile deja propuse și bifează liniile în ordine până la epuizarea sumei; restul rămân în propunere nebifate (Respinse cu motivul „fonduri insuficiente”, la salvare, dacă utilizatorul nu le mută manual).
 5. Avertizările se calculează pe linie: furnizor inactiv ANAF, factură neprimită în SPV (F3, 3.8), monedă diferită de a contului sursă, plată parțială. Ele nu blochează propunerea, dar se confirmă la generarea OP-urilor, ca în F2 și F3.
@@ -160,7 +162,7 @@ Instantaneele se iau manual sau automat (setare, implicit în fiecare luni dimin
 3. Pentru că facturile sunt deja legate, OP-urile se creează **validate** (regula din F2: OP-ul se validează la legarea de factură), cu confirmarea avertizărilor rămase; F3 stinge facturile în aceeași tranzacție.
 4. OP-urile sunt considerate aprobate pentru patru ochi dacă utilizatorul care le generează nu e ultimul aprobator al propunerii (regula 5 din secțiunea 2); altfel cer aprobarea din F2.
 5. Propunerea trece în Generată; contabilul pune OP-urile într-un lot și îl exportă (F2, fluxul 4.2).
-6. Dacă o factură s-a schimbat între aprobare și generare (plătită între timp, stornată, rest mai mic), linia ei se sare, cu raport; celelalte se generează.
+6. Dacă o factură s-a schimbat între aprobare și generare (plătită între timp, stornată, rest mai mic) sau a fost pusă pe un OP ciornă, linia ei se sare; la fel când rata propusă a fost plătită între timp, chiar dacă restul facturii (rate nescadente) ar acoperi suma, cu raport; celelalte se generează. La o propunere din Scadențar se verifică ratele alese atunci, nu tot ce e scadent la factură: o altă rată restantă nu ține locul celei plătite.
 
 ### 4.4 Prognoza de cash-flow
 
@@ -170,7 +172,7 @@ Calculul (`fin.usp_CashFlow_Forecast`), pe firmă, interval și granularitate:
 | --- | --- | --- | --- |
 | Sold de pornire | Sold scriptic la azi al conturilor incluse (F1, F2), convertit în lei la cursul zilei | Ziua de pornire | Sold |
 | Încasări așteptate | Partidele deschise de client (F3), restul de plată | Repartizată în tranșe pe intervalele de întârziere ale clientului (3.4): scadența + întârzierea medie a fiecărui interval, cu ponderea lui; intervalul marcat `IsUncollectible` (implicit peste 180 de zile) nu intră în sold, ci pe un rând separat „încasări incerte” | Încasări clienți |
-| Plăți așteptate | Partidele deschise de furnizor (F3), fără cele cuprinse în propuneri sau OP-uri | Scadența (restanțele: ziua de pornire) | Plăți furnizori |
+| Plăți așteptate | Partidele deschise de furnizor (F3), fără ce e deja pe propuneri sau pe OP-uri (restul unei facturi acoperite numai parțial rămâne la scadența ei); la o factură în rate, fiecare rată separat (la fel la încasări; R251) | Scadența (restanțele: ziua de pornire) | Plăți furnizori |
 | Propuneri aprobate sau în aprobare | F5 | Data planificată a plății | Plăți furnizori |
 | Comenzi la furnizor (angajamente) | Achiziții A3, `IPurchaseCommitments`: valoarea comandată și nefacturată, cu TVA (adăugat pe 27.11.2026) | Data așteptată a livrării + termenul de plată; avansul la data comenzii. Comenzile trimise neconfirmate apar pe un rând separat, „angajamente neconfirmate”, în afara soldului | Plăți furnizori (comenzi) |
 | Facturare recurentă (abonamente, chirii) | Vânzări V5, `IBillingPlanForecast`: facturile viitoare ale planurilor active, cu TVA (precizare din Vânzări V5, 27.11.2026) | Data facturii + termenul de plată, cu întârzierea medie a clientului (3.4) | Încasări clienți (abonamente) |
@@ -263,6 +265,7 @@ Comenzi interne F5: `BuildPaymentProposal`, `SavePaymentProposal`, `SubmitPaymen
 | --- | --- | --- | --- |
 | `fin.PaymentProposal` | `Id int` | UX filtrat `(CompanyId, Number)`; FK `DefaultTreasuryAccountId` | `(CompanyId, Status, PlannedPaymentDate)` |
 | `fin.PaymentProposalLine` | `Id bigint` | FK `PaymentProposalId` (cascadă doar pe ciornă), `OpenItemId`, `TreasuryAccountId`, `PaymentOrderId`; UX filtrat `(OpenItemId) WHERE IsActive = 1` (o factură într-o singură propunere activă) | `PaymentProposalId` |
+| `fin.PaymentProposalSchedule` | `Id bigint` | UQ `(PaymentProposalId, OpenItemScheduleId)`; FK `PaymentProposalId`, `OpenItemScheduleId` | `OpenItemScheduleId` |
 | `fin.PaymentApprovalRule` | `Id int` | UQ `(CompanyId, Level)` filtrat pe active; FK `ApproverRoleId` | — |
 | `fin.PaymentApproval` | `Id bigint` | FK `PaymentProposalId`, `UserId` | `(PaymentProposalId, Level)` |
 | `fin.PaymentDelayBucket` | `Id int` | UQ `(CompanyId, Code)`; UQ `(CompanyId, SortOrder)` | — |

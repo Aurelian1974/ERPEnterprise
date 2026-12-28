@@ -39,6 +39,8 @@ import {
 } from './paymentOrderApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { todayIso } from '../format/date';
+import { orderConfirmations, orderWarnings } from './paymentWarnings';
+import { confirmingWarnings } from '../components/confirmingWarnings';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 
@@ -292,17 +294,10 @@ function OrderPanel({
     }
   });
   const validate = () =>
-    run(async () => {
-      try {
-        await orderApi.validate(order.id, order.rowVersion, false);
-      } catch (e) {
-        if (e instanceof ApiError && e.code === 'FIN_PAYMENT_ORDER_ANAF_INACTIVE_UNCONFIRMED' && window.confirm(`${e.message}\n\n${t('order.confirmAnaf')}`)) {
-          await orderApi.validate(order.id, order.rowVersion, true);
-          return;
-        }
-        throw e;
-      }
-    }, 'order.validated');
+    run(
+      () => confirmingWarnings(orderWarnings(), (confirmed) => orderApi.validate(order.id, order.rowVersion, orderConfirmations(confirmed))),
+      'order.validated',
+    );
   const toggleBatch = () =>
     run(
       async () => {
@@ -376,7 +371,7 @@ function OrderPanel({
           {order.lines.map((l) => (
             <tr key={l.id}>
               <td>{l.operationTypeName}</td>
-              <td>{l.settlementRef ?? '—'}</td>
+              <td>{l.invoiceText ?? '—'}</td>
               <td className="num">{formatAmount(l.amount)}</td>
             </tr>
           ))}
@@ -574,6 +569,9 @@ function OrderForm({
         costCenterId: l.costCenterId ?? null,
         projectId: l.projectId ?? null,
       }));
+      const settlementRef = v.settlementRef.trim() === '' ? null : v.settlementRef.trim();
+      // Detaliile plății numesc facturile (F2 3.6): la altă factură se compun din nou pe server.
+      const remittanceInfo = settlementRef === (first?.settlementRef ?? null) ? (order?.remittanceInfo ?? null) : null;
       try {
         const saved = await orderApi.save({
           id: order?.id ?? null,
@@ -589,13 +587,13 @@ function OrderForm({
           beneficiaryIban: free ? order.beneficiaryIban : null,
           beneficiaryBic: free ? (order.beneficiaryBic ?? null) : null,
           beneficiaryFiscalCode: v.beneficiaryFiscalCode.trim() === '' ? null : v.beneficiaryFiscalCode.trim(),
-          remittanceInfo: order?.remittanceInfo ?? null,
+          remittanceInfo,
           budgetObligationRef: v.budgetObligationRef.trim() === '' ? null : v.budgetObligationRef.trim(),
           lines: [
             {
               operationTypeId: typeId,
               amount,
-              settlementRef: v.settlementRef.trim() === '' ? null : v.settlementRef.trim(),
+              settlementRef,
               costCenterId: first?.costCenterId ?? null,
               projectId: first?.projectId ?? null,
             },
@@ -660,7 +658,14 @@ function OrderForm({
       {partnerId != null && values.purpose === 1 ? (
         <label>
           {t('order.col.invoice')}
-          <InvoicePicker control={form.control} name="settlementRef" partnerId={partnerId} role={Role.Supplier} label={t('order.col.invoice')} />
+          <InvoicePicker
+            control={form.control}
+            name="settlementRef"
+            partnerId={partnerId}
+            role={Role.Supplier}
+            label={t('order.col.invoice')}
+            saved={order?.lines}
+          />
         </label>
       ) : (
         <label>

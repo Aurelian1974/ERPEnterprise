@@ -22,6 +22,8 @@ import { invoiceChoices, invoiceText } from './InvoicePicker';
 import { Role, useOpenItems } from './settlementApi';
 import { parseAmount } from './TreasurySettingsTab';
 import { DateInput } from '../components/DateInput';
+import { invoiceWarnings } from './paymentWarnings';
+import { confirmingWarnings } from '../components/confirmingWarnings';
 import { LoadError } from '../components/LoadError';
 import { useExclusive } from '../components/useExclusive';
 
@@ -268,29 +270,28 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
     }
   };
 
-  const send = async (
-    status: number,
-    extra: { treasuryAccountId?: number; endorsedToPartnerId?: number; endorsedInvoiceIds?: number[]; note?: string } = {},
-    confirm = false,
-  ): Promise<void> => {
+  type Change = { treasuryAccountId?: number; endorsedToPartnerId?: number; endorsedInvoiceIds?: number[]; note?: string };
+  const change = exclusive(async (status: number, extra: Change = {}) => {
     setError(undefined);
     try {
-      unwrap(
-        await api.POST('/api/finance/commercial-papers/{id}/status', {
-          params: { path: { id } },
-          body: {
-            id,
-            status,
-            eventDate: null,
-            treasuryAccountId: extra.treasuryAccountId ?? null,
-            bankStatementLineId: null,
-            endorsedToPartnerId: extra.endorsedToPartnerId ?? null,
-            endorsedInvoiceIds: extra.endorsedInvoiceIds ?? null,
-            note: extra.note ?? null,
-            rowVersion: p.rowVersion,
-            confirmWarnings: confirm,
-          },
-        }),
+      await confirmingWarnings(invoiceWarnings(), async (confirmed) =>
+        unwrap(
+          await api.POST('/api/finance/commercial-papers/{id}/status', {
+            params: { path: { id } },
+            body: {
+              id,
+              status,
+              eventDate: null,
+              treasuryAccountId: extra.treasuryAccountId ?? null,
+              bankStatementLineId: null,
+              endorsedToPartnerId: extra.endorsedToPartnerId ?? null,
+              endorsedInvoiceIds: extra.endorsedInvoiceIds ?? null,
+              note: extra.note ?? null,
+              rowVersion: p.rowVersion,
+              confirmWarnings: confirmed.size > 0,
+            },
+          }),
+        ),
       );
       notify(t('paper.changed'));
       setAction(undefined);
@@ -298,19 +299,9 @@ function Detail({ id, canManage }: { readonly id: number; readonly canManage: bo
       await queryClient.invalidateQueries({ queryKey: keys.all });
       await queryClient.invalidateQueries({ queryKey: ['finance', 'settlement'] });
     } catch (e) {
-      if (
-        !confirm &&
-        e instanceof ApiError &&
-        e.code === 'FIN_OPEN_ITEM_NOT_IN_SPV_UNCONFIRMED' &&
-        window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)
-      ) {
-        await send(status, extra, true);
-        return;
-      }
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
-  };
-  const change = exclusive((status: number, extra?: Parameters<typeof send>[1]) => send(status, extra));
+  });
   const refuse = () => {
     const note = window.prompt(t('paper.refuseReason'), '');
     if (note != null && note.trim() !== '') void change(4, { note });

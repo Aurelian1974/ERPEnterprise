@@ -5,6 +5,7 @@ AS
 BEGIN
     -- Liniile de extras cerute, ale firmei, cu extrasul si contul lor, apoi partile lor (02.02, F2 3.4): pentru explicare, validare
     -- (evenimentele) si desfacerea validarii.
+    -- InvoiceText = referinta partii aratata omului: numerele facturilor in locul lui „OI:<id>” (fin.fn_OpenItem_RefText).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -20,12 +21,13 @@ BEGIN
 
     SELECT x.BankStatementLineId, x.PartNumber, x.TreasuryOperationTypeId AS OperationTypeId, t.Code AS OperationTypeCode, t.Name AS OperationTypeName, x.Amount,
         x.PartnerId, pa.Name AS PartnerName, x.EmployeeId, x.SettlementRef, x.PaymentOrderId, x.CashDocumentId, x.CounterTreasuryAccountId,
-        x.BudgetObligationRef, x.CostCenterId, x.ProjectId, x.Note, t.RequiresPartner
+        x.BudgetObligationRef, x.CostCenterId, x.ProjectId, x.Note, t.RequiresPartner, n.InvoiceText
     FROM fin.BankStatementLinePart AS x
     JOIN fin.BankStatementLine AS l ON l.Id = x.BankStatementLineId
     JOIN fin.BankStatement AS s ON s.Id = l.BankStatementId AND s.CompanyId = @CompanyId
     JOIN fin.TreasuryOperationType AS t ON t.Id = x.TreasuryOperationTypeId
     LEFT JOIN core.Partner AS pa ON pa.Id = x.PartnerId
+    CROSS APPLY fin.fn_OpenItem_RefText(@CompanyId, x.SettlementRef) AS n
     WHERE x.BankStatementLineId IN (SELECT Id FROM @Lines)
     ORDER BY x.BankStatementLineId, x.PartNumber;
 

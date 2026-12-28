@@ -14,6 +14,7 @@ AS
 BEGIN
     -- Creeaza un calcul de penalitati ciorna sau ii inlocuieste liniile la recalculare (F3 4.7 pasii 1–2). Doar ciorna se recalculeaza
     -- (51423); versiune diferita: 51417. Intoarce Id-ul si versiunea.
+    -- Cifrele (SP-29): PenaltyCalculation.Status 1 = ciorna; PenaltyCalculationLine.IsInstalment 1 = linia unei rate, 0 = pe toata factura (R254).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -39,9 +40,10 @@ BEGIN
     END;
 
     INSERT INTO fin.PenaltyCalculationLine (CalculationId, LineNumber, Kind, PartnerId, OpenItemId, DueDate, FromDate, ToDate, Days, BaseAmount, CurrencyCode,
-        RatePerDay, AnnualRate, PenaltyAmount)
-    SELECT @Id, LineNumber, Kind, PartnerId, OpenItemId, DueDate, FromDate, ToDate, Days, BaseAmount, CurrencyCode, RatePerDay, AnnualRate, PenaltyAmount
-    FROM @Lines;
+        RatePerDay, AnnualRate, PenaltyAmount, IsInstalment)
+    SELECT @Id, l.LineNumber, l.Kind, l.PartnerId, l.OpenItemId, l.DueDate, l.FromDate, l.ToDate, l.Days, l.BaseAmount, l.CurrencyCode, l.RatePerDay, l.AnnualRate,
+        l.PenaltyAmount, CASE WHEN EXISTS (SELECT 1 FROM fin.OpenItemSchedule AS s WHERE s.OpenItemId = l.OpenItemId) THEN 1 ELSE 0 END
+    FROM @Lines AS l;
 
     SELECT Id, RowVersion FROM fin.PenaltyCalculation WHERE Id = @Id;
 END;

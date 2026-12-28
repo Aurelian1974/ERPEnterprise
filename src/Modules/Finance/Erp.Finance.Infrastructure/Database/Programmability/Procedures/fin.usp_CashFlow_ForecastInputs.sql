@@ -8,11 +8,14 @@ AS
 BEGIN
     -- Datele prognozei de cash-flow (F5 4.4), pe seturi; transele, recurentele si perioadele se calculeaza in C# (CashFlowRules).
     -- 1 conturile incluse cu soldul scriptic la zi: banca = ultimul extras minus OP-urile validate neconfirmate (F5-A9: nu se mai adauga),
-    --   casa = ultima zi de registru; 2 partidele deschise (fara plati), fara cele din propuneri in aprobare sau aprobate si din OP-uri
-    --   in ciorna; 3 liniile propunerilor in aprobare sau aprobate; 4 OP-urile in ciorna; 5 sumele planificate active; 6 decontarile de card
-    --   asteptate; 7 istoricul de plata pe intervale (firma si clientii cu partide deschise). Partidele fara cont si decontarile de card intra
-    --   doar in prognoza pe toata firma.
+    --   casa = ultima zi de registru; 2 partidele deschise (fara plati), o factura in rate cu fiecare rata la scadenta ei (R251), fara ce e deja pe
+    --   propuneri in aprobare sau aprobate si pe OP-uri in ciorna: restul unei parti acoperite numai partial ramane la scadenta ei; 3 liniile
+    --   propunerilor in aprobare sau aprobate; 4 OP-urile in ciorna; 5 sumele planificate active; 6 decontarile de card asteptate; 7 istoricul
+    --   de plata pe intervale (firma si clientii cu partide deschise). Partidele fara cont si decontarile de card intra doar in prognoza pe toata firma.
     -- Partidele si istoricul se leaga pe partenerul efectiv (N5.6, SP-24).
+    -- Cifrele (SP-29): TreasuryAccount.Kind 1 = banca, 3 = card, 5 = depozit (soldul din extras; restul, din registru); PaymentOrder.Status 1 = ciorna,
+    -- 2 = validat; ConfirmationStatus 1 = neconfirmat; OpenItem.Kind 5 = plata, Role 1 = client; PaymentProposal.Status 2 = in aprobare, 3 = aprobata;
+    -- CardSettlementExpected.Status 1 = asteptata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,23 +32,20 @@ BEGIN
       AND (@TreasuryAccountId IS NULL OR a.Id = @TreasuryAccountId) AND (@CurrencyCode IS NULL OR a.CurrencyCode = @CurrencyCode)
     ORDER BY a.Code;
 
-    CREATE TABLE #Drafted (OpenItemId bigint NOT NULL PRIMARY KEY);
-    INSERT INTO #Drafted (OpenItemId)
-    SELECT DISTINCT TRY_CAST(SUBSTRING(LTRIM(v.value), 4, 20) AS bigint)
-    FROM fin.PaymentOrder AS o
-    JOIN fin.PaymentOrderLine AS l ON l.PaymentOrderId = o.Id
-    CROSS APPLY STRING_SPLIT(l.SettlementRef, ',') AS v
-    WHERE o.CompanyId = @CompanyId AND o.Status = 1 AND l.SettlementRef IS NOT NULL AND LTRIM(v.value) LIKE 'OI:%'
-      AND TRY_CAST(SUBSTRING(LTRIM(v.value), 4, 20) AS bigint) IS NOT NULL;
+    CREATE TABLE #Covered (OpenItemId bigint NOT NULL, ScheduleId bigint NULL, Amount decimal(19,2) NOT NULL, INDEX IX_Covered CLUSTERED (OpenItemId));
+    INSERT INTO #Covered (OpenItemId, ScheduleId, Amount)
+    SELECT c.OpenItemId, c.ScheduleId, c.Amount FROM fin.fn_PaymentOrder_DraftedSchedules(@CompanyId, 1) AS c;
 
-    SELECT i.Id AS OpenItemId, COALESCE(e.EffectivePartnerId, i.PartnerId) AS PartnerId, i.Role, i.Kind, i.DocumentNo, i.DueDate, i.CurrencyCode, i.OpenAmount
+    SELECT i.Id AS OpenItemId, COALESCE(e.EffectivePartnerId, i.PartnerId) AS PartnerId, i.Role, i.Kind, i.DocumentNo, ISNULL(s.DueDate, i.DueDate) AS DueDate, i.CurrencyCode,
+        CAST(r.OpenAmount - SIGN(r.OpenAmount) * r.Covered AS decimal(19,2)) AS OpenAmount
     FROM fin.OpenItem AS i
+    LEFT JOIN fin.OpenItemSchedule AS s ON s.OpenItemId = i.Id AND s.OpenAmount <> 0
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = i.PartnerId
+    CROSS APPLY (SELECT ISNULL(s.OpenAmount, i.OpenAmount) AS OpenAmount,
+                     ISNULL((SELECT SUM(c.Amount) FROM #Covered AS c WHERE c.OpenItemId = i.Id AND (c.ScheduleId IS NULL OR c.ScheduleId = s.Id)), 0) AS Covered) AS r
     WHERE @TreasuryAccountId IS NULL AND i.CompanyId = @CompanyId AND i.OpenAmount <> 0 AND i.Kind <> 5
       AND (@CurrencyCode IS NULL OR i.CurrencyCode = @CurrencyCode)
-      AND NOT EXISTS (SELECT 1 FROM fin.PaymentProposalLine AS l JOIN fin.PaymentProposal AS pp ON pp.Id = l.PaymentProposalId
-                      WHERE l.OpenItemId = i.Id AND l.IsActive = 1 AND pp.Status IN (2, 3))
-      AND NOT EXISTS (SELECT 1 FROM #Drafted AS d WHERE d.OpenItemId = i.Id);
+      AND ABS(r.OpenAmount) > r.Covered;
 
     SELECT l.Id AS LineId, pp.Number, pp.PlannedPaymentDate, l.PartnerId, l.TreasuryAccountId, l.CurrencyCode, l.ProposedAmount
     FROM fin.PaymentProposal AS pp

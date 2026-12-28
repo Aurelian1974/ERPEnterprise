@@ -33,14 +33,14 @@ import {
   usePartnerAllocations,
   type OpenItem,
 } from './settlementApi';
+import { invoiceWarnings } from './paymentWarnings';
+import { confirmingWarnings } from '../components/confirmingWarnings';
 import { LoadError } from '../components/LoadError';
 
 async function searchPartners(text: string): Promise<Option[]> {
   const page = unwrap(await api.GET('/api/core/partners', { params: { query: { ...(text === '' ? {} : { Search: text }), IsActive: true, PageSize: 30 } } }));
   return page.items.map((p) => ({ value: String(p.id), text: p.fiscalCode == null ? p.name : `${p.name} · ${p.fiscalCode}` }));
 }
-
-const warnings = new Set(['FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED', 'FIN_OPEN_ITEM_NOT_IN_SPV_UNCONFIRMED']);
 
 /**
  * Decontări › Alocare (lettraj) (02.02, F3 4.3; macheta f3-03): pentru un partener și un rol, debitele (facturi) în stânga și creditele
@@ -266,7 +266,7 @@ function Workbench({
   const plannedPairs = pairAllocations(take(debits), take(credits));
   const small = canWriteOff && threshold.data !== undefined ? smallRemainders(items, [...picked.keys()], plannedPairs, threshold.data) : [];
 
-  const send = async (confirm: boolean): Promise<void> => {
+  const allocate = exclusive(async () => {
     setError(undefined);
     const pairs = plannedPairs;
     if (pairs.length === 0) {
@@ -275,15 +275,17 @@ function Workbench({
     }
     setBusy(true);
     try {
-      unwrap(
-        await api.POST('/api/finance/allocations', {
-          body: {
-            partnerId,
-            role,
-            confirmWarnings: confirm,
-            pairs: pairs.map((p) => ({ debitOpenItemId: p.debitId, creditOpenItemId: p.creditId, amount: p.amount })),
-          },
-        }),
+      await confirmingWarnings(invoiceWarnings(), async (confirmed) =>
+        unwrap(
+          await api.POST('/api/finance/allocations', {
+            body: {
+              partnerId,
+              role,
+              confirmWarnings: confirmed.size > 0,
+              pairs: pairs.map((p) => ({ debitOpenItemId: p.debitId, creditOpenItemId: p.creditId, amount: p.amount })),
+            },
+          }),
+        ),
       );
       if (adjust && small.length > 0) {
         unwrap(
@@ -298,16 +300,11 @@ function Workbench({
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: settlementKeys.all });
     } catch (e) {
-      if (!confirm && e instanceof ApiError && e.code !== undefined && warnings.has(e.code) && window.confirm(`${e.message}\n\n${t('cash.confirmWarning')}`)) {
-        await send(true);
-        return;
-      }
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     } finally {
       setBusy(false);
     }
-  };
-  const allocate = exclusive(() => send(false));
+  });
 
   const difference = sumAmounts([debitTotal, negateAmount(creditTotal)]);
   return (
@@ -475,7 +472,7 @@ function Side({
                       {i.isDisputed ? ` · ${t('settle.disputed')}` : ''}
                     </div>
                   </td>
-                  <td>{isoToRo(i.kind === 5 || i.kind === 10 ? i.documentDate : i.dueDate)}</td>
+                  <td>{isoToRo(i.kind === 5 || i.kind === 10 ? i.documentDate : i.nextDueDate)}</td>
                   <td className="num">
                     {formatAmount(sumAmounts([absDecimal(i.openAmount)]))}
                     {i.currencyCode === 'RON' ? '' : ` ${i.currencyCode}`}

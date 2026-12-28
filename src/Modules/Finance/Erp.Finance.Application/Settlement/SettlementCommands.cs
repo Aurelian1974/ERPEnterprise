@@ -34,7 +34,7 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         RegisterAsync(CompanyOf(evt), PartnerRole.Supplier, "Purchasing", FacturaFurnizorValidata.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
             evt.DocumentDate, evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon,
             evt.IsVatOnCollection, evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus,
-            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, vatOnCollectionRon: evt.VatOnCollectionAmountRon);
+            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, vatOnCollectionRon: evt.VatOnCollectionAmountRon, supplierDocNo: evt.SupplierDocNo);
 
     // Firma din anvelopa evenimentului; procesatorul outbox-ului o pune si in context (cand publicatorul nu a completat-o in eveniment).
     private int CompanyOf(IntegrationEvent evt) => evt.CompanyId != 0 ? evt.CompanyId : context.CompanyId;
@@ -43,7 +43,7 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         DateOnly documentDate, DateOnly accountingDate, string currencyCode, decimal exchangeRate, decimal total, decimal totalRon, decimal vat, decimal vatRon,
         bool vatOnCollection, bool isReversal, long? reversedInvoiceId, bool isAdvance, IReadOnlyList<InvoiceDueDate> dueDates, int? costCenterId, int? projectId,
         EInvoiceStatus eInvoiceStatus, string? eInvoiceIndexNo, string? indexCurrencyCode, decimal? indexedAmount, CancellationToken ct, bool isPenalty = false,
-        decimal? vatOnCollectionRon = null)
+        decimal? vatOnCollectionRon = null, string? supplierDocNo = null)
     {
         var isCustomer = role == PartnerRole.Customer;
         var sign = SettlementRules.InvoiceSign(isCustomer);
@@ -58,7 +58,7 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         var created = await store.CreateItemAsync(new OpenItemRecord(companyId, partnerId, role, SettlementRules.InvoiceKind(isReversal, isAdvance, isPenalty), module,
             documentType, invoiceId, "", number, documentDate, accountingDate, due, currencyCode, exchangeRate, sign * total, sign * totalRon, sign * vat,
             sign * vatRon, vatOnCollection, SettlementRules.InvoiceGlAccount(isCustomer), eInvoiceStatus, eInvoiceIndexNo, costCenterId, projectId, reversalOf,
-            schedules) { VatOnCollectionAmountRon = sign * vatOnCollectionRon }, context.UserId, ct).ConfigureAwait(false);
+            schedules) { VatOnCollectionAmountRon = sign * vatOnCollectionRon, SupplierDocNo = supplierDocNo }, context.UserId, ct).ConfigureAwait(false);
         var isIndexed = currencyCode == "RON" && !string.IsNullOrWhiteSpace(indexCurrencyCode) && indexedAmount is > 0;
         if (created.Created && isIndexed)
         {
@@ -276,7 +276,10 @@ internal sealed class AllocateManuallyHandler(SettlementService settlement, ICur
             AllocationSource.Manual) { CrossRate = CrossRateText.Parse(p.CrossRate) }).ToList();
         var outcome = await settlement.AllocateManuallyAsync(context.CompanyId, request.PartnerId, request.Role, pairs, request.ConfirmWarnings, cancellationToken)
             .ConfigureAwait(false);
-        audit.Describe("Fin.Allocation", null, new { request.PartnerId, request.Role, Allocations = outcome.Allocations.Select(a => a.AllocationId) });
+        audit.Describe("Fin.Allocation", null, new
+        {
+            request.PartnerId, request.Role, Allocations = outcome.Allocations.Select(a => a.AllocationId), ConfirmedInvoices = outcome.ConfirmedWarnings,
+        });
         return new AllocationsCreatedDto(outcome.Allocations.Select(a => a.AllocationId).ToList(), outcome.ChangedItems.Select(i => i.Id).ToList());
     }
 }

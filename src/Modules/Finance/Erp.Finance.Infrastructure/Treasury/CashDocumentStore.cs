@@ -75,7 +75,7 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
             h.ReversedByNumber, h.ValidatedAt, h.ValidatedByName, h.CreatedAt, h.ModifiedAt, h.ModifiedByName,
             lines.Select(l => new CashDocumentLineDto(l.Id, l.LineNumber, l.TreasuryOperationTypeId, l.OperationTypeCode, l.OperationTypeName,
                 (CashDirection)l.Direction, Money.Format(l.Amount), Money.Format(l.AmountRon), l.CounterTreasuryAccountId, l.CounterTreasuryAccountCode,
-                l.SettlementRef, l.CostCenterId, l.ProjectId, l.Note, l.GlAccountCode)).ToList(),
+                l.SettlementRef, l.CostCenterId, l.ProjectId, l.Note, l.GlAccountCode) { InvoiceText = l.InvoiceText }).ToList(),
             h.RowVersion);
         return new CashDocumentState(document, h.BranchId, h.ReceiptSeriesId, h.CashInSeriesId, h.CashOutSeriesId, h.PartnerType,
             lines.Select(l => new CashLineState(l.Id, l.OperationTypeCode, l.CashLimitCategory, l.Amount, l.AmountRon, l.SettlementRef,
@@ -163,7 +163,8 @@ public sealed class CashDocumentStore(IDbSession session) : ICashDocumentStore
 
     private sealed record LineRow(long Id, short LineNumber, int TreasuryOperationTypeId, string OperationTypeCode, string OperationTypeName, byte Direction,
         string? CashLimitCategory, decimal Amount, decimal AmountRon, int? CounterTreasuryAccountId, string? CounterTreasuryAccountCode,
-        string? SettlementRef, int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode, string? OperationCounterGlAccountCode);
+        string? SettlementRef, int? CostCenterId, int? ProjectId, string? Note, string? GlAccountCode, string? OperationCounterGlAccountCode,
+        string? InvoiceText);
 }
 
 /// <summary>

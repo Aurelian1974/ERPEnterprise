@@ -120,6 +120,38 @@ public sealed class PaymentOrderIntegrationTests : BankTestBase, IClassFixture<F
         Assert.Equal("FIN_PAYMENT_ORDER_ANAF_INACTIVE_UNCONFIRMED", unconfirmed.Code);
         await Send(new ValidatePaymentOrder(draft.Id, draft.RowVersion, ConfirmAnafInactive: true));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fin.PaymentOrder WHERE Id = @Id AND AnafInactiveConfirmed = 1", new { draft.Id }));
+        Assert.True(await AnafConfirmedInAudit("Fin.PaymentOrder.Validate", draft.Id));
+    }
+
+    private async Task<bool> AnafConfirmedInAudit(string action, int id)
+    {
+        var changes = await Query<string>("SELECT TOP (1) Changes FROM core.AuditEntry WHERE Action = @Action AND EntityId = @Id ORDER BY Id DESC",
+            new { Action = action, Id = id });
+        Assert.Contains("anafInactiveConfirmed", changes, StringComparison.OrdinalIgnoreCase);
+        return changes.Contains("anafInactiveConfirmed\":true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>R245: „OP nou” din extras cere aceeasi confirmare, iar auditul o spune numai cand furnizorul chiar era inactiv.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Criteriu", "02.02-F2-3.6")]
+    public async Task A_new_order_from_a_statement_line_asks_for_an_inactive_supplier_and_the_audit_says_what_was_confirmed(bool inactive)
+    {
+        var (account, iban) = await NewBank();
+        var (partner, bankAccount, partnerIban) = await Supplier(anafInactive: inactive);
+        var imported = Assert.Single((await Import(account, StatementFiles.Camt053(iban, "RON", 9_000m,
+            [new TestEntry(Day, -300m, Unique("INA"), "Furnizor Test SRL", partnerIban, "Plata din internet banking")], "1"))).Statements);
+        var line = (await Send(new GetBankStatement(imported.BankStatementId))).Lines.Single();
+        var order = new CreatePaymentOrderFromStatementLine(line.Id, line.RowVersion, PaymentPurpose.Suppliers, partner, null, bankAccount, null, null,
+            [new PaymentOrderLineInput(await OperationType("PLATA-FURNIZOR"), "300", "FA-90", null, null)]);
+        if (inactive)
+        {
+            Assert.Equal("FIN_PAYMENT_ORDER_ANAF_INACTIVE_UNCONFIRMED", (await Assert.ThrowsAsync<ErpException>(() => Send(order))).Code);
+        }
+
+        var created = await Send(order with { ConfirmAnafInactive = true });
+        Assert.Equal(inactive, await AnafConfirmedInAudit("Fin.PaymentOrder.CreateFromStatementLine", created.Id));
     }
 
     [Fact]

@@ -75,6 +75,12 @@ public sealed record FacturaFurnizorValidata(long InvoiceId, int PartnerId, stri
     /// devine exigibil la plata. Lipsa: tot VatAmountRon (evenimentele de dinainte). Extensie aditiva a contractului v1 (NET-24).
     /// </summary>
     public decimal? VatOnCollectionAmountRon { get; init; }
+
+    /// <summary>
+    /// Numarul scris de furnizor pe factura (A5 5.1), pe langa Number, numarul intern al inregistrarii: dupa el o recunoaste cine citeste extrasul de cont
+    /// (R245). Lipsa: evenimentele de dinainte. Extensie aditiva a contractului v1 (NET-24).
+    /// </summary>
+    public string? SupplierDocNo { get; init; }
 }
 
 /// <summary>

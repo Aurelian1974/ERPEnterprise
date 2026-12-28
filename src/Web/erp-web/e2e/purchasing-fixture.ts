@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { newFiscalCode, todayRo } from './helpers';
+import { newFiscalCode, newIban, todayRo } from './helpers';
 
 /** Firma pe care lucreaza testele Achizitiilor (prima firma a bazei de dezvoltare). */
 export const company = 1;
@@ -53,7 +53,7 @@ async function warehouse(page: Page, headers: Record<string, string>): Promise<n
   return ((await created.json()) as { id: number }).id;
 }
 
-/** Seriile implicite ale documentelor de Achizitii pe anul curent (NIR, factura de furnizor, retur, costuri adaugate), create daca lipsesc. */
+/** Seriile implicite ale documentelor de Achizitii pe anul curent (NIR, factura de furnizor, retur, costuri adaugate) si a ordinului de plata, create daca lipsesc. */
 async function series(page: Page, headers: Record<string, string>) {
   const year = Number(todayRo().slice(0, 4));
   const listed = await page.request.get(`/api/core/companies/${company}/number-series?year=${year}`, { headers });
@@ -64,6 +64,7 @@ async function series(page: Page, headers: Record<string, string>) {
     ['Purchasing.SupplierInvoice', 'E2EFF', false],
     ['Purchasing.SupplierReturn', 'E2ERT', true],
     ['Inventory.LandedCost', 'E2ECA', false],
+    ['Finance.PaymentOrder', 'E2EOP', false],
   ] as const;
   for (const [documentTypeCode, prefix, isFiscal] of needed) {
     if (existing.some((s) => s.documentTypeCode === documentTypeCode && s.branchId === null && s.isDefault && s.closedAt === null)) {
@@ -214,8 +215,16 @@ export async function validatedReceipt(page: Page, data: PurchasingData, qty: nu
   return { id, lines };
 }
 
-/** O factura validata de transport, cu o singura linie de cost de achizitie (articol de serviciu), prin API; intoarce documentul furnizorului. */
-export async function costInvoice(page: Page, data: PurchasingData, amount: number): Promise<{ id: number; supplierDocNo: string }> {
+/**
+ * O factura validata de transport, cu o singura linie de cost de achizitie (articol de serviciu), prin API; intoarce documentul furnizorului.
+ * Fara scadenta ceruta, serverul o ia din conditiile furnizorului.
+ */
+export async function costInvoice(
+  page: Page,
+  data: PurchasingData,
+  amount: number,
+  dueDate: string | null = null,
+): Promise<{ id: number; supplierDocNo: string }> {
   const headers = await apiHeaders(page);
   const stamp = Date.now().toString(36).toUpperCase();
   const today = todayRo();
@@ -259,7 +268,7 @@ export async function costInvoice(page: Page, data: PurchasingData, amount: numb
       eInvoiceStatus: 4,
       eInvoiceIndexNo: null,
       supplierTotalAmount: null,
-      dueDate: null,
+      dueDate,
       costCenterId: null,
       projectId: null,
       notes: null,
@@ -290,4 +299,59 @@ export async function costInvoice(page: Page, data: PurchasingData, amount: numb
   await send(`/api/purchasing/invoices/${id}/lines/${lineId}/kind`, { invoiceId: id, lineId, lineKind: 3 });
   await send(`/api/purchasing/invoices/${id}/validate`, {});
   return { id, supplierDocNo };
+}
+
+/** Contul bancar al furnizorului si un cont de trezorerie al nostru, din care se plateste. */
+export async function payingAccounts(page: Page, data: PurchasingData): Promise<{ treasuryId: number; ourIban: string; supplierIban: string }> {
+  const headers = await apiHeaders(page);
+  const send = async (url: string, body: unknown) => {
+    const response = await page.request.post(url, { headers, data: body });
+    expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+    return (await response.json()) as { id: number };
+  };
+  const supplierIban = newIban('BTRL');
+  const ourIban = newIban('RNCB');
+  const account = { bankName: 'Banca E2E', currency: 'RON', isDefault: true, isActive: true, rowVersion: null, id: null };
+  await send(`/api/core/partners/${data.supplier.id}/bank-accounts`, { ...account, partnerId: data.supplier.id, iban: supplierIban });
+  const ours = await send(`/api/core/companies/${company}/bank-accounts`, { ...account, companyId: company, iban: ourIban, isDefault: false });
+  const treasury = await send('/api/finance/treasury-accounts', {
+    id: null,
+    kind: 1,
+    code: `E2E-${Date.now().toString(36).toUpperCase()}`,
+    name: 'Cont E2E',
+    branchId: null,
+    currencyCode: 'RON',
+    companyBankAccountId: ours.id,
+    glAccountCode: null,
+    responsibleUserId: null,
+    receiptSeriesId: null,
+    cashInSeriesId: null,
+    cashOutSeriesId: null,
+    maxClosingBalance: null,
+    closeMode: 1,
+    openingDate: null,
+    isActive: true,
+    cashiers: null,
+    rowVersion: null,
+  });
+  return { treasuryId: treasury.id, ourIban, supplierIban };
+}
+
+/** O partida deschisa a furnizorului, cum o vede Decontari. */
+export interface SupplierDebt {
+  readonly openItemId: number;
+  readonly partnerId: number;
+  readonly documentNo: string;
+  readonly openAmount: string;
+  readonly isOnDraftOrder: boolean;
+}
+
+/** Datoriile furnizorului creat de test, scadente in ziua data; facturile ajung in Decontari prin outbox (Erp.Worker), deci nu imediat dupa validare. */
+export async function supplierDebts(page: Page, data: PurchasingData, due: string): Promise<SupplierDebt[]> {
+  const response = await page.request.get('/api/finance/due-schedule/items', {
+    headers: await apiHeaders(page),
+    params: { role: 2, day: due, overdue: false },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  return ((await response.json()) as SupplierDebt[]).filter((i) => i.partnerId === data.supplier.id);
 }

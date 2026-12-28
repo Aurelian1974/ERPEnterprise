@@ -1,7 +1,7 @@
 import { amountSign, negateAmount, sumAmounts } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { ApiError, unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
@@ -11,13 +11,14 @@ import { isoToRo } from '../partners/partnerModel';
 import { isoToday } from '../users/userModel';
 import { useBankAccounts } from './bankApi';
 import { formatAmount } from './cashApi';
-import { eInvoiceLabel, Role, type DueItem } from './settlementApi';
+import { eInvoiceLabel, Role, settlementKeys, type DueItem } from './settlementApi';
 import { LoadError } from '../components/LoadError';
 import { downloadFile } from '../api/download';
 import { useNotifier } from '../components/Notifier';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useExclusive } from '../components/useExclusive';
+import { useRereadOnRefusal } from '../components/useRereadOnRefusal';
 
 type Range = 14 | 28;
 type View = 'list' | 'calendar';
@@ -76,7 +77,7 @@ export function DueSchedulePage() {
   const from = isoToday();
   const to = addDays(from, range - 1);
   const schedule = useQuery({
-    queryKey: ['finance', 'settlement', 'due', from, to],
+    queryKey: settlementKeys.dueDays(from, to),
     queryFn: async () => unwrap(await api.GET('/api/finance/due-schedule', { params: { query: { from, to } } })),
     placeholderData: keepPreviousData,
   });
@@ -261,16 +262,17 @@ function DayDetail({
   const overdue = selected === 'overdue';
   const day = overdue ? from : selected;
   const items = useQuery({
-    queryKey: ['finance', 'settlement', 'due-items', role, day, overdue],
+    queryKey: settlementKeys.dueItems(role, day, overdue),
     queryFn: async () => unwrap(await api.GET('/api/finance/due-schedule/items', { params: { query: { role, day, overdue } } })),
   });
   const accounts = useBankAccounts();
-  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const showRole = (next: number) => {
     if (next !== role) {
       unsavedChanges.whenDiscarded(() => {
         setRole(next);
         setPicked(new Set());
+        setError(undefined);
       }, 'form');
     }
   };
@@ -278,17 +280,24 @@ function DayDetail({
   const [error, setError] = useState<string | undefined>();
   const [created, setCreated] = useState<number | undefined>();
   const list = items.data ?? [];
-  const chosen = list.filter((i) => picked.has(i.openItemId));
-  // Contul singur nu inseamna nimic: conteaza facturile bifate pentru ordine sau pentru propunere. Cea platita intre timp iese din lista si
-  // nu mai pleaca, deci nici nu se pazeste.
-  const { markClean } = useDraftGuard(chosen.map((i) => i.openItemId));
-  const toggle = (id: number) => {
+  const isPicked = (i: DueItem) => picked.has(rowKey(i)) && payable(i);
+  const chosen = list.filter(isPicked);
+  // Doua rate ale aceleiasi facturi sunt doua randuri, dar o singura factura.
+  const invoices = [...new Set(chosen.map((i) => i.openItemId))];
+  const scheduleIds = chosen.flatMap((i) => (i.scheduleId == null ? [] : [i.scheduleId]));
+  // Contul singur nu inseamna nimic: conteaza facturile bifate pentru ordine sau pentru propunere. Cea platita sau pusa pe un ordin intre timp nu
+  // mai pleaca, deci nici nu se pazeste.
+  const { markClean } = useDraftGuard(chosen.map(rowKey));
+  const toggle = (key: string) => {
     const next = new Set(picked);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
     setPicked(next);
+    setError(undefined);
   };
 
+  const queryClient = useQueryClient();
+  const rereadOnRefusal = useRereadOnRefusal(settlementKeys.due);
   const exclusive = useExclusive();
   const create = exclusive(async () => {
     setError(undefined);
@@ -296,12 +305,14 @@ function DayDetail({
     const target = account ?? accounts.data?.[0]?.id;
     if (target === undefined) return;
     try {
-      const ids = unwrap(
-        await api.POST('/api/finance/payment-orders/from-invoices', { body: { treasuryAccountId: target, openItemIds: chosen.map((i) => i.openItemId) } }),
+      const ids = await rereadOnRefusal(async () =>
+        unwrap(await api.POST('/api/finance/payment-orders/from-invoices', { body: { treasuryAccountId: target, openItemIds: invoices, scheduleIds } })),
       );
       setCreated(ids.length);
       setPicked(new Set());
       markClean();
+      // Facturile de pe ordinele create nu se mai pot bifa.
+      await queryClient.invalidateQueries({ queryKey: settlementKeys.due });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.notSaved'));
     }
@@ -312,17 +323,20 @@ function DayDetail({
     const target = account ?? accounts.data?.[0]?.id;
     if (target === undefined) return;
     try {
-      const built = unwrap(
-        await api.POST('/api/finance/payment-proposals', {
-          body: {
-            name: null,
-            plannedPaymentDate: isoToday(),
-            dueDateUntil: chosen.reduce((max, i) => (i.dueDate > max ? i.dueDate : max), from),
-            defaultTreasuryAccountId: target,
-            limitToAvailableFunds: false,
-            openItemIds: chosen.map((i) => i.openItemId),
-          },
-        }),
+      const built = await rereadOnRefusal(async () =>
+        unwrap(
+          await api.POST('/api/finance/payment-proposals', {
+            body: {
+              name: null,
+              plannedPaymentDate: isoToday(),
+              dueDateUntil: chosen.reduce((max, i) => (i.dueDate > max ? i.dueDate : max), from),
+              defaultTreasuryAccountId: target,
+              limitToAvailableFunds: false,
+              openItemIds: invoices,
+              scheduleIds,
+            },
+          }),
+        ),
       );
       markClean();
       void navigate(`/finante/planificare/propuneri/${String(built.id)}`);
@@ -373,15 +387,19 @@ function DayDetail({
           </thead>
           <tbody>
             {list.map((i) => (
-              <tr key={`${i.openItemId}-${i.dueDate}`}>
+              <tr key={rowKey(i)}>
                 {role === Role.Supplier && canCreate && (
                   <td>
                     <input
                       type="checkbox"
-                      checked={picked.has(i.openItemId)}
+                      checked={isPicked(i)}
                       disabled={!payable(i)}
-                      aria-label={t('settle.alloc.pickItem', { document: i.documentNo })}
-                      onChange={() => toggle(i.openItemId)}
+                      aria-label={
+                        i.scheduleId == null
+                          ? t('settle.alloc.pickItem', { document: i.documentNo })
+                          : t('due.pickInstalment', { document: i.documentNo, due: isoToRo(i.dueDate) })
+                      }
+                      onChange={() => toggle(rowKey(i))}
                     />
                   </td>
                 )}
@@ -390,6 +408,7 @@ function DayDetail({
                   <div className="muted small">
                     {i.partnerName}
                     {overdue ? ` · ${isoToRo(i.dueDate)}` : ''}
+                    {i.scheduleId == null ? '' : ` · ${t('due.instalment')}`}
                   </div>
                 </td>
                 <td className="num">
@@ -413,6 +432,8 @@ function DayDetail({
           {t('due.created', { count: created })} <Link to="/finante/banca/ordine-de-plata">{t('menu.paymentOrders')}</Link>
         </div>
       )}
+      {/* Refuzul se vede si cand factura refuzata era singura bifata: dupa recitire nu mai ramane nimic ales. */}
+      <ErrorBanner message={error} />
       {role === Role.Supplier && canCreate && chosen.length > 0 && (
         <div className="order-from-invoices">
           <label>
@@ -424,13 +445,12 @@ function DayDetail({
             </select>
           </label>
           {chosen.some((i) => i.anafInactive || (i.eInvoiceStatus === 5 && !i.spvExempt)) && <div className="banner warn">{t('due.warnings')}</div>}
-          <ErrorBanner message={error} />
           <button type="button" className="btn primary" onClick={() => void create()}>
-            {t('due.createOrders', { count: chosen.length })}
+            {t('due.createOrders', { count: invoices.length })}
           </button>
           {canPropose && (
             <button type="button" className="btn ghost" onClick={() => void propose()}>
-              {t('due.propose', { count: chosen.length })}
+              {t('due.propose', { count: invoices.length })}
             </button>
           )}
         </div>
@@ -439,13 +459,19 @@ function DayDetail({
   );
 }
 
-/** O factura poate intra intr-un OP: nu e in litigiu si nu e blocata (ea sau furnizorul). */
-export const payable = (i: Pick<DueItem, 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked'>) =>
-  !i.isDisputed && !i.isBlockedForPayment && !i.partnerBlocked;
+/** Randul unei scadente: rata, la o factura in rate, altfel factura (R251). */
+const rowKey = (i: Pick<DueItem, 'openItemId' | 'scheduleId'>) => (i.scheduleId == null ? `f${String(i.openItemId)}` : `r${String(i.scheduleId)}`);
+
+/** O factura poate intra intr-un OP: nu e in litigiu, nu e blocata (ea sau furnizorul) si nu e deja pe un OP in ciorna. */
+export const payable = (i: Pick<DueItem, 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked' | 'isOnDraftOrder'>) =>
+  !i.isDisputed && !i.isBlockedForPayment && !i.partnerBlocked && !i.isOnDraftOrder;
 
 /** Observatiile unei facturi scadente (macheta f3-04). */
 export function notes(
-  i: Pick<DueItem, 'anafInactive' | 'eInvoiceStatus' | 'spvExempt' | 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked' | 'partnerBankAccountId'>,
+  i: Pick<
+    DueItem,
+    'anafInactive' | 'eInvoiceStatus' | 'spvExempt' | 'isDisputed' | 'isBlockedForPayment' | 'partnerBlocked' | 'partnerBankAccountId' | 'isOnDraftOrder'
+  >,
 ): TextKey[] {
   const result: TextKey[] = [];
   if (i.anafInactive) result.push('due.note.anaf');
@@ -453,5 +479,6 @@ export function notes(
   if (i.isDisputed) result.push('settle.disputed');
   if (i.isBlockedForPayment || i.partnerBlocked) result.push('settle.blocked');
   if (i.partnerBankAccountId == null) result.push('due.note.noAccount');
+  if (i.isOnDraftOrder) result.push('due.note.onDraftOrder');
   return result;
 }

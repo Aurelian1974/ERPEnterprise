@@ -217,6 +217,7 @@ internal sealed class ChangeCommercialPaperStatusHandler(ICommercialPaperStore s
             request.BankStatementLineId, request.EndorsedToPartnerId, string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(), request.RowVersion),
             context.UserId, cancellationToken).ConfigureAwait(false);
 
+        IReadOnlyList<ConfirmedInvoiceWarning> confirmedInvoices = [];
         if (request.Status is PaperStatus.Refused or PaperStatus.Reversed)
         {
             // Facturile stinse la primire redevin deschise, iar partida efectului se anuleaza (F3 4.5 pasul 4, F3-A10).
@@ -226,9 +227,10 @@ internal sealed class ChangeCommercialPaperStatusHandler(ICommercialPaperStore s
         {
             // Girul plateste furnizorul cu efectul primit: plata lui, pe facturile alese (apoi FIFO dupa profil).
             var amount = Money.ParseOptional(paper.Amount) ?? 0;
-            await settlement.RegisterPaymentAsync(new PaymentSettlementRequest(context.CompanyId, supplier, PartnerRole.Supplier, CommercialPaperRules.DocumentType,
+            var payment = await settlement.RegisterPaymentAsync(new PaymentSettlementRequest(context.CompanyId, supplier, PartnerRole.Supplier, CommercialPaperRules.DocumentType,
                 request.Id, "GIR", $"Gir {paper.Series} {paper.Number}", date, paper.CurrencyCode, 1m, amount, amount, false,
                 (request.EndorsedInvoiceIds ?? []).Select(i => new SettlementTarget(i, null)).ToList(), request.ConfirmWarnings), cancellationToken).ConfigureAwait(false);
+            confirmedInvoices = payment.ConfirmedWarnings;
         }
 
         await outbox.EnqueueAsync(new EfectComercialModificat(request.Id, (byte)paper.Direction, (byte)paper.Kind, (byte)request.Status,
@@ -237,7 +239,10 @@ internal sealed class ChangeCommercialPaperStatusHandler(ICommercialPaperStore s
             CompanyId = context.CompanyId, AmountRon = paper.CurrencyCode == "RON" ? Money.ParseOptional(paper.Amount) ?? 0 : null,
             EndorsedToPartnerId = request.Status == PaperStatus.Endorsed ? request.EndorsedToPartnerId : null,
         }, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Fin.CommercialPaper", request.Id, new { From = changed.Previous, To = request.Status, Date = date, request.TreasuryAccountId, request.Note });
+        audit.Describe("Fin.CommercialPaper", request.Id, new
+        {
+            From = changed.Previous, To = request.Status, Date = date, request.TreasuryAccountId, request.Note, ConfirmedInvoices = confirmedInvoices,
+        });
         var after = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw CommercialPaperRules.NotFound();
         return new FinanceSaved(request.Id, after.RowVersion);
     }
