@@ -370,7 +370,7 @@ Comenzi interne A4 (MediatR): `SaveDeliveryNote`, `CancelDeliveryNote`, `SaveGoo
 | --- | --- | --- | --- |
 | `purch.SupplierDeliveryNote` | `Id bigint` | UX `(CompanyId, Number)`; UX `(CompanyId, PartnerId, SupplierDocKey, YEAR(SupplierDocDate))` prin coloană calculată persistată; FK `PartnerId`, `WarehouseId`, `DepotId`, `CarrierPartnerId` | `(CompanyId, Status) INCLUDE (PartnerId, ArrivedAt)` |
 | `purch.SupplierDeliveryNoteLine` | `Id bigint` | UQ `(NoteId, LineNo)`; FK `NoteId`, `ItemVariantId`, `UomId` | — |
-| `purch.GoodsReceipt` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `TransactionTypeId`, `PartnerId`, `WarehouseId`, `DepotId`, `CurrencyCode`, `ReversalOfId` | `(CompanyId, Status, ReceiptDate) INCLUDE (PartnerId, WarehouseId, NetAmountRon)`; `(PartnerId, ReceiptDate)` |
+| `purch.GoodsReceipt` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `TransactionTypeId`, `PartnerId`, `WarehouseId`, `DepotId`, `CurrencyCode`, `ReversalOfId` | `(CompanyId, Status, ReceiptDate) INCLUDE (PartnerId, WarehouseId, NetAmountRon)`; `(PartnerId, ReceiptDate)`; `(CompanyId, ReceiptDate DESC, Id DESC)` |
 | `purch.GoodsReceiptLine` | `Id bigint` | UQ `(ReceiptId, LineNo)`; FK `ReceiptId`, `ItemVariantId`, `UomId`, `VatRateId`, `CostCenterId`, `ProjectId` | `(ItemVariantId) INCLUDE (ReceiptId, AcceptedQtyBase)` |
 | `purch.GoodsReceiptLineTracking` | `Id bigint` | UQ `(LineId, Seq)`; FK `LineId`, `LotId`, `SerialId`; UX `(LineId, SerialNo) WHERE SerialNo IS NOT NULL` | `(LotId)` |
 | `purch.GoodsReceiptDiscrepancy` | `Id bigint` | FK `LineId`, `ReasonId` | `(LineId)` |

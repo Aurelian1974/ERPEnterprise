@@ -409,7 +409,7 @@ Comenzi interne A2 (MediatR): `SavePurchaseRequest`, `SubmitPurchaseRequest`, `W
 | `purch.PurchaseNeed` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `CompanyId`, `TransactionTypeId` | `(CompanyId, Status)` |
 | `purch.PurchaseNeedLine` | `Id bigint` | FK `NeedId`, `ItemVariantId`, `WarehouseId`, `PartnerId`, `BuyerUserId`, `PurchaseUomId`, `MrpDemandId` | `(ItemVariantId, WarehouseId) INCLUDE (QtyBase, NeededBy) WHERE IsOpen = 1`; `(BuyerUserId, IsOpen)` |
 | `purch.MrpDemand` | `Id bigint` | UQ `(MrpRunId, ItemVariantId, WarehouseId, NeededBy, PlannedOrderRef)`; FK `CompanyId`, `ItemVariantId`, `WarehouseId` | `(CompanyId, State, ItemVariantId)` |
-| `purch.Rfq` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `CompanyId`, `TransactionTypeId`, `BuyerUserId`, `DeliveryWarehouseId` | `(CompanyId, Status, ResponseDueAt)` |
+| `purch.Rfq` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `CompanyId`, `TransactionTypeId`, `BuyerUserId`, `DeliveryWarehouseId` | `(CompanyId, Status, ResponseDueAt)`; `(CompanyId, DocDate DESC, Id DESC)` |
 | `purch.RfqLine` | `Id bigint` | UQ `(RfqId, LineNo)`; FK `RfqId`, `ItemVariantId`, `UomId` | — |
 | `purch.RfqSupplier` | `Id bigint` | UQ `(RfqId, PartnerId)`; FK `RfqId`, `PartnerId`, `QuotationId` | `(PartnerId, Status)` |
 | `purch.SupplierQuotation` | `Id bigint` | UX `(RfqId, PartnerId) WHERE Status IN (1, 3, 5) AND RfqId IS NOT NULL` (regula 7, `53112`); FK `CompanyId`, `PartnerId`, `RfqId`, `CurrencyCode` | `(CompanyId, PartnerId, QuoteDate)` |
