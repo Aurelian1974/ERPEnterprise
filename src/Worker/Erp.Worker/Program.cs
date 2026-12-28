@@ -156,6 +156,8 @@ builder.Services.AddIntegrationEventHandler<Erp.Inventory.Contracts.RezervariApr
 // Contarea avizului si a stornarii lui (02.03, V4 3.3, 3.8): 418 = 707 + 4428 prin C2.
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.LivrareEfectuata, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.AvizStornat, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
+// Returul marfii inca nefacturate (02.03, V6 5.2): 707 + 4428 = 418, numai pe partea nefacturata.
+builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.ReturClientReceptionat, Erp.Sales.Infrastructure.DeliveryNotes.PostDeliveryEvents>();
 // Livrarea (02.03, V4 3.1, 3.7): raspunsul e-Transport (UIT sau erori) si dispozitia de refacut cand rezervarea specifica a unei alegeri ramane fara marfa.
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.ETransportRaspuns, Erp.Sales.Infrastructure.DeliveryOrders.SaveETransportResponse>();
 builder.Services.AddIntegrationEventHandler<Erp.Sales.Contracts.EFacturaTrimisa, Erp.Sales.Infrastructure.EInvoices.SaveEInvoiceUploaded>();
@@ -205,6 +207,10 @@ builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.Tva
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.DiferentaCursInregistrata, Erp.Finance.Infrastructure.Events.PostEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.CompensareValidata, Erp.Finance.Infrastructure.Events.PostEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.DecontCheltuieliValidat, Erp.Finance.Infrastructure.Events.PostEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Treasury.DocumentTrezorerieStornat, Erp.Finance.Infrastructure.Events.PostEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.EfectComercialModificat, Erp.Finance.Infrastructure.Events.PostEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.ReevaluareValutaraValidata, Erp.Finance.Infrastructure.Events.PostEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Settlement.ReevaluareValutaraStornata, Erp.Finance.Infrastructure.Events.PostEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa, Erp.Finance.Infrastructure.Accounting.RetryQueueOnReopen>();
 // Declaratiile (02.02, C4 4.1): redeschiderea lunii marcheaza declaratiile depuse „De verificat”; reinchiderea fara schimbari sterge marcajul.
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaRedeschisa, Erp.Finance.Infrastructure.Declarations.MarkTaxReturnsOnReopen>();

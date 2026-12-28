@@ -458,7 +458,6 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
 
         var variantIds = invoice.Lines.Where(l => l.ItemVariantId is not null).Select(l => l.ItemVariantId!.Value).Distinct().ToList();
         var ctx = await store.GetContextAsync(companyId, h.PartnerId, h.DocDate, variantIds, h.PaymentScheduleTemplateId, cancellationToken).ConfigureAwait(false);
-        var notes = await CheckSourcesAsync(invoice, ctx, cancellationToken).ConfigureAwait(false);
         var warnings = await CheckFiscalAsync(invoice, ctx, cancellationToken).ConfigureAwait(false);
         if (h.BillingPlanId is { } planId
             && (await plans.GetAsync(companyId, planId, cancellationToken).ConfigureAwait(false))?.Header.Status is not BillingPlanStatus.Active)
@@ -471,6 +470,9 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         var allocated = await numbers.NextAsync(companyId, SalesDocumentTypes.Invoice, h.DocDate, cancellationToken,
             choice: new NumberSeriesChoice(SeriesId: seriesId, UserId: context.UserId)).ConfigureAwait(false);
         var number = allocated.Formatted;
+
+        // Dupa numar: sursele se verifica si se citesc cu avizele blocate, iar ordinea blocarilor e aceeasi ca la stornare si la nota de credit.
+        var notes = await CheckSourcesAsync(invoice, ctx, cancellationToken).ConfigureAwait(false);
 
         // Costul liniilor: din aviz (FV-AV) sau, la factura cu livrare, din avizul intern validat acum cu numarul facturii (iesirea din stoc).
         var costs = new List<InvoiceLineCost>();
@@ -561,6 +563,12 @@ internal sealed class ValidateInvoiceHandler(IInvoiceStore store, IDeliveryNoteS
         }
 
         var noteLines = invoice.Lines.Where(l => l.DeliveryNoteLineId is not null).ToList();
+        if (noteLines.Count > 0)
+        {
+            // Restul de facturat si partea facturii din 418 tin seama de orice stornare, retur sau factura simultana pe aceeasi linie (V4 3.9).
+            await noteStore.LockAsync(context.CompanyId, [.. noteLines.Select(l => l.DeliveryNoteId!.Value).Distinct()], ct).ConfigureAwait(false);
+        }
+
         var sources = noteLines.Count == 0
             ? []
             : await store.GetDeliverySourcesAsync(context.CompanyId, [], [.. noteLines.Select(l => l.DeliveryNoteLineId!.Value)], h.Id, ct).ConfigureAwait(false);

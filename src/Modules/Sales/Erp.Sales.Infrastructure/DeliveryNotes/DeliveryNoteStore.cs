@@ -83,6 +83,13 @@ public sealed class DeliveryNoteStore(IDbSession session) : IDeliveryNoteStore, 
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("sales.usp_DeliveryNote_SetMovements",
             new { CompanyId = companyId, Id = id, Movements = JsonSerializer.Serialize(movements) }, ct));
 
+    public Task LockAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return session.Connection.ExecuteAsync(session.Proc("sales.usp_DeliveryNote_Lock",
+            new { CompanyId = companyId, Ids = Tvp.Ids(ids, "core.BigIdList") }, ct));
+    }
+
     public async Task<DeliveryReversalWritten> ReverseAsync(int companyId, DeliveryReversalSave save, int userId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(save);
@@ -198,7 +205,7 @@ public sealed class PostDeliveryEvents(IDbSession session, Erp.Finance.Contracts
         session.RequireTransaction();
         return evt.Accounting is null || evt.Accounting.Components.Count == 0
             ? Task.CompletedTask
-            : accounting.PostAsync(evt.EventId, nameof(AvizStornat), evt.CompanyId, evt.Accounting, ct);
+            : accounting.PostAsync(evt.EventId, nameof(AvizStornat), evt.CompanyId, evt.DeliveryNoteId is { } note ? PartOf(note, evt.Accounting) : evt.Accounting, ct);
     }
 
     public Task HandleAsync(LivrareEfectuata evt, CancellationToken ct)
@@ -214,6 +221,14 @@ public sealed class PostDeliveryEvents(IDbSession session, Erp.Finance.Contracts
         session.RequireTransaction();
         return evt.Accounting is null || evt.Accounting.Components.Count == 0
             ? Task.CompletedTask
-            : accounting.PostAsync(evt.EventId, nameof(AvizStornat), evt.CompanyId, evt.Accounting, ct);
+            : accounting.PostAsync(evt.EventId, nameof(AvizStornat), evt.CompanyId,
+                evt.Accounting.ReversedDocumentId is null ? PartOf(evt.DeliveryNoteId, evt.Accounting) : evt.Accounting, ct);
     }
+
+    /// <summary>
+    /// Nota scade numai o parte din nota avizului. Pana la R266, stornarea unei parti inversa toata nota avizului: la un astfel de aviz partea a iesit deja
+    /// din 418, iar Finantele pun evenimentul in „De contat”, in loc sa o scada a doua oara.
+    /// </summary>
+    private static Erp.Finance.Contracts.Accounting.AccountingPayload PartOf(long deliveryNoteId, Erp.Finance.Contracts.Accounting.AccountingPayload payload) =>
+        payload with { PartOfDocumentType = SalesDocumentTypes.DeliveryNote, PartOfDocumentId = deliveryNoteId };
 }

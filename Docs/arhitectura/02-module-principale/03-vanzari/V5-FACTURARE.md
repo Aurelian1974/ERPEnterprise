@@ -157,7 +157,7 @@ Valoarea `TaxPointDate` pe tipuri de factură:
    - clientul are datele cerute de categoria lui: cod de TVA valid VIES pentru `K` (`52507`, prin Integrări, cu rezultatul păstrat), cod fiscal sau CNP pentru e-Factura (`52508`);
    - scadența respectă plafonul autorităților (`52512`).
 3. **Avansurile:** liniile de regularizare nu depășesc restul avansului facturat al comenzii sau al clientului pe cota respectivă și nici valoarea pozitivă a facturii pe acea cotă (`52520`).
-4. **Numărul fiscal** (Nucleu fluxul 4.2) și verificarea datei față de ultima factură din serie (`52503`).
+4. **Numărul fiscal** (Nucleu fluxul 4.2) și verificarea datei față de ultima factură din serie (`52503`). Sursele de la pasul 1 se verifică imediat după el, cu avizele blocate până la sfârșitul tranzacției, ca o stornare, un retur sau altă factură pe aceeași linie să nu treacă în același timp (V4 §3.9; R266, 28.12.2026). Orice eroare anulează și numărul.
 5. **Factura cu livrare și factura de consignație:**
    - Factura cu livrare validează avizul intern: `IStockLedger.PostAsync` cu `ISSUE_SALE` și consumul rezervării (V4 §3.6).
    - Factura de consignație face ieșirea din gestiunea de la client (`ISSUE_SALE` din gestiunea `La terți`).
@@ -281,7 +281,7 @@ Pentru clienții nerezidenți, trimiterea e o setare (`EInvoiceForeignPartners`,
 
 | Factură | Notă |
 | --- | --- |
-| Din avize | `4111` = `418` (totalul avizelor) și `4428` = `4427` (TVA-ul avizelor). Diferența de rotunjire dintre TVA-ul facturii și suma TVA-urilor avizelor (bani) se trece `4111` = `4427` sau invers |
+| Din avize | `4111` = `418` (totalul avizelor) și `4428` = `4427` (TVA-ul avizelor); la factura pe o parte din aviz, partea ei din valoarea liniei, calculată ca la V4 §3.9, ca `418` să se închidă la ban (R266, 28.12.2026). Diferența de rotunjire dintre TVA-ul facturii și suma TVA-urilor avizelor (bani) se trece `4111` = `4427` sau invers |
 | Cu livrare, din comandă, recurentă, fără sursă | `4111` = `70x` (după articol, cheia `Revenue`) + `4427`; la factura cu livrare, ieșirea `607` = `371` vine din mișcarea avizului intern |
 | De avans | `4111` = `419` + `4427` |
 | Regularizarea avansului pe factura finală | `419` = `4111` cu baza și `4427` negativ pe linia de regularizare (nota finală pe `4111` e netă) |

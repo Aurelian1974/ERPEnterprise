@@ -35,8 +35,12 @@ public sealed record SalesDeliveryNoteLineDto(long Id, short LineNo, long? Sales
     long? DeliveryOrderLineId, decimal? ReceivedQtyBase, int? ReceiveDifferenceReasonId, decimal PendingReversalQtyBase, decimal UnitGrossWeightKg,
     decimal UnitNetWeightKg, string? CnCode)
 {
-    /// <summary>Ce se mai poate storna: cantitatea minus stornarile (validate si in ciorna) si partea facturata.</summary>
-    public decimal ReversibleQtyBase => QtyBase - ReversedQtyBase - PendingReversalQtyBase - InvoicedQtyBase;
+    /// <summary>Ce a iesit din linie: stornarile (validate si in ciorna), returul nefacturat si partea facturata. Numai pentru calculele serverului.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public decimal SettledQtyBase => ReversedQtyBase + PendingReversalQtyBase + InvoicedQtyBase;
+
+    /// <summary>Ce se mai poate storna.</summary>
+    public decimal ReversibleQtyBase => QtyBase - SettledQtyBase;
 }
 
 /// <summary>Un lot al liniei (LotId gol = articol fara lot), cu miscarea de stoc, costul si cat s-a stornat din el.</summary>
@@ -113,6 +117,12 @@ public interface IDeliveryNoteStore
         CancellationToken ct);
 
     Task<byte[]> SetMovementsAsync(int companyId, long id, IReadOnlyList<DeliveryMovement> movements, CancellationToken ct);
+
+    /// <summary>
+    /// Blocheaza avizele pana la sfarsitul tranzactiei (sales.usp_DeliveryNote_Lock): valoarea unei parti se calculeaza din ce a iesit deja din linie, deci
+    /// avizul se citeste dupa blocare, iar blocarea se ia dupa numarul documentului (aceeasi ordine in toate operatiile).
+    /// </summary>
+    Task LockAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct);
 
     Task<DeliveryReversalWritten> ReverseAsync(int companyId, DeliveryReversalSave save, int userId, CancellationToken ct);
 

@@ -35,16 +35,16 @@ internal sealed class RetryPostingQueueHandler(IPostingStore store, PostingServi
     public async Task<PostingRetryDto> Handle(RetryPostingQueue request, CancellationToken cancellationToken)
     {
         var due = await store.DueAsync(new QueueFilter(context.CompanyId, request.Id, request.Reason), cancellationToken).ConfigureAwait(false);
-        var posted = 0;
+        int posted = 0, queued = 0;
         foreach (var row in due)
         {
-            if ((await posting.RetryAsync(row, cancellationToken).ConfigureAwait(false)).Posted)
-            {
-                posted++;
-            }
+            // Nici contat, nici in coada: stornarea unui document fara nota, care nu are ce inversa (C2 4.2).
+            var outcome = await posting.RetryAsync(row, cancellationToken).ConfigureAwait(false);
+            posted += outcome.Posted ? 1 : 0;
+            queued += outcome.Reason is null ? 0 : 1;
         }
 
-        return new PostingRetryDto(posted, due.Count - posted);
+        return new PostingRetryDto(posted, queued);
     }
 }
 
@@ -213,14 +213,9 @@ internal sealed class PostingInTransitHandlers(IPostingInTransitStore store, Pos
                 continue;
             }
 
-            if ((await posting.PostAsync(item, cancellationToken).ConfigureAwait(false)).Posted)
-            {
-                posted++;
-            }
-            else
-            {
-                queued++;
-            }
+            var outcome = await posting.PostAsync(item, cancellationToken).ConfigureAwait(false);
+            posted += outcome.Posted ? 1 : 0;
+            queued += outcome.Reason is null ? 0 : 1;
         }
 
         var remaining = (await store.SummaryAsync(context.CompanyId, cancellationToken).ConfigureAwait(false)).Count;

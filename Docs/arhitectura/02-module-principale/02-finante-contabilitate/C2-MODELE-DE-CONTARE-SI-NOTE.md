@@ -62,7 +62,7 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3.
 
 Orice eveniment care trebuie contat poartă, pe lângă datele lui de business, un bloc standard `Accounting`. Modulele nu știu nimic despre conturi; trimit **componente de sumă** cu atributele lor.
 
-**Antet**: `CompanyId`, `SourceModule`, `DocumentType` (cod: `SalesInvoice`, `SupplierInvoice`, `CashReceipt`, `StockIssue`...), `DocumentId`, `DocumentNumber`, `DocumentDate`, `AccountingDate`, `PartnerId`, `EmployeeId`, `CurrencyCode`, `ExchangeRate`, `IsReversal`, `ReversedDocumentId`, `IsReclassification` (adăugat la 02.15 M4.1c), atribute de antet (`Flags`: `VatOnCollection`, `ReverseCharge`, `Advance`, `IntraCommunity`, `Import`, `Export`), `Description`.
+**Antet**: `CompanyId`, `SourceModule`, `DocumentType` (cod: `SalesInvoice`, `SupplierInvoice`, `CashReceipt`, `StockIssue`...), `DocumentId`, `DocumentNumber`, `DocumentDate`, `AccountingDate`, `PartnerId`, `EmployeeId`, `CurrencyCode`, `ExchangeRate`, `IsReversal`, `ReversedDocumentId`, `IsReclassification` (adăugat la 02.15 M4.1c), `OccurredAtUtc` (momentul evenimentului: la toate încasările și plățile; la stornare, numai când documentul rămâne același și se poate valida din nou, adică la linia de extras desfăcută), `PartOfDocumentType` și `PartOfDocumentId` (documentul din a cărui notă se scade numai o parte, 4.2), ultimele trei adăugate la R266 (28.12.2026), atribute de antet (`Flags`: `VatOnCollection`, `ReverseCharge`, `Advance`, `IntraCommunity`, `Import`, `Export`), `Description`.
 
 **Componente** (listă): 
 
@@ -124,7 +124,7 @@ Exemple livrate (contările standard, cu analiticele pe categorii din C1):
 | Factură de vânzare · TVA la încasare | `4111.01` = `707` + `4428`, pe partener (și la TVA-ul devenit exigibil, și la furnizori; precizare din R125, 17.12.2026) |
 | TVA devenit exigibil la încasare (`TvaLaIncasareExigibil`) | `4428` = `4427` |
 | Factură de vânzare · livrare intracomunitară | `4111.02` = `707` (fără TVA, categoria `K`) |
-| Aviz de livrare nefacturat (Vânzări V4, `LivrareEfectuata`) | `418` = `707` + `4428` (TVA neexigibil); stornarea avizului (`AvizStornat`) inversează nota; factura din aviz (V5) închide `4111.01` = `418` și `4428` = `4427`. Avizul intern al facturii cu livrare și avizul de consignație nu au notă de venit (precizare din Vânzări V4, 27.11.2026) |
+| Aviz de livrare nefacturat (Vânzări V4, `LivrareEfectuata`) | `418` = `707` + `4428` (TVA neexigibil); stornarea întregului aviz (`AvizStornat`) inversează nota; stornarea unei părți și returul mărfii încă nefacturate (`ReturClientReceptionat`) scad numai valoarea lor, `707` + `4428` = `418` (R266, 28.12.2026); factura din aviz (V5) închide `4111.01` = `418` și `4428` = `4427`. Avizul intern al facturii cu livrare și avizul de consignație nu au notă de venit (precizare din Vânzări V4, 27.11.2026) |
 | Transfer în consignație la client (Stocuri S2, din avizul de consignație) | `357` = `371`; factura din raportul de consum: `607` = `357` (precizare din Vânzări V4, 27.11.2026) |
 | Factură de avans emisă (Vânzări V5) | `4111.01` = `419` + `4427`; regularizarea pe factura finală: `419` = `4111.01` cu baza, și TVA-ul negativ pe `4427` (precizare din Vânzări V5, 27.11.2026) |
 | Factură din avize (Vânzări V5) | `4111.01` = `418` (totalul avizelor), `4428` = `4427` (TVA-ul avizelor); diferența de rotunjire a TVA-ului facturii față de avize (bani) pe `4111.01` / `4427` (precizare din Vânzări V5, 27.11.2026) |
@@ -145,7 +145,7 @@ Exemple livrate (contările standard, cu analiticele pe categorii din C1):
 | Reevaluare lunară (F4) | pe totalurile din eveniment: `665` = cont element / cont element = `765` |
 | Ajustare sub prag (F3) | `658` = `4111.01` sau `401.01` = `758` |
 | Compensare (F3) | `401.01` = `4111.01` |
-| Efect comercial (F3) | `5113` = `4111.01`; la încasare `5121.01` = `5113` |
+| Efect comercial (F3) | Primit: `5113` = `4111.01`; la încasare `5121.01` = `5113`. Emis: `401.01` = `403`; la plata din extras `403` = `5121.01` (tipul `BANK-PLATA-EFECT`, R266, 28.12.2026) |
 
 ### 3.3 Cheile de cont
 
@@ -246,6 +246,12 @@ C3 nu închide luna cât timp există rânduri în așteptare cu data contabilă
 
 Evenimentul de storno (`IsReversal = 1`, `ReversedDocumentId`) produce nota de storno a notei originale (aceleași conturi, sume negative, regula 5), nu o contare nouă cu modelul de azi. Așa stornarea anulează exact ce s-a contat, chiar dacă modelul s-a schimbat între timp. Dacă documentul original nu a fost contat (e în coadă), storno-ul intră și el în coadă și se rezolvă împreună.
 
+**Documentul care se poate valida din nou (R266, 28.12.2026).** Linia de extras desfăcută rămâne același document, deci poate avea mai multe note. Stornarea poartă momentul desfacerii (`OccurredAtUtc`) și inversează ultima notă a unei validări dinaintea lui, nu nota validării următoare. O notă făcută înainte de R266 nu are momentul validării, ci numai ora scrierii, luată de pe serverul SQL. Dacă a fost scrisă după desfacere sau cu mai puțin de 5 minute înaintea ei, poate fi a oricăreia dintre validări, deci rândul intră în „De contat”: contabilul verifică nota, o stornează din Note contabile dacă e a validării desfăcute (cere dreptul `Fin.JournalEntry.ReverseAutomatic`, 4.5), apoi ignoră rândul. Cât timp validarea așteaptă în coadă, desfacerea așteaptă și ea; dacă validarea e ignorată, desfacerea nu mai are ce inversa și iese din coadă la următoarea încercare.
+
+**Stornarea parțială.** Numai stornarea care acoperă singură tot documentul trimite `ReversedDocumentId`. Stornarea unei părți din aviz trimite componentele ei și se contează cu modelul `AvizStornat`; altfel s-ar inversa nota întreagă, inclusiv partea rămasă la client, returnată sau facturată. Stornarea unei părți și returul nefacturat spun din ce document scad (`PartOfDocumentType`, `PartOfDocumentId`). Dacă nota acelui document e deja stornată întreagă (avizele stornate parțial înainte de R266), partea a ieșit odată cu ea: evenimentul intră în „De contat”, cu motivul, iar contabilul verifică soldul `418` al clientului.
+
+**Evenimentele fără model propriu.** `DocumentTrezorerieStornat` și `ReevaluareValutaraStornata` inversează nota originalului, iar `ReturClientReceptionat` folosește modelul `AvizStornat`, deci nu apar în `PostingModel`. Lista evenimentelor care produc notă e într-un singur loc, `fin.fn_PostingInTransit`, folosită de lista de verificări, de închiderea lunii (C3 3.3) și de „Contează acum”; `ConsumerRegistrationTests` refuză un eveniment contat care lipsește din ea.
+
 ### 4.3 Nota manuală
 
 1. Contabilul deschide editorul, alege jurnalul, data contabilă și justificativul, adaugă liniile (cont, debit sau credit, dimensiuni cerute de cont).
@@ -297,7 +303,7 @@ Când un model sau un cont pe articol s-a schimbat și notele dintr-o perioadă 
 
 ### 5.2 Consumate
 
-Toate evenimentele cu bloc `Accounting` (3.1). Din partea financiară: `IncasareInregistrata`, `PlataInregistrata`, `DocumentTrezorerieStornat`, `AvansDecontareAcordat`, `DecontCheltuieliValidat` (F1, F2); `AlocareInregistrata` (doar alocările cu efect contabil: compensări, ajustări, efecte), `TvaLaIncasareExigibil`, `CompensareValidata`, `EfectComercialModificat` (F3); `DiferentaCursInregistrata`, `ReevaluareValutaraValidata`, `ReevaluareValutaraStornata` (F4). Din celelalte module: `FacturaEmisa` (Vânzări), `FacturaFurnizorValidata` (Achiziții), mișcările de stoc (Stocuri), statul de salarii (HR), amortizarea (Mijloace fixe) — fiecare cu blocul `Accounting` din prima versiune.
+Toate evenimentele cu bloc `Accounting` (3.1). Din partea financiară: `IncasareInregistrata`, `PlataInregistrata`, `DocumentTrezorerieStornat`, `AvansDecontareAcordat`, `DecontCheltuieliValidat` (F1, F2); `AlocareInregistrata` (doar alocările cu efect contabil: compensări, ajustări, efecte), `TvaLaIncasareExigibil`, `CompensareValidata`, `EfectComercialModificat` (F3); `DiferentaCursInregistrata`, `ReevaluareValutaraValidata`, `ReevaluareValutaraStornata` (F4). Din celelalte module: `FacturaEmisa` (Vânzări), `FacturaFurnizorValidata` (Achiziții), mișcările de stoc (Stocuri), statul de salarii (HR), amortizarea (Mijloace fixe) — fiecare cu blocul `Accounting` din prima versiune. Fiecare consumator se înregistrează în `Erp.Worker`; `ConsumerRegistrationTests` pică la unul scris și neînregistrat (R266).
 
 ## 6. Contracte
 

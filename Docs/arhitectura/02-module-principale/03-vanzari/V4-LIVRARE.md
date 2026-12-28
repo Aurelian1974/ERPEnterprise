@@ -169,7 +169,7 @@ Factura cu livrare (`FV-LIV`, V5) creează în aceeași tranzacție un `SalesDel
 
 Lista „Avize nefacturate” (`v4-09`) arată avizele validate cu rest `INVOICE`, pe client, cu vechimea, valoarea cu TVA și gruparea de facturare a clientului (V1 `InvoiceGrouping`). După `UninvoicedDeliveryAlertDays` (V1, 5 zile), avizul apare în „De rezolvat” la operatorul de facturare; în prima zi lucrătoare după sfârșitul lunii, toate avizele lunii trecute încă nefacturate devin alertă roșie, cu termenul legal de facturare (15 ale lunii următoare livrării, Codul fiscal art. 319 alin. (16)). Facturarea în masă e în V5.
 
-**Contarea avizului** (C2, din evenimentul `LivrareEfectuata`): `418` = `707` (valoarea fără TVA) + `4428` (TVA neexigibil), plus descărcarea de gestiune `607` = `371` din mișcarea de stoc (S2/S3). Factura (V5) închide `418` pe `4111` și trece TVA-ul din `4428` în `4427`. Avizul de consignație nu are contare de venit, doar transferul `371` → `357` (S2) (decizia 9).
+**Contarea avizului** (C2, din evenimentul `LivrareEfectuata`): `418` = `707` (valoarea fără TVA) + `4428` (TVA neexigibil), plus descărcarea de gestiune `607` = `371` din mișcarea de stoc (S2/S3). Factura (V5) închide `418` pe `4111` și trece TVA-ul din `4428` în `4427`. Valoarea unei părți (stornare, retur nefacturat, factură) e diferența dintre valorile rotunjite ale cantității ieșite din linie până la ea și cu ea (`DeliveredValue`, R266, 28.12.2026), deci părțile se adună exact la valoarea liniei: din 3 bucăți de 10,00 lei în total ies 3,33, 3,34 și 3,33. Cantitatea ieșită se citește cu avizul blocat până la sfârșitul tranzacției, deci regula ține și când două operații se fac deodată. Limitele: o parte care revine după ce alta a fost luată peste ea (factura stornată integral și refăcută, refuzul șters din ciornă) și avizele din care s-a luat o parte înainte de R266 pot lăsa pe `418` și pe `4428` câte un ban din rotunjire, de închis cu o notă manuală. Avizul de consignație nu are contare de venit, doar transferul `371` → `357` (S2) (decizia 9).
 
 ### 3.10 Consignația
 
@@ -398,6 +398,7 @@ Proceduri: `sales.usp_DeliveryOrder_Save`, `sales.usp_DeliveryOrder_Release` (sc
 | 52365 | `SALES_PLAN_VEHICLE_BUSY` | 409 | Același vehicul pe două planuri neîncheiate în aceeași zi |
 | 52366 | `SALES_PLAN_OVER_CAPACITY` | 409 | Încărcătura depășește capacitatea vehiculului (avertizare; blocare cu setarea vehiculului `StrictCapacity`) |
 | 52367 | `SALES_POD_REQUIRED` | 409 | Factura din aviz fără confirmarea livrării, cu `PodRequiredForInvoice` = 1 |
+| 52368 | — | 500 | Blocarea avizelor (`sales.usp_DeliveryNote_Lock`) cerută fără tranzacție: greșeală de program, nu a utilizatorului (R266) |
 
 - Abaterea de la `SQL-16c` pentru `IX_SDN_Payer`, `IX_SDN_PartnerStatus`, `IX_SDN_Carrier` și `IX_DeliveryPlan_Carrier`, aprobată pe 15.12.2026, a fost retrasă de Aurelian pe 24.12.2026 (R151): de la migrarea `2026.12.287` indecșii încep cu `CompanyId`, iar `sales.usp_Partner_Merge` îi caută prin filtrul pe firme.
 
@@ -552,7 +553,7 @@ Criteriile V4-A4, V4-A5, V4-A6 și V4-A11 sunt critice: ele decid ieșirea corec
   - Originalul stornat integral trece în Stornat (8) după legături, ca Nucleul să-l vadă încă validat.
   - Comanda își recapătă restul și rezervarea și, dacă era închisă, redevine confirmată.
   - Evenimentul `AvizStornat` se pune în outbox.
-- **Contarea**: `LivrareEfectuata` trimite pe linie componentele `Net` (418 = 707) și `Vat` (418 = 4428), iar `AvizStornat` le trimite inversat.
+- **Contarea**: `LivrareEfectuata` trimite pe linie componentele `Net` (418 = 707) și `Vat` (418 = 4428), iar `AvizStornat` le trimite inversat. Numai stornarea care acoperă singură tot avizul inversează nota lui; stornarea parțială (refuzul) și cea de după un retur, o factură sau altă stornare scad din `418` numai valoarea lor (R266, 28.12.2026; până atunci se inversa nota întreagă).
   - Modelele sunt în seed-ul Finance `19_SalesPostingModels.sql`, cu cheia nouă `CustomerInvoicesToIssue` (rolul 418) și jurnalul `ST`.
   - Consumatorul e `PostDeliveryEvents`, în Worker.
   - Descărcarea de gestiune (607 = 371) o contează mișcarea de stoc.

@@ -1,4 +1,6 @@
+using Erp.Finance.Contracts.Accounting;
 using Erp.Sales.Application.Credits;
+using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Contracts;
 
@@ -155,9 +157,44 @@ public sealed class InvoiceCalculatorTests
             payload.Items!.Select(i => (i.LineNumber, i.ItemCode, i.Quantity, i.UomCode, i.AmountRon, i.VatRateCode, i.VatAmountRon)));
     }
 
-    private static InvoiceDeliverySource Source(long lineId, decimal qty, decimal net, decimal vat) =>
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    public void Invoices_of_parts_that_do_not_divide_exactly_close_418_to_the_cent()
+    {
+        // 3 bucati, 10,00 + 2,10 TVA: doua pe prima factura, in doua linii, a treia pe factura urmatoare.
+        AccountingPayload Payload(decimal settled, params decimal[] quantities) => InvoiceEvents.Accounting(
+            Invoice([.. quantities.Select((q, i) => Line((short)(i + 1), SalesInvoiceLineSource.DeliveryNote, 7, q, 3.33m * q, 0.70m * q))], 3.33m, 0.70m),
+            new Dictionary<long, InvoiceDeliverySource> { [7] = Source(7, 3m, 10m, 2.10m, settled) }, new Dictionary<int, string> { [1] = "S21" }, TestPrecision.Default);
+        var components = Payload(0m, 1m, 1m).Components.Concat(Payload(2m, 1m).Components).ToList();
+        Assert.Equal([3.33m, 3.34m, 3.33m], components.Where(c => c.Component == "DeliveredNet").Select(c => c.AmountRon));
+        Assert.Equal((10m, 2.10m), (components.Where(c => c.Component == "DeliveredNet").Sum(c => c.AmountRon), components.Where(c => c.Component == "DeliveredVat").Sum(c => c.AmountRon)));
+    }
+
+    [Theory]
+    [InlineData(MidpointRounding.AwayFromZero)]
+    [InlineData(MidpointRounding.ToEven)]
+    [InlineData(MidpointRounding.ToZero)]
+    [InlineData(MidpointRounding.ToPositiveInfinity)]
+    public void The_parts_of_a_delivery_line_add_up_to_its_value_in_any_split(MidpointRounding rounding)
+    {
+        var amounts = TestPrecision.Default with { Rounding = rounding };
+        foreach (var parts in new decimal[][] { [1m, 1m, 1m], [2m, 1m], [0.7m, 1.6m, 0.7m], [3m] })
+        {
+            var settled = 0m;
+            var sum = 0m;
+            foreach (var part in parts)
+            {
+                sum += DeliveredValue.Part(12.10m, 3m, settled, part, amounts);
+                settled += part;
+            }
+
+            Assert.Equal(12.10m, sum);
+        }
+    }
+
+    private static InvoiceDeliverySource Source(long lineId, decimal qty, decimal net, decimal vat, decimal settled = 0m) =>
         new(1, "AV-2026-000001", new DateOnly(2026, 12, 1), SalesDeliveryNoteStatus.Validated, false, false, 10, null, null, "RON", 1m, null, null, lineId, 1,
-            null, null, 5, true, 1, qty, qty, null, net / qty, 0m, 1, 21m, net, vat, net, vat, null, 6m, null, qty);
+            null, null, 5, true, 1, qty, qty, null, net / qty, 0m, 1, 21m, net, vat, net, vat, null, 6m, null, qty - settled, settled);
 
     private static SalesInvoiceLineDto Line(short no, SalesInvoiceLineSource source, long? noteLine, decimal qty, decimal net, decimal vat) =>
         new(no, no, source, noteLine, noteLine is null ? null : 1, null, null, null, null, 5, "V", "Articol", true, 1, "BUC", qty, qty, null, net / qty, 0m, 1, 21m,

@@ -7,12 +7,20 @@ CREATE OR ALTER PROCEDURE fin.usp_JournalEntry_ReverseFromEvent
     @SourceDocumentId      bigint = NULL,
     @SourceDocumentNumber  nvarchar(50) = NULL,
     @Black                 bit,
-    @UserId                int
+    @UserId                int,
+    @ReversedAt            datetime2(3) = NULL
 AS
 BEGIN
     -- Documentul stornat la sursa (C2 4.2): nota de storno a notei automate a documentului original, cu aceleasi conturi (sume negative sau
     -- parti inversate), nu o contare noua cu modelul de azi. Nu arunca pentru motivele de coada: intoarce (ErrorCode, ErrorMessage) — 0 reusita,
-    -- 51849 eveniment deja contat, 51848 luna inchisa, -1 originalul nu are nota (apelantul decide) — apoi antetul notei.
+    -- 51849 eveniment deja contat, 51848 luna inchisa, -1 originalul nu are nota (apelantul decide), -2 nu se stie sigur care nota e cea desfacuta (coada) —
+    -- apoi antetul notei. Felul notei (JournalEntry.SourceKind): 1 automata, 3 reclasificare, 6 storno; starea ei (JournalEntry.Status): 2 validata, 3 stornata.
+    -- Starea lunii (AccountingPeriod.Status): 3 inchisa, 4 blocata. Randul din „De contat” (PostingQueue.Status): 1 in asteptare, 2 rezolvat. Partea liniei
+    -- (JournalLine.Side): 1 debit, 2 credit, deci 3 - Side = partea opusa.
+    -- @ReversedAt = momentul desfacerii, la documentul care se poate valida din nou (linia de extras, F2 3.4): se storneaza ultima nota a unei validari
+    -- dinaintea lui, nu nota validarii urmatoare (R266). Momentul validarii e in contractul pastrat al notei (occurredAtUtc); nota mai veche decat el are
+    -- numai ora scrierii ei: scrisa dupa desfacere, poate fi a oricareia dintre validari, deci o hotaraste contabilul. Ora scrierii e a serverului SQL, iar
+    -- desfacerea a serverului aplicatiei: cu mai putin de 5 minute intre ele, ordinea nu e sigura si hotaraste tot contabilul.
     -- SP-04, exceptie: motivele de coada se intorc ca rezultat, nu cu THROW; un THROW ar compromite tranzactia consumatorului, in care nota respinsa
     -- se pune in coada de contare (C2 4.1).
     -- Nota stornata e a documentului, nu a TVA-ului la incasare devenit exigibil: acela are acelasi document sursa, dar e nota incasarii (R130).
@@ -34,7 +42,22 @@ BEGIN
     FROM fin.JournalEntry AS e WITH (UPDLOCK, HOLDLOCK)
     WHERE CompanyId = @CompanyId AND SourceKind IN (1, 3) AND Status = 2 AND SourceDocumentType = @OriginalDocumentType AND SourceDocumentId = @OriginalDocumentId
       AND NOT EXISTS (SELECT 1 FROM fin.JournalEntrySource AS s WHERE s.EntryId = e.Id AND s.EventType = 'TvaLaIncasareExigibil')
+      AND (@ReversedAt IS NULL
+           OR @ReversedAt >= ISNULL((SELECT TRY_CONVERT(datetime2(3), JSON_VALUE(s.Payload, '$.occurredAtUtc'), 127)
+                                     FROM fin.JournalEntrySource AS s WHERE s.EntryId = e.Id), DATEADD(MINUTE, 5, e.CreatedAt)))
     ORDER BY Id DESC;
+    IF @Original IS NULL AND @ReversedAt IS NOT NULL
+       AND EXISTS (SELECT 1 FROM fin.JournalEntry AS e
+                   WHERE e.CompanyId = @CompanyId AND e.SourceKind IN (1, 3) AND e.Status = 2 AND e.SourceDocumentType = @OriginalDocumentType
+                     AND e.SourceDocumentId = @OriginalDocumentId
+                     AND NOT EXISTS (SELECT 1 FROM fin.JournalEntrySource AS s
+                                     WHERE s.EntryId = e.Id AND (s.EventType = 'TvaLaIncasareExigibil' OR JSON_VALUE(s.Payload, '$.occurredAtUtc') IS NOT NULL)))
+    BEGIN
+        IF @Outer = 0 COMMIT TRANSACTION;
+        SELECT -2 AS ErrorCode, N'Linia de extras desfăcută are o notă scrisă în jurul desfacerii sau după ea, care poate fi a validării următoare. Verificați '
+            + N'nota: dacă e a validării desfăcute, stornați-o din Note contabile (cere dreptul de stornare a notelor automate); apoi ignorați acest rând.' AS ErrorMessage;
+        RETURN;
+    END;
     IF @Original IS NULL
     BEGIN
         IF @Outer = 0 COMMIT TRANSACTION;

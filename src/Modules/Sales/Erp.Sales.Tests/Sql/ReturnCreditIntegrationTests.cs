@@ -1,4 +1,10 @@
+using Dapper;
 using Erp.Core.Contracts;
+using Erp.Core.Infrastructure;
+using Erp.Core.Infrastructure.Licensing;
+using Erp.Core.Infrastructure.Messaging;
+using Erp.Finance.Contracts.Settlement;
+using Erp.Finance.Infrastructure;
 using Erp.Sales.Application;
 using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.DeliveryNotes;
@@ -9,6 +15,8 @@ using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Returns;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
+using Erp.Sales.Infrastructure.DeliveryNotes;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Sales.Tests.Sql;
@@ -308,6 +316,264 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         Assert.Equal(SalesDeliveryNoteStatus.Closed, (await Send(new GetDeliveryNote(note.Header.Id))).Header.Status);
     }
 
+    /// <summary>Contarea prin Worker a tot ce asteapta, fara nicio problema la documentele clientului.</summary>
+    private async Task Post(int partner)
+    {
+        await Dispatch();
+        Assert.Equal("", string.Join("; ", await Problems(partner)));
+    }
+
+    /// <summary>Ce a ramas in „De contat” sau n-a trecut prin outbox, numai din documentele clientului: celelalte teste ale clasei au si ele evenimente.</summary>
+    private async Task<IReadOnlyList<string>> Problems(int partner) => (await Query<string>("""
+        SELECT ISNULL(STRING_AGG(CONCAT(x.EventType, N': ', x.Problem), N'|') WITHIN GROUP (ORDER BY x.EventId), N'')
+        FROM (SELECT q.EventId, q.EventType, CONCAT(q.Reason, N' ', q.Details) AS Problem FROM fin.PostingQueue AS q WHERE q.Status = 1
+              UNION ALL SELECT o.EventId, o.EventType, o.LastError FROM core.Outbox AS o WHERE o.Status <> 1) AS x
+        JOIN core.Outbox AS o ON o.EventId = x.EventId AND JSON_VALUE(o.Payload, '$.partnerId') = CAST(@P AS nvarchar(20))
+        """, new { P = partner })).Split('|', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Un tur al Worker-ului cu consumatorii contabili ai livrarii si ai facturii. Gestiunile inventate isi primesc intai valoarea de dimensiune, ceruta de note.</summary>
+    private async Task Dispatch()
+    {
+        await Query<int>("""
+            SET IDENTITY_INSERT core.DimensionValue ON;
+            INSERT INTO core.DimensionValue (Id, CompanyId, DimensionType, Code, Name, IsActive, CreatedBy)
+            SELECT DISTINCT n.WarehouseId, n.CompanyId, 'WAREHOUSE', CONCAT(N'G', n.WarehouseId), N'Gestiune', 1, 1
+            FROM sales.SalesDeliveryNote AS n WHERE NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d WHERE d.Id = n.WarehouseId);
+            SET IDENTITY_INSERT core.DimensionValue OFF;
+            IF NOT EXISTS (SELECT 1 FROM fin.CompanySetting WHERE CompanyId = @C AND Code = @Setting)
+            BEGIN
+                INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@C, 'COST_CENTER', @Code, N'Vânzări', 1, 1);
+                INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@C, @Setting, CAST(SCOPE_IDENTITY() AS nvarchar(20)), 1);
+            END;
+            SELECT 1;
+            """, new { C = Database.CompanyId, Code = Unique("CC-"), Setting = Erp.Finance.Application.Accounting.PostingService.DefaultCostCenterSetting });
+        var services = new ServiceCollection().AddLogging().AddOutboxDispatcher(Database.ConnectionString);
+        services.AddCoreInfrastructure(Database.ConnectionString, new LicenseOptions(Development: true));
+        services.AddFinanceInfrastructure(Database.ConnectionString);
+        services.AddIntegrationEventHandler<LivrareEfectuata, PostDeliveryEvents>();
+        services.AddIntegrationEventHandler<AvizStornat, PostDeliveryEvents>();
+        services.AddIntegrationEventHandler<ReturClientReceptionat, PostDeliveryEvents>();
+        services.AddIntegrationEventHandler<FacturaEmisa, Erp.Finance.Infrastructure.Events.PostEvents>();
+        await using var provider = services.BuildServiceProvider();
+        var dispatcher = provider.GetRequiredService<OutboxDispatcher>();
+        while ((await dispatcher.RunOnceAsync(Ct)).Fetched > 0)
+        {
+        }
+    }
+
+    /// <summary>Soldul pe 418 din notele documentelor clientului, adica valoarea livrata si inca nefacturata, si TVA-ul ei pe 4428.</summary>
+    private async Task<(decimal ToInvoice, decimal PendingVat)> Uninvoiced(int partner) => await Query<(decimal, decimal)>("""
+        SELECT ISNULL(SUM(CASE WHEN a.Code = N'418' THEN l.DebitRon - l.CreditRon ELSE 0 END), 0),
+               ISNULL(SUM(CASE WHEN a.Code = N'4428' THEN l.CreditRon - l.DebitRon ELSE 0 END), 0)
+        FROM fin.JournalEntry AS e JOIN fin.JournalLine AS l ON l.EntryId = e.Id JOIN fin.GlAccount AS a ON a.Id = l.AccountId
+        WHERE e.Status IN (2, 3)
+          AND ((e.SourceDocumentType = 'Sales.DeliveryNote' AND e.SourceDocumentId IN (SELECT Id FROM sales.SalesDeliveryNote WHERE PartnerId = @P))
+            OR (e.SourceDocumentType = 'Sales.CustomerReturn' AND e.SourceDocumentId IN (SELECT Id FROM sales.CustomerReturn WHERE PartnerId = @P))
+            OR (e.SourceDocumentType = 'Sales.Invoice' AND e.SourceDocumentId IN (SELECT Id FROM sales.SalesInvoice WHERE PartnerId = @P)))
+        """, new { P = partner });
+
+    private async Task Reverse(SalesDeliveryNoteDetail note, decimal qty) => await Send(new ReverseDeliveryNote(await Transaction("AV-STO"),
+        [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, qty, null, null)],
+        await Query<int>("SELECT TOP (1) Id FROM sales.ReasonCode WHERE Kind = 8 AND IsActive = 1 ORDER BY Id"), "Refuz la livrare"));
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V4-A8")]
+    [Trait("Criteriu", "02.03-V6-A9")]
+    [Trait("Criteriu", "02.02-C2-4.2")]
+    public async Task A_return_an_invoice_and_a_partial_reversal_take_each_only_its_own_part_out_of_the_amount_to_invoice()
+    {
+        await Ensure(qualityCheck: false);
+        var (note, partner, _, _) = await Delivered(100m, 10m, 6m);
+        await Post(partner);
+        Assert.Equal((1210m, 210m), await Uninvoiced(partner));
+
+        // Returul a 10 bucati nefacturate scade din 418 numai partea lui, o singura data (R266: consumatorul nu era inregistrat in Worker).
+        var saved = await Return(note, partner, 10m, "GRESIT");
+        await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        await Post(partner);
+        await Post(partner);
+        Assert.Equal((1089m, 189m), await Uninvoiced(partner));
+
+        // Refuzul a 20 de bucati nu inverseaza toata nota avizului, iar factura inchide numai ce factureaza.
+        await Reverse(note, 20m);
+        await Post(partner);
+        Assert.Equal((847m, 147m), await Uninvoiced(partner));
+        await Invoiced(note, 50m);
+        await Post(partner);
+        Assert.Equal((242m, 42m), await Uninvoiced(partner));
+
+        // Restul stornat goleste 418 si TVA-ul neexigibil: nimic scazut de doua ori.
+        await Reverse(note, 20m);
+        await Post(partner);
+        Assert.Equal((0m, 0m), await Uninvoiced(partner));
+
+        // Avizul stornat intreg dintr-o data inverseaza nota lui, cu conturile ei.
+        var (whole, other, _, _) = await Delivered(5m, 10m, 6m);
+        await Reverse(whole, 5m);
+        await Post(other);
+        Assert.Equal((0m, 0m), await Uninvoiced(other));
+        Assert.Equal(1, await Query<int>("""
+            SELECT COUNT(*) FROM fin.JournalEntry AS s JOIN fin.JournalEntry AS o ON o.Id = s.ReversalOfId
+            WHERE o.SourceDocumentType = 'Sales.DeliveryNote' AND o.SourceDocumentId = @Id
+            """, new { whole.Header.Id }));
+    }
+
+    /// <summary>
+    /// 3 bucati la 3,3333 lei: 10,00 lei net si 2,10 TVA, din care nicio bucata nu iese exact. Fiecare parte ia diferenta dintre valorile rotunjite ale
+    /// cantitatii iesite pana la ea si cu ea, deci 418 si 4428 se inchid la ban in orice ordine (proba: inainte ramanea 0,01).
+    /// </summary>
+    [Theory]
+    [InlineData("return", "reverse", "invoice")]
+    [InlineData("invoice", "return", "reverse")]
+    [InlineData("reverse", "reverse", "invoice")]
+    [InlineData("invoice", "invoice", "return")]
+    [InlineData("return", "return", "return")]
+    [Trait("Criteriu", "02.03-V4-A8")]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    [Trait("Criteriu", "02.03-V6-A9")]
+    public async Task Parts_that_do_not_divide_exactly_close_the_amount_to_invoice_to_the_cent(string first, string second, string third)
+    {
+        await Ensure(qualityCheck: false);
+        var (note, partner, _, _) = await Delivered(3m, 3.3333m, 2m);
+        await Post(partner);
+        Assert.Equal((12.10m, 2.10m), await Uninvoiced(partner));
+
+        foreach (var part in new[] { first, second, third })
+        {
+            switch (part)
+            {
+                case "return":
+                    var saved = await Return(note, partner, 1m, "GRESIT");
+                    await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+                    break;
+                case "reverse":
+                    await Reverse(note, 1m);
+                    break;
+                default:
+                    await Invoiced(note, 1m);
+                    break;
+            }
+
+            await Post(partner);
+        }
+
+        Assert.Equal((0m, 0m), await Uninvoiced(partner));
+    }
+
+    /// <summary>
+    /// Doua parti ale aceleiasi linii luate deodata: fiecare isi calculeaza valoarea din ce a iesit deja, deci a doua o asteapta pe prima si o vede. Seria de
+    /// numere si avizul sunt tinute de alta tranzactie pana cand amandoua operatiile asteapta, ca suprapunerea sa fie sigura.
+    /// </summary>
+    [Theory]
+    [InlineData("reverse", "reverse")]
+    [InlineData("invoice", "invoice")]
+    [InlineData("invoice", "reverse")]
+    [InlineData("return", "invoice")]
+    [InlineData("return", "reverse")]
+    [Trait("Criteriu", "02.03-V4-A8")]
+    [Trait("Criteriu", "02.03-V5-A1")]
+    public async Task Two_parts_taken_at_the_same_time_leave_nothing_on_the_amount_to_invoice(string first, string second)
+    {
+        await Ensure(qualityCheck: false);
+        var (note, partner, _, _) = await Delivered(3m, 3.3333m, 2m);
+
+        // Ciornele se fac inainte; deodata se fac numai operatiile care scot valoarea din 418.
+        async Task<Func<Task>> Prepare(string part)
+        {
+            if (part == "return")
+            {
+                var saved = await Return(note, partner, 1m, "GRESIT");
+                return () => Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+            }
+
+            if (part == "invoice")
+            {
+                var draft = await Send(new GenerateInvoice(await Transaction("FV-AV"),
+                    [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, 1m, null, null)], null));
+                return () => Send(new ValidateInvoice(draft.Id, draft.RowVersion));
+            }
+
+            return () => Reverse(note, 1m);
+        }
+
+        var operations = new[] { await Prepare(first), await Prepare(second) };
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(Ct);
+        await connection.ExecuteAsync("""
+            DECLARE @Series int = (SELECT COUNT(*) FROM core.NumberSeries WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId = @C);
+            DECLARE @Note bigint = (SELECT Id FROM sales.SalesDeliveryNote WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id);
+            """, new { C = Database.CompanyId, note.Header.Id }, transaction);
+        var running = Task.WhenAll(operations.Select(o => Task.Run(o, Ct)));
+        var waiting = 0;
+        for (var turn = 0; turn < 600 && waiting < 2 && !running.IsCompleted; turn++)
+        {
+            await Task.Delay(50, Ct);
+            waiting = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE database_id = DB_ID() AND blocking_session_id > 0", transaction: transaction);
+        }
+
+        Assert.Equal(2, waiting);
+        await transaction.CommitAsync(Ct);
+        await running;
+
+        await Reverse(note, 1m);
+        await Post(partner);
+        Assert.Equal((0m, 0m), await Uninvoiced(partner));
+    }
+
+    /// <summary>Fara tranzactie blocarea s-ar elibera pe loc: procedura refuza apelul, chiar daca ajunge la ea alt cod decat IDeliveryNoteStore.LockAsync (SP-03).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.03-V4-A8")]
+    public async Task Locking_a_delivery_note_outside_a_transaction_is_refused()
+    {
+        async Task Lock(SqlConnection connection, SqlTransaction? transaction) => await connection.ExecuteAsync("sales.usp_DeliveryNote_Lock",
+            new { Database.CompanyId, Ids = Erp.Data.Tvp.Ids(new long[] { 1 }, "core.BigIdList") }, transaction, commandType: System.Data.CommandType.StoredProcedure);
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        await connection.OpenAsync(Ct);
+        Assert.Equal(52368, (await Assert.ThrowsAsync<SqlException>(() => Lock(connection, null))).Number);
+
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(Ct);
+        await Lock(connection, transaction);
+    }
+
+    /// <summary>
+    /// Pana la R266 stornarea unei parti inversa toata nota avizului. La un astfel de aviz partea returnata sau stornata acum a iesit deja din 418: evenimentul
+    /// ajunge in „De contat”, cu motivul, nu se scade a doua oara.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-C2-4.2")]
+    [Trait("Criteriu", "02.03-V6-A9")]
+    public async Task A_part_of_a_note_whose_entry_was_already_reversed_in_full_waits_for_the_accountant()
+    {
+        await Ensure(qualityCheck: false);
+        var (note, partner, _, _) = await Delivered(10m, 10m, 6m);
+        await Reverse(note, 4m);
+        Assert.Equal(1, await Query<int>("""
+            UPDATE core.Outbox SET Payload = JSON_MODIFY(Payload, '$.accounting.reversedDocumentId', @Id)
+            WHERE EventType = N'Erp.Sales.Contracts.AvizStornat' AND JSON_VALUE(Payload, '$.deliveryNoteId') = CAST(@Id AS nvarchar(20)); SELECT @@ROWCOUNT;
+            """, new { note.Header.Id }));
+        await Post(partner);
+        Assert.Equal((0m, 0m), await Uninvoiced(partner));
+
+        var saved = await Return(note, partner, 2m, "GRESIT");
+        await Send(new ReceiveReturn(saved.Id, null, saved.RowVersion));
+        await Reverse(note, 1m);
+        await Dispatch();
+
+        Assert.Equal((0m, 0m), await Uninvoiced(partner));
+        var waiting = await Problems(partner);
+        Assert.Equal(2, waiting.Count);
+        Assert.All(waiting, p => Assert.StartsWith("AvizStornat: 7 Nota documentului din care scade acesta (avizul) e deja stornată întreagă", p, StringComparison.Ordinal));
+
+        // Un aviz obisnuit nu e atins de regula: partea stornata iese din 418.
+        var (other, buyer, _, _) = await Delivered(10m, 10m, 6m);
+        await Post(buyer);
+        await Reverse(other, 4m);
+        await Post(buyer);
+        Assert.Equal((72.60m, 12.60m), await Uninvoiced(buyer));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.03-V6-A4")]
     public async Task A_full_reversal_reopens_the_delivery_note_and_the_new_invoice_has_the_same_values_and_the_reference()
@@ -368,7 +634,7 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
             {
                 return false;
             }
-            catch (Microsoft.Data.SqlClient.SqlException)
+            catch (SqlException)
             {
                 return false;
             }

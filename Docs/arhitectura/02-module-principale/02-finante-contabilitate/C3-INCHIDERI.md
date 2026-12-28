@@ -114,7 +114,7 @@ Pașii sunt livrați de sistem, în ordinea în care se rulează; clientul poate
 | Cod | Pas | Cine îl implementează | Tip |
 | --- | --- | --- | --- |
 | `PREV_PERIOD` | Luna anterioară e închisă | C3 | Blocant, fără override |
-| `EVENTS_IN_TRANSIT` | Nu există evenimente netratate în outbox cu dată contabilă în lună | C3 (citește `core.Outbox`) | Blocant, fără override |
+| `EVENTS_IN_TRANSIT` | Nu există evenimente care produc notă, încă netratate în outbox, indiferent de luna lor (data contabilă e în conținutul lor); de la R266 (28.12.2026), și cele fără model propriu: stornarea de trezorerie, stornarea reevaluării, returul nefacturat | C3 (`fin.fn_PostingInTransit`, din `core.Outbox`) | Blocant, fără override |
 | `DRAFT_DOCUMENTS` | Ciorne de documente datate în lună (facturi, recepții, deconturi) | Fiecare modul | Avertisment |
 | `CASH_DAYS` | Toate zilele de casă din lună sunt închise | F1 | Blocant |
 | `BANK_STATEMENTS` | Extrasele acoperă toată luna, fără goluri, și liniile lor sunt validate | F2 | Blocant |

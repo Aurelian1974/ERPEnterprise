@@ -20,7 +20,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
             r.IsInvoiceDelivery, r.IsConsignment, r.PartnerId, r.PayerPartnerId, r.DeliveryPointId, r.CurrencyCode.Trim(), r.ExchangeRate, r.CustomerOrderRef,
             r.DeliveredAt, r.LineId, r.LineNo, r.SalesOrderLineId, r.SalesOrderId, r.ItemVariantId, r.IsStockable, r.UomId, r.Qty, r.QtyBase, r.ListPrice,
             r.UnitPrice, r.DiscountPct, r.VatRateId, r.VatPercent, r.NetAmount, r.VatAmount, r.NetAmountRon, r.VatAmountRon, r.CustomerItemCode, r.UnitCostRon,
-            r.CnCode, r.OpenQtyBase))];
+            r.CnCode, r.OpenQtyBase, r.SettledQtyBase))];
 
     public async Task<IReadOnlyList<InvoiceOrderSource>> GetOrderSourcesAsync(int companyId, IReadOnlyCollection<long> orderIds, IReadOnlyCollection<long> lineIds,
         long? excludeInvoiceId, CancellationToken ct) =>
@@ -202,7 +202,7 @@ public sealed class InvoiceStore(IDbSession session, IWorkingCalendar calendar) 
         int PartnerId, int? PayerPartnerId, int? DeliveryPointId, string CurrencyCode, decimal ExchangeRate, string? CustomerOrderRef, DateTime? DeliveredAt,
         long LineId, short LineNo, long? SalesOrderLineId, long? SalesOrderId, int ItemVariantId, bool IsStockable, int UomId, decimal Qty, decimal QtyBase,
         decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount,
-        decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, decimal? UnitCostRon, string? CnCode, decimal OpenQtyBase);
+        decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, decimal? UnitCostRon, string? CnCode, decimal OpenQtyBase, decimal SettledQtyBase);
 
     private sealed record OrderRow(long SalesOrderId, string? Number, byte OrderStatus, int PartnerId, int? PayerPartnerId, int? DeliveryPointId,
         string CurrencyCode, string? CustomerOrderRef, short PaymentTermDays, int? PaymentMethodId, int? SalesAgentId, long LineId, int ItemVariantId,

@@ -41,6 +41,18 @@ Describe 'Find-ErpSecrets' {
         Find $files | Should -Be @('src/A/a.cs:1 parolă sau cheie scrisă în fișier', 'src/A/appsettings.json:1 parolă sau cheie scrisă în fișier')
     }
 
+    It 'gaseste o parola fara ghilimele intr-un fisier YAML, nu si o variabila, un nume sau acelasi text din alt fisier' {
+        $line = 'MSSQL_SA_PASS' + 'WORD: Abcd1234x'
+        $item = '- SA_PASS' + 'WORD=Abcd1234x'
+        $quoted = '- ' + $Quote + 'SA_PASS' + 'WORD=Abcd1234x' + $Quote
+        $variable = '- ' + $Quote + 'SA_PASSWORD=${SQL_PASSWORD2}' + $Quote
+        Find @{
+            'docker-compose.yml' = "services:`n  db:`n    $line # numai aici`n    $item`n    $quoted # la fel"; '.github/workflows/ci.yaml' = "env:`n  $line"; 'src/A.Tests/a.yml' = $line; 'a.txt' = $line
+            'curat.yml' = "PASSWORD: `${{ secrets.SQL_PASSWORD2 }}`nSECRET: `${SECRET_12345}`nTOKEN_PASSWORD: fara-cifre`nPASSWORD: &ancora12`npassword-policy: sha256-minim`n$variable"
+        } | Should -Be @('.github/workflows/ci.yaml:2 parolă sau cheie scrisă în fișier', 'docker-compose.yml:3 parolă sau cheie scrisă în fișier',
+            'docker-compose.yml:4 parolă sau cheie scrisă în fișier', 'docker-compose.yml:5 parolă sau cheie scrisă în fișier')
+    }
+
     It 'nu se opreste la nume, adrese, variabile si parole citite din alta parte' {
         Find @{ 'src/A/a.cs' = @(
                 'public const string WrongPassword = "IDS_PASSWORD_WRONG";', 'Redirect(change ? "/account/password" : "/account/2fa");',

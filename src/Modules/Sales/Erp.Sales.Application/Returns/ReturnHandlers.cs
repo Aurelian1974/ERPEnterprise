@@ -516,6 +516,9 @@ public static class ReturnEvents
         var h = detail.Header;
         var noteLines = note?.Lines.ToDictionary(l => l.Id) ?? [];
         var components = new List<AccountingComponent>();
+        // Avizul e citit dupa receptie, deci cantitatea iesita din linie cuprinde si returul acesta.
+        var settled = detail.Lines.Where(l => l.DeliveryNoteLineId is not null).GroupBy(l => l.DeliveryNoteLineId!.Value)
+            .ToDictionary(g => g.Key, g => (noteLines.GetValueOrDefault(g.Key)?.SettledQtyBase ?? 0m) - g.Sum(l => l.UninvoicedQty));
         foreach (var line in detail.Lines.Where(l => l.UninvoicedQty > 0m && l.DeliveryNoteLineId is not null))
         {
             if (!noteLines.TryGetValue(line.DeliveryNoteLineId!.Value, out var noteLine) || noteLine.QtyBase == 0m)
@@ -523,14 +526,15 @@ public static class ReturnEvents
                 continue;
             }
 
-            var share = line.UninvoicedQty / noteLine.QtyBase;
+            var before = settled[noteLine.Id];
+            settled[noteLine.Id] = before + line.UninvoicedQty;
             AccountingComponent Component(string name, decimal amountRon) => new(name, amountRon, amountRon)
             {
                 PartnerId = h.PartnerId, WarehouseId = note!.Header.WarehouseId, SourceLineRef = line.Id.ToString(CultureInfo.InvariantCulture),
             };
 
-            var net = PrecisionRounding.Amount(noteLine.NetAmountRon * share, amounts);
-            var vat = PrecisionRounding.Amount(noteLine.VatAmountRon * share, amounts);
+            var net = DeliveredValue.Part(noteLine.NetAmountRon, noteLine.QtyBase, before, line.UninvoicedQty, amounts);
+            var vat = DeliveredValue.Part(noteLine.VatAmountRon, noteLine.QtyBase, before, line.UninvoicedQty, amounts);
             if (net != 0m)
             {
                 components.Add(Component("Net", net));

@@ -91,6 +91,58 @@ public sealed class PeriodCloseIntegrationTests : FinanceTestBase, IClassFixture
         Assert.Equal(CloseCheckOutcome.Ok, (await Send(new RunPeriodClose(february.Id))).Steps.Single(s => s.StepCode == "PREV_PERIOD").Outcome);
     }
 
+    /// <summary>
+    /// Evenimentele care inverseaza nota originalului, fara model de contare propriu, tin luna deschisa ca oricare altul: in lista de verificari, in
+    /// tranzactia inchiderii si pe ecranul „De contat”.
+    /// </summary>
+    [Theory]
+    [InlineData("Erp.Finance.Contracts.Treasury.DocumentTrezorerieStornat")]
+    [InlineData("Erp.Finance.Contracts.Settlement.ReevaluareValutaraStornata")]
+    [InlineData("Erp.Sales.Contracts.ReturClientReceptionat")]
+    [Trait("Criteriu", "02.02-C3-A3")]
+    public async Task An_event_posted_without_a_model_of_its_own_holds_the_month_until_it_is_treated(string eventType)
+    {
+        var company = Database.OtherCompanyId;
+        if ((await Send(new GetAccountingPeriods(), companyId: company)).Count == 0)
+        {
+            await Send(new CreateFiscalYear(2026), companyId: company);
+        }
+
+        var january = Period(await Send(new GetAccountingPeriods(), companyId: company), 1);
+        async Task<CloseCheckOutcome> Step() =>
+            (await Send(new RunPeriodClose(january.Id), companyId: company)).Steps.Single(s => s.StepCode == "EVENTS_IN_TRANSIT").Outcome;
+        // Inchiderea insasi, in tranzactia ei anulata la sfarsit: verificarea nu ramane numai in lista.
+        async Task<int> Close()
+        {
+            await using var connection = new SqlConnection(Database.ConnectionString);
+            await connection.OpenAsync(Ct);
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            try
+            {
+                await connection.ExecuteAsync("fin.usp_AccountingPeriod_SetStatus",
+                    new { CompanyId = company, january.Id, Status = (byte)PeriodState.Closed, january.RowVersion, UserId = 1 }, transaction,
+                    commandType: System.Data.CommandType.StoredProcedure);
+                return 0;
+            }
+            catch (SqlException e)
+            {
+                return e.Number;
+            }
+        }
+
+        Assert.Equal((CloseCheckOutcome.Ok, 0, 0), (await Step(), await Close(), (await Send(new GetPostingInTransit(), companyId: company)).Count));
+        var eventId = Guid.NewGuid();
+        await Execute("""
+            INSERT INTO core.Outbox (EventId, EventType, EventVersion, CompanyId, CorrelationId, Payload, OccurredAt)
+            VALUES (@EventId, @EventType, 1, @Company, NEWID(), N'{}', SYSUTCDATETIME());
+            """, new { EventId = eventId, EventType = eventType, Company = company });
+
+        Assert.Equal((CloseCheckOutcome.Failed, 51908, 1), (await Step(), await Close(), (await Send(new GetPostingInTransit(), companyId: company)).Count));
+
+        await Execute("UPDATE core.Outbox SET ProcessedAt = SYSUTCDATETIME(), Status = 1 WHERE EventId = @EventId;", new { EventId = eventId });
+        Assert.Equal((CloseCheckOutcome.Ok, 0, 0), (await Step(), await Close(), (await Send(new GetPostingInTransit(), companyId: company)).Count));
+    }
+
     private static AccountingPeriodDto Period(IReadOnlyList<FiscalYearDto> years, int month) => years.Single(y => y.Year == 2026).Periods.Single(p => p.PeriodNo == month);
 
     private async Task Execute(string sql, object? parameters = null)

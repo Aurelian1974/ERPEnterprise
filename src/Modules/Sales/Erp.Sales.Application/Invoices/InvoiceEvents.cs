@@ -2,6 +2,7 @@ using Erp.Core.Contracts;
 using System.Globalization;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Contracts;
 
 namespace Erp.Sales.Application.Invoices;
@@ -26,6 +27,8 @@ public static class InvoiceEvents
         ArgumentNullException.ThrowIfNull(rateCodes);
         var h = invoice.Header;
         var components = new List<AccountingComponent> { new("Total", h.TotalAmount, h.TotalAmountRon) { PartnerId = h.PartnerId } };
+        // Cat a iesit din fiecare linie de aviz pana la linia curenta, cand factura are mai multe linii din aceeasi linie de aviz.
+        var settled = new Dictionary<long, decimal>();
         foreach (var line in invoice.Lines)
         {
             var reference = line.Id.ToString(CultureInfo.InvariantCulture);
@@ -78,18 +81,20 @@ public static class InvoiceEvents
 
             if (h.InvoiceKind != SalesInvoiceKind.WithDelivery && line.DeliveryNoteLineId is { } noteLine && notes.TryGetValue(noteLine, out var note))
             {
-                // Valoarea cu care avizul a intrat pe 418 (in lei la cursul avizului), proportional cu cantitatea facturata.
-                var share = line.QtyBase / note.QtyBase;
-                var deliveredNet = InvoiceCalculator.Money(note.NetAmount * share, amounts);
-                var deliveredNetRon = InvoiceCalculator.Money(note.NetAmountRon * share, amounts);
-                var deliveredVatRon = InvoiceCalculator.Money(note.VatAmountRon * share, amounts);
+                // Valoarea cu care avizul a intrat pe 418 (in lei la cursul avizului), partea cantitatii facturate.
+                var before = settled.GetValueOrDefault(noteLine, note.SettledQtyBase);
+                settled[noteLine] = before + line.QtyBase;
+                decimal Part(decimal total) => DeliveredValue.Part(total, note.QtyBase, before, line.QtyBase, amounts);
+                var deliveredNet = Part(note.NetAmount);
+                var deliveredNetRon = Part(note.NetAmountRon);
+                var deliveredVatRon = Part(note.VatAmountRon);
                 components.Add(new AccountingComponent("DeliveredNet", deliveredNet, deliveredNetRon)
                 {
                     SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
                 });
                 if (deliveredVatRon != 0m)
                 {
-                    components.Add(new AccountingComponent("DeliveredVat", InvoiceCalculator.Money(note.VatAmount * share, amounts), deliveredVatRon)
+                    components.Add(new AccountingComponent("DeliveredVat", Part(note.VatAmount), deliveredVatRon)
                     {
                         SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
                     });

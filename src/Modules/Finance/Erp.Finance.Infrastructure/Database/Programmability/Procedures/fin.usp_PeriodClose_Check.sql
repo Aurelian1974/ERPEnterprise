@@ -6,9 +6,15 @@ CREATE OR ALTER PROCEDURE fin.usp_PeriodClose_Check
 AS
 BEGIN
     -- Un pas al listei de verificari (C3 3.3), pe set: intoarce problemele gasite (Message, DocumentRef, Amount), niciuna = pas in regula.
-    -- PREV_PERIOD luna anterioara inca deschisa; EVENTS_IN_TRANSIT evenimente cu model de contare inca neprocesate de outbox (documente validate
-    -- care nu au ajuns la contare); CASH_DAYS zile de casa deschise; POSTING_QUEUE coada „De contat” in luna; DRAFT_ENTRIES ciorne de note;
-    -- RECONCILIATION diferentele de concordanta (fin.usp_Reconciliation_Get); BANK_STATEMENTS extrasele lunii; FX_REVALUATION reevaluarea lunii; PROFIT_TAX impozitul pe profit al anului contat (ultima luna a anului financiar); ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener.
+    -- PREV_PERIOD luna anterioara inca deschisa; EVENTS_IN_TRANSIT evenimente care produc nota, inca neprocesate de outbox (documente validate
+    -- care nu au ajuns la contare, fin.fn_PostingInTransit); CASH_DAYS zile de casa deschise; POSTING_QUEUE coada „De contat” in luna; DRAFT_ENTRIES ciorne de note;
+    -- BANK_STATEMENTS extrasele lunii; FX_REVALUATION reevaluarea lunii; PROFIT_TAX impozitul pe profit al anului contat (ultima luna a anului financiar);
+    -- ALT_MAPPING linii nemapate in planurile cu mapare completa; ABNORMAL_BALANCES 5311 si 371 creditoare, 401 debitor pe partener. Pasul RECONCILIATION nu e
+    -- aici: aplicatia citeste fin.usp_Reconciliation_Get impreuna cu evidentele celorlalte module (ReconciliationCheck).
+    -- Cifrele (SP-29): AccountingPeriod.Status 1 deschisa, 2 inchisa operativ, 3 inchisa, 4 blocata; CashRegisterDay.Status 1 deschisa; PostingQueue.Status 1 in
+    -- asteptare; JournalEntry.Status 1 ciorna, 2 validata, 3 stornata (>= 2 = contata); JournalLine.Side 1 debit; TreasuryAccount.Kind 1 cont bancar;
+    -- BankStatement.ContinuityStatus 2 gol fata de extrasul anterior; BankStatementLine.MatchStatus 4 validata; FxRevaluationRun.Status 2 validata;
+    -- ChartOfAccounts.Kind 1 planul statutar (romanesc).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -17,14 +23,9 @@ BEGIN
             CAST(NULL AS decimal(19,2)) AS Amount
         FROM fin.AccountingPeriod WHERE CompanyId = @CompanyId AND EndDate < @Start AND Status < 3 ORDER BY StartDate;
     ELSE IF @Code = 'EVENTS_IN_TRANSIT'
-        SELECT CONCAT(N'Evenimentul ', m.EventType, N' din ', CONVERT(char(16), o.OccurredAt, 120), N' nu e încă tratat.') AS Message,
-            CAST(o.EventId AS nvarchar(100)) AS DocumentRef, CAST(NULL AS decimal(19,2)) AS Amount
-        FROM core.Outbox AS o
-        JOIN fin.PostingModel AS m ON m.IsActive = 1 AND o.EventType LIKE N'%.' + m.EventType
-        WHERE o.CompanyId = @CompanyId AND o.ProcessedAt IS NULL
-          -- Contat deja cu „Contează acum” (nota exista) sau ajuns in coada: nu mai e in tranzit; coada are pasul ei.
-          AND NOT EXISTS (SELECT 1 FROM fin.JournalEntry AS e WHERE e.SourceEventId = o.EventId)
-          AND NOT EXISTS (SELECT 1 FROM fin.PostingQueue AS q WHERE q.EventId = o.EventId);
+        SELECT CONCAT(N'Evenimentul ', t.EventType, N' din ', CONVERT(char(16), t.OccurredAt, 120), N' nu e încă tratat.') AS Message,
+            CAST(t.EventId AS nvarchar(100)) AS DocumentRef, CAST(NULL AS decimal(19,2)) AS Amount
+        FROM fin.fn_PostingInTransit(@CompanyId) AS t;
     ELSE IF @Code = 'CASH_DAYS'
         SELECT CONCAT(N'Ziua ', CONVERT(char(10), d.[Day], 104), N' a casei ', t.Code, N' nu e închisă.') AS Message, t.Code AS DocumentRef,
             CAST(NULL AS decimal(19,2)) AS Amount
@@ -38,14 +39,6 @@ BEGIN
         SELECT CONCAT(N'Ciorna din ', CONVERT(char(10), e.AccountingDate, 104), N': ', ISNULL(e.Description, N'')) AS Message, CAST(e.Id AS nvarchar(100)) AS DocumentRef,
             e.TotalDebit AS Amount
         FROM fin.JournalEntry AS e WHERE e.CompanyId = @CompanyId AND e.Status = 1 AND e.AccountingDate BETWEEN @Start AND @End;
-    ELSE IF @Code = 'RECONCILIATION'
-    BEGIN
-        DECLARE @Differences TABLE (Area tinyint, KeyId int, KeyName nvarchar(200), Ledger decimal(19,2), Subledger decimal(19,2), Difference decimal(19,2));
-        INSERT INTO @Differences EXEC fin.usp_Reconciliation_Get @CompanyId = @CompanyId, @AsOf = @End, @Explain = 0;
-        SELECT CONCAT(CASE Area WHEN 1 THEN N'Clienți' WHEN 2 THEN N'Furnizori' ELSE N'Casa' END, N' · ', ISNULL(KeyName, N'—'), N': contabil ', Ledger,
-                N', evidență ', Subledger) AS Message, CAST(KeyId AS nvarchar(100)) AS DocumentRef, Difference AS Amount
-        FROM @Differences;
-    END
     ELSE IF @Code = 'ALT_MAPPING'
         SELECT CONCAT(N'Planul ', c.Code, N': ', COUNT(*), N' linii nemapate.') AS Message, c.Code AS DocumentRef, SUM(m.AmountRon) AS Amount
         FROM fin.JournalLineAltAccount AS m JOIN fin.ChartOfAccounts AS c ON c.Id = m.ChartId AND c.RequireCompleteMapping = 1 AND c.IsActive = 1

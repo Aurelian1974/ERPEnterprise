@@ -128,12 +128,11 @@ internal sealed class ConfirmDeliveryNoteHandler(IDeliveryNoteStore store, Deliv
             var transaction = (await transactions.ListForUserAsync(companyId, SalesDocumentTypes.DeliveryNote, cancellationToken).ConfigureAwait(false))
                 .Where(t => t.Behavior == DeliveryNoteBuilder.ReversalBehavior).OrderByDescending(t => t.IsDefault).FirstOrDefault()
                 ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_NO_ACTIVE_TRANSACTION", "Nu aveți o tranzacție activă de stornare a avizului.");
-            var confirmed = await store.GetAsync(companyId, request.Id, 0, today, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
 
             // Ora livrarii vine in UTC: dupa miezul noptii ora Romaniei, data ei e ziua anterioara avizului; stornarea nu se dateaza inaintea avizului.
             static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
-            var state = await reversals.CreateAsync(confirmed, [.. refused.Select(x => (x.Line.Id, x.Line.QtyBase - x.Input.ReceivedQtyBase))], transaction.Id,
-                refused[0].Input.ReasonId!.Value, "Refuz la livrare", Max(DateOnly.FromDateTime(request.DeliveredAt), confirmed.Header.DocDate), true,
+            var state = await reversals.CreateAsync(note, [.. refused.Select(x => (x.Line.Id, x.Line.QtyBase - x.Input.ReceivedQtyBase))], transaction.Id,
+                refused[0].Input.ReasonId!.Value, "Refuz la livrare", Max(DateOnly.FromDateTime(request.DeliveredAt), note.Header.DocDate), true,
                 cancellationToken).ConfigureAwait(false);
             reversalId = state.Id;
             rowVersion = (await store.GetAsync(companyId, request.Id, 0, today, cancellationToken).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound())

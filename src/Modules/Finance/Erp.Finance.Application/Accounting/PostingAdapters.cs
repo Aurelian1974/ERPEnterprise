@@ -1,3 +1,4 @@
+using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Contracts.Treasury;
@@ -44,14 +45,14 @@ public static class PostingAdapters
     public static PostingRequest Receipt(IncasareInregistrata e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        return Treasury(e.EventId, nameof(IncasareInregistrata), e.CompanyId, e.TreasuryAccountId, e.DocumentType, e.DocumentId, e.Number, e.DocumentDate,
+        return Treasury(e, nameof(IncasareInregistrata), e.TreasuryAccountId, e.DocumentType, e.DocumentId, e.Number, e.DocumentDate,
             e.PartnerId, e.EmployeeId, e.CurrencyCode, e.ExchangeRate, e.Lines);
     }
 
     public static PostingRequest Payment(PlataInregistrata e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        return Treasury(e.EventId, nameof(PlataInregistrata), e.CompanyId, e.TreasuryAccountId, e.DocumentType, e.DocumentId, e.Number, e.DocumentDate,
+        return Treasury(e, nameof(PlataInregistrata), e.TreasuryAccountId, e.DocumentType, e.DocumentId, e.Number, e.DocumentDate,
             e.PartnerId, e.EmployeeId, e.CurrencyCode, e.ExchangeRate, e.Lines);
     }
 
@@ -168,7 +169,8 @@ public static class PostingAdapters
 
     /// <summary>
     /// Stornarea unui document de trezorerie (F1 5.1, F2): nota inversa a notei documentului original, cu conturile ei (C2 4.2). Documentul fara tip
-    /// (nu s-a contat) nu produce nota; daca originalul nu are nota si nu asteapta in coada, nu e nimic de inversat.
+    /// (nu s-a contat) nu produce nota; daca originalul nu are nota si nu asteapta in coada, nu e nimic de inversat. Linia de extras desfacuta ramane
+    /// acelasi document si se poate valida din nou: stornarea ei poarta momentul desfacerii, ca sa inverseze nota de dinainte, nu pe cea noua.
     /// </summary>
     public static PostingRequest? TreasuryReversal(DocumentTrezorerieStornat e)
     {
@@ -181,6 +183,7 @@ public static class PostingAdapters
         var payload = new AccountingPayload(e.DocumentType, null, e.DocumentDate, e.DocumentDate, "RON", 1m, [], [])
         {
             DocumentId = e.ReversalDocumentId, IsReversal = true, ReversedDocumentId = e.OriginalDocumentId,
+            OccurredAtUtc = e.ReversalDocumentId == e.OriginalDocumentId ? Occurred(e) : null,
         };
         return Request(e.EventId, nameof(DocumentTrezorerieStornat), e.CompanyId, payload);
     }
@@ -292,7 +295,10 @@ public static class PostingAdapters
         };
     }
 
-    private static PostingRequest Treasury(Guid eventId, string eventType, int companyId, int treasuryAccountId, string documentType, int documentId, string? number,
+    /// <summary>Momentul pus de outbox pe eveniment; un eveniment care nu a trecut prin outbox nu il are.</summary>
+    private static DateTime? Occurred(IntegrationEvent e) => e.OccurredAtUtc == default ? null : e.OccurredAtUtc;
+
+    private static PostingRequest Treasury(IntegrationEvent e, string eventType, int treasuryAccountId, string documentType, int documentId, string? number,
         DateOnly date, int? partnerId, int? employeeId, string currency, decimal rate, IReadOnlyList<TreasuryMovementLine> lines)
     {
         var components = lines.Select(l => new AccountingComponent("Amount", l.Amount, l.AmountRon)
@@ -303,9 +309,9 @@ public static class PostingAdapters
         }).ToList();
         var payload = new AccountingPayload(documentType, number, date, date, currency, rate, [], components)
         {
-            DocumentId = documentId, PartnerId = partnerId, EmployeeId = employeeId,
+            DocumentId = documentId, PartnerId = partnerId, EmployeeId = employeeId, OccurredAtUtc = Occurred(e),
         };
-        return Request(eventId, eventType, companyId, payload);
+        return Request(e.EventId, eventType, e.CompanyId, payload);
     }
 
     private static PostingRequest Request(Guid eventId, string eventType, int companyId, AccountingPayload payload) =>

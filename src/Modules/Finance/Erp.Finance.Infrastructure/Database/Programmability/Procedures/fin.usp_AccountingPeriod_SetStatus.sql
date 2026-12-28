@@ -12,6 +12,8 @@ BEGIN
     -- redeschiderea cere lunile urmatoare cel mult la fel de deschise (51905) si motiv (51907); o luna blocata nu se schimba (51906).
     -- Concurenta optimista pe RowVersion (51902), cu blocare pe rand. Inchiderea construieste soldurile lunare materializate, redeschiderea le sterge.
     -- Intoarce starea veche si noua, pentru evenimente.
+    -- Cifrele (SP-29): AccountingPeriod.Status, @Status si @Current: 1 deschisa, 2 inchisa operativ, 3 inchisa, 4 blocata; PostingQueue.Status: 1 in asteptare;
+    -- FiscalYear.Status: 1 deschis, 2 inchis, 3 blocat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -32,10 +34,7 @@ BEGIN
     -- Pasii fara trecere, re-verificati in tranzactia inchiderii, cu luna blocata (C3 4.1 pasul 5): nimic nu intra intre lista si inchidere.
     IF @Status = 3 AND @Current < 3 AND EXISTS (SELECT 1 FROM fin.PostingQueue WHERE CompanyId = @CompanyId AND Status = 1 AND AccountingDate BETWEEN @Start AND @End)
         THROW 51903, N'Coada „De contat” are documente datate în lună; luna nu se închide până nu sunt contate.', 1;
-    IF @Status = 3 AND @Current < 3 AND EXISTS (SELECT 1 FROM core.Outbox AS o JOIN fin.PostingModel AS m ON m.IsActive = 1 AND o.EventType LIKE N'%.' + m.EventType
-                                                WHERE o.CompanyId = @CompanyId AND o.ProcessedAt IS NULL
-                                                  AND NOT EXISTS (SELECT 1 FROM fin.JournalEntry AS e WHERE e.SourceEventId = o.EventId)
-                                                  AND NOT EXISTS (SELECT 1 FROM fin.PostingQueue AS q WHERE q.EventId = o.EventId))
+    IF @Status = 3 AND @Current < 3 AND EXISTS (SELECT 1 FROM fin.fn_PostingInTransit(@CompanyId))
         THROW 51908, N'Există documente validate încă necontate (evenimente în tranzit); reîncercați după ce sunt tratate.', 1;
     IF @Status = 3 AND @Current < 3 AND EXISTS (
         SELECT 1 FROM fin.JournalLineAltAccount AS m JOIN fin.ChartOfAccounts AS c ON c.Id = m.ChartId AND c.RequireCompleteMapping = 1 AND c.IsActive = 1

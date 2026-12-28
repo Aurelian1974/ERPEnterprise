@@ -21,7 +21,7 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 - Detalii: Secretele (parole SQL, certificatul ANAF, cheile de criptare, licența Syncfusion) nu apar niciodată în cod, în Git, în jurnale sau în mesaje de eroare.
 - Motiv: Un secret ajuns în Git sau într-un jurnal trebuie socotit compromis.
 - Sursă: OWASP-SECRETS, OWASP-LOGGING
-- Verificare: manual la revizuire
+- Verificare: `build/check-secrets.ps1` din `.githooks/pre-commit` și din `build/eod.ps1`; jurnalele și mesajele de eroare, manual la revizuire
 
 ## SEC-03 — Datele personale se citesc doar cu permisiunea dedicată, iar accesul se jurnalizează
 - Nivel: O

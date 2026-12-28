@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Verificarea regulii SEC-02 din 28.12.2026
+
+Făcută de Claude pe 28.12.2026 (R229 și R266 din [Rămase generale](../RAMASE-GENERALE.md)), aprobată de Aurelian în aceeași zi. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SEC-02`, [cum rulează verificările](00_Proces/Verificari_Rulare.md) §1.1, §1.3 | Secretele din Git sunt căutate automat de `build/check-secrets.ps1`, la orice commit și la fiecare livrare; jurnalele și mesajele de eroare rămân la revizuire | Scriptul rulează din R229, iar regula spunea încă „manual la revizuire” |
+
 ## Excepția regulii SQL-16a din 28.12.2026
 
 Făcută de Claude pe 28.12.2026 (R248 din [Rămase generale](../RAMASE-GENERALE.md)), după hotărârea lui Aurelian din 27.12.2026.

@@ -86,13 +86,25 @@ public sealed class PostingStore(IDbSession session) : IPostingStore
         {
             request.CompanyId, OriginalDocumentType = p.DocumentType, OriginalDocumentId = originalDocumentId, SourceEventId = request.EventId,
             AccountingDate = p.AccountingDate, SourceDocumentId = p.DocumentId == 0 ? (long?)null : p.DocumentId, SourceDocumentNumber = p.DocumentNumber,
-            Black = black, UserId = PostingService.SystemUserId,
+            Black = black, UserId = PostingService.SystemUserId, ReversedAt = p.OccurredAtUtc,
         }, ct)).ConfigureAwait(false);
         return await Written(grid).ConfigureAwait(false);
     }
 
     public Task<byte?> PendingReasonAsync(int companyId, string documentType, long documentId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<byte?>(session.Proc("fin.usp_PostingQueue_PendingFor", new
+        {
+            CompanyId = companyId, SourceDocumentType = documentType, SourceDocumentId = documentId,
+        }, ct));
+
+    public Task CloseQueuedAsync(int companyId, Guid eventId, string details, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(session.Proc("fin.usp_PostingQueue_Close", new
+        {
+            CompanyId = companyId, EventId = eventId, Details = details,
+        }, ct));
+
+    public Task<bool> IsReversedAsync(int companyId, string documentType, long documentId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<bool>(session.Proc("fin.usp_JournalEntry_IsReversed", new
         {
             CompanyId = companyId, SourceDocumentType = documentType, SourceDocumentId = documentId,
         }, ct));

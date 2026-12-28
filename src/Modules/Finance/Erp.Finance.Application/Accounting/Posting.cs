@@ -121,7 +121,14 @@ public interface IPostingStore
     /// <summary>Nota de storno a notei documentului original (C2 4.2); ErrorCode -1 daca originalul nu are nota.</summary>
     Task<PostingInsertResult> ReverseFromEventAsync(PostingRequest request, long originalDocumentId, bool black, CancellationToken ct);
 
+    /// <summary>Motivul pentru care documentul asteapta in coada, fara desfacerile lui (pot avea acelasi document cu originalul).</summary>
     Task<byte?> PendingReasonAsync(int companyId, string documentType, long documentId, CancellationToken ct);
+
+    /// <summary>Nota automata a documentului e stornata intreaga si nu are alta in loc.</summary>
+    Task<bool> IsReversedAsync(int companyId, string documentType, long documentId, CancellationToken ct);
+
+    /// <summary>Inchide randul din coada al unui eveniment care nu mai are ce conta; fara efect daca evenimentul nu e in coada.</summary>
+    Task CloseQueuedAsync(int companyId, Guid eventId, string details, CancellationToken ct);
 
     /// <summary>Pune evenimentul in coada; true la primul esec.</summary>
     Task<bool> QueueAsync(PostingRequest request, PostingFailureReason reason, string? details, string? missingRole, CancellationToken ct);
@@ -191,9 +198,20 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
 
             if (p.Components.Count == 0)
             {
-                // Stornarea pura (fara sume proprii: document de trezorerie, efect, reevaluare) a unui document fara nota: nu e nimic de inversat.
-                return new PostingOutcome(null, null, "Documentul stornat nu are notă contabilă de inversat.");
+                // Stornarea pura (fara sume proprii: document de trezorerie, efect, reevaluare) a unui document fara nota: nu e nimic de inversat, nici in
+                // coada, daca a asteptat acolo dupa originalul ignorat intre timp.
+                const string nothing = "Documentul stornat nu are notă contabilă de inversat.";
+                await store.CloseQueuedAsync(request.CompanyId, request.EventId, nothing, ct).ConfigureAwait(false);
+                return new PostingOutcome(null, null, nothing);
             }
+        }
+
+        if (p.PartOfDocumentType is { } wholeType && p.PartOfDocumentId is { } whole
+            && await store.IsReversedAsync(request.CompanyId, wholeType, whole, ct).ConfigureAwait(false))
+        {
+            return await QueueAsync(request, PostingFailureReason.Unexpected,
+                "Nota documentului din care scade acesta (avizul) e deja stornată întreagă, deci și partea lui; contat, ar scădea-o a doua oară. Verificați soldul "
+                + "clientului pe 418, corectați-l cu o notă manuală dacă e nevoie, apoi ignorați acest rând.", null, ct).ConfigureAwait(false);
         }
 
         var (model, result, data) = await BuildAsync(request.CompanyId, request.EventType, request.Payload, ct).ConfigureAwait(false);

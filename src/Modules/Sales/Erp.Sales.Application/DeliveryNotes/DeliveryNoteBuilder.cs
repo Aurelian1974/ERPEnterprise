@@ -377,13 +377,21 @@ public static class DeliveryNoteEvents
         };
     }
 
-    public static AvizStornat Reversed(SalesDeliveryNoteDetail reversal, bool fully, int companyId, Guid correlationId)
+    /// <summary>
+    /// Stornarea care acopera singura tot avizul inverseaza nota lui, cu conturile ei. Stornarea unei parti (refuzul, V4 3.8), cea de dupa un retur, o factura
+    /// sau alta stornare scad din 418 numai valoarea ei (modelul AvizStornat): nota avizului ramane, altfel partea cealalta s-ar scadea de doua ori.
+    /// </summary>
+    public static AvizStornat Reversed(SalesDeliveryNoteDetail original, SalesDeliveryNoteDetail reversal, bool fully, int companyId, Guid correlationId)
     {
+        ArgumentNullException.ThrowIfNull(original);
         ArgumentNullException.ThrowIfNull(reversal);
         var h = reversal.Header;
+        var whole = original.Lines.All(l => reversal.Lines.Where(r => r.ReversalOfLineId == l.Id).Sum(r => r.QtyBase) == l.QtyBase);
+        var accounting = Accounting(reversal);
         return new AvizStornat(h.ReversalOfId!.Value, h.Id, h.Number!, h.PartnerId, h.DocDate, h.ReasonId, fully, Lines(reversal))
         {
-            Accounting = Accounting(reversal), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = whole || accounting is null ? accounting : accounting with { ReversedDocumentId = null },
+            CompanyId = companyId, CorrelationId = correlationId,
         };
     }
 

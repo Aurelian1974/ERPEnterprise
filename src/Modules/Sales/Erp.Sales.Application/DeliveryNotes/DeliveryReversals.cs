@@ -16,13 +16,13 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
     private const string ReturnMovement = "RETURN_FROM_CUSTOMER";
 
     /// <summary>Creeaza stornarea liniilor date (cantitati in UM de baza) ale avizului original; refuzul cere stornarea in ciorna si da 52364 dupa factura.</summary>
-    public async Task<DeliveryNoteState> CreateAsync(SalesDeliveryNoteDetail original, IReadOnlyList<(long LineId, decimal QtyBase)> picks, int transactionTypeId,
+    public async Task<DeliveryNoteState> CreateAsync(SalesDeliveryNoteDetail note, IReadOnlyList<(long LineId, decimal QtyBase)> picks, int transactionTypeId,
         int reasonId, string? reasonNote, DateOnly? docDate, bool refusal, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(note);
         ArgumentNullException.ThrowIfNull(picks);
         var companyId = context.CompanyId;
-        var h = original.Header;
+        var h = note.Header;
         if (h.IsReversal || h.Status is not (SalesDeliveryNoteStatus.Validated or SalesDeliveryNoteStatus.Dispatched or SalesDeliveryNoteStatus.Delivered))
         {
             throw OrderErrors.Locked("Se stornează doar un aviz validat, nefacturat integral și nestornat integral.");
@@ -36,7 +36,12 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
 
         await EnsureOpenAsync(date, ct).ConfigureAwait(false);
         var info = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
-        decimal R(decimal v) => PrecisionRounding.Amount(v, info);
+        var number = refusal ? null : await NextNumberAsync(date, ct).ConfigureAwait(false);
+
+        // Restul, loturile si valoarea stornarii vin din ce a iesit deja din aviz, deci avizul se reciteste cu randul lui blocat: alta stornare, un retur sau o
+        // factura simultana a fost salvata inainte sau asteapta. Blocarea vine dupa numar, ca la factura si la nota de credit.
+        await store.LockAsync(companyId, [h.Id], ct).ConfigureAwait(false);
+        var original = await store.GetAsync(companyId, h.Id, 0, SalesDays.Today(time), ct).ConfigureAwait(false) ?? throw DeliveryNoteErrors.NotFound();
         var lines = new List<DeliveryReversalLineSave>();
         foreach (var (lineId, qtyBase) in picks.GroupBy(p => p.LineId).Select(g => (g.Key, g.Sum(p => p.QtyBase))))
         {
@@ -63,12 +68,11 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
                 }
             }
 
-            var share = qtyBase / line.QtyBase;
-            lines.Add(new DeliveryReversalLineSave((short)(lines.Count + 1), line.Id, PrecisionRounding.Stored(line.Qty * share), qtyBase, R(line.NetAmount * share),
-                R(line.VatAmount * share), R(line.NetAmountRon * share), R(line.VatAmountRon * share), lots));
+            decimal Part(decimal total) => DeliveredValue.Part(total, line.QtyBase, line.SettledQtyBase, qtyBase, info);
+            lines.Add(new DeliveryReversalLineSave((short)(lines.Count + 1), line.Id, PrecisionRounding.Stored(line.Qty * qtyBase / line.QtyBase), qtyBase,
+                Part(line.NetAmount), Part(line.VatAmount), Part(line.NetAmountRon), Part(line.VatAmountRon), lots));
         }
 
-        var number = refusal ? null : await NextNumberAsync(date, ct).ConfigureAwait(false);
         var save = new DeliveryReversalSave(h.Id, transactionTypeId, number, date, reasonId, reasonNote?.Trim(), lines.Sum(l => l.NetAmount),
             lines.Sum(l => l.VatAmount), lines.Sum(l => l.NetAmountRon), lines.Sum(l => l.VatAmountRon), lines, Draft: refusal);
         var written = await store.ReverseAsync(companyId, save, context.UserId, ct).ConfigureAwait(false);
@@ -147,7 +151,7 @@ public sealed class DeliveryReversals(IDeliveryNoteStore store, INumberSeriesSer
         var reversedLines = reversal.Lines.Select(l => l.ReversalOfLineId).ToHashSet();
         await orders.SyncAsync(original.Lines.Where(l => l.SalesOrderId is not null && reversedLines.Contains(l.Id)).Select(l => l.SalesOrderId!.Value), today, ct)
             .ConfigureAwait(false);
-        await outbox.EnqueueAsync(DeliveryNoteEvents.Reversed(reversal, originalStatus == SalesDeliveryNoteStatus.Reversed, companyId, context.CorrelationId), ct)
+        await outbox.EnqueueAsync(DeliveryNoteEvents.Reversed(original, reversal, originalStatus == SalesDeliveryNoteStatus.Reversed, companyId, context.CorrelationId), ct)
             .ConfigureAwait(false);
         if (exceptions is not null && h.Status is SalesDeliveryNoteStatus.Dispatched or SalesDeliveryNoteStatus.Delivered)
         {

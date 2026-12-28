@@ -84,6 +84,21 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     public bool IsReclassification { get; init; }
     public long? ReversedDocumentId { get; init; }
 
+    /// <summary>
+    /// Momentul evenimentului (UTC). Incasarile si platile (casa, banca, ordine de plata) il au toate; stornarea, numai cand documentul ramane acelasi si se
+    /// poate valida din nou (linia de extras desfacuta): nota se face mai tarziu decat evenimentul, deci numai el spune care nota e cea desfacuta.
+    /// Lipseste la celelalte documente si la notele dinaintea lui R266.
+    /// </summary>
+    public DateTime? OccurredAtUtc { get; init; }
+
+    /// <summary>
+    /// Documentul din a carui nota scade aceasta numai o parte (returul nefacturat sau stornarea partiala a unui aviz). Daca nota lui e deja stornata intreaga,
+    /// partea a iesit odata cu ea, deci evenimentul asteapta in „De contat” hotararea contabilului.
+    /// </summary>
+    public string? PartOfDocumentType { get; init; }
+
+    public long? PartOfDocumentId { get; init; }
+
     /// <summary>Statusul e-Factura al facturii pentru registrul de TVA (C4 3.1, C4.1b): 1 in e-Factura, 2 lipsa din e-Factura, null nu se aplica.</summary>
     public byte? EInvoiceStatus { get; init; }
 

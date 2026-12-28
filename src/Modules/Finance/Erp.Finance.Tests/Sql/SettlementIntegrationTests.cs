@@ -696,12 +696,18 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             await allocations.GetAllocatedAmountAsync(Database.CompanyId, FacturaEmisa.DocumentType, 1, Ct);
             return await allocations.GetAllocatedAmountsAsync(Database.CompanyId, FacturaEmisa.DocumentType, [1, 2], Ct);
         });
+        // Intai planurile bazei testului, dupa dbid, apoi textul si continutul lor: ale unei baze straine, stearsa atunci de alta clasa, nu se pot citi
+        // (952, „is in transition”), iar conditia pe text din acelasi SELECT s-ar aplica pe planurile tuturor bazelor.
         var plans = await QueryList<(string Text, string Plan)>("""
+            SET NOCOUNT ON;
+            DECLARE @Own TABLE (Handle varbinary(64) NOT NULL PRIMARY KEY);
+            INSERT INTO @Own (Handle)
+            SELECT c.plan_handle
+            FROM sys.dm_exec_cached_plans AS c CROSS APPLY sys.dm_exec_plan_attributes(c.plan_handle) AS a
+            WHERE a.attribute = 'dbid' AND CONVERT(int, a.value) = DB_ID();
             SELECT t.text, CONVERT(nvarchar(max), p.query_plan)
-            FROM sys.dm_exec_cached_plans AS c CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) AS t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) AS p
-                CROSS APPLY sys.dm_exec_plan_attributes(c.plan_handle) AS a
-            WHERE a.attribute = 'dbid' AND CONVERT(int, a.value) = DB_ID() AND t.text LIKE N'%ABS(%Amount) - ABS(%OpenAmount)%fin.OpenItem%@sourceDocumentType %'
-              AND t.text NOT LIKE N'%dm_exec%';
+            FROM @Own AS o CROSS APPLY sys.dm_exec_sql_text(o.Handle) AS t CROSS APPLY sys.dm_exec_query_plan(o.Handle) AS p
+            WHERE t.text LIKE N'%ABS(%Amount) - ABS(%OpenAmount)%fin.OpenItem%@sourceDocumentType %' AND t.text NOT LIKE N'%dm_exec%';
             """);
         Assert.Equal(2, plans.Select(p => p.Text).Distinct().Count());
         Assert.All(plans, p => Assert.DoesNotContain("CONVERT_IMPLICIT(nvarchar", p.Plan, StringComparison.Ordinal));

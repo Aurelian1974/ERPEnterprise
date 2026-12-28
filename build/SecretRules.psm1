@@ -13,6 +13,8 @@ $script:Rules = @(
     @{ Name = 'cheie de licență Syncfusion'; Pattern = '\b(Mgo\+DSM|Ngo9BigBO|ORg4AjUWIQA)[A-Za-z0-9+/=]{10,}' }
     @{ Name = 'parolă în șirul de conectare'; Pattern = '(?i)(\b(server|data source|user id|uid)\s*=[^"'']*;\s*(password|pwd)\s*=\s*[^;"''{}$<>%()\s]{4,}|\b(password|pwd)\s*=\s*[^;"''{}$<>%()\s]{4,};[^"'']*\b(server|data source|user id|uid)\s*=)' }
     @{ Name = 'parolă sau cheie scrisă în fișier'; Pattern = '(?i)(password|passwd|pwd|parola|secret|api_?key|access_?token|refresh_?token|licen[sc]e_?key)["'']?\s*[:=]\s*["''](?!/)(?=[^"'']*\d)(?=[^"'']*[a-z])[^"''{}$<>\s]{8,}["'']'; SkipTests = $true }
+    # In YAML valoarea poate sta fara ghilimele sau cu tot elementul intre ghilimele (- "NUME=valoare"); o variabila (${...}) nu e secret.
+    @{ Name = 'parolă sau cheie scrisă în fișier'; Pattern = '(?i)(password|passwd|pwd|parola|secret|api_?key|access_?token|refresh_?token|licen[sc]e_?key)\s*[:=]\s*(?![#&*!|>"''])(?=\S*\d)(?=\S*[a-z])[^"''{}$<>\s]{8,}["'']?\s*(#.*)?$'; SkipTests = $true; Files = @('*.yml', '*.yaml') }
 )
 
 $script:SecretFiles = '(?i)(\.(pfx|p12|key|pem|snk|jks|kdbx|ppk)|(^|/)(id_rsa|id_ed25519|\.env(\.[^/]+)?|initial-admin\.txt|credentials\.json|settings\.local\.json|syncfusion-license\.txt))$'
@@ -35,7 +37,7 @@ function Find-ErpSecrets {
     }
 
     foreach ($rule in $script:Rules) {
-        $paths = @('.')
+        $paths = @($rule.ContainsKey('Files') ? $rule.Files : '.')
         if ($rule.ContainsKey('SkipTests')) { $paths += $script:TestFiles | ForEach-Object { ":(exclude)$_" } }
         $found = @(& git -C $Root -c core.quotepath=false grep --cached -nIP -e $rule.Pattern -- @paths)
         # 0 = gasit, 1 = nimic; orice altceva inseamna ca nu s-a cautat.

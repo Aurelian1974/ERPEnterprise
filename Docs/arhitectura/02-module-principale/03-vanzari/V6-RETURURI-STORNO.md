@@ -291,7 +291,7 @@ Datele de exemplu continuă pe cele din V1–V5. Responsabila de calitate e Miha
 
 | Eveniment | Când | Conținut (pe lângă anvelopă) | Consumatori |
 | --- | --- | --- | --- |
-| `ReturClientReceptionat` v1 | Validarea returului | `ReturnId`, `PartnerId`, `DeliveryNoteId`, liniile cu lot, cantitate, motiv, cost | V7, CRM (reclamația), Calitate |
+| `ReturClientReceptionat` v1 | Validarea returului | `ReturnId`, `PartnerId`, `DeliveryNoteId`, liniile cu lot, cantitate, motiv, cost; blocul de contare al părții nefacturate, cu valoarea calculată ca la V4 §3.9 | C2 (`707` + `4428` = `418`, din R266, 28.12.2026), V7, CRM (reclamația), Calitate |
 | `ReturClientDecizie` v1 | O decizie pe linie | `ReturnLineId`, decizia, cantitatea | Achiziții (propunerea de retur la furnizor), V7 |
 | `FacturaEmisa` v1 cu `IsReversal` = 1 | Validarea notei de credit | Conținutul din V5, plus `CreditKind`, `ReversedInvoiceId`, referințele pe linii | F3, C2, C4, V2 (rulajul rabaturilor), V3 (comanda), V7 |
 | `DecontRabatCalculat` v1 | Jobul de deconturi | `SettlementId`, `AgreementId`, perioada, suma | Notificări (Șef vânzări), F5 |

@@ -17,7 +17,10 @@ USING (VALUES
     (N'BANK-PLATA-SALARII',     N'Plată salarii',                                 2, 0, 0, 0, N'421'),
     (N'BANK-NEIDENTIFICAT',     N'Sumă de clarificat',                            3, 0, 0, 0, N'473'),
     (N'BANK-RESTITUIRE',        N'Sumă returnată de bancă (plată respinsă)',      1, 0, 0, 0, NULL),
-    (N'BANK-INCASARE-EFECT',    N'Încasare efect comercial (CEC, bilet la ordin)', 1, 1, 0, 0, N'5113')
+    (N'BANK-INCASARE-EFECT',    N'Încasare efect comercial (CEC, bilet la ordin)', 1, 1, 0, 0, N'5113'),
+    -- Efectul emis platit de banca la scadenta (F3 4.5 pasul 5): 403 = 5121. Fara partener, ca banca il plateste fara ordin de plata (51223); datoria
+    -- fata de furnizor (401) s-a stins la emitere, deci plata lui ca „Plata furnizor” ar scadea-o a doua oara.
+    (N'BANK-PLATA-EFECT',       N'Plată efect comercial emis (CEC, bilet la ordin)', 2, 0, 0, 0, N'403')
 ) AS source (Code, Name, Direction, RequiresPartner, RequiresEmployee, RequiresCounterAccount, CounterGlAccountCode)
 ON target.CodeKey = UPPER(source.Code)
 WHEN MATCHED AND target.IsSystem = 1 AND (target.Name <> source.Name OR target.Direction <> source.Direction

@@ -55,7 +55,7 @@ public sealed record InvoiceDeliverySource(long DeliveryNoteId, string? Number, 
     bool IsConsignment, int PartnerId, int? PayerPartnerId, int? DeliveryPointId, string CurrencyCode, decimal ExchangeRate, string? CustomerOrderRef,
     DateTime? DeliveredAt, long LineId, short LineNo, long? SalesOrderLineId, long? SalesOrderId, int ItemVariantId, bool IsStockable, int UomId, decimal Qty,
     decimal QtyBase, decimal? ListPrice, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount,
-    decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, decimal? UnitCostRon, string? CnCode, decimal OpenQtyBase);
+    decimal NetAmountRon, decimal VatAmountRon, string? CustomerItemCode, decimal? UnitCostRon, string? CnCode, decimal OpenQtyBase, decimal SettledQtyBase);
 
 /// <summary>O linie de comanda ceruta de factura (FV-CV), cu restul de facturat (cantitatea minus legaturile INVOICE).</summary>
 public sealed record InvoiceOrderSource(long SalesOrderId, string? Number, SalesOrderStatus OrderStatus, int PartnerId, int? PayerPartnerId, int? DeliveryPointId,

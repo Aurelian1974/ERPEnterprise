@@ -77,6 +77,8 @@ F2 adaugă în nomenclatorul din F1 (3.2) tipurile cu `AppliesToBank = 1`. Tipur
 | `BANK-PLATA-SALARII` | Plată salarii | Ieșire | Angajat sau lot | `421` |
 | `BANK-NEIDENTIFICAT` | Sumă de clarificat | Ambele | Text explicativ | `473` |
 | `BANK-RESTITUIRE` | Sumă returnată de bancă (plată respinsă) | Intrare | Ordinul de plată | — |
+| `BANK-INCASARE-EFECT` | Încasare efect comercial primit (CEC, bilet la ordin) | Intrare | Partener | `5113` |
+| `BANK-PLATA-EFECT` | Plată efect comercial emis, la scadență (R266, 28.12.2026) | Ieșire | — | `403` |
 
 ### 3.3 Extras bancar (`BankStatement`)
 
@@ -123,7 +125,7 @@ Câmpuri de lucru: `MatchStatus` (1 Nepotrivită, 2 Propusă, 3 Explicată, 4 Va
 | Explicată (3) | Părțile acoperă suma; se mai poate modifica | → Validată, → Nepotrivită |
 | Validată (4) | A devenit încasare sau plată, eveniment publicat; imutabilă | → Explicată, prin „Desface validarea” (storno) |
 
-„Desface validarea” publică `DocumentTrezorerieStornat` pentru linie (F3 și contabilitatea desfac efectele), iar linia revine la Explicată, ca să poată primi altă explicație. Datele băncii rămân neatinse. Data contabilă a liniei e `BookingDate`; o perioadă închisă refuză validarea și desfacerea (`CORE_PERIOD_CLOSED`).
+„Desface validarea” publică `DocumentTrezorerieStornat` pentru linie (F3 și contabilitatea desfac efectele), iar linia revine la Explicată, ca să poată primi altă explicație. Nota validării desfăcute se stornează, iar nota validării următoare rămâne (C2 4.2). Datele băncii rămân neatinse. Data contabilă a liniei e `BookingDate`; o perioadă închisă refuză validarea și desfacerea (`CORE_PERIOD_CLOSED`).
 
 ### 3.5 Regulă de potrivire (`MatchingRule`)
 

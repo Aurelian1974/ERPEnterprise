@@ -14,7 +14,7 @@ Commitul se face local, înaintea scriptului; dacă au rămas modificări necomi
 
 | Fel de livrare | Înainte de push | După push |
 | --- | --- | --- |
-| Obișnuită (fără comutatoare) | Compilare Release, teste unitare, teste Pester ale build-ului de kit, scanarea dependențelor vulnerabile (`build/check-vulnerabilities.ps1`) | Integrarea SQL în fundal (`build/eod-sql.ps1`): SQL Server 2022, numai proiectele de teste atinse, fără testele de volum |
+| Obișnuită (fără comutatoare) | Compilare Release, teste unitare, teste Pester ale build-ului de kit, căutarea secretelor (`build/check-secrets.ps1`, `SEC-02`), scanarea dependențelor vulnerabile (`build/check-vulnerabilities.ps1`) | Integrarea SQL în fundal (`build/eod-sql.ps1`): SQL Server 2022, numai proiectele de teste atinse, fără testele de volum |
 | `-WaitSql` | În plus, integrarea SQL a proiectelor atinse; un eșec oprește livrarea | — |
 | `-AllSql` | Ca la livrarea obișnuită | Integrarea cu toate proiectele și cu testele de volum, în fundal |
 | `-FullSql` | În plus, integrarea cu toate proiectele și cu testele de volum, pe SQL Server 2022 și pe SQL Server 2025 (copia serverului de dezvoltare); o dată pe zi | — |
@@ -40,7 +40,7 @@ Commitul se face local, înaintea scriptului; dacă au rămas modificări necomi
 - `ci.yml` (backend, installer, integrare SQL) rulează doar la cerere (`workflow_dispatch`).
 - Dependabot (`.github/dependabot.yml`) deschide săptămânal PR-uri grupate pentru NuGet și npm și lunar pentru acțiunile GitHub (`SEC-04`). MediatR rămâne la 12.x (licența); Hangfire se actualizează manual, cu scriptul lui.
 - Scanarea dependențelor vulnerabile (`SEC-04`): `build/check-vulnerabilities.ps1` rulează din `eod.ps1` înainte de push, pe toate pachetele NuGet (directe și tranzitive) și npm. O vulnerabilitate critică oprește livrarea; cele mai mici se afișează ca avertisment. O scanare care nu poate rula (fără rețea) oprește și ea livrarea.
-- `.githooks/pre-commit` rulează ESLint și Prettier pe fișierele UI din commit, verificările scripturilor SQL (`build/check-sql-scripts.ps1`: `MIG-01`, `MIG-02`) la orice `.sql` și verifică concordanța documentelor (`build/check-docs.ps1`: linkuri, intervalele de reguli din index, limitele de cuvinte și punțile din `.claude`) la orice `.md` din Bune practici, `.github`, `.claude`, `AGENTS.md` sau `CLAUDE.md`. Se activează o dată pe clonă: `git config core.hooksPath .githooks`.
+- `.githooks/pre-commit` caută secrete la orice commit, în tot depozitul (`build/check-secrets.ps1`, `SEC-02`), rulează ESLint și Prettier pe fișierele UI din commit, verificările scripturilor SQL (`build/check-sql-scripts.ps1`: `MIG-01`, `MIG-02`) la orice `.sql` și verifică concordanța documentelor (`build/check-docs.ps1`: linkuri, intervalele de reguli din index, limitele de cuvinte și punțile din `.claude`) la orice `.md` din Bune practici, `.github`, `.claude`, `AGENTS.md` sau `CLAUDE.md`. Se activează o dată pe clonă: `git config core.hooksPath .githooks`.
 
 ## 2. Deciziile din spatele regulilor `GIT` și `TST-08`
 
