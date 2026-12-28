@@ -1180,6 +1180,7 @@ Permisiunile Nucleului (format `Core.<Resursă>.<Acțiune>`):
 | `Core.Company.View` / `.Manage` | Vizualizare / creare și modificare firme, puncte de lucru și conturi bancare |
 | `Core.Partner.View` / `.Manage` | Vizualizare / creare și modificare parteneri |
 | `Core.Partner.ViewPersonalData` | Vizualizare CNP și date personale ale persoanelor fizice (jurnalizată) |
+| `Core.Partner.Export` | Exportul Excel al listei de parteneri, cu telefon, e-mail și adresă (auditat); separat de consultare, dat rolului de sistem `NOMENCLATOARE` și administratorului |
 | `Core.Partner.Anonymize` | Export și anonimizare GDPR a datelor unei persoane fizice (auditată) |
 | `Core.Item.View` / `.Manage` | Vizualizare / creare și modificare articole și variante, inclusiv reactivarea variantelor din grila documentelor |
 | `Core.ItemFamily.Manage` | Familii de articole, atribute de identitate și liste de valori cu grupele lor; codul NC8 al familiei |

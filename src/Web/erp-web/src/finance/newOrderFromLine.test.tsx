@@ -226,6 +226,27 @@ describe('„OP nou” din linia de extras', () => {
     await expectClean();
   });
 
+  it('factura stinsă între timp de un coleg rămâne aleasă cu numărul ei, nu cu referința internă, iar alta se poate alege', async () => {
+    show([invoice(9, 'FF-000012', 'TR 77'), invoice(10, 'FF-10')]);
+    fireEvent.click(await screen.findByRole('button', { name: t('bank.newOrder') }));
+    await screen.findByRole('option', { name: /^TR 77/ });
+    const choice = screen.getByRole('combobox', { name: t('bank.newOrder.invoice') });
+    fireEvent.change(choice, { target: { value: 'OI:9' } });
+    failWrites(true);
+    changeReads({ [itemsPath]: [invoice(10, 'FF-10')] });
+    press(t('bank.newOrder.create'));
+    expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('option', { name: 'TR 77 (FF-000012)' })).toHaveValue('OI:9'));
+    expect(choice).toHaveValue('OI:9');
+    await expectDirty();
+
+    failWrites(false);
+    fireEvent.change(choice, { target: { value: 'OI:10' } });
+    press(t('bank.newOrder.create'));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect((writes[1]?.body as { lines: { settlementRef: string }[] }).lines[0]?.settlementRef).toBe('OI:10');
+  });
+
   it('refuzul se vede și când linia a fost explicată între timp de altcineva', async () => {
     show();
     await openForm();
@@ -268,5 +289,45 @@ describe('„OP nou” din linia de extras', () => {
     expect(screen.getByText('Refuzat de server.')).toBeInTheDocument();
     await openForm();
     expect(screen.queryByText('Refuzat de server.')).toBeNull();
+  });
+});
+
+describe('părțile unei linii de încasare', () => {
+  it('ștergerea unei părți lasă celeilalte factura ei, cu numărul, chiar dacă nu mai e în listă', async () => {
+    const incoming = { ...line, amount: '100.00' };
+    const customer = (id: number, documentNo: string) => ({ ...invoice(id, documentNo), role: 1, amount: '100.00', openAmount: '100.00' });
+    const receipt = { id: 9, code: 'INCASARE-CLIENT', name: 'Încasare client', direction: 1, requiresPartner: true, requiresCounterAccount: false };
+    const { client } = showScreen(<BankReconcilePage />, {
+      reads: {
+        '/api/finance/bank-accounts': [{ id: 1, code: 'BCR', name: 'BCR', kind: 1, currencyCode: 'RON', isActive: true }],
+        [accountPath]: { ...reconciliation(incoming), operationTypes: [receipt] },
+        [linePath]: incoming,
+        [itemsPath]: [customer(9, 'FV-9'), customer(10, 'FV-10')],
+      },
+      permissions: rights,
+    });
+    const add = await screen.findByRole('button', { name: t('bank.newPart') });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    await waitFor(() => expect(screen.getAllByRole('option', { name: /^FV-10 · rest/ })).toHaveLength(2));
+    const pickers = () => screen.getAllByRole('combobox', { name: t('order.col.invoice') });
+    fireEvent.change(pickers()[0] as HTMLElement, { target: { value: 'OI:9' } });
+    fireEvent.change(pickers()[1] as HTMLElement, { target: { value: 'OI:10' } });
+
+    // Între timp, facturile se sting; rămâne numai numărul văzut la alegere.
+    changeReads({ [itemsPath]: [] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.getByRole('option', { name: 'FV-9' })).toHaveValue('OI:9'));
+    fireEvent.click(screen.getAllByRole('button', { name: t('bank.removePart') })[0] as HTMLElement);
+
+    expect(pickers()).toHaveLength(1);
+    expect(pickers()[0]).toHaveValue('OI:10');
+    expect(screen.getByRole('option', { name: 'FV-10' })).toHaveValue('OI:10');
+    expect(screen.queryByRole('option', { name: /OI:/ })).toBeNull();
+
+    // O parte adăugată după ștergere începe goală, fără factura celei dinainte.
+    fireEvent.click(add);
+    expect(pickers()[1]).toHaveValue('');
+    expect(screen.queryByRole('option', { name: 'FV-9' })).toBeNull();
   });
 });

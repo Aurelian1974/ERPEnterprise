@@ -38,7 +38,7 @@ public sealed class MaintenanceFlag(string? flagPath, TimeProvider time)
 }
 
 /// <summary>
-/// Primul middleware din pipeline (10.4): cat timp exista maintenance.flag, orice cerere care nu vine de pe loopback primeste
+/// Primul middleware din pipeline (10.4), dupa antetele de securitate: cat timp exista maintenance.flag, orice cerere care nu vine de pe loopback primeste
 /// 503, Retry-After: 300 si pagina maintenance.html. Loopback-ul trece (health-check-ul installer-ului cere / si /account/login
 /// la U-09, cu flag-ul inca prezent).
 /// </summary>

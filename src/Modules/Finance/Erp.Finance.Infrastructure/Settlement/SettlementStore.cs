@@ -326,5 +326,18 @@ public sealed class OpenItemAllocationQuery(IDbSession session) : IOpenItemAlloc
             SELECT CAST(ISNULL(SUM(ABS(Amount) - ABS(OpenAmount)), 0) AS decimal(19,2))
             FROM fin.OpenItem
             WHERE CompanyId = @companyId AND SourceDocumentType = @sourceDocumentType AND SourceDocumentId = @sourceDocumentId;
-            """, new { companyId, sourceDocumentType, sourceDocumentId }, ct));
+            """, new { companyId, sourceDocumentType = Type(sourceDocumentType), sourceDocumentId }, ct));
+
+    public async Task<IReadOnlyDictionary<long, decimal>> GetAllocatedAmountsAsync(int companyId, string sourceDocumentType, IReadOnlyCollection<long> sourceDocumentIds,
+        CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(long DocumentId, decimal Allocated)>(session.Sql("""
+            SELECT o.SourceDocumentId, CAST(SUM(ABS(o.Amount) - ABS(o.OpenAmount)) AS decimal(19,2))
+            FROM @ids AS x JOIN fin.OpenItem AS o ON o.SourceDocumentType = @sourceDocumentType AND o.SourceDocumentId = x.Id
+            WHERE o.CompanyId = @companyId
+            GROUP BY o.SourceDocumentId;
+            """, new { companyId, sourceDocumentType = Type(sourceDocumentType), ids = Tvp.Ids(sourceDocumentIds, "core.BigIdList") }, ct)).ConfigureAwait(false))
+        .ToDictionary(r => r.DocumentId, r => r.Allocated);
+
+    // Tipul coloanei (varchar, SP-09): ca nvarchar, serverul ar citi toate partidele tipului in loc sa caute dupa tip si document (UX_OpenItem_Source).
+    private static DbString Type(string sourceDocumentType) => new() { Value = sourceDocumentType, Length = 50, IsAnsi = true };
 }

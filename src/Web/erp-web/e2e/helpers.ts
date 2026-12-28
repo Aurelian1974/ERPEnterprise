@@ -39,7 +39,33 @@ export async function signInFirstTime(page: Page, userName: string, passwordFile
   await expect(page).toHaveURL(/\/$/);
 }
 
+const watched = new WeakSet<Page>();
+
+/**
+ * Ce oprește politica de conținut a serverului (R229) în paginile deschise de aici înainte. Evenimentul browserului le cuprinde pe toate; consola nu spune
+ * nimic despre un `eval` oprit, dacă biblioteca își prinde eroarea.
+ */
+export async function onBlockedContent(page: Page, blocked: (text: string) => void): Promise<void> {
+  const prefix = 'politica de conținut: ';
+  page.on('console', (message) => {
+    if (message.text().startsWith(prefix)) blocked(message.text());
+  });
+  await page.addInitScript({
+    content: `document.addEventListener('securitypolicyviolation', (e) => console.warn('${prefix}' + e.effectiveDirective + ' ' + (e.blockedURI || e.sample) + ' în ' + location.pathname));`,
+  });
+}
+
+/** Un ecran sau o bibliotecă pe care politica o oprește pică testul, oricare ar fi el. `signIn` o pune singură; o pagină fără autentificare o cere. */
+export async function failOnBlockedContent(page: Page): Promise<void> {
+  if (watched.has(page)) return;
+  watched.add(page);
+  await onBlockedContent(page, (text) => {
+    expect.soft(text, 'oprit de politica de conținut').toBe('');
+  });
+}
+
 export async function signIn(page: Page, userName: string, password: string): Promise<void> {
+  await failOnBlockedContent(page);
   await page.locator('#UserName').fill(userName);
   await page.locator('#Password').fill(password);
   await page.locator('button[type="submit"]').click();

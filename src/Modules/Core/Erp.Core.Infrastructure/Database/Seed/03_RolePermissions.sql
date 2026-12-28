@@ -11,6 +11,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
     SELECT RoleCode, PermissionCode FROM (VALUES
         (N'NOMENCLATOARE', N'Core.Partner.View'),
         (N'NOMENCLATOARE', N'Core.Partner.Manage'),
+        (N'NOMENCLATOARE', N'Core.Partner.Export'),
         (N'NOMENCLATOARE', N'Core.Item.View'),
         (N'NOMENCLATOARE', N'Core.Item.Manage'),
         (N'NOMENCLATOARE', N'Core.ItemFamily.Manage'),

@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { signInFirstTime, todayRo } from './helpers';
-import { apiHeaders, company, costInvoice, payingAccounts, purchasingData, supplierDebts } from './purchasing-fixture';
+import { apiHeaders, company, costInvoice, payingAccounts, purchasingData, supplierDebts, type PurchasingData } from './purchasing-fixture';
+import { ensureSalesSettings, newCustomer } from './sales-fixture';
 
 /** Factura ajunge in Decontari prin outbox (Erp.Worker), deci nu e acolo imediat dupa validare. */
 const POSTED = { timeout: 90_000, intervals: [500, 1_000, 2_000] };
@@ -9,11 +10,55 @@ const POSTED = { timeout: 90_000, intervals: [500, 1_000, 2_000] };
 /** O zi de peste atatea zile, in primul interval al Scadentarului. */
 const inDays = (days: number) => new Date(Date.parse(`${todayRo()}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-test('Scadențar: factura pusă pe un ordin de plată în ciornă se vede marcată și nu mai poate fi plătită a doua oară (R245)', async ({ page }) => {
-  test.setTimeout(180_000);
+/** Autentificarea administratorului si firma testelor. */
+async function openApp(page: Page) {
   await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
   await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
   await page.goto('/');
+}
+
+/** Trimite cererea cu sesiunea paginii si intoarce raspunsul; un refuz pica testul cu textul lui. */
+async function post<T>(page: Page, url: string, data: unknown): Promise<T> {
+  const response = await page.request.post(url, { headers: await apiHeaders(page), data });
+  expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+  return (await response.json()) as T;
+}
+
+/** Factura furnizorului intra in litigiu. */
+async function dispute(page: Page, data: PurchasingData, openItemId: number) {
+  const items = await page.request.get(`/api/finance/partners/${data.supplier.id}/open-items`, {
+    headers: await apiHeaders(page),
+    params: { onlyOpen: true, role: 2 },
+  });
+  const version = ((await items.json()) as { openItemId: number; rowVersion: string }[]).find((i) => i.openItemId === openItemId)?.rowVersion;
+  await post(page, `/api/finance/open-items/${openItemId}/dispute`, { openItemId, isDisputed: true, note: 'Marfă neconformă', rowVersion: version });
+}
+
+/** O factura de 100 de lei plus TVA a furnizorului, ajunsa in Decontari si pusa in litigiu; `debt` o reciteste (nimic dupa ce s-a stins). */
+async function disputedInvoice(page: Page, data: PurchasingData, due: string) {
+  const { supplierDocNo } = await costInvoice(page, data, 100, due);
+  const debt = async () => (await supplierDebts(page, data, due))[0];
+  await expect.poll(async () => (await debt()) !== undefined, POSTED).toBe(true);
+  const item = await debt();
+  const openItemId = item?.openItemId ?? 0;
+  await dispute(page, data, openItemId);
+  return { supplierDocNo, debt, openItemId, rest: Math.abs(Number(item?.openAmount)).toFixed(2) };
+}
+
+/** Raspunsul la urmatoarea confirmare a browserului; intrebarile puse raman in lista. */
+function confirmations(page: Page) {
+  const asked: string[] = [];
+  const answer = (accept: boolean) =>
+    page.once('dialog', (dialog) => {
+      asked.push(dialog.message());
+      void (accept ? dialog.accept() : dialog.dismiss());
+    });
+  return { asked, answer };
+}
+
+test('Scadențar: factura pusă pe un ordin de plată în ciornă se vede marcată și nu mai poate fi plătită a doua oară (R245)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await openApp(page);
 
   const headers = await apiHeaders(page);
   const data = await purchasingData(page);
@@ -82,9 +127,7 @@ test('Scadențar: factura pusă pe un ordin de plată în ciornă se vede marcat
 
 test('Extras de cont: „OP nou” plătește factura aleasă, iar pe cea aflată pe un ordin în ciornă o refuză cu motiv (R245)', async ({ page }) => {
   test.setTimeout(180_000);
-  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
-  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
-  await page.goto('/');
+  await openApp(page);
 
   const headers = await apiHeaders(page);
   const data = await purchasingData(page);
@@ -134,9 +177,7 @@ test('Extras de cont: „OP nou” plătește factura aleasă, iar pe cea aflat�
 
 test('Ordine de plată: factura în litigiu se plătește numai după confirmare, iar confirmarea refuzată lasă ordinul în ciornă (R245)', async ({ page }) => {
   test.setTimeout(180_000);
-  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
-  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
-  await page.goto('/');
+  await openApp(page);
 
   const headers = await apiHeaders(page);
   const data = await purchasingData(page);
@@ -153,13 +194,7 @@ test('Ordine de plată: factura în litigiu se plătește numai după confirmare
   expect(drafted.ok(), await drafted.text()).toBeTruthy();
 
   // Factura intra in litigiu dupa ce ordinul a fost pregatit.
-  const items = await page.request.get(`/api/finance/partners/${data.supplier.id}/open-items`, { headers, params: { onlyOpen: true, role: 2 } });
-  const version = ((await items.json()) as { openItemId: number; rowVersion: string }[]).find((i) => i.openItemId === item?.openItemId)?.rowVersion;
-  const disputed = await page.request.post(`/api/finance/open-items/${item?.openItemId ?? 0}/dispute`, {
-    headers,
-    data: { openItemId: item?.openItemId, isDisputed: true, note: 'Marfă neconformă', rowVersion: version },
-  });
-  expect(disputed.ok(), await disputed.text()).toBeTruthy();
+  await dispute(page, data, item?.openItemId ?? 0);
 
   await page.goto('/finante/banca/ordine-de-plata');
   await page.getByRole('combobox', { name: 'Cont', exact: true }).selectOption(String(treasuryId));
@@ -168,12 +203,7 @@ test('Ordine de plată: factura în litigiu se plătește numai după confirmare
   await expect(sheet.getByRole('cell', { name: supplierDocNo, exact: true })).toBeVisible();
   const validate = sheet.getByRole('button', { name: 'Validează', exact: true });
 
-  const asked: string[] = [];
-  const answer = (accept: boolean) =>
-    page.once('dialog', (dialog) => {
-      asked.push(dialog.message());
-      void (accept ? dialog.accept() : dialog.dismiss());
-    });
+  const { asked, answer } = confirmations(page);
   answer(false);
   await validate.click();
   await expect(page.getByText('este în litigiu').first()).toBeVisible();
@@ -188,6 +218,159 @@ test('Ordine de plată: factura în litigiu se plătește numai după confirmare
   expect(asked).toHaveLength(2);
   expect(asked[1]).toContain('Confirmarea intră în jurnalul de audit.');
   await expect.poll(async () => (await debt()) === undefined, POSTED).toBe(true);
+});
+
+test('Document de casă: factura în litigiu se plătește numai după confirmare, iar confirmarea refuzată lasă dispoziția în ciornă (R245)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  const data = await purchasingData(page);
+  const invoice = await disputedInvoice(page, data, inDays(9));
+
+  // O casa noua, cu casierul testului si 500 de lei in ea.
+  const headers = await apiHeaders(page);
+  const me = (await (await page.request.get('/api/core/me', { headers })).json()) as { userId: number };
+  const desk = await post<{ id: number }>(page, '/api/finance/treasury-accounts', {
+    id: null,
+    kind: 2,
+    code: `E2EC-${Date.now().toString(36).toUpperCase()}`,
+    name: 'Casa E2E',
+    branchId: null,
+    currencyCode: 'RON',
+    companyBankAccountId: null,
+    glAccountCode: null,
+    responsibleUserId: null,
+    receiptSeriesId: null,
+    cashInSeriesId: null,
+    cashOutSeriesId: null,
+    maxClosingBalance: null,
+    closeMode: 1,
+    openingDate: null,
+    isActive: true,
+    cashiers: [{ userId: me.userId, canValidate: true, validFrom: null, validTo: null }],
+    rowVersion: null,
+  });
+  const cashDocument = (body: object) =>
+    post<{ id: number; rowVersion: string }>(page, '/api/finance/cash-documents', {
+      id: null,
+      treasuryAccountId: desk.id,
+      documentDate: todayRo(),
+      partnerId: null,
+      employeeId: null,
+      personName: null,
+      personIdDocument: null,
+      description: null,
+      openingAmount: null,
+      lines: [],
+      rowVersion: null,
+      ...body,
+    });
+  const opening = await cashDocument({ kind: 4, openingAmount: '500.00' });
+  await post(page, `/api/finance/cash-documents/${opening.id}/validate`, { id: opening.id, rowVersion: opening.rowVersion, confirmWarnings: false });
+  const types = (await (await page.request.get('/api/finance/operation-types', { headers })).json()) as { id: number; code: string }[];
+  const payment = await cashDocument({
+    kind: 3,
+    partnerId: data.supplier.id,
+    lines: [
+      {
+        operationTypeId: types.find((o) => o.code === 'PLATA-FURNIZOR')?.id,
+        amount: invoice.rest,
+        counterTreasuryAccountId: null,
+        settlementRef: `OI:${invoice.openItemId}`,
+        costCenterId: null,
+        projectId: null,
+        note: null,
+        glAccountCode: null,
+      },
+    ],
+  });
+
+  await page.goto(`/finante/trezorerie/casa/document?id=${payment.id}`);
+  const settled = page.getByRole('combobox', { name: 'Factură indicată' });
+  await expect(settled.locator('option:checked')).toContainText(invoice.supplierDocNo);
+  const validate = page.getByRole('button', { name: /^Validează/ });
+  const { asked, answer } = confirmations(page);
+  answer(false);
+  await validate.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'este în litigiu' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /Ciornă/ })).toBeVisible();
+  expect(Math.abs(Number((await invoice.debt())?.openAmount)).toFixed(2)).toBe(invoice.rest);
+
+  answer(true);
+  await validate.click();
+  await expect(page.getByText(/^Documentul E2EDP.* a fost validat\./).first()).toBeVisible();
+  await expect(validate).toHaveCount(0);
+  expect(asked).toHaveLength(2);
+  expect(asked[1]).toContain('Confirmarea intră în jurnalul de audit.');
+  await expect.poll(async () => (await invoice.debt()) === undefined, POSTED).toBe(true);
+});
+
+test('Efecte comerciale: girul care plătește o factură în litigiu cere confirmare, iar confirmarea refuzată lasă efectul în portofoliu (R245)', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  await ensureSalesSettings(page);
+  const customer = await newCustomer(page);
+  const data = await purchasingData(page);
+  const invoice = await disputedInvoice(page, data, inDays(10));
+  const number = Date.now().toString().slice(-8);
+  const paper = await post<{ id: number }>(page, '/api/finance/commercial-papers', {
+    partnerId: customer.id,
+    direction: 1,
+    kind: 1,
+    series: 'E2E',
+    number,
+    issuerBank: null,
+    issuerAccount: null,
+    amount: invoice.rest,
+    currencyCode: 'RON',
+    issueDate: todayRo(),
+    maturityDate: inDays(30),
+    note: null,
+    invoiceIds: [],
+  });
+  const status = async () => {
+    const read = await page.request.get(`/api/finance/commercial-papers/${paper.id}`, { headers: await apiHeaders(page) });
+    return ((await read.json()) as { status: number }).status;
+  };
+
+  await page.goto('/finante/decontari/efecte');
+  await page
+    .getByRole('row')
+    .filter({ hasText: `E2E ${number}` })
+    .click();
+  const sheet = page.locator('aside.cash-side');
+  await expect(sheet.getByRole('heading', { level: 2 })).toContainText(number);
+  // Primele rezultate ajung dupa afisarea campului si refac lista: se asteapta, altfel inchid lista abia deschisa.
+  const firstResults = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/core/partners');
+  await sheet.getByRole('button', { name: 'Girează' }).click();
+  await (await firstResults).finished();
+  await page.locator('#f-supplierId').locator('xpath=ancestor::span[contains(@class,"e-ddl")]').click();
+  const popup = page.locator('#f-supplierId_popup');
+  await expect(popup.locator('input.e-input-filter')).toBeFocused();
+  await page.keyboard.type(data.supplier.fiscalCode, { delay: 30 });
+  await popup.locator('li[role="option"]', { hasText: data.supplier.fiscalCode }).click();
+  await expect(popup).toBeHidden();
+  const chosen = sheet.getByRole('checkbox', { name: new RegExp(`^${invoice.supplierDocNo} `) });
+  await chosen.check();
+
+  const endorse = sheet.getByRole('button', { name: 'Confirmă girul' });
+  const { asked, answer } = confirmations(page);
+  answer(false);
+  await endorse.click();
+  await expect(sheet.getByRole('alert')).toContainText('este în litigiu');
+  await expect(chosen).toBeChecked();
+  // 1 = in portofoliu, 5 = girat.
+  expect(await status()).toBe(1);
+  expect(Math.abs(Number((await invoice.debt())?.openAmount)).toFixed(2)).toBe(invoice.rest);
+
+  answer(true);
+  await endorse.click();
+  await expect(page.getByText('Starea efectului a fost schimbată.').first()).toBeVisible();
+  expect(asked).toHaveLength(2);
+  expect(asked[1]).toContain('Confirmarea intră în jurnalul de audit.');
+  expect(await status()).toBe(5);
+  await expect.poll(async () => (await invoice.debt()) === undefined, POSTED).toBe(true);
 });
 
 /** Un extras camt.053 cu o singura plata de 50 de lei, facuta azi. */

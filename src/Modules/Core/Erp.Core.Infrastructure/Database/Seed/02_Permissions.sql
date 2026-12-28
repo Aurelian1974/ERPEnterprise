@@ -9,6 +9,7 @@ USING (VALUES
     (N'Core.Partner.View',                 N'Vizualizare parteneri'),
     (N'Core.Partner.Manage',               N'Creare și modificare parteneri'),
     (N'Core.Partner.ViewPersonalData',     N'Vizualizare CNP și date personale ale persoanelor fizice (jurnalizată)'),
+    (N'Core.Partner.Export',               N'Exportul Excel al listei de parteneri, cu telefon, e-mail și adresă (auditat)'),
     (N'Core.Partner.Anonymize',            N'Export și anonimizare GDPR a datelor unei persoane fizice'),
     (N'Core.Item.View',                    N'Vizualizare articole'),
     (N'Core.Item.Manage',                  N'Creare și modificare articole'),

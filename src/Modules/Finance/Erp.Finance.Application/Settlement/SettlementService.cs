@@ -334,8 +334,13 @@ internal static class SettlementErrors
     public static ErpException DisputedUnconfirmed(string documentNo) =>
         ErpException.Conflict("FIN_OPEN_ITEM_DISPUTED_UNCONFIRMED", $"Factura {documentNo} este în litigiu. Confirmați alocarea.");
 
-    public static ErpException NotAllocatable(long id) =>
-        Invalid("targets", $"Partida {id} nu este o factură deschisă a partenerului, în moneda plății, pe partea opusă plății.");
+    /// <summary>
+    /// Refuzul unei facturi indicate, cu numarul ei: identificatorul partidei nu spune nimanui nimic. Fara numar cand partida nu e intre cele ale partenerului
+    /// pe rolul platii (client sau furnizor): poate fi a altuia sau a lui, pe celalalt rol.
+    /// </summary>
+    public static ErpException NotAllocatable(string? documentNo) => Invalid("targets", documentNo is null
+        ? "O factură aleasă nu este între facturile partenerului pentru acest fel de plată. Alegeți din nou factura."
+        : $"Factura {documentNo} nu mai are rest de plată sau este pe aceeași parte cu plata. Alegeți altă factură.");
 
     public static ErpValidationException Invalid(string field, string message) =>
         new(new Dictionary<string, string[]>(StringComparer.Ordinal) { [field] = [message] });
@@ -396,7 +401,7 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
                 var item = targets.SingleOrDefault(c => c.Id == target.OpenItemId);
                 if (item is null || item.OpenAmount == 0 || Math.Sign(item.Amount) != -Math.Sign(sign))
                 {
-                    throw SettlementErrors.NotAllocatable(target.OpenItemId);
+                    throw SettlementErrors.NotAllocatable(item?.DocumentNo);
                 }
 
                 warnings.AddRange(Check(item, isSupplierPayment, spvRule, request.ConfirmWarnings));

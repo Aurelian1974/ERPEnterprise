@@ -6,10 +6,15 @@ AS
 BEGIN
     -- Nodurile drumului documentului (02.03, V7 3.6): pentru fiecare document de vanzare dat (tip, id), numarul, data, starea, clientul, valoarea in lei, cine
     -- l-a validat si ce asteapta ramura: comanda nelivrata (NOT_DELIVERED), aviz nefacturat (NOT_INVOICED), retur fara decizie (RETURN_UNDECIDED), nota de
-    -- credit in aprobare (CREDIT_APPROVAL), factura restanta (OVERDUE). Legaturile vin din Nucleu (core.DocumentLink), citite de aplicatie. Documentele altor
-    -- firme sau tipurile necunoscute nu apar.
-    -- SalesOrder.Status: 3 confirmata. SalesDeliveryNote.Status: 3 validat, 4 inchis, 6 plecat, 7 livrat. SalesInvoice.Status: 3 validata, 9 anulata;
-    -- ApprovalStatus: 1 in asteptare. CustomerReturn.Status: 3 receptionat.
+    -- credit in aprobare (CREDIT_APPROVAL), factura restanta (OVERDUE; sales.fn_OverdueInvoices). Legaturile vin din Nucleu (core.DocumentLink), citite de
+    -- aplicatie. Documentele altor firme sau tipurile necunoscute nu apar.
+    -- Starea se intoarce asa cum e in tabela:
+    -- SalesQuote.Status: 1 ciorna, 2 spre aprobare, 4 inchisa, 5 aprobata, 6 trimisa, 7 acceptata, 9 anulata, 10 pierduta, 11 expirata.
+    -- SalesOrder.Status: 1 ciorna, 2 spre aprobare, 3 confirmata, 4 inchisa, 9 anulata. SalesProforma.Status: 1 ciorna, 3 emisa, 4 incasata, 9 anulata.
+    -- DeliveryOrder.Status: 1 ciorna, 3 eliberata, 4 inchisa, 5 in culegere, 6 culeasa, 9 anulata.
+    -- SalesDeliveryNote.Status: 1 ciorna, 3 validat, 4 inchis, 6 plecat, 7 livrat, 8 stornat, 9 anulat.
+    -- SalesInvoice.Status: 1 ciorna, 3 validata (inca neincasata integral), 4 incasata (nu e restanta), 8 stornata, 9 anulata; ApprovalStatus: 1 in asteptare.
+    -- CustomerReturn.Status: 1 ciorna, 2 aprobat, 3 receptionat, 4 inchis, 5 verificat, 9 anulat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -63,7 +68,8 @@ BEGIN
         WHERE d.DocType = 'Sales.DeliveryNote' AND n.Id = d.DocId AND n.CompanyId = @CompanyId
         UNION ALL
         SELECT i.Number, i.DocDate, i.[Status], p.Name, CONVERT(decimal(19,4), i.TotalAmountRon), u.DisplayName,
-               CASE WHEN i.ApprovalStatus = 1 THEN 'CREDIT_APPROVAL' WHEN i.[Status] = 3 AND i.IsReversal = 0 AND i.DueDate < @Today THEN 'OVERDUE' END
+               CASE WHEN i.ApprovalStatus = 1 THEN 'CREDIT_APPROVAL'
+                    WHEN EXISTS (SELECT 1 FROM sales.fn_OverdueInvoices(@CompanyId, @Today) AS v WHERE v.InvoiceId = i.Id) THEN 'OVERDUE' END
         FROM sales.SalesInvoice AS i JOIN core.Partner AS p ON p.Id = i.PartnerId LEFT JOIN core.[User] AS u ON u.Id = i.ValidatedBy
         WHERE d.DocType IN ('Sales.Invoice', 'Sales.CreditNote') AND i.Id = d.DocId AND i.CompanyId = @CompanyId
         UNION ALL

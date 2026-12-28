@@ -68,6 +68,7 @@ export function PartnersPage() {
   const paging = useListPage(JSON.stringify([debounced, chip, showInactive, propertyId, propertyValue, owner, context]));
   const canManage = user.permissions.includes('Core.Partner.Manage');
   const canImport = user.permissions.includes('Core.Import.Run');
+  const canExport = user.permissions.includes('Core.Partner.Export');
   const { busy: exporting, run: download } = useDownload();
 
   const property = lookups.data?.properties.find((p) => p.id === propertyId);
@@ -133,9 +134,11 @@ export function PartnersPage() {
           <div className="sub2">{t('partner.subtitle', { count: (data?.activeCount ?? 0).toLocaleString('ro-RO') })}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn ghost" disabled={exporting} onClick={exportExcel}>
-            <Download size={14} aria-hidden="true" /> {t('partner.export')}
-          </button>
+          {canExport && (
+            <button type="button" className="btn ghost" disabled={exporting} onClick={exportExcel}>
+              <Download size={14} aria-hidden="true" /> {t('partner.export')}
+            </button>
+          )}
           {canImport && (
             <Link to="/admin/config/import" className="btn ghost">
               <Upload size={14} aria-hidden="true" /> {t('partner.import')}

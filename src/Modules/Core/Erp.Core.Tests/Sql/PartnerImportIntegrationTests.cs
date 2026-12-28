@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using ClosedXML.Excel;
 using Dapper;
+using Erp.Core.Application;
 using Erp.Core.Application.Anaf;
 using Erp.Core.Application.Partners;
 using Erp.Core.Contracts;
@@ -239,6 +240,19 @@ public sealed partial class PartnerIntegrationTests
             "SELECT TOP (1) Changes FROM core.AuditEntry WHERE Action = N'Core.Partner.Export' AND EntityType = N'Core.Partner' ORDER BY Id DESC;", new { }));
         // Exportul nu schimba date: merge si cu licenta numai pentru citire, desi e comanda.
         Assert.True(typeof(ExportPartners).IsDefined(typeof(AllowedWhenLicenseReadOnlyAttribute), false));
+    }
+
+    /// <summary>R229: exportul scoate datele personale din aplicatie, deci consultarea partenerilor nu ajunge.</summary>
+    [Fact]
+    [Trait("Criteriu", "SEC-03")]
+    public async Task Exporting_partners_needs_its_own_right_besides_the_consultation()
+    {
+        var prefix = "D" + Guid.NewGuid().ToString("N")[..8];
+        await Send(Legal(Code(), prefix + " Unu SRL", NewFiscalCode(), customer: true, supplier: false));
+
+        var refused = await Assert.ThrowsAsync<ErpException>(() => Send(new ExportPartners(prefix), without: CorePermissions.PartnerExport));
+        Assert.Equal(ErpErrorKind.Forbidden, refused.Kind);
+        Assert.Single((await Send(new SearchPartners(prefix), without: CorePermissions.PartnerExport)).Items);
     }
 
     [Fact]

@@ -105,6 +105,7 @@ Convențiile comune tabelelor `sales` sunt cele din V1 §3.
 | `PaymentTermDays`, `PaymentMethodId`, `DueDate` | Din condițiile clientului (V1); scadențele în `SalesInvoiceDueDate`; `PaymentMeansCode` din modalitate (e-Factura BT-81) |
 | `CustomerOrderRef`, `ContractRef`, `BuyerReference` | Numărul comenzii clientului (BT-13), numărul contractului (BT-12), referința cumpărătorului (BT-10; obligatorie pentru unele autorități) |
 | `NetAmount`, `VatAmount`, `TotalAmount`, `AdvanceSettledAmount`, `AmountDue` | Valorile în moneda facturii; `AmountDue` = total − avansuri regularizate (BT-115); echivalentele în lei pentru valută |
+| `CollectedAmount` | Suma alocată în Finanțe pe factură (încasări, compensări, note de credit), în moneda facturii; din ea vin starea 4 și facturile restante (V7 3.6). Goală numai la facturile validate înainte de coloană (migrarea `2026.12.291`), până o completează jobul zilnic al analizelor |
 | `CostAmount`, `MarginAmount` | Costul liniilor de marfă (din avize sau din avizul intern), pentru marja facturată |
 | `EInvoiceStatus`, `EInvoiceUploadIndex`, `EInvoiceDownloadId`, `EInvoiceSentAt`, `EInvoiceDeadline` | 3.7 |
 | `Status` | 1 Ciornă · 3 Validată · 4 Încasată integral (din F3, informativ) · 8 Stornată (V6) · 9 Anulată (doar ciornă) |
@@ -435,7 +436,7 @@ Validarea face ieșirea din gestiunea `CSG-MT01`, cu costul 1,94 lei/buc (814,80
 | --- | --- | --- |
 | `IncasareInregistrata` v1 | F2, F1 | Dacă încasarea e legată de o proformă de avans sau de o comandă cu avans, creează sarcina „Factură de avans de emis” (3.3) |
 | `EFacturaTrimisa`, `EFacturaValidata`, `EFacturaRespinsa` v1 | Integrări 02.14 | Actualizează `EInvoiceSubmission` și starea facturii; atașează fișierele |
-| `AlocareInregistrata` v1 | F3 | Trece factura în Încasată sau înapoi |
+| `AlocareInregistrata` v1 | F3 | Ține la zi suma încasată (`CollectedAmount`) și starea care vine din ea: Încasată când acoperă totalul, înapoi în Validată când alocarea se desface (`sales.usp_Invoice_SetCollected`). Suma se citește din Finanțe la fiecare mesaj, deci ordinea mesajelor nu contează; notele de credit și facturile stornate își păstrează starea |
 | `LivrareEfectuata` v1 | V4 | Actualizează lista „de facturat” (proiecția pentru facturarea în masă) |
 | `PenalitatiCalculate` v1 | F3 (4.7) | Creează factura de penalități ca ciornă, una pe partener și monedă (`sales.PenaltyInvoice`, migrarea `2026.12.172`; reluarea nu dublează): tranzacția „Factură fără sursă”, o linie pe penalitate sau pe suma fixă de recuperare, categoria E cu motivul `RO-286-4-B` (art. 286 alin. (4) lit. b) Cod fiscal, în afara bazei de impozitare; în e-Factura doar ca text, fără cod VATEX). La validare, `FacturaEmisa` poartă `PenaltyCalculationId` |
 

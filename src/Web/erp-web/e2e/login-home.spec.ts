@@ -1,13 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { e2eUser, passwordFile } from './global-setup';
-import { changedPasswordFile } from './helpers';
-
-async function signIn(page: Page, userName: string, password: string) {
-  await page.locator('#UserName').fill(userName);
-  await page.locator('#Password').fill(password);
-  await page.locator('button[type="submit"]').click();
-}
+import { changedPasswordFile, signIn } from './helpers';
 
 test('autentificare cu parola temporară, schimbarea parolei, apoi Acasă și ieșirea', async ({ page }) => {
   const temporary = readFileSync(passwordFile, 'utf8').trim();

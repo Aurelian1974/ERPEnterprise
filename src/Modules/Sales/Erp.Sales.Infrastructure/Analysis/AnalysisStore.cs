@@ -120,6 +120,28 @@ public sealed class AnalysisStore(IDbSession session) : ISalesAnalysisStore
             CompanyId = companyId, AllocationId = allocationId, InvoiceId = invoiceId, AmountRon = amountRon, CollectedOn = collectedOn, IsUndo = isUndo,
         }, ct));
 
+    public Task LockInvoiceAsync(int companyId, long invoiceId, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(session.Sql(
+            "SELECT Id FROM sales.SalesInvoice WITH (UPDLOCK, ROWLOCK) WHERE Id = @invoiceId AND CompanyId = @companyId;", new { companyId, invoiceId }, ct));
+
+    public Task<int> SetCollectedAsync(int companyId, IReadOnlyList<InvoiceCollected> invoices, bool onlyMissing, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(invoices);
+        var items = Tvp.Create(("InvoiceId", typeof(long)), ("CollectedAmount", typeof(decimal)));
+        foreach (var invoice in invoices)
+        {
+            items.AddRow(invoice.InvoiceId, invoice.Amount);
+        }
+
+        return session.Connection.QuerySingleAsync<int>(session.Proc("sales.usp_Invoice_SetCollected",
+            new { CompanyId = companyId, Items = items.AsTableValuedParameter("sales.InvoiceCollectedList"), OnlyMissing = onlyMissing }, ct));
+    }
+
+    public async Task<IReadOnlyList<long>> ListUncheckedInvoicesAsync(int companyId, int take, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<long>(session.Sql(
+            "SELECT TOP (@take) Id FROM sales.SalesInvoice WHERE CompanyId = @companyId AND CollectedAmount IS NULL ORDER BY Id;", new { companyId, take }, ct))
+            .ConfigureAwait(false)).ToList();
+
     public Task WriteExceptionAsync(SalesExceptionDto exception, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(exception);
@@ -308,9 +330,11 @@ public sealed class CommissionStore(IDbSession session) : ICommissionStore
 
 /// <summary>
 /// Consumatorii faptului de vanzare (02.03, V7 5.2): CostStocAjustat corecteaza costul randurilor (provizorii) sau scrie randuri de ajustare (definitive);
-/// AlocareInregistrata trece incasarea pe randurile facturii. Idempotenti: evenimentul, respectiv alocarea, nu se aplica de doua ori.
+/// AlocareInregistrata trece incasarea pe randurile facturii si suma incasata, cu starea care vine din ea, pe factura (V5 3.1). Idempotenti: evenimentul,
+/// respectiv alocarea, nu se aplica de doua ori, iar suma incasata e cea din Finante din clipa prelucrarii, oricare ar fi ordinea mesajelor.
 /// </summary>
-public sealed class SalesFactEvents(IDbSession session, ISalesAnalysisStore store) : IIntegrationEventHandler<CostStocAjustat>, IIntegrationEventHandler<AlocareInregistrata>
+public sealed class SalesFactEvents(IDbSession session, ISalesAnalysisStore store, IOpenItemAllocationQuery allocations)
+    : IIntegrationEventHandler<CostStocAjustat>, IIntegrationEventHandler<AlocareInregistrata>
 {
     public async Task HandleAsync(CostStocAjustat evt, CancellationToken ct)
     {
@@ -337,7 +361,11 @@ public sealed class SalesFactEvents(IDbSession session, ISalesAnalysisStore stor
         {
             if (item.SourceDocumentType is SalesDocumentTypes.Invoice or SalesDocumentTypes.CreditNote)
             {
+                // Blocata pana la sfarsitul tranzactiei: suma citita mai jos e si cea scrisa, chiar daca alt mesaj al ei lucreaza in paralel.
+                await store.LockInvoiceAsync(evt.CompanyId, item.SourceDocumentId, ct).ConfigureAwait(false);
                 await store.ApplyCollectionAsync(evt.CompanyId, evt.AllocationId, item.SourceDocumentId, amount, evt.AllocationDate, evt.IsUndo, ct).ConfigureAwait(false);
+                var collected = await allocations.GetAllocatedAmountAsync(evt.CompanyId, item.SourceDocumentType, item.SourceDocumentId, ct).ConfigureAwait(false);
+                await store.SetCollectedAsync(evt.CompanyId, [new InvoiceCollected(item.SourceDocumentId, collected)], onlyMissing: false, ct).ConfigureAwait(false);
             }
         }
     }
@@ -345,7 +373,8 @@ public sealed class SalesFactEvents(IDbSession session, ISalesAnalysisStore stor
 
 /// <summary>
 /// Jobul zilnic al analizelor (02.03, V7 3.3, 3.4, la 00:40 ora Romaniei): pe fiecare firma cu setarile Vanzarilor, in contextul de sistem, marcheaza tintele
-/// atinse (TintaDepasita) si, din ziua CommissionCalcDay, calculeaza extrasele de comision ale lunii trecute care lipsesc.
+/// atinse (TintaDepasita) si, din ziua CommissionCalcDay, calculeaza extrasele de comision ale lunii trecute care lipsesc. Intai, facturile dinaintea sumei
+/// incasate isi iau suma si starea din Finante (V5 3.1, R261), in loturi; dupa prima rulare nu mai e niciuna.
 /// </summary>
 public sealed class SalesAnalysisJob(IServiceScopeFactory scopes, TimeProvider time, ILogger<SalesAnalysisJob> log)
 {
@@ -363,18 +392,25 @@ public sealed class SalesAnalysisJob(IServiceScopeFactory scopes, TimeProvider t
         }
 
         var today = SalesDays.Today(time);
-        var (targets, statements) = (0, 0);
+        var (targets, statements, invoices) = (0, 0, 0);
         foreach (var company in companies)
         {
             await using var scope = scopes.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<ISystemContextScope>().Enter(company);
             var sender = scope.ServiceProvider.GetRequiredService<MediatR.ISender>();
+            var store = scope.ServiceProvider.GetRequiredService<ISalesAnalysisStore>();
+            while ((await store.ListUncheckedInvoicesAsync(company, 1, ct).ConfigureAwait(false)).Count > 0)
+            {
+                invoices += await sender.Send(new CheckOlderInvoicesCollected(), ct).ConfigureAwait(false);
+            }
+
             targets += await sender.Send(new CheckSalesTargets(today), ct).ConfigureAwait(false);
             statements += await sender.Send(new CalculateDueCommissionStatements(today), ct).ConfigureAwait(false);
         }
 
-        log.LogInformation("Analizele vânzărilor: {Targets} ținte atinse, {Statements} extrase de comision calculate.", targets, statements);
-        return targets + statements;
+        log.LogInformation("Analizele vânzărilor: {Targets} ținte atinse, {Statements} extrase de comision calculate, {Invoices} facturi vechi verificate.", targets,
+            statements, invoices);
+        return targets + statements + invoices;
     }
 }
 

@@ -46,3 +46,36 @@ test('codul din aplicație merge o singură dată, iar dezactivarea cere parola 
   await disable.getByRole('button', { name: 'Dezactivează 2FA' }).click();
   await expect(page.getByText('Inactivă', { exact: true })).toBeVisible();
 });
+
+// Aceeași activare din pagina Razor, unde ajunge cine are 2FA obligatoriu: butoanele codurilor vin dintr-un fișier, nu din pagină (R229).
+test('pagina /account/2fa tipărește și descarcă codurile de rezervă', async ({ page }) => {
+  await signInFirstTime(page, e2eUser, passwordFile);
+  const password = readFileSync(changedPasswordFile(passwordFile), 'utf8').trim();
+
+  await page.goto('/account/2fa');
+  const sharedKey = await page.locator('.key').innerText();
+  const step = totpStep();
+  await page.locator('#Password').fill(password);
+  await page.locator('#Code').fill(totp(sharedKey, step));
+  await page.locator('form button[type="submit"].primary').click();
+  // Codurile vin pe pagina de după trimiterea formularului.
+  await expect(page.locator('#recovery-codes span')).toHaveCount(10);
+  const codes = await page.locator('#recovery-codes span').allInnerTexts();
+
+  const download = page.waitForEvent('download');
+  await page.locator('#download-codes').click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('erp-coduri-rezerva.txt');
+  expect(readFileSync(await file.path(), 'utf8')).toContain(codes.join('\r\n'));
+
+  await page.evaluate(`window.print = () => document.body.setAttribute('data-printed', 'da')`);
+  await page.locator('#print-codes').click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'da');
+
+  // Utilizatorul rămâne fără 2FA, ca înainte.
+  await page.goto('/account/2fa');
+  await page.locator('#Password').fill(password);
+  await page.locator('#Code').fill(totp(sharedKey, Math.max(step + 1, totpStep())));
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByRole('status')).toBeVisible();
+});

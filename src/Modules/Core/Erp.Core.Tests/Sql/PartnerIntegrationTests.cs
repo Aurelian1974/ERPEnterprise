@@ -104,7 +104,7 @@ public sealed partial class PartnerIntegrationTests(PartnerDatabase database) : 
         }
 
         var context = new FakeContext { UserId = database.AdminId, CompanyId = companyId ?? database.CompanyId };
-        context.Permissions.UnionWith([CorePermissions.PartnerView, CorePermissions.PartnerManage, CorePermissions.PartnerViewPersonalData,
+        context.Permissions.UnionWith([CorePermissions.PartnerView, CorePermissions.PartnerManage, CorePermissions.PartnerViewPersonalData, CorePermissions.PartnerExport,
             CorePermissions.NomenclatureManage, CorePermissions.NumberSeriesManage, CorePermissions.SettingsManage, CorePermissions.PropertyManage,
             CorePermissions.ImportRun, CorePermissions.ItemView, CorePermissions.ItemManage, CorePermissions.ItemFamilyManage]);
         context.Permissions.ExceptWith(without);

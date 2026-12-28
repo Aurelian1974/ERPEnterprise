@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { changedPasswordFile, lastEmailText, mailpitUrl, signIn, signInFirstTime } from './helpers';
+import { changedPasswordFile, failOnBlockedContent, lastEmailText, mailpitUrl, signIn, signInFirstTime } from './helpers';
 
 const webmail = 'https://webmail.example/';
 
@@ -13,6 +13,7 @@ test('linkul din email, deschis din webmail peste o sesiune activă, schimbă pa
   const password = `Recuperat#${Date.now().toString(36)}Ab9`;
 
   const visitor = await browser.newPage();
+  await failOnBlockedContent(visitor);
   await visitor.goto('/account/forgot');
   await visitor.locator('#Account').fill(userName);
   await visitor.locator('button[type="submit"]').click();

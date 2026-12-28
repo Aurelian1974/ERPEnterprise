@@ -7,8 +7,19 @@ import react from '@vitejs/plugin-react';
 const host = process.env.ERP_HOST_URL ?? 'https://localhost:7180';
 const proxied = ['/api', '/account', '/health', '/openapi', '/_content'];
 
+/** Foile de stil nu cer nimic din afara serverului (R229): tema Syncfusion isi ia fontul de la Google, iar aici vine din src/theme/font.css. */
+const withoutRemoteImports = {
+  postcssPlugin: 'without-remote-imports',
+  AtRule: {
+    import: (rule: { params: string; remove: () => unknown }) => {
+      if (/^(url\()?\s*['"]?(https?:)?\/\//i.test(rule.params)) rule.remove();
+    },
+  },
+};
+
 export default defineConfig({
   plugins: [react()],
+  css: { postcss: { plugins: [withoutRemoteImports] } },
   server: {
     port: 5173,
     strictPort: true,

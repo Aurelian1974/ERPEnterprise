@@ -9,6 +9,8 @@ BEGIN
     -- 12 luni, primii clienti ai lunii (cu aceeasi luna a anului trecut), agentii fata de tinta lunii si vanzarea pe client a ultimelor 12 luni (clasa ABC,
     -- calculata in C#). @AgentId restrange la vanzarile agentului, cu @Team si la ale echipei lui.
     -- Pe partenerul efectiv (N5.7): vanzarile celor unite se aduna la partenerul pastrat (core.v_PartnerEffective).
+    -- Facturile restante: sales.fn_OverdueInvoices, aceeasi regula ca pe drumul documentului.
+    -- SalesOrder.Status: 3 confirmata. SalesTarget.Measure: 1 vanzarea neta; Dimension: 1 agentul.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -27,8 +29,8 @@ BEGIN
               AND (@AgentId IS NULL OR o.SalesAgentId IN (SELECT Id FROM @Agents))) AS OpenOrders,
            (SELECT ISNULL(SUM(o.NetAmountRon), 0) FROM sales.SalesOrder AS o WHERE o.CompanyId = @CompanyId AND o.[Status] = 3
               AND (@AgentId IS NULL OR o.SalesAgentId IN (SELECT Id FROM @Agents))) AS OpenOrdersRon,
-           (SELECT COUNT(*) FROM sales.SalesInvoice AS i WHERE i.CompanyId = @CompanyId AND i.[Status] = 3 AND i.IsReversal = 0 AND i.DueDate < @Today
-              AND (@AgentId IS NULL OR i.SalesAgentId IN (SELECT Id FROM @Agents))) AS OverdueInvoices,
+           (SELECT COUNT(*) FROM sales.fn_OverdueInvoices(@CompanyId, @Today) AS i
+            WHERE @AgentId IS NULL OR i.SalesAgentId IN (SELECT Id FROM @Agents)) AS OverdueInvoices,
            (SELECT TOP (1) t.TargetValue FROM sales.SalesTarget AS t
             WHERE t.CompanyId = @CompanyId AND t.[Year] = YEAR(@Month) AND t.[Month] = MONTH(@Month) AND t.Measure = 1 AND t.Dimension = 1 AND t.DimensionId = @AgentId)
                AS AgentTargetValue,

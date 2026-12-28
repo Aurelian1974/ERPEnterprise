@@ -557,10 +557,15 @@ describe('fișa partenerului: datele generale și proprietățile', () => {
     await expectDirty();
   });
 
+  it('exportul se vede numai cu dreptul lui, nu cu cel de modificare (R229)', async () => {
+    await openPartner();
+    expect(screen.queryByRole('button', { name: t('partner.export') })).toBeNull();
+  });
+
   it('exportul nu blochează ecranul și nu întreabă', async () => {
     let finish: () => void = () => undefined;
     download.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
-    await openPartner();
+    await openPartner({ permissions: [MANAGE, 'Core.Partner.Export'] });
     type(nameField(), 'Scris');
     fireEvent.click(screen.getByRole('button', { name: t('partner.export') }));
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));

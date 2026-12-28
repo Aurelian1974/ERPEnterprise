@@ -185,6 +185,10 @@ public interface IPartnerBalanceQueries
 public interface IOpenItemAllocationQuery
 {
     Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct);
+
+    /// <summary>La fel, pentru mai multe documente deodata; documentele fara partida lipsesc din raspuns.</summary>
+    Task<IReadOnlyDictionary<long, decimal>> GetAllocatedAmountsAsync(int companyId, string sourceDocumentType, IReadOnlyCollection<long> sourceDocumentIds,
+        CancellationToken ct);
 }
 
 /// <summary>

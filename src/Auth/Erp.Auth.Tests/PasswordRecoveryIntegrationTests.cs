@@ -56,7 +56,7 @@ public sealed class PasswordRecoveryIntegrationTests(AuthDatabase database) : IC
         var browser = host.Browser();
         var opened = await browser.GetAsync("/account/reset");
         Assert.True(opened.Headers.CacheControl?.NoStore);
-        Assert.Contains("location.hash", await opened.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        Assert.Contains("<script src=\"/_content/Erp.Auth/reset-open.js\"></script>", await opened.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
         var page = await OpenAsync(browser, link);
         Assert.True(page.Headers.CacheControl?.NoStore);
         Assert.Contains("Utilizator: uitat.it", await page.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);

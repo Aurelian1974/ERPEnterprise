@@ -961,7 +961,7 @@ public sealed class AuthFlowIntegrationTests(AuthDatabase database) : IClassFixt
         Assert.Equal(HttpStatusCode.OK, crossSite.StatusCode);
         Assert.False(crossSite.Headers.Contains("Set-Cookie"));
         Assert.Equal("no-store", crossSite.Headers.CacheControl?.ToString());
-        Assert.Contains("<script>var h = location.hash; location.replace(h ? location.pathname + location.search + (location.search ? \"&\" : \"?\") + \"open=1\" + h : location.href);</script>", html, StringComparison.Ordinal);
+        Assert.Contains("<script src=\"/_content/Erp.Auth/cross-site.js\"></script>", html, StringComparison.Ordinal);
         Assert.Contains("<a href=\"/account/login?returnUrl=%2Fvanzari%3Fa%3D1%26b%3D2\">Continuă</a>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("__RequestVerificationToken", html, StringComparison.Ordinal);
 

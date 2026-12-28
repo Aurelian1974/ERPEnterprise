@@ -37,4 +37,5 @@ export function romanianIssue(issue: z.core.$ZodRawIssue): string | undefined {
   }
 }
 
-z.config({ customError: romanianIssue });
+// Fără `jitless`, zod încearcă la prima schemă un `new Function`, oprit de politica de conținut a serverului (R229); validarea e aceeași.
+z.config({ customError: romanianIssue, jitless: true });

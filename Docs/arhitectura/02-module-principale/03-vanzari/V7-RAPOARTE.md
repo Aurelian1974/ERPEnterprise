@@ -155,7 +155,7 @@ Același component ca în Achiziții A7 §3.4, cu procedura `sales.usp_Document_
 - **pe linia de comandă**: cantitatea ofertată, comandată, confirmată, rezervată, pregătită, livrată, returnată, facturată, creditată și valoarea încasată, fiecare cu documentele ei;
 - **pe lot**: din orice aviz sau retur se deschide trasabilitatea lotului din S4.
 
-Ramurile care așteaptă ceva sunt marcate: comandă nelivrată, aviz nefacturat, retur fără decizie, notă de credit în aprobare, factură restantă.
+Ramurile care așteaptă ceva sunt marcate: comandă nelivrată, aviz nefacturat, retur fără decizie, notă de credit în aprobare, factură restantă (o scadență trecută, chiar și a unei singure rate, neacoperită de suma încasată, în moneda facturii; aceeași regulă ca „Facturi restante” din tabloul de bord, `sales.fn_OverdueInvoices`).
 
 ### 3.7 Jurnalul de excepții (`sales.ExceptionLog`)
 

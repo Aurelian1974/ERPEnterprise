@@ -37,7 +37,7 @@ public sealed class CrossSiteNavigationMiddleware(RequestDelegate next)
             $"""
             <!DOCTYPE html>
             <html lang="ro"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>ERP</title>
-            <script>var h = location.hash; location.replace(h ? location.pathname + location.search + (location.search ? "&" : "?") + "open=1" + h : location.href);</script></head>
+            <script src="/_content/Erp.Auth/cross-site.js"></script></head>
             <body><noscript><a href="{self}">{label}</a></noscript></body></html>
             """,
             http.RequestAborted);

@@ -1,9 +1,13 @@
 using System.Text.Json.Nodes;
 using Erp.Configuration;
+using Erp.Hosting;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -52,6 +56,65 @@ public sealed class HostStartupTests(HostStartupTests.DevelopmentHost host) : IC
         var difference = FirstDifference(expected, actual, string.Empty);
         Assert.True(difference is null,
             $"openapi/erp-api.json difera de contractul codului la {difference}. Ruleaza „npm run api” cu Host-ul pornit si pune fisierele in acelasi commit (UI-03b).");
+    }
+
+    /// <summary>R229: antetele de securitate pe raspunsurile Host-ului: starea, pagina de autentificare, API-ul si un fisier lipsa (fara baza de date, ultimele trei sunt refuzate de garda schemei).</summary>
+    [Theory]
+    [InlineData("/health/live")]
+    [InlineData("/account/login")]
+    [InlineData("/api/nu-exista")]
+    [InlineData("/nu-exista.js")]
+    public async Task Every_response_carries_the_security_headers(string path)
+    {
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), TestContext.Current.CancellationToken);
+        Assert.True(response.Headers.TryGetValues("X-Content-Type-Options", out var values), $"{path}: {(int)response.StatusCode}");
+        Assert.Equal(["nosniff"], values);
+        Assert.Equal([SecurityHeaders.ContentSecurityPolicy], response.Headers.GetValues("Content-Security-Policy"));
+    }
+
+    /// <summary>R229: si pe pagina de mentenanta, servita inaintea restului pipeline-ului (10.4): antetele se pun inaintea ei.</summary>
+    [Fact]
+    public async Task The_maintenance_page_carries_the_security_headers()
+    {
+        var flag = Path.Combine(Path.GetTempPath(), $"erp-mentenanta-{Guid.NewGuid():N}.flag");
+        await File.WriteAllTextAsync(flag, string.Empty, TestContext.Current.CancellationToken);
+        try
+        {
+            await using var maintenance = host.WithWebHostBuilder(web => web.UseSetting("Erp:MaintenanceFlagPath", flag));
+            // Cererea serverului de test nu are adresa, deci nu e socotita de pe masina serverului.
+            using var client = maintenance.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+            using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+            Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.Equal("300", Assert.Single(response.Headers.GetValues("Retry-After")));
+            Assert.Equal(["nosniff"], response.Headers.GetValues("X-Content-Type-Options"));
+            Assert.Equal([SecurityHeaders.ContentSecurityPolicy], response.Headers.GetValues("Content-Security-Policy"));
+        }
+        finally
+        {
+            File.Delete(flag);
+        }
+    }
+
+    /// <summary>R229: tratarea exceptiilor goleste antetele scrise inainte; cele de securitate se pun la plecarea raspunsului, deci raman si pe eroarea 500.</summary>
+    [Fact]
+    public async Task The_security_headers_survive_the_exception_handling()
+    {
+        using var failing = new HostBuilder().ConfigureWebHost(web => web.UseTestServer().Configure(app =>
+        {
+            app.UseSecurityHeaders();
+            app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = static context => context.Response.WriteAsync("eroare") });
+            app.Run(static _ => throw new InvalidOperationException("proba"));
+        })).Build();
+        await failing.StartAsync(TestContext.Current.CancellationToken);
+
+        using var client = failing.GetTestClient();
+        using var response = await client.GetAsync(new Uri("/", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal(System.Net.HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(["nosniff"], response.Headers.GetValues("X-Content-Type-Options"));
+        Assert.Equal([SecurityHeaders.ContentSecurityPolicy], response.Headers.GetValues("Content-Security-Policy"));
     }
 
     /// <summary>Adresa fara numele parametrilor: /a/{id} si /a/{code} raspund la aceeasi cerere; constrangerile le deosebesc.</summary>

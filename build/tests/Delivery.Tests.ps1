@@ -170,7 +170,9 @@ Describe 'eod.ps1' {
     It 'publica numai commitul intors de verificare si verifica sursa kitului inainte de tag' {
         # Livrarea intreaga ar porni toata suita; aici se tine numai legatura cu functiile de mai sus.
         $text = Get-Content (Join-Path $PSScriptRoot '..' 'eod.ps1') -Raw
-        $text | Should -Match '(?s)\$startCommit = Get-ErpHeadCommit.*\$commit = Save-ErpDeliveryCommit [^\r\n]*-StartCommit \$startCommit[^\r\n]*\r?\nInvoke-Git push origin "\$\{commit\}:refs/heads/\$branch"'
+        $text | Should -Match '(?s)\$startCommit = Get-ErpHeadCommit.*\$commit = Save-ErpDeliveryCommit [^\r\n]*-StartCommit \$startCommit[^\r\n]*\r?\nif \(\$commit -cne \$startCommit\) \{\r?\n(?:    [^\r\n]*\r?\n)+\}\r?\nInvoke-Git push origin "\$\{commit\}:refs/heads/\$branch"'
+        # SEC-02: commitul facut acum din fisierele necomise se cauta de secrete inainte de push, si cu -SkipTests.
+        $text | Should -Match "(?s)if \(\`$commit -cne \`$startCommit\) \{[^}]*check-secrets\.ps1'\)\r?\n\s*if \(\`$LASTEXITCODE -ne 0\) \{ throw "
         $text | Should -Match "(?s)package-kit\.ps1'\) @kitArgs\r?\nAssert-ErpKitSource -Root \`$root -Commit \`$commit.*Invoke-Git tag"
         $text | Should -Not -Match 'push origin \$branch'
     }

@@ -59,6 +59,11 @@ interface PartDraft {
   readonly settlementRef: string | null;
 }
 
+/** O parte din tabel: cheia ei rămâne la ștergerea alteia, ca factura aleasă pe rând să nu treacă la alt câmp. */
+interface PartRow extends PartDraft {
+  readonly key: number;
+}
+
 /**
  * Bancă › Extras de cont (02.02, F2 4.4; macheta f2-02): în antet soldul din extras, OP-urile neconfirmate și soldul scriptic; în stânga
  * liniile nevalidate ale contului (filtre, bifare) și OP-urile de confirmat; în dreapta linia aleasă: datele băncii, propunerile, editorul
@@ -487,8 +492,9 @@ function LineEditor({
   const exclusive = useExclusive();
   const queryClient = useQueryClient();
   const { notify } = useNotifier();
-  const [parts, setParts] = useState<PartDraft[]>(() =>
-    line.parts.map((p) => ({
+  const [parts, setParts] = useState<PartRow[]>(() =>
+    line.parts.map((p, index) => ({
+      key: index,
       operationTypeId: p.operationTypeId,
       amount: decimalText(p.amount),
       counterTreasuryAccountId: p.counterTreasuryAccountId ?? null,
@@ -600,7 +606,7 @@ function LineEditor({
           {parts.map((p, index) => {
             const type = typeById.get(p.operationTypeId);
             return (
-              <tr key={index}>
+              <tr key={p.key}>
                 <td>
                   <select
                     className="cell-input"
@@ -700,6 +706,7 @@ function LineEditor({
               setParts([
                 ...parts,
                 {
+                  key: Math.max(-1, ...parts.map((p) => p.key)) + 1,
                   operationTypeId: types[0]?.id ?? 0,
                   amount: decimalText(rest),
                   counterTreasuryAccountId: null,

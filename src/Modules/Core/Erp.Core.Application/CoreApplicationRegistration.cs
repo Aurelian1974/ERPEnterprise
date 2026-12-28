@@ -72,6 +72,7 @@ public static class CorePermissions
     public const string PartnerView = "Core.Partner.View";
     public const string PartnerManage = "Core.Partner.Manage";
     public const string PartnerViewPersonalData = "Core.Partner.ViewPersonalData";
+    public const string PartnerExport = "Core.Partner.Export";
     public const string PartnerAnonymize = "Core.Partner.Anonymize";
     public const string ItemView = "Core.Item.View";
     public const string ItemManage = "Core.Item.Manage";

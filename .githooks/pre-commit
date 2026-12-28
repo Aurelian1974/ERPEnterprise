@@ -1,6 +1,7 @@
 #!/bin/sh
 # Verificarile rapide inainte de commit (cateva secunde), pe fisierele puse in commit; restul ramane in CI si build/eod.ps1.
 # Activare o data pe clona: git config core.hooksPath .githooks
+#  - secrete, SEC-02 (parole, chei, jetoane, fisiere de certificate): tot depozitul, asa cum e pregatit de commit, build/check-secrets.ps1;
 #  - interfata: ESLint pe fisierele .ts/.tsx schimbate din src/Web/erp-web (aceleasi reguli ca `npm run lint` din ci-web.yml) si Prettier pe fisierele din src/Web/erp-web (`npm run format:check`, UI-01);
 #  - interfata: folosirile gresite ale zecimalelor text (adunare, comparatie, egalitate intre texte; UI-05), `npm run check:decimal`, si dezactivarile ESLint fara regula sau fara motiv (UI-01), `npm run check:disable`, cand se schimba un .ts/.tsx din src;
 #  - documente: concordanta Bunelor practici cu configurarea agentilor (linkuri, intervale de reguli, limite, punti), build/check-docs.ps1;
@@ -8,6 +9,10 @@
 # xargs -n 40: linia de comanda Windows e limitata; un commit cu sute de fisiere (de exemplu o reformatare) se imparte in loturi.
 set -e
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ -n "$staged" ]; then
+  pwsh -NoProfile -File build/check-secrets.ps1
+fi
 
 web=$(printf '%s\n' "$staged" | grep -E '^src/Web/erp-web/.+\.(ts|tsx)$' | sed 's#^src/Web/erp-web/##' || true)
 if [ -n "$web" ]; then

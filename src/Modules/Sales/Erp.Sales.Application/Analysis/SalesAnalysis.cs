@@ -109,6 +109,9 @@ public sealed record ReportSettingsDto(decimal ServiceCompleteTolerancePct, byte
 
 public sealed record CostAdjustmentShare(long MovementId, decimal Amount);
 
+/// <summary>Suma incasata a unei facturi: cea alocata in Finante, in moneda facturii (V5 3.1).</summary>
+public sealed record InvoiceCollected(long InvoiceId, decimal Amount);
+
 /// <summary>Accesul la date al analizelor (sales.usp_Report_*, usp_SalesTarget_*, usp_Fact_*, usp_ExceptionLog_*, usp_Document_Trace, usp_ReportSettings_*).</summary>
 public interface ISalesAnalysisStore
 {
@@ -143,6 +146,17 @@ public interface ISalesAnalysisStore
         CancellationToken ct);
 
     Task ApplyCollectionAsync(int companyId, long allocationId, long invoiceId, decimal amountRon, DateOnly collectedOn, bool isUndo, CancellationToken ct);
+
+    /// <summary>Tine factura blocata pana la sfarsitul tranzactiei, ca suma incasata sa se citeasca si sa se scrie fara alt mesaj la mijloc.</summary>
+    Task LockInvoiceAsync(int companyId, long invoiceId, CancellationToken ct);
+
+    /// <summary>
+    /// Scrie suma incasata si starea Validata / Incasata care vine din ea; onlyMissing: numai facturile inca neverificate. Intoarce cate au trecut in Incasata.
+    /// </summary>
+    Task<int> SetCollectedAsync(int companyId, IReadOnlyList<InvoiceCollected> invoices, bool onlyMissing, CancellationToken ct);
+
+    /// <summary>Facturile dinaintea sumei incasate, inca neverificate (R261), cel mult take.</summary>
+    Task<IReadOnlyList<long>> ListUncheckedInvoicesAsync(int companyId, int take, CancellationToken ct);
 
     Task WriteExceptionAsync(SalesExceptionDto exception, CancellationToken ct);
 
@@ -225,6 +239,18 @@ public sealed record GenerateSalesTargets(int Year, int Month, byte Dimension, d
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.TargetManage)]
 public sealed record CheckSalesTargets(DateOnly Today) : ICommand<int>;
+
+/// <summary>
+/// Jobul zilnic: facturile validate inaintea sumei incasate (R261) o iau din Finante, cu starea care vine din ea. Un lot pe apel; intoarce cate facturi.
+/// Auditata, deci jobul o trimite numai cat mai sunt facturi neverificate.
+/// </summary>
+[Module(SalesModule.Code)]
+[RequiresPermission(SalesPermissions.TargetManage)]
+[Audited("Sales.Invoice.CheckCollected")]
+public sealed record CheckOlderInvoicesCollected : ICommand<int>
+{
+    public const int Batch = 1000;
+}
 
 [Module(SalesModule.Code)]
 [RequiresPermission(SalesPermissions.ReportView)]
@@ -361,6 +387,20 @@ internal sealed class CheckSalesTargetsHandler(ISalesAnalysisStore store, ICurre
         }
 
         return marked;
+    }
+}
+
+internal sealed class CheckOlderInvoicesCollectedHandler(ISalesAnalysisStore store, IOpenItemAllocationQuery allocations, IAuditScope audit, ICurrentContext context)
+    : ICommandHandler<CheckOlderInvoicesCollected, int>
+{
+    public async Task<int> Handle(CheckOlderInvoicesCollected request, CancellationToken cancellationToken)
+    {
+        var ids = await store.ListUncheckedInvoicesAsync(context.CompanyId, CheckOlderInvoicesCollected.Batch, cancellationToken).ConfigureAwait(false);
+        var allocated = await allocations.GetAllocatedAmountsAsync(context.CompanyId, SalesDocumentTypes.Invoice, ids, cancellationToken).ConfigureAwait(false);
+        var collected = await store.SetCollectedAsync(context.CompanyId, ids.Select(id => new InvoiceCollected(id, allocated.GetValueOrDefault(id))).ToList(),
+            onlyMissing: true, cancellationToken).ConfigureAwait(false);
+        audit.Describe(SalesDocumentTypes.Invoice, null, new { Checked = ids.Count, Collected = collected });
+        return ids.Count;
     }
 }
 

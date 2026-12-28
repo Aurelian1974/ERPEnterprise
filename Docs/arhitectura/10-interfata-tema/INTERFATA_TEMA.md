@@ -138,6 +138,7 @@ stării și un text sau o iconiță în aceeași culoare (`UI-16`, WCAG 1.4.1 ș
 | --- | --- |
 | `src/Web/erp-web/src/theme/tokens.css` | **Sursa unică de adevăr.** Toți tokenii din acest document, și numai ei |
 | `src/Web/erp-web/src/theme/syncfusion.css` | Suprascrie variabilele temei Syncfusion Tailwind 3 cu tokenii de mai sus |
+| `src/Web/erp-web/src/theme/font.css` | Fontul Inter (pachetul `@fontsource-variable/inter`, licență OFL), servit de `Erp.Host`: nimic nu se cere de pe internet (R229) |
 | `src/Web/erp-web/src/styles.css` | Stilurile aplicației; folosește numai `var(--…)` |
 | `src/Auth/Erp.Auth/wwwroot/tokens.css` | Același fișier, legat prin `Erp.Auth.csproj`; servit ca `_content/Erp.Auth/tokens.css` pentru paginile `/account/*` |
 

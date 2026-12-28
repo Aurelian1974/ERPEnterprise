@@ -15,16 +15,21 @@ using Erp.Sales.Contracts;
 using Erp.Sales.Infrastructure.Analysis;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Erp.Sales.Tests.Sql;
 
-/// <summary>Partea incasata a unei facturi, ca in Finante F3 (fals): suma data pe identificatorul documentului.</summary>
+/// <summary>Partea incasata a unei facturi, ca in Finante F3 (fals): suma data pe identificatorul documentului, in moneda facturii.</summary>
 public sealed class FakeAllocations : IOpenItemAllocationQuery
 {
     public static System.Collections.Concurrent.ConcurrentDictionary<long, decimal> Allocated => PerTestClass.Get<System.Collections.Concurrent.ConcurrentDictionary<long, decimal>>(typeof(FakeAllocations));
 
     public Task<decimal> GetAllocatedAmountAsync(int companyId, string sourceDocumentType, long sourceDocumentId, CancellationToken ct) =>
         Task.FromResult(Allocated.GetValueOrDefault(sourceDocumentId));
+
+    public Task<IReadOnlyDictionary<long, decimal>> GetAllocatedAmountsAsync(int companyId, string sourceDocumentType, IReadOnlyCollection<long> sourceDocumentIds,
+        CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<long, decimal>>(Allocated.Where(a => sourceDocumentIds.Contains(a.Key)).ToDictionary());
 }
 
 /// <summary>
@@ -47,6 +52,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         services.AddSingleton<IStockLedger, FakeStockLedger>();
         services.AddSingleton<IViesClient, FakeVies>();
         services.AddSingleton<IOpenItemAllocationQuery, FakeAllocations>();
+        services.AddSingleton<ISystemContextScope, SameCompany>();
     }
 
     private async Task Ensure()
@@ -154,6 +160,18 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
             new AllocatedOpenItem(allocationId * 10, FacturaEmisa.DocumentType, invoice.Header.Id, "RON", 1m),
             new AllocatedOpenItem(allocationId * 10 + 1, creditNoteId is null ? "Finance.Receipt" : FacturaEmisa.DocumentType, creditNoteId ?? 999, "RON", 1m),
             amountRon, amountRon, amountRon, on, 1, false) { CompanyId = Database.CompanyId }, Ct));
+
+    /// <summary>Mesajul unei alocari pe factura, dupa ce Finante are alocata, in total, suma data (in moneda facturii).</summary>
+    private Task Settle(long invoiceId, decimal allocated, long allocationId, decimal amountRon, bool isUndo = false, PartnerRole role = PartnerRole.Customer,
+        string type = FacturaEmisa.DocumentType)
+    {
+        FakeAllocations.Allocated[invoiceId] = allocated;
+        return Handle(h => h.HandleAsync(new AlocareInregistrata(allocationId, 1, role, new AllocatedOpenItem(allocationId * 10, type, invoiceId, "RON", 1m),
+            new AllocatedOpenItem(allocationId * 10 + 1, "Finance.Receipt", 999, "RON", 1m), amountRon, amountRon, amountRon, Today, 1, isUndo)
+            { CompanyId = Database.CompanyId }, Ct));
+    }
+
+    private async Task<SalesInvoiceStatus> StatusOf(long invoiceId) => (await Send(new GetInvoice(invoiceId))).Header.Status;
 
     [Fact]
     [Trait("Criteriu", "02.01-A10")]
@@ -1029,6 +1047,288 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
             }
 
             Assert.Equal(2m, await Query<decimal>($"SELECT ListPrice FROM {table} WHERE {key} = @id", new { id }));
+        }
+    }
+
+    /// <summary>Factura restanta in ziua data, dupa regula comuna a panoului si a drumului documentului (V7 3.6).</summary>
+    private Task<bool> OverdueOn(long invoiceId, DateOnly day, int? companyId = null) =>
+        Query<bool>("SELECT CAST(CASE WHEN EXISTS (SELECT 1 FROM sales.fn_OverdueInvoices(@C, @day) WHERE InvoiceId = @invoiceId) THEN 1 ELSE 0 END AS bit)",
+            new { C = companyId ?? Database.CompanyId, day, invoiceId });
+
+    /// <summary>Doua rate, cu scadenta facturii pe ultima.</summary>
+    private Task<int> Instalments(long invoiceId, DateOnly first, decimal firstAmount, DateOnly last, decimal lastAmount) => Query<int>("""
+        UPDATE sales.SalesInvoice SET DocDate = DATEADD(DAY, -30, @first), DueDate = @last WHERE Id = @invoiceId;
+        DELETE FROM sales.SalesInvoiceDueDate WHERE InvoiceId = @invoiceId;
+        INSERT INTO sales.SalesInvoiceDueDate (InvoiceId, Seq, DueDate, Amount) VALUES (@invoiceId, 1, @first, @firstAmount), (@invoiceId, 2, @last, @lastAmount);
+        SELECT @@ROWCOUNT;
+        """, new { invoiceId, first, firstAmount, last, lastAmount });
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    public async Task An_invoice_paid_in_full_is_collected_and_no_longer_overdue_until_the_allocation_is_undone()
+    {
+        await Ensure();
+        // 1.210 lei cu TVA, la un agent care isi vede numai facturile lui: panoul numara numai factura asta, oricare ar fi ziua si celelalte teste.
+        var (agent, agentUser) = await Agent("Agent Restante", "AGENT_VANZARI");
+        var id = (await Sold(10m, 100m, 60m, agent)).Header.Id;
+        // Scadenta trecuta: factura e restanta.
+        await Query<int>("UPDATE sales.SalesInvoice SET DocDate = DATEADD(DAY, -40, DocDate), DueDate = DATEADD(DAY, -40, DocDate) WHERE Id = @id; SELECT @@ROWCOUNT;", new { id });
+        async Task<(int Overdue, string? Pending)> Overdue() => ((await Send(new GetSalesDashboard(), agentUser)).OverdueInvoices,
+            (await Send(new GetSalesDocumentTrace(SalesDocumentTypes.Invoice, id))).Nodes
+                .Single(n => n.DocumentType == SalesDocumentTypes.Invoice && n.DocumentId == id).Pending);
+        Assert.Equal((1, "OVERDUE"), await Overdue());
+
+        // Partida unui furnizor sau a altui document cu acelasi identificator nu o atinge.
+        await Settle(id, 1210m, 9_300_001, 1210m, role: PartnerRole.Supplier);
+        await Settle(id, 1210m, 9_300_002, 1210m, type: "Finance.OpeningBalance");
+        Assert.Equal(SalesInvoiceStatus.Validated, await StatusOf(id));
+
+        // Un ban neincasat o tine Validata si restanta. Data modificarii se schimba numai cu starea.
+        var old = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        Task<DateTime> ModifiedAt() => Query<DateTime>("SELECT ModifiedAt FROM sales.SalesInvoice WHERE Id = @id", new { id });
+        await Query<int>("UPDATE sales.SalesInvoice SET ModifiedAt = @old WHERE Id = @id; SELECT @@ROWCOUNT;", new { id, old });
+        await Settle(id, 1209.99m, 9_300_003, 1209.99m);
+        Assert.Equal((SalesInvoiceStatus.Validated, old), (await StatusOf(id), await ModifiedAt()));
+        Assert.Equal((1, "OVERDUE"), await Overdue());
+
+        // Incasata integral, si la al doilea mesaj; nu mai e restanta nici in panou, nici pe drumul documentului.
+        await Settle(id, 1210m, 9_300_004, 0.01m);
+        var collectedAt = await ModifiedAt();
+        await Settle(id, 1210m, 9_300_004, 0.01m);
+        Assert.Equal(SalesInvoiceStatus.Paid, await StatusOf(id));
+        Assert.True(collectedAt > old);
+        Assert.Equal(collectedAt, await ModifiedAt());
+        Assert.Equal((0, (string?)null), await Overdue());
+
+        // Alocarile desfacute o intorc in Validata: iar e restanta.
+        await Settle(id, 1209.99m, 9_300_004, 0.01m, isUndo: true);
+        await Settle(id, 0m, 9_300_003, 1209.99m, isUndo: true);
+        Assert.Equal(SalesInvoiceStatus.Validated, await StatusOf(id));
+        Assert.Equal((1, "OVERDUE"), await Overdue());
+
+        // Nota de credit are partida ei, cu acelasi tip de document: ramane Validata.
+        var reversal = await Send(new CreateInvoiceReversal(id, await Reason("CANTGRESITA"), null, null));
+        var credit = await Send(new GetInvoice(reversal.Id));
+        await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+        await Settle(reversal.Id, 1210m, 9_300_005, 1210m);
+        Assert.Equal(SalesInvoiceStatus.Validated, await StatusOf(reversal.Id));
+        // Factura stornata integral ramane Stornata, desi storno-ul ii inchide partida.
+        await Settle(id, 1210m, 9_300_006, 1210m);
+        Assert.Equal(SalesInvoiceStatus.Reversed, await StatusOf(id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    public async Task The_state_of_an_invoice_does_not_depend_on_the_order_in_which_the_messages_arrive()
+    {
+        await Ensure();
+        // In Finante: incasata, apoi desfacuta. Mesajul incasarii, amanat, ajunge dupa cel al desfacerii.
+        var undone = (await Sold(10m, 100m, 60m)).Header.Id;
+        await Settle(undone, 0m, 9_310_001, 1210m, isUndo: true);
+        await Settle(undone, 0m, 9_310_001, 1210m);
+        Assert.Equal(SalesInvoiceStatus.Validated, await StatusOf(undone));
+
+        // Desfacuta, apoi incasata din nou: mesajul desfacerii ajunge ultimul.
+        var again = (await Sold(10m, 100m, 60m)).Header.Id;
+        await Settle(again, 1210m, 9_310_002, 1210m);
+        await Settle(again, 1210m, 9_310_003, 1210m);
+        await Settle(again, 1210m, 9_310_002, 1210m, isUndo: true);
+        Assert.Equal(SalesInvoiceStatus.Paid, await StatusOf(again));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    public async Task Two_messages_of_the_same_invoice_are_handled_one_after_the_other()
+    {
+        await Ensure();
+        var id = (await Sold(10m, 100m, 60m)).Header.Id;
+        var second = Task.CompletedTask;
+        await InTransaction(async services =>
+        {
+            // Primul mesaj lucreaza pe factura; al doilea asteapta si citeste suma abia dupa el: intre timp, incasarea s-a desfacut.
+            await services.GetRequiredService<ISalesAnalysisStore>().LockInvoiceAsync(Database.CompanyId, id, Ct);
+            second = Settle(id, 1210m, 9_330_001, 1210m);
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+            Assert.False(second.IsCompleted);
+            FakeAllocations.Allocated[id] = 0m;
+        });
+        await second;
+        Assert.Equal(SalesInvoiceStatus.Validated, await StatusOf(id));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    [Trait("Regula", "SP-16")]
+    public async Task The_message_of_one_invoice_does_not_wait_for_another_invoice()
+    {
+        await Ensure();
+        var (mine, other) = ((await Sold(10m, 100m, 60m)).Header.Id, (await Sold(10m, 100m, 60m)).Header.Id);
+        // Planul ramas de la un lot al jobului, mai mare decat tabela de facturi: fara cautarea dupa cheie ar parcurge-o si ar astepta dupa orice factura blocata.
+        await Query<int>("EXEC sp_recompile N'sales.usp_Invoice_SetCollected'; SELECT 1;");
+        await InTransaction(services => services.GetRequiredService<ISalesAnalysisStore>().SetCollectedAsync(Database.CompanyId,
+            Enumerable.Range(1, CheckOlderInvoicesCollected.Batch).Select(i => new InvoiceCollected(long.MaxValue - i, 0m)).ToList(), onlyMissing: true, Ct));
+        await InTransaction(async services =>
+        {
+            await services.GetRequiredService<ISalesAnalysisStore>().LockInvoiceAsync(Database.CompanyId, other, Ct);
+            await Settle(mine, 1210m, 9_340_001, 1210m).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        });
+        Assert.Equal(SalesInvoiceStatus.Paid, await StatusOf(mine));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-3.6")]
+    public async Task An_invoice_in_instalments_is_overdue_while_a_passed_instalment_is_not_covered_by_collections()
+    {
+        await Ensure();
+        // Doua rate din 1.210 lei: 400 si 810. Scadenta facturii e a ultimei rate. Zilele sunt date functiei, deci testul nu depinde de ziua rularii.
+        var invoice = await Sold(10m, 100m, 60m);
+        Assert.Equal(1210m, invoice.Header.TotalAmount);
+        var id = invoice.Header.Id;
+        var (first, last) = (new DateOnly(2026, 6, 10), new DateOnly(2026, 6, 30));
+        await Instalments(id, first, 400m, last, 810m);
+
+        // Prima rata inca nu e restanta in ziua scadentei; de a doua zi da, desi ultima scadenta n-a trecut. Numai la firma ei.
+        Assert.False(await OverdueOn(id, first));
+        Assert.True(await OverdueOn(id, first.AddDays(1)));
+        Assert.False(await OverdueOn(id, first.AddDays(1), await NewCompany()));
+
+        // Un ban din rata ramas neincasat o tine restanta; rata incasata intreaga, nu.
+        await Settle(id, 399.99m, 9_200_001, 399.99m);
+        Assert.True(await OverdueOn(id, first.AddDays(1)));
+        await Settle(id, 400m, 9_200_002, 0.01m);
+        Assert.False(await OverdueOn(id, first.AddDays(1)));
+        Assert.False(await OverdueOn(id, last));
+
+        // Trece si ultima scadenta: restul e restant, pana la ultimul ban.
+        Assert.True(await OverdueOn(id, last.AddDays(1)));
+        await Settle(id, 1209.99m, 9_200_003, 809.99m);
+        Assert.True(await OverdueOn(id, last.AddDays(1)));
+        await Settle(id, 1210m, 9_200_004, 0.01m);
+        Assert.False(await OverdueOn(id, last.AddDays(1)));
+    }
+
+    /// <summary>R261: dupa o reevaluare, lei incasati si lei facturati sunt la cursuri diferite; starea si ratele se socotesc in valuta facturii.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    [Trait("Criteriu", "02.03-V7-3.6")]
+    public async Task The_state_and_the_instalments_of_an_invoice_in_euro_follow_the_euro_collected()
+    {
+        await Ensure();
+        // 242 EUR la cursul 5 (1.210 lei), in doua rate: 100 si 142.
+        async Task<long> Euro()
+        {
+            var id = (await Sold(10m, 100m, 60m)).Header.Id;
+            await Query<int>("""
+                UPDATE sales.SalesInvoice SET CurrencyCode = 'EUR', ExchangeRate = 5, ExchangeRateDate = DocDate, NetAmount = 200, VatAmount = 42, TotalAmount = 242,
+                    AmountDue = 242
+                WHERE Id = @id;
+                SELECT @@ROWCOUNT;
+                """, new { id });
+            return id;
+        }
+
+        var (first, last) = (new DateOnly(2026, 6, 10), new DateOnly(2026, 6, 30));
+        // Reevaluata la 4,97: rata de 100 EUR stinge 497 lei, iar factura intreaga 1.202,74, mai putin decat s-a facturat.
+        var lower = await Euro();
+        await Instalments(lower, first, 100m, last, 142m);
+        await Settle(lower, 100m, 9_320_001, 497m);
+        Assert.False(await OverdueOn(lower, last));
+        await Settle(lower, 242m, 9_320_002, 705.74m);
+        Assert.Equal(SalesInvoiceStatus.Paid, await StatusOf(lower));
+        Assert.False(await OverdueOn(lower, last.AddDays(1)));
+
+        // Reevaluata la 5,10: 240 EUR sting 1.224 lei, mai mult decat s-a facturat, dar mai sunt 2 EUR de incasat.
+        var higher = await Euro();
+        await Instalments(higher, first, 100m, last, 142m);
+        await Settle(higher, 240m, 9_320_003, 1224m);
+        Assert.Equal(SalesInvoiceStatus.Validated, await StatusOf(higher));
+        Assert.True(await OverdueOn(higher, last.AddDays(1)));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V7-3.6")]
+    public async Task An_invoice_covered_by_the_advance_is_never_overdue()
+    {
+        await Ensure();
+        // Avansul scade toata suma: total zero, nicio rata, iar scadenta e data facturii + termenul (InvoiceCalculator.LastDueDate).
+        var id = (await Sold(10m, 100m, 60m)).Header.Id;
+        await Query<int>("""
+            DELETE FROM sales.SalesInvoiceDueDate WHERE InvoiceId = @id;
+            UPDATE sales.SalesInvoice SET NetAmount = 0, VatAmount = 0, TotalAmount = 0, AmountDue = 0 WHERE Id = @id;
+            SELECT @@ROWCOUNT;
+            """, new { id });
+        Assert.False(await OverdueOn(id, Today.AddYears(1)));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    public async Task The_invoices_from_before_the_collected_amount_take_it_from_finance_with_their_state()
+    {
+        await Ensure();
+        // Trei incasari pe 7 bucati a 14,29 lei: partile din valoarea neta a randului, rotunjite fiecare, dau 100,0299 in loc de 100,03 si nu ating starea.
+        var full = await Sold(7m, 14.29m, 6m);
+        Assert.Equal((100.03m, 121.04m), (full.Header.NetAmountRon, full.Header.TotalAmountRon));
+        await Settle(full.Header.Id, 20m, 9_100_001, 20m);
+        await Settle(full.Header.Id, 50m, 9_100_002, 30m);
+        await Settle(full.Header.Id, 121.04m, 9_100_003, 71.04m);
+        Assert.Equal(100.0299m, Assert.Single(await Facts(full.Header.Id)).CollectedAmountRon);
+        Assert.Equal(SalesInvoiceStatus.Paid, await StatusOf(full.Header.Id));
+        var cent = await Sold(7m, 14.29m, 6m);
+        await Settle(cent.Header.Id, 121.03m, 9_100_004, 121.03m);
+        var unpaid = await Sold(1m, 100m, 60m);
+        var reversed = await Sold(1m, 100m, 60m);
+        var reversal = await Send(new CreateInvoiceReversal(reversed.Header.Id, await Reason("CANTGRESITA"), null, null));
+        await Send(new ValidateInvoice(reversal.Id, (await Send(new GetInvoice(reversal.Id))).Header.RowVersion));
+
+        // Starea de dinainte: fara coloana, cu facturile incasate ramase Validate. Se ruleaza scriptul migrarii, in afara tipului, tinut de procedura.
+        await Query<int>("""
+            UPDATE sales.SalesInvoice SET [Status] = 3 WHERE [Status] = 4;
+            DROP INDEX IX_SalesInvoice_CollectedMissing ON sales.SalesInvoice;
+            ALTER TABLE sales.SalesInvoice DROP CONSTRAINT DF_SI_Collected, COLUMN CollectedAmount;
+            SELECT 1;
+            """);
+        var script = await File.ReadAllTextAsync(Path.Combine(TestPaths.RepositoryRoot(), "src", "Modules", "Sales", "Erp.Sales.Infrastructure", "Database", "Migrations",
+            "2026.12.291_SalesInvoice_Collected.sql"), Ct);
+        foreach (var batch in script.ReplaceLineEndings("\n").Split("\nGO\n", StringSplitOptions.RemoveEmptyEntries).Where(b => !b.Contains("CREATE TYPE", StringComparison.Ordinal)))
+        {
+            await Query<int>(batch + "\nSELECT 1;");
+        }
+
+        Task<decimal?> Collected(long id) => Query<decimal?>("SELECT CollectedAmount FROM sales.SalesInvoice WHERE Id = @id", new { id });
+        Assert.Null(await Collected(full.Header.Id));
+        Assert.Equal(0m, await Collected(reversed.Header.Id));
+        Assert.Equal(0m, await Collected(reversal.Id));
+        // O incasare venita inaintea jobului isi scrie suma; jobul nu mai trece peste ea, chiar daca a citit una mai veche.
+        await Settle(cent.Header.Id, 121.04m, 9_100_005, 0.01m);
+        await InTransaction(services => services.GetRequiredService<ISalesAnalysisStore>().SetCollectedAsync(Database.CompanyId,
+            [new InvoiceCollected(cent.Header.Id, 121.03m)], onlyMissing: true, Ct));
+        Assert.Equal((SalesInvoiceStatus.Paid, 121.04m), (await StatusOf(cent.Header.Id), await Collected(cent.Header.Id)));
+
+        // Jobul de a doua zi nu mai are ce verifica, deci nu mai scrie nimic in audit.
+        var missing = await Query<int>("SELECT COUNT(*) FROM sales.SalesInvoice WHERE CollectedAmount IS NULL");
+        await using (var provider = Services(null, null))
+        {
+            var job = new SalesAnalysisJob(provider.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, NullLogger<SalesAnalysisJob>.Instance);
+            await job.RunAsync(Ct);
+            await job.RunAsync(Ct);
+        }
+
+        var paid = await Query<int>("SELECT COUNT(*) FROM sales.SalesInvoice WHERE [Status] = 4 AND Id <> @Id", new { cent.Header.Id });
+        var entry = Assert.Single(await QueryList<(string EntityType, string Changes)>(
+            "SELECT EntityType, Changes FROM core.AuditEntry WHERE Action = 'Sales.Invoice.CheckCollected'"));
+        Assert.Equal((SalesDocumentTypes.Invoice, $$"""{"checked":{{missing}},"collected":{{paid}}}"""), entry);
+        Assert.Equal((SalesInvoiceStatus.Paid, 121.04m), (await StatusOf(full.Header.Id), await Collected(full.Header.Id)));
+        Assert.Equal((SalesInvoiceStatus.Validated, 0m), (await StatusOf(unpaid.Header.Id), await Collected(unpaid.Header.Id)));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM sales.SalesInvoice WHERE CollectedAmount IS NULL"));
+        // Factura noua incepe cu zero incasat, nu ca una neverificata.
+        Assert.Equal(0m, await Collected((await Sold(1m, 100m, 60m)).Header.Id));
+    }
+
+    /// <summary>Firma jobului e cea a contextului de test.</summary>
+    private sealed class SameCompany : ISystemContextScope
+    {
+        public void Enter(int companyId, Guid? correlationId = null)
+        {
         }
     }
 }

@@ -1,5 +1,6 @@
-import { absDecimal, sumAmounts } from '../format/money';
+import { useState } from 'react';
 import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
+import { absDecimal, sumAmounts } from '../format/money';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
@@ -37,15 +38,14 @@ export function invoiceRef(text: string, items: readonly OpenItem[]): { readonly
   return { ref: ids.size === 0 || matches.some((m) => m.length === 0) ? text.trim() : [...ids].map((id) => `OI:${String(id)}`).join(',') };
 }
 
-/**
- * Eticheta facturii in lista: numarul (la furnizor, intai cel scris de el, dupa care o recunoaste utilizatorul, apoi cel intern), restul si scadenta; la o
- * factura in rate, a celei mai vechi rate neachitate, ca in fisa partenerului.
- */
+/** Numarul facturii pentru om: la furnizor, intai cel scris de el, dupa care o recunoaste utilizatorul, apoi cel intern. */
+const invoiceNumber = (item: OpenItem) => (item.supplierDocNo == null ? item.documentNo : `${item.supplierDocNo} (${item.documentNo})`);
+
+/** Eticheta facturii in lista: numarul, restul si scadenta; la o factura in rate, a celei mai vechi rate neachitate, ca in fisa partenerului. */
 export function invoiceText(item: OpenItem): string {
   const open = formatAmount(sumAmounts([absDecimal(item.openAmount)]));
-  const number = item.supplierDocNo == null ? item.documentNo : `${item.supplierDocNo} (${item.documentNo})`;
   return (
-    `${number} · ${t('invoice.rest', { amount: open })}${item.currencyCode === 'RON' ? '' : ` ${item.currencyCode}`} · ${t('invoice.due', { date: isoToRo(item.nextDueDate) })}` +
+    `${invoiceNumber(item)} · ${t('invoice.rest', { amount: open })}${item.currencyCode === 'RON' ? '' : ` ${item.currencyCode}`} · ${t('invoice.due', { date: isoToRo(item.nextDueDate) })}` +
     (item.isDisputed ? ` · ${t('settle.disputed')}` : '')
   );
 }
@@ -55,8 +55,9 @@ type SavedRefs = readonly { readonly settlementRef?: string | null; readonly inv
 
 /**
  * Factura stinsa de o linie de plata (F1 4.1, F2 3.6 si 4.4, F3 4.2): lista facturilor deschise ale partenerului pe rol; valoarea e referinta „OI:id” din
- * SettlementRef. Fara alegere, plata merge FIFO, dupa profilul partenerului. O referinta care nu mai e printre cele deschise (factura stinsa chiar de plata
- * asta) isi arata numarul, venit cu linia salvata; un text liber ramane cum e scris.
+ * SettlementRef. Fara alegere, plata merge FIFO, dupa profilul partenerului. O referinta care nu mai e printre cele deschise isi arata numarul: cel venit cu
+ * linia salvata (factura stinsa chiar de plata asta) sau cel vazut in lista cat era aleasa (factura stinsa intre timp de altcineva). Un text liber ramane cum
+ * e scris.
  * Lista se citeste aici, nu intr-o componenta din interiorul lui `select`: altfel, la sosirea ei, optiunea aleasa se inlocuieste fara ca `select` sa se
  * redeseneze, iar ecranul arata prima optiune in locul facturii alese.
  */
@@ -86,7 +87,12 @@ export function InvoiceSelect({
   const open = useOpenItems(partnerId, true, role);
   const choices = invoiceChoices(open.data ?? [], role);
   const current = value ?? '';
-  const listed = current === '' || choices.some((c) => `OI:${c.openItemId}` === current);
+  const chosen = choices.find((c) => `OI:${c.openItemId}` === current);
+  const listed = current === '' || chosen !== undefined;
+  // Numarul alegerii, tinut cat e in lista: dupa ce iese din ea, numai de aici se mai stie.
+  const [seen, setSeen] = useState({ ref: '', number: '' });
+  if (chosen !== undefined && (seen.ref !== current || seen.number !== invoiceNumber(chosen))) setSeen({ ref: current, number: invoiceNumber(chosen) });
+  const unlistedText = saved.find((l) => l.settlementRef === current)?.invoiceText ?? (seen.ref === current ? seen.number : current);
   return (
     <select
       className="cell-input"
@@ -97,7 +103,7 @@ export function InvoiceSelect({
       onBlur={onBlur}
     >
       <option value="">{emptyText}</option>
-      {!listed && <option value={current}>{saved.find((l) => l.settlementRef === current)?.invoiceText ?? current}</option>}
+      {!listed && <option value={current}>{unlistedText}</option>}
       {choices.map((c) => (
         <option key={c.openItemId} value={`OI:${c.openItemId}`}>
           {invoiceText(c)}

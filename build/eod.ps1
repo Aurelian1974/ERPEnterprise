@@ -5,7 +5,8 @@
     Inlocuieste CI-ul de backend din GitHub (ci.yml ruleaza doar manual, GIT-04, 09.12.2026); pe GitHub ruleaza automat doar ci-web.yml.
     Livrarea obisnuita (fara -Kit), la fiecare task:
     1. opreste serviciile dev (blocheaza build-ul); compilare Release (avertismente = erori), testele unitare .NET, testele Pester ale
-       build-ului de kit si scanarea dependentelor vulnerabile (check-vulnerabilities.ps1, SEC-04); orice esec opreste inainte de push;
+       build-ului de kit, cautarea secretelor (check-secrets.ps1, SEC-02) si scanarea dependentelor vulnerabile (check-vulnerabilities.ps1,
+       SEC-04); orice esec opreste inainte de push;
     2. push pe branch-ul curent al commitului facut dinainte; fara kit si fara tag; reporneste serviciile dev. Cu modificari necomise la
        pornire comite intai tot ce e necomis in acel moment, inclusiv ce a aparut in timpul verificarilor. Cu folderul curat la pornire,
        fisierele aparute in timpul verificarilor raman necomise si sunt numite intr-un avertisment; cu -Kit opresc livrarea, pentru ca
@@ -120,6 +121,10 @@ if (-not $SkipTests) {
     $pesterResult = Invoke-Pester -Configuration $pester
     if ($null -eq $pesterResult -or $pesterResult.Result -cne 'Passed') { throw 'Testele Pester ale build-ului de kit au esuat; nu se face commit.' }
 
+    # SEC-02: hook-ul de commit poate lipsi pe o clona noua; inainte de push se cauta din nou.
+    & (Join-Path $PSScriptRoot 'check-secrets.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'Un secret in depozit (SEC-02); nu se face push.' }
+
     # SEC-04: o vulnerabilitate critica cunoscuta intr-o dependenta NuGet sau npm opreste livrarea.
     & (Join-Path $PSScriptRoot 'check-vulnerabilities.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'Dependente cu vulnerabilitati critice (SEC-04); nu se face commit.' }
@@ -188,6 +193,11 @@ if ($SqlTests) {
 
 # Se publica numai commitul verificat, nu ramura asa cum e acum: un commit facut intre timp de altcineva ramane local.
 $commit = Save-ErpDeliveryCommit -Root $root -Message $Message -UncommittedAtStart $uncommittedAtStart -StartCommit $startCommit -Kit:$Kit
+if ($commit -cne $startCommit) {
+    # SEC-02: fisierele necomise la pornire au intrat abia acum in commit, deci cautarea de mai sus nu le-a vazut.
+    & (Join-Path $PSScriptRoot 'check-secrets.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'Un secret in commitul livrarii (SEC-02); nu se face push. Scoateti-l si refaceti commitul, ramas local.' }
+}
 Invoke-Git push origin "${commit}:refs/heads/$branch"
 # Eticheta livrarii in starea integrarii SQL: versiunea kitului sau, fara kit, commitul.
 $version = $commit.Substring(0, 7)

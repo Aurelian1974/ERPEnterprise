@@ -122,7 +122,8 @@ builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, con
 
 var app = builder.Build();
 
-// Mentenanta e primul middleware din pipeline (10.4).
+// Antetele de securitate stau pe orice raspuns, deci si pe pagina de mentenanta; dupa ele, mentenanta e prima din pipeline (10.4).
+app.UseSecurityHeaders();
 app.UseMiddleware<MaintenanceMiddleware>();
 app.UseHsts();
 app.UseHttpsRedirection();

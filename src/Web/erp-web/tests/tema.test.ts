@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { preprocessCSS, resolveConfig } from 'vite';
 import { describe, expect, it } from 'vitest';
+import viteConfig from '../vite.config';
 
 /**
  * Pazeste regulile temei din Bune practici (UI-13, UI-14) si deciziile T-01/T-02 din
@@ -70,5 +72,20 @@ describe('tema vizuală', () => {
 
   it('paginile /account/* folosesc tokenii serviți de Erp.Auth, nu o paletă proprie', () => {
     expect(accountLayout).toContain('_content/Erp.Auth/tokens.css');
+  });
+
+  // Politica de conținut (R229) oprește orice cerere în afara serverului; tema Syncfusion are un import de la fonts.googleapis.com.
+  it('foile de stil construite nu cer nimic din altă parte, iar fontul Inter vine din fișierele aplicației', async () => {
+    const config = await resolveConfig({ root: web, configFile: false, css: viteConfig.css }, 'build');
+    const imports = [...read(resolve(web, 'src', 'main.tsx')).matchAll(/^import '([^']+\.css)';/gm)].map((m) => m[1] ?? '');
+    const built = await Promise.all(
+      imports.map(async (name) => {
+        const path = name.startsWith('.') ? resolve(web, 'src', name) : resolve(web, 'node_modules', name);
+        return { name, css: (await preprocessCSS(read(path), path, config)).code };
+      }),
+    );
+    expect(built.length).toBeGreaterThan(20);
+    for (const { name, css } of built) expect(css, name).not.toMatch(/@import|url\(\s*['"]?(https?:)?\/\//i);
+    expect(built.find((b) => b.name === './theme/font.css')?.css).toContain("font-family: 'Inter'");
   });
 });

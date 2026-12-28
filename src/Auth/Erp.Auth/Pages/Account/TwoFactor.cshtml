@@ -31,7 +31,7 @@ else if (Model.RecoveryCodes.Count > 0)
     </div>
     <div class="actions">
         <button type="button" class="btn secondary" id="download-codes">@T["Setup2fa.Download"]</button>
-        <button type="button" class="btn secondary" onclick="window.print()">@T["Setup2fa.Print"]</button>
+        <button type="button" class="btn secondary" id="print-codes">@T["Setup2fa.Print"]</button>
     </div>
     <a class="btn primary" href="@Model.ContinueUrl">@T["Setup2fa.Continue"]</a>
 }
@@ -88,21 +88,5 @@ else
 }
 
 @section Scripts {
-<script>
-    (function () {
-        var button = document.getElementById('download-codes');
-        if (!button) { return; }
-        button.addEventListener('click', function () {
-            var list = document.getElementById('recovery-codes');
-            var codes = Array.prototype.map.call(list.querySelectorAll('span'), function (s) { return s.textContent; });
-            var blob = new Blob([list.getAttribute('data-header') + '\r\n\r\n' + codes.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' });
-            var link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = 'erp-coduri-rezerva.txt';
-            link.click();
-            // Revocarea imediată poate anula descărcarea în unele browsere.
-            setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
-        });
-    })();
-</script>
+<script src="/_content/Erp.Auth/two-factor.js"></script>
 }

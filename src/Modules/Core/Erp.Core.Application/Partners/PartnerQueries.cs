@@ -81,9 +81,9 @@ internal sealed class GetPartnerHistoryHandler(IPartnerStore store, IOwnerAccess
 }
 
 /// <summary>Exportul Excel al listei (macheta 04, „Export Excel”; 02.01, 10): aceleasi filtre, coloanele sablonului de import. Contine date
-/// personale (telefon, e-mail, adresa), deci e comanda, nu interogare: exportul lasa o intrare de audit (SEC-03).</summary>
+/// personale (telefon, e-mail, adresa), deci are dreptul lui, separat de consultare, si e comanda, nu interogare: lasa o intrare de audit (SEC-03).</summary>
 [Module("Core")]
-[RequiresPermission(CorePermissions.PartnerView)]
+[RequiresPermission(CorePermissions.PartnerExport)]
 [Audited("Core.Partner.Export")]
 [AllowedWhenLicenseReadOnly]
 public sealed record ExportPartners(string? Search = null, byte? Role = null, byte? PartnerType = null, bool? IsActive = null, bool? AnafInactive = null,

@@ -19,7 +19,7 @@ public sealed class LicenseActivationTests
 
     private static string ModuleOf(Type type) => type.Assembly.GetName().Name!.Split('.')[1];
 
-    private static IEnumerable<Type> Consumers => Infrastructure.SelectMany(a => a.GetTypes())
+    internal static IEnumerable<Type> Consumers => Infrastructure.SelectMany(a => a.GetTypes())
         .Where(t => t is { IsClass: true, IsAbstract: false }
             && t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IIntegrationEventHandler<>)));
 

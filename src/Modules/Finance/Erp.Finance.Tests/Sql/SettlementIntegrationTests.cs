@@ -625,6 +625,88 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         SELECT TOP (1) Changes FROM core.AuditEntry WHERE Action = @Action AND (@Id IS NULL OR EntityId = CAST(@Id AS nvarchar(20))) ORDER BY Id DESC
         """, new { Action = action, Id = id });
 
+    /// <summary>R245, nota R-UI-16: refuzul numeste factura cu numarul ei, nu cu identificatorul partidei; a altui partener ramane nenumita.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-4.2")]
+    public async Task A_refused_invoice_is_named_by_its_number_and_never_by_the_open_item_id()
+    {
+        var partner = await NewPartner();
+        var closed = await Register(Purchase(partner, 100m, Day));
+        await Pay(partner, PartnerRole.Supplier, 100m, Day.AddDays(1), false, new SettlementTarget(closed, null));
+        var credit = await Register(Purchase(partner, -40m, Day));
+        var foreign = await Register(Purchase(await NewPartner(), 70m, Day));
+        async Task<string> Refused(long target)
+        {
+            var refused = await Assert.ThrowsAsync<ErpValidationException>(() => Pay(partner, PartnerRole.Supplier, 10m, Day.AddDays(2), false, new SettlementTarget(target, null)));
+            return Assert.Single(refused.Errors["targets"]);
+        }
+
+        foreach (var target in new[] { closed, credit })
+        {
+            var number = await Query<string>("SELECT DocumentNo FROM fin.OpenItem WHERE Id = @Id", new { Id = target });
+            Assert.StartsWith($"Factura {number} nu mai are rest de plată", await Refused(target), StringComparison.Ordinal);
+        }
+
+        // Factura altui partener si cea a partenerului ca client, la o plata catre furnizor.
+        var otherRole = await Register(Sale(partner, 60m, Day, Day.AddDays(10)));
+        foreach (var target in new[] { foreign, otherRole })
+        {
+            Assert.Equal("O factură aleasă nu este între facturile partenerului pentru acest fel de plată. Alegeți din nou factura.", await Refused(target));
+        }
+    }
+
+    /// <summary>R261: suma alocata din partidele mai multor documente, in moneda partidei, oricare ar fi valoarea in lei de dupa reevaluare.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.03-V5-3.1")]
+    public async Task The_allocated_amounts_of_several_documents_are_in_the_currency_of_the_item()
+    {
+        var company = Database.FxCompanyId;
+        var partner = await NewPartner();
+        FacturaEmisa Euro(decimal total) => Sale(partner, total, new DateOnly(2024, 5, 10), new DateOnly(2024, 6, 10)) with
+        {
+            CurrencyCode = "EUR", ExchangeRate = 4.90m, TotalAmountRon = total * 4.90m, CompanyId = company,
+        };
+        var (paid, unpaid) = (Euro(1000m), Euro(300m));
+        var item = await Register(paid);
+        await Register(unpaid);
+        // Ca dupa reevaluarea lunii, la 5,00: 980 EUR sting 4.900 lei, cat toata factura la cursul ei.
+        await Query<int>("UPDATE fin.OpenItem SET CarryingRate = 5.00, OpenAmountRon = 5000 WHERE Id = @item; SELECT @@ROWCOUNT;", new { item });
+        await InTransaction(sp => sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(new PaymentSettlementRequest(company, partner, PartnerRole.Customer,
+            "Finance.CashDocument", Interlocked.Increment(ref paymentSequence), "", "FX-R261", new DateOnly(2024, 6, 5), "EUR", 5.00m, 980m, 4900m, false,
+            [new SettlementTarget(item, null)], false), Ct), company);
+
+        long[] documents = [paid.InvoiceId, unpaid.InvoiceId, long.MaxValue];
+        Task<IReadOnlyDictionary<long, decimal>> Allocated(int companyId, string type) => InTransaction(sp => sp.GetRequiredService<IOpenItemAllocationQuery>()
+            .GetAllocatedAmountsAsync(companyId, type, documents, Ct), companyId);
+        Assert.Equal([(paid.InvoiceId, 980m), (unpaid.InvoiceId, 0m)],
+            (await Allocated(company, FacturaEmisa.DocumentType)).OrderByDescending(a => a.Value).Select(a => (a.Key, a.Value)));
+        // Alta firma si alt tip de document, cu aceiasi identificatori: nimic.
+        Assert.Empty(await Allocated(Database.CompanyId, FacturaEmisa.DocumentType));
+        Assert.Empty(await Allocated(company, "Finance.OpeningBalance"));
+    }
+
+    /// <summary>R261: suma alocata se citeste la fiecare mesaj de incasare, deci partidele se cauta dupa tip si document, nu prin toate partidele tipului.</summary>
+    [Fact]
+    [Trait("Regula", "SP-09")]
+    public async Task The_allocated_amounts_are_read_without_converting_the_document_type_of_the_items()
+    {
+        await InTransaction(async sp =>
+        {
+            var allocations = sp.GetRequiredService<IOpenItemAllocationQuery>();
+            await allocations.GetAllocatedAmountAsync(Database.CompanyId, FacturaEmisa.DocumentType, 1, Ct);
+            return await allocations.GetAllocatedAmountsAsync(Database.CompanyId, FacturaEmisa.DocumentType, [1, 2], Ct);
+        });
+        var plans = await QueryList<(string Text, string Plan)>("""
+            SELECT t.text, CONVERT(nvarchar(max), p.query_plan)
+            FROM sys.dm_exec_cached_plans AS c CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) AS t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) AS p
+                CROSS APPLY sys.dm_exec_plan_attributes(c.plan_handle) AS a
+            WHERE a.attribute = 'dbid' AND CONVERT(int, a.value) = DB_ID() AND t.text LIKE N'%ABS(%Amount) - ABS(%OpenAmount)%fin.OpenItem%@sourceDocumentType %'
+              AND t.text NOT LIKE N'%dm_exec%';
+            """);
+        Assert.Equal(2, plans.Select(p => p.Text).Distinct().Count());
+        Assert.All(plans, p => Assert.DoesNotContain("CONVERT_IMPLICIT(nvarchar", p.Plan, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task A_disputed_invoice_is_skipped_by_fifo_and_needs_confirmation_when_allocated_manually()
     {

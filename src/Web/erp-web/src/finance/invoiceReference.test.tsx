@@ -1,8 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { useEffect } from 'react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
-import { showScreen } from '../testing/formHarness';
+import { changeReads, showScreen } from '../testing/formHarness';
 import { InvoicePicker, InvoiceSelect } from './InvoicePicker';
 
 // Referința unei facturi stinse (R245): lista are numai facturile deschise, dar utilizatorul trebuie să vadă numărul, nu „OI:9”. Numărul vine de la server,
@@ -44,6 +44,11 @@ function InForm({ value }: { readonly value: string }) {
   }, [ref]);
   return <InvoicePicker control={form.control} name="ref" partnerId={5} role={2} label="Factura" saved={saved} />;
 }
+/** Alegere într-un formular fără linii salvate, ca „OP nou”. */
+function Unsaved() {
+  const [value, setValue] = useState<string | null>(null);
+  return <InvoiceSelect value={value} partnerId={5} role={2} label="Factura" onChange={setValue} />;
+}
 const controls = [
   ['simplu', (value: string) => <InvoiceSelect value={value} partnerId={5} role={2} label="Factura" saved={saved} onChange={changed} />],
   ['din formular', (value: string) => <InForm value={value} />],
@@ -81,5 +86,30 @@ describe.each(controls)('referința facturii din lista de alegere, câmpul %s', 
     await screen.findByRole('option', { name: /^FF-10 · rest/ });
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'OI:10' } });
     expect(changed).toHaveBeenLastCalledWith('OI:10');
+  });
+});
+
+describe('factura aleasă care iese din lista recitită, fără linie salvată', () => {
+  const itemsPath = '/api/finance/partners/{partnerId}/open-items';
+
+  it('își păstrează numărul, nu „OI:10”; altă alegere îl schimbă', async () => {
+    const other = { ...open, openItemId: 11, documentNo: 'FF-11', supplierDocNo: 'TR 78' };
+    const { client } = showScreen(<Unsaved />, { reads: { [itemsPath]: [open, other] } });
+    await screen.findByRole('option', { name: /^FF-10 · rest/ });
+    const select = screen.getByRole('combobox');
+    fireEvent.change(select, { target: { value: 'OI:10' } });
+
+    changeReads({ [itemsPath]: [other] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.getByRole('option', { name: 'FF-10' })).toHaveValue('OI:10'));
+    expect(select).toHaveValue('OI:10');
+    expect(screen.queryByRole('option', { name: /OI:/ })).toBeNull();
+
+    // Aleasa noua, cu numarul furnizorului si cel intern; cea veche nu mai e nicaieri.
+    fireEvent.change(select, { target: { value: 'OI:11' } });
+    expect(screen.queryByRole('option', { name: 'FF-10' })).toBeNull();
+    changeReads({ [itemsPath]: [] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.getByRole('option', { name: 'TR 78 (FF-11)' })).toHaveValue('OI:11'));
   });
 });
