@@ -49,6 +49,28 @@ public sealed class StockDocumentIntegrationTests(InventoryDatabase database) : 
             new { W = warehouse, V = variant });
 
     [Fact]
+    [Trait("Criteriu", "R249")]
+    public async Task Every_delivered_role_that_works_on_stock_documents_can_also_open_them()
+    {
+        // Fara Inv.Document.View, cine are de aprobat sau de validat un document nu il poate citi.
+        var withoutView = await Query<int>("""
+            SELECT COUNT(*)
+            FROM core.Role AS r
+            WHERE r.IsSystem = 1
+              AND EXISTS (SELECT 1 FROM core.RolePermission AS rp JOIN core.Permission AS p ON p.Id = rp.PermissionId
+                          WHERE rp.RoleId = r.Id AND (p.Code LIKE 'Inv.Transfer.%' OR p.Code LIKE 'Inv.LoadUnload.%' OR p.Code LIKE 'Inv.Consumption.%'
+                              OR p.Code LIKE 'Inv.Custody.%' OR p.Code LIKE 'Inv.ProductionNote.%'))
+              AND NOT EXISTS (SELECT 1 FROM core.RolePermission AS rp JOIN core.Permission AS p ON p.Id = rp.PermissionId
+                              WHERE rp.RoleId = r.Id AND p.Code = 'Inv.Document.View');
+            """, new { });
+        Assert.Equal(0, withoutView);
+        Assert.Equal(2, await Query<int>("""
+            SELECT COUNT(*) FROM core.Role AS r JOIN core.RolePermission AS rp ON rp.RoleId = r.Id JOIN core.Permission AS p ON p.Id = rp.PermissionId
+            WHERE r.Code = 'DIRECTOR_GENERAL' AND p.Code IN ('Inv.LoadUnload.Approve', 'Inv.Document.View');
+            """, new { }));
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.05-S2-A11")]
     public async Task An_opening_load_gets_a_number_and_puts_the_stock_at_the_entered_cost()
     {

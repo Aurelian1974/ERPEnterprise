@@ -48,7 +48,8 @@ export const optionalText = z
 export const optionalPhone = optionalText.refine((v) => v === null || /^\+?[0-9][0-9 .()/-]{5,28}$/.test(v), t('validation.phone'));
 /**
  * Numai adresa, fără nume în față („Ion <ion@exemplu.ro>”) și fără separatorul rămas la lipire („ion@exemplu.ro;”): la ea pleacă emailurile, iar serverul
- * (`EmailAddresses.IsValid`) refuză orice altceva. Cazurile din forms.test.ts sunt aceleași cu cele din `EmailAddressesTests`.
+ * (`EmailAddresses.IsValid`) refuză orice altceva. Lista „de pe server” din forms.test.ts e aceeași cu cea din `EmailAddressesTests`. Ecranul e mai strict: cere un punct în domeniu și
+ * refuză punctul de la capăt, ghilimelele („"ion"@exemplu.ro”) și adresa IP („ion@[10.0.0.1]”), pe care serverul le-ar primi.
  */
 export const isEmailAddress = (text: string, maxLength = 254) =>
   text.length <= maxLength && /^[^\s@<>()[\]\\,;:".]+(\.[^\s@<>()[\]\\,;:".]+)*@[^\s@<>()[\]\\,;:".]+(\.[^\s@<>()[\]\\,;:".]+)+$/.test(text);

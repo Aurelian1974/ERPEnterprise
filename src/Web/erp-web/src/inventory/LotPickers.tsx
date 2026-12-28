@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { DropDownListComponent, type ChangeEventArgs, type FilteringEventArgs } from '@syncfusion/ej2-react-dropdowns';
+import { withSaved, type SavedOption } from '../components/savedOption';
 import { useFirstResults } from '../components/useFirstResults';
 import { t } from '../i18n';
 import { searchVariants } from './documentsApi';
@@ -125,18 +126,26 @@ export function VariantPicker({
   );
 }
 
-/** Gestiunile active ale firmei, cu optiunea „toate” cand allowAll. */
+/**
+ * Gestiunile active ale firmei, cu optiunea „toate” cand allowAll. Gestiunea aleasa ramane in lista si daca a fost dezactivata intre timp; `saved` =
+ * gestiunea documentului, cu numele venit odata cu el, pentru cine nu are drept pe ea.
+ */
 export function WarehouseSelect({
   value,
   onChange,
   allowAll = true,
+  saved = null,
 }: {
   readonly value: number | undefined;
   readonly onChange: (id: number | undefined) => void;
   readonly allowAll?: boolean;
+  readonly saved?: SavedOption | null;
 }) {
   const warehouses = useWarehouses('');
-  const rows = (warehouses.data?.warehouses ?? []).filter((w) => w.isActive);
+  const rows = withSaved(
+    (warehouses.data?.warehouses ?? []).filter((w) => w.isActive || w.id === value).map((w) => ({ id: w.id, label: `${w.code} · ${w.name}` })),
+    saved,
+  );
   return (
     <select
       className="chip"
@@ -146,7 +155,9 @@ export function WarehouseSelect({
     >
       {allowAll ? <option value="">{t('inv.movements.allWarehouses')}</option> : <option value="">{t('inv.lot.chooseWarehouse')}</option>}
       {rows.map((w) => (
-        <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+        <option key={w.id} value={w.id}>
+          {w.label}
+        </option>
       ))}
     </select>
   );

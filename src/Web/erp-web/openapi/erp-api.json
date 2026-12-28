@@ -196623,6 +196623,12 @@
               "string"
             ]
           },
+          "locationName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "isInventoryObject": {
             "type": "boolean"
           }

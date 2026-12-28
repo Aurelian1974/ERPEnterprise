@@ -42,11 +42,11 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
 
     private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
 
-    private Task<int> Location() => Query<int>("""
-        IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'OB-BC')
-            INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, N'OB-BC', N'Sala de ședințe', 1, 1);
-        SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = N'OB-BC';
-        """, new { Database.CompanyId });
+    private Task<int> Location(string code = "OB-BC") => Query<int>("""
+        IF NOT EXISTS (SELECT 1 FROM core.Location WHERE CompanyId = @CompanyId AND Code = @Code)
+            INSERT INTO core.Location (CompanyId, Code, Name, LocationType, CreatedBy) VALUES (@CompanyId, @Code, N'Sala de ședințe', 1, 1);
+        SELECT Id FROM core.Location WHERE CompanyId = @CompanyId AND Code = @Code;
+        """, new { Database.CompanyId, Code = code });
 
     /// <summary>Gestiunea DEP-OB cu centrul de cost CC-OB (bonul il preia) si o varianta noua a unui obiect de inventar (ItemType 9).</summary>
     private Task<(int Warehouse, int Variant)> Stock(string code) => Query<(int, int)>("""
@@ -129,7 +129,7 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
         await SetAuto(true);
         var (warehouse, variant) = await Stock("A");
         var admin = await Admin();
-        var location = await Location();
+        var location = await Location("OB-R249");
 
         // O linie fara primitor: bonul e refuzat (65751) si ramane ciorna, fara OBF.
         var missing = await Consumption(warehouse, variant, Line(variant, "1"));
@@ -141,6 +141,7 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
         var shown = await Send(new GetStockDocument(draft.Id));
         Assert.All(shown.Lines, l => Assert.True(l.IsInventoryObject));
         Assert.Equal([admin, (int?)null], shown.Lines.Select(l => l.EmployeeId));
+        Assert.All(shown.Lines, l => Assert.Equal("OB-R249 · Sala de ședințe", l.LocationName));
         var validated = await Send(new ValidateStockDocument(draft.Id, draft.RowVersion));
 
         var issueId = await IssueOf(draft.Id);
@@ -152,7 +153,10 @@ public sealed class InUseStockIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Contains((await Send(new GetInUseRecords(Today, EmployeeId: admin))).Rows, r => r.IssueId == issue.Id);
 
         // Stornarea bonului storneaza darea: miscarile REVERSAL anuleaza soldul.
+        // Locatia dezactivata intre timp isi pastreaza numele pe bon (R249).
+        await Execute("UPDATE core.Location SET IsActive = 0 WHERE Id = @Id", new { Id = location });
         var stock = await Send(new GetStockDocument(validated.Id));
+        Assert.All(stock.Lines, l => Assert.Equal("OB-R249 · Sala de ședințe", l.LocationName));
         await Send(new ReverseStockDocument(validated.Id, null, stock.RowVersion));
         Assert.Equal((byte)8, (await Send(new GetInUseIssue(issue.Id))).Status);
         Assert.Equal(0m, await Query<decimal>("""

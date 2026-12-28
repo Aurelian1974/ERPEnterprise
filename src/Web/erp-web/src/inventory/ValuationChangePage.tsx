@@ -22,6 +22,7 @@ import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Evaluare › Schimbare metoda (02.05, S1 4.5; macheta s1-04): documentul de schimbare a politicii contabile, cu modelele, metoda noua,
@@ -31,6 +32,7 @@ export function ValuationChangePage() {
   const list = useValuationChanges();
   // Nicio fișă deschisă implicit: lista de chei e goală.
   const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
+  const can = useStockRights();
 
   return (
     <div className="page wide">
@@ -42,9 +44,11 @@ export function ValuationChangePage() {
           <h1>{t('menu.valuationChange')}</h1>
           <div className="sub2">{t('inv.sm.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => void select('new')}>
-          {t('inv.sm.new')}
-        </button>
+        {can('ValuationMethod.Change') && (
+          <button type="button" className="btn primary" onClick={() => void select('new')}>
+            {t('inv.sm.new')}
+          </button>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.valuationChange')}>
@@ -85,7 +89,8 @@ function ChangePanel({ id, onSaved }: { readonly id: number; readonly onSaved: (
 
 function ChangeEditor({ document, onSaved }: { readonly document: ValuationChange | undefined; readonly onSaved: (id: number) => void }) {
   const { notify } = useNotifier();
-  const draft = document === undefined || document.status === ValuationStatus.Draft;
+  const can = useStockRights();
+  const draft = (document === undefined || document.status === ValuationStatus.Draft) && can('ValuationMethod.Change');
   const [method, setMethod] = useState<number>(document?.newMethod ?? ValuationMethod.WeightedAverage);
   const [month, setMonth] = useState((document?.effectiveDate ?? todayIso()).slice(0, 7));
   const [reason, setReason] = useState(document?.reason ?? '');

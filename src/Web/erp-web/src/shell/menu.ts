@@ -34,6 +34,9 @@ export interface MenuAccess {
 /** Deconturile de cheltuieli le vede oricine le întocmește, le aprobă sau le validează (F1 8), ca pe server. */
 export const EXPENSE_REPORT_PERMISSIONS = ['Fin.ExpenseReport.Create', 'Fin.ExpenseReport.Approve', 'Fin.ExpenseReport.Validate'] as const;
 
+/** Un document de stoc il vede in meniu oricine il intocmeste sau il valideaza (drepturi care se acorda separat, R249); `more` = alt drept pe el. */
+const documentRights = (group: string, ...more: readonly string[]): readonly string[] => ['Edit', 'Validate', ...more].map((right) => `Inv.${group}.${right}`);
+
 /** Permisiunile tab-urilor din Administrare › Configurare: intrarea de meniu apare cu oricare dintre ele. */
 export const CONFIG_PERMISSIONS = [
   'Core.NumberSeries.Manage',
@@ -476,12 +479,24 @@ export const menuGroups: readonly MenuGroup[] = [
     items: [
       { id: 'warehouses', label: 'menu.warehouses', path: '/stocuri/gestiuni', module: 'Inventory', permission: 'Inv.Warehouse.View' },
       { id: 'depots', label: 'menu.depots', path: '/stocuri/depozite', module: 'Inventory', permission: 'Inv.Warehouse.View' },
-      { id: 'transfer-notes', label: 'menu.transferNotes', path: '/stocuri/note-predare', module: 'Inventory', permission: 'Inv.Transfer.Edit' },
-      { id: 'receipts', label: 'menu.receipts', path: '/stocuri/de-primit', module: 'Inventory', permission: 'Inv.Transfer.Edit' },
-      { id: 'load-unload', label: 'menu.loadUnload', path: '/stocuri/incarcari-descarcari', module: 'Inventory', permission: 'Inv.LoadUnload.Edit' },
-      { id: 'consumption', label: 'menu.consumption', path: '/stocuri/bonuri-consum', module: 'Inventory', permission: 'Inv.Consumption.Edit' },
-      { id: 'custody', label: 'menu.custody', path: '/stocuri/custodie', module: 'Inventory', permission: 'Inv.Custody.Edit' },
-      { id: 'production-notes', label: 'menu.productionNotes', path: '/stocuri/predare-produse', module: 'Inventory', permission: 'Inv.ProductionNote.Edit' },
+      { id: 'transfer-notes', label: 'menu.transferNotes', path: '/stocuri/note-predare', module: 'Inventory', permission: documentRights('Transfer') },
+      { id: 'receipts', label: 'menu.receipts', path: '/stocuri/de-primit', module: 'Inventory', permission: documentRights('Transfer') },
+      {
+        id: 'load-unload',
+        label: 'menu.loadUnload',
+        path: '/stocuri/incarcari-descarcari',
+        module: 'Inventory',
+        permission: documentRights('LoadUnload', 'Approve'),
+      },
+      { id: 'consumption', label: 'menu.consumption', path: '/stocuri/bonuri-consum', module: 'Inventory', permission: documentRights('Consumption') },
+      { id: 'custody', label: 'menu.custody', path: '/stocuri/custodie', module: 'Inventory', permission: documentRights('Custody') },
+      {
+        id: 'production-notes',
+        label: 'menu.productionNotes',
+        path: '/stocuri/predare-produse',
+        module: 'Inventory',
+        permission: documentRights('ProductionNote'),
+      },
       { id: 'movements', label: 'menu.movements', path: '/stocuri/registru', module: 'Inventory', permission: 'Inv.Document.View' },
       { id: 'availability', label: 'menu.availability', path: '/stocuri/disponibil', module: 'Inventory', permission: 'Inv.Availability.View' },
       { id: 'projected', label: 'menu.projected', path: '/stocuri/disponibil/proiectat', module: 'Inventory', permission: 'Inv.Availability.View' },
@@ -497,7 +512,7 @@ export const menuGroups: readonly MenuGroup[] = [
       { id: 'serials', label: 'menu.serials', path: '/stocuri/serii', module: 'Inventory', permission: 'Inv.Lot.View' },
       { id: 'lot-trace', label: 'menu.lotTrace', path: '/stocuri/trasabilitate', module: 'Inventory', permission: 'Inv.Lot.View' },
       { id: 'recalls', label: 'menu.recalls', path: '/stocuri/retrageri', module: 'Inventory', permission: 'Inv.Lot.View' },
-      { id: 'lot-changes', label: 'menu.lotChanges', path: '/stocuri/schimbari-lot', module: 'Inventory', permission: 'Inv.LotChange.Edit' },
+      { id: 'lot-changes', label: 'menu.lotChanges', path: '/stocuri/schimbari-lot', module: 'Inventory', permission: documentRights('LotChange') },
       { id: 'expiries', label: 'menu.expiries', path: '/stocuri/rapoarte/expirari', module: 'Inventory', permission: 'Inv.Lot.View' },
       { id: 'landed-costs', label: 'menu.landedCosts', path: '/stocuri/evaluare/costuri-adaugate', module: 'Inventory', permission: 'Inv.Cost.View' },
       {
@@ -505,7 +520,7 @@ export const menuGroups: readonly MenuGroup[] = [
         label: 'menu.retailPriceChanges',
         path: '/stocuri/evaluare/modificari-pret',
         module: 'Inventory',
-        permission: 'Inv.RetailPrice.Edit',
+        permission: documentRights('RetailPrice'),
       },
       { id: 'retail-discharge', label: 'menu.retailDischarge', path: '/stocuri/evaluare/descarcare-amanunt', module: 'Inventory', permission: 'Inv.Cost.View' },
       { id: 'cost-layers', label: 'menu.costLayers', path: '/stocuri/evaluare/straturi', module: 'Inventory', permission: 'Inv.Cost.View' },

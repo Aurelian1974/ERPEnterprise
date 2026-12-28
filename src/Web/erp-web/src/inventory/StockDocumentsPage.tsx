@@ -26,9 +26,11 @@ import { VariantPicker } from './LotPickers';
 import { EmployeePicker } from './CountPickers';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { savedOption, withSaved, type SavedOption } from '../components/savedOption';
 import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Documente (02.05, S2 3.3–3.9, 11; machetele s2-01, s2-03, s2-04): lista documentelor de tipurile date (note de predare, incarcari si
@@ -42,6 +44,11 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
   const list = useStockDocuments(types, status);
   const id = Number(params.get('id'));
   const selected = Number.isInteger(id) && id > 0 ? id : undefined;
+  const can = useStockRights();
+  const canCreate = (type: string) => {
+    const info = documentTypes[type];
+    return info !== undefined && info.systemOnly !== true && can(`${info.rights}.Edit`);
+  };
   const creating = params.get('nou');
 
   return (
@@ -54,13 +61,11 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
           <h1>{t(title)}</h1>
         </div>
         <div className="actions">
-          {types
-            .filter((type) => documentTypes[type]?.systemOnly !== true)
-            .map((type) => (
-              <button key={type} type="button" className="btn primary" onClick={() => setParams({ nou: type })}>
-                {t('inv.doc.new', { type: t(documentTypes[type]?.label ?? 'inv.doc.NI') })}
-              </button>
-            ))}
+          {types.filter(canCreate).map((type) => (
+            <button key={type} type="button" className="btn primary" onClick={() => setParams({ nou: type })}>
+              {t('inv.doc.new', { type: t(documentTypes[type]?.label ?? 'inv.doc.NI') })}
+            </button>
+          ))}
         </div>
       </div>
       <div className="split partners">
@@ -122,7 +127,7 @@ export function StockDocumentsPage({ types, title }: { readonly types: readonly 
           )}
         </section>
         <section className="card detail-card">
-          {creating !== null && documentTypes[creating] !== undefined ? (
+          {creating !== null && canCreate(creating) ? (
             <DocumentEditor key={`new-${creating}`} type={creating} document={undefined} user={user} onSaved={(saved) => setParams({ id: String(saved) })} />
           ) : selected === undefined ? (
             <p className="muted empty-detail">{t('inv.doc.select')}</p>
@@ -154,10 +159,11 @@ function DocumentEditor({
   readonly user: CurrentUser;
   readonly onSaved: (id: number) => void;
 }) {
-  const info = documentTypes[type] ?? { code: type, label: 'inv.doc.NI', from: false, to: true };
+  const info = documentTypes[type] ?? { code: type, rights: 'LoadUnload', label: 'inv.doc.NI', from: false, to: true };
+  const can = useStockRights();
   // Ciorna RC (recuperarile din casare, decizia D2) nu se editeaza si nu se anuleaza: gestionarul doar o valideaza, la data documentului.
   const pending = document === undefined || document.status === DocumentStatus.Draft;
-  const draft = pending && info.systemOnly !== true;
+  const draft = pending && info.systemOnly !== true && can(`${info.rights}.Edit`);
   const withLot = info.to && !info.from;
   const warehouses = useWarehouses('');
   const reasons = useMovementReasons();
@@ -177,12 +183,13 @@ function DocumentEditor({
       confirmNewExpiry: l.confirmNewExpiry,
       employee: l.employeeId == null ? null : { id: l.employeeId, name: l.employeeName ?? String(l.employeeId) },
       locationId: l.locationId == null ? '' : String(l.locationId),
+      savedLocation: savedOption(l.locationId, l.locationName),
       inventoryObject: l.isInventoryObject === true,
     })),
   );
   // Primitorii si locatiile vin prin Stocuri, cu dreptul bonului: gestionarul nu are drepturile Nucleului (M6.2).
-  const receiverLocations = useReceiverLocations(info.receivers === true);
-  const locations = receiverLocations.data ?? [];
+  const receiverLocations = useReceiverLocations(info.receivers === true && draft);
+  const locations = (receiverLocations.data ?? []).map((x) => ({ id: x.id, label: `${x.code} · ${x.name}` }));
   const [rejectNote, setRejectNote] = useState('');
   // Validarea, aprobarea si stornarea lucreaza pe versiunea salvata: cu modificari nesalvate, intai „Salvează”.
   const values = [date, from, to, reason, notes, lines];
@@ -191,8 +198,14 @@ function DocumentEditor({
   const dirty = snapshot !== initial;
   const guard = useDraftGuard(draft ? values : null);
 
-  const eligible = (warehouses.data?.warehouses ?? []).filter(
-    (w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'),
+  const eligible = (warehouses.data?.warehouses ?? [])
+    .filter((w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'))
+    .map((w) => ({ id: w.id, label: `${w.code} · ${w.name}` }));
+  const fromOptions = withSaved(eligible, savedOption(document?.fromWarehouseId, document?.fromWarehouseCode));
+  const toOptions = withSaved(eligible, savedOption(document?.toWarehouseId, document?.toWarehouseCode));
+  const reasonOptions = withSaved(
+    (reasons.data ?? []).filter((r) => r.direction === info.reason && r.isActive).map((r) => ({ id: r.id, label: r.name })),
+    savedOption(document?.reasonId, document?.reasonName),
   );
   const saving = useToastAction(documentKeys.all);
   const action = useToastDocumentAction(documentKeys.all);
@@ -261,9 +274,7 @@ function DocumentEditor({
               <span className="label">{t(type === 'NP' ? 'inv.doc.fromWarehouse' : 'inv.col.warehouse')}</span>
               <select className="cell-input" value={from} onChange={(e) => setFrom(e.target.value)}>
                 <option value="">{t('common.none')}</option>
-                {eligible.map((w) => (
-                  <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
-                ))}
+                <Options items={fromOptions} />
               </select>
             </label>
           )}
@@ -272,9 +283,7 @@ function DocumentEditor({
               <span className="label">{t(type === 'NP' ? 'inv.doc.toWarehouse' : 'inv.col.warehouse')}</span>
               <select className="cell-input" value={to} onChange={(e) => setTo(e.target.value)}>
                 <option value="">{t('common.none')}</option>
-                {eligible.map((w) => (
-                  <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
-                ))}
+                <Options items={toOptions} />
               </select>
             </label>
           )}
@@ -283,13 +292,7 @@ function DocumentEditor({
               <span className="label">{t('inv.doc.reason')}</span>
               <select className="cell-input" value={reason} onChange={(e) => setReason(e.target.value)}>
                 <option value="">{t('common.none')}</option>
-                {(reasons.data ?? [])
-                  .filter((r) => r.direction === info.reason && r.isActive)
-                  .map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
+                <Options items={reasonOptions} />
               </select>
             </label>
           )}
@@ -402,19 +405,18 @@ function DocumentEditor({
                   <td>
                     {line.inventoryObject === false ? (
                       '—'
-                    ) : (
+                    ) : draft ? (
                       <select
                         className="cell-input"
                         value={line.locationId ?? ''}
                         aria-label={t('inv.doc.receiverLocation')}
-                        disabled={!draft}
                         onChange={(e) => setLines(lines.map((l, i) => (i === index ? { ...l, locationId: e.target.value } : l)))}
                       >
                         <option value="">{t('common.none')}</option>
-                        {locations.map((x) => (
-                          <option key={x.id} value={x.id}>{`${x.code} · ${x.name}`}</option>
-                        ))}
+                        <Options items={withSaved(locations, line.savedLocation ?? null)} />
                       </select>
+                    ) : (
+                      (line.savedLocation?.label ?? '—')
                     )}
                   </td>
                 )}
@@ -457,25 +459,23 @@ function DocumentEditor({
               {t('common.save')}
             </button>
           )}
-          {pending && document !== undefined && (
-            <>
-              {draft && (
-                <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.cancel(document.id, document.rowVersion))}>
-                  {t('inv.doc.cancel')}
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn primary"
-                disabled={dirty}
-                title={dirty ? t('inv.doc.saveFirst') : undefined}
-                onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}
-              >
-                {t('inv.doc.validate')}
-              </button>
-            </>
+          {draft && document !== undefined && (
+            <button type="button" className="btn ghost" onClick={() => void run(() => documentsApi.cancel(document.id, document.rowVersion))}>
+              {t('inv.doc.cancel')}
+            </button>
           )}
-          {draft && document?.approvalStatus === ApprovalStatus.Pending && canApprove && (
+          {pending && document !== undefined && can(`${info.rights}.Validate`) && (
+            <button
+              type="button"
+              className="btn primary"
+              disabled={dirty}
+              title={dirty ? t('inv.doc.saveFirst') : undefined}
+              onClick={() => void run(() => documentsApi.validate(document.id, document.rowVersion))}
+            >
+              {t('inv.doc.validate')}
+            </button>
+          )}
+          {pending && document?.approvalStatus === ApprovalStatus.Pending && canApprove && (
             <>
               <input
                 className="cell-input"
@@ -506,4 +506,12 @@ function DocumentEditor({
       </div>
     </div>
   );
+}
+
+function Options({ items }: { readonly items: readonly SavedOption[] }) {
+  return items.map((x) => (
+    <option key={x.id} value={x.id}>
+      {x.label}
+    </option>
+  ));
 }

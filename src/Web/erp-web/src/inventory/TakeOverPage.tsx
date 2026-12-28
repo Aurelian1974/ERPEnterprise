@@ -9,6 +9,7 @@ import { reservationKeys, reservationsApi, sourceLabel, takeOverCandidates, useR
 import { LoadError } from '../components/LoadError';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Stoc › Rezervari › Preluare (02.05, S5 3.5; decizia 5; macheta s5-05): marfa rezervata pentru o comanda trece la o comanda urgenta, doar cu
@@ -27,6 +28,7 @@ export function TakeOverPage() {
   const [reason, setReason] = useState('');
   const { run } = useToastAction(reservationKeys.all);
   const navigate = useNavigate();
+  const canTakeOver = useStockRights()('Reservation.Override');
   const source = candidates.find((c) => c.id === sourceId);
   // O rezervare care nu mai e în listă nu se mai poate prelua, deci alegerea ei nu e o modificare.
   const guard = useDraftGuard([source?.id, typedQty, reason]);
@@ -166,9 +168,11 @@ export function TakeOverPage() {
                 <li>{t('inv.take.effectNotify', { order: sourceLabel(source, t('inv.res.manual')) })}</li>
               </ul>
               <div className="chips-row">
-                <button type="button" className="btn" disabled={!ready} onClick={() => void submit()}>
-                  {t('inv.take.submit')}
-                </button>
+                {canTakeOver && (
+                  <button type="button" className="btn" disabled={!ready} onClick={() => void submit()}>
+                    {t('inv.take.submit')}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn ghost"

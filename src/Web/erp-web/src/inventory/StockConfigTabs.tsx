@@ -29,6 +29,7 @@ import {
 } from './stockConfigApi';
 import { decimalText } from '../format/money';
 import { decimalForApi } from '../format/typedNumber';
+import { useStockRights } from './stockRights';
 
 const defaultExtras: StockSettingsExtras = {
   countBlind: true,
@@ -290,6 +291,7 @@ export function StockReasonsTab() {
 export function StockLotsTab() {
   const { error, run } = useServerAction(stockConfigKeys.configuration);
   const configuration = useStockConfiguration();
+  const canIdentifiers = useStockRights()('Settings.SerialIdentifiers');
   const [item, setItem] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [type, setType] = useState('');
   const [rule, setRule] = useState({ sortOrder: '100', requiredAtReceipt: true, requiredAtIssue: false, isUnique: true, onDocuments: false });
@@ -371,73 +373,77 @@ export function StockLotsTab() {
                   <td>{t(r.isUnique ? 'common.yes' : 'common.no')}</td>
                   <td>{t(r.onDocuments ? 'common.yes' : 'common.no')}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      title={t('common.delete')}
-                      aria-label={t('common.delete')}
-                      onClick={() =>
-                        void saveRule({
-                          itemId: r.itemId ?? null,
-                          itemGroupId: r.itemGroupId ?? null,
-                          typeCode: r.typeCode,
-                          sortOrder: r.sortOrder,
-                          requiredAtReceipt: r.requiredAtReceipt,
-                          requiredAtIssue: r.requiredAtIssue,
-                          isUnique: r.isUnique,
-                          onDocuments: r.onDocuments,
-                          delete: true,
-                        })
-                      }
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
+                    {canIdentifiers && (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        title={t('common.delete')}
+                        aria-label={t('common.delete')}
+                        onClick={() =>
+                          void saveRule({
+                            itemId: r.itemId ?? null,
+                            itemGroupId: r.itemGroupId ?? null,
+                            typeCode: r.typeCode,
+                            sortOrder: r.sortOrder,
+                            requiredAtReceipt: r.requiredAtReceipt,
+                            requiredAtIssue: r.requiredAtIssue,
+                            isUnique: r.isUnique,
+                            onDocuments: r.onDocuments,
+                            delete: true,
+                          })
+                        }
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="chips-row">
-            <VariantPicker value={item} onChange={setItem} />
-            <select className="chip" aria-label={t('inv.cfg.identifierType')} value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">{t('inv.cfg.chooseType')}</option>
-              {(configuration.data?.identifierTypes ?? [])
-                .filter((x) => x.isActive)
-                .map((x) => (
-                  <option key={x.code} value={x.code}>{`${x.code} · ${x.name}`}</option>
-                ))}
-            </select>
-            <input
-              className="cell-input num"
-              aria-label={t('inv.cfg.order')}
-              value={rule.sortOrder}
-              onChange={(e) => setRule({ ...rule, sortOrder: e.target.value })}
-            />
-            <Check label="inv.cfg.atReceipt" checked={rule.requiredAtReceipt} onChange={(v) => setRule({ ...rule, requiredAtReceipt: v })} />
-            <Check label="inv.cfg.atIssue" checked={rule.requiredAtIssue} onChange={(v) => setRule({ ...rule, requiredAtIssue: v })} />
-            <Check label="inv.cfg.unique" checked={rule.isUnique} onChange={(v) => setRule({ ...rule, isUnique: v })} />
-            <Check label="inv.cfg.onDocuments" checked={rule.onDocuments} onChange={(v) => setRule({ ...rule, onDocuments: v })} />
-            <button
-              type="button"
-              className="btn primary"
-              disabled={item?.itemId === undefined || type === ''}
-              onClick={() =>
-                void saveRule({
-                  itemId: item?.itemId ?? null,
-                  itemGroupId: null,
-                  typeCode: type,
-                  sortOrder: int(rule.sortOrder),
-                  requiredAtReceipt: rule.requiredAtReceipt,
-                  requiredAtIssue: rule.requiredAtIssue,
-                  isUnique: rule.isUnique,
-                  onDocuments: rule.onDocuments,
-                  delete: false,
-                })
-              }
-            >
-              {t('inv.cfg.addRule')}
-            </button>
-          </div>
+          {canIdentifiers && (
+            <div className="chips-row">
+              <VariantPicker value={item} onChange={setItem} />
+              <select className="chip" aria-label={t('inv.cfg.identifierType')} value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="">{t('inv.cfg.chooseType')}</option>
+                {(configuration.data?.identifierTypes ?? [])
+                  .filter((x) => x.isActive)
+                  .map((x) => (
+                    <option key={x.code} value={x.code}>{`${x.code} · ${x.name}`}</option>
+                  ))}
+              </select>
+              <input
+                className="cell-input num"
+                aria-label={t('inv.cfg.order')}
+                value={rule.sortOrder}
+                onChange={(e) => setRule({ ...rule, sortOrder: e.target.value })}
+              />
+              <Check label="inv.cfg.atReceipt" checked={rule.requiredAtReceipt} onChange={(v) => setRule({ ...rule, requiredAtReceipt: v })} />
+              <Check label="inv.cfg.atIssue" checked={rule.requiredAtIssue} onChange={(v) => setRule({ ...rule, requiredAtIssue: v })} />
+              <Check label="inv.cfg.unique" checked={rule.isUnique} onChange={(v) => setRule({ ...rule, isUnique: v })} />
+              <Check label="inv.cfg.onDocuments" checked={rule.onDocuments} onChange={(v) => setRule({ ...rule, onDocuments: v })} />
+              <button
+                type="button"
+                className="btn primary"
+                disabled={item?.itemId === undefined || type === ''}
+                onClick={() =>
+                  void saveRule({
+                    itemId: item?.itemId ?? null,
+                    itemGroupId: null,
+                    typeCode: type,
+                    sortOrder: int(rule.sortOrder),
+                    requiredAtReceipt: rule.requiredAtReceipt,
+                    requiredAtIssue: rule.requiredAtIssue,
+                    isUnique: rule.isUnique,
+                    onDocuments: rule.onDocuments,
+                    delete: false,
+                  })
+                }
+              >
+                {t('inv.cfg.addRule')}
+              </button>
+            </div>
+          )}
           <ErrorBanner message={error} />
         </div>
       </section>
@@ -449,6 +455,7 @@ export function StockLotsTab() {
 export function StockCustomersTab() {
   const { error, run } = useServerAction(stockConfigKeys.configuration);
   const configuration = useStockConfiguration();
+  const canShelfLife = useStockRights()('ItemSettings.Manage');
   const [shelfPartner, setShelfPartner] = useState<{ id: number; name: string } | undefined>();
   const [shelfItem, setShelfItem] = useState<{ id: number; label: string; itemId?: number } | undefined>();
   const [shelfDays, setShelfDays] = useState('');
@@ -507,45 +514,49 @@ export function StockCustomersTab() {
                   <td>{r.itemName ?? r.itemGroupName ?? '—'}</td>
                   <td className="num">{r.minRemainingDays}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn ghost"
-                      aria-label={t('common.delete')}
-                      title={t('common.delete')}
-                      onClick={() =>
-                        void shelf({ partnerId: r.partnerId, itemId: r.itemId ?? null, itemGroupId: r.itemGroupId ?? null, minRemainingDays: null })
-                      }
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
+                    {canShelfLife && (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        aria-label={t('common.delete')}
+                        title={t('common.delete')}
+                        onClick={() =>
+                          void shelf({ partnerId: r.partnerId, itemId: r.itemId ?? null, itemGroupId: r.itemGroupId ?? null, minRemainingDays: null })
+                        }
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="chips-row">
-            <PartnerPicker value={shelfPartner} onChange={setShelfPartner} placeholder={t('inv.cfg.customer')} />
-            <VariantPicker value={shelfItem} onChange={setShelfItem} />
-            <input
-              className="cell-input num"
-              aria-label={t('inv.cfg.minDays')}
-              placeholder={t('inv.cfg.minDays')}
-              value={shelfDays}
-              aria-invalid={invalid(shelfDays)}
-              onChange={(e) => setShelfDays(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn primary"
-              disabled={shelfPartner === undefined || shelfItem?.itemId === undefined || optional(shelfDays) === null || invalid(shelfDays)}
-              onClick={() => {
-                if (shelfPartner !== undefined && shelfItem?.itemId !== undefined)
-                  void shelf({ partnerId: shelfPartner.id, itemId: shelfItem.itemId, itemGroupId: null, minRemainingDays: optional(shelfDays) });
-              }}
-            >
-              {t('inv.cfg.addRule')}
-            </button>
-          </div>
+          {canShelfLife && (
+            <div className="chips-row">
+              <PartnerPicker value={shelfPartner} onChange={setShelfPartner} placeholder={t('inv.cfg.customer')} />
+              <VariantPicker value={shelfItem} onChange={setShelfItem} />
+              <input
+                className="cell-input num"
+                aria-label={t('inv.cfg.minDays')}
+                placeholder={t('inv.cfg.minDays')}
+                value={shelfDays}
+                aria-invalid={invalid(shelfDays)}
+                onChange={(e) => setShelfDays(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn primary"
+                disabled={shelfPartner === undefined || shelfItem?.itemId === undefined || optional(shelfDays) === null || invalid(shelfDays)}
+                onClick={() => {
+                  if (shelfPartner !== undefined && shelfItem?.itemId !== undefined)
+                    void shelf({ partnerId: shelfPartner.id, itemId: shelfItem.itemId, itemGroupId: null, minRemainingDays: optional(shelfDays) });
+                }}
+              >
+                {t('inv.cfg.addRule')}
+              </button>
+            </div>
+          )}
         </div>
       </section>
       <section className="card">

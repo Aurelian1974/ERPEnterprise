@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Excepția regulii SQL-16a din 28.12.2026
+
+Făcută de Claude pe 28.12.2026 (R248 din [Rămase generale](../RAMASE-GENERALE.md)), după hotărârea lui Aurelian din 27.12.2026.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| `SQL-16a` | Excepție: cheile spre nomenclatoarele care nu se șterg, din lista testului `ForeignKeyIndexTests`, dacă nicio procedură nu ajunge la rânduri după ele. Verificarea devine automată, iar checklist-ul și instrucțiunea SQL o amintesc | Din 1.676 de chei, 588 nu aveau niciun index; 444, spre 63 de nomenclatoare, rămân așa: un index pe fiecare ar încetini scrierile fără să ajute vreo căutare (`SQL-18`) |
+
 ## Rundele revizuirii și testele din 28.12.2026
 
 Făcută de Claude pe 28.12.2026 (R190 și R195 din [Rămase generale](../RAMASE-GENERALE.md)), după hotărârea lui Aurelian din 27.12.2026. Nicio regulă nouă. Probată din nou cu defecte plantate: [raportul probei](RAPORT-PROBA-REVIZUIRE.md), secțiunea 10.

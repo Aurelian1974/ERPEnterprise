@@ -12,10 +12,10 @@ Trimiteri scurte: „02.01” = [Nucleu](../../02-module-principale/01-nucleu/NU
 
 ## SQL-16a — Fiecare cheie străină are index sau e prima coloană a unui index
 - Nivel: O
-- Detalii: Fiecare cheie străină are index (sau e prima coloană a unui index)
-- Motiv: SQL Server nu indexează singur cheile străine; fără index, join-urile și verificarea la ștergerea părintelui parcurg tabela.
-- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026
-- Verificare: manual la revizuire
+- Detalii: Fiecare cheie străină are index (sau e prima coloană a unui index). Excepție: cheile spre nomenclatoarele care nu se șterg, din lista `NeverDeleted` a testului `ForeignKeyIndexTests`, dacă nicio procedură nu ajunge la rânduri după ele. O cheie dintre două documente, una spre rânduri care se șterg (variante, atașamente, roluri) sau una după care o procedură caută (folosirile unui nomenclator, unificare, partener) are index.
+- Motiv: SQL Server nu indexează singur cheile străine; fără index, join-urile și verificarea la ștergerea părintelui parcurg tabela. Spre un nomenclator care nu se șterge și după care nu se caută, indexul ar încetini scrierile fără folos (`SQL-18`).
+- Sursă: DECIZIE-PROPRIE: documentul inițial, validat de Aurelian pe 14.11.2026; excepția, hotărâtă de Aurelian pe 27.12.2026
+- Verificare: automat, testul de integrare `ForeignKeyIndexTests` (cheile fără index și ștergerile din nomenclatoarele din listă); dacă o procedură ajunge la rânduri după o cheie exceptată, manual la revizuire
 
 ## SQL-16b — Indexul cuprinde și coloanele de rol și cele spre `core` filtrate de proceduri
 - Nivel: O

@@ -18,6 +18,7 @@ import {
   showScreen,
   writes,
 } from '../testing/formHarness';
+import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { CostRecalcPage } from './CostRecalcPage';
 import { LotsPage } from './LotsPage';
 import { LotTracePage } from './LotTracePage';
@@ -84,6 +85,7 @@ describe('fișa lotului', () => {
   const open = async (more: object = {}, answers: Readonly<Record<string, unknown>> = {}) => {
     const byId = (init: { params: { path: { id: number } } }) => ({ ...lot, lotId: init.params.path.id, lotCode: `L${init.params.path.id}`, ...more });
     showScreen(<LotsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/lots`]: [item(1), item(1, 2), item(2)], [card]: byId, [`${INV}/warehouses`]: { warehouses: [] } },
       writes: answers,
     });
@@ -217,6 +219,7 @@ describe('notele de primire', () => {
     let next = 20;
     const byId = (init: { params: { path: { id: number } } }) => receipt(init.params.path.id);
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [shipment(1), shipment(2)], [detail]: byId },
       writes: { [create]: () => ({ id: ++next, rowVersion: 'A' }), ...answers },
     });
@@ -230,6 +233,7 @@ describe('notele de primire', () => {
   it('un dublu clic pe „Primește” creează o singură notă', async () => {
     const { gate, open: release } = held();
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [shipment(1)], [detail]: receipt(900) },
       writes: { [create]: () => gate },
     });
@@ -244,6 +248,7 @@ describe('notele de primire', () => {
   it('nota începută se redeschide din expediția ei, cu întrebare numai peste cantități nesalvate (R240)', async () => {
     const byId = (init: { params: { path: { id: number } } }) => receipt(init.params.path.id);
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }, { ...shipment(2), draftReceiptId: 32 }, shipment(3)], [detail]: byId },
     });
     await screen.findByText('NP1');
@@ -271,6 +276,7 @@ describe('notele de primire', () => {
       return { id: 31, rowVersion: 'B' };
     };
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
       writes: { [`${INV}/documents/{id}/cancel`]: cancelled },
     });
@@ -291,6 +297,7 @@ describe('notele de primire', () => {
 
   it('nota anulată între timp, odată cu stornarea notei de predare, nu trece drept validată (R240)', async () => {
     const { client } = showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
     });
     fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
@@ -307,7 +314,11 @@ describe('notele de primire', () => {
       changeReads({ [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 21 }] });
       return { id: 21, rowVersion: 'A' };
     };
-    showScreen(<ReceiptsPage />, { reads: { [`${INV}/transit-shipments`]: [shipment(1)], [detail]: receipt(21) }, writes: { [create]: created } });
+    showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
+      reads: { [`${INV}/transit-shipments`]: [shipment(1)], [detail]: receipt(21) },
+      writes: { [create]: created },
+    });
     await screen.findByText('NP1');
     receive(0);
     await screen.findByRole('button', { name: t('inv.receipts.continue') });
@@ -319,7 +330,7 @@ describe('notele de primire', () => {
       changeReads({ [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 44 }] });
       throw new ApiError(409, { detail: 'Expediția are deja o notă în lucru.' });
     };
-    showScreen(<ReceiptsPage />, { reads: { [`${INV}/transit-shipments`]: [shipment(1)] }, writes: { [create]: refused } });
+    showScreen(<ReceiptsPage />, { permissions: stockPermissions, reads: { [`${INV}/transit-shipments`]: [shipment(1)] }, writes: { [create]: refused } });
     await screen.findByText('NP1');
     receive(0);
     await screen.findByRole('button', { name: t('inv.receipts.continue') });
@@ -329,6 +340,7 @@ describe('notele de primire', () => {
 
   it('nota anulată de un coleg, redeschisă din lista veche, se arată anulată, iar expediția se poate primi din nou (R240)', async () => {
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31, { status: 4, rowVersion: 'B' }) },
     });
     const again = await screen.findByRole('button', { name: t('inv.receipts.continue') });
@@ -348,6 +360,7 @@ describe('notele de primire', () => {
       throw new ApiError(409, { detail: 'Documentul a fost modificat între timp.' });
     };
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
       writes: { [call]: refused },
     });
@@ -362,6 +375,7 @@ describe('notele de primire', () => {
   /** Nota în ciornă, deschisă din „Continuă nota”; anularea răspunde ce spune testul. */
   const openDraft = async (cancelled: () => unknown) => {
     showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
       writes: { [`${INV}/documents/{id}/cancel`]: cancelled },
     });
@@ -427,6 +441,7 @@ describe('notele de primire', () => {
   it('cantitatea salvată de un coleg pe aceeași linie nu se suprascrie: ce s-a scris aici rămâne, iar salvarea pleacă cu versiunea veche', async () => {
     const byColleague = (id: number) => receipt(id, { rowVersion: 'B', lines: [{ ...receipt(id).lines[0], receivedQtyBase: '6' }] });
     const { client } = showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), draftReceiptId: 31 }], [detail]: receipt(31) },
     });
     fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
@@ -542,6 +557,7 @@ describe('scrierile fără formular', () => {
   it('retragerea pornită din trasabilitate se creează o singură dată și se deschide', async () => {
     const { gate, open } = held();
     const { router } = showScreen(<LotTracePage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/lots/{id}/trace`]: { lotId: 1, ckuCode: 'CKU-L1', forward: [], back: [], stockNow: [] } },
       at: '/?lot=1',
       writes: { [`${INV}/recalls`]: () => gate },
@@ -557,6 +573,7 @@ describe('scrierile fără formular', () => {
 
   it('retragerea refuzată rămâne pe ecran și spune de ce', async () => {
     const { router } = showScreen(<LotTracePage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/lots/{id}/trace`]: { lotId: 1, ckuCode: 'CKU-L1', forward: [], back: [], stockNow: [] } },
       at: '/?lot=1',
     });
@@ -581,6 +598,7 @@ describe('scrierile fără formular', () => {
       },
     ];
     showScreen(<CostRecalcPage />, {
+      permissions: stockPermissions,
       reads: { [`${INV}/cost-recalc-queue`]: queue },
       writes: { [`${INV}/cost-recalc`]: () => gate.then(() => 3) },
     });
@@ -600,7 +618,7 @@ describe('scrierile fără formular', () => {
 
   it('descărcarea la preț cu amănuntul se validează o singură dată', async () => {
     const { gate, open } = held();
-    showScreen(<RetailDischargePage />, { reads, writes: { [`${INV}/retail-discharges`]: () => gate } });
+    showScreen(<RetailDischargePage />, { permissions: stockPermissions, reads, writes: { [`${INV}/retail-discharges`]: () => gate } });
     const validate = await screen.findByRole('button', { name: t('inv.doc.validate') });
     changeReads({ [`${INV}/retail-discharges`]: [{ ...discharge, periodStart: `${screen.getByLabelText<HTMLInputElement>(t('inv.da.month')).value}-01` }] });
     fireEvent.click(validate);
@@ -612,8 +630,100 @@ describe('scrierile fără formular', () => {
   });
 
   it.each(['warehouses', 'retail-discharges'])('descărcarea: eroarea citirii „%s” se vede', async (path) => {
-    showScreen(<RetailDischargePage />, { reads: { ...reads, [`${INV}/${path}`]: broken } });
+    showScreen(<RetailDischargePage />, { permissions: stockPermissions, reads: { ...reads, [`${INV}/${path}`]: broken } });
     expect(await screen.findByText('Citirea a eșuat.')).toBeInTheDocument();
     expect(screen.queryByText(t('inv.da.noStores'))).toBeNull();
+  });
+});
+
+describe('drepturile pe loturi și expediții', () => {
+  const openLot = (patch: object) => async () => {
+    showScreen(<LotsPage />, {
+      permissions: stockPermissions,
+      reads: { [`${INV}/lots`]: [item(1)], [card]: { ...lot, ...patch }, [`${INV}/warehouses`]: { warehouses: [] } },
+    });
+    fireEvent.click(await screen.findByText(/V50 · G1 .*/, { selector: 'tr:first-child *' }));
+    await screen.findByRole('heading', { level: 2, name: /^L1 / });
+  };
+
+  // Ca pe server: din carantină orice schimbare cere dreptul de eliberare, din celelalte stări pe cel de blocare.
+  it.each([
+    ['în carantină', 2, { 'inv.lot.block': 'Lot.Release', 'inv.lot.release': 'Lot.Release' }],
+    ['disponibil', 1, { 'inv.lot.block': 'Lot.Block' }],
+    ['blocat', 3, { 'inv.lot.unblock': 'Lot.Block' }],
+  ] as const)('lotul %s: atributele și starea au drepturi diferite', async (_name, value, actions) => {
+    await expectStockGates(openLot({ status: value }), {
+      [t('inv.lot.supplierLot')]: 'Lot.Edit',
+      ...Object.fromEntries(Object.entries(actions).map(([label, right]) => [t(label as keyof typeof actions), right])),
+    });
+  });
+
+  const sent = { npDocumentId: 1, fromWarehouseCode: 'A', toWarehouseCode: 'B', shippedDate: '2026-12-01', status: 1, ageDays: 2 };
+  const shipments = [
+    { ...sent, id: 1, npNumber: 'NP1', draftReceiptId: 21 },
+    { ...sent, id: 2, npNumber: 'NP2', draftReceiptId: null },
+  ];
+  const note = {
+    id: 21,
+    number: 'R21',
+    status: 1,
+    lines: [{ id: 5, variantCode: 'V50', itemName: 'Ciment', qtyBase: '10', receivedQtyBase: '10', differenceResolution: null }],
+    rowVersion: 'A',
+  };
+  const openNote = async (permissions: readonly string[] = stockPermissions) => {
+    showScreen(<ReceiptsPage />, {
+      permissions,
+      reads: { [`${INV}/transit-shipments`]: shipments, [`${INV}/documents/{id}`]: note },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('inv.receipts.continue') }));
+    await screen.findByRole('heading', { level: 2, name: /^NR R21 / });
+  };
+
+  it('nota de primire: editarea și validarea apar fiecare cu dreptul ei', async () => {
+    await expectStockGates(openNote, {
+      [t('inv.receipts.receive')]: 'Transfer.Edit',
+      [t('inv.receipts.received')]: 'Transfer.Edit',
+      [t('common.save')]: 'Transfer.Edit',
+      [t('inv.doc.cancel')]: 'Transfer.Edit',
+      [t('inv.doc.validate')]: 'Transfer.Validate',
+    });
+  });
+
+  it('fără dreptul de editare, nota se validează așa cum e salvată', async () => {
+    await openNote(['Inv.Transfer.Validate']);
+    press(t('inv.doc.validate'));
+    await waitFor(() => expect(writes).toMatchObject([{ call: `POST ${INV}/documents/{id}/validate`, body: { rowVersion: 'A' } }]));
+  });
+
+  it('retragerea din trasabilitate, recalcularea și descărcarea au fiecare dreptul lor', async () => {
+    const trace = { lotId: 1, ckuCode: 'CKU-L1', forward: [], back: [], stockNow: [] };
+    await expectStockGates(
+      async () => {
+        showScreen(<LotTracePage />, { permissions: stockPermissions, reads: { [`${INV}/lots/{id}/trace`]: trace }, at: '/?lot=1' });
+        await screen.findByText('CKU-L1', { exact: false });
+      },
+      { [t('inv.trace.startRecall')]: 'Recall.Edit' },
+    );
+    const queued = { warehouseId: 1, warehouseCode: 'MAG', itemVariantId: 50, variantCode: 'V50', fromDate: '2026-12-01', enqueuedAt: '2026-12-01T10:00:00' };
+    await expectStockGates(
+      async () => {
+        showScreen(<CostRecalcPage />, { permissions: stockPermissions, reads: { [`${INV}/cost-recalc-queue`]: [queued] } });
+        await screen.findByText('V50');
+      },
+      { [t('inv.recalc.run')]: 'Cost.Recalculate' },
+    );
+    const store = { id: 1, code: 'MAG', name: 'Magazin', isActive: true, kind: 1, valuationBasis: 2 };
+    await expectStockGates(
+      async () => {
+        const discharge = { id: 1, number: '1', periodStart: '2026-01-01', k: '0.1', markup: '1.00', salesVat: '1.00' };
+        const { client } = showScreen(<RetailDischargePage />, {
+          permissions: stockPermissions,
+          reads: { [`${INV}/warehouses`]: { warehouses: [store] }, [`${INV}/retail-discharges/simulate`]: discharge },
+        });
+        await screen.findByRole('option', { name: /Magazin/ });
+        await waitFor(() => expect(client.isFetching()).toBe(0));
+      },
+      { [t('inv.doc.validate')]: 'RetailDischarge.Validate' },
+    );
   });
 });

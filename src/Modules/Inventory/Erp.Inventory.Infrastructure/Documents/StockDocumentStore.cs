@@ -43,7 +43,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             l.ShipmentLineId, l.LotCode, l.ExpiryDate, l.ConfirmNewExpiry)
             {
                 ToConstruction = l.ToConstruction, EmployeeId = l.EmployeeId, LocationId = l.LocationId, IsInventoryObject = l.IsInventoryObject,
-                EmployeeName = l.EmployeeName,
+                EmployeeName = l.EmployeeName, LocationName = l.LocationName,
             })
             .ToList();
         return new StockDocumentDto(d.Id, d.DocumentType, d.Number, d.DocumentDate, d.AccountingDate, d.FromDepotId,
@@ -184,7 +184,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         decimal QtyBase, decimal? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
         decimal? ReceivedQtyBase, decimal? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, decimal? UnitCostPosted,
         decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateOnly? ExpiryDate, bool ConfirmNewExpiry, bool ToConstruction,
-        int? EmployeeId, int? LocationId, bool IsInventoryObject, string? EmployeeName);
+        int? EmployeeId, int? LocationId, bool IsInventoryObject, string? EmployeeName, string? LocationName);
 
     private sealed record ReasonRow(int Id, string Code, string Name, short Direction, byte VatTreatment, bool IsDeductible, bool RequiresAttachment,
         decimal? ApprovalThreshold, string? ApproverRoleCode, bool NoPosting, byte CostSource, bool IsSystem, bool IsActive);

@@ -1,10 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
 import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, held, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { CountDifferencesPage } from './CountDifferencesPage';
 import { CountFinalizePage } from './CountFinalizePage';
 
@@ -102,6 +104,7 @@ const row = (code: string) => screen.getByRole('cell', { name: new RegExp(`^${co
 describe('stabilirea diferențelor', () => {
   const open = async (status = 3, answers: Readonly<Record<string, unknown>> = {}) => {
     const view = showScreen(<CountDifferencesPage />, {
+      permissions: stockPermissions,
       reads: {
         '/api/inventory/counts': [count(1, status), count(2, status)],
         [COUNT]: (init: Init) => count(init.params.path.id, status),
@@ -470,6 +473,7 @@ describe('stabilirea diferențelor', () => {
 describe('finalizarea inventarului', () => {
   const open = async (answers: Readonly<Record<string, unknown>> = {}) => {
     const view = showScreen(<CountFinalizePage />, {
+      permissions: stockPermissions,
       reads: {
         '/api/inventory/counts': [count(1, 4)],
         [COUNT]: count(1, 4),
@@ -522,5 +526,53 @@ describe('finalizarea inventarului', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Citirea a eșuat.');
     expect(within(alert).getByRole('button', { name: t('app.retry') })).toBeInTheDocument();
+  });
+});
+
+describe('drepturile stabilirii și ale finalizării', () => {
+  const open = async (element: ReactElement, status: number, needsApproval: boolean) => {
+    const { client } = showScreen(element, {
+      permissions: stockPermissions,
+      reads: {
+        '/api/inventory/counts': [count(1, status)],
+        [COUNT]: count(1, status),
+        [DIFFERENCES]: lines,
+        [SETTLEMENT]: { ...settlement, summary: { ...summary, needsApproval, approvedAt: null } },
+        '/api/core/employees': { items: [] },
+      },
+      at: '/?count=1',
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  };
+
+  it('diferențele: propunerea și încheierea cer dreptul de stabilire, aprobarea pe al ei', async () => {
+    await expectStockGates(() => open(<CountDifferencesPage />, 3, true), {
+      [t('inv.diff.propose')]: 'Count.Settle',
+      [t('inv.diff.complete')]: 'Count.Settle',
+    });
+    await expectStockGates(() => open(<CountDifferencesPage />, 4, true), {
+      [t('inv.diff.reopen')]: 'Count.Settle',
+      [t('inv.diff.approve')]: 'Count.Approve',
+    });
+  });
+
+  it('fără dreptul de stabilire, linia aleasă se vede numai de citit', async () => {
+    const { client } = showScreen(<CountDifferencesPage />, {
+      permissions: [],
+      reads: { '/api/inventory/counts': [count(1, 3)], [COUNT]: count(1, 3), [DIFFERENCES]: lines, [SETTLEMENT]: settlement },
+      at: '/?count=1',
+    });
+    await screen.findByRole('cell', { name: /^V1/ });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    fireEvent.click(row('V1'));
+    expect(await screen.findByRole('heading', { name: /V1/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('common.save') })).toBeNull();
+  });
+
+  it('finalizarea și procesul-verbal semnat au drepturi diferite', async () => {
+    await expectStockGates(() => open(<CountFinalizePage />, 4, false), {
+      [t('inv.fin.finalize')]: 'Count.Finalize',
+      [t('inv.fin.attachMinutes')]: 'Count.Manage',
+    });
   });
 });

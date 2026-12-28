@@ -53,6 +53,27 @@ describe('Deconturi de cheltuieli', () => {
   });
 });
 
+describe('documentele de stoc', () => {
+  it('apar în meniu cu editarea, cu validarea sau cu aprobarea lor, deci și pentru cine numai validează', () => {
+    const paths = (right: string) =>
+      visibleGroups(menuGroups, { modules: ['Inventory'], permissions: [`Inv.${right}`] }).flatMap((g) => g.items.map((i) => i.path.replace('/stocuri/', '')));
+    const screens = {
+      Transfer: ['note-predare', 'de-primit'],
+      LoadUnload: ['incarcari-descarcari'],
+      Consumption: ['bonuri-consum'],
+      Custody: ['custodie'],
+      ProductionNote: ['predare-produse'],
+      LotChange: ['schimbari-lot'],
+      RetailPrice: ['evaluare/modificari-pret'],
+    };
+    for (const [group, expected] of Object.entries(screens)) {
+      expect(paths(`${group}.Edit`)).toEqual(expected);
+      expect(paths(`${group}.Validate`)).toEqual(expected);
+    }
+    expect(paths('LoadUnload.Approve')).toEqual(screens.LoadUnload);
+  });
+});
+
 describe('submeniurile', () => {
   it('grupează intrările pe submeniu, în ordinea primei apariții', () => {
     const items = [

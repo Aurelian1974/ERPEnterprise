@@ -24,7 +24,7 @@ Un singur mesaj: planul pe scurt si deciziile de business previzibile, cu recoma
 2. Tiparul gresit se cauta in tot codul: in modul se repara, restul devine un singur punct, cu lista.
 3. Verificari ieftine intai: criteriu -> test (pica fara schimbare?); cifrele din antet (`SP-29`), indecsii (`SQL-16`); testele claselor atinse, inclusiv SQL; `npm run api` la contract schimbat; E2E la flux schimbat (`TST-08`).
 4. „Ramase de facut” si documentele, inainte de pachet. Punctul se inchide complet: punct nou numai la defect real.
-5. `./build/prepare-review.ps1 -Pas <id>`, fara `-TesteSql`, apoi [erp-review](../erp-review/SKILL.md); constatarile nu se repara inainte de verdict. Fara `APROBAT` nu livrezi; doua `RESPINS` = `BLOCAT`. La documente: `./build/check-docs.ps1`.
+5. `./build/prepare-review.ps1 -Pas <id>`, fara `-TesteSql`, apoi [erp-review](../erp-review/SKILL.md); constatarile se repara dupa verdict. Fara `APROBAT` nu livrezi; doua runde cu corectii = `BLOCAT`. La documente: `./build/check-docs.ps1`.
 6. Commit local (`GIT-02`, cu verdictul si runda), apoi `./build/eod.ps1 -Message "<rezumat>" -WaitSql -NoRestart`: integrarea trece inainte de push. Cat ruleaza, scrii numai cerinta pasului urmator si fisierele sesiunii.
 7. Daca pica: reparatie in commit separat, revizuita ca `<pas>b`, si aceeasi livrare. A doua oara din aceeasi cauza sau dupa 3 abordari esuate: `BLOCAT`.
 

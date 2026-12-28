@@ -27,7 +27,7 @@ Push-ul vine dupa integrare, deci pe GitHub nu a ajuns nimic din pas.
 1. Modificarile necomise: `git stash push -u -m blocat/<pas>`. Fara `-u`, fisierele noi raman pe loc si intra in pasul urmator.
 2. Commiturile locale (pasul si reparatiile lui): `git branch blocat/<pas>`, apoi `git reset --keep origin/main`. `--keep` refuza daca ar atinge lucru necomis; `--hard` nu se foloseste. Migrarea pleaca odata cu ele: nu e inca livrata (`MIG-02`), iar baza de dezvoltare, daca o primise, se reconstruieste singura la pornirea Host-ului.
 3. In `PROGRESS.md` si `REPORT.md`: cauza, ce s-a incercat, decizia ceruta si ramura sau stash-ul. Se reia cu `git cherry-pick main..blocat/<pas>`, respectiv cu `git stash pop` pe intrarea cu numele pasului. In „Ramase de facut” intra cu livrarea pasului urmator.
-4. Pasii care depind de el devin `BLOCAT`. La „doi pasi la rand” se numara numai blocajele tehnice: 3 abordari esuate, doua `RESPINS` sau livrarea picata de doua ori din aceeasi cauza.
+4. Pasii care depind de el devin `BLOCAT`. La „doi pasi la rand” se numara numai blocajele tehnice: 3 abordari esuate, doua runde care au cerut corectii sau livrarea picata de doua ori din aceeasi cauza.
 
 O picare de mediu (Docker, disc, retea) nu e a pasului: commitul ramane local, iar sesiunea se opreste cu raport.
 

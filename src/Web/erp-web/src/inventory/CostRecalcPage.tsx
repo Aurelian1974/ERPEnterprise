@@ -4,6 +4,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { adjustmentKindLabel, moneyToRo, useCostAdjustments, useRecalcQueue, valuationApi, valuationKeys } from './valuationApi';
 import { LoadError } from '../components/LoadError';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Evaluare › Recalculare cost (02.05, S3 3.5; macheta s3-02): coada de recalculare (cheile refacute de job la 15 minute sau la cerere)
@@ -14,6 +15,7 @@ export function CostRecalcPage() {
   const [kind, setKind] = useState<number | undefined>();
   const adjustments = useCostAdjustments(kind);
   const { run } = useToastAction(valuationKeys.all);
+  const canRecalculate = useStockRights()('Cost.Recalculate');
 
   return (
     <div className="page wide">
@@ -49,18 +51,20 @@ export function CostRecalcPage() {
                   <td>{isoToRo(q.fromDate)}</td>
                   <td className="small">{new Date(q.enqueuedAt).toLocaleString('ro-RO')}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn ghost small"
-                      onClick={() =>
-                        void run(
-                          () => valuationApi.recalculate(q),
-                          (changed) => t('inv.recalc.done', { count: changed }),
-                        )
-                      }
-                    >
-                      {t('inv.recalc.run')}
-                    </button>
+                    {canRecalculate && (
+                      <button
+                        type="button"
+                        className="btn ghost small"
+                        onClick={() =>
+                          void run(
+                            () => valuationApi.recalculate(q),
+                            (changed) => t('inv.recalc.done', { count: changed }),
+                          )
+                        }
+                      >
+                        {t('inv.recalc.run')}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

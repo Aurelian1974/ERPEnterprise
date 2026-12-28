@@ -579,7 +579,7 @@ describe('modelele de contare', () => {
     editLines();
     const from = () => screen.getByLabelText('data');
     const proposed = (from() as HTMLInputElement).value;
-    type(from(), '2027-02-01');
+    type(from(), '2099-02-01');
     await expectDirty();
     press(t('common.cancel'));
     await expectClean();
@@ -588,7 +588,7 @@ describe('modelele de contare', () => {
     expect(account()).toHaveValue('628');
     expect(from()).toHaveValue(proposed);
     await expectClean();
-    type(from(), '2027-02-01');
+    type(from(), '2099-02-01');
     await expectDirty();
   });
 
@@ -742,12 +742,12 @@ describe('ratele de referință', () => {
   it('data schimbată e o modificare, iar o reîncărcare eșuată o păstrează', async () => {
     const { client } = show();
     await screen.findByRole('button', { name: t('pen.rateDelete') });
-    type(screen.getByLabelText('data'), '2027-01-01');
+    type(screen.getByLabelText('data'), '2099-01-01');
     await expectDirty();
     changeReads({ '/api/finance/reference-rates': unreachable });
     await act(() => client.invalidateQueries());
     expect(await screen.findByText(/Fără rețea/)).toBeInTheDocument();
-    expect(screen.getByLabelText('data')).toHaveValue('2027-01-01');
+    expect(screen.getByLabelText('data')).toHaveValue('2099-01-01');
   });
 });
 
@@ -762,11 +762,11 @@ describe('anul financiar nou', () => {
 
   it('valorile propuse nu întreabă; anul schimbat întreabă până la crearea reușită', async () => {
     const { router } = await open();
-    type(field(t('period.year')), '2031');
+    type(field(t('period.year')), '2099');
     await expectDirty();
     act(() => void router.navigate('/alt-ecran'));
     await answerLeave(false);
-    expect(field(t('period.year'))).toHaveValue(2031);
+    expect(field(t('period.year'))).toHaveValue(2099);
     await expectSaveCycle(() => press(t('common.save')));
   });
 
@@ -843,12 +843,12 @@ describe('anul financiar nou', () => {
     await settle();
     expect(unsavedChanges.any()).toBe(false);
     press(t('period.newYear'));
-    type(screen.getByRole('spinbutton'), '2031');
+    type(screen.getByRole('spinbutton'), '2099');
     await expectDirty();
     fireEvent.click(screen.getByText(t('period.m.1')));
     await waitFor(() => expect(screen.getByText(t('period.m.1')).closest('button')).toHaveClass('picked'));
     noQuestion();
-    expect(screen.getByRole('spinbutton')).toHaveValue(2031);
+    expect(screen.getByRole('spinbutton')).toHaveValue(2099);
   });
 
   it('istoricul necitit spune eroarea, nu că lipsește', async () => {
@@ -862,11 +862,11 @@ describe('anul financiar nou', () => {
 
   it('o reîncărcare eșuată arată eroarea și păstrează anul scris', async () => {
     const { client } = await open();
-    type(field(t('period.year')), '2031');
+    type(field(t('period.year')), '2099');
     await expectDirty();
     changeReads({ '/api/finance/periods': unreachable });
     await act(() => client.invalidateQueries());
     expect(await screen.findByText(/Fără rețea/)).toBeInTheDocument();
-    expect(field(t('period.year'))).toHaveValue(2031);
+    expect(field(t('period.year'))).toHaveValue(2099);
   });
 });

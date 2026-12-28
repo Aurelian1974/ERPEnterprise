@@ -5,6 +5,7 @@ import { monthStart, moneyToRo, useDischargeSimulation, useRetailDischarges, val
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Evaluare › Descarcare la pret cu amanuntul (02.05, S3 3.7, 4.4; macheta s3-03): pentru o gestiune la pret cu amanuntul si o luna,
@@ -23,6 +24,7 @@ export function RetailDischargePage() {
   const validated = (discharges.data ?? []).find((d) => d.periodStart === periodStart);
   const { run } = useToastAction(valuationKeys.all);
   const shown = validated ?? simulation.data;
+  const can = useStockRights();
 
   return (
     <div className="page wide">
@@ -82,7 +84,7 @@ export function RetailDischargePage() {
                 <div>{`378 = 607   ${moneyToRo(shown.markup)}   ${t('inv.da.noteMarkup')}`}</div>
                 <div>{`4428 = 607   ${moneyToRo(shown.salesVat)}   ${t('inv.da.noteVat')}`}</div>
               </div>
-              {validated === undefined && (
+              {validated === undefined && can('RetailDischarge.Validate') && (
                 <div className="form-footer">
                   <span className="muted">{t('inv.da.hint')}</span>
                   <div className="actions">

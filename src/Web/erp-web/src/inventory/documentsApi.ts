@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components } from '../api/schema';
+import type { SavedOption } from '../components/savedOption';
 import type { TextKey } from '../i18n';
 import { decimalForApi, isQuantity, optionalDecimalForApi, typedDecimal } from '../format/typedNumber';
 
@@ -18,6 +19,8 @@ export type VariantOption = Schemas['StockVariantOptionDto'];
 /** Un tip de document de stoc (02.05, S2 3.3): de unde iese si unde intra marfa, ce cere antetul si linia. */
 export interface DocumentTypeInfo {
   readonly code: string;
+  /** Grupa drepturilor de editare si de validare (`Inv.<grupa>.Edit`, `Inv.<grupa>.Validate`), ca `StockDocumentTypes` de pe server. */
+  readonly rights: 'Transfer' | 'LoadUnload' | 'Consumption' | 'ProductionNote' | 'Custody';
   readonly label: TextKey;
   readonly from: boolean;
   readonly to: boolean;
@@ -32,15 +35,15 @@ export interface DocumentTypeInfo {
 }
 
 export const documentTypes: Readonly<Record<string, DocumentTypeInfo>> = {
-  NP: { code: 'NP', label: 'inv.doc.NP', from: true, to: true },
-  NR: { code: 'NR', label: 'inv.doc.NR', from: true, to: true },
-  NI: { code: 'NI', label: 'inv.doc.NI', from: false, to: true, reason: 1, unitCost: 'optional' },
-  ND: { code: 'ND', label: 'inv.doc.ND', from: true, to: false, reason: -1 },
-  BC: { code: 'BC', label: 'inv.doc.BC', from: true, to: false, costCenter: true, receivers: true },
-  PF: { code: 'PF', label: 'inv.doc.PF', from: false, to: true, unitCost: 'required' },
-  CI: { code: 'CI', label: 'inv.doc.CI', from: false, to: true, unitCost: 'required', custody: true },
-  CE: { code: 'CE', label: 'inv.doc.CE', from: true, to: false, custody: true },
-  RC: { code: 'RC', label: 'inv.doc.RC', from: false, to: true, unitCost: 'required', systemOnly: true },
+  NP: { code: 'NP', rights: 'Transfer', label: 'inv.doc.NP', from: true, to: true },
+  NR: { code: 'NR', rights: 'Transfer', label: 'inv.doc.NR', from: true, to: true },
+  NI: { code: 'NI', rights: 'LoadUnload', label: 'inv.doc.NI', from: false, to: true, reason: 1, unitCost: 'optional' },
+  ND: { code: 'ND', rights: 'LoadUnload', label: 'inv.doc.ND', from: true, to: false, reason: -1 },
+  BC: { code: 'BC', rights: 'Consumption', label: 'inv.doc.BC', from: true, to: false, costCenter: true, receivers: true },
+  PF: { code: 'PF', rights: 'ProductionNote', label: 'inv.doc.PF', from: false, to: true, unitCost: 'required' },
+  CI: { code: 'CI', rights: 'Custody', label: 'inv.doc.CI', from: false, to: true, unitCost: 'required', custody: true },
+  CE: { code: 'CE', rights: 'Custody', label: 'inv.doc.CE', from: true, to: false, custody: true },
+  RC: { code: 'RC', rights: 'LoadUnload', label: 'inv.doc.RC', from: false, to: true, unitCost: 'required', systemOnly: true },
 };
 
 export const DocumentStatus = { Draft: 1, Validated: 2, Reversed: 3, Cancelled: 4 } as const;
@@ -97,6 +100,8 @@ export interface EditorLine {
   /** Primitorul obiectului de inventar pe bonul de consum (02.15 M6.2); serverul il pastreaza numai pe articolele de tip obiect de inventar. */
   readonly employee?: { readonly id: number; readonly name: string } | null;
   readonly locationId?: string;
+  /** Locatia salvata: se vede si cand lista locatiilor nu o are (dezactivata intre timp) sau nu se cere (fara dreptul de editare). */
+  readonly savedLocation?: SavedOption | null;
   /** Linia salvata e obiect de inventar (true/false); necunoscut (undefined) pana la salvare. */
   readonly inventoryObject?: boolean;
 }

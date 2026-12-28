@@ -186,7 +186,9 @@ export function SendForm({
   const [recipient, setRecipient] = useState(defaultRecipient ?? '');
   useDraftGuard([channel, recipient], ACTION_FORM);
   const emailMissing = channel === Channel.email && !isEmailAddress(recipient.trim());
-  const emailWrong = emailMissing && recipient.trim() !== '';
+  // Ca în celelalte formulare, greșeala se spune la ieșirea din câmp, nu la fiecare literă; adresa greșită propusă, de la început.
+  const [typing, setTyping] = useState(false);
+  const emailWrong = emailMissing && !typing && recipient.trim() !== '';
   return (
     <div className="banner info reason-form">
       <div className="grid g3">
@@ -200,7 +202,17 @@ export function SendForm({
         {channel === Channel.email && (
           <label className="stacked">
             {t('sales.doc.recipient')} *
-            <input className="cell-input" type="email" value={recipient} aria-invalid={emailWrong} onChange={(e) => setRecipient(e.target.value)} />
+            <input
+              className="cell-input"
+              type="email"
+              value={recipient}
+              aria-invalid={emailWrong}
+              onChange={(e) => {
+                setTyping(true);
+                setRecipient(e.target.value);
+              }}
+              onBlur={() => setTyping(false)}
+            />
             {emailWrong && (
               <span className="field-error" role="alert">
                 {t('validation.email')}

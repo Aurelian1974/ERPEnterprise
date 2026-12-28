@@ -10,7 +10,8 @@ BEGIN
     -- factor; la fel codurile clientilor, liniile listelor de preturi (fara dublura pastratului) si articolul gratuit al regulilor de discount, cand
     -- UM-ul de baza e acelasi. Pretul si TVA-ul ciornei raman cum erau (se revad la validare). Documentele validate nu se ating. Idempotent.
     -- Cifrele (SP-29): Status = 1 ciorna.
-    -- Filtrul pe firme (core.Company) lasa cautarea pe indecsii (CompanyId, articol) (SQL-16c, migrarea 2026.12.287).
+    -- Filtrul pe firme (core.Company) lasa cautarea pe indecsii (CompanyId, articol) (SQL-16c, migrarea 2026.12.287). Linia de lista pe articol are
+    -- ItemVariantId NULL (CK_PriceListLine_Target): conditia e scrisa ca sa se poata folosi indexul filtrat IX_PriceListLine_Item.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -65,8 +66,8 @@ BEGIN
     IF @SameBase = 1
         UPDATE l SET ItemId = @K
         FROM sales.PriceListLine AS l
-        WHERE l.ItemId = @M
+        WHERE l.ItemId = @M AND l.ItemVariantId IS NULL
           AND NOT EXISTS (SELECT 1 FROM sales.PriceListLine AS k
-                          WHERE k.PriceListId = l.PriceListId AND k.ItemId = @K AND k.MinQty = l.MinQty AND k.ValidFrom = l.ValidFrom
+                          WHERE k.PriceListId = l.PriceListId AND k.ItemId = @K AND k.ItemVariantId IS NULL AND k.MinQty = l.MinQty AND k.ValidFrom = l.ValidFrom
                             AND k.IsTemporary = l.IsTemporary);
 END;

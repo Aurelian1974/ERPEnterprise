@@ -54,6 +54,7 @@ WITH RoleMap (RoleCode, PermissionCode) AS (
         (N'GESTIONAR',   N'Inv.Consumption.Validate'),
         (N'GESTIONAR',   N'Inv.LoadUnload.Edit'),
         (N'DIRECTOR_GENERAL', N'Inv.LoadUnload.Approve'),
+        (N'DIRECTOR_GENERAL', N'Inv.Document.View'),
         (N'AUDITOR',     N'Inv.Document.View'),
         (N'AUDITOR',     N'Inv.Warehouse.View'),
         (N'RESP_CALITATE', N'Inv.Lot.View'),

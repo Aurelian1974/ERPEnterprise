@@ -58,6 +58,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 24.12.2026 | [Ordinea livrării](CHANGELOG.md#ordinea-livrării-din-24122026) (Claude): commit local, apoi `build/eod.ps1`, care verifică și face push pe `main` | Validat de Aurelian, 24.12.2026 |
 | 25.12.2026 | [Sursele regulilor de securitate](CHANGELOG.md#sursele-regulilor-de-securitate-din-25122026) (Claude): surse la `SEC-01`–`SEC-07`; `SEC-01` cere refuzul DTD-ului, `SEC-05` cere limita și după dezarhivare | Validat de Aurelian, 25.12.2026 |
 | 28.12.2026 | [Rundele revizuirii și testele](CHANGELOG.md#rundele-revizuirii-și-testele-din-28122026) (Claude): o corecție înaintea verdictului încheie runda; un flux nou de ecran cere scenariu Playwright; testul care depinde de ziua rulării e constatare | Hotărât de Aurelian, 27.12.2026 |
+| 28.12.2026 | [Excepția regulii SQL-16a](CHANGELOG.md#excepția-regulii-sql-16a-din-28122026) (Claude): cheile spre nomenclatoarele care nu se șterg nu cer index; verificare automată | Hotărât de Aurelian, 27.12.2026 |
 
 ## Cum se aplică
 

@@ -11,6 +11,7 @@ import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 const today = (): string => todayIso();
 
@@ -44,6 +45,7 @@ export function CountNormsPage() {
 
 function Norms() {
   const { run } = useToastAction(countKeys.norms);
+  const canEdit = useStockRights()('Count.Norms');
   const { notify } = useNotifier();
   const norms = useShrinkageNorms();
   const lookups = useItemGroups();
@@ -117,61 +119,66 @@ function Norms() {
           ))}
         </tbody>
       </table>
-      <h3>{t('inv.norms.new')}</h3>
-      {lookups.isError && lookups.data === undefined && <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />}
-      <div className="form-grid">
-        <select
-          className="chip"
-          aria-label={t('inv.norms.group')}
-          value={group ?? ''}
-          disabled={variant !== undefined}
-          onChange={(e) => setGroup(e.target.value === '' ? undefined : Number(e.target.value))}
-        >
-          <option value="">{t('inv.norms.chooseGroup')}</option>
-          {(lookups.data?.groups ?? []).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-        {group === undefined && <VariantPicker value={variant} onChange={setVariant} />}
-        <select className="chip" aria-label={t('inv.norms.warehouseKind')} value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="">{t('inv.norms.anyWarehouse')}</option>
-          <option value="1">{t('inv.norms.depot')}</option>
-          <option value="2">{t('inv.norms.shop')}</option>
-        </select>
-        <input
-          className="cell-input num"
-          placeholder={t('inv.norms.percent')}
-          aria-label={t('inv.norms.percent')}
-          value={percent}
-          onChange={(e) => setPercent(e.target.value)}
-        />
-        <select className="chip" aria-label={t('inv.norms.base')} value={base} onChange={(e) => setBase(Number(e.target.value))}>
-          <option value={1}>{t('inv.norms.baseOutflows')}</option>
-          <option value={2}>{t('inv.norms.baseAverage')}</option>
-        </select>
-        <input
-          className="cell-input"
-          placeholder={t('inv.norms.legal')}
-          aria-label={t('inv.norms.legal')}
-          value={legal}
-          onChange={(e) => setLegal(e.target.value)}
-        />
-        <label className="picker">
-          <span className="muted small">{t('inv.norms.validFrom')}</span>
-          <DateInput value={from} onChange={setFrom} />
-        </label>
-        <button type="button" className="btn" disabled={!ready} onClick={() => void save()}>
-          {t('common.save')}
-        </button>
-      </div>
+      {canEdit && (
+        <>
+          <h3>{t('inv.norms.new')}</h3>
+          {lookups.isError && lookups.data === undefined && <LoadError message={lookups.error.message} onRetry={() => void lookups.refetch()} />}
+          <div className="form-grid">
+            <select
+              className="chip"
+              aria-label={t('inv.norms.group')}
+              value={group ?? ''}
+              disabled={variant !== undefined}
+              onChange={(e) => setGroup(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
+              <option value="">{t('inv.norms.chooseGroup')}</option>
+              {(lookups.data?.groups ?? []).map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+            {group === undefined && <VariantPicker value={variant} onChange={setVariant} />}
+            <select className="chip" aria-label={t('inv.norms.warehouseKind')} value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">{t('inv.norms.anyWarehouse')}</option>
+              <option value="1">{t('inv.norms.depot')}</option>
+              <option value="2">{t('inv.norms.shop')}</option>
+            </select>
+            <input
+              className="cell-input num"
+              placeholder={t('inv.norms.percent')}
+              aria-label={t('inv.norms.percent')}
+              value={percent}
+              onChange={(e) => setPercent(e.target.value)}
+            />
+            <select className="chip" aria-label={t('inv.norms.base')} value={base} onChange={(e) => setBase(Number(e.target.value))}>
+              <option value={1}>{t('inv.norms.baseOutflows')}</option>
+              <option value={2}>{t('inv.norms.baseAverage')}</option>
+            </select>
+            <input
+              className="cell-input"
+              placeholder={t('inv.norms.legal')}
+              aria-label={t('inv.norms.legal')}
+              value={legal}
+              onChange={(e) => setLegal(e.target.value)}
+            />
+            <label className="picker">
+              <span className="muted small">{t('inv.norms.validFrom')}</span>
+              <DateInput value={from} onChange={setFrom} />
+            </label>
+            <button type="button" className="btn" disabled={!ready} onClick={() => void save()}>
+              {t('common.save')}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 function Groups() {
   const { run } = useToastAction(countKeys.groups);
+  const canEdit = useStockRights()('Count.Norms');
   const groups = useConfusableGroups();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -223,48 +230,52 @@ function Groups() {
           <div>{g.items.map((i) => `${i.variantCode} ${i.variantName}`).join(' ↔ ')}</div>
         </div>
       ))}
-      <h3>{t('inv.groups.new')}</h3>
-      <div className="form-grid">
-        <input
-          className="cell-input"
-          placeholder={t('inv.groups.code')}
-          aria-label={t('inv.groups.code')}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
-        <input
-          className="cell-input"
-          placeholder={t('inv.groups.name')}
-          aria-label={t('inv.groups.name')}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <input
-          className="cell-input"
-          placeholder={t('inv.groups.decisionNo')}
-          aria-label={t('inv.groups.decisionNo')}
-          value={decision}
-          onChange={(e) => setDecision(e.target.value)}
-        />
-        <label className="picker">
-          <span className="muted small">{t('inv.norms.validFrom')}</span>
-          <DateInput value={from} onChange={setFrom} />
-        </label>
-        {variants.map((v) => (
-          <button key={v.id} type="button" className="chip on" onClick={() => setVariants(variants.filter((x) => x.id !== v.id))}>
-            {v.label} ✕
-          </button>
-        ))}
-        <VariantPicker
-          value={undefined}
-          onChange={(v) => {
-            if (v !== undefined && !variants.some((x) => x.id === v.id)) setVariants([...variants, v]);
-          }}
-        />
-        <button type="button" className="btn" disabled={!ready} onClick={() => void save()}>
-          {t('common.save')}
-        </button>
-      </div>
+      {canEdit && (
+        <>
+          <h3>{t('inv.groups.new')}</h3>
+          <div className="form-grid">
+            <input
+              className="cell-input"
+              placeholder={t('inv.groups.code')}
+              aria-label={t('inv.groups.code')}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <input
+              className="cell-input"
+              placeholder={t('inv.groups.name')}
+              aria-label={t('inv.groups.name')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <input
+              className="cell-input"
+              placeholder={t('inv.groups.decisionNo')}
+              aria-label={t('inv.groups.decisionNo')}
+              value={decision}
+              onChange={(e) => setDecision(e.target.value)}
+            />
+            <label className="picker">
+              <span className="muted small">{t('inv.norms.validFrom')}</span>
+              <DateInput value={from} onChange={setFrom} />
+            </label>
+            {variants.map((v) => (
+              <button key={v.id} type="button" className="chip on" onClick={() => setVariants(variants.filter((x) => x.id !== v.id))}>
+                {v.label} ✕
+              </button>
+            ))}
+            <VariantPicker
+              value={undefined}
+              onChange={(v) => {
+                if (v !== undefined && !variants.some((x) => x.id === v.id)) setVariants([...variants, v]);
+              }}
+            />
+            <button type="button" className="btn" disabled={!ready} onClick={() => void save()}>
+              {t('common.save')}
+            </button>
+          </div>
+        </>
+      )}
       <div className="banner dashed">{t('inv.groups.hint')}</div>
     </div>
   );

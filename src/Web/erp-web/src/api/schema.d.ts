@@ -45705,6 +45705,7 @@ export interface components {
             /** Format: int32 */
             locationId?: null | number;
             employeeName?: null | string;
+            locationName?: null | string;
             isInventoryObject?: boolean;
         };
         StockDocumentLineInput: {

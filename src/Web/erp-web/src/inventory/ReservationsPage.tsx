@@ -28,10 +28,11 @@ import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Stoc › Rezervari (02.05, S5 3.2; macheta s5-02): rezervarile unei gestiuni si ale unui SKU, fisa cu cantitatile, expirarea si jurnalul,
- * prelungirea, prioritatea, anularea, alocarea, preluarea si rezervarea manuala. Serverul verifica drepturile fiecarei actiuni.
+ * prelungirea, prioritatea, anularea, alocarea, preluarea si rezervarea manuala, fiecare dupa dreptul ei.
  */
 export function ReservationsPage() {
   const [params, setParams] = useSearchParams();
@@ -40,6 +41,7 @@ export function ReservationsPage() {
   const [openOnly, setOpenOnly] = useState(true);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
+  const canCreate = useStockRights()('Reservation.Manual');
   const list = useReservations(warehouse, variant?.id, openOnly);
   const needle = search.trim().toLocaleLowerCase('ro');
   const rows = (list.data ?? []).filter(
@@ -69,9 +71,11 @@ export function ReservationsPage() {
           <div className="sub2">{t('inv.res.subtitle')}</div>
         </div>
         <div className="actions">
-          <button type="button" className="btn" onClick={() => open('new')}>
-            {t('inv.res.newManual')}
-          </button>
+          {canCreate && (
+            <button type="button" className="btn" onClick={() => open('new')}>
+              {t('inv.res.newManual')}
+            </button>
+          )}
         </div>
       </div>
       <div className="split partners">
@@ -252,89 +256,100 @@ function ReservationCard({ detail }: { readonly detail: ReservationDetail }) {
 function ReservationActions({ r }: { readonly r: ReservationItem }) {
   const { run } = useToastAction(reservationKeys.all);
   const { run: runOnSaved } = useToastDocumentAction(reservationKeys.all);
+  const can = useStockRights();
   const expiry = useMergedDraft({ expires: r.expiresAt?.slice(0, 10) ?? '' }, r.rowVersion);
   const rank = useMergedDraft({ priority: String(r.priority) }, r.rowVersion);
   const [reason, setReason] = useState('');
 
   return (
     <div className="form-grid">
-      <label className="picker">
-        <span className="muted small">{t('inv.res.extendUntil')}</span>
-        <DateInput value={expiry.draft.expires} onChange={(expires) => expiry.set({ expires })} />
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={expiry.draft.expires === ''}
-          onClick={() =>
-            void run(
-              () => reservationsApi.extend(r.id, expiryFromDate(expiry.draft.expires), expiry.version ?? r.rowVersion),
-              'inv.res.extended',
-              ({ reservation }) => expiry.saved(expiry.draft, reservation.rowVersion),
-            )
-          }
-        >
-          {t('inv.res.extend')}
-        </button>
-      </label>
-      <label className="picker">
-        <span className="muted small">{t('inv.res.priority')}</span>
-        <select className="chip" value={rank.draft.priority} onChange={(e) => rank.set({ priority: e.target.value })}>
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={Number(rank.draft.priority) === r.priority}
-          onClick={() =>
-            void run(
-              () => reservationsApi.priority(r.id, Number(rank.draft.priority), rank.version ?? r.rowVersion),
-              'inv.res.prioritySaved',
-              ({ reservation }) => rank.saved(rank.draft, reservation.rowVersion),
-            )
-          }
-        >
-          {t('common.save')}
-        </button>
-      </label>
+      {can('Reservation.Extend') && (
+        <label className="picker">
+          <span className="muted small">{t('inv.res.extendUntil')}</span>
+          <DateInput value={expiry.draft.expires} onChange={(expires) => expiry.set({ expires })} />
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={expiry.draft.expires === ''}
+            onClick={() =>
+              void run(
+                () => reservationsApi.extend(r.id, expiryFromDate(expiry.draft.expires), expiry.version ?? r.rowVersion),
+                'inv.res.extended',
+                ({ reservation }) => expiry.saved(expiry.draft, reservation.rowVersion),
+              )
+            }
+          >
+            {t('inv.res.extend')}
+          </button>
+        </label>
+      )}
+      {can('Reservation.Priority') && (
+        <label className="picker">
+          <span className="muted small">{t('inv.res.priority')}</span>
+          <select className="chip" value={rank.draft.priority} onChange={(e) => rank.set({ priority: e.target.value })}>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={Number(rank.draft.priority) === r.priority}
+            onClick={() =>
+              void run(
+                () => reservationsApi.priority(r.id, Number(rank.draft.priority), rank.version ?? r.rowVersion),
+                'inv.res.prioritySaved',
+                ({ reservation }) => rank.saved(rank.draft, reservation.rowVersion),
+              )
+            }
+          >
+            {t('common.save')}
+          </button>
+        </label>
+      )}
       <div className="chips-row">
         {Number(r.qtyWaiting) > 0 && r.kind === ReservationKind.Firm && (
           <>
-            <button type="button" className="btn" onClick={() => void run(() => reservationsApi.allocate(r.id), 'inv.res.allocated')}>
-              {t('inv.res.allocate')}
-            </button>
-            <Link className="btn ghost" to={`/stocuri/rezervari/preluare?target=${r.id}`}>
-              {t('inv.res.takeOver')}
-            </Link>
+            {can('Reservation.AllocateManual') && (
+              <button type="button" className="btn" onClick={() => void run(() => reservationsApi.allocate(r.id), 'inv.res.allocated')}>
+                {t('inv.res.allocate')}
+              </button>
+            )}
+            {can('Reservation.Override') && (
+              <Link className="btn ghost" to={`/stocuri/rezervari/preluare?target=${r.id}`}>
+                {t('inv.res.takeOver')}
+              </Link>
+            )}
           </>
         )}
       </div>
-      <label className="picker">
-        <input
-          className="cell-input"
-          placeholder={t('inv.res.cancelReason')}
-          aria-label={t('inv.res.cancelReason')}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-        <button
-          type="button"
-          className="btn danger"
-          disabled={reason.trim() === ''}
-          onClick={() =>
-            void runOnSaved(
-              () => reservationsApi.cancel(r.id, reason.trim(), r.rowVersion),
-              'inv.res.cancelled',
-              () => setReason(''),
-            )
-          }
-        >
-          {t('inv.res.cancel')}
-        </button>
-      </label>
+      {can('Reservation.Manual') && (
+        <label className="picker">
+          <input
+            className="cell-input"
+            placeholder={t('inv.res.cancelReason')}
+            aria-label={t('inv.res.cancelReason')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn danger"
+            disabled={reason.trim() === ''}
+            onClick={() =>
+              void runOnSaved(
+                () => reservationsApi.cancel(r.id, reason.trim(), r.rowVersion),
+                'inv.res.cancelled',
+                () => setReason(''),
+              )
+            }
+          >
+            {t('inv.res.cancel')}
+          </button>
+        </label>
+      )}
     </div>
   );
 }

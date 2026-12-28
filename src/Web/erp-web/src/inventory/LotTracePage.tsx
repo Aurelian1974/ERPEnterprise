@@ -7,6 +7,7 @@ import { deliveredSummary, lotsApi, qtyToRo, useLots, useLotTrace, type LotTrace
 import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 const SalesTypes = ['ISSUE_SALE', 'POS_SALE', 'RETURN_FROM_CUSTOMER'];
 
@@ -45,6 +46,7 @@ export function LotTracePage() {
   const trace = useLotTrace(lotId);
   const navigate = useNavigate();
   const { run } = useToastAction();
+  const canRecall = useStockRights()('Recall.Edit');
   const options = search.trim() === '' ? [] : [...new Map((found.data ?? []).map((l) => [l.lotId, l])).values()].slice(0, 8);
   const data = trace.data;
   const customers = data === undefined ? [] : traceCustomers(data.forward);
@@ -80,7 +82,7 @@ export function LotTracePage() {
           <h1>{t('menu.lotTrace')}</h1>
           <div className="sub2">{t('inv.trace.subtitle')}</div>
         </div>
-        {data !== undefined && (
+        {data !== undefined && canRecall && (
           <button type="button" className="btn primary" onClick={() => void startRecall()}>
             {t('inv.trace.startRecall')}
           </button>

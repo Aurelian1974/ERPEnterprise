@@ -15,6 +15,7 @@ import {
   showScreen,
   writes,
 } from '../testing/formHarness';
+import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { ReservationsPage } from './ReservationsPage';
 import { StockAgingPage, StockBelowMinPage, StockReconciliationPage } from './StockAnalysisPages';
 import { TakeOverPage } from './TakeOverPage';
@@ -108,6 +109,7 @@ describe('rezervările', () => {
       return { reservation: first, log: [] };
     };
     const view = showScreen(<ReservationsPage />, {
+      permissions: stockPermissions,
       at,
       reads: {
         '/api/inventory/warehouses': warehouses,
@@ -270,6 +272,7 @@ describe('rezervările', () => {
 describe('cererile în așteptare', () => {
   it('alocarea spune cât a mai rămas, iar refuzul se vede', async () => {
     showScreen(<WaitingRequestsPage />, {
+      permissions: stockPermissions,
       reads: { [LIST]: [reservation(1)] },
       writes: { [`${DETAIL}/allocate`]: { reservation: reservation(1, { qtyWaiting: '2' }), log: [] } },
     });
@@ -287,6 +290,7 @@ describe('cererile în așteptare', () => {
 describe('preluarea unei rezervări', () => {
   const open = async (list: unknown = [reservation(7, { qtyReserved: '4' }), reservation(8, { qtyReserved: '9', requiredDate: '2027-02-01' })]) => {
     const view = showScreen(<TakeOverPage />, {
+      permissions: stockPermissions,
       path: '/preluare',
       at: '/preluare?target=1',
       reads: { [DETAIL]: { reservation: reservation(1), log: [] }, [LIST]: list },
@@ -501,6 +505,7 @@ describe('stocul sub minim', () => {
   const ROWS = '/api/inventory/reports/stock-below-min';
   const open = async (rows: unknown = [low(1), low(2)]) => {
     const view = showScreen(<StockBelowMinPage />, {
+      permissions: stockPermissions,
       reads: { '/api/inventory/warehouses': warehouses, [ROWS]: rows },
       writes: { '/api/inventory/replenishment-proposals': 1 },
     });
@@ -575,5 +580,51 @@ describe('vechimea stocului', () => {
     });
     expect(await screen.findByText('Fără rețea', { exact: false })).toBeInTheDocument();
     expect(screen.queryByText(t('inv.sr.propNone'))).toBeNull();
+  });
+});
+
+describe('drepturile rezervărilor', () => {
+  it('fiecare acțiune a rezervării are dreptul ei', async () => {
+    await expectStockGates(
+      async () => {
+        showScreen(<ReservationsPage />, {
+          permissions: stockPermissions,
+          at: '/?id=1',
+          reads: { '/api/inventory/warehouses': warehouses, [LIST]: [reservation(1)], [DETAIL]: { reservation: reservation(1), log: [] } },
+        });
+        await screen.findByRole('heading', { name: /CV 1/ });
+      },
+      {
+        [t('inv.res.newManual')]: 'Reservation.Manual',
+        [t('inv.res.extend')]: 'Reservation.Extend',
+        [t('inv.res.priority')]: 'Reservation.Priority',
+        [t('inv.res.allocate')]: 'Reservation.AllocateManual',
+        [t('inv.res.takeOver')]: 'Reservation.Override',
+        [t('inv.res.cancelReason')]: 'Reservation.Manual',
+        [t('inv.res.cancel')]: 'Reservation.Manual',
+      },
+    );
+  });
+
+  it('cererile în așteptare și preluarea', async () => {
+    await expectStockGates(
+      async () => {
+        showScreen(<WaitingRequestsPage />, { permissions: stockPermissions, reads: { [LIST]: [reservation(1)] } });
+        await screen.findByText('CV 1');
+      },
+      { [t('inv.res.allocate')]: 'Reservation.AllocateManual' },
+    );
+    await expectStockGates(
+      async () => {
+        showScreen(<TakeOverPage />, {
+          permissions: stockPermissions,
+          path: '/preluare',
+          at: '/preluare?target=1',
+          reads: { [DETAIL]: { reservation: reservation(1), log: [] }, [LIST]: [reservation(7, { qtyReserved: '4' })] },
+        });
+        fireEvent.click(await screen.findByRole('radio', { name: 'CV 7' }));
+      },
+      { [t('inv.take.submit')]: 'Reservation.Override' },
+    );
   });
 });

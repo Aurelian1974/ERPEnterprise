@@ -291,7 +291,7 @@ describe('formularele care pleacă după salvare', () => {
       () => {
         type(input('partener'), '8');
         type(input('varianta'), '3');
-        type(input(t('purch.form.validUntil')), '2027-12-31');
+        type(input(t('purch.form.validUntil')), '2099-12-31');
         type(input(t('purch.quote.qty')), '2');
         type(input(t('purch.quote.price')), '5');
       },

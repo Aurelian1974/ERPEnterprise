@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
 import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, failWrites, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { DepotsPage } from './DepotsPage';
 import { ItemStockTab } from './ItemStockTab';
 import { StockCountTab, StockCustomersTab, StockGeneralTab, StockLotsTab, StockReportsTab } from './StockConfigTabs';
@@ -201,6 +202,7 @@ describe('tabul Stoc al articolului', () => {
   const open = async (first: object = {}) => {
     let current = stock(first);
     const view = showScreen(tab(1), {
+      permissions: stockPermissions,
       reads: { [STOCK]: () => current },
       writes: {
         [STOCK]: () => {
@@ -296,7 +298,7 @@ describe('tabul Stoc al articolului', () => {
         </>
       );
     }
-    showScreen(<Switch />, { reads: { [STOCK]: stock() } });
+    showScreen(<Switch />, { permissions: stockPermissions, reads: { [STOCK]: stock() } });
     await screen.findByRole('button', { name: t('inv.item.addThreshold') });
     // Al doilea articol e deja citit: formularul nu trece prin „Se încarcă…”.
     press('alt articol');
@@ -571,6 +573,7 @@ describe('configurarea', () => {
   const general = async () => {
     let current = settings();
     const view = showScreen(<StockGeneralTab />, {
+      permissions: stockPermissions,
       reads: { [SETTINGS]: () => current },
       writes: {
         [SETTINGS]: () => {
@@ -607,7 +610,7 @@ describe('configurarea', () => {
       reconciliationTime: '02:00',
       noMovementDays: 180,
     };
-    showScreen(<StockCountTab />, { reads: { [SETTINGS]: settings({ extras }) } });
+    showScreen(<StockCountTab />, { permissions: stockPermissions, reads: { [SETTINGS]: settings({ extras }) } });
     await waitFor(() => expect(field('inv.cfg.recountPct')).toHaveValue('1,125'));
     type(field('inv.cfg.recountValue'), '1.500,5');
     save();
@@ -650,7 +653,7 @@ describe('configurarea', () => {
   });
 
   it('regula de identificatori nouă rămâne la refuz și la ștergerea alteia', async () => {
-    showScreen(<StockLotsTab />, { reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
+    showScreen(<StockLotsTab />, { permissions: stockPermissions, reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
     await screen.findByText('Telefon');
     await expectClean();
     type(screen.getByLabelText('varianta'), '7');
@@ -668,7 +671,7 @@ describe('configurarea', () => {
   });
 
   it('regulile clienților: fiecare formular are garda lui, iar ștergerea nu o atinge', async () => {
-    showScreen(<StockCustomersTab />, { reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
+    showScreen(<StockCustomersTab />, { permissions: stockPermissions, reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
     await screen.findByText('Clientul A');
     await expectClean();
     const shelf = card('inv.cfg.shelfLife');
@@ -692,7 +695,7 @@ describe('configurarea', () => {
   });
 
   it('un număr nevalid nu se trimite: fără valoare, regula clientului s-ar șterge', async () => {
-    showScreen(<StockCustomersTab />, { reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
+    showScreen(<StockCustomersTab />, { permissions: stockPermissions, reads: { [SETTINGS]: settings(), [CONFIG]: configuration } });
     await screen.findByText('Clientul A');
     const shelf = card('inv.cfg.shelfLife');
     const rules = card('inv.cfg.reservationRules');
@@ -720,7 +723,11 @@ describe('configurarea', () => {
   ];
 
   it('intervalele de vechime rămân nesalvate până la salvarea reușită', async () => {
-    showScreen(<StockReportsTab />, { reads: { [SETTINGS]: settings(), [BUCKETS]: buckets }, writes: { [BUCKETS]: [buckets[0]] } });
+    showScreen(<StockReportsTab />, {
+      permissions: stockPermissions,
+      reads: { [SETTINGS]: settings(), [BUCKETS]: buckets },
+      writes: { [BUCKETS]: [buckets[0]] },
+    });
     const area = () => card('inv.cfg.agingBuckets');
     await waitFor(() => expect(area().getAllByLabelText(t('inv.cfg.depreciationPct'))).toHaveLength(2));
     await expectClean();
@@ -735,10 +742,39 @@ describe('configurarea', () => {
   });
 
   it('fără intervalele citite nu se poate adăuga sau salva: lista trimisă ar șterge-o pe cea de pe server', async () => {
-    showScreen(<StockReportsTab />, { reads: { [SETTINGS]: settings(), [BUCKETS]: down } });
+    showScreen(<StockReportsTab />, { permissions: stockPermissions, reads: { [SETTINGS]: settings(), [BUCKETS]: down } });
     const area = card('inv.cfg.agingBuckets');
     expect(await area.findByText('Fără rețea', { exact: false })).toBeInTheDocument();
     expect(area.getByRole('button', { name: t('inv.cfg.addBucket') })).toBeDisabled();
     expect(area.getByRole('button', { name: t('common.save') })).toBeDisabled();
+  });
+});
+
+describe('drepturile configurării', () => {
+  const reads = {
+    '/api/inventory/settings': {},
+    '/api/inventory/configuration': {
+      identifierTypes: [],
+      serialRules: [{ id: 1, itemId: 9, itemName: 'Telefon', typeCode: 'IMEI', sortOrder: 1 }],
+      shelfLifeRules: [{ id: 2, partnerId: 3, partnerName: 'Clientul A', itemId: 9, itemName: 'Iaurt', minRemainingDays: 5 }],
+      reservationRules: [],
+    },
+  };
+
+  it('regulile de identificatori și valabilitatea pe client au fiecare dreptul lor', async () => {
+    await expectStockGates(
+      async () => {
+        showScreen(<StockLotsTab />, { permissions: stockPermissions, reads });
+        await screen.findByText('Telefon');
+      },
+      { [t('common.delete')]: 'Settings.SerialIdentifiers', [t('inv.cfg.addRule')]: 'Settings.SerialIdentifiers' },
+    );
+    await expectStockGates(
+      async () => {
+        showScreen(<StockCustomersTab />, { permissions: stockPermissions, reads });
+        await screen.findByText('Clientul A');
+      },
+      { [t('common.delete')]: 'ItemSettings.Manage', [t('inv.cfg.minDays')]: 'ItemSettings.Manage' },
+    );
   });
 });

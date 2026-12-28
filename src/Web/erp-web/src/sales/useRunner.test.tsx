@@ -230,7 +230,14 @@ describe('formularele acțiunilor unui document', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
     expect(send).toBeDisabled();
     expect(screen.queryByText('E-mailul nu este valid.')).toBeNull();
+    // Cât se scrie, adresa neterminată nu e o greșeală; la ieșirea din câmp, da.
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ion@' } });
+    expect(send).toBeDisabled();
+    expect(screen.queryByText('E-mailul nu este valid.')).toBeNull();
+    fireEvent.blur(screen.getByRole('textbox'));
+    expect(screen.getByText('E-mailul nu este valid.')).toBeVisible();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: ' ion@exemplu.ro ' } });
+    fireEvent.blur(screen.getByRole('textbox'));
     expect(screen.queryByText('E-mailul nu este valid.')).toBeNull();
     fireEvent.click(send);
     expect(sent).toEqual(['ion@exemplu.ro']);

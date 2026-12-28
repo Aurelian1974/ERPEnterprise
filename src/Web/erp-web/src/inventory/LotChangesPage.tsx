@@ -8,10 +8,12 @@ import { lotKeys, lotsApi, qtyToRo, useLotChange, useLotChanges, useLots, type L
 import { valuationStatusLabel, ValuationStatus } from './valuationApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { savedOption } from '../components/savedOption';
 import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 interface LineDraft {
   readonly itemVariantId: number;
@@ -38,6 +40,7 @@ export function LotChangesPage() {
   const list = useLotChanges();
   // Nicio fișă deschisă implicit: lista de chei e goală.
   const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
+  const can = useStockRights();
   return (
     <div className="page wide">
       <div className="crumb">
@@ -48,9 +51,11 @@ export function LotChangesPage() {
           <h1>{t('menu.lotChanges')}</h1>
           <div className="sub2">{t('inv.sl.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => void select('new')}>
-          {t('inv.sl.new')}
-        </button>
+        {can('LotChange.Edit') && (
+          <button type="button" className="btn primary" onClick={() => void select('new')}>
+            {t('inv.sl.new')}
+          </button>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.lotChanges')}>
@@ -88,7 +93,10 @@ function LotChangePanel({ id, onSaved }: { readonly id: number; readonly onSaved
 }
 
 function LotChangeEditor({ document, onSaved }: { readonly document: LotChange | undefined; readonly onSaved: (id: number) => void }) {
-  const draft = document === undefined || document.status === ValuationStatus.Draft;
+  const can = useStockRights();
+  const pending = document === undefined || document.status === ValuationStatus.Draft;
+  const draft = pending && can('LotChange.Edit');
+  const canValidate = pending && can('LotChange.Validate');
   const [warehouse, setWarehouse] = useState<number | undefined>(document?.warehouseId);
   const [date, setDate] = useState(document?.documentDate ?? todayIso());
   const [notes, setNotes] = useState(document?.notes ?? '');
@@ -149,7 +157,12 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
         <div className="grid g3">
           <label className="field">
             <span className="label">{t('inv.col.warehouse')}</span>
-            <WarehouseSelect value={warehouse} onChange={changeWarehouse} allowAll={false} />
+            <WarehouseSelect
+              value={warehouse}
+              onChange={changeWarehouse}
+              allowAll={false}
+              saved={savedOption(document?.warehouseId, document?.warehouseCode)}
+            />
           </label>
           <label className="field">
             <span className="label">{t('inv.doc.date')}</span>
@@ -213,11 +226,11 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
           </tbody>
         </table>
       )}
-      {draft && (
+      {(draft || canValidate) && (
         <div className="form-footer">
           <span className="muted">{t('inv.sl.hint')}</span>
           <div className="actions">
-            {document !== undefined && (
+            {draft && document !== undefined && (
               <button
                 type="button"
                 className="btn ghost"
@@ -226,26 +239,30 @@ function LotChangeEditor({ document, onSaved }: { readonly document: LotChange |
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" disabled={!ready} onClick={() => void saving.run(save, 'common.saved', done)}>
-              {t('common.save')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={!ready}
-              onClick={() =>
-                void saving.run(
-                  async () => {
-                    const saved = await save();
-                    return lotsApi.validateLotChange(saved.id, saved.rowVersion);
-                  },
-                  'common.saved',
-                  done,
-                )
-              }
-            >
-              {t('inv.doc.validate')}
-            </button>
+            {draft && (
+              <button type="button" className="btn ghost" disabled={!ready} onClick={() => void saving.run(save, 'common.saved', done)}>
+                {t('common.save')}
+              </button>
+            )}
+            {canValidate && (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={draft && !ready}
+                onClick={() =>
+                  void saving.run(
+                    async () => {
+                      const saved = draft || document === undefined ? await save() : document;
+                      return lotsApi.validateLotChange(saved.id, saved.rowVersion);
+                    },
+                    'common.saved',
+                    done,
+                  )
+                }
+              >
+                {t('inv.doc.validate')}
+              </button>
+            )}
           </div>
         </div>
       )}

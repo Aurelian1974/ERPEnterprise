@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Controller, get, type Control, type FieldPath, type FieldValues } from 'react-hook-form';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
@@ -118,6 +118,9 @@ interface Screen {
   readonly writes?: Readonly<Record<string, Answer>>;
 }
 
+/** Drepturile scoase din cele date de teste ecranelor lor (`expectGated`). */
+let denied: string | null = null;
+
 /** Afiseaza ecranul in cadrul aplicatiei: utilizatorul in Outlet, garda montata, inca un ecran la `/alt-ecran`. */
 export function showScreen(element: ReactElement, screenOf: Screen) {
   unsavedChanges.clear();
@@ -130,7 +133,7 @@ export function showScreen(element: ReactElement, screenOf: Screen) {
   ).toEqual([]);
   failing = false;
   writes.length = 0;
-  const user = { companyId: 1, permissions: screenOf.permissions ?? [], modules: [] };
+  const user = { companyId: 1, permissions: (screenOf.permissions ?? []).filter((p) => p !== denied), modules: [] };
   const router = createMemoryRouter(
     [
       {
@@ -226,4 +229,30 @@ export async function expectSaveCycle(save: () => Promise<void> | void) {
   failWrites(false);
   await save();
   await expectClean();
+}
+
+/** Butonul sau legatura se vede; un camp se poate si completa. */
+const offered = (name: string) =>
+  (['button', 'link'] as const).some((role) => screen.queryAllByRole(role, { name }).length > 0) ||
+  screen
+    .queryAllByLabelText(name)
+    .some((field) => field.matches('input:enabled, select:enabled, textarea:enabled') && field.closest('fieldset[disabled]') === null);
+
+/**
+ * Fiecare actiune apare numai cu dreptul ei (`UI-07`): cu toate drepturile testului se vad toate, iar fara unul lipsesc numai ale lui. `open`
+ * deschide ecranul ca restul testelor lui; `gates` = numele actiunii (sau eticheta campului) si dreptul cerut de server.
+ */
+export async function expectGated(open: () => Promise<unknown>, gates: Readonly<Record<string, string>>): Promise<void> {
+  const names = Object.keys(gates);
+  for (const right of [null, ...new Set(Object.values(gates))]) {
+    cleanup();
+    denied = right;
+    try {
+      await open();
+    } finally {
+      denied = null;
+    }
+    const expected = names.filter((name) => gates[name] !== right);
+    await waitFor(() => expect(names.filter(offered), `fără dreptul ${right ?? '(niciunul)'}`).toEqual(expected));
+  }
 }

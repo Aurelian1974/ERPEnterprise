@@ -20,6 +20,7 @@ import { unsavedChanges } from '../components/UnsavedChanges';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useRereadOnRefusal } from '../components/useRereadOnRefusal';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 import { decimalForApi } from '../format/typedNumber';
 import { decimalText } from '../format/money';
 
@@ -29,6 +30,7 @@ import { decimalText } from '../format/money';
  */
 export function ReceiptsPage() {
   const [openOnly, setOpenOnly] = useState(true);
+  const can = useStockRights();
   const shipments = useTransitShipments(openOnly);
   const [receiptId, setReceiptId] = useState<number | undefined>();
   // Nota nouă ia locul celei deschise, deci întreabă de cantitățile nesalvate din ea.
@@ -93,7 +95,7 @@ export function ReceiptsPage() {
                           {t('inv.receipts.continue')}
                         </button>
                       )}
-                      {s.draftReceiptId == null && (s.status === 1 || s.status === 2) && (
+                      {s.draftReceiptId == null && (s.status === 1 || s.status === 2) && can('Transfer.Edit') && (
                         <button
                           type="button"
                           className="btn ghost small"
@@ -141,7 +143,10 @@ interface ReceivedRow {
 }
 
 function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocument; readonly onCancelled: () => void }) {
-  const draft = receipt.status === DocumentStatus.Draft;
+  const can = useStockRights();
+  const pending = receipt.status === DocumentStatus.Draft;
+  const draft = pending && can('Transfer.Edit');
+  const canValidate = pending && can('Transfer.Validate');
   // Pe linie, ca nota să țină ce s-a scris la orice recitire, și la cea sosită după o eroare.
   const read: Readonly<Record<number, ReceivedRow>> = Object.fromEntries(
     receipt.lines.map((l) => [l.id, { received: (l.receivedQtyBase ?? l.qtyBase).replace('.', ','), resolution: l.differenceResolution ?? null }]),
@@ -224,29 +229,35 @@ function ReceiptEditor({ receipt, onCancelled }: { readonly receipt: StockDocume
           })}
         </tbody>
       </table>
-      {draft && (
+      {(draft || canValidate) && (
         <div className="form-footer">
           <span className="muted">{t('inv.receipts.hint')}</span>
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => void run(cancel, 'inv.receipts.cancelled', onCancelled, 'form')}>
-              {t('inv.doc.cancel')}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => void run(save, 'common.saved')}>
-              {t('common.save')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() =>
-                void run(async () => {
-                  const saved = await save();
-                  // Cantitățile sunt salvate și dacă validarea e refuzată: a doua încercare pleacă de la versiunea lor.
-                  await write(() => documentsApi.validate(receipt.id, saved.rowVersion));
-                }, 'common.saved')
-              }
-            >
-              {t('inv.doc.validate')}
-            </button>
+            {draft && (
+              <>
+                <button type="button" className="btn ghost" onClick={() => void run(cancel, 'inv.receipts.cancelled', onCancelled, 'form')}>
+                  {t('inv.doc.cancel')}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => void run(save, 'common.saved')}>
+                  {t('common.save')}
+                </button>
+              </>
+            )}
+            {canValidate && (
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() =>
+                  void run(async () => {
+                    const saved = draft ? await save() : receipt;
+                    // Cantitățile sunt salvate și dacă validarea e refuzată: a doua încercare pleacă de la versiunea lor.
+                    await write(() => documentsApi.validate(receipt.id, saved.rowVersion));
+                  }, 'common.saved')
+                }
+              >
+                {t('inv.doc.validate')}
+              </button>
+            )}
           </div>
         </div>
       )}

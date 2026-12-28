@@ -510,7 +510,7 @@ Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`S
 | `Inv.Movement.Backdate` | Mișcări cu dată mai veche decât `BackdatingDays` |
 | `Inv.Reason.Manage` | Motivele de încărcare și descărcare |
 
-Roluri livrate: **Gestionar** (`View`, `Transfer.*`, `Consumption.*`, `LoadUnload.Edit`, pe gestiunea lui), **Șef depozit** (în plus `LoadUnload.Validate`, `Custody.*`, `Reverse`), **Contabil stocuri** (toate, fără `Approve`), **Contabil șef** (toate). Aprobarea donațiilor e a rolului Director general.
+Roluri livrate: **Gestionar** (`View`, `Transfer.*`, `Consumption.*`, `LoadUnload.Edit`, pe gestiunea lui), **Șef depozit** (în plus `LoadUnload.Validate`, `Custody.*`, `Reverse`), **Contabil stocuri** (toate, fără `Approve`), **Contabil șef** (toate). Aprobarea donațiilor e a rolului Director general, care are și consultarea documentelor (`View`), ca să poată deschide documentul de aprobat.
 
 ## 9. Cerințe legale și integrări
 

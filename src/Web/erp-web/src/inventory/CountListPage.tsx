@@ -11,6 +11,7 @@ import { qtyToRo } from './lotsApi';
 import { LoadError } from '../components/LoadError';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 const newClientLineId = (): string => `UI-${crypto.randomUUID()}`;
 
@@ -32,6 +33,7 @@ export function CountListPage() {
   const list = count.data?.lists.find((l) => l.listNo === listNo);
   const rows = lines.data ?? [];
   const showBook = rows.some((l) => l.bookQty != null);
+  const can = useStockRights();
   const isEntryShown = count.data?.status === CountStatus.Counting && list?.status === 1;
   // La trecerea de pe o listă pe alta focusul rămâne în selector (săgețile din tastatură), nu sare în câmpul de scanare.
   const [keepsFocus, setKeepsFocus] = useState(false);
@@ -100,29 +102,31 @@ export function CountListPage() {
                 countId={count.data.id}
                 lines={rows}
                 showBook={showBook}
-                counting={count.data.status === CountStatus.Counting}
+                canRecount={count.data.status === CountStatus.Counting && can('Count.Manage')}
                 isStale={count.isPlaceholderData || lines.isPlaceholderData}
               />
             </section>
-            <section className="card detail-card">
-              {/* Cât se citește alt inventar, pe ecran e încă cel vechi: formularul lui s-a închis cu alegerea celuilalt. */}
-              {count.isPlaceholderData ? null : isEntryShown ? (
-                <EntryPanel
-                  key={`${String(count.data.id)}-${String(list.listNo)}`}
-                  countId={count.data.id}
-                  uid={count.data.uid}
-                  listNo={list.listNo}
-                  round={round}
-                  onRound={setRound}
-                  autoFocus={!keepsFocus}
-                />
-              ) : (
-                <p className="muted">{t(list.status === 2 ? 'inv.list.closedHint' : 'inv.list.notCounting')}</p>
-              )}
-              {!count.isPlaceholderData && count.data.status === CountStatus.Counting && (
-                <CloseListButton countId={count.data.id} listNo={list.listNo} closed={list.status === 2} />
-              )}
-            </section>
+            {can('Count.Enter') && (
+              <section className="card detail-card">
+                {/* Cât se citește alt inventar, pe ecran e încă cel vechi: formularul lui s-a închis cu alegerea celuilalt. */}
+                {count.isPlaceholderData ? null : isEntryShown ? (
+                  <EntryPanel
+                    key={`${String(count.data.id)}-${String(list.listNo)}`}
+                    countId={count.data.id}
+                    uid={count.data.uid}
+                    listNo={list.listNo}
+                    round={round}
+                    onRound={setRound}
+                    autoFocus={!keepsFocus}
+                  />
+                ) : (
+                  <p className="muted">{t(list.status === 2 ? 'inv.list.closedHint' : 'inv.list.notCounting')}</p>
+                )}
+                {!count.isPlaceholderData && count.data.status === CountStatus.Counting && (
+                  <CloseListButton countId={count.data.id} listNo={list.listNo} closed={list.status === 2} />
+                )}
+              </section>
+            )}
           </div>
         </>
       )}
@@ -134,13 +138,13 @@ function LinesTable({
   countId,
   lines,
   showBook,
-  counting,
+  canRecount,
   isStale,
 }: {
   readonly countId: number;
   readonly lines: readonly CountListLine[];
   readonly showBook: boolean;
-  readonly counting: boolean;
+  readonly canRecount: boolean;
   /** Pe ecran sunt încă rândurile listei dinainte: renumărarea lor ar pleca pe inventarul ales acum. */
   readonly isStale: boolean;
 }) {
@@ -182,7 +186,7 @@ function LinesTable({
             R3
           </th>
           <th scope="col">{t('inv.count.state')}</th>
-          {counting && <th scope="col" />}
+          {canRecount && <th scope="col" />}
         </tr>
       </thead>
       <tbody>
@@ -215,7 +219,7 @@ function LinesTable({
                   {t(state, { round: l.recountRound ?? 2, warehouse: l.foreignWarehouseCode ?? '' })}
                 </span>
               </td>
-              {counting && (
+              {canRecount && (
                 <td>
                   {l.isCounted && l.serialId == null && l.round3 == null && (
                     <button type="button" className="btn ghost" disabled={isStale} onClick={() => void recount(l)}>

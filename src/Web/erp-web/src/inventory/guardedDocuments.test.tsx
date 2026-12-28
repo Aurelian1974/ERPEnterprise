@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
@@ -6,11 +6,14 @@ import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
 import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, held, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { LandedCostsPage } from './LandedCostsPage';
 import { LotChangesPage } from './LotChangesPage';
 import { RecallsPage } from './RecallsPage';
 import { RetailPriceChangesPage } from './RetailPriceChangesPage';
 import { StockDocumentsPage } from './StockDocumentsPage';
+import { documentTypes } from './documentsApi';
+import type { StockRight } from './stockRights';
 import { ValuationChangePage } from './ValuationChangePage';
 
 // Documentele din Stocuri nu pierd fără întrebare ce s-a scris în ele (UI-18, R236-4).
@@ -337,21 +340,21 @@ const documentOf = (c: Case, more: object = {}) => ({
   rowVersion: 'A',
   ...more,
 });
-const permissions = ['Inv.LoadUnload.Approve', 'Inv.Document.Reverse'];
-const show = (c: Case, reads: object = {}, answers: Readonly<Record<string, unknown>> = {}) => {
+const permissions = [...stockPermissions, 'Inv.LoadUnload.Approve', 'Inv.Document.Reverse'];
+const show = (c: Case, reads: object = {}, answers: Readonly<Record<string, unknown>> = {}, rights: readonly string[] = permissions) => {
   const list = `${INV}/${c.path}`;
   const byId = (init: { params: { path: { id: number } } }) => documentOf(c, { id: init.params.path.id, number: `D${init.params.path.id}` });
   return showScreen(c.page, {
     reads: { ...common, [list]: [documentOf(c, { number: 'D1' }), documentOf(c, { id: 2, number: 'D2' })], [`${list}/{id}`]: byId, ...reads },
-    permissions,
+    permissions: rights,
     writes: answers,
   });
 };
 const detailOf = (c: Case) => `${INV}/${c.path}/{id}`;
 const row = async (c: Case, number: string) => within(await screen.findByRole('region', { name: c.list })).findByText(`${c.prefix} ${number}`);
 const opened = (c: Case, number: string) => screen.findByRole('heading', { level: 2, name: new RegExp(`^${c.prefix} ${number} `) });
-const open = async (c: Case, reads: object = {}, answers: Readonly<Record<string, unknown>> = {}) => {
-  const view = show(c, reads, answers);
+const open = async (c: Case, reads: object = {}, answers: Readonly<Record<string, unknown>> = {}, rights: readonly string[] = permissions) => {
+  const view = show(c, reads, answers, rights);
   fireEvent.click(await row(c, 'D1'));
   await opened(c, 'D1');
   await expectClean();
@@ -544,6 +547,7 @@ describe('listele de alegere necitite', () => {
 
   it('bonul de consum: eroarea primitorilor se vede; la o încărcare nu se citesc', async () => {
     showScreen(<StockDocumentsPage types={['BC']} title="menu.consumption" />, {
+      permissions,
       reads: { ...common, [`${INV}/receivers`]: broken },
       at: '/?nou=BC',
     });
@@ -685,5 +689,147 @@ describe('retragerea deschisă', () => {
     noQuestion();
     await waitFor(() => expect(calls()).toEqual([`PUT ${INV}/recall-customers/{id}/outcome`, `POST ${detailOf(c)}/close`]));
     await opened(c, 'D1');
+  });
+});
+
+describe('drepturile pe documente', () => {
+  const rights = {
+    CA: ['LandedCost.Edit', 'LandedCost.Validate'],
+    SL: ['LotChange.Edit', 'LotChange.Validate'],
+    RL: ['Recall.Edit', 'Recall.Validate'],
+    MP: ['RetailPrice.Edit', 'RetailPrice.Validate'],
+    SM: ['ValuationMethod.Change', 'ValuationMethod.Change'],
+    NI: ['LoadUnload.Edit', 'LoadUnload.Validate'],
+  } as const satisfies Readonly<Record<string, readonly [StockRight, StockRight]>>;
+  const pairs = Object.entries(rights);
+
+  it.each(pairs)('%s: editarea și validarea apar fiecare cu dreptul ei', async (prefix, [edit, validate]) => {
+    const c = caseOf(prefix);
+    await expectStockGates(() => open(c), {
+      [c.newButton]: edit,
+      [c.text]: edit,
+      [t('common.save')]: edit,
+      ...(c.cancels === true && { [t('inv.doc.cancel')]: edit }),
+      [c.validate ?? t('inv.doc.validate')]: validate,
+    });
+  });
+
+  it.each(pairs.filter(([, [edit, validate]]) => edit !== validate))('%s: fără dreptul de editare se validează documentul salvat', async (prefix, [edit]) => {
+    const c = caseOf(prefix);
+    const detail = detailOf(c);
+    await open(
+      c,
+      {},
+      { [`${detail}/validate`]: saves(c, { status: 2 }) },
+      permissions.filter((p) => p !== `Inv.${edit}`),
+    );
+    press(c.validate ?? t('inv.doc.validate'));
+    noQuestion();
+    await waitFor(() => expect(calls()).toEqual([`POST ${detail}/validate`]));
+    expect(writes[0]?.body).toMatchObject({ rowVersion: 'A' });
+  });
+
+  it('retragerea deschisă: rezultatul clienților și închiderea au drepturi diferite', async () => {
+    const c = caseOf('RL');
+    const customers = [{ id: 31, partnerName: 'Client', sourceDocumentType: 'AV', sourceDocumentNumber: '3', movementDate: '2026-12-01', qtyBase: '1' }];
+    await expectStockGates(() => open(c, { [detailOf(c)]: documentOf(c, { number: 'D1', status: 2, customers }) }), {
+      [t('inv.recall.outcome')]: 'Recall.Edit',
+      [t('inv.recall.close')]: 'Recall.Close',
+    });
+  });
+
+  it('documentul nou din Documente cere dreptul de editare al tipului lui', async () => {
+    const types = { NP: 'Transfer', NI: 'LoadUnload', ND: 'LoadUnload', BC: 'Consumption', PF: 'ProductionNote', CI: 'Custody', CE: 'Custody' } as const;
+    const label = (type: string) => t('inv.doc.new', { type: t(documentTypes[type]?.label ?? 'inv.doc.NI') });
+    await expectStockGates(
+      async () => {
+        showScreen(<StockDocumentsPage types={[...Object.keys(types), 'RC']} title="menu.stockDocuments" />, {
+          permissions,
+          reads: { ...common, [`${INV}/documents`]: [] },
+        });
+        await screen.findByRole('region', { name: t('menu.stockDocuments') });
+      },
+      Object.fromEntries(Object.entries(types).map(([type, group]) => [label(type), `${group}.Edit` as const])),
+    );
+    expect(screen.queryByRole('button', { name: label('RC') })).toBeNull();
+  });
+
+  it('documentul nou din adresă nu se deschide fără dreptul de editare', async () => {
+    showScreen(<StockDocumentsPage types={['NI']} title="menu.loadUnload" />, { reads: { ...common, [`${INV}/documents`]: [] }, at: '/?nou=NI' });
+    expect(await screen.findByText(t('inv.doc.select'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: t('common.save') })).toBeNull();
+  });
+});
+
+describe('alegerile salvate care nu mai sunt în listă', () => {
+  const c = caseOf('NI');
+  const chosen = {
+    documentType: 'BC',
+    fromWarehouseId: 7,
+    fromWarehouseCode: 'VECHE',
+    lines: [
+      {
+        id: 1,
+        itemVariantId: 50,
+        variantCode: 'V50',
+        itemName: 'Scaun',
+        qty: '1',
+        unitCost: null,
+        lotCode: null,
+        expiryDate: null,
+        confirmNewExpiry: false,
+        isInventoryObject: true,
+        locationId: 9,
+        locationName: 'B9 · Birou desființat',
+      },
+    ],
+  };
+  const show = async (status: number, rights: readonly string[]) => {
+    const document = documentOf(c, { ...chosen, number: 'D1', status });
+    showScreen(<StockDocumentsPage types={['BC']} title="menu.consumption" />, {
+      permissions: rights,
+      reads: { ...common, [`${INV}/documents`]: [document], [`${INV}/documents/{id}`]: document, [`${INV}/receivers`]: receivers },
+      writes: { [`${INV}/documents`]: { id: 1, rowVersion: 'B' } },
+      at: '/?id=1',
+    });
+    await screen.findByRole('heading', { level: 2, name: /^BC D1 / });
+  };
+  const receivers = { locations: [{ id: 3, code: 'B3', name: 'Birou' }], employees: [] };
+
+  it('ciorna le arată și le păstrează la salvare', async () => {
+    await show(1, permissions);
+    const place = await screen.findByLabelText(t('inv.doc.receiverLocation'));
+    await within(place).findByRole('option', { name: 'B3 · Birou' });
+    expect(place).toHaveDisplayValue('B9 · Birou desființat');
+    expect(within(document.querySelector<HTMLElement>('.node-form') as HTMLElement).getByLabelText(t('inv.col.warehouse'))).toHaveDisplayValue('VECHE');
+    press(t('common.save'));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ fromWarehouseId: 7, lines: [{ locationId: 9 }] });
+  });
+
+  it.each([
+    ['validat', 2, permissions],
+    ['în ciornă, fără dreptul de editare', 1, permissions.filter((p) => p !== 'Inv.Consumption.Edit')],
+  ] as const)('documentul %s arată locația ca text, fără să ceară lista', async (_name, status, rights) => {
+    await show(status, rights);
+    expect(screen.getByRole('cell', { name: 'B9 · Birou desființat' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(t('inv.doc.receiverLocation'))).toBeNull();
+  });
+
+  it.each(['SL', 'MP'])('%s: gestiunea dezactivată rămâne aleasă în ciornă și pe fișa numai de citit', async (prefix) => {
+    const saved = caseOf(prefix);
+    const right = prefix === 'SL' ? 'Inv.LotChange.Edit' : 'Inv.RetailPrice.Edit';
+    for (const granted of [permissions, permissions.filter((p) => p !== right)]) {
+      await open(saved, { [detailOf(saved)]: documentOf(saved, { number: 'D1', warehouseId: 7, warehouseCode: 'VECHE' }) }, {}, granted);
+      const warehouse = within(document.querySelector<HTMLElement>('.node-form') as HTMLElement).getByLabelText(t('inv.col.warehouse'));
+      await within(warehouse).findByRole('option', { name: /MAG/ });
+      expect(warehouse).toHaveDisplayValue('VECHE');
+      cleanup();
+    }
+  });
+
+  it('motivul dezactivat se vede pe documentul validat', async () => {
+    await open(c, { [detailOf(c)]: documentOf(c, { number: 'D1', status: 2, reasonId: 8, reasonName: 'Motiv vechi' }) });
+    expect(within(document.querySelector<HTMLElement>('.node-form') as HTMLElement).getByLabelText(t('inv.doc.reason'))).toHaveDisplayValue('Motiv vechi');
   });
 });

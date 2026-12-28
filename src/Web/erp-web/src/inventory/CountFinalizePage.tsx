@@ -23,6 +23,7 @@ import {
 import { qtyToRo } from './lotsApi';
 import { LoadError } from '../components/LoadError';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 const money = (value: number | string): string => Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -41,6 +42,7 @@ export function CountFinalizePage() {
   const s = settlement.data;
   const rows = (differences.data ?? []).filter((d) => !d.isForeignSerial);
   const { run } = useToastAction(countKeys.all);
+  const can = useStockRights();
   const counts = useCounts(undefined, false);
   const failed = [counts, count, settlement, differences].find((q) => q.isError && q.data === undefined);
   const upload = async (file: File | undefined) => {
@@ -76,7 +78,7 @@ export function CountFinalizePage() {
                 {t('inv.count.printMinutes')}
               </button>
             )}
-            {c.status === CountStatus.Settled && (
+            {c.status === CountStatus.Settled && can('Count.Finalize') && (
               <button
                 type="button"
                 className="btn"
@@ -118,7 +120,7 @@ export function CountFinalizePage() {
                   >{`${x.ok ? '✓' : '✗'} ${t(x.key, { threshold: money(s.summary.approvalThreshold ?? 0) })}`}</li>
                 ))}
               </ul>
-              {c.status !== CountStatus.Finalized && (
+              {c.status !== CountStatus.Finalized && can('Count.Manage') && (
                 <label className="picker">
                   <span className="muted small">{t(c.minutesFileId == null ? 'inv.fin.attachMinutes' : 'inv.fin.replaceMinutes')}</span>
                   <input

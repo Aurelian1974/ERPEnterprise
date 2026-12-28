@@ -33,6 +33,7 @@ import { useDraftGuard } from '../components/useDraftGuard';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useNotifier } from '../components/Notifier';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 import { useWarehouses } from './inventoryApi';
 
 /**
@@ -53,6 +54,7 @@ export function InventoryCountsPage() {
   const selected = params.get('id') === null ? undefined : Number(params.get('id'));
   const select = (id: number | undefined) => setParams(id === undefined ? {} : { id: String(id) }, { replace: true });
   const unfinished = rows.filter((c) => c.status < CountStatus.Finalized).length;
+  const canManage = useStockRights()('Count.Manage');
 
   return (
     <div className="page wide">
@@ -65,19 +67,21 @@ export function InventoryCountsPage() {
           <div className="sub2">{t('inv.count.subtitle')}</div>
         </div>
         <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              unsavedChanges.whenDiscarded(() => {
-                setFormNo((n) => n + 1);
-                setCreating(true);
-                select(undefined);
-              })
-            }
-          >
-            {t('inv.count.new')}
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                unsavedChanges.whenDiscarded(() => {
+                  setFormNo((n) => n + 1);
+                  setCreating(true);
+                  select(undefined);
+                })
+              }
+            >
+              {t('inv.count.new')}
+            </button>
+          )}
         </div>
       </div>
       <div className="split partners">
@@ -162,6 +166,7 @@ function CountPanel({ id }: { readonly id: number }) {
 
 function CountCard({ count, readAt }: { readonly count: CountDetail; readonly readAt: number }) {
   const { run } = useToastAction(countKeys.all);
+  const canManage = useStockRights()('Count.Manage');
   const [reason, setReason] = useState('');
   const counted = count.lists.reduce((s, l) => s + l.countedKeys, 0);
   const total = count.lists.reduce((s, l) => s + l.bookKeys, 0);
@@ -210,7 +215,7 @@ function CountCard({ count, readAt }: { readonly count: CountDetail; readonly re
         )}
       </dl>
 
-      {count.status === CountStatus.Draft && <CommissionEditor count={count} readAt={readAt} />}
+      {count.status === CountStatus.Draft && canManage && <CommissionEditor count={count} readAt={readAt} />}
 
       {count.lists.length > 0 && (
         <>
@@ -256,8 +261,8 @@ function CountCard({ count, readAt }: { readonly count: CountDetail; readonly re
         </>
       )}
 
-      {count.status === CountStatus.Draft && <StartForm count={count} />}
-      {count.status === CountStatus.Counting && (
+      {count.status === CountStatus.Draft && canManage && <StartForm count={count} />}
+      {count.status === CountStatus.Counting && canManage && (
         <div className="chips-row">
           <button type="button" className="btn" onClick={() => void run(() => countsApi.closeCounting(count.id, count.rowVersion), 'inv.count.countingClosed')}>
             {t('inv.count.closeCounting')}
@@ -283,7 +288,7 @@ function CountCard({ count, readAt }: { readonly count: CountDetail; readonly re
           </button>
         </div>
       )}
-      {count.status <= CountStatus.Settled && (
+      {count.status <= CountStatus.Settled && canManage && (
         <label className="picker">
           <input
             className="cell-input"
@@ -308,7 +313,7 @@ function CountCard({ count, readAt }: { readonly count: CountDetail; readonly re
       {count.status === CountStatus.Counting && count.freezeMode !== FreezeMode.None && (
         <div className="banner">{t(count.freezeMode === FreezeMode.Warehouse ? 'inv.count.blockedHint' : 'inv.count.frozenHint')}</div>
       )}
-      {count.status === CountStatus.Draft && <DecisionUpload count={count} />}
+      {count.status === CountStatus.Draft && canManage && <DecisionUpload count={count} />}
     </div>
   );
 }

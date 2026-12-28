@@ -21,6 +21,7 @@ import { LoadError } from '../components/LoadError';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useGuardedSelection } from '../components/useGuardedSelection';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Stoc › Loturi (02.05, S4 3.1–3.3; macheta s4-01): loturile unei variante pe gestiuni, cu termenul, zilele ramase, starea si cantitatea;
@@ -133,8 +134,10 @@ function LotCard({ lot }: { readonly lot: Lot }) {
   const [production, setProduction] = useState(lot.productionDate ?? '');
   const [expiry, setExpiry] = useState(lot.expiryDate ?? '');
   const [reason, setReason] = useState('');
+  const can = useStockRights();
+  const canEdit = !lot.isTechnical && can('Lot.Edit');
   const changed = supplierLot !== (lot.supplierLotCode ?? '') || production !== (lot.productionDate ?? '') || expiry !== (lot.expiryDate ?? '');
-  const guard = useDraftGuard(lot.isTechnical ? null : [supplierLot, production, expiry]);
+  const guard = useDraftGuard(canEdit ? [supplierLot, production, expiry] : null);
   const saving = useToastAction(lotKeys.all);
   const action = useToastDocumentAction(lotKeys.all);
   const done = () => {
@@ -143,8 +146,10 @@ function LotCard({ lot }: { readonly lot: Lot }) {
   };
   const status = (to: number) =>
     action.run(() => lotsApi.changeStatus(lot.lotId, to, reason.trim() === '' ? null : reason.trim(), lot.rowVersion), 'common.saved', done);
-  const canRelease = lot.status === LotStatus.Quarantine || lot.status === LotStatus.Blocked;
-  const canBlock = lot.status === LotStatus.Available || lot.status === LotStatus.Quarantine;
+  // Ca pe server: orice schimbare din carantină cere dreptul de eliberare, restul cer dreptul de blocare.
+  const canChangeStatus = !lot.isTechnical && can(lot.status === LotStatus.Quarantine ? 'Lot.Release' : 'Lot.Block');
+  const canRelease = canChangeStatus && (lot.status === LotStatus.Quarantine || lot.status === LotStatus.Blocked);
+  const canBlock = canChangeStatus && (lot.status === LotStatus.Available || lot.status === LotStatus.Quarantine);
 
   return (
     <div className="node-form">
@@ -163,7 +168,7 @@ function LotCard({ lot }: { readonly lot: Lot }) {
           .filter(Boolean)
           .join(' · ')}
       </div>
-      <fieldset className="form-body plain" disabled={lot.isTechnical}>
+      <fieldset className="form-body plain" disabled={!canEdit}>
         <div className="grid g4">
           <label className="field">
             <span className="label">{t('inv.lot.supplierLot')}</span>
@@ -249,7 +254,7 @@ function LotCard({ lot }: { readonly lot: Lot }) {
           ))}
         </tbody>
       </table>
-      {!lot.isTechnical && (
+      {(canEdit || canBlock || canRelease) && (
         <div className="form-footer">
           <input
             className="cell-input"

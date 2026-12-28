@@ -24,6 +24,7 @@ import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Evaluare › Costuri adaugate (02.05, S3 3.3; macheta s3-01): documentele CA; documentul cu tipul, baza de repartizare si intrarile
@@ -34,6 +35,7 @@ export function LandedCostsPage() {
   const list = useLandedCosts(status);
   // Nicio fișă deschisă implicit: lista de chei e goală.
   const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
+  const can = useStockRights();
 
   return (
     <div className="page wide">
@@ -45,9 +47,11 @@ export function LandedCostsPage() {
           <h1>{t('menu.landedCosts')}</h1>
           <div className="sub2">{t('inv.landed.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => void select('new')}>
-          {t('inv.landed.new')}
-        </button>
+        {can('LandedCost.Edit') && (
+          <button type="button" className="btn primary" onClick={() => void select('new')}>
+            {t('inv.landed.new')}
+          </button>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.landedCosts')}>
@@ -102,7 +106,10 @@ interface Target {
 
 function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost | undefined; readonly onSaved: (id: number) => void }) {
   const { notify } = useNotifier();
-  const draft = document === undefined || document.status === ValuationStatus.Draft;
+  const can = useStockRights();
+  const pending = document === undefined || document.status === ValuationStatus.Draft;
+  const draft = pending && can('LandedCost.Edit');
+  const canValidate = pending && can('LandedCost.Validate');
   const [sourceKind, setSourceKind] = useState(document?.sourceKind ?? 1);
   const [basis, setBasis] = useState(document?.allocationBasis ?? 1);
   const [date, setDate] = useState(document?.accountingDate ?? todayIso());
@@ -297,11 +304,11 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
             ))}
         </ul>
       )}
-      {draft && (
+      {(draft || canValidate) && (
         <div className="form-footer">
           <span className="muted">{t('inv.landed.hint')}</span>
           <div className="actions">
-            {document !== undefined && (
+            {draft && document !== undefined && (
               <button
                 type="button"
                 className="btn ghost"
@@ -310,25 +317,29 @@ function LandedCostEditor({ document, onSaved }: { readonly document: LandedCost
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
-              {t('common.save')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() =>
-                void saving.run(
-                  async () => {
-                    const saved = await save();
-                    return valuationApi.validateLandedCost(saved.id, saved.rowVersion);
-                  },
-                  'common.saved',
-                  done,
-                )
-              }
-            >
-              {t('inv.doc.validate')}
-            </button>
+            {draft && (
+              <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
+                {t('common.save')}
+              </button>
+            )}
+            {canValidate && (
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() =>
+                  void saving.run(
+                    async () => {
+                      const saved = draft || document === undefined ? await save() : document;
+                      return valuationApi.validateLandedCost(saved.id, saved.rowVersion);
+                    },
+                    'common.saved',
+                    done,
+                  )
+                }
+              >
+                {t('inv.doc.validate')}
+              </button>
+            )}
           </div>
         </div>
       )}

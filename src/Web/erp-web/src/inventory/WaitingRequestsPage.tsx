@@ -7,6 +7,7 @@ import { qtyToRo } from './lotsApi';
 import { reservationKeys, reservationsApi, reservationStatusLabel, reservationStatusTone, sourceLabel, useReservations } from './reservationsApi';
 import { LoadError } from '../components/LoadError';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 import { todayIso } from '../format/date';
 
 /**
@@ -19,6 +20,7 @@ export function WaitingRequestsPage() {
   const list = useReservations(warehouse, variant?.id, true, true);
   const rows = list.data ?? [];
   const { run } = useToastAction(reservationKeys.all);
+  const canAllocate = useStockRights()('Reservation.AllocateManual');
   const today = todayIso();
 
   const allocate = (id: number) =>
@@ -90,9 +92,11 @@ export function WaitingRequestsPage() {
                   <span className={`pill ${reservationStatusTone(r.status)}`}>{t(reservationStatusLabel(r.status))}</span>
                 </td>
                 <td>
-                  <button type="button" className="btn ghost" onClick={() => void allocate(r.id)}>
-                    {t('inv.res.allocate')}
-                  </button>{' '}
+                  {canAllocate && (
+                    <button type="button" className="btn ghost" onClick={() => void allocate(r.id)}>
+                      {t('inv.res.allocate')}
+                    </button>
+                  )}{' '}
                   <Link
                     className="btn ghost"
                     to={`/stocuri/disponibil/proiectat?warehouse=${r.warehouseId}&variant=${r.itemVariantId}&code=${encodeURIComponent(r.variantCode)}`}

@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import {
   answerLeave,
   changeReads,
@@ -17,6 +18,7 @@ import {
   showScreen,
   writes,
 } from '../testing/formHarness';
+import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { CountListPage } from './CountListPage';
 import { CountNormsPage } from './CountNormsPage';
 import { InventoryCountsPage } from './InventoryCountsPage';
@@ -106,6 +108,7 @@ describe('lista de numărare', () => {
   const line = { itemVariantId: 5, variantCode: 'V5', variantName: 'Ciment', baseUomCode: 'kg', inSnapshot: true, isCounted: true, round1: '3.000000' };
   const open = async (at = '/?count=1&list=1', answers: Readonly<Record<string, unknown>> = {}) => {
     const view = showScreen(<CountListPage />, {
+      permissions: stockPermissions,
       reads: {
         [`${INV}/counts`]: [count(1, 2), count(2, 2)],
         [`${INV}/counts/{id}`]: (init: Init) => count(init.params.path.id, 2, { lists }),
@@ -312,7 +315,7 @@ describe('lista de numărare', () => {
 describe('normele și grupele de confuzie', () => {
   const lookups = { groups: [{ id: 9, name: 'Lactate' }] };
   const open = async () => {
-    const view = showScreen(<CountNormsPage />, { reads: { '/api/core/items/lookups': lookups } });
+    const view = showScreen(<CountNormsPage />, { permissions: stockPermissions, reads: { '/api/core/items/lookups': lookups } });
     await waitFor(() => expect(view.client.isFetching()).toBe(0));
     return view;
   };
@@ -389,6 +392,7 @@ describe('inventarele', () => {
   const warehouses = { warehouses: [{ id: 1, code: 'MAG', name: 'Magazin', isActive: true }] };
   const open = async (at = '/', answers: Readonly<Record<string, unknown>> = {}) => {
     const view = showScreen(<InventoryCountsPage />, {
+      permissions: stockPermissions,
       reads: {
         [`${INV}/warehouses`]: warehouses,
         [`${INV}/counts`]: [count(1, 1), count(2, 1)],
@@ -620,5 +624,50 @@ describe('inventarele', () => {
     changeReads({ [`${INV}/warehouses`]: warehouses });
     press(t('app.retry'));
     expect(await screen.findByRole('option', { name: 'MAG · Magazin' })).toBeInTheDocument();
+  });
+});
+
+describe('drepturile inventarului', () => {
+  const open = async (element: ReactElement, reads: Readonly<Record<string, unknown>>, at = '/') => {
+    const { client } = showScreen(element, { permissions: stockPermissions, reads, at });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  };
+
+  it('lista de numărare: numărarea și renumărarea au drepturi diferite', async () => {
+    const line = { itemVariantId: 5, variantCode: 'V5', variantName: 'Ciment', baseUomCode: 'kg', inSnapshot: true, isCounted: true, round1: '3.000000' };
+    const reads = {
+      [`${INV}/counts`]: [count(1, 2)],
+      [`${INV}/counts/{id}`]: count(1, 2, { lists: [list(1, 1)] }),
+      [`${INV}/counts/{id}/lists/{listNo}/lines`]: [line],
+    };
+    await expectStockGates(() => open(<CountListPage />, reads, '/?count=1&list=1'), {
+      [t('inv.list.code')]: 'Count.Enter',
+      [t('inv.list.close')]: 'Count.Enter',
+      [t('inv.list.requestRecount')]: 'Count.Manage',
+    });
+  });
+
+  it('normele și grupele de confuzie se scriu cu un singur drept', async () => {
+    await expectStockGates(() => open(<CountNormsPage />, { '/api/core/items/lookups': { groups: [{ id: 9, name: 'Lactate' }] } }), {
+      [t('inv.norms.percent')]: 'Count.Norms',
+      [t('inv.groups.code')]: 'Count.Norms',
+      [t('common.save')]: 'Count.Norms',
+    });
+  });
+
+  it.each([
+    ['în ciornă', 1, ['inv.count.start', 'inv.count.saveCommission', 'inv.count.decisionFile']],
+    ['în numărare', 2, ['inv.count.closeCounting']],
+  ] as const)('inventarul %s se conduce cu dreptul lui', async (_name, status, actions) => {
+    const reads = {
+      [`${INV}/warehouses`]: { warehouses: [] },
+      [`${INV}/counts`]: [count(1, status)],
+      [`${INV}/counts/{id}`]: count(1, status),
+      '/api/core/employees': { items: [] },
+    };
+    await expectStockGates(
+      () => open(<InventoryCountsPage />, reads, '/?id=1'),
+      Object.fromEntries(['inv.count.new', 'inv.count.cancelReason', ...actions].map((label) => [t(label as TextKey), 'Count.Manage' as const])),
+    );
   });
 });

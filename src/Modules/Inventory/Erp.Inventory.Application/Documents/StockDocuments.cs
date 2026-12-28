@@ -26,6 +26,9 @@ public sealed record StockDocumentLineDto(long Id, int LineNo, int ItemVariantId
 
     public string? EmployeeName { get; init; }
 
+    /// <summary>Locatia primitoare, ca „cod · nume”, si cand a fost dezactivata intre timp: documentul numai de citit nu cere lista locatiilor.</summary>
+    public string? LocationName { get; init; }
+
     /// <summary>Articolul liniei e obiect de inventar (ItemType 9): pe bonul de consum linia cere primitorul.</summary>
     public bool IsInventoryObject { get; init; }
 }

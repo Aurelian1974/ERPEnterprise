@@ -4,6 +4,11 @@ CREATE OR ALTER PROCEDURE inv.usp_StockDocument_Get
 AS
 BEGIN
     -- Documentul de stoc cu liniile lui (02.05, S2 11). Documentul altei firme nu intoarce nimic.
+    -- Status intors: 1 = ciorna, 2 = validat, 3 = stornat, 4 = anulat. ItemType 9 = obiect de inventar: linia lui are primitor (persoana si locatia),
+    -- cu numele lor si cand au fost dezactivate intre timp.
+    -- DocumentType: NP nota de predare, NR nota de primire, NI incarcare, ND descarcare, BC bon de consum, PF predare produse, CI si CE custodie.
+    -- TransferMode: 1 = o etapa, 2 = doua etape. ApprovalStatus: 0 = nu cere aprobare, 1 = de aprobat, 2 = aprobat, 3 = respins.
+    -- DifferenceResolution: 1 = ramane in tranzit, 2 = retur, 3 = lipsa imputabila, 4 = lipsa neimputabila, 5 = plus.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -23,12 +28,14 @@ BEGIN
         l.ReversedLineId, l.UnitCostPosted, l.CostAmountPosted, l.ShipmentLineId, COALESCE(lt.LotCode, l.NewLotCode) AS LotCode,
         COALESCE(lt.ExpiryDate, l.ExpiryDate) AS ExpiryDate, l.ConfirmNewExpiry, l.ToConstruction, l.EmployeeId, l.LocationId,
         CAST(CASE WHEN i.ItemType = 9 THEN 1 ELSE 0 END AS bit) AS IsInventoryObject,
-        CASE WHEN e.Id IS NULL THEN NULL ELSE CONCAT(e.LastName, N' ', e.FirstName) END AS EmployeeName
+        CASE WHEN e.Id IS NULL THEN NULL ELSE CONCAT(e.LastName, N' ', e.FirstName) END AS EmployeeName,
+        CASE WHEN lc.Id IS NULL THEN NULL ELSE CONCAT(lc.Code, N' · ', lc.Name) END AS LocationName
     FROM inv.StockDocumentLine AS l
     JOIN inv.StockDocument AS d ON d.Id = l.DocumentId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS i ON i.Id = v.ItemId
     LEFT JOIN core.Employee AS e ON e.Id = l.EmployeeId
+    LEFT JOIN core.Location AS lc ON lc.Id = l.LocationId
     LEFT JOIN inv.Lot AS lt ON lt.Id = l.LotId
     WHERE l.DocumentId = @Id AND d.CompanyId = @CompanyId
     ORDER BY l.LineNumber;

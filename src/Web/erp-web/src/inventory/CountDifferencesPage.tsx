@@ -27,6 +27,7 @@ import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useMergedDraft } from '../components/useMergedDraft';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 const money = (value: string | number | null | undefined): string =>
   value == null ? '—' : Number(value).toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -61,7 +62,8 @@ export function CountDifferencesPage() {
   }
   // Cât se citește alt inventar, pe ecran sunt încă starea și stabilirea celui dinainte: nicio acțiune nu pleacă de la ele.
   const stale = count.isPlaceholderData || settlement.isPlaceholderData;
-  const editable = count.data?.status === CountStatus.CountingClosed && !stale;
+  const canSettle = useStockRights()('Count.Settle');
+  const editable = count.data?.status === CountStatus.CountingClosed && !stale && canSettle;
   const current = known.rows.find((d) => d.id === selected);
   // Formularele pornesc din nou după o acțiune care a schimbat stabilirea, cu acordul utilizatorului pentru ce era scris în ele.
   const [formNo, setFormNo] = useState(0);
@@ -249,9 +251,10 @@ function SettlementActions({
   // Toate pleacă de la starea salvată și refac sau închid și linia, și perechea în lucru: întreabă de tot ce e nesalvat pe ecran.
   const run = (work: () => Promise<unknown>, done: TextKey) => action.run(work, done, onDone, 'screen');
   const s = settlement.summary;
+  const can = useStockRights();
   return (
     <div className="actions">
-      {status === CountStatus.CountingClosed && (
+      {status === CountStatus.CountingClosed && can('Count.Settle') && (
         <>
           <button
             type="button"
@@ -278,15 +281,17 @@ function SettlementActions({
       )}
       {status === CountStatus.Settled && (
         <>
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={stale}
-            onClick={() => void run(() => countsApi.reopenSettlement(countId, rowVersion), 'inv.diff.reopened')}
-          >
-            {t('inv.diff.reopen')}
-          </button>
-          {s.needsApproval && s.approvedAt == null && (
+          {can('Count.Settle') && (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={stale}
+              onClick={() => void run(() => countsApi.reopenSettlement(countId, rowVersion), 'inv.diff.reopened')}
+            >
+              {t('inv.diff.reopen')}
+            </button>
+          )}
+          {s.needsApproval && s.approvedAt == null && can('Count.Approve') && (
             <button type="button" className="btn" disabled={stale} onClick={() => void run(() => countsApi.approve(countId, rowVersion), 'inv.diff.approved')}>
               {t('inv.diff.approve')}
             </button>

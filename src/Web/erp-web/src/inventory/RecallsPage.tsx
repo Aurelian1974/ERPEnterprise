@@ -23,6 +23,7 @@ import { LoadError } from '../components/LoadError';
 import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { useToastAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /** Stocuri › Stoc › Retrageri (02.05, S4 3.6; macheta s4-05): retragerile de lot, validarea care blocheaza loturile, clientii si inchiderea. */
 export function RecallsPage() {
@@ -30,6 +31,7 @@ export function RecallsPage() {
   const selected = params.get('id') === null ? undefined : params.get('id') === 'new' ? ('new' as const) : Number(params.get('id'));
   const select = (id: number | 'new') => setParams({ id: String(id) });
   const list = useRecalls();
+  const canEdit = useStockRights()('Recall.Edit');
 
   return (
     <div className="page wide">
@@ -41,9 +43,11 @@ export function RecallsPage() {
           <h1>{t('menu.recalls')}</h1>
           <div className="sub2">{t('inv.recall.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" onClick={() => select('new')}>
-          {t('inv.recall.new')}
-        </button>
+        {canEdit && (
+          <button type="button" className="btn primary" onClick={() => select('new')}>
+            {t('inv.recall.new')}
+          </button>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.recalls')}>
@@ -72,8 +76,8 @@ export function RecallsPage() {
           </table>
         </section>
         <section className="card detail-card">
-          {selected === undefined && <p className="muted empty-detail">{t('inv.recall.select')}</p>}
-          {selected === 'new' && <RecallEditor key="new" recall={undefined} onSaved={select} />}
+          {(selected === undefined || (selected === 'new' && !canEdit)) && <p className="muted empty-detail">{t('inv.recall.select')}</p>}
+          {selected === 'new' && canEdit && <RecallEditor key="new" recall={undefined} onSaved={select} />}
           {typeof selected === 'number' && <RecallPanel key={selected} id={selected} onSaved={select} />}
         </section>
       </div>
@@ -90,7 +94,9 @@ function RecallPanel({ id, onSaved }: { readonly id: number; readonly onSaved: (
 }
 
 function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined; readonly onSaved: (id: number) => void }) {
-  const draft = recall === undefined || recall.status === RecallStatus.Draft;
+  const can = useStockRights();
+  const pending = recall === undefined || recall.status === RecallStatus.Draft;
+  const draft = pending && can('Recall.Edit');
   const [reason, setReason] = useState(recall?.reason ?? '');
   const [date, setDate] = useState(recall?.documentDate ?? todayIso());
   const [sourceKind, setSourceKind] = useState(recall?.sourceKind ?? 1);
@@ -195,7 +201,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
           </tbody>
         </table>
       )}
-      {draft && (
+      {pending && (
         <ul className="validation-steps" aria-label={t('inv.recall.whatHappens')}>
           <li>
             <span className="pill bad">!</span>
@@ -232,7 +238,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
                   <td>{`${c.sourceDocumentType} ${c.sourceDocumentNumber ?? ''} · ${isoToRo(c.movementDate)}`}</td>
                   <td className="num">{qtyToRo(c.qtyBase)}</td>
                   <td>
-                    {recall.status === RecallStatus.Open ? (
+                    {recall.status === RecallStatus.Open && can('Recall.Edit') ? (
                       <select
                         className="cell-input"
                         aria-label={t('inv.recall.outcome')}
@@ -283,7 +289,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
               {t('common.save')}
             </button>
           )}
-          {draft && (
+          {pending && can('Recall.Validate') && (
             <button
               type="button"
               className="btn primary"
@@ -291,7 +297,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
               onClick={() =>
                 void saving.run(
                   async () => {
-                    const saved = await save();
+                    const saved = draft || recall === undefined ? await save() : recall;
                     return lotsApi.validateRecall(saved.id, saved.rowVersion);
                   },
                   'common.saved',
@@ -302,7 +308,7 @@ function RecallEditor({ recall, onSaved }: { readonly recall: Recall | undefined
               {t('inv.recall.validate')}
             </button>
           )}
-          {recall?.status === RecallStatus.Open && (
+          {recall?.status === RecallStatus.Open && can('Recall.Close') && (
             <button
               type="button"
               className="btn primary"

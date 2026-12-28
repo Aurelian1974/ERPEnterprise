@@ -17,10 +17,12 @@ import {
 } from './valuationApi';
 import { DateInput } from '../components/DateInput';
 import { LoadError } from '../components/LoadError';
+import { savedOption, withSaved } from '../components/savedOption';
 import { todayIso } from '../format/date';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { NEW_MODE, useGuardedSelection } from '../components/useGuardedSelection';
 import { useToastAction, useToastDocumentAction } from '../components/useServerAction';
+import { useStockRights } from './stockRights';
 
 /**
  * Stocuri › Evaluare › Modificari de pret (02.05, S3 3.7; macheta s3-04): documentele MP ale gestiunilor la pret cu amanuntul; variantele cu
@@ -33,6 +35,7 @@ export function RetailPriceChangesPage() {
   const list = useRetailPriceChanges(warehouse);
   // Nicio fișă deschisă implicit: lista de chei e goală.
   const { selected, select, set: setSelected } = useGuardedSelection<number, 'new'>([], NEW_MODE);
+  const can = useStockRights();
 
   return (
     <div className="page wide">
@@ -44,9 +47,11 @@ export function RetailPriceChangesPage() {
           <h1>{t('menu.retailPriceChanges')}</h1>
           <div className="sub2">{t('inv.mp.subtitle')}</div>
         </div>
-        <button type="button" className="btn primary" disabled={stores.length === 0} onClick={() => void select('new')}>
-          {t('inv.mp.new')}
-        </button>
+        {can('RetailPrice.Edit') && (
+          <button type="button" className="btn primary" disabled={stores.length === 0} onClick={() => void select('new')}>
+            {t('inv.mp.new')}
+          </button>
+        )}
       </div>
       <div className="split partners">
         <section className="card list-card" aria-label={t('menu.retailPriceChanges')}>
@@ -110,7 +115,14 @@ function PriceChangeEditor({
   readonly onSaved: (id: number) => void;
 }) {
   const { notify } = useNotifier();
-  const draft = document === undefined || document.status === ValuationStatus.Draft;
+  const can = useStockRights();
+  const storeOptions = withSaved(
+    stores.map((w) => ({ id: w.id, label: `${w.code} · ${w.name}` })),
+    savedOption(document?.warehouseId, document?.warehouseCode),
+  );
+  const pending = document === undefined || document.status === ValuationStatus.Draft;
+  const draft = pending && can('RetailPrice.Edit');
+  const canValidate = pending && can('RetailPrice.Validate');
   const [warehouse, setWarehouse] = useState(document?.warehouseId ?? stores[0]?.id ?? 0);
   const [date, setDate] = useState(document?.documentDate ?? todayIso());
   const [lines, setLines] = useState(() =>
@@ -145,8 +157,10 @@ function PriceChangeEditor({
           <label className="field">
             <span className="label">{t('inv.col.warehouse')}</span>
             <select className="cell-input" value={warehouse} onChange={(e) => setWarehouse(Number(e.target.value))}>
-              {stores.map((w) => (
-                <option key={w.id} value={w.id}>{`${w.code} · ${w.name}`}</option>
+              {storeOptions.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                </option>
               ))}
             </select>
           </label>
@@ -239,11 +253,11 @@ function PriceChangeEditor({
       {document?.status === ValuationStatus.Validated && (
         <div className="banner dashed">{t('inv.mp.posting', { diff: moneyToRo(document.diffAmount), vat: moneyToRo(document.diffVatAmount) })}</div>
       )}
-      {draft && (
+      {(draft || canValidate) && (
         <div className="form-footer">
           <span className="muted">{t('inv.mp.hint')}</span>
           <div className="actions">
-            {document !== undefined && (
+            {draft && document !== undefined && (
               <button
                 type="button"
                 className="btn ghost"
@@ -252,25 +266,29 @@ function PriceChangeEditor({
                 {t('inv.doc.cancel')}
               </button>
             )}
-            <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
-              {t('common.save')}
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() =>
-                void saving.run(
-                  async () => {
-                    const saved = await save();
-                    return valuationApi.validatePriceChange(saved.id, saved.rowVersion);
-                  },
-                  'common.saved',
-                  done,
-                )
-              }
-            >
-              {t('inv.doc.validate')}
-            </button>
+            {draft && (
+              <button type="button" className="btn ghost" onClick={() => void saving.run(save, 'common.saved', done)}>
+                {t('common.save')}
+              </button>
+            )}
+            {canValidate && (
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() =>
+                  void saving.run(
+                    async () => {
+                      const saved = draft || document === undefined ? await save() : document;
+                      return valuationApi.validatePriceChange(saved.id, saved.rowVersion);
+                    },
+                    'common.saved',
+                    done,
+                  )
+                }
+              >
+                {t('inv.doc.validate')}
+              </button>
+            )}
           </div>
         </div>
       )}

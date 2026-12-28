@@ -352,7 +352,7 @@ describe('proiecția amortizării', () => {
     await open();
     const from = field(t('fa.forecast.from')) as HTMLInputElement;
     const start = from.value;
-    type(from, '2028-01');
+    type(from, '2099-01');
     await answerLeave(false);
     expect(from).toHaveValue(start);
     type(field(t('fa.forecast.book')), 'TAX');

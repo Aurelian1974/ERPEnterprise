@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { t, type TextKey } from '../i18n';
 import { showScreen } from '../testing/formHarness';
+import { stockPermissions } from '../testing/stockRights';
 import { AvailabilityPage } from './AvailabilityPage';
 import { CountReportsPage } from './CountReportsPage';
 import { InventoryCountsPage } from './InventoryCountsPage';
@@ -40,7 +41,7 @@ describe('lista necitită', () => {
     ['stocul pe interval', () => <StockIntervalPage />, '/api/inventory/reports/stock-interval', 'inv.sr.empty'],
   ])('%s: eroarea, fără textul de listă goală; citită goală, textul', async (_name, ui, path, empty, first) => {
     const show = (reads: Readonly<Record<string, unknown>>) => {
-      const view = showScreen(ui(), { reads });
+      const view = showScreen(ui(), { permissions: stockPermissions, reads });
       if (first !== undefined) {
         fireEvent.click(screen.getByRole('button', { name: first }));
       }

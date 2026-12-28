@@ -51,6 +51,9 @@ describe('formulare', () => {
       'ion@exem:plu.ro',
     ])
       expect(isEmailAddress(wrong), wrong).toBe(false);
+    // Aici ecranul e mai strict decât serverul.
+    for (const wrong of ['ion.@exemplu.ro', 'ion@exemplu.ro.', '"ion"@exemplu.ro', 'ion@[10.0.0.1]', 'ion@localhost'])
+      expect(isEmailAddress(wrong), wrong).toBe(false);
     expect(isEmailAddress('ion@exemplu.ro', 14)).toBe(true);
     expect(isEmailAddress('ion@exemplu.ro', 13)).toBe(false);
     expect(optionalEmail.parse(' ion@exemplu.ro ')).toBe('ion@exemplu.ro');
