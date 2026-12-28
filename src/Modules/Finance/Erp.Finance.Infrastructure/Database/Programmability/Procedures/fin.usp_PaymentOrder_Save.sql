@@ -109,15 +109,17 @@ BEGIN
     SELECT @Id, LineNumber, TreasuryOperationTypeId, SettlementRef, Amount, CostCenterId, ProjectId FROM @Lines;
 
     -- Facturile liniilor se blocheaza intai: din doua ordine salvate deodata pentru aceeasi factura, al doilea il vede pe primul.
-    -- Identificatorii se strang inainte, ca blocarea sa atinga numai facturile ordinului, nu si pe cele ale celorlalte ciorne prin care trece functia.
+    -- Blocarea atinge numai facturile ordinului: identificatorii se strang inainte (functia trece si prin celelalte ciorne), iar fiecare factura se cauta
+    -- dupa cheie (FORCESEEK). Fara el, planul poate parcurge toata tabela si UPDLOCK asteapta si dupa facturile altor ordine.
     DECLARE @Ids TABLE (Id bigint NOT NULL PRIMARY KEY);
     INSERT INTO @Ids (Id)
     SELECT d.OpenItemId FROM fin.fn_PaymentOrder_DraftedItems(@CompanyId) AS d WHERE d.PaymentOrderId = @Id;
     DECLARE @Invoices TABLE (Id bigint NOT NULL PRIMARY KEY, DocumentNo nvarchar(100) COLLATE DATABASE_DEFAULT NOT NULL, Rest decimal(19,2) NOT NULL);
     INSERT INTO @Invoices (Id, DocumentNo, Rest)
     SELECT i.Id, CASE WHEN i.SupplierDocNo IS NULL THEN i.DocumentNo ELSE CONCAT(i.SupplierDocNo, N' (', i.DocumentNo, N')') END, ABS(i.OpenAmount)
-    FROM fin.OpenItem AS i WITH (UPDLOCK, ROWLOCK)
-    WHERE i.CompanyId = @CompanyId AND i.Id IN (SELECT x.Id FROM @Ids AS x)
+    FROM @Ids AS x
+    JOIN fin.OpenItem AS i WITH (UPDLOCK, ROWLOCK, FORCESEEK (PK_OpenItem (Id))) ON i.Id = x.Id
+    WHERE i.CompanyId = @CompanyId
     ORDER BY i.Id;
 
     DECLARE @Document nvarchar(100);
