@@ -16,7 +16,8 @@ BEGIN
     -- intreg, pentru plafonul la valoarea ei (InvoiceAmount).
     -- Cifrele (SP-29): Role 1 = client; OpenItem.Kind 1 = factura, 4 = nota de debit, 6 = sold initial; PenaltyCalculationLine.Kind 1 = interval, 2 = suma fixa;
     -- PenaltyCalculationLine.IsInstalment 1 = linia unei rate, 0 = pe toata factura; PenaltyCalculation.Status 4 = anulat; Allocation.Status 1 = activa.
-    -- Pe partenerul efectiv (N5.6, SP-24): filtrul cuprinde si partidele celor uniti, iar numele si conditiile sunt ale celui pastrat.
+    -- Pe partenerul efectiv (N5.6, SP-24): filtrul cuprinde si partidele celor uniti, iar numele si conditiile sunt ale celui pastrat; pana le trece
+    -- consumatorul Finantelor, conditiile celui unit se citesc din fin.fn_MergedPartnerProfile (R159).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,14 +29,18 @@ BEGIN
       AND (@PartnerId IS NULL OR o.PartnerId IN (SELECT PartnerId FROM core.fn_PartnerMembers(@PartnerId)));
 
     SELECT o.Id AS OpenItemId, p.Id AS PartnerId, p.Name AS PartnerName, o.DocumentNo, r.DueDate, r.Amount, o.CurrencyCode,
-        ISNULL(pf.PenaltyRatePerDay, 0) AS RatePerDay, ISNULL(pf.PenaltyGraceDays, 0) AS GraceDays, ISNULL(pf.PenaltyCapAtPrincipal, 0) AS CapAtPrincipal,
-        ISNULL(pf.ApplyFixedRecoveryCost, 0) AS ApplyFixedRecoveryCost, ISNULL(x.Charged, 0) AS AlreadyCharged, x.ChargedThrough,
+        w.RatePerDay, w.GraceDays, w.CapAtPrincipal, w.ApplyFixedRecoveryCost, ISNULL(x.Charged, 0) AS AlreadyCharged, x.ChargedThrough,
         CAST(CASE WHEN x.FixedCount > 0 THEN 1 ELSE 0 END AS bit) AS HasFixedCost, o.Amount AS InvoiceAmount, ISNULL(x.InvoiceCharged, 0) AS InvoiceCharged
     FROM @Items AS i
     JOIN fin.OpenItem AS o ON o.Id = i.OpenItemId
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, o.PartnerId)
     LEFT JOIN fin.PartnerFinanceProfile AS pf ON pf.CompanyId = o.CompanyId AND pf.PartnerId = p.Id AND pf.Role = 1
+    LEFT JOIN fin.fn_MergedPartnerProfile(@CompanyId) AS mp ON mp.PartnerId = p.Id AND mp.Role = 1
+    CROSS APPLY (SELECT ISNULL(CASE WHEN pf.Id IS NULL THEN mp.PenaltyRatePerDay ELSE pf.PenaltyRatePerDay END, 0) AS RatePerDay,
+                     ISNULL(CASE WHEN pf.Id IS NULL THEN mp.PenaltyGraceDays ELSE pf.PenaltyGraceDays END, 0) AS GraceDays,
+                     ISNULL(CASE WHEN pf.Id IS NULL THEN mp.PenaltyCapAtPrincipal ELSE pf.PenaltyCapAtPrincipal END, 0) AS CapAtPrincipal,
+                     ISNULL(CASE WHEN pf.Id IS NULL THEN mp.ApplyFixedRecoveryCost ELSE pf.ApplyFixedRecoveryCost END, 0) AS ApplyFixedRecoveryCost) AS w
     CROSS APPLY (SELECT o.DueDate, o.Amount WHERE NOT EXISTS (SELECT 1 FROM fin.OpenItemSchedule AS s WHERE s.OpenItemId = o.Id)
                  UNION ALL
                  SELECT s.DueDate, SUM(s.Amount) FROM fin.OpenItemSchedule AS s WHERE s.OpenItemId = o.Id AND s.DueDate < @PeriodTo GROUP BY s.DueDate) AS r

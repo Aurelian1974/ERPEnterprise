@@ -70,7 +70,7 @@ BEGIN
         IF ISNULL(@KeptFor, 0) = 0
             SET @NewReason = @MergedReason;
         ELSE
-            SET @NewReason = core.fn_BlockReasonJoin(@KeptReason, @MergedReason);
+            SET @NewReason = core.fn_BlockReasonJoin(@KeptReason, @MergedReason, 300);
 
         IF @KeptFor IS NULL
             INSERT INTO core.PartnerBlock (PartnerId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)

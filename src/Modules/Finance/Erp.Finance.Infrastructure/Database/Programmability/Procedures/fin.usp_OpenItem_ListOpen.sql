@@ -21,7 +21,7 @@ BEGIN
         o.Amount, o.OpenAmount, o.IsDisputed, o.DisputeNote, o.IsBlockedForPayment, o.EInvoiceStatus, o.IsVatOnCollection, o.VatAmount,
         CASE WHEN o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6)
              THEN o.VatOnCollectionRon - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e WHERE e.OpenItemId = o.Id), 0)
-                 - (SELECT cr.VatRon FROM fin.ufn_OpenItemCreditedVat(o.CompanyId, o.Id, '99991231') AS cr) ELSE 0 END
+                 - (SELECT cr.VatRon FROM fin.ufn_OpenItemCreditedVat(o.CompanyId, o.Id) AS cr) ELSE 0 END
             AS VatNonExigibleRon,
         o.ClosedAt, o.SupplierDocNo, o.RowVersion
     FROM fin.OpenItem AS o

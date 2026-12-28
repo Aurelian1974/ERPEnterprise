@@ -19,6 +19,7 @@ BEGIN
     -- Cifrele (SP-29): Role 2 = furnizor; OpenItem.Kind 1 = factura, 4 = nota de debit, 6 = sold initial; PartnerType 4 = persoana
     -- fizica; prioritatea lipsa = 3.
     -- Furnizorul, profilul si contul bancar sunt ale partenerului efectiv (N5.6, SP-24): partida ramane pe cel unit, datele lui au trecut pe cel pastrat.
+    -- Pana le trece consumatorul Finantelor, profilul celui unit se citeste din fin.fn_MergedPartnerProfile (R159).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -32,7 +33,7 @@ BEGIN
 
     SELECT o.Id AS OpenItemId, p.Id AS PartnerId, p.Name AS PartnerName, o.DocumentNo, x.DueDate, o.CurrencyCode,
         -o.OpenAmount - ISNULL((SELECT d.Amount FROM #Items AS d WHERE d.OpenItemId = o.Id), 0) AS OpenAmount, x.DueAmount, o.ExchangeRate,
-        ISNULL(pf.PaymentPriority, 3) AS PaymentPriority, pf.PreferredTreasuryAccountId, CAST(ISNULL(p.AnafInactive, 0) AS bit) AS AnafInactive, o.EInvoiceStatus,
+        w.PaymentPriority, w.PreferredTreasuryAccountId, CAST(ISNULL(p.AnafInactive, 0) AS bit) AS AnafInactive, o.EInvoiceStatus,
         CAST(CASE WHEN p.CountryCode <> 'RO' OR p.PartnerType = 4 THEN 1 ELSE 0 END AS bit) AS SpvExempt,
         (SELECT TOP (1) b.Id FROM core.PartnerBankAccount AS b WHERE b.PartnerId = p.Id AND b.IsActive = 1 AND b.Currency = o.CurrencyCode
          ORDER BY b.IsDefault DESC, b.Id) AS PartnerBankAccountId
@@ -40,6 +41,9 @@ BEGIN
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, o.PartnerId)
     LEFT JOIN fin.PartnerFinanceProfile AS pf ON pf.CompanyId = o.CompanyId AND pf.PartnerId = p.Id AND pf.Role = o.Role
+    LEFT JOIN fin.fn_MergedPartnerProfile(@CompanyId) AS mp ON mp.PartnerId = p.Id AND mp.Role = o.Role
+    CROSS APPLY (SELECT ISNULL(CASE WHEN pf.Id IS NULL THEN mp.PaymentPriority ELSE pf.PaymentPriority END, 3) AS PaymentPriority,
+                     CASE WHEN pf.Id IS NULL THEN mp.PreferredTreasuryAccountId ELSE pf.PreferredTreasuryAccountId END AS PreferredTreasuryAccountId) AS w
     CROSS APPLY (SELECT MIN(ISNULL(s.DueDate, i.DueDate)) AS DueDate, SUM(ABS(ISNULL(s.OpenAmount, i.OpenAmount))) AS DueAmount
                  FROM (VALUES (o.Id, o.OpenAmount, o.DueDate)) AS i (Id, OpenAmount, DueDate)
                  LEFT JOIN fin.OpenItemSchedule AS s ON s.OpenItemId = i.Id AND s.OpenAmount <> 0
@@ -49,13 +53,13 @@ BEGIN
                    AND NOT EXISTS (SELECT 1 FROM #Drafted AS d
                                    WHERE d.OpenItemId = i.Id AND (d.ScheduleId IS NULL OR d.ScheduleId = s.Id))) AS x
     WHERE o.CompanyId = @CompanyId AND o.Role = 2 AND o.Amount < 0 AND o.OpenAmount < 0 AND o.Kind IN (1, 4, 6) AND o.DueDate <= @DueUntil
-      AND o.IsDisputed = 0 AND o.IsBlockedForPayment = 0 AND ISNULL(pf.IsPaymentBlocked, 0) = 0
-      AND (@MaxPriority IS NULL OR ISNULL(pf.PaymentPriority, 3) <= @MaxPriority)
+      AND o.IsDisputed = 0 AND o.IsBlockedForPayment = 0 AND ISNULL(pf.IsPaymentBlocked, 0) = 0 AND ISNULL(mp.IsPaymentBlocked, 0) = 0
+      AND (@MaxPriority IS NULL OR w.PaymentPriority <= @MaxPriority)
       AND (@PartnerIds IS NULL OR p.Id IN (SELECT COALESCE(x.EffectivePartnerId, CAST(j.value AS int))
                                               FROM OPENJSON(@PartnerIds) AS j LEFT JOIN core.v_PartnerEffective AS x ON x.PartnerId = CAST(j.value AS int)))
       AND (@Currencies IS NULL OR o.CurrencyCode IN (SELECT CAST(j.value AS char(3)) FROM OPENJSON(@Currencies) AS j))
       AND NOT EXISTS (SELECT 1 FROM fin.PaymentProposalLine AS l
                       WHERE l.OpenItemId = o.Id AND l.IsActive = 1 AND (@ExcludeProposalId IS NULL OR l.PaymentProposalId <> @ExcludeProposalId))
       AND x.DueAmount > 0
-    ORDER BY ISNULL(pf.PaymentPriority, 3), x.DueDate, o.DocumentDate, o.Id;
+    ORDER BY w.PaymentPriority, x.DueDate, o.DocumentDate, o.Id;
 END;

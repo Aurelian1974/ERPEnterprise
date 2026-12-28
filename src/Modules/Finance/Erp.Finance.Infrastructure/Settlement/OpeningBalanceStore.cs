@@ -12,15 +12,18 @@ namespace Erp.Finance.Infrastructure.Settlement;
 /// <summary>Importul soldurilor initiale prin fin.usp_OpeningBalance_* (NET-06), in tranzactia pipeline-ului.</summary>
 public sealed class OpeningBalanceStore(IDbSession session) : IOpeningBalanceStore
 {
-    public async Task<(IReadOnlyDictionary<int, (int? PartnerId, bool Exists)> Rows, IReadOnlySet<string> Currencies)> LookupAsync(int companyId,
-        IReadOnlyList<(int Row, string Partner, PartnerRole Role, string LineKey)> keys, CancellationToken ct)
+    public async Task<(IReadOnlyDictionary<int, OpeningLookupRow> Rows, IReadOnlySet<string> Currencies)> LookupAsync(int companyId,
+        IReadOnlyList<(string Partner, OpeningItemRow Item)> rows, CancellationToken ct)
     {
-        var json = JsonSerializer.Serialize(keys.Select(k => new { row = k.Row, partner = k.Partner, role = (byte)k.Role, key = k.LineKey }));
+        var json = JsonSerializer.Serialize(rows.Select(r => new
+        {
+            row = r.Item.RowNumber, partner = r.Partner, role = (byte)r.Item.Role, key = r.Item.LineKey, date = r.Item.DocumentDate, currency = r.Item.CurrencyCode,
+            amount = r.Item.Amount,
+        }));
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_OpeningBalance_Lookup", new { CompanyId = companyId, Keys = json }, ct, commandTimeout: 300)).ConfigureAwait(false);
-        var rows = (await grid.ReadAsync<(int RowNumber, int? PartnerId, bool AlreadyImported)>().ConfigureAwait(false))
-            .ToDictionary(r => r.RowNumber, r => (r.PartnerId, r.AlreadyImported));
+        var found = (await grid.ReadAsync<OpeningLookupRow>().ConfigureAwait(false)).ToDictionary(r => r.RowNumber);
         var currencies = (await grid.ReadAsync<string>().ConfigureAwait(false)).Select(c => c.Trim()).ToHashSet(StringComparer.Ordinal);
-        return (rows, currencies);
+        return (found, currencies);
     }
 
     public async Task<int> ImportAsync(int companyId, IReadOnlyList<OpeningItemRow> rows, int userId, CancellationToken ct)

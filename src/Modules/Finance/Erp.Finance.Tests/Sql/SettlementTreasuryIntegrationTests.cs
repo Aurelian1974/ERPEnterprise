@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application;
@@ -332,26 +331,12 @@ public sealed class SettlementTreasuryIntegrationTests : BankTestBase, IClassFix
     /// </summary>
     [Fact]
     [Trait("Criteriu", "02.02-F2-3.6")]
-    public async Task Saving_an_order_locks_its_invoices_by_key_and_never_scans_the_open_items()
-    {
-        // Conexiune proprie, in afara rezervei comune: SHOWPLAN ramane pornit pe ea.
-        await using var connection = new SqlConnection(new SqlConnectionStringBuilder(Database.ConnectionString) { Pooling = false }.ConnectionString);
-        await connection.OpenAsync(Ct);
-        await connection.ExecuteAsync("SET SHOWPLAN_XML ON;");
-        var plan = XDocument.Parse(await connection.QuerySingleAsync<string>("""
+    public async Task Saving_an_order_locks_its_invoices_by_key_and_never_scans_the_open_items() =>
+        Assert.Equal([("[PK_OpenItem]", true, true)], await PlannedAccess("""
             DECLARE @Lines fin.PaymentOrderLineList;
             EXEC fin.usp_PaymentOrder_Save @CompanyId = 1, @TreasuryAccountId = 1, @DocumentDate = '20260101', @RequestedExecutionDate = '20260101', @IsUrgent = 0,
                 @Origin = 1, @Purpose = 1, @AllowFreeIban = 0, @Lines = @Lines, @UserId = 1;
-            """));
-        XNamespace ns = "http://schemas.microsoft.com/sqlserver/2004/07/showplan";
-
-        var locking = Assert.Single(plan.Descendants(ns + "StmtSimple"),
-            s => ((string?)s.Attribute("StatementText"))?.Contains("INSERT INTO @Invoices", StringComparison.Ordinal) == true);
-        var access = Assert.Single(locking.Descendants(ns + "IndexScan"), s => (string?)s.Element(ns + "Object")?.Attribute("Table") == "[OpenItem]");
-        Assert.Equal("[PK_OpenItem]", (string?)access.Element(ns + "Object")!.Attribute("Index"));
-        Assert.True((bool?)access.Attribute("ForceSeek"));
-        Assert.NotNull(access.Element(ns + "SeekPredicates"));
-    }
+            """, "INSERT INTO @Invoices", "OpenItem"));
 
     /// <summary>
     /// R245: si „OP nou” din extras refuza factura aflata pe un ordin in ciorna; dupa stergerea lui, plata stinge factura aleasa. O referinta scrisa altfel decat

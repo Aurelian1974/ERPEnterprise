@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using Dapper;
 using Erp.Core.Application;
 using Erp.Core.Contracts;
@@ -218,6 +219,24 @@ public abstract class FinanceTestBase(FinanceDatabase database)
     {
         await using var connection = new SqlConnection(Database.ConnectionString);
         return (await connection.QueryAsync<T>(sql, parameters)).ToList();
+    }
+
+    /// <summary>
+    /// Cum ajunge la o tabela instructiunea procedurii care contine <paramref name="statement"/>: indexul, daca il cauta (nu il parcurge) si daca e impus.
+    /// Se citeste numai planul, procedura nu se executa: o parcurgere cu UPDLOCK blocheaza si randurile altora, dar serverul o alege numai uneori.
+    /// </summary>
+    protected async Task<IReadOnlyList<(string Index, bool Seek, bool Forced)>> PlannedAccess(string batch, string statement, string table)
+    {
+        // Conexiune proprie, in afara rezervei comune: SHOWPLAN ramane pornit pe ea.
+        await using var connection = new SqlConnection(new SqlConnectionStringBuilder(Database.ConnectionString) { Pooling = false }.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await connection.ExecuteAsync("SET SHOWPLAN_XML ON;");
+        var plan = XDocument.Parse(await connection.QuerySingleAsync<string>(batch));
+        XNamespace ns = "http://schemas.microsoft.com/sqlserver/2004/07/showplan";
+        var planned = Assert.Single(plan.Descendants(ns + "StmtSimple"),
+            s => ((string?)s.Attribute("StatementText"))?.Contains(statement, StringComparison.Ordinal) == true);
+        return [.. planned.Descendants(ns + "IndexScan").Where(s => (string?)s.Element(ns + "Object")?.Attribute("Table") == $"[{table}]")
+            .Select(s => ((string)s.Element(ns + "Object")!.Attribute("Index")!, s.Element(ns + "SeekPredicates") is not null, (bool?)s.Attribute("ForceSeek") == true))];
     }
 
     /// <summary>Zilele din perioade contabile inchise (CORE_PERIOD_CLOSED), pentru testele pe pipeline.</summary>

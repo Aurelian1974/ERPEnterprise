@@ -12,6 +12,7 @@ BEGIN
     -- (NULL = toate): DueAmount = suma lor, DueDrafted = cat din ea e pe ordine in ciorna, ChosenSchedules = cate dintre ratele alese mai sunt de plata.
     -- La o factura fara rate, partea de plata e tot restul. SupplierDocNo: numarul scris de furnizor pe factura, daca se stie.
     -- Furnizorul, profilul si contul bancar sunt ale partenerului efectiv (N5.6, SP-24): partida ramane pe cel unit, datele lui au trecut pe cel pastrat.
+    -- Pana le trece consumatorul Finantelor, profilul celui unit se citeste din fin.fn_MergedPartnerProfile (R159).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -24,7 +25,7 @@ BEGIN
     SELECT d.OpenItemId, d.ScheduleId, d.Amount FROM fin.fn_PaymentOrder_DraftedSchedules(@CompanyId, 0) AS d;
 
     SELECT o.Id AS OpenItemId, p.Id AS PartnerId, p.Name AS PartnerName, o.Role, o.Kind, o.DocumentNo, o.CurrencyCode, -o.OpenAmount AS OpenAmount, o.IsDisputed,
-        o.IsBlockedForPayment, CAST(ISNULL(pf.IsPaymentBlocked, 0) AS bit) AS PartnerBlocked,
+        o.IsBlockedForPayment, CAST(CASE WHEN pf.IsPaymentBlocked = 1 OR mp.IsPaymentBlocked = 1 THEN 1 ELSE 0 END AS bit) AS PartnerBlocked,
         (SELECT TOP (1) b.Id FROM core.PartnerBankAccount AS b WHERE b.PartnerId = p.Id AND b.IsActive = 1 AND b.Currency = o.CurrencyCode
          ORDER BY b.IsDefault DESC, b.Id) AS PartnerBankAccountId,
         ISNULL((SELECT d.Amount FROM #Items AS d WHERE d.OpenItemId = o.Id), 0) AS DraftedAmount,
@@ -33,6 +34,7 @@ BEGIN
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, o.PartnerId)
     LEFT JOIN fin.PartnerFinanceProfile AS pf ON pf.CompanyId = o.CompanyId AND pf.PartnerId = p.Id AND pf.Role = o.Role
+    LEFT JOIN fin.fn_MergedPartnerProfile(@CompanyId) AS mp ON mp.PartnerId = p.Id AND mp.Role = o.Role
     CROSS APPLY (SELECT COUNT(*) AS Schedules FROM fin.OpenItemSchedule AS s JOIN @ScheduleIds AS c ON c.Id = s.Id WHERE s.OpenItemId = o.Id) AS a
     CROSS APPLY (SELECT SUM(ABS(ISNULL(s.OpenAmount, i.OpenAmount))) AS Amount, SUM(ISNULL(d.Amount, 0)) AS Drafted, COUNT(c.Id) AS Chosen
                  FROM (VALUES (o.Id, o.OpenAmount)) AS i (Id, OpenAmount)

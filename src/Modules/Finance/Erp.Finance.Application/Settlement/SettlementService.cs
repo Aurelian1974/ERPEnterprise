@@ -532,9 +532,8 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
     /// <summary>
     /// Refuza (FIN_OPEN_ITEM_BLOCKED_FOR_PAYMENT, cu motivul) cat furnizorul e blocat la plata, in profilul firmei sau la plati pe fisa
     /// partenerului (F3 4.2). Folosita unde nu se creeaza o plata noua: alocarea manuala si efectul comercial emis.
-    /// Blocarea din firma se citeste din profilul partenerului efectiv. Plata noua (fin.usp_OpenItem_Create) o citeste pe toti membrii unui
-    /// grup unit; cele doua difera numai in fereastra dintre unirea partenerilor si mutarea profilului de catre consumatorul Finantelor
-    /// (fin.usp_Partner_Merge, la evenimentul PartenerUnificat), cand blocarea celui unit nu a ajuns inca pe profilul pastratului (F3 4.5).
+    /// Blocarea din firma a oricarui membru al unui grup unit conteaza imediat, ca la plata noua (fin.usp_OpenItem_Create), cu toate motivele, si
+    /// inainte ca Worker-ul sa mute profilul celui unit pe pastrat (fin.usp_Partner_Merge, la evenimentul PartenerUnificat; R159, F3 4.5).
     /// </summary>
     internal async Task EnsureSupplierPayableAsync(int companyId, int partnerId, CancellationToken ct)
     {

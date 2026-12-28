@@ -510,20 +510,48 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         var (laptop, _) = await Asset("Laptop Dell Latitude (grup, unire)", 4_200m);
         // Ceilalti parteneri care reprezinta firma vanzatoare (din alte teste ale clasei) se dezactiveaza, ca vanzatorul propus sa fie cel de aici.
         await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE IntraGroupCompanyId = @Company; SELECT 0;", new { Company = Database.CompanyId });
-        Task<int> Linked(string name, int? company) => Query<int>("""
-            INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
-                IntraGroupCompanyId, CreatedBy)
-            VALUES (@Code, @Name, 1, @Fiscal, 1, 1, 1, N'Str. Fabricii 2', N'Cluj-Napoca', N'CJ', 'RO', 1, @Company, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Name = name, Fiscal = Random.Shared.Next(1000000, 9999999).ToString(),
-            Company = company });
+        List<int> created = [];
+        async Task<int> Linked(string name, int? company)
+        {
+            created.Add(await Query<int>("""
+                INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
+                    IntraGroupCompanyId, CreatedBy)
+                VALUES (@Code, @Name, 1, @Fiscal, 1, 1, 1, N'Str. Fabricii 2', N'Cluj-Napoca', N'CJ', 'RO', 1, @Company, 1);
+                SELECT CAST(SCOPE_IDENTITY() AS int);
+                """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Name = name, Fiscal = Random.Shared.Next(1000000, 9999999).ToString(),
+                Company = company }));
+            return created[^1];
+        }
+
         Task Merge(int keep, int remove) => Query<int>("EXEC core.usp_Partner_Merge @KeepId = @keep, @RemoveId = @remove, @UserId = 1;", new { keep, remove });
-        var (groupKept, groupMerged) = (await Linked("Producție păstrată SRL", null), await Linked("Producție unită SRL", Database.OtherCompanyId));
-        var (sellerKept, sellerMerged) = (await Linked("Distribuție păstrată SRL", null), await Linked("Distribuție unită SRL", Database.CompanyId));
-        await Merge(groupKept, groupMerged);
-        await Merge(sellerKept, sellerMerged);
         try
         {
+            // Partenerul cu Id-ul cel mai mic reprezinta prima firma: vanzatorul propus la un transfer pornit din cealalta firma nu este el.
+            var (firstKept, firstMerged) = (await Linked("Prima păstrată SRL", null), await Linked("Prima unită SRL", Database.CompanyId));
+            await Merge(firstKept, firstMerged);
+            var (groupKept, groupMerged) = (await Linked("Producție păstrată SRL", null), await Linked("Producție unită SRL", Database.OtherCompanyId));
+            // Un partener in care s-au unit reprezentanti ai doua firme (cea vanzatoare si una cu Id mai mare) o reprezinta pe a doua, desi are Id-ul cel mai mic.
+            var (mixedKept, mixedSeller, mixedOther) = (await Linked("Mixt păstrat SRL", null), await Linked("Mixt vânzător SRL", Database.CompanyId),
+                await Linked("Mixt producție SRL", Database.OtherCompanyId));
+            Assert.True(Database.OtherCompanyId > Database.CompanyId);
+            await Merge(mixedKept, mixedSeller);
+            await Merge(mixedKept, mixedOther);
+            // Cel legat de alta firma chiar el nu reprezinta firma vanzatoare, orice s-ar uni in el.
+            var (foreignKept, foreignMerged) = (await Linked("Străin păstrat SRL", Database.OtherCompanyId), await Linked("Străin unit SRL", Database.CompanyId));
+            await Merge(foreignKept, foreignMerged);
+            var (sellerKept, sellerMerged) = (await Linked("Distribuție păstrată SRL", null), await Linked("Distribuție unită SRL", Database.CompanyId));
+            await Merge(groupKept, groupMerged);
+            await Merge(sellerKept, sellerMerged);
+            // Antet de iesire in ciorna al celeilalte firme, numai cat sa ceara vanzatorul.
+            var (_, otherSeller) = await Query<(int TransactionTypeId, int? SellerPartnerId)>("""
+                SET NOCOUNT ON;
+                INSERT INTO fa.AssetDisposal (CompanyId, TransactionTypeId, DisposalKind, DocumentDate, CreatedBy)
+                SELECT @Other, Id, 'GROUP', '2026-12-01', 1 FROM core.TransactionType WHERE Code = 'IMF-GRP' AND CompanyId IS NULL;
+                DECLARE @Id bigint = SCOPE_IDENTITY();
+                EXEC fa.usp_GroupTransfer_Source @CompanyId = @Other, @AssetDisposalId = @Id, @TargetCompanyId = @Company;
+                """, new { Other = Database.OtherCompanyId, Company = Database.CompanyId });
+            Assert.Equal((int?)groupKept, otherSeller);
+            await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE Id = @firstKept; SELECT 0;", new { firstKept });
             // Factura catre partenerul pastrat: iesirea e IMF-GRP, iar ciorna MFI-GRP din firma primitoare are ca vanzator partenerul pastrat.
             var saved = await AssetDraft(groupKept, laptop, 4_000m);
             await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
@@ -537,7 +565,8 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         }
         finally
         {
-            await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE Id = @sellerKept; SELECT 0;", new { sellerKept });
+            // Partenerii legati de firme nu raman activi: celalalt test al clasei l-ar propune ca vanzator pe cel cu Id-ul cel mai mic.
+            await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE Id IN @created; SELECT 0;", new { created });
         }
     }
 

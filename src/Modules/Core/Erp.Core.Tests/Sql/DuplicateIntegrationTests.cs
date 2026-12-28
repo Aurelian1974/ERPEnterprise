@@ -158,6 +158,35 @@ public sealed partial class PartnerIntegrationTests
         Assert.Null(state.BlockRowVersion);
     }
 
+    /// <summary>
+    /// R159: motivele alaturate de la oricare apelant: cel mult lungimea ceruta (unitati UTF-16), fara jumatate de emoji la coada, fara un motiv intreg repetat;
+    /// un motiv care numai incepe la fel ramane.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-3.6")]
+    public async Task Joined_block_reasons_fit_the_length_asked_for_and_keep_every_whole_reason_once()
+    {
+        const string Lock = "\U0001F512";
+        var (p100, p190, u200) = (new string('p', 100), new string('p', 190), new string('u', 200));
+        foreach (var (kept, merged, length, expected) in new (string?, string?, int, string?)[]
+        {
+            (p100, u200, 300, $"{p100}; {u200}"[..300]),
+            (p190 + Lock + Lock, u200, 300, $"{p190}{Lock}{Lock}; {u200}"[..300]),
+            (p100, new string('u', 197) + Lock + "x", 300, $"{p100}; {new string('u', 197)}"),
+            (p100, u200, 500, $"{p100}; {u200}"),
+            ("Litigiu 12", "Litigiu 1", 300, "Litigiu 12; Litigiu 1"),
+            ("Litigiu", "Cont greșit; Litigiu", 300, "Cont greșit; Litigiu"),
+            ("Cont greșit; Litigiu", "Litigiu", 300, "Cont greșit; Litigiu"),
+            ("Litigiu", null, 300, "Litigiu"),
+            (null, "Litigiu", 300, "Litigiu"),
+            ("", "Litigiu", 300, "Litigiu"),
+            ("Litigiu", "", 300, "Litigiu"),
+        })
+        {
+            Assert.Equal(expected, await QueryAsync<string?>("SELECT core.fn_BlockReasonJoin(@kept, @merged, @length);", new { kept, merged, length }));
+        }
+    }
+
     private async Task<T> QueryAsync<T>(string sql, object parameters)
     {
         await using var connection = new SqlConnection(database.ConnectionString);

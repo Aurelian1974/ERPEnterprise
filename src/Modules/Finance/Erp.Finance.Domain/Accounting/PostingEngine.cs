@@ -245,8 +245,9 @@ public static class PostingEngine
             "RetailMarkup" => First(Override(), (Role("RetailMarkup"), ResolvedFrom.Role)),
             "GoodsReceivedNotInvoiced" => First(Override(), (Role("SupplierInvoicesToReceive"), ResolvedFrom.Role)),
             "CustomerInvoicesToIssue" => First(Override(), (Role("CustomerInvoicesToIssue"), ResolvedFrom.Role)),
-            "PartnerReceivable" => First(Override(), (Role("CustomerReceivable"), ResolvedFrom.Role)),
-            "PartnerPayable" => First(Override(), (Role("SupplierPayable"), ResolvedFrom.Role)),
+            // Fara contul de pe linie (C2 3.3): la diferenta de curs, componenta il poarta pentru cealalta parte a notei (EventAccount, 765 sau 665).
+            "PartnerReceivable" => (Role("CustomerReceivable"), ResolvedFrom.Role),
+            "PartnerPayable" => (Role("SupplierPayable"), ResolvedFrom.Role),
             "CustomerAdvance" => First(Override(), (Role("CustomerAdvance"), ResolvedFrom.Role)),
             "SupplierAdvance" => First(Override(), (Role("SupplierAdvance"), ResolvedFrom.Role)),
             "VatCollected" or "VatDeductible" or "VatPending" or "FxGain" or "FxLoss" or "IndexGain" or "IndexLoss" or "CashInTransit"

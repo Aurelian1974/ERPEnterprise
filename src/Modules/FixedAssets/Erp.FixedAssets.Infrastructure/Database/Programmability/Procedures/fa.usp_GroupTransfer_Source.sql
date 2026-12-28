@@ -25,13 +25,19 @@ BEGIN
         THROW 65651, N'Firma primitoare nu are grupe de mijloace fixe active: configurați Mijloacele fixe în firma primitoare.', 1;
 
     SELECT @TransactionTypeId AS TransactionTypeId,
-           -- Partenerul activ, neunit, care reprezinta firma vanzatoare: legatura lui sau, daca nu o are, a celor uniti in el (R128).
-           (SELECT TOP (1) p.Id FROM core.Partner AS p
-            WHERE p.IsActive = 1 AND p.MergedIntoId IS NULL AND (p.OwnerCompanyId IS NULL OR p.OwnerCompanyId = @TargetCompanyId)
+           -- Partenerul activ, neunit, care reprezinta firma vanzatoare: legatura lui sau, daca nu o are, a celor uniti in el (R128), la mai multe
+           -- legaturi cea spre firma cu Id-ul cel mai mare, ca in fin.v_PartnerGroupCompany. Se porneste de la partenerii cu legatura spre firma, din
+           -- indexul ei (R158), si se urca la cel efectiv.
+           (SELECT TOP (1) p.Id
+            FROM core.Partner AS k
+            LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = k.Id
+            JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, k.Id)
+            WHERE k.IntraGroupCompanyId = @CompanyId
+              AND p.IsActive = 1 AND p.MergedIntoId IS NULL AND (p.OwnerCompanyId IS NULL OR p.OwnerCompanyId = @TargetCompanyId)
               AND (p.IntraGroupCompanyId = @CompanyId
                    OR (p.IntraGroupCompanyId IS NULL
-                       AND (SELECT MAX(m.IntraGroupCompanyId) FROM core.v_PartnerEffective AS x JOIN core.Partner AS m ON m.Id = x.PartnerId
-                            WHERE x.EffectivePartnerId = p.Id) = @CompanyId))
+                       AND NOT EXISTS (SELECT 1 FROM core.v_PartnerEffective AS x JOIN core.Partner AS m ON m.Id = x.PartnerId
+                                       WHERE x.EffectivePartnerId = p.Id AND m.IntraGroupCompanyId > @CompanyId)))
             ORDER BY p.Id) AS SellerPartnerId,
            d.Number, d.DocumentDate
     FROM fa.AssetDisposal AS d

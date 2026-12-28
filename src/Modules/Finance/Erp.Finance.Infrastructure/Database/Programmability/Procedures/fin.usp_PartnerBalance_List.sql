@@ -74,17 +74,13 @@ BEGIN
       AND (@Search IS NULL OR p.NameSearch LIKE N'%' + @Search + N'%' OR p.Code LIKE @Search + N'%' OR p.FiscalCode LIKE N'%' + @Search + N'%')
     ORDER BY ABS(r.BalanceRon) DESC, p.Name, r.Role;
 
-    -- TVA neexigibil la data: TVA-ul facturilor cu TVA la incasare minus ce a devenit exigibil pana atunci (F3 3.7) si minus TVA-ul scazut de
-    -- notele lor de credit (R130).
+    -- TVA neexigibil la data, ca soldul lui 4428: TVA-ul partidelor cu TVA la incasare, dupa data contabila, minus ce a devenit exigibil pana atunci
+    -- (F3 3.7), cu notele de credit scazute (R130, R162). Soldurile de mai sus raman pe data documentului.
     DECLARE @VatCollected decimal(19,2), @VatDeductible decimal(19,2);
-    SELECT @VatCollected = ISNULL(SUM(CASE WHEN o.Role = 1 THEN v.Remaining END), 0), @VatDeductible = ISNULL(SUM(CASE WHEN o.Role = 2 THEN v.Remaining END), 0)
-    FROM fin.OpenItem AS o
-    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
-    CROSS APPLY (SELECT o.VatOnCollectionRon - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e
-                                                      WHERE e.OpenItemId = o.Id AND e.ExigibilityDate <= @AsOf), 0)
-                       - (SELECT cr.VatRon FROM fin.ufn_OpenItemCreditedVat(o.CompanyId, o.Id, @AsOf) AS cr) AS Remaining) AS v
-    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 3, 4, 6) AND o.DocumentDate <= @AsOf
-      AND (@PartnerIds IS NULL OR (o.Role = 1 AND COALESCE(pe.EffectivePartnerId, o.PartnerId) IN (SELECT PartnerId FROM @Visible)));
+    SELECT @VatCollected = ISNULL(SUM(CASE WHEN v.Role = 1 THEN v.VatRon END), 0), @VatDeductible = ISNULL(SUM(CASE WHEN v.Role = 2 THEN v.VatRon END), 0)
+    FROM fin.fn_OpenItemPendingVat(@CompanyId, @AsOf) AS v
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = v.PartnerId
+    WHERE @PartnerIds IS NULL OR (v.Role = 1 AND COALESCE(pe.EffectivePartnerId, v.PartnerId) IN (SELECT PartnerId FROM @Visible));
 
     SELECT ISNULL(SUM(CASE WHEN Role = 1 AND BalanceRon > 0 THEN BalanceRon END), 0) AS ReceivablesRon,
         SUM(CASE WHEN Role = 1 AND BalanceRon > 0 THEN 1 ELSE 0 END) AS CustomersWithBalance,

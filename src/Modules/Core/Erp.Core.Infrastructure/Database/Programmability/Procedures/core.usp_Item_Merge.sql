@@ -63,7 +63,7 @@ BEGIN
     IF @MergedFor > 0 AND (@KeptFor IS NULL OR (@KeptFor | @MergedFor) <> @KeptFor)
     BEGIN
         SET @NewFor = ISNULL(@KeptFor, 0) | @MergedFor;
-        SET @NewReason = CASE WHEN ISNULL(@KeptFor, 0) = 0 THEN @MergedReason ELSE core.fn_BlockReasonJoin(@KeptReason, @MergedReason) END;
+        SET @NewReason = CASE WHEN ISNULL(@KeptFor, 0) = 0 THEN @MergedReason ELSE core.fn_BlockReasonJoin(@KeptReason, @MergedReason, 300) END;
         IF @KeptFor IS NULL
             INSERT INTO core.ItemBlock (ItemId, BlockedFor, Reason, BlockedAt, ModifiedAt, ModifiedBy)
             VALUES (@KeepId, @NewFor, @NewReason, @MergedAt, @Now, @UserId);

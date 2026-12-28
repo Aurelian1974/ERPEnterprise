@@ -11,6 +11,13 @@ BEGIN
     -- (Fin 1.25). Intai randurile cu diferenta, apoi documentele din coada „De contat” care le explica (documentul
     -- partidei e in coada), doar cu @Explain = 1 (lista de verificari citeste doar diferentele). Zonele pe partener
     -- aduna pe partenerul efectiv (N5.6, SP-24): nota facturii e pe cel unit, iar a platii pe cel pastrat.
+    -- Partidele se iau dupa data contabila, ca notele lor (R162): o factura de furnizor din octombrie inregistrata in noiembrie nu e o diferenta a lui octombrie;
+    -- alocarea ei se numara de cand sunt inregistrate ambele partide. Diferenta de curs a alocarii se conteaza insa la data alocarii, pe contul
+    -- partenerului: cat timp alocarea nu se numara, evidenta operativa ia diferenta contata (cu stornarile ei) pe langa partide.
+    -- Cifrele (SP-29): zonele (Area) 1 = clienti, 2 = furnizori (ca OpenItem.Role), 3 = casa, 6 = banci, 7 = avansuri spre decontare, 8 = TVA neexigibil;
+    -- ChartOfAccounts.Kind 1 = planul statutar; JournalEntry.Status 1 = ciorna, 2 = validata, 3 = stornata (deci >= 2 = contata); JournalLine.Side 1 = debit;
+    -- Allocation.Status 1 = activa; TreasuryAccount.Kind 1 = cont bancar, 2 = casa; CashDocument.Status 2 = validat, 3 = stornat; ExpenseReport.Status 4 = validat;
+    -- PostingQueue.Status 1 = in asteptare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -43,17 +50,25 @@ BEGIN
 
     DECLARE @Sub TABLE (Area tinyint, PartnerId int, Amount decimal(19,2));
     INSERT INTO @Sub
-    SELECT o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(v.OpenRon)
-    FROM fin.OpenItem AS o
-    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
-    OUTER APPLY (SELECT SUM(a.DebitAmount) AS Allocated FROM fin.Allocation AS a
-                 WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
-    OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a
-                 WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
-    CROSS APPLY (SELECT o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0) AS OpenAsOf) AS x
-    CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS OpenRon FROM core.fn_RoundMagnitude(CAST(x.OpenAsOf AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
-    WHERE o.CompanyId = @CompanyId AND o.DocumentDate <= @AsOf AND o.Role IN (1, 2)
-    GROUP BY o.Role, COALESCE(pe.EffectivePartnerId, o.PartnerId);
+    SELECT u.Role, COALESCE(pe.EffectivePartnerId, u.PartnerId), SUM(u.Ron)
+    FROM (SELECT o.Role, o.PartnerId, v.OpenRon AS Ron
+          FROM fin.OpenItem AS o
+          OUTER APPLY (SELECT SUM(a.DebitAmount) AS Allocated FROM fin.Allocation AS a JOIN fin.OpenItem AS k ON k.Id = a.CreditOpenItemId
+                       WHERE a.DebitOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND k.AccountingDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS d
+          OUTER APPLY (SELECT SUM(a.CreditAmount) AS Allocated FROM fin.Allocation AS a JOIN fin.OpenItem AS k ON k.Id = a.DebitOpenItemId
+                       WHERE a.CreditOpenItemId = o.Id AND a.AllocationDate <= @AsOf AND k.AccountingDate <= @AsOf AND (a.Status = 1 OR CAST(a.UndoneAt AS date) > @AsOf)) AS c
+          CROSS APPLY (SELECT o.Amount - ISNULL(d.Allocated, 0) + ISNULL(c.Allocated, 0) AS OpenAsOf) AS x
+          CROSS APPLY (SELECT CAST(rnd.Amount AS decimal(19,2)) AS OpenRon FROM core.fn_RoundMagnitude(CAST(x.OpenAsOf AS decimal(19,2)) * CAST(o.ExchangeRate AS decimal(18,8)), @AmountDecimals, @RoundingMode) AS rnd) AS v
+          WHERE o.CompanyId = @CompanyId AND o.AccountingDate <= @AsOf AND o.Role IN (1, 2)
+          UNION ALL
+          SELECT x.Role, x.PartnerId, x.DifferenceRon
+          FROM fin.FxDifference AS x
+          JOIN fin.Allocation AS a ON a.Id = x.AllocationId
+          JOIN fin.OpenItem AS d ON d.Id = a.DebitOpenItemId
+          JOIN fin.OpenItem AS c ON c.Id = a.CreditOpenItemId
+          WHERE x.CompanyId = @CompanyId AND x.DifferenceDate <= @AsOf AND (d.AccountingDate > @AsOf OR c.AccountingDate > @AsOf)) AS u
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = u.PartnerId
+    GROUP BY u.Role, COALESCE(pe.EffectivePartnerId, u.PartnerId);
 
     DECLARE @Rows TABLE (Area tinyint, KeyId int, KeyName nvarchar(200), Ledger decimal(19,2), Subledger decimal(19,2));
     INSERT INTO @Rows
@@ -131,19 +146,16 @@ BEGIN
 
     -- TVA neexigibila (zona 8, rolul VatPending, 4428, pe partener): TVA-ul partidelor cu TVA la incasare (facturi, avansuri, note de debit, solduri
     -- initiale) minus TVA-ul devenit exigibil pana la data, minus TVA-ul notelor de credit, fara partea lor care a devenit exigibila negativ
-    -- (Codul fiscal art. 282 alin. (10); R130); la clienti soldul e creditor, la furnizori debitor.
+    -- (Codul fiscal art. 282 alin. (10); R130; fin.fn_OpenItemPendingVat); la clienti soldul e creditor, la furnizori debitor.
     -- 4428 tine si TVA-ul avizelor nefacturate, al receptiilor nefacturate si al marfii la pret cu amanuntul: notele lor automate nu au partener si nu
     -- intra aici. Partenerul liniei, si al notelor vechi fara partener, vine din fin.ufn_PendingVatLines. Notele manuale fara partener raman vizibile,
     -- pe randul fara nume, pana la inchiderea anului lor.
     DECLARE @VatSub TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatSub
-    SELECT COALESCE(pe.EffectivePartnerId, o.PartnerId), SUM(CASE WHEN o.Role = 1 THEN -1 ELSE 1 END
-        * (o.VatOnCollectionRon - ISNULL(x.Exigible, 0)))
-    FROM fin.OpenItem AS o
-    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = o.PartnerId
-    OUTER APPLY (SELECT SUM(v.VatAmountRon) AS Exigible FROM fin.VatCashEntry AS v WHERE v.OpenItemId = o.Id AND v.ExigibilityDate <= @AsOf) AS x
-    WHERE o.CompanyId = @CompanyId AND o.IsVatOnCollection = 1 AND o.Kind IN (1, 2, 3, 4, 6) AND o.VatOnCollectionRon <> 0 AND o.DocumentDate <= @AsOf
-    GROUP BY COALESCE(pe.EffectivePartnerId, o.PartnerId);
+    SELECT COALESCE(pe.EffectivePartnerId, v.PartnerId), SUM(CASE WHEN v.Role = 1 THEN -1 ELSE 1 END * v.VatRon)
+    FROM fin.fn_OpenItemPendingVat(@CompanyId, @AsOf) AS v
+    LEFT JOIN core.v_PartnerEffective AS pe ON pe.PartnerId = v.PartnerId
+    GROUP BY COALESCE(pe.EffectivePartnerId, v.PartnerId);
 
     DECLARE @VatLedger TABLE (PartnerId int PRIMARY KEY, Amount decimal(19,2));
     INSERT INTO @VatLedger

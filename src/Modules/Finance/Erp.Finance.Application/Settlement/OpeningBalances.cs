@@ -129,11 +129,18 @@ public sealed record OpeningImportDto(int JobId, string FileName, byte Status, i
 
 public sealed record OpeningBatchResult(int ImportedRows, bool Done);
 
+/// <summary>
+/// Raspunsul verificarii pe un rand: partenerul din fisier (chiar unit in altul; din el se face cheia sursei), cel efectiv al lui (N5.6) si daca documentul e
+/// deja importat, cu regula importului (R157): pe partenerul din fisier dupa numar, pe ceilalti din grup si dupa data, moneda si suma.
+/// </summary>
+public sealed record OpeningLookupRow(int RowNumber, int? PartnerId, int? EffectivePartnerId, bool AlreadyImported);
+
 /// <summary>Accesul la date pentru soldurile initiale (fin.usp_OpeningBalance_*, NET-06).</summary>
 public interface IOpeningBalanceStore
 {
-    Task<(IReadOnlyDictionary<int, (int? PartnerId, bool Exists)> Rows, IReadOnlySet<string> Currencies)> LookupAsync(int companyId,
-        IReadOnlyList<(int Row, string Partner, PartnerRole Role, string LineKey)> keys, CancellationToken ct);
+    /// <summary>Partenerul fiecarui rand (dupa cod sau CUI) si daca documentul e deja importat; PartnerId al randurilor primite nu conteaza inca.</summary>
+    Task<(IReadOnlyDictionary<int, OpeningLookupRow> Rows, IReadOnlySet<string> Currencies)> LookupAsync(int companyId,
+        IReadOnlyList<(string Partner, OpeningItemRow Item)> rows, CancellationToken ct);
 
     Task<int> ImportAsync(int companyId, IReadOnlyList<OpeningItemRow> rows, int userId, CancellationToken ct);
 
@@ -212,21 +219,26 @@ internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpe
         var rows = files.Read(OpeningSheet.SheetName, OpeningSheet.Columns, content);
         var amounts = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);
         var parsed = rows.Select(r => OpeningRowParser.Parse(context.CompanyId, r, amounts)).ToList();
-        var keys = parsed.Where(p => p.Draft is not null).Select(p => (p.Row.RowNumber, p.Draft!.Partner, p.Draft.Role, p.Draft.LineKey)).ToList();
-        var (lookup, currencies) = await store.LookupAsync(context.CompanyId, keys, cancellationToken).ConfigureAwait(false);
+        var items = parsed.Where(p => p.Draft is not null).Select(p => (p.Draft!.Partner, Item: p.Draft.ToRow(p.Row.RowNumber, 0, amounts))).ToList();
+        var (lookup, currencies) = await store.LookupAsync(context.CompanyId, items, cancellationToken).ConfigureAwait(false);
+        var byRow = items.ToDictionary(i => i.Item.RowNumber, i => i.Item);
 
         var errors = new List<OpeningIssueDto>();
         var warnings = new List<OpeningIssueDto>();
         var errorRows = new List<OpeningErrorRow>();
         var valid = new List<OpeningItemRow>();
+        // Dublurile din fisier, cu regula importului (R157): acelasi numar pe acelasi partener sau acelasi document al unui rand care intra, pe alt partener din grup.
         var seen = new HashSet<(int, PartnerRole, string)>();
+        var entering = new HashSet<(int?, PartnerRole, string, DateOnly, string, decimal)>();
         foreach (var (row, draft, issues) in parsed)
         {
             var rowIssues = issues.ToList();
-            (int? PartnerId, bool Exists) found = draft is null ? (null, false) : lookup.GetValueOrDefault(row.RowNumber);
+            var found = lookup.GetValueOrDefault(row.RowNumber);
+            var item = byRow.GetValueOrDefault(row.RowNumber);
+            var document = item is null ? default : (found?.EffectivePartnerId, item.Role, item.LineKey, item.DocumentDate, item.CurrencyCode, item.Amount);
             if (draft is not null)
             {
-                if (found.PartnerId is null)
+                if (found?.PartnerId is null)
                 {
                     rowIssues.Add(new OpeningIssueDto(row.RowNumber, OpeningSheet.Header("Partner"), draft.Partner, "Partenerul nu există (cod sau CUI)."));
                 }
@@ -236,27 +248,28 @@ internal sealed class UploadOpeningBalancesHandler(ISpreadsheetFiles files, IOpe
                     rowIssues.Add(new OpeningIssueDto(row.RowNumber, OpeningSheet.Header("Currency"), draft.CurrencyCode, "Moneda nu există."));
                 }
 
-                if (found.PartnerId is { } id && !seen.Add((id, draft.Role, draft.LineKey)))
+                if (found?.PartnerId is { } id && (!seen.Add((id, draft.Role, draft.LineKey)) || (!found.AlreadyImported && entering.Contains(document))))
                 {
                     rowIssues.Add(new OpeningIssueDto(row.RowNumber, OpeningSheet.Header("Number"), draft.DocumentNo,
                         "Documentul apare de mai multe ori în fișier pentru același partener și rol."));
                 }
             }
 
-            if (rowIssues.Count > 0 || draft is null)
+            if (rowIssues.Count > 0 || item is null || found?.PartnerId is not { } partnerId)
             {
                 errors.AddRange(rowIssues);
                 errorRows.Add(new OpeningErrorRow(row.RowNumber, row.Values, string.Join(" ", rowIssues.Select(i => i.Message))));
                 continue;
             }
 
-            if (found.Exists)
+            if (found.AlreadyImported)
             {
-                warnings.Add(new OpeningIssueDto(row.RowNumber, OpeningSheet.Header("Number"), draft.DocumentNo, "Partida a fost deja importată; nu se importă din nou."));
+                warnings.Add(new OpeningIssueDto(row.RowNumber, OpeningSheet.Header("Number"), item.DocumentNo, "Partida a fost deja importată; nu se importă din nou."));
                 continue;
             }
 
-            valid.Add(draft.ToRow(row.RowNumber, found.PartnerId!.Value, amounts));
+            entering.Add(document);
+            valid.Add(item with { PartnerId = partnerId });
         }
 
         var totals = valid.GroupBy(v => (v.Role, v.CurrencyCode)).OrderBy(g => g.Key.Role).ThenBy(g => g.Key.CurrencyCode == "RON" ? 0 : 1)

@@ -4,18 +4,21 @@ CREATE OR ALTER PROCEDURE fin.usp_OpenItem_LockForAllocation
 AS
 BEGIN
     -- Partidele unui lot de alocari, blocate in ordinea Id-urilor (SP-16) in tranzactia apelantului, cu restul si valoarea lui contabila in
-    -- lei, pentru calculul diferentelor de curs (F4 4.1), si regula de curs incrucisat din profilul partenerului efectiv (F4 3.3; N5.6). Al doilea set:
+    -- lei, pentru calculul diferentelor de curs (F4 4.1), si regula de curs incrucisat din profilul partenerului efectiv (F4 3.3; N5.6; pana il
+    -- trece consumatorul Finantelor, din al celui unit, R159). Al doilea set:
     -- rularile validate care au reevaluat partidele (F4 4.6), cu partea aplicata valorii contabile si restul in valuta pe care s-a aplicat
-    -- (restul de la sfarsitul lunii minus platile de dupa, corectate la validare).
+    -- (restul de la sfarsitul lunii minus platile de dupa, corectate la validare). Cifrele (SP-29): FxRevaluationRun.Status 2 = validata.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     SELECT o.Id, o.PartnerId, o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.OpenAmount, o.OpenAmountRon, o.DocumentDate,
-        p.CrossCurrencyRule, p.CrossCurrencyMarkupPercent,
+        CASE WHEN p.Id IS NULL THEN mp.CrossCurrencyRule ELSE p.CrossCurrencyRule END AS CrossCurrencyRule,
+        CASE WHEN p.Id IS NULL THEN mp.CrossCurrencyMarkupPercent ELSE p.CrossCurrencyMarkupPercent END AS CrossCurrencyMarkupPercent,
         o.IndexCurrencyCode, o.IndexedOpenAmount, CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE ROUND(o.Amount / o.IndexedAmount, 6) END AS IndexRate
     FROM fin.OpenItem AS o WITH (UPDLOCK, ROWLOCK)
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
     LEFT JOIN fin.PartnerFinanceProfile AS p ON p.CompanyId = o.CompanyId AND p.PartnerId = COALESCE(e.EffectivePartnerId, o.PartnerId) AND p.Role = o.Role
+    LEFT JOIN fin.fn_MergedPartnerProfile(@CompanyId) AS mp ON mp.PartnerId = COALESCE(e.EffectivePartnerId, o.PartnerId) AND mp.Role = o.Role
     WHERE o.CompanyId = @CompanyId AND o.Id IN (SELECT CAST(j.value AS bigint) FROM OPENJSON(@Ids) AS j)
     ORDER BY o.Id;
 

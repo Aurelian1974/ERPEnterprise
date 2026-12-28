@@ -230,6 +230,27 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
         Assert.Null(PostingAdapters.FxDifference(Difference(id + 3, 2, -50m, "665", null)));
     }
 
+    /// <summary>
+    /// Diferenta de curs a unei alocari (F4 4.3; C2 3.2) schimba soldul partenerului: castigul 4111 / 401 = 7651, pierderea 6651 = 4111 / 401. Contul de rezultat
+    /// din eveniment e numai al celeilalte parti a notei.
+    /// </summary>
+    [Theory]
+    [InlineData(PartnerRole.Customer, "765", 10, "4111", "7651")]
+    [InlineData(PartnerRole.Customer, "665", -10, "6651", "4111")]
+    [InlineData(PartnerRole.Supplier, "765", 10, "401", "7651")]
+    [InlineData(PartnerRole.Supplier, "665", -10, "6651", "401")]
+    [Trait("Criteriu", "02.02-C2-3.2")]
+    public async Task An_exchange_difference_of_an_allocation_is_posted_on_the_account_of_the_partner(PartnerRole role, string account, int difference, string debit, string credit)
+    {
+        await Setting(PostingService.DefaultCostCenterSetting, (await CostCenter()).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var partner = await NewPartner();
+        var evt = new DiferentaCursInregistrata(Interlocked.Increment(ref sequence), 1, Day, partner, role, null, null, "EUR", 100m, difference, false, account, false) { CompanyId = Database.CompanyId };
+        var posted = await Post(PostingAdapters.FxDifference(evt)!);
+        Assert.True(posted.Posted, posted.Details);
+        Assert.Equal([(debit, (byte)1, 10m), (credit, (byte)2, 10m)], (await Lines(posted.EntryId!.Value)).Select(l => (l.Item1, l.Item2, l.Item3)));
+        Assert.Equal(partner, Assert.Single(await Lines(posted.EntryId!.Value), l => l.Item1 is "401" or "4111").Item4);
+    }
+
     private DiferentaCursInregistrata Difference(long id, byte source, decimal difference, string account, string? counter) =>
         new(id, source, Day, null, null, null, null, "EUR", 1000m, difference, false, account, false) { CompanyId = Database.CompanyId, CounterGlAccountCode = counter };
 

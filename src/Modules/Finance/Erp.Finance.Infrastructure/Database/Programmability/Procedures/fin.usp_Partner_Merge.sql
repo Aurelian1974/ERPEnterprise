@@ -15,7 +15,9 @@ BEGIN
     SET XACT_ABORT ON;
 
     -- Coloanele de partener filtrate aici au indecsi (cei lipsa, in migrarea 2026.12.267). Profilul si regulile de potrivire au index (CompanyId,
-    -- PartnerId, ...), cautat prin filtrul pe firme (SQL-16c, migrarea 2026.12.273), la fel dispozitiile si ordinele de plata (2026.12.287).
+    -- PartnerId, ...), la fel dispozitiile si ordinele de plata (SQL-16c; migrarile 2026.12.273 si 2026.12.287). Filtrul CompanyId IN (SELECT Id FROM
+    -- core.Company) nu impune insa cautarea in ei: serverul il elimina, fiindca cheia straina valida il face mereu adevarat, deci tabelele se pot parcurge
+    -- (R262). Profilul e cautat dupa cheie, cu firmele intr-o variabila tabel.
     -- Celelalte nu-l primesc: liniile de extras si randurile importului nu au CompanyId, iar regulile de mapare au CompanyId NULL pentru toate
     -- firmele (filtrul le-ar sari).
     DECLARE @K int = @KeptPartnerId, @M int = @MergedPartnerId, @Now datetime2(3) = SYSUTCDATETIME();
@@ -36,15 +38,38 @@ BEGIN
     WHERE p.PartnerId = @M AND l.MatchStatus IN (1, 2, 3);
 
     -- Profilul financiar: al celui unit trece in firma si rolul in care pastratul nu are; altfel ramane al pastratului, dar blocarea platilor
-    -- celui unit se pastreaza.
-    UPDATE k SET IsPaymentBlocked = 1, BlockReason = m.BlockReason, ModifiedAt = @Now, ModifiedBy = @UserId
-    FROM fin.PartnerFinanceProfile AS k
+    -- celui unit trece pe pastrat, cu motivul ei: cand era blocat si pastratul, motivele se alatura (core.fn_BlockReasonJoin, cel mult 500 de unitati
+    -- UTF-16; R159). Trecuta, nu mai ramane si pe profilul celui unit.
+    -- Intai se blocheaza cheile partenerului efectiv al grupului, chiar daca nu are profil, ca in fin.usp_PartnerFinanceProfile_Save (SP-16): altfel o
+    -- salvare facuta in acelasi timp si mutarea profilului s-ar astepta una pe alta.
+    DECLARE @Effective int = COALESCE((SELECT m.PartnerId FROM core.fn_PartnerMembers(@K) AS m
+                                       JOIN core.Partner AS p ON p.Id = m.PartnerId AND p.MergedIntoId IS NULL), @K);
+    DECLARE @Company TABLE (Id int PRIMARY KEY);
+    INSERT INTO @Company (Id) SELECT Id FROM core.Company;
+    DECLARE @Locked TABLE (Id int PRIMARY KEY);
+    INSERT INTO @Locked (Id)
+    SELECT f.Id
+    FROM @Company AS c
+    INNER LOOP JOIN fin.PartnerFinanceProfile AS f WITH (UPDLOCK, HOLDLOCK, FORCESEEK (UQ_PartnerFinanceProfile_CompanyId_PartnerId_Role (CompanyId, PartnerId)))
+        ON f.CompanyId = c.Id AND f.PartnerId = @Effective;
+    UPDATE k SET IsPaymentBlocked = 1, ModifiedAt = @Now, ModifiedBy = @UserId,
+        BlockReason = core.fn_BlockReasonJoin(CASE WHEN k.IsPaymentBlocked = 1 THEN k.BlockReason END, m.BlockReason, 500)
+    FROM @Company AS c
+    JOIN fin.PartnerFinanceProfile AS k WITH (FORCESEEK (UQ_PartnerFinanceProfile_CompanyId_PartnerId_Role (CompanyId, PartnerId)))
+        ON k.CompanyId = c.Id AND k.PartnerId = @K
     JOIN fin.PartnerFinanceProfile AS m ON m.CompanyId = k.CompanyId AND m.Role = k.Role AND m.PartnerId = @M
-    WHERE k.CompanyId IN (SELECT Id FROM core.Company) AND k.PartnerId = @K AND k.IsPaymentBlocked = 0 AND m.IsPaymentBlocked = 1;
+    WHERE m.IsPaymentBlocked = 1;
+    UPDATE m SET IsPaymentBlocked = 0, BlockReason = NULL, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM @Company AS c
+    JOIN fin.PartnerFinanceProfile AS m WITH (FORCESEEK (UQ_PartnerFinanceProfile_CompanyId_PartnerId_Role (CompanyId, PartnerId)))
+        ON m.CompanyId = c.Id AND m.PartnerId = @M
+    JOIN fin.PartnerFinanceProfile AS k ON k.CompanyId = m.CompanyId AND k.Role = m.Role AND k.PartnerId = @K
+    WHERE m.IsPaymentBlocked = 1;
     UPDATE p SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
-    FROM fin.PartnerFinanceProfile AS p
-    WHERE p.CompanyId IN (SELECT Id FROM core.Company) AND p.PartnerId = @M
-      AND NOT EXISTS (SELECT 1 FROM fin.PartnerFinanceProfile AS k WHERE k.CompanyId = p.CompanyId AND k.Role = p.Role AND k.PartnerId = @K);
+    FROM @Company AS c
+    JOIN fin.PartnerFinanceProfile AS p WITH (FORCESEEK (UQ_PartnerFinanceProfile_CompanyId_PartnerId_Role (CompanyId, PartnerId)))
+        ON p.CompanyId = c.Id AND p.PartnerId = @M
+    WHERE NOT EXISTS (SELECT 1 FROM fin.PartnerFinanceProfile AS k WHERE k.CompanyId = p.CompanyId AND k.Role = p.Role AND k.PartnerId = @K);
 
     -- Regulile.
     UPDATE fin.MatchingRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M;

@@ -414,11 +414,12 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
             });
         }
 
+        // Blocarea trecuta pe pastrat nu mai ramane si pe cel unit (R159); setarile lui raman pe randul lui, pastratul le are pe ale sale.
         var profiles = await QueryList<(int PartnerId, byte Role, byte Mode, bool Blocked, string? Reason)>("""
             SELECT PartnerId, Role, AutoAllocationMode AS Mode, IsPaymentBlocked AS Blocked, BlockReason AS Reason
             FROM fin.PartnerFinanceProfile WHERE CompanyId = @CompanyId AND PartnerId IN (@Kept, @Merged) ORDER BY PartnerId, Role
             """, new { Database.CompanyId, Kept = kept, Merged = merged });
-        Assert.Equal([(kept, (byte)1, (byte)1, true, "Litigiu deschis"), (kept, (byte)2, (byte)3, false, null), (merged, (byte)1, (byte)3, true, "Litigiu deschis")],
+        Assert.Equal([(kept, (byte)1, (byte)1, true, "Litigiu deschis"), (kept, (byte)2, (byte)3, false, null), (merged, (byte)1, (byte)3, false, null)],
             profiles);
         Assert.Equal((kept, true, "Alta firma"), await Query<(int, bool, string)>(
             "SELECT PartnerId, IsPaymentBlocked, BlockReason FROM fin.PartnerFinanceProfile WHERE CompanyId = @OtherCompanyId AND PartnerId IN (@Kept, @Merged)",
@@ -524,9 +525,12 @@ public sealed class SettlementIntegrationTests : FinanceTestBase, IClassFixture<
         Assert.Equal("FIN_COMMERCIAL_PAPER_DUPLICATE", (await Assert.ThrowsAsync<ErpException>(() => Send(new RegisterCommercialPaper(kept, PaperDirection.Received,
             PaperKind.Cheque, series, "1", null, null, "10", "RON", Day, Day.AddDays(60), null, [])))).Code);
         var codes = await QueryList<string>("SELECT Code FROM core.Partner WHERE Id IN (@Kept, @Merged) ORDER BY Id", new { Kept = kept, Merged = merged });
+        (string, OpeningItemRow) Row(int number, string code, string document, decimal amount) => (code, new OpeningItemRow(number, 0, PartnerRole.Customer, OpenItemKind.OpeningBalance,
+            document, document, new DateOnly(2026, 12, 15), new DateOnly(2026, 12, 15), "RON", 1m, amount, amount, 0m, false));
         var lookup = await InTransaction(sp => sp.GetRequiredService<IOpeningBalanceStore>().LookupAsync(Database.CompanyId,
-            [(1, codes[0], PartnerRole.Customer, "SI-R123"), (2, codes[1], PartnerRole.Customer, "SI-R123"), (3, codes[1], PartnerRole.Customer, "SI-NOU")], Ct));
-        Assert.Equal([(kept, true), (kept, true), (kept, false)], lookup.Rows.OrderBy(r => r.Key).Select(r => (r.Value.PartnerId!.Value, r.Value.Exists)));
+            [Row(1, codes[0], "SI-R123", 1m), Row(2, codes[1], "SI-R123", 2m), Row(3, codes[1], "SI-NOU", 1m), Row(4, codes[0], "SI-R123", 2m)], Ct));
+        Assert.Equal([(kept, kept, true), (merged, kept, true), (merged, kept, false), (kept, kept, false)],
+            lookup.Rows.Values.OrderBy(r => r.RowNumber).Select(r => (r.PartnerId!.Value, r.EffectivePartnerId!.Value, r.AlreadyImported)));
 
         // O factura sosita dupa unire pe cel unit isi pastreaza partenerul, fara sa-i faca un profil nou (il are deja pe al pastratului).
         await Query<int>("DELETE FROM fin.PartnerFinanceProfile WHERE CompanyId = @Company AND PartnerId = @Id; SELECT 1", new { Company = Database.CompanyId, Id = merged });

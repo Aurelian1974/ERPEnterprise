@@ -149,6 +149,8 @@ Comparații între soldul contabil și evidența operativă, la ultima zi a luni
 | `VatPending` (`4428`) | TVA neexigibilă din facturile cu TVA la încasare neîncasate, minus notele lor de credit. TVA-ul avizelor și al recepțiilor nefacturate și cel al mărfii la preț cu amănuntul stau tot pe `4428`, dar fără partener, și nu intră în comparație; o notă manuală pe `4428` fără partener apare ca diferență până la închiderea anului ei, apoi intră în soldul reportat fără partener (precizare din R125, 17.12.2026) | Pe partener | F3 |
 | `GoodsReceivedNotInvoiced` (`408` și analiticul `4428` pentru recepții) | NIR-urile nefacturate minus facturile nerecepționate, net și TVA (`IReceivedNotInvoiced`); include și DVI-urile și liniile de cost de achiziție validate și neconsumate de NIR sau de `CA` (precizare din Achiziții A6, 27.11.2026) | Pe partener | Achiziții A4, A6 (precizare din Achiziții A4, 27.11.2026) |
 
+Partidele se iau după data contabilă, ca notele lor, iar o alocare se numără de când sunt înregistrate ambele partide: factura unui furnizor cu data în octombrie, înregistrată în noiembrie, nu e o diferență a lunii octombrie, chiar dacă a fost plătită atunci (R162). La o factură în valută, diferența de curs a unei asemenea alocări e contată la data alocării, pe contul partenerului; până se numără alocarea, evidența operativă o ia separat. Fișa și soldurile partenerului rămân pe data documentului.
+
 Pentru fiecare diferență, ecranul arată documentele care o explică, găsite automat: documente validate dar necontate (din coadă), note manuale pe conturi controlate, partide fără notă. Toleranța e zero; diferențele de rotunjire au propria lor notă în C2.
 
 ### 3.5 Note de închidere (`PeriodClosingEntry`)
