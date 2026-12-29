@@ -124,6 +124,41 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         Assert.Equal((byte)InvoiceMatchStatus.Matched, (await Send(new GetSupplierInvoice(saved.Id))).Header.MatchStatus);
     }
 
+    /// <summary>NIR-ul facturat întreg nu se mai propune; linia eliberată de nota „se refacturează” (A5 4.11, R210) se propune din nou, cu cantitatea ei.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public async Task A_receipt_released_by_a_reinvoicing_credit_note_is_proposed_again()
+    {
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var (variant, uom) = await NewStockItem();
+        var code = Unique("IC-RF-");
+        await Send(new SaveSupplierItem(null, supplier, variant, false, code, "Apă plată 2 l", null, uom, null, null, null, true, null, 1, true, null));
+        var receipt = await ReceiptFrom(await SentOrder(supplier, await NewWarehouse(), OrderLine(variant, uom, 10m, 10m)), 0, 10m);
+        var vatPct = await Query<decimal>("SELECT [Percent] FROM core.VatRate WHERE Id = @Id", new { Id = receipt.Lines[0].VatRateId });
+        InvoiceHeaderInput Header() => new(Unique("RF "), Today, null, null, 4, null, null, null, null, null, null);
+        async Task<InboxLineDto> Received()
+        {
+            var imported = await Send(Upload(Xml(Unique("IC "), fiscal, vatPct, (code, "Apă plată 2 l", 4m, 10m))));
+            return (await Send(new GetInboxItem(Assert.Single(imported.Created)))).Lines.Single();
+        }
+
+        var generated = await Send(new GenerateSupplierInvoice(await TransactionId("FF-NIR"),
+            [.. new[] { 6m, 4m }.Select(q => new GenerationPick(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id, receipt.Lines[0].Id, q, null, null))], Header()));
+        await Send(new ValidateSupplierInvoice(generated.Id));
+        var before = await Received();
+        Assert.Equal((variant, null), (before.ItemVariantId!.Value, before.SourceDocumentId));
+
+        var credited = (await Send(new GetSupplierInvoice(generated.Id))).Lines.Single(l => l.Qty == 4m);
+        var note = await Send(new GenerateSupplierCreditNote(await TransactionId("FS-FF"),
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, generated.Id, credited.Id, 4m, null, null)], Header() with { CreditReason = CreditNoteReason.ToBeReinvoiced }));
+        Assert.Null((await Received()).SourceDocumentId);
+        await Send(new ValidateSupplierInvoice(note.Id));
+
+        var after = await Received();
+        Assert.Equal((PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id, receipt.Lines[0].Id), (after.SourceLineType, after.SourceDocumentId!.Value, after.SourceLineId!.Value));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.14-I3-A2")]
     public async Task An_invoice_downloaded_from_spv_enters_the_inbox_like_a_manual_upload_and_only_once()

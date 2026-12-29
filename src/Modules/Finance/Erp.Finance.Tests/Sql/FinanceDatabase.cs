@@ -5,6 +5,7 @@ using Erp.Core.Contracts;
 using Erp.Core.Infrastructure;
 using Erp.Core.Infrastructure.Licensing;
 using Erp.Finance.Application;
+using Erp.Finance.Application.Accounting;
 using Erp.Finance.Infrastructure;
 using Erp.Finance.Infrastructure.Events;
 using MediatR;
@@ -277,6 +278,18 @@ public abstract class FinanceTestBase(FinanceDatabase database)
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """, new { Code = Unique(codePrefix), Name = name, Type = type, Country = country, Address = address, City = city, County = county,
             FiscalCode = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture) });
+    }
+
+    /// <summary>Un centru de cost nou, implicit pe conturile de venituri si cheltuieli ale firmei (contarea lor il cere).</summary>
+    protected async Task CenterForIncomeAndExpense()
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        await connection.ExecuteAsync("""
+            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', @Center, N'General', 1, 1);
+            DECLARE @Value nvarchar(20) = CAST(SCOPE_IDENTITY() AS nvarchar(20));
+            DELETE FROM fin.CompanySetting WHERE CompanyId = @CompanyId AND Code = @Code;
+            INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@CompanyId, @Code, @Value, 1);
+            """, new { Database.CompanyId, Center = Unique("CC"), Code = PostingService.DefaultCostCenterSetting });
     }
 
     /// <summary>Cursul BNR al euro pentru o zi (pus sau inlocuit), cu multiplicatorul 1.</summary>

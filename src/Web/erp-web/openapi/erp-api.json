@@ -124388,6 +124388,9 @@
           }
         }
       },
+      "CreditNoteReason": {
+        "type": "integer"
+      },
       "CreditReleaseDto": {
         "required": [
           "id",
@@ -144961,6 +144964,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "creditReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CreditNoteReason"
+              }
             ]
           }
         }
@@ -198360,6 +198373,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "creditReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CreditNoteReason"
+              }
+            ]
           }
         }
       },

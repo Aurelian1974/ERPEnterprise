@@ -34,7 +34,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     public async Task The_full_reversal_of_a_partly_collected_invoice_reverses_the_invoice_entry_not_the_entry_of_the_vat_made_due()
     {
         await CenterForIncomeAndExpense();
-        var customer = await Partner("Client stornare TVI");
+        var customer = await NewPartner(name: "Client stornare TVI");
         var sale = Interlocked.Increment(ref sequence);
         var invoice = new FacturaEmisa(sale, customer, $"FV-{sale}", Day, Day, "RON", 1m, 121m, 121m, 21m, 21m, true, false, null, false,
             [new InvoiceDueDate(Day.AddDays(30), 121m)], null, null, EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId };
@@ -63,7 +63,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     {
         // Normele Codului fiscal, pct. 32 alin. (5): factura 5.000 + 1.000 TVA, incasare 2.000, reducere de 10% (-500 - 100 TVA), apoi restul de 3.400.
         await CenterForIncomeAndExpense();
-        var customer = await Partner("Client exemplul din norme");
+        var customer = await NewPartner(name: "Client exemplul din norme");
         var sale = await Sale(customer, 6000m, 1000m, false, null);
         await Pay(customer, PartnerRole.Customer, 2000m, sale.Item);
         var credit = await Sale(customer, -600m, -100m, true, sale.Id, partial: true);
@@ -80,7 +80,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     public async Task The_full_reversal_of_a_partly_collected_invoice_makes_the_collected_vat_negative_at_the_reversal_date()
     {
         await CenterForIncomeAndExpense();
-        var customer = await Partner("Client stornare încasată");
+        var customer = await NewPartner(name: "Client stornare încasată");
         var sale = await Sale(customer, 121m, 21m, false, null);
         await Pay(customer, PartnerRole.Customer, 60.5m, sale.Item);
         await PostExigible(sale.Id);
@@ -98,7 +98,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     public async Task A_credit_note_on_a_fully_paid_supplier_invoice_reduces_the_deducted_vat_at_its_date()
     {
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor plătit integral");
+        var supplier = await NewPartner(name: "Furnizor plătit integral");
         var purchase = await Purchase(supplier, 242m, 42m, false, null);
         await Pay(supplier, PartnerRole.Supplier, 242m, purchase.Item);
         var credit = await Purchase(supplier, -121m, -21m, true, purchase.Id, partial: true);
@@ -114,7 +114,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     public async Task A_supplier_invoice_with_half_deductible_vat_makes_due_only_the_deductible_vat_over_the_payments()
     {
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor cu TVA nedeductibil");
+        var supplier = await NewPartner(name: "Furnizor cu TVA nedeductibil");
         var before = await PendingDeductible();
         var purchase = await Purchase(supplier, 242m, 42m, false, null, deductible: 21m);
         await Pay(supplier, PartnerRole.Supplier, 121m, purchase.Item);
@@ -132,7 +132,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     public async Task A_credit_note_on_a_half_paid_invoice_with_half_deductible_vat_reverses_only_the_deductible_vat_made_due()
     {
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor nedeductibil creditat");
+        var supplier = await NewPartner(name: "Furnizor nedeductibil creditat");
         var purchase = await Purchase(supplier, 242m, 42m, false, null, deductible: 21m);
         await Pay(supplier, PartnerRole.Supplier, 121m, purchase.Item);
         var credit = await Purchase(supplier, -242m, -42m, true, purchase.Id, partial: true, deductible: -21m);
@@ -148,7 +148,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     public async Task A_full_credit_note_on_an_unpaid_invoice_with_half_deductible_vat_takes_only_the_deductible_vat_off_the_pending_vat()
     {
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor nedeductibil neplătit");
+        var supplier = await NewPartner(name: "Furnizor nedeductibil neplătit");
         var purchase = await Purchase(supplier, 242m, 42m, false, null, deductible: 21m);
         var credit = await Purchase(supplier, -242m, -42m, true, purchase.Id, partial: true, deductible: -21m);
         await PostExigible(purchase.Id, credit.Id);
@@ -165,7 +165,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         // Serviciu 100 + 21 TVA, deductibil 50% (10,50 pe 4428), si regularizarea unui avans de -80 - 16,80 TVA: factura de 24,20 lei, cu TVA 4,20 lei,
         // pune pe 4428 suma de -6,30 lei, care devine exigibila (negativ) la plata.
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor cu avans regularizat");
+        var supplier = await NewPartner(name: "Furnizor cu avans regularizat");
         var purchase = await Purchase(supplier, 24.2m, 4.2m, false, null, deductible: -6.3m,
             components: [new("Total", 24.2m, 24.2m), new("Net", 110.5m, 110.5m), new("Advance", -80m, -80m), new("Vat", -6.3m, -6.3m)]);
         await Pay(supplier, PartnerRole.Supplier, 24.2m, purchase.Item);
@@ -186,7 +186,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         // Factura finala de 24,20 lei, cu -6,30 lei pe 4428 (ca mai sus), platita integral sau pe jumatate, apoi stornata integral: nota anuleaza
         // si TVA-ul devenit exigibil negativ, deci exigibilul net e 0.
         await CenterForIncomeAndExpense();
-        var supplier = await Partner($"Furnizor stornat {paid}");
+        var supplier = await NewPartner(name: $"Furnizor stornat {paid}");
         var purchase = await Purchase(supplier, 24.2m, 4.2m, false, null, deductible: -6.3m,
             components: [new("Total", 24.2m, 24.2m), new("Net", 110.5m, 110.5m), new("Advance", -80m, -80m), new("Vat", -6.3m, -6.3m)]);
         await Pay(supplier, PartnerRole.Supplier, paid, purchase.Item);
@@ -204,7 +204,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     {
         // R165. Linii 200 + 18 TVA si avans regularizat -100 - 21 TVA: total 97, TVA -3, baza 100 (nu 94 = |97| - |-3|), la client si la furnizor.
         await CenterForIncomeAndExpense();
-        var partner = await Partner("Partener cu TVA de semn opus");
+        var partner = await NewPartner(name: "Partener cu TVA de semn opus");
         var sale = await Sale(partner, 97m, -3m, false, null);
         await Pay(partner, PartnerRole.Customer, 97m, sale.Item);
         var purchase = await Purchase(partner, 97m, -3m, false, null);
@@ -223,7 +223,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         // R165. Factura de 97 lei cu TVA -3 (baza 100), incasata in doua transe de 48,50: prima ia proportia (48,50 × 100 / 97 = 50 si
         // 48,50 × -3 / 97 = -1,50; pe |97| - |-3| baza iesea 47), a doua restul. La client si la furnizor.
         await CenterForIncomeAndExpense();
-        var partner = await Partner("Partener cu încasări parțiale");
+        var partner = await NewPartner(name: "Partener cu încasări parțiale");
         var sale = await Sale(partner, 97m, -3m, false, null);
         await Pay(partner, PartnerRole.Customer, 48.5m, sale.Item);
         await Pay(partner, PartnerRole.Customer, 48.5m, sale.Item);
@@ -243,7 +243,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         // testul apara semnul de o formula care l-ar pierde). Incasarea de 2 lei ia proportia (2 × -5 / 4,45 = -2,25 si
         // 2 × 9,45 / 4,45 = 4,25), iar cea care inchide factura, restul.
         await CenterForIncomeAndExpense();
-        var customer = await Partner("Client cu baza negativă");
+        var customer = await NewPartner(name: "Client cu baza negativă");
         var sale = await Sale(customer, 4.45m, 9.45m, false, null);
         await Pay(customer, PartnerRole.Customer, 2m, sale.Item);
         await Pay(customer, PartnerRole.Customer, 2.45m, sale.Item);
@@ -258,7 +258,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         // R165. Factura de 97 lei cu TVA -3 (baza 100). Neincasata, o nota partiala de -48,50 cu TVA +1,50 scade baza cu 50: incasarea care o inchide
         // face exigibil restul (50 si -1,50; inainte baza iesea 47). Incasata integral si apoi stornata, nota anuleaza baza de 100 (inainte 94).
         await CenterForIncomeAndExpense();
-        var customer = await Partner("Client cu note pe TVA de semn opus");
+        var customer = await NewPartner(name: "Client cu note pe TVA de semn opus");
         var unpaid = await Sale(customer, 97m, -3m, false, null);
         var partial = await Sale(customer, -48.5m, 1.5m, true, unpaid.Id, partial: true);
         await Pay(customer, PartnerRole.Customer, 48.5m, unpaid.Item);
@@ -270,7 +270,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         Assert.Equal([(paid.Item, 100m, -3m), (reversal.Item, -100m, 3m)], await VatCash(paid.Item, reversal.Item));
 
         // La furnizor, aceeasi nota partiala: partida are sumele cu semn schimbat, baza scazuta ramane 50.
-        var supplier = await Partner("Furnizor cu notă pe TVA de semn opus");
+        var supplier = await NewPartner(name: "Furnizor cu notă pe TVA de semn opus");
         var purchase = await Purchase(supplier, 97m, -3m, false, null);
         var credit = await Purchase(supplier, -48.5m, 1.5m, true, purchase.Id, partial: true);
         await Pay(supplier, PartnerRole.Supplier, 48.5m, purchase.Item);
@@ -283,7 +283,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     {
         // R162. Factura din octombrie, neplatita (TVA 42 pe 4428), si nota ei de credit cu data documentului tot in octombrie, dar inregistrata in noiembrie.
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor cu notă înregistrată mai târziu");
+        var supplier = await NewPartner(name: "Furnizor cu notă înregistrată mai târziu");
         var october = await PendingDeductible(October);
         var november = await PendingDeductible(November);
         var purchase = await Purchase(supplier, 242m, 42m, false, null);
@@ -300,7 +300,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     {
         // R162. Doua facturi din octombrie, inregistrate in noiembrie, prima platita in octombrie: la 31.10 in contabilitate sunt numai plata si TVA-ul ei exigibil.
         await CenterForIncomeAndExpense();
-        var supplier = await Partner("Furnizor cu factură înregistrată mai târziu");
+        var supplier = await NewPartner(name: "Furnizor cu factură înregistrată mai târziu");
         var purchase = await Purchase(supplier, 242m, 42m, false, null, booked: new DateOnly(2026, 11, 3));
         await Pay(supplier, PartnerRole.Supplier, 242m, purchase.Item);
         await PostPayment(supplier, 242m);
@@ -325,7 +325,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     {
         await CenterForIncomeAndExpense();
         var rate = decimal.Parse(paidAt, System.Globalization.CultureInfo.InvariantCulture);
-        var partner = await Partner("Partener în valută");
+        var partner = await NewPartner(name: "Partener în valută");
         var id = Interlocked.Increment(ref sequence);
         var booked = new DateOnly(2026, 11, 3);
         long item;
@@ -500,23 +500,4 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
     private Task Pay(int partner, PartnerRole role, decimal amount, long item, string currency = "RON", decimal rate = 1m) => InTransaction(sp => sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(
         new PaymentSettlementRequest(Database.CompanyId, partner, role, "Finance.CashDocument", Interlocked.Increment(ref sequence), "", $"CH-{sequence}", Day.AddDays(1), currency,
             rate, amount, amount * rate, false, [new SettlementTarget(item, null)], false), Ct));
-
-    private async Task CenterForIncomeAndExpense()
-    {
-        var center = await Query<int>("""
-            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', @Code, N'General', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Database.CompanyId, Code = Unique("TV") });
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        await connection.ExecuteAsync("""
-            DELETE FROM fin.CompanySetting WHERE CompanyId = @CompanyId AND Code = @Code;
-            INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@CompanyId, @Code, @Value, 1);
-            """, new { Database.CompanyId, Code = PostingService.DefaultCostCenterSetting, Value = center.ToString(System.Globalization.CultureInfo.InvariantCulture) });
-    }
-
-    private Task<int> Partner(string name) => Query<int>("""
-        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-        VALUES (@Code, @name, 1, @Fiscal, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
-        SELECT CAST(SCOPE_IDENTITY() AS int);
-        """, new { Code = Unique("TS-"), name, Fiscal = Unique("RO8") });
 }

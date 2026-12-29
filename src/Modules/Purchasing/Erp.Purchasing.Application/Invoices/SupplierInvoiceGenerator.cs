@@ -23,6 +23,8 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
     {
         ArgumentNullException.ThrowIfNull(picks);
         var companyId = context.CompanyId;
+        // Sursele înaintea numărului documentului furnizorului (verificat unic la salvare, cu blocarea numărului vecin), ca la validare și la stornare (SP-16, R210).
+        await links.LockSourcesAsync(picks.Select(p => (p.SourceDocumentType, p.SourceDocumentId)), ct).ConfigureAwait(false);
         var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         var rows = picks.Count == 0 ? [] : await store.GetSourceLinesAsync(companyId, picks, ct).ConfigureAwait(false);
         if (rows.Count != picks.Count)

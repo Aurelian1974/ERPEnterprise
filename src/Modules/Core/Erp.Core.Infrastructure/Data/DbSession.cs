@@ -118,8 +118,11 @@ public sealed class DbTransactionRunner(IUnitOfWork unit) : IDbTransactionRunner
     }
 }
 
-/// <summary>SP-17: deadlock (1205) si expirarea blocarii (1222) se reincearca.</summary>
+/// <summary>
+/// SP-17: deadlock (1205) si expirarea blocarii (1222) se reincearca. Deadlock-ul pe blocarea surselor nu vine ca 1205, ci ca 50006 cu starea 3
+/// (core.usp_DocumentLink_Lock).
+/// </summary>
 public sealed class SqlServerTransientFailures : ITransientFailureDetector
 {
-    public bool IsTransient(Exception exception) => exception is SqlException { Number: 1205 or 1222 };
+    public bool IsTransient(Exception exception) => exception is SqlException { Number: 1205 or 1222 } or SqlException { Number: 50006, State: 3 };
 }

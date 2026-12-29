@@ -28,7 +28,7 @@ import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, returnApi, returnKeys, returnL
 import { dateTimeText } from './OrderPage';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
-import { parseDecimal, problemText } from './purchasingApi';
+import { invalidOptional, parseDecimal, problemText } from './purchasingApi';
 import {
   DECISION_LABEL,
   DISCREPANCY_LABEL,
@@ -160,9 +160,8 @@ function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
 type LineDrafts = Readonly<Record<number, LineDraft>>;
 const draftsOf = (receipt: ReceiptDetail): LineDrafts => Object.fromEntries(receipt.lines.map((l) => [l.id, draftOfLine(receipt, l)]));
 
-const isUnreadable = (text: string) => text.trim() !== '' && Number.isNaN(parseDecimal(text));
 /** Textul dintr-un camp al liniei care nu se poate citi: opreste salvarea, altfel cantitatea ar pleca zero, iar pretul ar ramane cel vechi. */
-const unreadableOf = (d: LineDraft) => [d.counted, d.refused, d.price, ...d.tracking.map((x) => x.qty)].find(isUnreadable);
+const unreadableOf = (d: LineDraft) => [d.counted, d.refused, d.price, ...d.tracking.map((x) => x.qty)].find(invalidOptional);
 
 /** Ce se trimite la salvare: cantitatile si urmarirea, cu pretul doar cand utilizatorul il poate modifica (altfel ramane cel al sursei). */
 export function toSaveReceipt(receipt: ReceiptDetail, drafts: LineDrafts, canEditPrice: boolean, rowVersion: string): SaveReceipt {
@@ -566,7 +565,15 @@ function ReturnForm({
   const [reason, setReason] = useState('');
   const guard = useDraftGuard([returnable.map((l) => quantities[l.id] ?? '').filter((q) => q !== ''), reason], ACTION_FORM);
   const picks = returnPicks(receiptId, returnable, quantities);
+  const stopped = useErrorStop();
+  const isWrong = (l: ReceiptLine) => invalidOptional(quantities[l.id] ?? '');
+  const hasWrong = returnable.some(isWrong);
   const create = async () => {
+    // O cantitate scrisă greșit oprește crearea; altfel returul ar pleca fără linia ei.
+    if (stopped(hasWrong)) {
+      fail(t('purch.return.qtyInvalid'));
+      return;
+    }
     let returnId = 0;
     const done = await act(
       async () => {
@@ -615,6 +622,7 @@ function ReturnForm({
                   className="cell-input num"
                   inputMode="decimal"
                   aria-label={t('purch.return.qtyOf', { item: l.variantCode })}
+                  aria-invalid={isWrong(l)}
                   value={quantities[l.id] ?? ''}
                   onChange={(e) => setQuantities({ ...quantities, [l.id]: e.target.value })}
                 />
@@ -631,7 +639,12 @@ function ReturnForm({
         <button type="button" className="btn" disabled={busy} onClick={onClose}>
           {t('common.cancel')}
         </button>
-        <button type="button" className="btn primary" disabled={busy || picks.length === 0 || reason.trim() === ''} onClick={() => void create()}>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || (picks.length === 0 && !hasWrong) || reason.trim() === ''}
+          onClick={() => void create()}
+        >
           {t('purch.return.act.create')}
         </button>
       </div>

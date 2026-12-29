@@ -32,7 +32,7 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
     {
         // Linie 100 + 21 si regularizarea avansului -100 - 21, la aceeasi cota: total 0, TVA 0; emitentul nu trimite componenta de TVA (e 0).
         await CenterForIncomeAndExpense();
-        var partner = await Partner($"Avans integral {customer} {vatOnCollection}");
+        var partner = await NewPartner(name: $"Avans integral {customer} {vatOnCollection}");
         var id = Interlocked.Increment(ref sequence);
         AccountingComponent[] components =
         [
@@ -58,13 +58,13 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
     {
         // Linie 100 + 21 (21%) si avans -109,01 - 11,99 (11%): total 0, TVA 9,01. Fara TVA la incasare, TVA-ul e exigibil la factura.
         await CenterForIncomeAndExpense();
-        var partner = await Partner($"Total zero cu TVA {customer}");
+        var partner = await NewPartner(name: $"Total zero cu TVA {customer}");
         var id = Interlocked.Increment(ref sequence);
         AccountingComponent[] components =
         [
             new("Total", 0m, 0m) { PartnerId = partner }, new("Net", 100m, 100m) { VatRateCode = "S21" },
-            new("Advance", -109.01m, -109.01m) { PartnerId = partner, VatRateCode = "S11" },
-            new("Vat", 21m, 21m) { VatRateCode = "S21" }, new("Vat", -11.99m, -11.99m) { VatRateCode = "S11" },
+            new("Advance", -109.01m, -109.01m) { PartnerId = partner, VatRateCode = "R11" },
+            new("Vat", 21m, 21m) { VatRateCode = "S21" }, new("Vat", -11.99m, -11.99m) { VatRateCode = "R11" },
         ];
 
         Assert.Equal(0, await Register(customer, id, partner, 9.01m, false));
@@ -73,6 +73,7 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
         Assert.Equal(0, await OpenItems(customer, id));
         Assert.Equal((1, 0m), await Entry(customer, id));
         Assert.Equal((2, -9.01m, 9.01m), await VatRows(customer, id));
+        Assert.Equal([(11m, -109.01m, -11.99m), (21m, 100m, 21m)], await VatRowsByRate(customer, id));
     }
 
     // Clientul: TVA-ul facturii. Furnizorul, cum il trimit Achizitiile: TVA-ul trecut pe 4428 (VatOnCollectionAmountRon), fie egal cu al facturii,
@@ -84,7 +85,7 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
     [InlineData(false, 0, -10.5)]
     public async Task A_zero_total_invoice_with_vat_on_collection_left_over_is_refused_with_the_reason(bool customer, double vat, double? onCollection)
     {
-        var partner = await Partner($"Total zero cu TVA la încasare {customer} {vat}");
+        var partner = await NewPartner(name: $"Total zero cu TVA la încasare {customer} {vat}");
         var id = Interlocked.Increment(ref sequence);
 
         var refused = await Assert.ThrowsAsync<ErpException>(() => Register(customer, id, partner, (decimal)vat, true, (decimal?)onCollection));
@@ -99,7 +100,7 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
     public async Task A_zero_total_supplier_invoice_whose_vat_is_entirely_non_deductible_has_no_open_item_and_is_not_refused()
     {
         // TVA-ul facturii 9,01, integral nedeductibil: pe 4428 nu trece nimic, deci nu ramane TVA care sa astepte o plata.
-        var partner = await Partner("Total zero cu TVA nedeductibil");
+        var partner = await NewPartner(name: "Total zero cu TVA nedeductibil");
         var id = Interlocked.Increment(ref sequence);
 
         Assert.Equal(0, await Register(false, id, partner, 9.01m, true, 0m));
@@ -110,7 +111,7 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
     [Trait("Criteriu", "02.02-F3-4.7")]
     public async Task A_zero_total_penalty_invoice_is_refused_so_its_calculation_is_not_left_uninvoiced_in_silence()
     {
-        var partner = await Partner("Penalități cu total zero");
+        var partner = await NewPartner(name: "Penalități cu total zero");
         var id = Interlocked.Increment(ref sequence);
 
         var refused = await Assert.ThrowsAsync<ErpException>(() => InTransaction(sp =>
@@ -163,27 +164,18 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
         WHERE e.CompanyId = @CompanyId AND e.SourceDocumentType = @Type AND e.SourceDocumentId = @id AND e.SourceKind = 1
         """, new { Database.CompanyId, Type = Type(customer), id });
 
+    /// <summary>Randurile documentului din jurnalul de TVA: procentul cotei, baza si TVA-ul, in ordinea cotei.</summary>
+    private async Task<IReadOnlyList<(decimal, decimal, decimal)>> VatRowsByRate(bool customer, long id)
+    {
+        await using var connection = new SqlConnection(Database.ConnectionString);
+        return [.. await connection.QueryAsync<(decimal, decimal, decimal)>("""
+            SELECT VatRatePercent, BaseRon, VatRon FROM fin.VatEntry
+            WHERE CompanyId = @CompanyId AND SourceDocumentType = @Type AND SourceDocumentId = @id ORDER BY VatRatePercent
+            """, new { Database.CompanyId, Type = Type(customer), id })];
+    }
+
     private Task<(int, decimal, decimal)> VatRows(bool customer, long id) => Query<(int, decimal, decimal)>("""
         SELECT COUNT(*), ISNULL(SUM(BaseRon), 0), ISNULL(SUM(VatRon), 0) FROM fin.VatEntry
         WHERE CompanyId = @CompanyId AND SourceDocumentType = @Type AND SourceDocumentId = @id
         """, new { Database.CompanyId, Type = Type(customer), id });
-
-    private async Task CenterForIncomeAndExpense()
-    {
-        var center = await Query<int>("""
-            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', @Code, N'General', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Database.CompanyId, Code = Unique("ZT") });
-        await using var connection = new SqlConnection(Database.ConnectionString);
-        await connection.ExecuteAsync("""
-            DELETE FROM fin.CompanySetting WHERE CompanyId = @CompanyId AND Code = @Code;
-            INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@CompanyId, @Code, @Value, 1);
-            """, new { Database.CompanyId, Code = PostingService.DefaultCostCenterSetting, Value = center.ToString(System.Globalization.CultureInfo.InvariantCulture) });
-    }
-
-    private Task<int> Partner(string name) => Query<int>("""
-        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-        VALUES (@Code, @name, 1, @Fiscal, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
-        SELECT CAST(SCOPE_IDENTITY() AS int);
-        """, new { Code = Unique("ZT-"), name, Fiscal = Unique("RO7") });
 }

@@ -33,7 +33,7 @@ public sealed class VatOnCollectionReconciliationIntegrationTests : FinanceTestB
     public async Task Pending_vat_of_posted_invoices_matches_the_open_items_by_partner_and_ignores_uninvoiced_deliveries_and_receipts()
     {
         await CenterForIncomeAndExpense();
-        var (customer, supplier) = (await Partner("Client TVI"), await Partner("Furnizor TVI"));
+        var (customer, supplier) = (await NewPartner(name: "Client TVI"), await NewPartner(name: "Furnizor TVI"));
 
         // TVA-ul avizului si al receptiei nefacturate: pe 4428, fara partener, la o firma care poate nici nu are TVA la incasare.
         await Post("LivrareEfectuata", "Sales.DeliveryNote", customer, [], C("Net", 100m), C("Vat", 21m));
@@ -87,7 +87,7 @@ public sealed class VatOnCollectionReconciliationIntegrationTests : FinanceTestB
     public async Task A_credit_note_lowers_the_pending_vat_and_a_manual_entry_without_partner_stays_visible()
     {
         await CenterForIncomeAndExpense();
-        var customer = await Partner("Client cu notă de credit");
+        var customer = await NewPartner(name: "Client cu notă de credit");
         foreach (var (total, vat, reversal) in new[] { (1210m, 210m, false), (-121m, -21m, true) })
         {
             var id = Interlocked.Increment(ref sequence);
@@ -115,7 +115,7 @@ public sealed class VatOnCollectionReconciliationIntegrationTests : FinanceTestB
     {
         // Anul 2025 e numai al acestui test; soldurile lui trec in 2026, anul celorlalte.
         await CenterForIncomeAndExpense();
-        var (customer, supplier) = (await Partner("Client an vechi"), await Partner("Furnizor an vechi"));
+        var (customer, supplier) = (await NewPartner(name: "Client an vechi"), await NewPartner(name: "Furnizor an vechi"));
         var day = new DateOnly(2025, 11, 5);
         await Send(new CreateFiscalYear(2025));
         await Send(new CreateFiscalYear(2026));
@@ -223,24 +223,6 @@ public sealed class VatOnCollectionReconciliationIntegrationTests : FinanceTestB
     private Task Pay(int partner, PartnerRole role, decimal amount, long item) => InTransaction(sp => sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(
         new PaymentSettlementRequest(Database.CompanyId, partner, role, "Finance.CashDocument", Interlocked.Increment(ref sequence), "", $"CH-{sequence}", Day.AddDays(1), "RON", 1m,
             amount, amount, false, [new SettlementTarget(item, null)], false), Ct));
-
-    private async Task CenterForIncomeAndExpense()
-    {
-        var center = await Query<int>("""
-            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', @Code, N'General', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Database.CompanyId, Code = Unique("TV") });
-        await Execute("""
-            DELETE FROM fin.CompanySetting WHERE CompanyId = @CompanyId AND Code = @Code;
-            INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@CompanyId, @Code, @Value, 1);
-            """, new { Database.CompanyId, Code = PostingService.DefaultCostCenterSetting, Value = center.ToString(System.Globalization.CultureInfo.InvariantCulture) });
-    }
-
-    private Task<int> Partner(string name) => Query<int>("""
-        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive, CreatedBy)
-        VALUES (@Code, @name, 1, @Fiscal, 1, 1, 1, N'Str. Mare 1', N'Cluj-Napoca', N'CJ', 'RO', 1, 1);
-        SELECT CAST(SCOPE_IDENTITY() AS int);
-        """, new { Code = Unique("TV-"), name, Fiscal = Unique("RO9") });
 
     private async Task Execute(string sql, object parameters)
     {

@@ -12,6 +12,7 @@ import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
 import { GroupInvoiceMatches } from '../fixedAssets/GroupTransferPanels';
+import { CreditNotePanel } from './CreditNotePanel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
 import { moneyText } from './ordersApi';
@@ -20,6 +21,7 @@ import { problemText } from './purchasingApi';
 import { trailKeys } from './trailApi';
 import {
   BLOCK_REASON_LABEL,
+  CREDIT_REASON_LABEL,
   INBOX_STATUS_LABEL,
   INBOX_STATUS_PILL,
   INVOICE_KIND_LABEL,
@@ -428,8 +430,8 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const leave = useLeave();
   const currentUser = useCurrentUser().data;
   const permissions = currentUser?.permissions ?? [];
-  const { run, error, busy } = useServerAction(invoiceKeys.all, trailKeys.all);
-  const { round, leaveForms } = useDocumentForms<never>();
+  const { run, error, setError, busy } = useServerAction(invoiceKeys.all, trailKeys.all);
+  const { form, round, show, leaveForms } = useDocumentForms<'credit'>();
   const [reason, setReason] = useState('');
   // Ajustare la randare (UI-19): motivul scris pentru o stare (respingerea) nu trece la actiunile starii urmatoare (stornarea).
   const stage = `${h.status}/${h.approvalStatus}`;
@@ -443,7 +445,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const matches = invoice.matches ?? [];
   const label = invoiceLabel(h.number, h.supplierDocNo);
   const can = (p: string) => permissions.includes(p);
-  /** Actiunile care duc factura salvata in alta stare: datele de comert exterior incepute in panoul lor se pierd numai cu acordul utilizatorului (UI-18). */
+  /** Actiunile care duc factura salvata in alta stare: datele de comert exterior si nota de credit incepute se pierd numai cu acordul utilizatorului (UI-18). */
   const actOnSaved = (work: () => void) => leaveForms(undefined, work);
   const decideReason = reason.trim() === '' ? null : reason.trim();
   const reverse = async () => {
@@ -460,6 +462,8 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const cancel = async () => {
     if (await run(() => invoiceApi.cancel(h.id), 'purch.invoice.cancelledDone')) leave('/achizitii/facturi');
   };
+  // Nota de credit din factură (FS-FF): numai din factura sau factura de avans validată, nu din altă notă sau din stornarea internă.
+  const canCredit = validated && h.docKind !== 3 && !h.isInternalReversal && can('Purch.Invoice.Edit');
 
   return (
     <div className="page wide purchasing-page">
@@ -503,6 +507,9 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           {h.isVatOnCollection && <> · {t('purch.invoice.vatOnCollection')}</>}
           {h.approvalStatus === 1 && <> · {t('purch.invoice.inApproval')}</>}
           {h.approvalStatus === 2 && <> · {t('purch.invoice.approved')}</>}
+          {h.creditReason !== null && h.creditReason !== undefined && (
+            <> · {t('purch.invoice.credit.reasonOf', { reason: t(CREDIT_REASON_LABEL[h.creditReason] ?? 'purch.invoice.credit.reason.1') })}</>
+          )}
         </p>
         <ErrorBanner message={error} />
         <div className="actions">
@@ -581,6 +588,11 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
               {t('purch.invoice.act.reverse')}
             </button>
           )}
+          {canCredit && form !== 'credit' && (
+            <button type="button" className="btn" disabled={busy} onClick={() => show('credit')}>
+              {t('purch.invoice.credit.act.open')}
+            </button>
+          )}
           {draft && can('Purch.Invoice.Edit') && (
             <button type="button" className="btn danger" disabled={busy} onClick={() => actOnSaved(() => void cancel())}>
               {t('purch.invoice.act.cancel')}
@@ -594,6 +606,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             onChange={(e) => setReason(e.target.value)}
           />
         </div>
+        {canCredit && form === 'credit' && <CreditNotePanel invoice={invoice} busy={busy} run={run} fail={setError} onClose={() => show(undefined)} />}
         <table className="simple">
           <thead>
             <tr>

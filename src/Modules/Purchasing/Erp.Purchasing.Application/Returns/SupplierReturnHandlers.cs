@@ -275,8 +275,8 @@ internal sealed class SaveSupplierReturnHandler(ISupplierReturnStore store, Supp
     }
 }
 
-internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, IDocumentLinkService links, IStockLedger ledger, INumberSeriesService numbers,
-    IWarehouseLookup warehouses, IPeriodLock periods, Settings.IPurchaseSettingsStore settings, IOutbox outbox, IPrecisionService precision, ICurrentContext context, TimeProvider time,
+internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, IPurchaseDocumentLock documents, IDocumentLinkService links, IStockLedger ledger,
+    INumberSeriesService numbers, IWarehouseLookup warehouses, IPeriodLock periods, Settings.IPurchaseSettingsStore settings, IOutbox outbox, IPrecisionService precision, ICurrentContext context, TimeProvider time,
     IAuditScope audit) : ICommandHandler<ValidateSupplierReturn, SupplierReturnValidated>
 {
     private const string MovementType = "RETURN_TO_SUPPLIER";
@@ -284,6 +284,8 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
     public async Task<SupplierReturnValidated> Handle(ValidateSupplierReturn request, CancellationToken cancellationToken)
     {
         var companyId = context.CompanyId;
+        // Returul și NIR-urile lui, blocate înaintea citirii: cantitatea facturată a liniilor (TVA-ul nefacturat) nu se schimbă până la commit (R210, A5 4.11).
+        await documents.LockAsync(companyId, PurchaseDocumentTypes.SupplierReturn, request.Id, cancellationToken).ConfigureAwait(false);
         var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
         var h = detail.Header;

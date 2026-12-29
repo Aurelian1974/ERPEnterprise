@@ -4,8 +4,9 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierReturn_ReceiptLines
 AS
 BEGIN
     -- Liniile de NIR de returnat (02.04, A4 4.11), cu randurile lor de urmarire: pretul, costul si TVA-ul liniei, lotul si seria randului, cantitatea deja returnata din rand
-    -- (ciorne si validate), cea returnata validat din linie si cea facturata a liniei (legaturile INVOICE active), ca handlerul sa imparta cantitatea pe loturi si sa
-    -- calculeze TVA-ul nefacturat. Doar NIR-urile validate, nestornate, ale firmei. @LineIds = liniile de NIR cerute (core.BigIdList).
+    -- (ciorne si validate), cea returnata validat din linie si cea facturata a liniei, ca handlerul sa imparta cantitatea pe loturi si sa calculeze TVA-ul nefacturat.
+    -- Facturat (InvoicedBase) = legaturile INVOICE active; linia receptionata dintr-o factura (GoodsReceiptLineSource) e facturata toata: NIR-ul ei nu a pus TVA pe
+    -- 4428 (A4 4.7), deci nici returul nu are ce scoate. Doar NIR-urile validate, nestornate, ale firmei. @LineIds = liniile de NIR cerute (core.BigIdList).
     -- Cifrele (SP-29): GoodsReceipt.Status 3 Validat; SupplierReturn.Status 1 Ciorna, 3 Validat; core.DocumentLink.State 2 legatura activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -17,9 +18,11 @@ BEGIN
                    WHERE x.SourceTrackingId = t.Id AND sr.[Status] IN (1, 3)), 0) AS ReturnedBase,
            ISNULL((SELECT SUM(x.QtyBase) FROM purch.SupplierReturnLine AS x JOIN purch.SupplierReturn AS sr ON sr.Id = x.ReturnId
                    WHERE x.SourceReceiptLineId = l.Id AND sr.[Status] = 3), 0) AS LineReturnedValidatedBase,
-           ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d
-                   WHERE d.SourceModule = 'purch' AND d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceLineId = l.Id AND d.ConsumptionGroup = 'INVOICE'
-                     AND d.State = 2), 0) AS InvoicedBase
+           CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLineSource AS s WHERE s.LineId = l.Id AND s.SourceDocumentType = 'Purchasing.SupplierInvoice')
+                THEN l.AcceptedQtyBase
+                ELSE ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d
+                             WHERE d.SourceModule = 'purch' AND d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceLineId = l.Id AND d.ConsumptionGroup = 'INVOICE'
+                               AND d.State = 2), 0) END AS InvoicedBase
     FROM purch.GoodsReceiptLine AS l
     JOIN purch.GoodsReceipt AS r ON r.Id = l.ReceiptId
     JOIN core.VatRate AS vr ON vr.Id = l.VatRateId

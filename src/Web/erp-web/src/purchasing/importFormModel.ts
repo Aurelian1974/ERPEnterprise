@@ -1,7 +1,7 @@
 import { decimalOf, decimalOrNull } from '../format/money';
 import type { components } from '../api/schema';
 import type { TextKey } from '../i18n';
-import { decimalText, parseDecimal } from './purchasingApi';
+import { decimalText, invalidOptional, parseDecimal } from './purchasingApi';
 import type { CustomsDetail, ImportShipment, InvoiceTrade } from './importApi';
 
 // Formularele de editare ale importului (02.04 A6): liniile DVI-ului, datele de comerț exterior ale facturii, ratele vamale, grupurile de țări și dosarul de import.
@@ -21,7 +21,6 @@ const code = (value: string) => (value.trim() === '' ? null : value.trim().toUpp
 const optional = (value: string) => (value.trim() === '' ? null : value.trim());
 /** Număr opțional: gol → null, altfel valoarea (NaN dacă textul e invalid, prins de validare). */
 const optionalNumber = (value: string) => (value.trim() === '' ? null : parseDecimal(value));
-const invalidOptional = (value: string) => value.trim() !== '' && Number.isNaN(parseDecimal(value));
 const invalidRequired = (value: string) => Number.isNaN(parseDecimal(value));
 
 export const CN_PATTERN = /^(\d{8}|\d{10})$/;

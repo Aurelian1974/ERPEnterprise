@@ -7,6 +7,10 @@ BEGIN
     -- Sursele propuse pentru liniile potrivite ale unui element (02.04, A5 4.1 pasul 4), in ordine: linia NIR-ului validat al furnizorului, cu aceeasi varianta si cantitate
     -- inca nefacturata, intai NIR-ul cu avizul citat in DespatchReference (cheia numarului fara spatii si separatori), apoi cel mai recent din ultimele 60 de zile; altfel
     -- linia comenzii citate in OrderReference. Fiecare linie de NIR sau de comanda e propusa o singura data. Intoarce LineId, SourceLineType, SourceDocumentId, SourceLineId.
+    -- Linia de factura eliberata de o nota de credit „se refactureaza” validata nu mai ocupa NIR-ul (A5 4.11, R210): nota e DocKind 3 (nota de credit),
+    -- IsInternalReversal 0 (primita de la furnizor), [Status] 3 (validata), CreditReason 2 (se refactureaza).
+    -- Celelalte cifre: purch.GoodsReceipt.[Status] 3 = NIR validat; facturile care ocupa NIR-ul: purch.SupplierInvoice.[Status] 1 = ciorna, 2 = in aprobare,
+    -- 3 = validata si DocKind 1 = factura (nu avans, nu nota de credit); purch.PurchaseOrder.[Status] 3 = confirmata, 4 = inchisa, 6 = trimisa furnizorului.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,7 +30,10 @@ BEGIN
     JOIN purch.GoodsReceiptLine AS gl ON gl.ItemVariantId = l.ItemVariantId
     JOIN purch.GoodsReceipt AS r ON r.Id = gl.ReceiptId AND r.CompanyId = @CompanyId AND r.PartnerId = @PartnerId AND r.[Status] = 3
     OUTER APPLY (SELECT SUM(o.QtyBase) AS Qty FROM purch.SupplierInvoiceLine AS o JOIN purch.SupplierInvoice AS oi ON oi.Id = o.InvoiceId
-                 WHERE o.SourceDocumentType = 'Purchasing.GoodsReceipt' AND o.SourceLineId = gl.Id AND oi.[Status] IN (1, 2, 3) AND oi.DocKind = 1) AS inv
+                 WHERE o.SourceDocumentType = 'Purchasing.GoodsReceipt' AND o.SourceLineId = gl.Id AND oi.[Status] IN (1, 2, 3) AND oi.DocKind = 1
+                   AND NOT EXISTS (SELECT 1 FROM purch.SupplierInvoiceLine AS nl JOIN purch.SupplierInvoice AS n ON n.Id = nl.InvoiceId
+                                   WHERE nl.SourceDocumentType = 'Purchasing.SupplierInvoice' AND nl.SourceLineId = o.Id
+                                     AND n.DocKind = 3 AND n.IsInternalReversal = 0 AND n.[Status] = 3 AND n.CreditReason = 2)) AS inv
     WHERE l.ItemId = @Id AND l.ItemVariantId IS NOT NULL AND gl.AcceptedQtyBase - ISNULL(inv.Qty, 0) > 0
       AND (r.ReceiptDate >= DATEADD(DAY, -60, @IssueDate) OR (@Despatch IS NOT NULL
            AND UPPER(REPLACE(REPLACE(REPLACE(REPLACE(r.SupplierDocNo, N' ', N''), N'-', N''), N'/', N''), N'.', N'')) = @Despatch));

@@ -47,6 +47,7 @@ const reason = () => screen.getByLabelText(t('purch.invoice.reason'));
 const calls = () => writes.map((w) => w.call);
 const notified = (key: TextKey) => waitFor(() => expect(notify).toHaveBeenCalledWith(t(key)));
 const ready = (key: TextKey) => waitFor(() => expect(button(key)).toBeEnabled());
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 const INVOICE = '/api/purchasing/invoices/{id}';
 const permissions = ['Purch.Invoice.Validate', 'Purch.Invoice.Edit', 'Purch.Invoice.DecideDifferences', 'Purch.Invoice.Reverse', 'Purch.Inbox.Process'];
@@ -243,6 +244,159 @@ describe('fișa facturii', () => {
     press('purch.invoice.act.block');
     await expectLockedUntil(open);
     expect(trails).toBe(2);
+  });
+});
+
+describe('nota de credit din factură', () => {
+  const GENERATE = '/api/purchasing/invoices/credit-notes/generate';
+  const TRANSACTIONS = '/api/core/document-generation/transactions';
+  const transactions = [
+    { id: 31, code: 'FS-RT', behavior: 'CreditNote.FromReturn', isDefault: true },
+    { id: 32, code: 'FS-FF', behavior: 'CreditNote.FromInvoice', isDefault: false },
+  ];
+  const fromReceipt = line({ qtyBase: '10', sourceDocumentType: 'Purchasing.GoodsReceipt', sourceNumber: 'NIR 1' });
+  const service = line({ id: 12, lineNumber: 2, variantCode: 'SRV', variantName: 'Transport', qtyBase: '3', sourceDocumentType: null });
+  const byId = ({ params }: { params: { path: { id: number } } }) => ({
+    ...invoice({ id: params.path.id, status: 3, ...(params.path.id === 7 ? {} : { docKind: 3, status: 1 }) }),
+    lines: [fromReceipt, service],
+  });
+  const docNo = () => screen.getByLabelText(t('purch.invoice.credit.docNo'));
+  const motive = () => screen.getByLabelText(t('purch.invoice.credit.reason'));
+  const qtyOf = (item: string) => screen.getByLabelText(t('purch.invoice.credit.qtyOf', { item }));
+  const closed = () => waitFor(() => expect(screen.queryByLabelText(t('purch.invoice.credit.docNo'))).toBeNull());
+  const showNote = (answers: Readonly<Record<string, unknown>> = {}) =>
+    show(byId, { [GENERATE]: { id: 8, rowVersion: 'N' }, ...answers }, { [TRANSACTIONS]: transactions });
+  const openNote = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: t('purch.invoice.credit.act.open') }));
+    // Butonul dispare la deschidere: focusul trece pe primul câmp al formularului.
+    expect(await screen.findByLabelText(t('purch.invoice.credit.docNo'))).toHaveFocus();
+  };
+
+  it('deschisă fără nimic scris nu e modificată; motivul se cere numai pe linia din NIR; „Anulează” închide fără întrebare', async () => {
+    showNote();
+    await openNote();
+    await expectClean();
+    type(docNo(), 'NC 1');
+    await expectDirty();
+    type(qtyOf('SRV'), '1');
+    expect(button('purch.invoice.credit.act.create')).toBeEnabled();
+    type(qtyOf('ART'), '4');
+    expect(button('purch.invoice.credit.act.create')).toBeDisabled();
+    type(motive(), '1');
+    expect(button('purch.invoice.credit.act.create')).toBeEnabled();
+    press('common.cancel');
+    await closed();
+    noQuestion();
+    await expectClean();
+    expect(writes).toHaveLength(0);
+    await openNote();
+    expect(docNo()).toHaveValue('');
+  });
+
+  it('eșecul păstrează ce s-a scris; reușita deschide nota nouă, fără întrebare și fără panoul rămas', async () => {
+    const { router } = showNote();
+    await openNote();
+    type(docNo(), ' NC 1 ');
+    type(motive(), '2');
+    expect(screen.queryByLabelText(t('purch.invoice.credit.qtyOf', { item: 'ART' }))).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: t('purch.invoice.credit.wholeOf', { item: 'ART' }) }));
+    failWrites(true);
+    press('purch.invoice.credit.act.create');
+    expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+    expect(docNo()).toHaveValue(' NC 1 ');
+    await expectDirty();
+    failWrites(false);
+    await ready('purch.invoice.credit.act.create');
+    press('purch.invoice.credit.act.create');
+    await notified('purch.invoice.credit.created');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/facturi/8'));
+    noQuestion();
+    await expectClean();
+    expect(writes.at(-1)).toMatchObject({
+      call: `POST ${GENERATE}`,
+      body: {
+        transactionTypeId: 32,
+        picks: [{ sourceDocumentId: 7, sourceLineId: 11, qty: '10' }],
+        header: { supplierDocNo: 'NC 1', creditReason: 2 },
+      },
+    });
+    await screen.findByRole('button', { name: t('purch.invoice.act.validate') });
+    expect(screen.queryByLabelText(t('purch.invoice.credit.docNo'))).toBeNull();
+    expect(screen.queryByRole('button', { name: t('purch.invoice.credit.act.open') })).toBeNull();
+  });
+
+  it('fără tranzacția notei din factură nu se trimite nimic, iar ce s-a scris rămâne', async () => {
+    show(byId, {}, { [TRANSACTIONS]: transactions.slice(0, 1) });
+    await openNote();
+    type(docNo(), 'NC 1');
+    type(qtyOf('SRV'), '1');
+    press('purch.invoice.credit.act.create');
+    expect(await screen.findByText(t('purch.invoice.credit.noTransaction'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    expect(docNo()).toHaveValue('NC 1');
+  });
+
+  it('stornarea facturii întreabă de nota începută; blocarea la plată n-o atinge', async () => {
+    showNote({ '/api/purchasing/invoices/{id}/reverse': { id: 9, number: 'FF 9', rowVersion: 'S', warnings: [] } });
+    await openNote();
+    type(docNo(), 'NC 1');
+    type(reason(), 'Dublură');
+    press('purch.invoice.act.block');
+    await notified('purch.invoice.blockedDone');
+    noQuestion();
+    expect(docNo()).toHaveValue('NC 1');
+    await ready('purch.invoice.act.reverse');
+    press('purch.invoice.act.reverse');
+    await answerLeave(false);
+    expect(writes).toHaveLength(1);
+    expect(docNo()).toHaveValue('NC 1');
+    press('purch.invoice.act.reverse');
+    await answerLeave(true);
+    await waitFor(() => expect(writes).toHaveLength(2));
+    await closed();
+  });
+
+  it('cât se creează nota ecranul e blocat', async () => {
+    const { gate, open } = held();
+    showNote({ [GENERATE]: () => gate });
+    await openNote();
+    type(docNo(), 'NC 1');
+    type(qtyOf('SRV'), '1');
+    press('purch.invoice.credit.act.create');
+    await expectLockedUntil(open);
+  });
+
+  it.each(['2,', '4x', '-1'])('cantitatea „%s” oprește crearea și rămâne în câmp, chiar dacă altă linie e bună', async (text) => {
+    showNote();
+    await openNote();
+    type(docNo(), 'NC 1');
+    type(motive(), '1');
+    type(qtyOf('ART'), text);
+    // Singura cantitate scrisă e greșită: butonul rămâne activ, ca apăsarea lui să spună ce nu e bine.
+    press('purch.invoice.credit.act.create');
+    expect(await screen.findByText(t('purch.invoice.credit.qtyInvalid'))).toBeInTheDocument();
+    type(qtyOf('SRV'), '1');
+    press('purch.invoice.credit.act.create');
+    await settle();
+    expect(writes).toHaveLength(0);
+    expect(qtyOf('ART')).toHaveValue(text);
+    expect(qtyOf('ART')).toHaveAttribute('aria-invalid', 'true');
+    expect(qtyOf('SRV')).toHaveAttribute('aria-invalid', 'false');
+    type(qtyOf('ART'), '');
+    press('purch.invoice.credit.act.create');
+    await waitFor(() => expect(writes.at(-1)?.body).toMatchObject({ picks: [{ sourceLineId: 12, qty: '1' }] }));
+  });
+
+  it('nota se cere numai din factura validată', async () => {
+    show(invoice({ status: 1 }));
+    await screen.findByRole('button', { name: t('purch.invoice.act.validate') });
+    expect(screen.queryByRole('button', { name: t('purch.invoice.credit.act.open') })).toBeNull();
+  });
+
+  it('fără dreptul de editare, factura validată nu oferă nota de credit', async () => {
+    show(byId, {}, { '/api/core/me': { ...me, permissions: permissions.filter((p) => p !== 'Purch.Invoice.Edit') } });
+    await screen.findByRole('button', { name: t('purch.invoice.act.reverse') });
+    expect(screen.queryByRole('button', { name: t('purch.invoice.credit.act.open') })).toBeNull();
   });
 });
 

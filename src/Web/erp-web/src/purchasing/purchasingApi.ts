@@ -126,6 +126,9 @@ export function parseDecimal(text: string): number {
   return value >= 0 ? value : Number.NaN;
 }
 
+/** Text scris într-un câmp opțional care nu e un număr nenegativ clar („2,”, „4x”, „-1”, „1.500”): se corectează, nu se ia drept câmp gol. */
+export const invalidOptional = (text: string) => text.trim() !== '' && Number.isNaN(parseDecimal(text));
+
 export const decimalText = (value: number | string) => String(value).replace('.', ',');
 
 export function draftOfSettings(s: PurchaseSettings): SettingsDraft {

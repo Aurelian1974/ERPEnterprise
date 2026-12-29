@@ -667,6 +667,18 @@ describe('stornarea și returul din NIR', () => {
     expect(sent().at(-1)?.body).toMatchObject({ transactionTypeId: 6, reason: 'Defect', picks: [{ sourceLineId: 10, qty: '2' }] });
   });
 
+  it.each(['2,', '4x', '-1'])('cantitatea de returnat „%s” oprește crearea și rămâne în câmp', async (text) => {
+    await openReceipt(validated(), { reads: transactions });
+    press(t('purch.receipt.act.return'));
+    type(qty(), text);
+    type(screen.getByLabelText(t('purch.return.reasonLabel')), 'Defect');
+    press(t('purch.return.act.create'));
+    expect(await screen.findByText(t('purch.return.qtyInvalid'))).toBeInTheDocument();
+    expect(qty()).toHaveValue(text);
+    expect(qty()).toHaveAttribute('aria-invalid', 'true');
+    expect(sent()).toHaveLength(0);
+  });
+
   it('stornarea reușită închide formularul și când recitirea eșuează', async () => {
     await openReceipt(validated());
     press(t('purch.receipt.act.reverse'));
