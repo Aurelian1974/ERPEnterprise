@@ -159,9 +159,10 @@ public interface IPostingStore
     /// <summary>Articolele facturii pentru D406 (C4.5b), inlocuind liniile documentului.</summary>
     Task WriteInvoiceItemsAsync(int companyId, AccountingPayload payload, CancellationToken ct);
 
-    /// <summary>Partea exigibila a unei facturi cu TVA la incasare (C4 3.1, C4-A3).</summary>
-    Task WriteExigibleVatAsync(int companyId, long entryId, string documentType, long documentId, DateOnly date, decimal baseRon, decimal vatRon,
-        CancellationToken ct);
+    /// <summary>
+    /// Partea exigibila a unei facturi cu TVA la incasare (C4 3.1, C4-A3), pe cotele din InvoiceVatLines (R207); fara ele, impartita proportional.
+    /// </summary>
+    Task WriteExigibleVatAsync(PostingRequest request, long entryId, decimal baseRon, decimal vatRon, CancellationToken ct);
 
     /// <summary>
     /// Evenimentul fara TVA exigibil, deci fara nota: baza lui in registru si randul lui din coada inchis, cu <paramref name="details"/>. Oprelistile notei
@@ -191,6 +192,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
     public async Task<PostingOutcome> PostAsync(PostingRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
+        request = request with { Payload = WithoutCollectionAtZeroTotal(request.EventType, request.Payload) };
         var p = request.Payload;
         if (p.IsReversal && p.ReversedDocumentId is { } original)
         {
@@ -332,8 +334,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
         var p = request.Payload;
         if (request.EventType == "TvaLaIncasareExigibil")
         {
-            await store.WriteExigibleVatAsync(request.CompanyId, entryId, p.DocumentType, p.DocumentId, p.AccountingDate, ComponentRon(p, "Base"), ComponentRon(p, "Vat"), ct)
-                .ConfigureAwait(false);
+            await store.WriteExigibleVatAsync(request, entryId, ComponentRon(p, "Base"), ComponentRon(p, "Vat"), ct).ConfigureAwait(false);
             return;
         }
 
@@ -349,7 +350,6 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
             return;
         }
 
-        var kind = p.PartnerId is { } partner && data.PartnerKinds.TryGetValue(partner, out var k) ? k : (byte?)null;
         IReadOnlyList<Domain.Declarations.VatRow> rows;
         if (p.VatLines is { } vatLines)
         {
@@ -362,14 +362,9 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
                     DeductionPercent = l.DeductionPercent, PartnerFiscalCode = l.PartnerFiscalCode, DocumentNumber = l.DocumentNumber, DocumentDate = l.DocumentDate,
                 }))];
         }
-        else if (p.InvoiceVatLines is { } invoiceVat)
-        {
-            // Factura de furnizor (R209) si declaratia vamala (R211): randurile pe tip de operatiune si cota trimise de Achizitii, verificate inainte de nota.
-            rows = Domain.Declarations.VatRegister.FromSupplierInvoice(invoiceVat, p.Flags, p.AccountingDate, data.VatRates);
-        }
         else
         {
-            rows = Domain.Declarations.VatRegister.Build(direction, p.Flags, kind, p.Components, p.AccountingDate, data.VatRates);
+            rows = InvoiceVatRows.Build(direction, request, data);
         }
 
         if (direction == Domain.Declarations.VatRegister.Purchases && rows.Count > 0 && p.Flags.Contains("Prorata", StringComparer.OrdinalIgnoreCase)
@@ -391,6 +386,16 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
             await store.WriteInvoiceItemsAsync(request.CompanyId, p, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Factura cu total 0 (avansul regularizat integral) nu are ce incasa, deci TVA-ul ei nu se amana: e exigibil la data facturii, cu orice semn si pe orice
+    /// cota (F3 3.7, R207). La client si la furnizor.
+    /// </summary>
+    private static AccountingPayload WithoutCollectionAtZeroTotal(string eventType, AccountingPayload payload) =>
+        eventType is "FacturaEmisa" or "FacturaFurnizorValidata" && payload.Components.Any(c => c.Component == "Total")
+            && payload.Components.Where(c => c.Component == "Total").Sum(c => c.Amount) == 0m
+            ? payload with { Flags = [.. payload.Flags.Where(f => !string.Equals(f, "VatOnCollection", StringComparison.OrdinalIgnoreCase))] }
+            : payload;
 
     private static decimal ComponentRon(AccountingPayload payload, string component) =>
         payload.Components.Where(c => c.Component == component).Sum(c => c.AmountRon);
@@ -416,7 +421,10 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
         }
     }
 
-    /// <summary>Simularea (C2 4.2, IPostingPreview) si recontarea (4.6): aceeasi functie ca la contarea reala, fara scriere.</summary>
+    /// <summary>
+    /// Simularea (C2 4.2, IPostingPreview) si recontarea (4.6): aceeasi functie ca la contarea reala, fara scriere. Contractul e cel pastrat cu nota: factura cu
+    /// total 0 contata inainte de R207 ramane pe 4428, ca randurile ei din registrul de TVA, pe care recontarea nu le schimba.
+    /// </summary>
     public async Task<PostingResult> PreviewAsync(int companyId, string eventType, AccountingPayload payload, CancellationToken ct) =>
         (await BuildAsync(companyId, eventType, payload, ct).ConfigureAwait(false)).Result;
 

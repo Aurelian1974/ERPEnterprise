@@ -1,5 +1,6 @@
 using Dapper;
 using Erp.Core.Contracts;
+using Erp.Finance.Application;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Accounting;
@@ -13,7 +14,7 @@ namespace Erp.Finance.Tests.Sql;
 
 /// <summary>
 /// Factura cu total 0 (avansul regularizat integral, F3 4.1 si 4.10; R208): nu are partida deschisa, dar nota contabila si jurnalul de TVA se
-/// scriu ca la orice factura. Cu TVA la incasare diferit de 0 e refuzata, fiindca fara incasare TVA-ul nu are cand sa devina exigibil (R207).
+/// scriu ca la orice factura. Cu TVA la incasare, TVA-ul ei e exigibil la data facturii (R207; jurnalul si 4428: VatOnCollectionByRateIntegrationTests).
 /// Baza proprie.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -76,6 +77,45 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
         Assert.Equal([(11m, -109.01m, -11.99m), (21m, 100m, 21m)], await VatRowsByRate(customer, id));
     }
 
+    /// <summary>
+    /// Factura cu total 0 contata inainte de R207 (TVA-ul pe 4428, randurile din registru amanate) nu se schimba la o recontare facuta din alt motiv:
+    /// recontarea nu atinge registrul de TVA, deci nota si jurnalul ar ramane diferite.
+    /// </summary>
+    [Theory]
+    [Trait("Criteriu", "02.02-C2-4.6")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_older_zero_total_invoice_with_vat_on_collection_is_left_unchanged_by_a_reposting(bool customer)
+    {
+        await CenterForIncomeAndExpense();
+        var partner = await NewPartner(name: $"Total zero de dinainte {customer}");
+        var id = Interlocked.Increment(ref sequence);
+        AccountingComponent[] components =
+        [
+            new("Total", 0m, 0m) { PartnerId = partner }, new("Net", 100m, 100m) { VatRateCode = "S21" },
+            new("Advance", -109.01m, -109.01m) { PartnerId = partner, VatRateCode = "R11" },
+            new("Vat", 21m, 21m) { VatRateCode = "S21" }, new("Vat", -11.99m, -11.99m) { VatRateCode = "R11" },
+        ];
+        Assert.True(await Post(customer, id, partner, 9.01m, true, components));
+        var entry = await Query<long>("SELECT Id FROM fin.JournalEntry WHERE CompanyId = @CompanyId AND SourceDocumentType = @Type AND SourceDocumentId = @id",
+            new { Database.CompanyId, Type = Type(customer), id });
+
+        // Nota si contractul ei, cum erau scrise inainte de R207.
+        Assert.Equal((1, 2), await Query<(int, int)>("""
+            DECLARE @Contracts int, @Lines int;
+            UPDATE fin.JournalEntrySource SET Payload = JSON_MODIFY(Payload, 'append $.flags', 'VatOnCollection') WHERE EntryId = @entry;
+            SET @Contracts = @@ROWCOUNT;
+            UPDATE l SET AccountId = p.Id, PartnerId = @partner
+            FROM fin.JournalLine AS l JOIN fin.GlAccount AS a ON a.Id = l.AccountId JOIN fin.GlAccount AS p ON p.CompanyId IS NULL AND p.Code = N'4428'
+            WHERE l.EntryId = @entry AND a.Code IN (N'4426', N'4427');
+            SET @Lines = @@ROWCOUNT;
+            SELECT @Contracts, @Lines;
+            """, new { entry, partner }));
+
+        Permissions.Add(FinancePermissions.PostingRepost);
+        Assert.DoesNotContain(await Send(new PreviewRepost(Day, Day)), c => c.EntryId == entry);
+    }
+
     // Clientul: TVA-ul facturii. Furnizorul, cum il trimit Achizitiile: TVA-ul trecut pe 4428 (VatOnCollectionAmountRon), fie egal cu al facturii,
     // fie diferit de el (linie cu TVA 21 deductibil 50% si avans cu -21 deductibil integral: TVA-ul facturii 0, pe 4428 -10,50).
     [Theory]
@@ -83,15 +123,12 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
     [InlineData(true, 9.01, null)]
     [InlineData(false, 9.01, 9.01)]
     [InlineData(false, 0, -10.5)]
-    public async Task A_zero_total_invoice_with_vat_on_collection_left_over_is_refused_with_the_reason(bool customer, double vat, double? onCollection)
+    public async Task A_zero_total_invoice_with_vat_on_collection_left_over_has_no_open_item_and_is_not_refused(bool customer, double vat, double? onCollection)
     {
         var partner = await NewPartner(name: $"Total zero cu TVA la încasare {customer} {vat}");
         var id = Interlocked.Increment(ref sequence);
 
-        var refused = await Assert.ThrowsAsync<ErpException>(() => Register(customer, id, partner, (decimal)vat, true, (decimal?)onCollection));
-
-        Assert.Equal("FIN_INVALID_REFERENCE", refused.Code);
-        Assert.Contains("TVA la încasare", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(0, await Register(customer, id, partner, (decimal)vat, true, (decimal?)onCollection));
         Assert.Equal(0, await OpenItems(customer, id));
     }
 

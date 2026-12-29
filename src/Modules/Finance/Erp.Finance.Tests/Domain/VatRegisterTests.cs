@@ -27,6 +27,25 @@ public sealed class VatRegisterTests
         Assert.Equal([new VatRow("L-S21", "S21", 21, 1300, 273), new VatRow("L-S11", "R11", 11, 500, 55)], lines);
     }
 
+    /// <summary>
+    /// Acelasi cod cu alt procent pe alta perioada (permis de nomenclator): nota de credit are in registru randul facturii ei, cu procentul de pe linie, nu pe cel
+    /// de la data notei; altfel TVA-ul la incasare al notei nu si-ar gasi cota pe factura (F3 3.7, R207). Fara procent pe linie, ca pana acum.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void A_credit_note_keeps_the_percent_of_its_line_when_the_code_has_another_percent_at_its_date()
+    {
+        VatRateInfo[] rates = [new("S", 21, "S", new(2025, 8, 1), new(2026, 9, 30)), new("S", 23, "S", new(2026, 10, 1), null)];
+        VatRow Row(DateOnly date, decimal sign, decimal? percent) => Assert.Single(VatRegister.Build(1, ["VatOnCollection"], 1,
+            [C("Net", sign * 100, "S") with { VatRatePercent = percent }, C("Vat", sign * 21, "S") with { VatRatePercent = percent }], date, rates));
+
+        var invoice = Row(new(2026, 9, 10), 1, 21);
+        var note = Row(Day, -1, 21);
+        Assert.Equal(("L-S21", "S", 21m), (invoice.OperationTypeCode, invoice.VatRateCode, invoice.VatRatePercent));
+        Assert.Equal((invoice.OperationTypeCode, invoice.VatRateCode, invoice.VatRatePercent), (note.OperationTypeCode, note.VatRateCode, note.VatRatePercent));
+        Assert.Equal("L-S23", Row(Day, -1, null).OperationTypeCode);
+    }
+
     [Fact]
     [Trait("Criteriu", "02.02-C4-A4")]
     public void Intra_community_export_and_reverse_charge_operations_are_recognised()
@@ -84,6 +103,18 @@ public sealed class VatRegisterTests
             ["Supplier", "VatOnCollection"], Day, Rates);
 
         Assert.Equal([("A-S21", true), ("A-AE", false), ("A-NOD", false)], rows.Select(r => (r.OperationTypeCode, r.IsVatOnCollection!.Value)));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public void Vat_on_collection_defers_only_the_rows_with_vat_of_a_sales_invoice()
+    {
+        // Scutitul și taxarea inversă n-au TVA care să aștepte încasarea (art. 282 alin. (6)): sunt exigibile la data facturii.
+        AccountingComponent[] components = [C("Total", 291), C("Net", 100, "S21"), C("Vat", 21, "S21"), C("Net", 50, "E0"), C("Net", 120, "AE")];
+
+        Assert.Equal([("L-S21", true), ("L-E", false), ("L-AE", false)],
+            VatRegister.Build(1, ["VatOnCollection"], 1, components, Day, Rates).Select(r => (r.OperationTypeCode, r.IsVatOnCollection!.Value)));
+        Assert.All(VatRegister.Build(1, [], 1, components, Day, Rates), r => Assert.Null(r.IsVatOnCollection));
     }
 
     [Fact]

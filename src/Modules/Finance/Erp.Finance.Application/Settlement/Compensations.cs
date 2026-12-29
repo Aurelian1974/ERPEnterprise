@@ -232,8 +232,8 @@ internal sealed class ValidateCompensationHandler(ICompensationStore store, Sett
 [Audited("Fin.Compensation.Reverse")]
 public sealed record ReverseCompensation(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
-internal sealed class ReverseCompensationHandler(ICompensationStore store, ISettlementStore settlementStore, SettlementService settlement, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit) : ICommandHandler<ReverseCompensation, FinanceSaved>
+internal sealed class ReverseCompensationHandler(ICompensationStore store, SettlementService settlement, IPeriodLock periods, ICurrentContext context,
+    TimeProvider time, IAuditScope audit) : ICommandHandler<ReverseCompensation, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(ReverseCompensation request, CancellationToken cancellationToken)
     {
@@ -244,9 +244,7 @@ internal sealed class ReverseCompensationHandler(ICompensationStore store, ISett
             .ConfigureAwait(false);
         if (allocations.Count > 0)
         {
-            var undone = await settlementStore.UndoAsync(context.CompanyId, allocations, "Stornarea procesului-verbal de compensare", true, today, context.UserId,
-                cancellationToken).ConfigureAwait(false);
-            await SettlementEvents.PublishAsync(outbox, undone, true, cancellationToken).ConfigureAwait(false);
+            await settlement.UndoAsync(context.CompanyId, allocations, "Stornarea procesului-verbal de compensare", true, today, cancellationToken).ConfigureAwait(false);
         }
 
         // Partidele tehnice (suma lor e zero) se sting intre ele, ca soldurile partenerilor sa revina la cele dinaintea PV-ului.

@@ -26,6 +26,7 @@ CREATE OR ALTER PROCEDURE fin.usp_OpenItem_Create
     @ReversalOfId       bigint = NULL,
     @VatOnCollectionAmountRon decimal(19,2) = NULL,
     @SupplierDocNo      nvarchar(40) = NULL,
+    @VatRates           fin.VatRateAmountList READONLY,
     @Schedules          fin.OpenItemScheduleList READONLY,
     @UserId             int
 AS
@@ -33,7 +34,8 @@ BEGIN
     -- Partida deschisa a unui document (02.02, F3 3.1, 4.1, 4.2), idempotenta pe documentul sursa: a doua livrare intoarce partida existenta
     -- (Created = 0). Creeaza profilul financiar al partenerului la prima partida (3.2). Partenerul si moneda exista (51021); scadentele, daca
     -- exista, dau exact valoarea (51021). Intoarce partida si modul de alocare automata al partenerului. @SupplierDocNo: numarul scris de furnizor pe
-    -- factura (R245), numai la facturile de furnizor.
+    -- factura (R245), numai la facturile de furnizor. @VatRates: randurile de TVA amanate la incasare, pe tip de operatiune si cota, in sensul documentului
+    -- (fin.OpenItemVat, F3 3.7; R207); gol la celelalte partide.
     -- Cifrele (SP-29): @Kind 3 = factura de avans, partida nemonetara (IsMonetary 0); alocarea automata lipsa = 2, facturile indicate, apoi FIFO.
     -- Partida e pe partenerul documentului; profilul (alocarea, blocarea la plata) e al celui efectiv (N5.6, SP-24). Intre unire si consumatorul
     -- Finantelor profilul poate fi inca pe un partener unit (R129): nu se creeaza alt profil daca grupul are unul, alocarea se ia de la profilul
@@ -70,6 +72,9 @@ BEGIN
         INSERT INTO fin.OpenItemSchedule (OpenItemId, DueDate, Amount, OpenAmount)
         SELECT @Id, s.DueDate, s.Amount, s.Amount FROM @Schedules AS s
         WHERE (SELECT COUNT(*) FROM @Schedules) > 1;
+
+        INSERT INTO fin.OpenItemVat (OpenItemId, OperationTypeCode, VatRateCode, VatRatePercent, BaseRon, VatRon, VatOnCollectionRon)
+        SELECT @Id, v.OperationTypeCode, v.VatRateCode, v.VatRatePercent, v.BaseRon, v.VatRon, v.VatOnCollectionRon FROM @VatRates AS v;
 
         INSERT INTO fin.PartnerFinanceProfile (CompanyId, PartnerId, Role, CreatedBy)
         SELECT @CompanyId, @EffectivePartnerId, @Role, @UserId

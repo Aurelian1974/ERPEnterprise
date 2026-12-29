@@ -5,11 +5,16 @@ CREATE OR ALTER PROCEDURE fin.usp_VatEntry_WriteExigible
     @SourceDocumentId    bigint,
     @ExigibilityDate     date,
     @BaseRon             decimal(19,2),
-    @VatRon              decimal(19,2)
+    @VatRon              decimal(19,2),
+    @Components          fin.VatRateAmountList READONLY
 AS
 BEGIN
     -- Partea devenita exigibila a unei facturi cu TVA la incasare (C4 3.1, C4-A3): randuri copil ale randurilor neexigibile ale facturii, in
-    -- perioada incasarii sau platii, cu baza si TVA-ul impartite proportional cu TVA-ul randurilor (diferenta de rotunjire pe primul rand).
+    -- perioada incasarii sau platii. @Components (R207): partea exigibila pe tip de operatiune si cota, socotita de decontare (F3 3.7, CollectionVatLedger):
+    -- cate un rand copil pe randul cu aceeasi cheie; cheia care lipseste din registru e refuzata (51866), ca TVA-ul de pe 4427 / 4426 sa nu ramana fara rand
+    -- in declaratii. Documentul fara niciun rand amanat nu are ce primi.
+    -- Cu @Components gol (partidele proportionale, de dinainte de R207 sau trimise numai cu totaluri), baza si TVA-ul se impart aici, proportional cu TVA-ul
+    -- randurilor (diferenta de rotunjire pe primul rand), iar restul antetului e despre ele.
     -- Factura de furnizor (randuri cu DeductibleVatRon, R209): @VatRon e numai TVA-ul dedus (cel de pe 4428), iar randurile tin de factura impreuna cu
     -- notele ei de credit (fin.fn_VatOnCollectionDocuments). Cat e exigibil din fiecare rand se socoteste numai din starea lor de acum, iar procedura scrie
     -- diferenta fata de ce s-a scris deja, deci ordinea platilor, a notelor si a desfacerilor nu schimba rezultatul:
@@ -37,7 +42,28 @@ BEGIN
         WHERE CompanyId = @CompanyId AND SourceDocumentType = @SourceDocumentType AND SourceDocumentId = @SourceDocumentId AND IsVatOnCollection = 1 AND ParentVatEntryId IS NULL;
 
     DECLARE @Rows TABLE (ParentId bigint PRIMARY KEY, Rn int, BaseRon decimal(19,2), VatRon decimal(19,2), DeductibleVatRon decimal(19,2));
-    IF EXISTS (SELECT 1 FROM fin.VatEntry
+    IF EXISTS (SELECT 1 FROM @Components)
+    BEGIN
+        DECLARE @Keys TABLE (ParentId bigint, OperationTypeCode nvarchar(20), VatRateCode nvarchar(10), HasDeductibleVat bit, PRIMARY KEY (OperationTypeCode, VatRateCode));
+        INSERT INTO @Keys (ParentId, OperationTypeCode, VatRateCode, HasDeductibleVat)
+        SELECT MIN(Id), OperationTypeCode, VatRateCode, CASE WHEN MIN(DeductibleVatRon) IS NULL THEN 0 ELSE 1 END
+        FROM fin.VatEntry
+        WHERE CompanyId = @CompanyId AND SourceDocumentType = @SourceDocumentType AND SourceDocumentId = @SourceDocumentId AND IsVatOnCollection = 1
+          AND ParentVatEntryId IS NULL AND ExigibilityDate IS NULL
+        GROUP BY OperationTypeCode, VatRateCode;
+
+        IF @@ROWCOUNT > 0
+        BEGIN
+            IF EXISTS (SELECT 1 FROM @Components AS d
+                       WHERE NOT EXISTS (SELECT 1 FROM @Keys AS k WHERE k.OperationTypeCode = d.OperationTypeCode AND k.VatRateCode = d.VatRateCode))
+                THROW 51866, N'TVA-ul devenit exigibil are o cotă care lipsește din rândurile documentului din registrul de TVA.', 1;
+
+            INSERT INTO @Rows (ParentId, BaseRon, VatRon, DeductibleVatRon)
+            SELECT k.ParentId, d.BaseRon, d.VatRon, CASE WHEN k.HasDeductibleVat = 1 THEN d.VatOnCollectionRon END
+            FROM @Components AS d JOIN @Keys AS k ON k.OperationTypeCode = d.OperationTypeCode AND k.VatRateCode = d.VatRateCode;
+        END;
+    END
+    ELSE IF EXISTS (SELECT 1 FROM fin.VatEntry
                WHERE CompanyId = @CompanyId AND SourceDocumentType = @SourceDocumentType AND SourceDocumentId = @SourceDocumentId AND IsVatOnCollection = 1
                  AND ParentVatEntryId IS NULL AND ExigibilityDate IS NULL AND DeductibleVatRon IS NOT NULL)
     BEGIN

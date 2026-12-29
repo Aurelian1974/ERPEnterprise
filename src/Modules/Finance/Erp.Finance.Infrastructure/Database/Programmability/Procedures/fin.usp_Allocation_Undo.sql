@@ -7,11 +7,14 @@ CREATE OR ALTER PROCEDURE fin.usp_Allocation_Undo
     @UserId              int
 AS
 BEGIN
-    -- Desfacerea alocarilor (02.02, F3 3.3, 3.7), in tranzactia apelantului: statusul 2, restul de plata revine pe ambele partide, randurile
-    -- de TVA la incasare se scriu inverse (sume negative), cu data desfacerii (@Today, ziua Romaniei). Alocarile din compensari, efecte sau ajustari se desfac doar prin documentul lor
+    -- Desfacerea alocarilor (02.02, F3 3.3, 3.7), in tranzactia apelantului: alocarea trece in starea desfacuta, restul de plata revine pe ambele partide, randurile
+    -- de TVA la incasare se scriu inverse (sume negative), cu data desfacerii (@Today, primita de la apelant), dar nu inaintea datei la care au devenit exigibile
+    -- (plata mai veche decat factura: data facturii; R207); cele pe cote (cu VatRateCode, R207) le socoteste
+    -- CollectionVatLedger din nou, dupa desfacere. Alocarile din compensari, efecte sau ajustari se desfac doar prin documentul lor
     -- (@AllowDocumentSource = 1; altfel 51404); o alocare deja desfacuta sau din alta firma: 51404. Perioada inchisa o verifica apelantul.
     -- Valoarea contabila in lei a restului revine pe ambele partide, iar diferentele de curs ale alocarilor se scriu inverse (F4 4.1 pasul 7).
     -- Intoarce: 1) alocarile desfacute; 2) partidele redeschise; 3) randurile de TVA inverse; 4) diferentele de curs inverse.
+    -- Cifre (SP-29): fin.Allocation.Status 1 = activa, 2 = desfacuta; fin.Allocation.Source 3 = compensare, 5 = efect comercial, 6 = ajustare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     -- Zecimalele valorii si modul de rotunjire din politica firmei (NET-14, R112); firma lipsa = politica implicita.
@@ -89,12 +92,12 @@ BEGIN
     FROM fin.FxDifference AS x
     WHERE x.AllocationId IN (SELECT Id FROM @Rows) AND x.IsReversal = 0 AND NOT EXISTS (SELECT 1 FROM fin.FxDifference AS r WHERE r.ReversalOfId = x.Id);
 
-    DECLARE @VatOut TABLE (Id bigint, OpenItemId bigint, Side tinyint, ExigibilityDate date, BaseAmountRon decimal(19,2), VatAmountRon decimal(19,2));
+    DECLARE @VatOut TABLE (OpenItemId bigint, Side tinyint, ExigibilityDate date, BaseAmountRon decimal(19,2), VatAmountRon decimal(19,2));
     INSERT INTO fin.VatCashEntry (CompanyId, OpenItemId, AllocationId, Side, ExigibilityDate, BaseAmountRon, VatAmountRon, IsReversal, CreatedBy)
-    OUTPUT inserted.Id, inserted.OpenItemId, inserted.Side, inserted.ExigibilityDate, inserted.BaseAmountRon, inserted.VatAmountRon INTO @VatOut
-    SELECT e.CompanyId, e.OpenItemId, e.AllocationId, e.Side, @Today, -e.BaseAmountRon, -e.VatAmountRon, 1, @UserId
+    OUTPUT inserted.OpenItemId, inserted.Side, inserted.ExigibilityDate, inserted.BaseAmountRon, inserted.VatAmountRon INTO @VatOut
+    SELECT e.CompanyId, e.OpenItemId, e.AllocationId, e.Side, CASE WHEN e.ExigibilityDate > @Today THEN e.ExigibilityDate ELSE @Today END, -e.BaseAmountRon, -e.VatAmountRon, 1, @UserId
     FROM fin.VatCashEntry AS e
-    WHERE e.CompanyId = @CompanyId AND e.AllocationId IN (SELECT Id FROM @Rows) AND e.IsReversal = 0;
+    WHERE e.CompanyId = @CompanyId AND e.AllocationId IN (SELECT Id FROM @Rows) AND e.IsReversal = 0 AND e.VatRateCode IS NULL;
 
     SELECT a.Id AS AllocationId, CAST(0 AS int) AS RowNo, d.PartnerId, d.Role, a.DebitOpenItemId, d.SourceDocumentType AS DebitSourceDocumentType,
         d.SourceDocumentId AS DebitSourceDocumentId, d.CurrencyCode AS DebitCurrencyCode, d.ExchangeRate AS DebitExchangeRate, a.CreditOpenItemId,
@@ -110,7 +113,7 @@ BEGIN
     FROM fin.OpenItem AS o JOIN @Items AS i ON i.Id = o.Id
     WHERE i.OpenAmount = 0 AND o.OpenAmount <> 0;
 
-    SELECT v.Id, v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(1 AS bit) AS IsReversal,
+    SELECT v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(1 AS bit) AS IsReversal,
         o.PartnerId
     FROM @VatOut AS v JOIN fin.OpenItem AS o ON o.Id = v.OpenItemId;
 

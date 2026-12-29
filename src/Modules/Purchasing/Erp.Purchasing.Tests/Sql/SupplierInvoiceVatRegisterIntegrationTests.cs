@@ -327,9 +327,9 @@ public sealed class SupplierInvoiceVatRegisterIntegrationTests : InvoiceAccounti
         var invoice = await Invoice(supplier, Line(item, uom, 100m), Line(item, uom, 100m, vatRate: await ReducedRate()));
         Assert.Equal([new JournalRow("A-S11", 100m, 11m, 11m, true), new JournalRow("A-S21", 100m, 21m, 21m, true)], await Journal(invoice));
 
-        // 1,16 din 232 lei: 0,16 TVA exigibil, deși rotunjit pe rânduri ar fi 0,06 + 0,11; diferența e și în TVA, și în TVA-ul dedus.
+        // 1,16 din 232 lei: fiecare cotă își rotunjește partea ei, 0,06 + 0,11 (R207).
         await Paid(supplier, invoice, 1.16m);
-        Assert.Equal([new ExigibleRow("A-S11", 0.50m, 0.06m, 0.06m), new ExigibleRow("A-S21", 0.50m, 0.10m, 0.10m)], await ExigibleByType(invoice));
+        Assert.Equal([new ExigibleRow("A-S11", 0.50m, 0.06m, 0.06m), new ExigibleRow("A-S21", 0.50m, 0.11m, 0.11m)], await ExigibleByType(invoice));
         await AssertVatClosingMatches();
 
         // Până la 58 lei: un sfert din fiecare cotă, fără urma rotunjirii de dinainte.
@@ -348,7 +348,7 @@ public sealed class SupplierInvoiceVatRegisterIntegrationTests : InvoiceAccounti
 
     /// <summary>
     /// Nota de credit pe toată linia a doua (altă cotă sau altă deducere decât media facturii), înainte de plată sau între plăți: după ultima plată a devenit exigibil exact
-    /// ce arată documentele, adică linia rămasă, 100 + 21; desfacerea ultimei plăți dă înapoi și rândurile notei.
+    /// ce arată documentele, adică linia rămasă, 100 + 21; desfacerea ultimei plăți dă înapoi numai ce a făcut ea exigibil.
     /// </summary>
     [Theory]
     [InlineData(true, 0)]
@@ -367,8 +367,9 @@ public sealed class SupplierInvoiceVatRegisterIntegrationTests : InvoiceAccounti
 
         var before = await ExigibleByType(invoice);
         var note = await CreditLine(supplier, invoice, 2);
-        // Nota scade numai din TVA-ul neexigibil: nimic exigibil la data ei.
-        Assert.Equal(before, await ExigibleByType(invoice, note));
+        // Nota scade neexigibilul cotei ei; la jumătate plătită, celălalt sfert de 11% e deja exigibil, deci iese cu minus la nota ei (R207).
+        var after = otherRate && paidBefore == 116 ? [new ExigibleRow("A-S21", 50m, 10.50m, 10.50m)] : before;
+        Assert.Equal(after, await ExigibleByType(invoice, note));
         await AssertVatClosingMatches();
 
         var last = await Paid(supplier, invoice, 121m - paidBefore);
@@ -378,7 +379,7 @@ public sealed class SupplierInvoiceVatRegisterIntegrationTests : InvoiceAccounti
         await AssertVatClosingMatches();
 
         await Undo(supplier, last);
-        Assert.Equal(before, await ExigibleByType(invoice, note));
+        Assert.Equal(after, await ExigibleByType(invoice, note));
         Assert.Equal(before, await ExigibleByType(invoice));
         await AssertVatClosingMatches();
     }
@@ -440,25 +441,24 @@ public sealed class SupplierInvoiceVatRegisterIntegrationTests : InvoiceAccounti
     }
 
     /// <summary>
-    /// Nota pe linia de 21% epuizează neexigibilul, dar factura mai are de plată: ultima plată nu face exigibil TVA, deci nu are notă contabilă și nici rând în
-    /// „De contat”, iar registrul are deja linia rămasă, 100 + 11.
+    /// Două linii de 21%, a doua dedusă pe jumătate. Nota pe prima epuizează TVA-ul dedus încă neexigibil, dar factura mai are de plată: ultima plată nu face
+    /// exigibil TVA dedus, deci nu are notă contabilă și nici rând în „De contat”, dar aduce în registru restul bazei și al TVA-ului liniei rămase.
     /// </summary>
     [Fact]
     public async Task The_last_payment_after_a_credit_note_took_all_the_pending_vat_has_no_entry_and_does_not_stay_in_the_queue()
     {
         var supplier = await SupplierWithVatOnCollection();
         var (item, uom) = await ServiceItem();
-        var invoice = await Invoice(supplier, Line(item, uom, 100m), Line(item, uom, 100m, vatRate: await ReducedRate()));
-        await Paid(supplier, invoice, 79.75m);
+        var invoice = await Invoice(supplier, Line(item, uom, 100m), Line(item, uom, 100m, deductible: 50m));
+        await Paid(supplier, invoice, 80.67m);
         var note = await CreditLine(supplier, invoice, 1);
-        ExigibleRow[] documents = [new ExigibleRow("A-S11", 100m, 11m, 11m)];
-        Assert.Equal(documents, await ExigibleByType(invoice, note));
+        Assert.Equal([new ExigibleRow("A-S21", 66.67m, 14m, 10.50m)], await ExigibleByType(invoice, note));
 
         // Settle cere și coada goală.
-        await Paid(supplier, invoice, 31.25m);
-        Assert.Equal(documents, await ExigibleByType(invoice, note));
+        await Paid(supplier, invoice, 40.33m);
+        Assert.Equal([new ExigibleRow("A-S21", 100m, 21m, 10.50m)], await ExigibleByType(invoice, note));
         var balances = await Balances(invoice, note);
-        Assert.Equal((0m, 11m), (balances["4428"], balances["4426"]));
+        Assert.Equal((0m, 10.50m), (balances["4428"], balances["4426"]));
         Assert.Equal(1, await Query<int>("""
             SELECT COUNT(*) FROM fin.JournalEntrySource AS s JOIN fin.JournalEntry AS e ON e.Id = s.EntryId
             WHERE s.EventType = 'TvaLaIncasareExigibil' AND e.SourceDocumentType = @type AND e.SourceDocumentId = @invoice

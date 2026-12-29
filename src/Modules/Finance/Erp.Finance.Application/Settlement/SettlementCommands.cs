@@ -1,7 +1,9 @@
 using Erp.Core.Contracts;
+using Erp.Finance.Application.Accounting;
 using Erp.Finance.Application.Treasury;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Domain;
+using Erp.Finance.Domain.Declarations;
 using Erp.Finance.Domain.Settlement;
 using FluentValidation;
 
@@ -12,7 +14,8 @@ namespace Erp.Finance.Application.Settlement;
 /// nealocate pe factura (FIFO). Apelata de consumatorii FacturaEmisa si FacturaFurnizorValidata, in tranzactia lor. Factura cu total 0 nu are
 /// partida: RegisterAsync intoarce 0.
 /// </summary>
-public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, PaymentBlocks blocks, ICurrentContext context)
+public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, PaymentBlocks blocks, IPostingStore posting,
+    ICurrentContext context)
 {
     public async Task<long> RegisterAsync(FacturaEmisa evt, CancellationToken ct)
     {
@@ -21,7 +24,8 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         var id = await RegisterAsync(CompanyOf(evt), PartnerRole.Customer, "Sales", FacturaEmisa.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
             evt.DocumentDate, evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon,
             evt.IsVatOnCollection, evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus,
-            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, penalty is not null).ConfigureAwait(false);
+            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, penalty is not null, vatDetails: evt.Accounting is null ? null : PostingAdapters.SalesInvoice(evt))
+            .ConfigureAwait(false);
         if (penalty is { } calculation)
         {
             // Factura de penalitati (F3 4.7 pasul 3): calculul trece in Facturat cand toti partenerii lui au factura.
@@ -35,7 +39,8 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         RegisterAsync(CompanyOf(evt), PartnerRole.Supplier, "Purchasing", FacturaFurnizorValidata.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
             evt.DocumentDate, evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon,
             evt.IsVatOnCollection, evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus,
-            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, vatOnCollectionRon: evt.VatOnCollectionAmountRon, supplierDocNo: evt.SupplierDocNo);
+            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, vatOnCollectionRon: evt.VatOnCollectionAmountRon, supplierDocNo: evt.SupplierDocNo,
+            vatDetails: evt.VatLines is null ? null : PostingAdapters.SupplierInvoice(evt));
 
     // Firma din anvelopa evenimentului; procesatorul outbox-ului o pune si in context (cand publicatorul nu a completat-o in eveniment).
     private int CompanyOf(IntegrationEvent evt) => evt.CompanyId != 0 ? evt.CompanyId : context.CompanyId;
@@ -44,20 +49,12 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         DateOnly documentDate, DateOnly accountingDate, string currencyCode, decimal exchangeRate, decimal total, decimal totalRon, decimal vat, decimal vatRon,
         bool vatOnCollection, bool isReversal, long? reversedInvoiceId, bool isAdvance, IReadOnlyList<InvoiceDueDate> dueDates, int? costCenterId, int? projectId,
         EInvoiceStatus eInvoiceStatus, string? eInvoiceIndexNo, string? indexCurrencyCode, decimal? indexedAmount, CancellationToken ct, bool isPenalty = false,
-        decimal? vatOnCollectionRon = null, string? supplierDocNo = null)
+        decimal? vatOnCollectionRon = null, string? supplierDocNo = null, PostingRequest? vatDetails = null)
     {
         if (total == 0m)
         {
             // Factura cu total 0 (avansul regularizat integral, R208) nu are ce deconta, deci nu are partida; nota contabila si jurnalul de TVA le
-            // scrie consumatorul contabil. Cu TVA la incasare nenul, TVA-ul ei n-ar mai deveni exigibil niciodata (nu exista incasare): regula
-            // lipseste (R207), deci evenimentul ramane esuat, vizibil, in loc sa piarda TVA-ul in tacere. La furnizor conteaza TVA-ul trecut pe 4428
-            // (VatOnCollectionAmountRon, R131), nu TVA-ul facturii.
-            if (vatOnCollection && (vatOnCollectionRon ?? vatRon) != 0m)
-            {
-                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE",
-                    $"Factura {number} are totalul 0 și TVA la încasare diferit de 0: fără încasare, TVA-ul ei nu are când să devină exigibil.");
-            }
-
+            // scrie consumatorul contabil. Cu TVA la incasare, TVA-ul ei e exigibil la data facturii (PostingService, R207): nu exista incasare care sa-l faca.
             // Factura de penalitati isi inchide calculul prin partida ei (F3 4.7): fara partida, calculul ar ramane nefacturat in tacere.
             if (isPenalty)
             {
@@ -69,18 +66,22 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
 
         var isCustomer = role == PartnerRole.Customer;
         var sign = SettlementRules.InvoiceSign(isCustomer);
-        long? reversalOf = null;
+        SourceOpenItem? original = null;
         if (isReversal && reversedInvoiceId is { } reversed)
         {
-            reversalOf = await store.FindBySourceAsync(documentType, reversed, role, ct).ConfigureAwait(false);
+            original = await store.FindBySourceAsync(documentType, reversed, role, ct).ConfigureAwait(false);
         }
 
+        // TVA la incasare pe cote (R207): nota unei facturi fara randuri pe cote ramane, ca ea, la calculul proportional.
+        var byRate = vatOnCollection && vatDetails is not null && original is not { IsProportional: true };
+        var vatRates = byRate ? await VatRatesAsync(companyId, role, vatDetails!, ct).ConfigureAwait(false) : [];
+        var onCollectionRon = byRate ? vatRates.Sum(r => r.Amounts.OnCollection) : vatOnCollectionRon;
         var schedules = dueDates.Count > 1 ? dueDates.Select(d => d with { Amount = sign * d.Amount }).ToArray() : [];
         var due = dueDates.Count == 0 ? documentDate : dueDates.Min(d => d.DueDate);
         var created = await store.CreateItemAsync(new OpenItemRecord(companyId, partnerId, role, SettlementRules.InvoiceKind(isReversal, isAdvance, isPenalty), module,
             documentType, invoiceId, "", number, documentDate, accountingDate, due, currencyCode, exchangeRate, sign * total, sign * totalRon, sign * vat,
-            sign * vatRon, vatOnCollection, SettlementRules.InvoiceGlAccount(isCustomer), eInvoiceStatus, eInvoiceIndexNo, costCenterId, projectId, reversalOf,
-            schedules) { VatOnCollectionAmountRon = sign * vatOnCollectionRon, SupplierDocNo = supplierDocNo }, context.UserId, ct).ConfigureAwait(false);
+            sign * vatRon, vatOnCollection, SettlementRules.InvoiceGlAccount(isCustomer), eInvoiceStatus, eInvoiceIndexNo, costCenterId, projectId, original?.Id,
+            schedules) { VatOnCollectionAmountRon = sign * onCollectionRon, SupplierDocNo = supplierDocNo, VatRates = vatRates }, context.UserId, ct).ConfigureAwait(false);
         var isIndexed = currencyCode == "RON" && !string.IsNullOrWhiteSpace(indexCurrencyCode) && indexedAmount is > 0;
         if (created.Created && isIndexed)
         {
@@ -90,11 +91,22 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         if (created.Created)
         {
             var blocked = created.IsPartnerPaymentBlocked || (!isCustomer && await blocks.ReasonAsync(partnerId, ct).ConfigureAwait(false) is not null);
-            await settlement.AllocateNewInvoiceAsync(companyId, partnerId, role, created.Id, sign * total, currencyCode, reversalOf, created.Mode,
-                blocked, ct, isIndexed).ConfigureAwait(false);
+            await settlement.AllocateNewInvoiceAsync(companyId, partnerId, role, created.Id, sign * total, currencyCode, original?.Id, created.Mode,
+                blocked, ct, isIndexed, vatRates.Count > 0).ConfigureAwait(false);
         }
 
         return created.Id;
+    }
+
+    /// <summary>Randurile amanate la incasare ale facturii, aceleasi pe care contarea le scrie in registrul de TVA (C4 3.1), adunate pe cheie.</summary>
+    private async Task<IReadOnlyList<VatRateAmounts>> VatRatesAsync(int companyId, PartnerRole role, PostingRequest request, CancellationToken ct)
+    {
+        var p = request.Payload;
+        var data = await posting.LoadContextAsync(companyId, p.AccountingDate, p.PartnerId is { } partner ? [partner] : [], [], [], ct).ConfigureAwait(false);
+        return [.. InvoiceVatRows.Build(role == PartnerRole.Customer ? VatRegister.Sales : VatRegister.Purchases, request, data)
+            .Where(r => r.IsVatOnCollection == true)
+            .GroupBy(r => new VatRateKey(r.OperationTypeCode, r.VatRateCode, r.VatRatePercent))
+            .Select(g => new VatRateAmounts(g.Key, new VatAmounts(g.Sum(r => r.BaseRon), g.Sum(r => r.VatRon), g.Sum(r => r.DeductibleVatRon ?? r.VatRon))))];
     }
 }
 
@@ -318,7 +330,7 @@ internal sealed class UndoAllocationValidator : AbstractValidator<UndoAllocation
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Motivul desfacerii este obligatoriu.").MaximumLength(500);
 }
 
-internal sealed class UndoAllocationHandler(ISettlementStore store, ICurrentContext context, IPeriodLock periods, IOutbox outbox, TimeProvider time,
+internal sealed class UndoAllocationHandler(ISettlementStore store, SettlementService settlement, ICurrentContext context, IPeriodLock periods, TimeProvider time,
     IAuditScope audit) : ICommandHandler<UndoAllocation, bool>
 {
     public async Task<bool> Handle(UndoAllocation request, CancellationToken cancellationToken)
@@ -326,9 +338,7 @@ internal sealed class UndoAllocationHandler(ISettlementStore store, ICurrentCont
         var date = await store.AllocationDateAsync(context.CompanyId, request.AllocationId, cancellationToken).ConfigureAwait(false)
             ?? throw ErpException.Conflict("FIN_ALLOCATION_UNDO_NOT_ALLOWED", "Alocarea nu există.");
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, date, cancellationToken).ConfigureAwait(false);
-        var outcome = await store.UndoAsync(context.CompanyId, [request.AllocationId], request.Reason.Trim(), false, BusinessDay.Today(time), context.UserId,
-            cancellationToken).ConfigureAwait(false);
-        await SettlementEvents.PublishAsync(outbox, outcome, true, cancellationToken).ConfigureAwait(false);
+        await settlement.UndoAsync(context.CompanyId, [request.AllocationId], request.Reason.Trim(), false, BusinessDay.Today(time), cancellationToken).ConfigureAwait(false);
         audit.Describe("Fin.Allocation", request.AllocationId, new { Reason = request.Reason.Trim() });
         return true;
     }

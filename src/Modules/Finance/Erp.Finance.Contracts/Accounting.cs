@@ -38,6 +38,12 @@ public sealed record AccountingComponent(string Component, decimal Amount, decim
     public int? ItemGroupId { get; init; }
     public string? ItemType { get; init; }
     public string? VatRateCode { get; init; }
+
+    /// <summary>
+    /// Procentul cotei de pe linia documentului (aditiv, R207): acelasi cod poate avea alt procent pe alta perioada, iar nota de credit pastreaza cota facturii,
+    /// nu pe cea de la data ei. Lipsa: procentul codului la data contabila.
+    /// </summary>
+    public decimal? VatRatePercent { get; init; }
     public string? VatCategory { get; init; }
     public int? TreasuryAccountId { get; init; }
     public string? OperationTypeCode { get; init; }
@@ -85,6 +91,12 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     public long? ReversedDocumentId { get; init; }
 
     /// <summary>
+    /// Factura pe care o scade nota de credit (aditiv, R207), pusa de adaptor din eveniment: registrul de TVA afla din ea daca TVA-ul la incasare e pe cote sau
+    /// proportional si cand nota se conteaza inaintea partidei ei. Nu inseamna stornare la sursa (ReversedDocumentId).
+    /// </summary>
+    public long? CreditedInvoiceId { get; init; }
+
+    /// <summary>
     /// Momentul evenimentului (UTC). Incasarile si platile (casa, banca, ordine de plata) il au toate; stornarea, numai cand documentul ramane acelasi si se
     /// poate valida din nou (linia de extras desfacuta): nota se face mai tarziu decat evenimentul, deci numai el spune care nota e cea desfacuta.
     /// Lipseste la celelalte documente si la notele dinaintea lui R266.
@@ -116,7 +128,8 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
 
     /// <summary>
     /// TVA-ul facturii de furnizor pe tip de operatiune si cota (C4 3.1, R209), pus de Finante din FacturaFurnizorValidata.VatLines; pastrat aici ca sa ramana si
-    /// in coada „De contat”. Singura sursa a randurilor ei din registrul de TVA. La fel la declaratia vamala (DVIValidat, DVIStornat; R211), unde il pun Achizitiile.
+    /// in coada „De contat”. Singura sursa a randurilor ei din registrul de TVA. La fel la declaratia vamala (DVIValidat, DVIStornat; R211), unde il pun Achizitiile,
+    /// si la TVA-ul devenit exigibil (TvaLaIncasareExigibil.Components, R207), unde sunt numai partile exigibile.
     /// </summary>
     public IReadOnlyList<SupplierInvoiceVatLine>? InvoiceVatLines { get; init; }
 
@@ -142,7 +155,8 @@ public sealed record VatDocumentLine(string? PartnerFiscalCode, string? Document
 /// TVA-ul unei facturi de furnizor pe un tip de operatiune si o cota (C4 3.1, 3.2; R209), adunat din liniile ei, in lei, cu semnul facturii (negativ pe nota de
 /// credit): BaseRon e valoarea fara TVA, VatRon tot TVA-ul (la taxarea inversa, cel autolichidat), DeductibleVatRon partea dedusa, adica exact cat trece nota
 /// contabila pe 4426 sau pe 4428 (fara partea nedeductibila, care e cost). La declaratia vamala (R211): baza si TVA-ul de import din declaratie, cu semn opus la
-/// stornare.
+/// stornare. La TVA-ul devenit exigibil (TvaLaIncasareExigibil.Components, R207), si al facturii de vanzare: partea exigibila, iar DeductibleVatRon = cat iese
+/// de pe 4428.
 /// </summary>
 public sealed record SupplierInvoiceVatLine(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon, decimal DeductibleVatRon);
 

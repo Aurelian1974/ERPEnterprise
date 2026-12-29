@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Bank;
 using Erp.Finance.Application.Treasury;
+using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Domain.Settlement;
 
@@ -59,7 +60,15 @@ public sealed record OpenItemRecord(int CompanyId, int PartnerId, PartnerRole Ro
 
     /// <summary>Numarul scris de furnizor pe factura; lipsa la celelalte partide.</summary>
     public string? SupplierDocNo { get; init; }
+
+    /// <summary>Randurile de TVA amanate la incasare, in sensul documentului (F3 3.7, R207); gol la celelalte partide.</summary>
+    public IReadOnlyList<VatRateAmounts> VatRates { get; init; } = [];
 }
+
+/// <summary>
+/// Partida unui document sursa; IsProportional: are TVA la incasare fara randuri pe cote, deci si notele ei raman la calculul proportional (F3 3.7, R207).
+/// </summary>
+public sealed record SourceOpenItem(long Id, bool IsProportional);
 
 public sealed record WriteOffCreated(int WriteOffId, long WriteOffOpenItemId, decimal Amount, bool ItemIsDebit);
 
@@ -97,6 +106,9 @@ public sealed record FxLockedItem(FxItem Item, int PartnerId, DateOnly DocumentD
     /// <summary>Cursul de emitere al unei facturi indexate: lei pentru o unitate din valuta de referinta (F4 4.2).</summary>
     public decimal IndexRate { get; init; }
 
+    /// <summary>Partida are TVA la incasare pe cote (F3 3.7, R207).</summary>
+    public bool HasVatRates { get; init; }
+
     /// <summary>Rularile de reevaluare validate ale partidei (F4 4.6).</summary>
     public IReadOnlyList<FxRunShare> Runs { get; init; } = [];
 }
@@ -117,12 +129,20 @@ public sealed record ChangedOpenItem(long Id, int PartnerId, PartnerRole Role, O
 
 /// <summary>
 /// Partea din TVA-ul unei note de credit care devine exigibila negativ (pozitiva), cu TVA-ul si baza notei (R130). TakesLastPending: nota ia exact tot
-/// neexigibilul ramas al unei facturi care are deja TVA exigibil (R209).
+/// neexigibilul ramas al unei facturi care are deja TVA exigibil (R209). La nota fara TVA, BaseAmountRon e numai baza in plus fata de cea neexigibila (R207).
 /// </summary>
 public sealed record CreditNoteVatExcess(decimal Excess, decimal VatAmountRon, decimal BaseAmountRon, bool TakesLastPending);
 
-public sealed record VatCashEntryMade(long Id, long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
-    decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId);
+/// <summary>TVA-ul la incasare devenit exigibil la o operatiune, pe un document: VatAmountRon e TVA-ul mutat de pe 4428.</summary>
+public sealed record VatCashEntryMade(long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
+    decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId)
+{
+    /// <summary>Alocarea care l-a facut exigibil; null la nota de credit.</summary>
+    public long? AllocationId { get; init; }
+
+    /// <summary>Partile pe cote (R207); null la partidele proportionale.</summary>
+    public IReadOnlyList<SupplierInvoiceVatLine>? Components { get; init; }
+}
 
 /// <summary>Rezultatul unui lot de alocari sau al unei desfaceri: alocarile, partidele inchise (sau redeschise) si TVA-ul la incasare.</summary>
 public sealed record AllocationOutcome(IReadOnlyList<AllocationMade> Allocations, IReadOnlyList<ChangedOpenItem> ChangedItems, IReadOnlyList<VatCashEntryMade> Vat,
@@ -221,6 +241,12 @@ public interface ISettlementStore
     Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon, int userId,
         CancellationToken ct);
 
+    /// <summary>Starea TVA-ului la incasare pe cote al partidelor date, blocate in ordinea Id-urilor (R207); partidele fara cote lipsesc.</summary>
+    Task<IReadOnlyList<CollectionVatState>> CollectionVatStateAsync(int companyId, IReadOnlyCollection<long> openItemIds, CancellationToken ct);
+
+    /// <summary>Scrie TVA-ul devenit exigibil pe cote, cate un rand pe fiecare componenta.</summary>
+    Task WriteCollectionVatAsync(int companyId, IReadOnlyList<VatCashEntryMade> entries, int userId, CancellationToken ct);
+
     /// <summary>Partidele unui lot de alocari, blocate in ordinea Id-urilor, cu restul in lei si regula de curs (F4 4.1).</summary>
     Task<IReadOnlyList<FxLockedItem>> LockForAllocationAsync(int companyId, IReadOnlyCollection<long> ids, CancellationToken ct);
 
@@ -259,7 +285,7 @@ public interface ISettlementStore
         decimal maxAmountRon, bool allowAboveThreshold, int userId, CancellationToken ct);
 
     /// <summary>Partida unui document sursa (factura stornata), daca exista.</summary>
-    Task<long?> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct);
+    Task<SourceOpenItem?> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct);
 
     /// <summary>Tipurile de operatiuni de trezorerie: decontarea (SettlementKind) si sensul (1 intrare, 2 iesire, 3 ambele), dupa cod.</summary>
     Task<IReadOnlyDictionary<string, (byte SettlementKind, byte Direction)>> OperationTypeKindsAsync(CancellationToken ct);
@@ -295,7 +321,7 @@ internal static class SettlementEvents
         foreach (var v in outcome.Vat)
         {
             await outbox.EnqueueAsync(new TvaLaIncasareExigibil(v.OpenItemId, v.SourceDocumentType, v.SourceDocumentId, v.Side, v.ExigibilityDate,
-                v.BaseAmountRon, v.VatAmountRon, v.IsReversal) { PartnerId = v.PartnerId }, ct).ConfigureAwait(false);
+                v.BaseAmountRon, v.VatAmountRon, v.IsReversal) { PartnerId = v.PartnerId, Components = v.Components }, ct).ConfigureAwait(false);
         }
 
         foreach (var x in outcome.FxDifferences)
@@ -354,7 +380,7 @@ internal static class SettlementErrors
 /// stornata; verificarile de blocare, SPV si litigiu (3.8, 4.2). Totul in tranzactia apelantului.
 /// </summary>
 public sealed class SettlementService(ISettlementStore store, IFinanceSettings settings, IOutbox outbox, ICurrentContext context, IExchangeRateProvider rates,
-    PaymentBlocks blocks, IPrecisionService precision)
+    PaymentBlocks blocks, IPrecisionService precision, CollectionVat collectionVat)
     : ISettlementService
 {
     public async Task<PaymentSettlementResult> RegisterPaymentAsync(PaymentSettlementRequest request, CancellationToken ct)
@@ -465,9 +491,7 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         var undo = allocations.Where(a => ids.Contains(a.DebitOpenItemId) || ids.Contains(a.CreditOpenItemId)).Select(a => a.Id).ToArray();
         if (undo.Length > 0)
         {
-            var undone = await store.UndoAsync(companyId, undo, "Stornarea documentului de plată", allowDocumentSource, reversalDate, context.UserId, ct)
-                .ConfigureAwait(false);
-            await SettlementEvents.PublishAsync(outbox, undone, true, ct).ConfigureAwait(false);
+            await UndoAsync(companyId, undo, "Stornarea documentului de plată", allowDocumentSource, reversalDate, ct).ConfigureAwait(false);
         }
 
         // Plata se inchide cu partida inversa, alocata pe ea (storno), ca soldul sa ramana suma partidelor (regula 1).
@@ -487,23 +511,42 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
     }
 
     /// <summary>
+    /// Desfacerea unor alocari (F3 3.3), la orice stornare: restul revine pe partide, TVA-ul la incasare se intoarce (pe cote, dupa starea ramasa; R207), iar
+    /// evenimentele pleaca. Perioada si dreptul le verifica apelantul.
+    /// </summary>
+    internal async Task UndoAsync(int companyId, IReadOnlyCollection<long> allocationIds, string reason, bool allowDocumentSource, DateOnly date, CancellationToken ct)
+    {
+        var undone = await store.UndoAsync(companyId, allocationIds, reason, allowDocumentSource, date, context.UserId, ct).ConfigureAwait(false);
+        var vat = await collectionVat.UndoneAsync(companyId, undone.Allocations, date, ct).ConfigureAwait(false);
+        await SettlementEvents.PublishAsync(outbox, undone with { Vat = [.. undone.Vat, .. vat] }, true, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Factura noua (F3 4.1 pasii 3–4): storno pe factura stornata (Source 4), apoi, in modul FIFO, platile nealocate ale partenerului pe factura
     /// (cele mai vechi intai). Platile catre un furnizor blocat sau pe o factura blocata la plata nu se aloca automat.
+    /// <paramref name="hasVatRates"/>: nota de credit are TVA la incasare pe cote (R207).
     /// </summary>
     public async Task<AllocationOutcome> AllocateNewInvoiceAsync(int companyId, int partnerId, PartnerRole role, long invoiceId, decimal amount, string currencyCode,
-        long? reversedId, AutoAllocationMode mode, bool partnerBlocked, CancellationToken ct, bool isIndexed = false)
+        long? reversedId, AutoAllocationMode mode, bool partnerBlocked, CancellationToken ct, bool isIndexed = false,
+        bool hasVatRates = false)
     {
         var plan = new List<AllocationRequest>();
         var open = Math.Abs(amount);
         var side = amount > 0 ? (byte)2 : (byte)1;
-        if (reversedId is { } original)
+        if (reversedId is { } credited && hasVatRates)
         {
-            // Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii devine exigibil cu semn opus la data notei, cu baza
-            // proportionala rotunjita prin precizia firmei (R130, SP-13); la factura cu TVA la incasare negativ partea in plus e negativa (R131).
+            var vat = await collectionVat.CreditedAsync(companyId, credited, invoiceId, ct).ConfigureAwait(false);
+            await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat), false, ct).ConfigureAwait(false);
+        }
+        else if (reversedId is not null)
+        {
+            // Partidele fara randuri pe cote (de dinainte de R207). Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii
+            // devine exigibil cu semn opus la data notei, cu baza proportionala rotunjita prin precizia firmei (R130, SP-13); la factura cu TVA la
+            // incasare negativ partea in plus e negativa (R131).
             // La furnizor, nota care ia exact tot neexigibilul ramas trimite evenimentul cu sumele 0: registrul de TVA tine factura si notele ei impreuna si
             // trebuie socotit din nou (C4 3.1, R209), iar legatura dintre ele o da partida abia creata, si cand nota e deja contata („Contează acum”).
             if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { } excess
-                && (excess.Excess != 0 || (excess.TakesLastPending && role == PartnerRole.Supplier)))
+                && (excess.Excess != 0 || excess.VatAmountRon == 0 || (excess.TakesLastPending && role == PartnerRole.Supplier)))
             {
                 var baseRon = excess.Excess == excess.VatAmountRon ? excess.BaseAmountRon
                     : precision.RoundAmount(excess.BaseAmountRon * excess.Excess / excess.VatAmountRon,
@@ -511,7 +554,10 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
                 var vat = await store.WriteCreditNoteVatAsync(companyId, invoiceId, -baseRon, -excess.Excess, context.UserId, ct).ConfigureAwait(false);
                 await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat, []), false, ct).ConfigureAwait(false);
             }
+        }
 
+        if (reversedId is { } original)
+        {
             var target = (await store.CandidatesAsync(companyId, partnerId, role, currencyCode, side, [original], ct).ConfigureAwait(false)).SingleOrDefault();
             if (target is not null && target.OpenAmount != 0 && Math.Sign(target.Amount) == -Math.Sign(amount) && target.CurrencyCode == currencyCode)
             {
@@ -594,17 +640,25 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
             return AllocationOutcome.Empty;
         }
 
-        var planned = await PlanAsync(companyId, allocations, ct).ConfigureAwait(false);
+        var (planned, withVatRates) = await PlanAsync(companyId, allocations, ct).ConfigureAwait(false);
         var outcome = await store.AllocateAsync(companyId, planned, context.UserId, ct).ConfigureAwait(false);
+        if (withVatRates.Count > 0)
+        {
+            var vat = await collectionVat.AllocatedAsync(companyId, withVatRates, [.. outcome.Allocations.Select(a => a.AllocationId)], ct).ConfigureAwait(false);
+            outcome = outcome with { Vat = [.. outcome.Vat, .. vat] };
+        }
+
         await SettlementEvents.PublishAsync(outbox, outcome, false, ct).ConfigureAwait(false);
         return outcome;
     }
 
     /// <summary>
     /// Diferentele de curs (F4 4.1): partidele se blocheaza, data alocarii lipsa devine data documentului mai recent (F3, regula 4), cursul
-    /// incrucisat lipsa se propune dupa regula din profilul partenerului facturii (F4 3.3), apoi FxCalculator imparte valorile in lei.
+    /// incrucisat lipsa se propune dupa regula din profilul partenerului facturii (F4 3.3), apoi FxCalculator imparte valorile in lei. Intoarce si partidele cu
+    /// TVA la incasare pe cote.
     /// </summary>
-    private async Task<IReadOnlyList<PlannedAllocation>> PlanAsync(int companyId, IReadOnlyList<AllocationRequest> allocations, CancellationToken ct)
+    private async Task<(IReadOnlyList<PlannedAllocation> Plan, IReadOnlyList<long> WithVatRates)> PlanAsync(int companyId, IReadOnlyList<AllocationRequest> allocations,
+        CancellationToken ct)
     {
         var ids = allocations.SelectMany(a => new[] { a.DebitOpenItemId, a.CreditOpenItemId }).Distinct().ToArray();
         var locked = (await store.LockForAllocationAsync(companyId, ids, ct).ConfigureAwait(false)).ToDictionary(i => i.Item.Id);
@@ -664,7 +718,7 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         var amounts = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
         var plan = FxCalculator.Plan(locked.ToDictionary(i => i.Key, i => i.Value.Item), requests, amounts,
             locked.Where(i => i.Value.Runs.Count > 0).ToDictionary(i => i.Key, i => i.Value.Runs));
-        return allocations.Select((a, i) => new PlannedAllocation(a, dates[i], plan[i])).ToList();
+        return (allocations.Select((a, i) => new PlannedAllocation(a, dates[i], plan[i])).ToList(), locked.Values.Where(i => i.HasVatRates).Select(i => i.Item.Id).ToList());
     }
 
     private async Task<decimal> PerUnitAsync(string currency, DateOnly date, CancellationToken ct) =>

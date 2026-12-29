@@ -189,7 +189,7 @@ public sealed class PostingStore(IDbSession session, ICurrentContext context) : 
             CompanyId = companyId, EntryId = entryId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
             DocumentNumber = payload.DocumentNumber, DocumentDate = payload.DocumentDate, Direction = direction, payload.PartnerId,
             ExigibilityDate = payload.AccountingDate, IsVatOnCollection = vatOnCollection, payload.EInvoiceStatus,
-            Rows = VatRowsJson(rows),
+            Rows = VatRowsJson(rows), payload.CreditedInvoiceId,
         }, ct));
 
     private static string VatRowsJson(IReadOnlyList<Domain.Declarations.VatRow> rows) => JsonSerializer.Serialize(rows.Select(r => new
@@ -219,18 +219,21 @@ public sealed class PostingStore(IDbSession session, ICurrentContext context) : 
         using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_VatEntry_WriteExigibleBase", new
         {
             request.CompanyId, request.EventId, SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId, ExigibilityDate = p.AccountingDate, BaseRon = baseRon,
-            Details = details,
+            Details = details, Components = Components(p),
         }, ct)).ConfigureAwait(false);
         return await Written(grid).ConfigureAwait(false);
     }
 
-    public Task WriteExigibleVatAsync(int companyId, long entryId, string documentType, long documentId, DateOnly date, decimal baseRon, decimal vatRon,
-        CancellationToken ct) =>
+    public Task WriteExigibleVatAsync(PostingRequest request, long entryId, decimal baseRon, decimal vatRon, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fin.usp_VatEntry_WriteExigible", new
         {
-            CompanyId = companyId, EntryId = entryId, SourceDocumentType = documentType, SourceDocumentId = documentId, ExigibilityDate = date,
-            BaseRon = baseRon, VatRon = vatRon,
+            request.CompanyId, EntryId = entryId, SourceDocumentType = request.Payload.DocumentType, SourceDocumentId = request.Payload.DocumentId,
+            ExigibilityDate = request.Payload.AccountingDate, BaseRon = baseRon, VatRon = vatRon, Components = Components(request.Payload),
         }, ct));
+
+    /// <summary>Partea exigibila pe cote (R207); fara randuri la partidele proportionale.</summary>
+    private static SqlMapper.ICustomQueryParameter Components(AccountingPayload payload) =>
+        VatRateAmountTable.Create((payload.InvoiceVatLines ?? []).Select(l => (l.OperationTypeCode, l.VatRateCode, l.VatRatePercent, l.BaseRon, l.VatRon, l.DeductibleVatRon)));
 
     public Task<string?> SettingAsync(int companyId, string code, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<string?>(session.Proc("fin.usp_CompanySetting_Get", new { CompanyId = companyId, Code = code }, ct));

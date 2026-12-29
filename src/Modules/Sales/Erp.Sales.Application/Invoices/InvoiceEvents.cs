@@ -41,7 +41,7 @@ public static class InvoiceEvents
                 components.Add(new AccountingComponent("AssetSale", net, netRon)
                 {
                     CostCenterId = assetCostCenters?.GetValueOrDefault(credited) ?? h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference,
-                    VatRateCode = code, VatCategory = line.VatCategoryCode,
+                    VatRateCode = code, VatRatePercent = line.VatPercent, VatCategory = line.VatCategoryCode,
                 });
                 continue;
             }
@@ -51,7 +51,7 @@ public static class InvoiceEvents
                 // Reducerea acordata dupa facturare (V6 3.5, 3.9): pe 709, cu minus; intra in baza registrului de TVA pe cota ei.
                 components.Add(new AccountingComponent("Discount", net, netRon)
                 {
-                    PartnerId = h.PartnerId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference, VatRateCode = code,
+                    PartnerId = h.PartnerId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference, VatRateCode = code, VatRatePercent = line.VatPercent,
                     VatCategory = line.VatCategoryCode,
                 });
                 continue;
@@ -64,7 +64,7 @@ public static class InvoiceEvents
                 components.Add(new AccountingComponent("AssetSale", net, netRon)
                 {
                     CostCenterId = assetCostCenters?.GetValueOrDefault(asset) ?? h.CostCenterId, ProjectId = h.ProjectId, SourceLineRef = reference,
-                    VatRateCode = code, VatCategory = line.VatCategoryCode,
+                    VatRateCode = code, VatRatePercent = line.VatPercent, VatCategory = line.VatCategoryCode,
                 });
                 continue;
             }
@@ -74,7 +74,7 @@ public static class InvoiceEvents
                 // Avansul (V5 3.9): 4111 = 419 pe factura de avans; regularizarea pe factura finala are baza negativa (419 = 4111).
                 components.Add(new AccountingComponent("Advance", net, netRon)
                 {
-                    PartnerId = h.PartnerId, SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
+                    PartnerId = h.PartnerId, SourceLineRef = reference, VatRateCode = code, VatRatePercent = line.VatPercent, VatCategory = line.VatCategoryCode,
                 });
                 continue;
             }
@@ -90,13 +90,13 @@ public static class InvoiceEvents
                 var deliveredVatRon = Part(note.VatAmountRon);
                 components.Add(new AccountingComponent("DeliveredNet", deliveredNet, deliveredNetRon)
                 {
-                    SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
+                    SourceLineRef = reference, VatRateCode = code, VatRatePercent = line.VatPercent, VatCategory = line.VatCategoryCode,
                 });
                 if (deliveredVatRon != 0m)
                 {
                     components.Add(new AccountingComponent("DeliveredVat", Part(note.VatAmount), deliveredVatRon)
                     {
-                        SourceLineRef = reference, VatRateCode = code, VatCategory = line.VatCategoryCode,
+                        SourceLineRef = reference, VatRateCode = code, VatRatePercent = line.VatPercent, VatCategory = line.VatCategoryCode,
                     });
                 }
 
@@ -108,19 +108,29 @@ public static class InvoiceEvents
             {
                 components.Add(new AccountingComponent("Net", net, netRon)
                 {
-                    CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, WarehouseId = h.WarehouseId, ItemVariantId = line.ItemVariantId, SourceLineRef = reference, VatRateCode = code,
-                    VatCategory = line.VatCategoryCode,
+                    CostCenterId = h.CostCenterId, ProjectId = h.ProjectId, WarehouseId = h.WarehouseId, ItemVariantId = line.ItemVariantId, SourceLineRef = reference,
+                    VatRateCode = code, VatRatePercent = line.VatPercent, VatCategory = line.VatCategoryCode,
                 });
             }
         }
 
         foreach (var row in invoice.Vat.Where(v => v.VatAmountRon != 0m || v.VatAmount != 0m))
         {
-            var rateId = invoice.Lines.FirstOrDefault(l => l.VatCategoryCode == row.VatCategoryCode && l.VatPercent == row.VatRate)?.VatRateId;
-            components.Add(new AccountingComponent("Vat", row.VatAmount, row.VatAmountRon)
+            // Doua coduri cu aceeasi categorie si acelasi procent au un singur rand in rezumat: fiecare cod isi ia TVA-ul liniilor lui, iar ultimul, restul
+            // (R207), ca baza unui cod sa nu ramana fara TVA in registru.
+            var taxed = invoice.Lines.Where(l => l.VatCategoryCode == row.VatCategoryCode && l.VatPercent == row.VatRate)
+                .ToLookup(l => rateCodes.GetValueOrDefault(l.VatRateId));
+            var codes = taxed.Select(g => g.Key).DefaultIfEmpty(null).ToList();
+            var (left, leftRon) = (row.VatAmount, row.VatAmountRon);
+            foreach (var code in codes)
             {
-                VatRateCode = rateId is { } id ? rateCodes.GetValueOrDefault(id) : null, VatCategory = row.VatCategoryCode,
-            });
+                var (vat, vatRon) = code == codes[^1] ? (left, leftRon) : (taxed[code].Sum(l => l.VatAmount), taxed[code].Sum(l => l.VatAmountRon));
+                (left, leftRon) = (left - vat, leftRon - vatRon);
+                if (vat != 0m || vatRon != 0m)
+                {
+                    components.Add(new AccountingComponent("Vat", vat, vatRon) { VatRateCode = code, VatRatePercent = row.VatRate, VatCategory = row.VatCategoryCode });
+                }
+            }
         }
 
         var flags = new List<string> { "Customer" };

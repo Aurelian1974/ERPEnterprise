@@ -442,6 +442,7 @@ Coduri de eroare (plaja C2 `51840–51899`, prefix API `FIN_`):
 | 51855 | `FIN_POSTING_MODEL_MISSING` | 409 | Tip de eveniment fără model activ |
 | 51856 | `FIN_POSTING_ACCOUNT_NOT_RESOLVED` | 409 | Lanțul cheii nu a dat niciun cont |
 | 51865 | — | 500 | Închiderea unui eveniment fără notă (`fin.usp_PostingQueue_CloseWithoutEntry`) cerută fără tranzacție: greșeală de program, nu a utilizatorului (R211) |
+| 51866 | — | 500 | Partea exigibilă pe cote (`TvaLaIncasareExigibil.Components`) are o cotă care lipsește din rândurile documentului din registrul de TVA; nota nu se scrie, iar evenimentul rămâne eșuat, vizibil în Monitorizare (R207) |
 
 Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`SP-21`, `MIG-01`–`MIG-07`, cu abaterile:
 

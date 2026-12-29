@@ -112,6 +112,12 @@ public sealed record TvaLaIncasareExigibil(long OpenItemId, string SourceDocumen
 {
     /// <summary>Partenerul partidei (aditiv, NET-24): nota pune TVA-ul neexigibil pe el. Null la evenimentele de dinainte.</summary>
     public int? PartnerId { get; init; }
+
+    /// <summary>
+    /// Partea exigibila pe tip de operatiune si cota (aditiv, NET-24; F3 3.7, R207), la client si la furnizor; DeductibleVatRon = TVA-ul mutat de pe 4428, cu
+    /// suma VatAmountRon. Null la partidele fara randuri pe cote: registrul imparte sumele proportional.
+    /// </summary>
+    public IReadOnlyList<SupplierInvoiceVatLine>? Components { get; init; }
 }
 
 /// <summary>O linie a unui PV de compensare validat (F3 5.1): partida, partenerul, rolul si suma stinsa (cu semnul partidei).</summary>

@@ -157,6 +157,22 @@ public sealed class InvoiceCalculatorTests
             payload.Items!.Select(i => (i.LineNumber, i.ItemCode, i.Quantity, i.UomCode, i.AmountRon, i.VatRateCode, i.VatAmountRon)));
     }
 
+    /// <summary>
+    /// Doua coduri cu aceeasi categorie si acelasi procent au un rand in rezumat, dar fiecare cod are TVA-ul liniilor lui; restul de rotunjire e pe ultimul (R207).
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void Two_rate_codes_with_the_same_percent_get_each_the_vat_of_its_lines()
+    {
+        var invoice = Invoice([Line(1, SalesInvoiceLineSource.Manual, null, 1m, 100.02m, 21m), Line(2, SalesInvoiceLineSource.Manual, null, 1m, 50.02m, 10.50m) with { VatRateId = 2 }],
+            net: 150.04m, vat: 31.51m);
+
+        var payload = InvoiceEvents.Accounting(invoice, new Dictionary<long, InvoiceDeliverySource>(), new Dictionary<int, string> { [1] = "S21", [2] = "S21B" }, TestPrecision.Default);
+
+        Assert.Equal([("S21", 21m, 21m), ("S21B", 21m, 10.51m)], payload.Components.Where(c => c.Component == "Vat").Select(c => (c.VatRateCode, c.VatRatePercent!.Value, c.AmountRon)));
+        Assert.Equal([("S21", 21m, 100.02m), ("S21B", 21m, 50.02m)], payload.Components.Where(c => c.Component == "Net").Select(c => (c.VatRateCode, c.VatRatePercent!.Value, c.AmountRon)));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.03-V5-A1")]
     public void Invoices_of_parts_that_do_not_divide_exactly_close_418_to_the_cent()

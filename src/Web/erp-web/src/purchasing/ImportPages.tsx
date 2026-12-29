@@ -290,7 +290,14 @@ function CustomsBody({ detail }: { readonly detail: CustomsDetail }) {
               type="button"
               className="btn danger"
               disabled={busy}
-              onClick={() => void run(() => importApi.reverseCustoms(h.id), 'purch.customs.reversed')}
+              onClick={() =>
+                void run(
+                  () => importApi.reverseCustoms(h.id),
+                  'purch.customs.reversed',
+                  // Avertismentele erau ale validării: pe declarația stornată nu mai spun nimic.
+                  () => setWarnings([]),
+                )
+              }
             >
               {t('purch.customs.act.reverse')}
             </button>

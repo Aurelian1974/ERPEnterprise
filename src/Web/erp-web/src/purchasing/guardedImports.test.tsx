@@ -223,6 +223,20 @@ describe('DVI-ul', () => {
     press(t('purch.customs.act.validate'));
     expect(await screen.findByText('Curs vechi')).toBeInTheDocument();
   });
+
+  it('avertismentele validării pleacă de pe ecran la stornare', async () => {
+    await open({
+      '/api/purchasing/customs-declarations/{id}/validate': { id: 5, rowVersion: 'V2', warnings: ['Curs vechi'] },
+      '/api/purchasing/customs-declarations/{id}/reverse': true,
+    });
+    press(t('purch.imp.cancel'));
+    changeReads({ [CUSTOMS]: customsOf({ status: 3, number: 'DVI-5', rowVersion: 'V2' }) });
+    press(t('purch.customs.act.validate'));
+    const reverse = await screen.findByRole('button', { name: t('purch.customs.act.reverse') });
+    expect(screen.getByText('Curs vechi')).toBeInTheDocument();
+    fireEvent.click(reverse);
+    await waitFor(() => expect(screen.queryByText('Curs vechi')).toBeNull());
+  });
 });
 
 describe('comerțul exterior al facturii', () => {

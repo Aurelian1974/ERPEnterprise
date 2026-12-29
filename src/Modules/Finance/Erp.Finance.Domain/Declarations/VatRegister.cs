@@ -25,7 +25,7 @@ public sealed record VatRow(string OperationTypeCode, string VatRateCode, decima
     /// <summary>TVA-ul dedus al randului (factura de furnizor, R209), in locul celui din DeductionPercent; null = dupa procent.</summary>
     public decimal? DeductibleVatRon { get; init; }
 
-    /// <summary>TVA la incasare pe rand (factura de furnizor, R209); null = marcajul documentului.</summary>
+    /// <summary>TVA la incasare pe rand (factura de furnizor, R209; factura de vanzare, R207); null = marcajul documentului.</summary>
     public bool? IsVatOnCollection { get; init; }
 }
 
@@ -36,7 +36,8 @@ public sealed record VatRow(string OperationTypeCode, string VatRateCode, decima
 /// cota; tipul de operatiune vine din sensul documentului, categoria cotei, tipul partenerului (1 RO, 2 UE, 3 non-UE, 4 persoana fizica),
 /// articolul (bunuri sau servicii) si marcaje (ReverseCharge, Services; Regularization: corectia unei perioade anterioare, pe randurile de
 /// regularizari L-REG / A-REG, C4.3b). Documentele fara cota pe componente (facturile pe totaluri) primesc
-/// cota standard cea mai apropiata de raportul TVA / baza la data documentului; fara TVA, regimul dupa partener.
+/// cota standard cea mai apropiata de raportul TVA / baza la data documentului; fara TVA, regimul dupa partener. La factura de vanzare cu TVA la incasare,
+/// randul fara TVA (scutit, taxare inversa, export) e exigibil la data facturii (Codul fiscal art. 282 alin. (6); R207), ca la furnizor.
 /// </summary>
 public static class VatRegister
 {
@@ -69,15 +70,16 @@ public static class VatRegister
         var reverse = flags.Contains("ReverseCharge", StringComparer.OrdinalIgnoreCase);
         var regularization = flags.Contains("Regularization", StringComparer.OrdinalIgnoreCase);
         var special = flags.Contains("SpecialRegime", StringComparer.OrdinalIgnoreCase);
+        var onCollection = direction == Sales && flags.Contains("VatOnCollection", StringComparer.OrdinalIgnoreCase);
         return relevant
-            .GroupBy(c => c.VatRateCode)
+            .GroupBy(c => (Code: c.VatRateCode, Percent: c.VatRatePercent))
             .Select(g =>
             {
                 var net = g.Where(c => c.Component is "Net" or "DeliveredNet" or "AssetSale" or "Advance" or "Discount").Sum(c => c.AmountRon);
                 var vat = g.Where(c => c.Component == "Vat").Sum(c => c.AmountRon);
-                var rate = g.Key is { } code ? Find(rates, code, date) : Derive(direction, partnerKind, reverse, net, vat, date, rates);
+                var rate = g.Key.Code is { } code ? Find(rates, code, date, g.Key.Percent) : Derive(direction, partnerKind, reverse, net, vat, date, rates);
                 var type = regularization ? (direction == Sales ? "L-REG" : "A-REG") : OperationType(direction, rate, partnerKind, reverse, services);
-                return new VatRow(type, rate.Code, rate.Percent, net, vat) { IsSpecialRegime = special };
+                return new VatRow(type, rate.Code, rate.Percent, net, vat) { IsSpecialRegime = special, IsVatOnCollection = onCollection ? vat != 0 : null };
             })
             .Where(r => r.BaseRon != 0 || r.VatRon != 0)
             .ToList();
@@ -171,11 +173,17 @@ public static class VatRegister
         };
     }
 
-    private static VatRateInfo Find(IReadOnlyList<VatRateInfo> rates, string code, DateOnly date) =>
-        rates.Where(r => string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase) && r.ValidFrom <= date && (r.ValidTo is null || r.ValidTo >= date))
-            .OrderByDescending(r => r.ValidFrom).FirstOrDefault()
-        ?? rates.FirstOrDefault(r => string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase))
-        ?? new VatRateInfo(code, 0m, "S", DateOnly.MinValue, null);
+    /// <summary>
+    /// Cota codului la data documentului. <paramref name="percent"/>: procentul de pe linie; daca acelasi cod are azi alt procent, ramane cel de pe linie, ca nota
+    /// de credit sa aiba in registru randul facturii ei (R207).
+    /// </summary>
+    private static VatRateInfo Find(IReadOnlyList<VatRateInfo> rates, string code, DateOnly date, decimal? percent = null)
+    {
+        var versions = rates.Where(r => string.Equals(r.Code, code, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.ValidFrom).ToList();
+        var found = versions.Find(r => r.ValidFrom <= date && (r.ValidTo is null || r.ValidTo >= date) && (percent is null || r.Percent == percent))
+            ?? versions.Find(r => r.Percent == percent) ?? versions.FirstOrDefault() ?? new VatRateInfo(code, percent ?? 0m, "S", DateOnly.MinValue, null);
+        return percent is { } own ? found with { Percent = own } : found;
+    }
 
     private static VatRateInfo Derive(byte direction, byte? partnerKind, bool reverse, decimal net, decimal vat, DateOnly date, IReadOnlyList<VatRateInfo> rates)
     {

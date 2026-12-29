@@ -579,7 +579,7 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
             await settlement.RegisterPaymentAsync(new Settlement.PaymentSettlementRequest(context.CompanyId, suppliers[line.SupplierInvoiceId.Value].PartnerId,
                 Contracts.Settlement.PartnerRole.Supplier,
                 ExpenseReports.DocumentType, report.Id, $"L{line.LineNumber}", number, report.DocumentDate, "RON", 1m, amount, amount, false,
-                invoice is { } id ? [new Settlement.SettlementTarget(id, null)] : [], true) { IsEmployeePayment = true, AllowFifo = false },
+                invoice is { } item ? [new Settlement.SettlementTarget(item.Id, null)] : [], true) { IsEmployeePayment = true, AllowFifo = false },
                 cancellationToken).ConfigureAwait(false);
         }
 

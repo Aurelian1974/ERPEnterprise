@@ -22,7 +22,10 @@ public static class PostingAdapters
         var payload = e.Accounting ?? Invoice(FacturaEmisa.DocumentType, e.InvoiceId, e.PartnerId, e.Number,
             e.DocumentDate, e.AccountingDate, e.CurrencyCode, e.ExchangeRate, e.TotalAmount, e.TotalAmountRon, e.VatAmount, e.VatAmountRon, e.IsVatOnCollection,
             e.IsReversal, e.ReversedInvoiceId, e.CostCenterId, e.ProjectId, "Sales");
-        return Request(e.EventId, nameof(FacturaEmisa), e.CompanyId, payload with { EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus) });
+        return Request(e.EventId, nameof(FacturaEmisa), e.CompanyId, payload with
+        {
+            EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus), CreditedInvoiceId = e.IsReversal ? e.ReversedInvoiceId : null,
+        });
     }
 
     public static PostingRequest SupplierInvoice(FacturaFurnizorValidata e)
@@ -66,7 +69,7 @@ public static class PostingAdapters
         var payload = new AccountingPayload(e.SourceDocumentType, $"{e.SourceDocumentType} {e.SourceDocumentId}", e.ExigibilityDate, e.ExigibilityDate, "RON", 1m,
             [e.Side == 1 ? "Customer" : "Supplier"], [new AccountingComponent("Vat", e.VatAmountRon, e.VatAmountRon), new AccountingComponent("Base", e.BaseAmountRon, e.BaseAmountRon)])
         {
-            DocumentId = e.SourceDocumentId, PartnerId = e.PartnerId, IsReversal = e.IsReversal,
+            DocumentId = e.SourceDocumentId, PartnerId = e.PartnerId, IsReversal = e.IsReversal, InvoiceVatLines = e.Components,
         };
         return Request(e.EventId, nameof(TvaLaIncasareExigibil), e.CompanyId, payload);
     }

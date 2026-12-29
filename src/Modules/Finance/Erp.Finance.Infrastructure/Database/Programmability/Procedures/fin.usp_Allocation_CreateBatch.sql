@@ -16,6 +16,7 @@ BEGIN
     -- 4428 (VatOnCollectionRon: fara partea nedeductibila a facturii de furnizor, R131), cu semnul lui (negativ cand avansul regularizat depaseste
     -- TVA-ul liniilor); baza e valoarea fara tot TVA-ul, cu semnul pastrat fata de sensul documentului (total minus TVA, in sensul rolului: pozitiva
     -- la factura obisnuita, negativa cand avansul regularizat depaseste liniile; R165), nu diferenta marimilor.
+    -- Numai la partidele fara randuri pe cote (fin.OpenItemVat): celor cu cote le socoteste CollectionVatLedger partea exigibila, dupa alocare (R207).
     -- Cifre (SP-29): fin.OpenItem.Kind 1 = factura, 3 = factura de avans, 4 = nota de debit, 6 = sold initial (partidele al caror TVA la incasare
     -- devine exigibil aici); Role 1 = client, 2 = furnizor (partida furnizorului are sumele cu semn schimbat; rolul e si partea randului de TVA,
     -- Side: 1 colectat, 2 deductibil); fin.Allocation.Source 3 = compensare (singura intre parteneri sau roluri diferite), 4 = storno (nu face TVA
@@ -137,9 +138,10 @@ BEGIN
     FROM @Rows AS r
     CROSS APPLY (VALUES (r.DebitOpenItemId, r.DebitAmount), (r.CreditOpenItemId, r.CreditAmount)) AS v(ItemId, Amount)
     JOIN @Items AS i ON i.Id = v.ItemId
-    WHERE r.Source <> 4 AND i.IsVatOnCollection = 1 AND i.Kind IN (1, 3, 4, 6) AND i.VatOnCollectionRon <> 0;
+    WHERE r.Source <> 4 AND i.IsVatOnCollection = 1 AND i.Kind IN (1, 3, 4, 6) AND i.VatOnCollectionRon <> 0
+      AND NOT EXISTS (SELECT 1 FROM fin.OpenItemVat AS q WHERE q.OpenItemId = i.Id);
 
-    DECLARE @VatOut TABLE (Id bigint, OpenItemId bigint, AllocationId bigint, Side tinyint, ExigibilityDate date, BaseAmountRon decimal(19,2),
+    DECLARE @VatOut TABLE (OpenItemId bigint, AllocationId bigint, Side tinyint, ExigibilityDate date, BaseAmountRon decimal(19,2),
                            VatAmountRon decimal(19,2));
     WITH Calc AS (
         SELECT v.RowNo, v.ItemId, i.CompanyId, i.Role, r.AllocationDate, ins.AllocationId,
@@ -158,7 +160,7 @@ BEGIN
             ISNULL(SUM(c.PropBase) OVER (PARTITION BY c.ItemId ORDER BY c.RowNo ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS BatchBase
         FROM Calc AS c)
     INSERT INTO fin.VatCashEntry (CompanyId, OpenItemId, AllocationId, Side, ExigibilityDate, BaseAmountRon, VatAmountRon, IsReversal, CreatedBy)
-    OUTPUT inserted.Id, inserted.OpenItemId, inserted.AllocationId, inserted.Side, inserted.ExigibilityDate, inserted.BaseAmountRon, inserted.VatAmountRon
+    OUTPUT inserted.OpenItemId, inserted.AllocationId, inserted.Side, inserted.ExigibilityDate, inserted.BaseAmountRon, inserted.VatAmountRon
         INTO @VatOut
     SELECT w.CompanyId, w.ItemId, w.AllocationId, w.Role, w.AllocationDate,
         CASE WHEN w.OpenAfter = 0 THEN w.TotalBase - prior.Base - w.BatchBase ELSE w.PropBase END,
@@ -182,7 +184,7 @@ BEGIN
     FROM fin.OpenItem AS o JOIN @Items AS i ON i.Id = o.Id
     WHERE o.OpenAmount = 0 AND i.OpenAmount <> 0;
 
-    SELECT v.Id, v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(0 AS bit) AS IsReversal,
+    SELECT v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(0 AS bit) AS IsReversal,
         o.PartnerId
     FROM @VatOut AS v JOIN fin.OpenItem AS o ON o.Id = v.OpenItemId;
 
