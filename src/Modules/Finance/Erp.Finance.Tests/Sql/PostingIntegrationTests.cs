@@ -331,7 +331,7 @@ public sealed class PostingIntegrationTests : FinanceTestBase, IClassFixture<Fin
     {
         var id = Interlocked.Increment(ref sequence);
         return new FacturaFurnizorValidata(id, partner, $"FF-{id}", Day, Day, "RON", 1m, total, total, vat, vat, false, false, null, false,
-            [new InvoiceDueDate(Day.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(Day.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
     }
 
     private async Task Setting(string code, string value)

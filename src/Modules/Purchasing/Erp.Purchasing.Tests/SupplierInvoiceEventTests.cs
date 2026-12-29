@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
 using Erp.Purchasing.Application.Invoices;
 
 namespace Erp.Purchasing.Tests;
@@ -44,6 +45,31 @@ public sealed class SupplierInvoiceEventTests
     public void The_reverse_charge_vat_is_not_vat_on_collection() =>
         Assert.Equal(0m, SupplierInvoiceRules.ToEvent(Invoice(true, Line(1, InvoiceLineKind.Service, 100m, 21m, 100m, 0m) with { VatOperationType = "A-AE" }),
             "FF-4", 1, Guid.NewGuid()).VatOnCollectionAmountRon);
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A2")]
+    public void The_event_carries_the_vat_by_operation_type_and_rate_with_the_vat_deducted_by_the_entry()
+    {
+        // Serviciu dedus 50% și marfă din recepție la aceeași cotă, plus o linie cu taxare inversă: baza e netul, TVA-ul dedus e cel din nota contabilă.
+        var invoice = Invoice(false, Line(1, InvoiceLineKind.Service, 100m, 21m, 50m, 0m) with { VatOperationType = "A-S21" },
+            Line(2, InvoiceLineKind.Goods, 200m, 42m, 100m, 40m) with { VatOperationType = "A-S21" },
+            Line(3, InvoiceLineKind.Service, 100m, 21m, 100m, 0m) with { VatOperationType = "A-AE" });
+
+        Assert.Equal([new SupplierInvoiceVatLine("A-S21", "S", 21m, 300m, 63m, 52.5m), new SupplierInvoiceVatLine("A-AE", "S", 21m, 100m, 21m, 21m)],
+            SupplierInvoiceRules.ToEvent(invoice, "FF-6", 1, Guid.NewGuid()).VatLines!);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public void An_invoice_only_with_reverse_charge_is_not_marked_with_vat_on_collection()
+    {
+        var reverse = Line(1, InvoiceLineKind.Service, 100m, 21m, 100m, 0m) with { VatOperationType = "A-AE" };
+
+        Assert.Equal(["Supplier", "ReverseCharge"], SupplierInvoiceRules.ToEvent(Invoice(true, reverse), "FF-7", 1, Guid.NewGuid()).Accounting!.Flags);
+        // Factura mixtă rămâne la încasare: numai rândul ei cu taxare inversă e exigibil la data facturii.
+        Assert.Equal(["Supplier", "VatOnCollection"], SupplierInvoiceRules.ToEvent(Invoice(true, reverse,
+            Line(2, InvoiceLineKind.Service, 100m, 21m, 100m, 0m) with { VatOperationType = "A-S21" }), "FF-8", 1, Guid.NewGuid()).Accounting!.Flags);
+    }
 
     [Fact]
     [Trait("Criteriu", "02.02-F2-3.6")]

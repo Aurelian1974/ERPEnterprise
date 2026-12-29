@@ -23,7 +23,10 @@ INSERT INTO @Rows VALUES
     ('A-REG', '29'), ('A-NOD', '30');
 
 DECLARE @Source TABLE (OperationTypeCode varchar(30), RowCode varchar(10), [Column] varchar(20), FormField tinyint);
-INSERT INTO @Source SELECT OperationTypeCode, RowCode, 'BASE', 1 FROM @Rows UNION ALL SELECT OperationTypeCode, RowCode, 'VAT', 2 FROM @Rows;
+-- Achizitia fara drept de deducere (A-NOD) are numai baza: randul achizitiilor scutite sau neimpozabile nu are camp de taxa in schema ANAF, iar TVA-ul
+-- nededus al facturii (furnizor inactiv, R209) ramane in jurnalul de cumparari.
+INSERT INTO @Source SELECT OperationTypeCode, RowCode, 'BASE', 1 FROM @Rows
+    UNION ALL SELECT OperationTypeCode, RowCode, 'VAT', 2 FROM @Rows WHERE OperationTypeCode <> 'A-NOD';
 -- Randurile calculate: totalurile, ajustarea dupa pro-rata, soldul de rambursat reportat din decontul anterior, de plata si de rambursat;
 -- regularizarile introduse manual, cu motiv (ADJUST, C4.2b), pe randurile regularizarilor.
 INSERT INTO @Source VALUES

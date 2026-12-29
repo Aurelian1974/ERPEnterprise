@@ -97,6 +97,63 @@ public sealed class PostingQueueIntegrationTests : FinanceTestBase, IClassFixtur
         Assert.Equal(51854, refused.Number);
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A2")]
+    public async Task A_supplier_invoice_without_its_vat_by_operation_type_or_with_another_vat_than_the_entry_waits_in_the_queue_with_the_reason()
+    {
+        var partner = await NewPartner();
+        var valid = Purchase(partner, 121m, Day) with { VatAmount = 21m, VatAmountRon = 21m, CostCenterId = await CostCenter() };
+        valid = valid.WithVat();
+
+        await Refused(valid with { VatLines = null }, "fără TVA-ul pe tip de operațiune și cotă");
+        await Refused(valid with { VatLines = [SupplierInvoiceVat.Line(90m, 21m)] }, "(111,00 lei) diferă de totalul facturii (121,00 lei)");
+        await Refused(valid with { VatLines = [SupplierInvoiceVat.Line(100m, 21m, 10.5m)] }, "(10,50 lei) diferă de TVA-ul din nota contabilă (21,00 lei)");
+        Assert.True((await Post(PostingAdapters.SupplierInvoice(valid with { EventId = Guid.NewGuid() }))).Posted);
+
+        async Task Refused(FacturaFurnizorValidata invoice, string reason)
+        {
+            var id = Interlocked.Increment(ref sequence);
+            invoice = invoice with { EventId = Guid.NewGuid(), InvoiceId = id };
+            var outcome = await Post(PostingAdapters.SupplierInvoice(invoice));
+            Assert.Equal((false, PostingFailureReason.Unexpected), (outcome.Posted, outcome.Reason!.Value));
+            Assert.Contains(reason, outcome.Details, StringComparison.Ordinal);
+            Assert.Single(await Send(new GetPostingQueue()), q => q.EventId == invoice.EventId);
+            // Nici notă, nici rând în jurnalul de cumpărări.
+            Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.VatEntry WHERE SourceDocumentType = @type AND SourceDocumentId = @id",
+                new { type = FacturaFurnizorValidata.DocumentType, id }));
+        }
+    }
+
+    /// <summary>
+    /// Drumul din mesajul facturii fără <c>VatLines</c>: stornarea ei așteaptă cât așteaptă factura, deci se ignoră întâi stornarea, apoi factura; în ordinea asta
+    /// nicio reîncercare nu contează stornarea singură.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A2")]
+    public async Task An_invoice_without_its_vat_and_its_reversal_are_ignored_reversal_first_and_nothing_is_posted_in_between()
+    {
+        var partner = await NewPartner();
+        var invoice = (Purchase(partner, 121m, Day) with { VatAmount = 21m, VatAmountRon = 21m, CostCenterId = await CostCenter() }) with { VatLines = null };
+        var refused = await Post(PostingAdapters.SupplierInvoice(invoice));
+        Assert.Contains("ignorați aici întâi rândul stornării și abia după el rândul facturii", refused.Details, StringComparison.Ordinal);
+        var reversal = (Purchase(partner, -121m, Day) with
+        {
+            VatAmount = -21m, VatAmountRon = -21m, CostCenterId = invoice.CostCenterId, IsReversal = true, ReversedInvoiceId = invoice.InvoiceId,
+        }).WithVat();
+        Assert.False((await Post(PostingAdapters.SupplierInvoice(reversal))).Posted);
+
+        foreach (var ignored in new[] { reversal, invoice })
+        {
+            var row = Assert.Single(await Send(new GetPostingQueue()), q => q.EventId == ignored.EventId);
+            await Send(new IgnorePostingQueueItem(row.Id, "Factură reînregistrată", row.RowVersion));
+            await Send(new RetryPostingQueue(Reason: PostingFailureReason.Unexpected));
+            Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.JournalEntry WHERE SourceDocumentType = @type AND SourceDocumentId IN (@Invoice, @Reversal)",
+                new { type = FacturaFurnizorValidata.DocumentType, Invoice = invoice.InvoiceId, Reversal = reversal.InvoiceId }));
+        }
+
+        Assert.DoesNotContain(await Send(new GetPostingQueue()), q => q.EventId == invoice.EventId || q.EventId == reversal.EventId);
+    }
+
     private Task<PostingOutcome> Post(PostingRequest request) => InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct));
 
     private async Task<List<(string, byte, decimal)>> Lines(long entryId)
@@ -136,7 +193,7 @@ public sealed class PostingQueueIntegrationTests : FinanceTestBase, IClassFixtur
     {
         var id = Interlocked.Increment(ref sequence);
         return new FacturaFurnizorValidata(id, partner, $"FF-{id}", date, date, "RON", 1m, total, total, 0m, 0m, false, false, null, false,
-            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
     }
 
     private async Task<int> CostCenter()

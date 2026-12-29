@@ -135,9 +135,15 @@ public sealed class ZeroTotalInvoiceIntegrationTests(FinanceDatabase database) :
         var request = customer
             ? PostingAdapters.SalesInvoice(Sale(id, partner, vat, vatOnCollection))
             : PostingAdapters.SupplierInvoice(Purchase(id, partner, vat, vatOnCollection));
-        request = request with { Payload = request.Payload with { Components = [.. components] } };
+        request = request with { Payload = request.Payload with { Components = [.. components], InvoiceVatLines = customer ? null : VatByRate(components) } };
         return (await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct))).Posted;
     }
+
+    /// <summary>TVA-ul pe cote al facturii de furnizor (R209), din componentele testului: baza din linie si din avans, TVA-ul dedus integral.</summary>
+    private static List<SupplierInvoiceVatLine> VatByRate(IReadOnlyList<AccountingComponent> components) =>
+        [.. components.Where(c => c.VatRateCode is not null).GroupBy(c => c.VatRateCode!).Select(g => (Rate: g.Key, Base: g.Where(c => c.Component != "Vat").Sum(c => c.AmountRon),
+                Vat: g.Where(c => c.Component == "Vat").Sum(c => c.AmountRon)))
+            .Select(r => new SupplierInvoiceVatLine(r.Rate == "S21" ? "A-S21" : "A-S11", r.Rate, r.Rate == "S21" ? 21m : 11m, r.Base, r.Vat, r.Vat))];
 
     private FacturaEmisa Sale(long id, int partner, decimal vat, bool vatOnCollection) =>
         new(id, partner, $"FV-{id}", Day, Day, "RON", 1m, 0m, 0m, vat, vat, vatOnCollection, false, null, false, [], null, null, EInvoiceStatus.Accepted, null)

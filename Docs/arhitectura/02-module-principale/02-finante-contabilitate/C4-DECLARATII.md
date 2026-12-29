@@ -73,10 +73,23 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3.
 | `ExigibilityDate`, `PeriodYear`, `PeriodMonth` | Perioada declarației (regula 3) |
 | `IsVatOnCollection`, `ParentVatEntryId` | Pentru TVA la încasare: rândul facturii are TVA-ul neexigibil; fiecare încasare sau plată creează un rând copil cu partea exigibilă |
 | `DeductionPercent` | 100 implicit; mai puțin pentru cheltuielile cu deducere limitată (de exemplu 50% la autoturisme) |
+| `DeductibleVatRon` | TVA-ul dedus al rândului facturii de furnizor, exact cât trece nota pe `4426` (pe `4428` la TVA la încasare), cu semnul rândului (R209). NULL: TVA-ul dedus iese din `DeductionPercent` (deconturile de cheltuieli); la vânzări nu se completează |
 | `IsReversal` | Rândurile stornate (storno în roșu, cu semn) |
 | `EInvoiceStatus` | Pentru comparația cu RO e-TVA: factura e în e-Factura (trimisă sau primită) sau nu |
 
 Rândurile se scriu de C2 din componentele `Net` și `Vat` ale evenimentului (C2, 3.1): pentru fiecare combinație cotă × categorie × tip de operațiune, un rând. Tipul de operațiune se determină din categorie, sensul documentului, țara și tipul partenerului, tipul articolului (bunuri sau servicii) și marcajele documentului (taxare inversă, import, regim special).
+
+**Factura de furnizor (R209, 29.12.2026).** Rândurile ei nu ies din componentele notei: marfa recepționată cu NIR se contează prin `408` și `4428`, iar imobilizările și TVA-ul nedeductibil nu au baza în componente. Achizițiile trimit în `FacturaFurnizorValidata.VatLines` TVA-ul adunat din linii, pe tip de operațiune și cotă: baza, tot TVA-ul și TVA-ul dedus. Jurnalul de cumpărări, D300 și D394 citesc numai de acolo.
+
+- Înaintea notei se verifică: baza plus TVA-ul datorat furnizorului (fără taxarea inversă) = totalul facturii, iar TVA-ul dedus = TVA-ul pe care nota îl trece pe `4426` sau `4428`. La diferență, factura nu se contează; intră în „De contat” cu sumele care diferă.
+- Evenimentul fără `VatLines` (validat înainte de această versiune și necontat încă) intră și el în „De contat”, cu îndrumarea din mesaj. Facturile deja contate nu se recalculează.
+- Tipul `A-S0`, propus de Achiziții pentru cota de 0% în țară, devine `A-AE` (cota din categoria `AE`) sau `A-NOD`; pe documentul cu regularizare de TVA, rândurile sunt `A-REG`.
+- TVA la încasare amână numai rândurile cu TVA dedus care nu sunt cu taxare inversă (Codul fiscal art. 282 alin. (6)); celelalte sunt exigibile la data facturii. La plată, fiecare rând ajunge la aceeași parte din bază, din TVA și din TVA-ul dedus; restul de rotunjire rămâne pe rândul cu TVA-ul dedus cel mai mare.
+- Notele de credit ale facturii cu TVA la încasare țin de ea: când nu mai rămâne TVA neexigibil, tot restul rândurilor facturii și ale notelor ei devine exigibil, indiferent ce l-a epuizat: plata care închide factura sau nota al cărei TVA ajunge la neexigibilul rămas ori îl depășește. Nota care îl ia exact nu face nimic exigibil; evenimentul ei are sumele 0 (F3 3.7) și cere numai recalcularea, inclusiv când nota a fost contată cu „Contează acum” înainte să aibă partidă. La sfârșit registrul are exact documentele, și când nota e pe altă cotă sau cu altă deducere. Partea exigibilă se socotește din starea documentelor, nu din ordinea evenimentelor, deci desfacerea unei plăți dă înapoi exact ce a adus ea. Exemplu: factura 100 + 21 (21%) și 100 + 11 (11%), nota pe toată linia de 11%, apoi plata restului de 121: în luna plății, 100 + 21 și 100 + 11 de pe factură și −100 − 11 de pe notă.
+- La client și la furnizor, TVA-ul devenit exigibil se contează numai după factură și notele ei de credit. Cât una dintre ele așteaptă în „De contat” sau în outbox, evenimentul lui intră și el în „De contat”, cu numărul documentului așteptat, și se reia singur (C2 4.4). Altfel, rândul din registru al facturii n-ar exista încă, iar partea exigibilă s-ar pierde.
+- La client și la furnizor, evenimentul fără TVA exigibil (plata după ce nota l-a epuizat sau cu suma prea mică, nota care l-a luat exact) nu are notă contabilă și nu rămâne în „De contat”. La client, baza plății intră în registru, legată de nota facturii; la furnizor, rândurile se socotesc din starea documentelor. În luna închisă așteaptă redeschiderea, ca orice contare.
+- Rândul fără bază și fără TVA, numai cu TVA dedus (avansul regularizat cu altă deducere decât a facturii finale), corectează deducerea din D300; în D394 nu se declară și nu se numără.
+- Exemplu: NIR 10 × 10,00 și factura lui, 100 + 21: nota e `408` = `401` 121 și `4426` = `4428` 21, iar jurnalul are un rând `A-S21` cu baza 100, TVA 21, dedus 21.
 
 ### 3.2 Tipuri de operațiuni fiscale (`VatOperationType`)
 
@@ -93,7 +106,7 @@ Nomenclator livrat, versionat pe dată, needitabil de client (vine cu actualiză
 | `A-IC-B`, `A-IC-S` | Achiziție intracomunitară de bunuri, de servicii (taxare inversă) | TVA colectată și deductibilă, pe rândurile lor | — | `A`, `P` | Taxare inversă |
 | `A-AE` | Achiziție în țară cu taxare inversă | TVA colectată și deductibilă | C | — | Taxare inversă |
 | `A-IMP` | Import cu plata TVA în vamă sau cu certificat de amânare | Rândurile de import | — | — | Import |
-| `A-NOD` | Achiziție fără drept de deducere | — (doar jurnalul) | A | — | Nedeductibil |
+| `A-NOD` | Achiziție fără drept de deducere | Numai baza, pe rândul achizițiilor scutite sau neimpozabile (rândul nu are câmp de taxă: schema ANAF `d300_v12_11022026.xml`, citită la 29.12.2026); TVA-ul nededus rămâne în jurnal | A | — | Nedeductibil |
 
 Rândurile exacte ale formularelor sunt în `TaxFormRowMapping` (versiunea formularului × tipul de operațiune × coloană), livrată cu produsul. Tabelul de mai sus e doar ilustrativ; codul nu presupune numere de rând.
 
@@ -125,7 +138,7 @@ Ciclul de viață:
 
 ### 3.4 D300 și RO e-TVA
 
-- D300 se calculează din registrul de TVA al perioadei (regula 1), pe rândurile versiunii de formular. Soldul de TVA de rambursat din perioada anterioară vine din D300 depus anterior.
+- D300 se calculează din registrul de TVA al perioadei (regula 1), pe rândurile versiunii de formular. TVA-ul dedus al facturii de furnizor e cel de pe rând (`DeductibleVatRon`), egal cu cel din `4426`; la celelalte achiziții iese din procentul de deducere. Soldul de TVA de rambursat din perioada anterioară vine din D300 depus anterior.
 - La închiderea lunii, C3 compară nota de regularizare (`4427`, `4426` → `4423` / `4424`) cu D300; diferența blochează închiderea (C3, 3.5).
 - **RO e-TVA**: Integrări descarcă decontul precompletat P300 din SPV; C4 îl compară rând cu rând cu D300. Diferențele peste pragul legal (în 2026: cel puțin 20% și cel puțin 5.000 lei) sunt marcate; utilizatorul scrie explicația pe fiecare, pentru eventuala notificare de conformare. C4 arată și facturile care explică diferența: facturi primite în e-Factura și neînregistrate în ERP, facturi din ERP care nu sunt în e-Factura (decizia 5).
 
@@ -306,10 +319,12 @@ CREATE TABLE fin.VatEntry (
     IsVatOnCollection  bit               NOT NULL CONSTRAINT DF_VatEntry_IsVatOnCollection DEFAULT (0),
     ParentVatEntryId   bigint            NULL CONSTRAINT FK_VatEntry_Parent REFERENCES fin.VatEntry(Id),
     DeductionPercent   decimal(5,2)      NOT NULL CONSTRAINT DF_VatEntry_DeductionPercent DEFAULT (100),
+    DeductibleVatRon   decimal(19,2)     NULL,              -- factura de furnizor (R209): TVA-ul dedus al rândului
     IsReversal         bit               NOT NULL CONSTRAINT DF_VatEntry_IsReversal DEFAULT (0),
     EInvoiceStatus     tinyint           NULL,              -- 1 În e-Factura, 2 Lipsă din e-Factura, NULL nu se aplică
     CreatedAt          datetime2(3)      NOT NULL CONSTRAINT DF_VatEntry_CreatedAt DEFAULT (sysutcdatetime()),
     CONSTRAINT CK_VatEntry_Direction CHECK (Direction IN (1, 2)),
+    CONSTRAINT CK_VatEntry_DeductibleVat CHECK (DeductibleVatRon IS NULL OR Direction = 2),
     CONSTRAINT CK_VatEntry_Period CHECK ((ExigibilityDate IS NULL AND PeriodYear IS NULL AND PeriodMonth IS NULL)
                                       OR (ExigibilityDate IS NOT NULL AND PeriodYear IS NOT NULL AND PeriodMonth BETWEEN 1 AND 12)),
     CONSTRAINT CK_VatEntry_Currency CHECK ((CurrencyCode IS NULL AND BaseCurrency IS NULL) OR (CurrencyCode IS NOT NULL AND BaseCurrency IS NOT NULL))

@@ -97,6 +97,12 @@ public sealed class PostingStore(IDbSession session, ICurrentContext context) : 
             CompanyId = companyId, SourceDocumentType = documentType, SourceDocumentId = documentId,
         }, ct));
 
+    public Task<PendingInvoice?> PendingInvoiceAsync(int companyId, string documentType, long documentId, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<PendingInvoice?>(session.Proc("fin.usp_PostingQueue_PendingInvoice", new
+        {
+            CompanyId = companyId, SourceDocumentType = documentType, SourceDocumentId = documentId,
+        }, ct));
+
     public Task CloseQueuedAsync(int companyId, Guid eventId, string details, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("fin.usp_PostingQueue_Close", new
         {
@@ -186,10 +192,22 @@ public sealed class PostingStore(IDbSession session, ICurrentContext context) : 
             Rows = JsonSerializer.Serialize(rows.Select(r => new
             {
                 operationTypeCode = r.OperationTypeCode, vatRateCode = r.VatRateCode, vatRatePercent = r.VatRatePercent, baseRon = r.BaseRon, vatRon = r.VatRon,
-                deductionPercent = r.DeductionPercent, isProrata = r.IsProrata, isSpecialRegime = r.IsSpecialRegime, partnerFiscalCode = r.PartnerFiscalCode, documentNumber = r.DocumentNumber,
+                deductionPercent = r.DeductionPercent, deductibleVatRon = r.DeductibleVatRon, isVatOnCollection = r.IsVatOnCollection, isProrata = r.IsProrata,
+                isSpecialRegime = r.IsSpecialRegime, partnerFiscalCode = r.PartnerFiscalCode, documentNumber = r.DocumentNumber,
                 documentDate = r.DocumentDate is { } d ? d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null,
             })),
         }, ct));
+
+    public async Task<PostingInsertResult> WriteExigibleBaseAsync(PostingRequest request, decimal baseRon, string details, CancellationToken ct)
+    {
+        var p = request.Payload;
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_VatEntry_WriteExigibleBase", new
+        {
+            request.CompanyId, request.EventId, SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId, ExigibilityDate = p.AccountingDate, BaseRon = baseRon,
+            Details = details,
+        }, ct)).ConfigureAwait(false);
+        return await Written(grid).ConfigureAwait(false);
+    }
 
     public Task WriteExigibleVatAsync(int companyId, long entryId, string documentType, long documentId, DateOnly date, decimal baseRon, decimal vatRon,
         CancellationToken ct) =>

@@ -102,7 +102,7 @@ public sealed class VatRegisterIntegrationTests : FinanceTestBase, IClassFixture
     {
         var id = Interlocked.Increment(ref sequence);
         return new FacturaFurnizorValidata(id, partner, $"FF-{id}", date, date, "RON", 1m, total, total, vat, vat, false, false, null, false,
-            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
     }
 
     private async Task<int> Scalar(string sql, object parameters)

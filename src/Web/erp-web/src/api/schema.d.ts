@@ -48108,6 +48108,7 @@ export interface components {
             eInvoiceStatus?: null | number;
             /** @default 100.00 */
             deductionPercent: string;
+            deductibleVatRon?: null | string;
         };
         VatJournalTotalDto: {
             operationTypeCode: string;

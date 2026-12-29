@@ -102,7 +102,10 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     /// <summary>Statusul e-Factura al facturii pentru registrul de TVA (C4 3.1, C4.1b): 1 in e-Factura, 2 lipsa din e-Factura, null nu se aplica.</summary>
     public byte? EInvoiceStatus { get; init; }
 
-    /// <summary>Cota de deducere a TVA a achizitiei (deducerea limitata, art. 298 Cod fiscal, C4.1b); lipsind, 100%.</summary>
+    /// <summary>
+    /// Cota de deducere a TVA a achizitiei (C4.1b). Nu se mai citeste (R209): la factura de furnizor TVA-ul dedus vine din InvoiceVatLines, iar la decont, din
+    /// VatLines. Ramane in contract (NET-24).
+    /// </summary>
     public decimal? VatDeductionPercent { get; init; }
 
     /// <summary>
@@ -110,6 +113,12 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     /// deducere; inlocuiesc gruparea pe cota din componente.
     /// </summary>
     public IReadOnlyList<VatDocumentLine>? VatLines { get; init; }
+
+    /// <summary>
+    /// TVA-ul facturii de furnizor pe tip de operatiune si cota (C4 3.1, R209), pus de Finante din FacturaFurnizorValidata.VatLines; pastrat aici ca sa ramana si
+    /// in coada „De contat”. Singura sursa a randurilor ei din registrul de TVA.
+    /// </summary>
+    public IReadOnlyList<SupplierInvoiceVatLine>? InvoiceVatLines { get; init; }
 
     /// <summary>
     /// Articolele facturii (C4 3.5, D406; C4.5b), trimise de modulul emitent pentru liniile facturilor si nomenclatorul de produse din SAF-T; nu
@@ -128,6 +137,13 @@ public sealed record AccountingItemLine(int LineNumber, string? ItemCode, string
 /// <summary>Un rand de registru de TVA cu furnizorul si documentul lui (bonul sau factura din decont, C4.1b).</summary>
 public sealed record VatDocumentLine(string? PartnerFiscalCode, string? DocumentNumber, DateOnly? DocumentDate, decimal BaseRon, decimal VatRon,
     decimal DeductionPercent);
+
+/// <summary>
+/// TVA-ul unei facturi de furnizor pe un tip de operatiune si o cota (C4 3.1, 3.2; R209), adunat din liniile ei, in lei, cu semnul facturii (negativ pe nota de
+/// credit): BaseRon e valoarea fara TVA, VatRon tot TVA-ul (la taxarea inversa, cel autolichidat), DeductibleVatRon partea dedusa, adica exact cat trece nota
+/// contabila pe 4426 sau pe 4428 (fara partea nedeductibila, care e cost).
+/// </summary>
+public sealed record SupplierInvoiceVatLine(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon, decimal DeductibleVatRon);
 
 /// <summary>Un eveniment care poarta blocul de contare (modulele Vanzari, Achizitii, Stocuri, HR, Mijloace fixe).</summary>
 public interface IAccountable

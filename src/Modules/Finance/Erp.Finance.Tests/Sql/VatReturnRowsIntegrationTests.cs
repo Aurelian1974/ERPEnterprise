@@ -130,6 +130,10 @@ public sealed class VatReturnRowsIntegrationTests : FinanceTestBase, IClassFixtu
         Assert.Equal((fiscal, "RO", "A-S21", "1000.00", "190.00", "50.00", (byte?)null), (receipt.PartnerFiscalCode, receipt.PartnerCountryCode,
             receipt.OperationTypeCode, receipt.BaseRon, receipt.VatRon, receipt.DeductionPercent, receipt.EInvoiceStatus));
         Assert.DoesNotContain(purchases, r => r.DocumentNumber == "BON-82");
+        // TVA-ul dedus pe rand il are numai factura de furnizor (R209); la decont iese din procentul de deducere.
+        Assert.Null(receipt.DeductibleVatRon);
+        Assert.Equal([("21.00", "21.00"), ("42.00", "42.00")], purchases.Where(r => r.DocumentNumber.StartsWith("FF-", StringComparison.Ordinal))
+            .Select(r => (r.VatRon, r.DeductibleVatRon)).Order());
         Assert.Equal([(byte?)1, 2], purchases.Where(r => r.DocumentNumber.StartsWith("FF-", StringComparison.Ordinal)).OrderBy(r => r.VatRon).Select(r => r.EInvoiceStatus));
         Assert.Equal((byte?)1, (await Send(new GetVatJournal(2026, 8, 1))).Rows.Single().EInvoiceStatus);
 
@@ -187,7 +191,7 @@ public sealed class VatReturnRowsIntegrationTests : FinanceTestBase, IClassFixtu
     {
         var id = Interlocked.Increment(ref sequence);
         return new FacturaFurnizorValidata(id, partner, $"FF-{id}", date, date, "RON", 1m, total, total, vat, vat, false, false, null, false,
-            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
     }
 
     private async Task<T> Single<T>(string sql, object parameters)

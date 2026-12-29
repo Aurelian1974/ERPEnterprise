@@ -46,8 +46,8 @@ export const CREDIT_REASON_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.
 /** Linia de factură venită dintr-o linie de NIR: pe ea nota de credit cere motivul. */
 export const isReceiptLine = (line: InvoiceLine) => line.sourceDocumentType === 'Purchasing.GoodsReceipt';
 
-/** Cantitatea facturată a liniei, în UM de bază, fără semn (text zecimal, cum vine de la server). */
-export const invoicedBase = (line: InvoiceLine) => line.qtyBase.replace('-', '');
+/** Linia cu minus (avansul regularizat din factura finală) nu are cantitate de creditat: serverul refuză orice cantitate din ea. */
+export const isCreditable = (line: InvoiceLine) => Number(line.qtyBase) > 0;
 
 /** La „se refacturează” linia venită din NIR intră numai întreagă: cantitatea ei, nemodificabilă. */
 export const creditsWholeLine = (line: InvoiceLine, reason: number | null) => reason === CreditReason.toBeReinvoiced && isReceiptLine(line);
@@ -57,7 +57,7 @@ export const creditChosen = (line: InvoiceLine, quantities: Readonly<Record<numb
 
 /** Cantitatea de creditat a unei linii în asistentul notei: toată linia la „se refacturează” pe linia din NIR aleasă, altfel textul introdus. */
 export function creditQtyOf(line: InvoiceLine, reason: number | null, quantities: Readonly<Record<number, string>>): string {
-  return creditsWholeLine(line, reason) && creditChosen(line, quantities) ? invoicedBase(line) : (quantities[line.id] ?? '');
+  return creditsWholeLine(line, reason) && creditChosen(line, quantities) ? line.qtyBase : (quantities[line.id] ?? '');
 }
 
 /** La ieșirea din „se refacturează” liniile venite din NIR se golesc: bifa liniei întregi nu rămâne drept cantitate tastată la alt motiv. */

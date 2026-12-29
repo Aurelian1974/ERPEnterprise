@@ -32,7 +32,7 @@ public sealed class ReconciliationIntegrationTests : FinanceTestBase, IClassFixt
 
         // Factura de furnizor intra in partide (F3), dar contarea ei asteapta (628 fara centru de cost).
         var purchase = new FacturaFurnizorValidata(960_001, supplier, "FF OL 7802", Day, Day, "RON", 1m, 2108m, 2108m, 0m, 0m, false, false, null, false,
-            [new InvoiceDueDate(Day.AddDays(30), 2108m)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(Day.AddDays(30), 2108m)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
         await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(purchase, Ct));
         Assert.False((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SupplierInvoice(purchase), Ct))).Posted);
 

@@ -118,6 +118,19 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
             var amount = document ?? calculated;
             vat.Add(new InvoiceVatSave(group.Key.VatRateId, group.Key.VatOperationType, basis, calculated, document, amount));
             var members = group.ToList();
+            if (members.Any(m => m.Net > 0m) && members.Any(m => m.Net < 0m))
+            {
+                // Linii cu semne diferite la aceeași cotă (avansul regularizat din factura finală): împărțirea după valoare nu ține când baza e mică sau 0, deci
+                // fiecare linie are TVA-ul ei, iar diferența față de total rămâne pe linia cu valoarea cea mai mare (R209).
+                foreach (var m in members)
+                {
+                    lineVat[m.Number] = group.Key.VatOperationType == IntraEuVatRules.Import ? 0m : precision.RoundAmount(m.Net * m.Draft.VatPercent / 100m, info);
+                }
+
+                lineVat[members.MaxBy(m => Math.Abs(m.Net)).Number] += amount - members.Sum(m => lineVat[m.Number]);
+                continue;
+            }
+
             var left = amount;
             for (var i = 0; i < members.Count; i++)
             {
@@ -796,7 +809,8 @@ public static class SupplierInvoiceRules
 
         components.Add(new AccountingComponent("Total", total, totalRon) { PartnerId = h.PartnerId, CostCenterId = h.CostCenterId, ProjectId = h.ProjectId });
         var flags = new List<string> { "Supplier" };
-        if (h.IsVatOnCollection)
+        // Taxarea inversă e în afara sistemului TVA la încasare (Codul fiscal art. 282 alin. (6)): factura numai cu ea se autolichidează la data ei (R209).
+        if (h.IsVatOnCollection && !allReverse)
         {
             flags.Add("VatOnCollection");
         }
@@ -818,6 +832,21 @@ public static class SupplierInvoiceRules
         };
     }
 
+    /// <summary>
+    /// TVA-ul facturii pe tip de operațiune și cotă, adunat din linii (C4 3.1; R209), pentru jurnalul de cumpărări, D300 și D394: baza e netul liniei, iar TVA-ul
+    /// dedus e cel din componentele notei ei, deci jurnalul arată exact mișcarea de pe 4426 / 4428, oricare ar fi felul liniei.
+    /// </summary>
+    public static IReadOnlyList<SupplierInvoiceVatLine> VatLines(SupplierInvoiceDetail invoice, AccountingPayload accounting)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        ArgumentNullException.ThrowIfNull(accounting);
+        var deducted = accounting.Components.Where(c => c.SourceLineRef is not null && c.Component is "Vat" or "VatReceived" or "VatReverse")
+            .GroupBy(c => c.SourceLineRef!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Sum(c => c.AmountRon), StringComparer.Ordinal);
+        return [.. invoice.Lines.GroupBy(l => (l.VatOperationType, l.VatRateCode, l.VatPercent))
+            .Select(g => new SupplierInvoiceVatLine(g.Key.VatOperationType, g.Key.VatRateCode, g.Key.VatPercent, g.Sum(l => l.NetAmountRon), g.Sum(l => l.VatAmountRon),
+                g.Sum(l => deducted.GetValueOrDefault(l.Id.ToString(CultureInfo.InvariantCulture)))))];
+    }
+
     public static FacturaFurnizorValidata ToEvent(SupplierInvoiceDetail invoice, string number, int companyId, Guid correlationId)
     {
         var h = invoice.Header;
@@ -827,7 +856,7 @@ public static class SupplierInvoiceRules
             [.. invoice.Schedule.Select(s => new InvoiceDueDate(s.DueDate, s.Amount))], h.CostCenterId, h.ProjectId, (EInvoiceStatus)h.EInvoiceStatus, h.EInvoiceIndexNo)
         {
             Accounting = accounting, CompanyId = companyId, CorrelationId = correlationId, IsBlockedForPayment = h.PaymentBlockReason is not null,
-            SupplierDocNo = h.SupplierDocNo,
+            SupplierDocNo = h.SupplierDocNo, VatLines = VatLines(invoice, accounting),
             // TVA la incasare (F3 3.7; R131): devine exigibil la plata numai TVA-ul trecut pe 4428, adica TVA-ul deductibil al liniilor („Vat”) si al
             // receptiilor preluate („VatReceived”), fara taxarea inversa; partea nedeductibila e cheltuiala.
             VatOnCollectionAmountRon = h.IsVatOnCollection

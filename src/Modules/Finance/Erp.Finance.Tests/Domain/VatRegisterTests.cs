@@ -59,4 +59,57 @@ public sealed class VatRegisterTests
         Assert.Equal([new VatRow("L-S21", "S21", 21, 696, 146.16m)], VatRegister.Build(1, [], 1, [C("Total", 842.16m), C("DeliveredNet", 1392, "S21"),
             C("Advance", -696, "S21"), C("DeliveredVat", 292.32m, "S21"), C("Vat", 146.16m, "S21")], Day, Rates));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A2")]
+    public void A_supplier_invoice_has_one_row_per_operation_type_and_rate_with_the_vat_really_deducted()
+    {
+        SupplierInvoiceVatLine[] lines = [new("A-S21", "S21", 21, 100, 21, 21), new("A-S21", "S21", 21, 100, 21, 10.5m), new("A-S11", "R11", 11, 100, 11, 11),
+            new("A-NOD", "S21", 21, 100, 21, 0)];
+
+        Assert.Equal(
+        [
+            new VatRow("A-S21", "S21", 21, 200, 42) { DeductibleVatRon = 31.5m, IsVatOnCollection = false },
+            new VatRow("A-S11", "R11", 11, 100, 11) { DeductibleVatRon = 11, IsVatOnCollection = false },
+            new VatRow("A-NOD", "S21", 21, 100, 21) { DeductibleVatRon = 0, IsVatOnCollection = false },
+        ], VatRegister.FromSupplierInvoice(lines, ["Supplier"], Day, Rates));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public void Vat_on_collection_defers_only_the_vat_owed_to_the_supplier_and_deducted()
+    {
+        // Taxarea inversă (art. 282 alin. (6)) și rândul fără TVA dedus sunt exigibile la data facturii.
+        var rows = VatRegister.FromSupplierInvoice([new("A-S21", "S21", 21, 100, 21, 10.5m), new("A-AE", "S21", 21, 100, 21, 21), new("A-NOD", "S21", 21, 100, 21, 0)],
+            ["Supplier", "VatOnCollection"], Day, Rates);
+
+        Assert.Equal([("A-S21", true), ("A-AE", false), ("A-NOD", false)], rows.Select(r => (r.OperationTypeCode, r.IsVatOnCollection!.Value)));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A4")]
+    public void The_domestic_zero_rate_of_a_supplier_invoice_follows_the_category_of_its_rate()
+    {
+        var rows = VatRegister.FromSupplierInvoice([new("A-S0", "E0", 0, 100, 0, 0), new("A-S0", "AE", 0, 50, 0, 0), new("A-IMP", "S21", 21, 70, 0, 0)], [], Day, Rates);
+        Assert.Equal([("A-NOD", 100m), ("A-AE", 50m), ("A-IMP", 70m)], rows.Select(r => (r.OperationTypeCode, r.BaseRon)));
+
+        // Corecția unei perioade anterioare e pe rândul de regularizări, iar rândul cu tot 0 nu se scrie.
+        Assert.Equal("A-REG", Assert.Single(VatRegister.FromSupplierInvoice([new("A-S21", "S21", 21, 100, 21, 21)], ["Regularization"], Day, Rates)).OperationTypeCode);
+        Assert.Empty(VatRegister.FromSupplierInvoice([new("A-S21", "S21", 21, 0, 0, 0)], [], Day, Rates));
+        // Avansul regularizat până la baza 0, cu o linie dedusă pe jumătate: rândul rămâne, pentru TVA-ul dedus.
+        Assert.Equal(-10.5m, Assert.Single(VatRegister.FromSupplierInvoice([new("A-S21", "S21", 21, 0, 0, -10.5m)], [], Day, Rates)).DeductibleVatRon);
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A2")]
+    public void The_vat_of_a_supplier_invoice_is_checked_against_the_total_and_the_deducted_vat_of_the_entry()
+    {
+        AccountingComponent[] components = [C("Total", 342), C("GoodsReceived", 121), C("VatReceived", 21), C("Net", 110.5m), C("Vat", 10.5m), C("Net", 100), C("VatReverse", 21)];
+        SupplierInvoiceVatLine[] lines = [new("A-S21", "S21", 21, 200, 42, 31.5m), new("A-AE", "S21", 21, 100, 21, 21)];
+
+        Assert.Null(VatRegister.InvoiceTotalDifference(lines, components));
+        Assert.Null(VatRegister.DeductedVatDifference(lines, components));
+        Assert.Equal((340m, 342m), VatRegister.InvoiceTotalDifference([lines[0] with { BaseRon = 198 }, lines[1]], components));
+        Assert.Equal((63m, 52.5m), VatRegister.DeductedVatDifference([lines[0] with { DeductibleVatRon = 42 }, lines[1]], components));
+    }
 }

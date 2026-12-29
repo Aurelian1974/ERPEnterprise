@@ -12,7 +12,8 @@ BEGIN
     -- C# cu IPrecisionService (SP-13), iar randul il scrie fin.usp_VatCashEntry_CreditNoteWrite. Fara factura legata, fara TVA la incasare de scazut,
     -- cu TVA-ul notei de acelasi semn cu al facturii sau cu randul deja scris (idempotent): niciun rand. Intoarce Excess (TVA-ul in plus, cu semnul
     -- TVA-ului scazut de nota: pozitiv pe factura obisnuita) si TVA-ul scazut si baza notei (totalul minus TVA-ul, cu semn schimbat fata de sensul
-    -- rolului, ca TVA-ul scazut: pozitiva la nota obisnuita; R165).
+    -- rolului, ca TVA-ul scazut: pozitiva la nota obisnuita; R165). TakesLastPending = 1: nota ia exact tot neexigibilul ramas al unei facturi care are deja
+    -- TVA exigibil; nimic nu devine exigibil, dar nu mai e nimic de amanat, deci la furnizor partea exigibila din registru se socoteste din nou (C4 3.1, R209).
     -- Cifre (SP-29): fin.OpenItem.Kind 2 = nota de credit, iar facturile cu TVA la incasare sunt 1 = factura, 3 = factura de avans, 4 = nota de
     -- debit, 6 = sold initial; Role 1 = client, 2 = furnizor (partida furnizorului are sumele cu semn schimbat).
     SET NOCOUNT ON;
@@ -25,7 +26,7 @@ BEGIN
       AND NOT EXISTS (SELECT 1 FROM fin.VatCashEntry AS e WHERE e.OpenItemId = c.Id AND e.AllocationId IS NULL);
     IF @InvoiceId IS NULL
     BEGIN
-        SELECT CAST(0 AS decimal(19,2)) AS Excess, CAST(0 AS decimal(19,2)) AS VatAmountRon, CAST(0 AS decimal(19,2)) AS BaseAmountRon WHERE 1 = 0;
+        SELECT CAST(0 AS decimal(19,2)) AS Excess, CAST(0 AS decimal(19,2)) AS VatAmountRon, CAST(0 AS decimal(19,2)) AS BaseAmountRon, CAST(0 AS bit) AS TakesLastPending WHERE 1 = 0;
         RETURN;
     END;
 
@@ -35,8 +36,8 @@ BEGIN
     FROM fin.OpenItem AS o WITH (UPDLOCK, ROWLOCK)
     WHERE o.Id = @InvoiceId AND o.CompanyId = @CompanyId;
 
-    DECLARE @Pending decimal(19,2) = ISNULL(@InvoiceVat, 0)
-        - ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e WHERE e.OpenItemId = @InvoiceId), 0)
+    DECLARE @Exigible decimal(19,2) = ISNULL((SELECT SUM(e.VatAmountRon) FROM fin.VatCashEntry AS e WHERE e.OpenItemId = @InvoiceId), 0);
+    DECLARE @Pending decimal(19,2) = ISNULL(@InvoiceVat, 0) - @Exigible
         - ISNULL((SELECT SUM(-c.VatOnCollectionRon + ISNULL(x.Vat, 0))
                   FROM fin.OpenItem AS c
                   OUTER APPLY (SELECT SUM(e.VatAmountRon) AS Vat FROM fin.VatCashEntry AS e WHERE e.OpenItemId = c.Id) AS x
@@ -46,12 +47,13 @@ BEGIN
     DECLARE @Sign int = SIGN(@Vat);
     IF @Sign * SIGN(ISNULL(@InvoiceVat, 0)) < 0
     BEGIN
-        SELECT CAST(0 AS decimal(19,2)) AS Excess, CAST(0 AS decimal(19,2)) AS VatAmountRon, CAST(0 AS decimal(19,2)) AS BaseAmountRon WHERE 1 = 0;
+        SELECT CAST(0 AS decimal(19,2)) AS Excess, CAST(0 AS decimal(19,2)) AS VatAmountRon, CAST(0 AS decimal(19,2)) AS BaseAmountRon, CAST(0 AS bit) AS TakesLastPending WHERE 1 = 0;
         RETURN;
     END;
 
     DECLARE @Excess decimal(19,2) = @Sign * (ABS(@Vat) - CASE WHEN @Sign * @Pending < 0 THEN 0 WHEN @Sign * @Pending < ABS(@Vat) THEN @Sign * @Pending
                                                              ELSE ABS(@Vat) END);
 
-    SELECT @Excess AS Excess, @Vat AS VatAmountRon, @Base AS BaseAmountRon;
+    SELECT @Excess AS Excess, @Vat AS VatAmountRon, @Base AS BaseAmountRon,
+        CAST(CASE WHEN @Pending = @Vat AND @Exigible <> 0 THEN 1 ELSE 0 END AS bit) AS TakesLastPending;
 END;

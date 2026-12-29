@@ -25,8 +25,6 @@ public sealed record TaxComputation(IReadOnlyList<TaxLine> Lines, decimal Amount
 /// </summary>
 public static class D300
 {
-    private static readonly string[] ReverseChargePurchases = ["A-IC-B", "A-IC-S", "A-AE"];
-
     public const string Carried = "CARRIED";
     public const string Adjust = "ADJUST";
 
@@ -44,7 +42,7 @@ public static class D300
         }
 
         var collected = rows.Where(r => r.Direction == VatRegister.Sales).Sum(r => r.VatRon)
-            + rows.Where(r => r.Direction == VatRegister.Purchases && ReverseChargePurchases.Contains(r.OperationTypeCode)).Sum(r => r.VatRon);
+            + rows.Where(r => r.Direction == VatRegister.Purchases && VatRegister.ReverseChargePurchases.Contains(r.OperationTypeCode)).Sum(r => r.VatRon);
         var deductible = rows.Where(r => r.Direction == VatRegister.Purchases).Sum(r => r.DeductibleRon);
         var prorata = rows.Sum(r => r.ProrataRon);
         if (prorataPercent is not null || prorata != 0)

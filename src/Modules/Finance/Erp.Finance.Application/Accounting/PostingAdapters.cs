@@ -31,7 +31,10 @@ public static class PostingAdapters
         var payload = e.Accounting ?? Invoice(FacturaFurnizorValidata.DocumentType, e.InvoiceId,
             e.PartnerId, e.Number, e.DocumentDate, e.AccountingDate, e.CurrencyCode, e.ExchangeRate, e.TotalAmount, e.TotalAmountRon, e.VatAmount, e.VatAmountRon,
             e.IsVatOnCollection, e.IsReversal, e.ReversedInvoiceId, e.CostCenterId, e.ProjectId, "Purchasing");
-        return Request(e.EventId, nameof(FacturaFurnizorValidata), e.CompanyId, payload with { EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus) });
+        return Request(e.EventId, nameof(FacturaFurnizorValidata), e.CompanyId, payload with
+        {
+            EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus), InvoiceVatLines = e.VatLines,
+        });
     }
 
     /// <summary>Statusul e-Factura pentru registrul de TVA (C4.1b): trimisa, acceptata sau primita din SPV = in e-Factura; respinsa sau neprimita = lipsa.</summary>

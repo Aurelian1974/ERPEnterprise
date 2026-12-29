@@ -94,8 +94,8 @@ public sealed class TaxSpvInvoicesIntegrationTests : FinanceTestBase, IClassFixt
     }
 
     private FacturaFurnizorValidata Purchase(int partner, string number, decimal total, decimal vat, DateOnly date) =>
-        new(Interlocked.Increment(ref sequence), partner, number, date, date, "RON", 1m, total, total, vat, vat, false, false, null, false,
-            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+        new FacturaFurnizorValidata(Interlocked.Increment(ref sequence), partner, number, date, date, "RON", 1m, total, total, vat, vat, false, false, null, false,
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
 
     private static SpvInvoiceDto Spv(long message, SpvDirection direction, string partner, string number, DateOnly date, decimal net, decimal vat) =>
         new(message, 9_000 + message, 5_000 + message, direction, partner, "Partener SPV SRL", number, date, "RON", net, vat, net + vat, false);

@@ -12,7 +12,7 @@ import { isoToRo } from '../partners/partnerModel';
 import { formatAmount } from './cashApi';
 import { downloadFile, fileToBase64 } from '../api/download';
 import { useTreasuryAccounts } from './treasuryApi';
-import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
+import { calendarSummary, d300Sections, deductedVatOf, monthRange, pairRows, previousMonth } from './taxModel';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -1193,7 +1193,12 @@ export function VatJournalPage() {
                         </div>
                       </td>
                       <td className="num">{formatAmount(r.baseRon)}</td>
-                      <td className="num">{formatAmount(r.vatRon)}</td>
+                      <td className="num">
+                        {formatAmount(r.vatRon)}
+                        {deductedVatOf(r) !== undefined && (
+                          <div className="muted small">{t('tax.deductedVat', { amount: formatAmount(deductedVatOf(r)) })}</div>
+                        )}
+                      </td>
                       <td>
                         {r.eInvoiceStatus == null ? (
                           '—'

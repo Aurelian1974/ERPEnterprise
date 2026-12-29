@@ -450,12 +450,18 @@ public static class InvoiceErrorCodes
     /// <summary>Nota de credit din factură pe linii venite din NIR, fără motiv sau cu un motiv nevalid (53423, R210).</summary>
     public const string CreditReasonRequired = "PURCH_INVOICE_CREDIT_REASON_REQUIRED";
 
-    /// <summary>Cantitatea notei peste limită: „facturat în plus” peste diferența facturată, FS-RT peste marfa returnată și facturată (53424, R210).</summary>
+    /// <summary>
+    /// Cantitatea notei peste limită: „facturat în plus” peste diferența facturată; FS-RT peste marfa returnată și facturată; FS-FF și FS-RT împreună peste limita
+    /// comună, la marfa facturată înaintea recepției și returnată (53424, R210).
+    /// </summary>
     public const string CreditQtyExceeded = "PURCH_INVOICE_CREDIT_QTY_EXCEEDED";
 
     /// <summary>„Se refacturează” pe o parte din linie sau pe o linie care are deja notă de credit ori marfă returnată (53425, R210).</summary>
     public const string CreditWholeLine = "PURCH_INVOICE_CREDIT_WHOLE_LINE";
 
-    /// <summary>Stornarea notei „se refacturează” după ce NIR-ul eliberat de ea a fost refacturat (53426, R210).</summary>
+    /// <summary>
+    /// Stornarea notei „se refacturează” când NIR-ul eliberat de ea a fost refacturat (și numai în ciornă), când marfa lui a fost returnată sau când nu mai are
+    /// cantitatea de facturat (stornat, linie închisă) (53426, R210).
+    /// </summary>
     public const string CreditReceiptReinvoiced = "PURCH_INVOICE_CREDIT_RECEIPT_REINVOICED";
 }

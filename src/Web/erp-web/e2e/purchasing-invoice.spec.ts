@@ -29,12 +29,11 @@ async function catalogCode(page: Page, data: PurchasingData, uomId: number, code
   expect(saved.ok(), await saved.text()).toBeTruthy();
 }
 
-function invoiceXml(number: string, fiscalCode: string, code: string, qty: number, price: number, net: number, vat: number): string {
-  const today = todayRo();
+function invoiceXml(day: string, number: string, fiscalCode: string, code: string, qty: number, price: number, net: number, vat: number): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
-  <cbc:ID>${number}</cbc:ID><cbc:IssueDate>${today}</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
+  <cbc:ID>${number}</cbc:ID><cbc:IssueDate>${day}</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
   <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>RO${fiscalCode}</cbc:CompanyID></cac:PartyTaxScheme></cac:Party></cac:AccountingSupplierParty>
   <cac:TaxTotal><cbc:TaxAmount currencyID="RON">${vat.toFixed(2)}</cbc:TaxAmount></cac:TaxTotal>
   <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="RON">${net.toFixed(2)}</cbc:TaxExclusiveAmount>
@@ -48,6 +47,8 @@ function invoiceXml(number: string, fiscalCode: string, code: string, qty: numbe
 }
 
 test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrează ca FF-EF și se validează din fișa facturii', async ({ page }) => {
+  // Contarea facturii o face Worker-ul, din outbox.
+  test.setTimeout(150_000);
   await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
   await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
   await page.goto('/');
@@ -58,7 +59,9 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   const code = `E2E-LANT-${Date.now()}`;
   await catalogCode(page, data, line.uomId, code);
   const number = `E2E FA ${Date.now()}`;
-  const xml = invoiceXml(number, data.supplier.fiscalCode, code, 4, 25, Number(line.netAmountRon), Number(line.vatAmountRon));
+  // Ziua facturii se citește o singură dată: jurnalul se caută în luna ei, și dacă rularea trece de miezul nopții.
+  const day = todayRo();
+  const xml = invoiceXml(day, number, data.supplier.fiscalCode, code, 4, 25, Number(line.netAmountRon), Number(line.vatAmountRon));
 
   // Inbox-ul (a5-01): încărcarea XML-ului creează elementul „Gata”, cu articolul găsit sigur și NIR-ul propus.
   await page.goto('/achizitii/facturi/inbox');
@@ -90,7 +93,9 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
 
   await page.getByRole('button', { name: 'Validează factura' }).click();
   await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/^Factură \S+-\d{4}-\d{6}$/);
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toContainText(/^Factură \S+-\d{4}-\d{6}$/);
+  const invoiceNumber = ((await heading.textContent()) ?? '').replace('Factură ', '').trim();
   await expect(page.getByText('Validată', { exact: true })).toBeVisible();
 
   // Lista facturilor (a5-05) o conține printre cele validate.
@@ -101,4 +106,26 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   await page.getByRole('searchbox', { name: 'Număr, numărul furnizorului sau furnizor…' }).fill(number);
   await expect(page.getByRole('row', { name: new RegExp(number) })).toBeVisible();
   await expect(page.getByText('1–1 din 1')).toBeVisible();
+
+  // Factura pentru marfa din NIR ajunge, după contarea ei de către Worker, în jurnalul de cumpărări, cu baza și TVA-ul ei (R209).
+  const [year, month] = day.split('-').map(Number);
+  const headers = await apiHeaders(page);
+  await expect
+    .poll(
+      async () => {
+        const journal = await page.request.get(`/api/finance/vat-journal?year=${year}&month=${month}&direction=2`, { headers });
+        expect(journal.ok(), await journal.text()).toBeTruthy();
+        return ((await journal.json()) as { rows: { documentNumber: string }[] }).rows.some((r) => r.documentNumber === invoiceNumber);
+      },
+      { timeout: 90_000, intervals: [500, 1_000, 2_000] },
+    )
+    .toBe(true);
+  await page.goto('/finante/declaratii/jurnale-tva');
+  await page.getByLabel('Luna').fill(day.slice(0, 7));
+  await page.getByRole('button', { name: 'Jurnal de cumpărări' }).click();
+  const journalRow = page.getByRole('row', { name: new RegExp(invoiceNumber) });
+  await expect(journalRow).toContainText('A-S21');
+  await expect(journalRow).toContainText('100,00');
+  await expect(journalRow).toContainText('21,00');
+  await expect(journalRow).not.toContainText('TVA dedus');
 });

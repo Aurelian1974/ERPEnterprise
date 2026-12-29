@@ -1,4 +1,5 @@
 using Dapper;
+using Erp.Core.Contracts;
 using Erp.Finance.Application;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Application.Periods;
@@ -6,6 +7,7 @@ using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Finance.Contracts.Treasury;
+using Erp.Finance.Domain.Accounting;
 using Erp.Finance.Domain.Settlement;
 using Erp.Testing.Sql;
 using Microsoft.Data.SqlClient;
@@ -55,6 +57,154 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
             WHERE e.CompanyId = @CompanyId AND e.SourceDocumentType = @Type AND e.SourceDocumentId = @sale AND e.SourceKind = 1
             ORDER BY e.Id
             """, new { Database.CompanyId, Type = FacturaEmisa.DocumentType, sale }));
+    }
+
+    /// <summary>La client, ca la furnizor (R209): încasarea contată înaintea facturii ei așteaptă, altfel partea exigibilă nu mai ajunge niciodată în registru.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public async Task The_vat_made_due_by_a_collection_waits_for_the_sales_invoice_still_in_the_queue()
+    {
+        await CenterForIncomeAndExpense();
+        var customer = await NewPartner(name: "Client cu factura în coadă");
+        var sale = Interlocked.Increment(ref sequence);
+        var invoice = new FacturaEmisa(sale, customer, $"FV-{sale}", Day, Day, "RON", 1m, 121m, 121m, 21m, 21m, true, false, null, false,
+            [new InvoiceDueDate(Day.AddDays(30), 121m)], null, null, EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId };
+        var item = await Register(invoice);
+        await PendingVatAccount(active: false);
+        try
+        {
+            Assert.False((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SalesInvoice(invoice), Ct))).Posted);
+        }
+        finally
+        {
+            await PendingVatAccount(active: true);
+        }
+
+        await Pay(customer, PartnerRole.Customer, 60.5m, item);
+
+        var evt = Assert.Single((await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE '%TvaLaIncasareExigibil' ORDER BY Id"))
+            .Select(json => System.Text.Json.JsonSerializer.Deserialize<TvaLaIncasareExigibil>(json, System.Text.Json.JsonSerializerOptions.Web)!), e => e.SourceDocumentId == sale);
+        var exigible = PostingAdapters.VatOnCollection(evt) with { CompanyId = Database.CompanyId };
+        var waiting = await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(exigible, Ct));
+        Assert.False(waiting.Posted);
+        Assert.StartsWith($"Documentul FV-{sale} (factura sau nota ei de credit) nu este contat încă", waiting.Details, StringComparison.Ordinal);
+
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.SalesInvoice(invoice), Ct))).Posted);
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(exigible, Ct))).Posted);
+        Assert.Equal((50m, 10.5m), await Query<(decimal, decimal)>(
+            "SELECT SUM(BaseRon), SUM(VatRon) FROM fin.VatEntry WHERE SourceDocumentType = @type AND SourceDocumentId = @sale AND ParentVatEntryId IS NOT NULL",
+            new { type = FacturaEmisa.DocumentType, sale }));
+    }
+
+    /// <summary>
+    /// Stornarea integrală care așteaptă în coadă (lună închisă) nu oprește TVA-ul exigibil al facturii ei, altfel s-ar aștepta una pe alta; îl oprește numai pe al ei, cu
+    /// „eroare neașteptată”, ca reîncercarea automată să nu sară peste el, cum face la luna închisă.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public async Task A_reversal_waiting_in_the_queue_holds_back_only_its_own_vat_made_due()
+    {
+        await CenterForIncomeAndExpense();
+        var customer = await NewPartner(name: "Client cu stornarea în coadă");
+        var sale = await Sale(customer, 121m, 21m, false, null);
+        await Pay(customer, PartnerRole.Customer, 60.5m, sale.Item);
+        var id = Interlocked.Increment(ref sequence);
+        var reversal = new FacturaEmisa(id, customer, $"FV-{id}", Day.AddDays(2), Day.AddDays(2), "RON", 1m, -121m, -121m, -21m, -21m, true, true, sale.Id, false,
+            [new InvoiceDueDate(Day.AddDays(2), -121m)], null, null, EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId };
+        await Register(reversal);
+        Assert.True(await InTransaction(sp => sp.GetRequiredService<IPostingStore>().QueueAsync(PostingAdapters.SalesInvoice(reversal), PostingFailureReason.ClosedPeriod,
+            "Data stornării e într-o lună închisă.", null, Ct)));
+
+        Assert.Equal(1, await PostExigible(sale.Id));
+        var evt = Assert.Single((await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE '%TvaLaIncasareExigibil' ORDER BY Id"))
+            .Select(json => System.Text.Json.JsonSerializer.Deserialize<TvaLaIncasareExigibil>(json, System.Text.Json.JsonSerializerOptions.Web)!), e => e.SourceDocumentId == id);
+        var outcome = await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.VatOnCollection(evt) with { CompanyId = Database.CompanyId }, Ct));
+        Assert.Equal((false, PostingFailureReason.Unexpected), (outcome.Posted, outcome.Reason!.Value));
+        Assert.StartsWith($"Documentul FV-{id} ", outcome.Details, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Soldul inițial al unui partener are ca document partenerul, deci numărul lui poate fi egal cu al unei facturi necontate a altcuiva: TVA-ul lui exigibil nu
+    /// așteaptă după ea.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public async Task An_opening_balance_does_not_wait_for_an_unposted_invoice_with_the_same_number_as_its_partner()
+    {
+        var supplier = await NewPartner(name: "Furnizor cu sold inițial");
+        var other = await NewPartner(name: "Furnizor cu factura necontată");
+        FacturaFurnizorValidata Unposted(long id) => new(id, other, $"FF-{id}", Day, Day, "RON", 1m, 121m, 121m, 21m, 21m, true, false, null, false,
+            [new InvoiceDueDate(Day.AddDays(30), 121m)], null, null, EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId };
+        await InTransaction(async sp =>
+        {
+            await sp.GetRequiredService<ISettlementStore>().CreateItemAsync(new OpenItemRecord(Database.CompanyId, supplier, PartnerRole.Supplier, OpenItemKind.OpeningBalance,
+                "Finance", "Finance.OpeningBalance", supplier, "1", "SI-1", Day, Day, Day, "RON", 1m, -121m, -121m, -21m, -21m, true, null, EInvoiceStatus.NotApplicable, null,
+                null, null, null, []), 1, Ct);
+            await sp.GetRequiredService<IOutbox>().EnqueueAsync(Unposted(supplier), Ct);
+            return 0;
+        });
+        Task<PendingInvoice?> Pending(string type) =>
+            InTransaction(sp => sp.GetRequiredService<IPostingStore>().PendingInvoiceAsync(Database.CompanyId, type, supplier, Ct));
+        try
+        {
+            Assert.Null(await Pending("Finance.OpeningBalance"));
+
+            // Aceeași factură, cu partida ei, se așteaptă: evenimentul e chiar în tranzit.
+            await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(Unposted(supplier), Ct));
+            Assert.Equal(new PendingInvoice($"FF-{supplier}", PostingFailureReason.Unexpected), await Pending(FacturaFurnizorValidata.DocumentType));
+        }
+        finally
+        {
+            // Altfel ar opri închiderea lunii în celelalte teste ale clasei.
+            await Query<int>("UPDATE core.Outbox SET ProcessedAt = SYSUTCDATETIME() WHERE EventType LIKE '%.FacturaFurnizorValidata' AND JSON_VALUE(Payload, '$.number') = @number; SELECT 0;",
+                new { number = $"FF-{supplier}" });
+        }
+    }
+
+    /// <summary>
+    /// La client, încasarea care nu mai face exigibil TVA (nota de credit l-a epuizat) aduce totuși în registru baza ei și nu rămâne în coadă. Opreliștile notei
+    /// rămân: în luna închisă așteaptă redeschiderea, iar două reîncercări ale aceluiași rând aduc baza o singură dată.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A3")]
+    public async Task A_collection_that_makes_no_vat_due_still_brings_its_base_to_the_register_and_leaves_the_queue()
+    {
+        await CenterForIncomeAndExpense();
+        var customer = await NewPartner(name: "Client cu TVA-ul epuizat de notă");
+        // 200 + 32, încasat 79,75 (68,75 + 11), nota 100 + 21, apoi restul de 31,25, fără TVA.
+        var sale = await Sale(customer, 232m, 32m, false, null);
+        await Pay(customer, PartnerRole.Customer, 79.75m, sale.Item);
+        Assert.Equal(1, await PostExigible(sale.Id));
+        await Sale(customer, -121m, -21m, true, sale.Id, partial: true);
+        await Pay(customer, PartnerRole.Customer, 31.25m, sale.Item);
+
+        var evt = (await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE '%TvaLaIncasareExigibil' ORDER BY Id"))
+            .Select(json => System.Text.Json.JsonSerializer.Deserialize<TvaLaIncasareExigibil>(json, System.Text.Json.JsonSerializerOptions.Web)!).Last(e => e.SourceDocumentId == sale.Id);
+        Assert.Equal((31.25m, 0m), (evt.BaseAmountRon, evt.VatAmountRon));
+        Task<(decimal, decimal)> Exigible() => Query<(decimal, decimal)>(
+            "SELECT SUM(BaseRon), SUM(VatRon) FROM fin.VatEntry WHERE SourceDocumentType = @type AND SourceDocumentId = @Id AND ParentVatEntryId IS NOT NULL",
+            new { type = FacturaEmisa.DocumentType, sale.Id });
+        await Months(closed: true);
+        try
+        {
+            var late = await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(PostingAdapters.VatOnCollection(evt) with { CompanyId = Database.CompanyId }, Ct));
+            Assert.Equal((null, PostingFailureReason.ClosedPeriod), (late.EntryId, late.Reason));
+        }
+        finally
+        {
+            await Months(closed: false);
+        }
+
+        Assert.Equal((68.75m, 11m), await Exigible());
+
+        var waiting = Assert.Single(await InTransaction(sp => sp.GetRequiredService<IPostingStore>().DueAsync(new QueueFilter(Database.CompanyId), Ct)), q => q.EventId == evt.EventId);
+        var retried = await InTransaction(sp => sp.GetRequiredService<PostingService>().RetryAsync(waiting, Ct));
+        Assert.Equal((null, null, "Niciun TVA devenit exigibil, deci nu are notă contabilă."), (retried.EntryId, retried.Reason, retried.Details));
+        Assert.Equal((100m, 11m), await Exigible());
+        var again = await InTransaction(sp => sp.GetRequiredService<PostingService>().RetryAsync(waiting, Ct));
+        Assert.Equal((null, null), (again.EntryId, again.Reason));
+        Assert.Equal((100m, 11m), await Exigible());
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM fin.PostingQueue WHERE Status = 1 AND SourceDocumentId = @Id", new { sale.Id }));
     }
 
     [Fact]
@@ -339,7 +489,7 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         else
         {
             var invoice = new FacturaFurnizorValidata(id, partner, $"FF-{id}", Day, booked, "EUR", 5m, 100m, 500m, 0m, 0m, false, false, null, false, [new InvoiceDueDate(Day.AddDays(30), 100m)], null,
-                null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+                null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
             (item, entry) = (await InTransaction(sp => sp.GetRequiredService<InvoiceOpenItems>().RegisterAsync(invoice, Ct)), PostingAdapters.SupplierInvoice(invoice));
         }
 
@@ -372,6 +522,22 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
         Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct))).Posted);
         return evt.DifferenceRon;
     }
+
+    /// <summary>Lunile anului lui <c>Day</c>, toate închise sau toate deschise.</summary>
+    private async Task Months(bool closed)
+    {
+        if (await Query<int>("SELECT COUNT(*) FROM fin.FiscalYear WHERE CompanyId = @CompanyId AND [Year] = @Year", new { Database.CompanyId, Day.Year }) == 0)
+        {
+            await Send(new CreateFiscalYear(Day.Year));
+        }
+
+        await Query<int>("UPDATE fin.AccountingPeriod SET Status = @status WHERE CompanyId = @CompanyId AND YEAR(StartDate) = @Year; SELECT 0;",
+            new { status = closed ? 3 : 1, Database.CompanyId, Day.Year });
+    }
+
+    /// <summary>Contul 4428: dezactivat, contarea facturii cu TVA la încasare rămâne în coadă.</summary>
+    private Task<int> PendingVatAccount(bool active) => Query<int>(
+        "UPDATE a SET IsActive = @active FROM fin.GlAccount AS a JOIN fin.ChartOfAccounts AS c ON c.Id = a.ChartId WHERE c.Kind = 1 AND a.Code = '4428'; SELECT 0;", new { active });
 
     /// <summary>Evenimentele TvaLaIncasareExigibil scrise in outbox de decontare, contate cum le conteaza Worker-ul.</summary>
     private async Task<int> PostExigible(params long[] documents)
@@ -446,16 +612,16 @@ public sealed class VatOnCollectionReversalIntegrationTests : FinanceTestBase, I
             };
         }
 
-        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request, Ct))).Posted);
+        Assert.True((await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(request.WithVat(vat), Ct))).Posted);
         return (id, item);
     }
 
     private Task<IReadOnlyList<(long, decimal, decimal)>> VatCash(long item, long credit) => QueryList<(long, decimal, decimal)>(
         "SELECT OpenItemId, BaseAmountRon, VatAmountRon FROM fin.VatCashEntry WHERE OpenItemId IN (@item, @credit) ORDER BY Id", new { item, credit });
 
-    /// <summary>TVA-ul devenit exigibil al documentelor, din registrul de TVA (randurile copil, cele care intra in D300).</summary>
+    /// <summary>TVA-ul devenit exigibil al documentelor, din registrul de TVA (randurile copil, cele care intra in D300); la furnizor, TVA-ul dedus (R209).</summary>
     private Task<decimal> DueVat(long document, long credit) => Query<decimal>("""
-        SELECT ISNULL(SUM(VatRon), 0) FROM fin.VatEntry
+        SELECT ISNULL(SUM(ISNULL(DeductibleVatRon, VatRon)), 0) FROM fin.VatEntry
         WHERE CompanyId = @CompanyId AND SourceDocumentId IN (@document, @credit) AND ParentVatEntryId IS NOT NULL AND ExigibilityDate IS NOT NULL
         """, new { Database.CompanyId, document, credit });
 

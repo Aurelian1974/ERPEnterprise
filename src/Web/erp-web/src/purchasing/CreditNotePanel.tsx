@@ -21,7 +21,7 @@ import {
   creditQtyOf,
   creditQuantitiesOnReason,
   invoiceApi,
-  invoicedBase,
+  isCreditable,
   type InvoiceDetail,
 } from './invoicesApi';
 
@@ -138,9 +138,11 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
                   <strong>{l.variantCode}</strong> {l.variantName}
                 </td>
                 <td>{l.sourceNumber ?? '—'}</td>
-                <td className="num">{qtyText(invoicedBase(l))}</td>
+                <td className="num">{qtyText(l.qtyBase)}</td>
                 <td className="num">
-                  {whole ? (
+                  {!isCreditable(l) ? (
+                    t('purch.invoice.credit.notCreditable')
+                  ) : whole ? (
                     <label className="check">
                       <input
                         type="checkbox"

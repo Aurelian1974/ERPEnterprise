@@ -115,8 +115,11 @@ public sealed record AllocationMade(long AllocationId, int PartnerId, PartnerRol
 
 public sealed record ChangedOpenItem(long Id, int PartnerId, PartnerRole Role, OpenItemKind Kind, string SourceDocumentType, long SourceDocumentId, DateOnly? ClosedAt);
 
-/// <summary>Partea din TVA-ul unei note de credit care devine exigibila negativ (pozitiva), cu TVA-ul si baza notei (R130).</summary>
-public sealed record CreditNoteVatExcess(decimal Excess, decimal VatAmountRon, decimal BaseAmountRon);
+/// <summary>
+/// Partea din TVA-ul unei note de credit care devine exigibila negativ (pozitiva), cu TVA-ul si baza notei (R130). TakesLastPending: nota ia exact tot
+/// neexigibilul ramas al unei facturi care are deja TVA exigibil (R209).
+/// </summary>
+public sealed record CreditNoteVatExcess(decimal Excess, decimal VatAmountRon, decimal BaseAmountRon, bool TakesLastPending);
 
 public sealed record VatCashEntryMade(long Id, long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
     decimal BaseAmountRon, decimal VatAmountRon, bool IsReversal, int PartnerId);
@@ -497,7 +500,10 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         {
             // Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii devine exigibil cu semn opus la data notei, cu baza
             // proportionala rotunjita prin precizia firmei (R130, SP-13); la factura cu TVA la incasare negativ partea in plus e negativa (R131).
-            if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { Excess: not 0 } excess)
+            // La furnizor, nota care ia exact tot neexigibilul ramas trimite evenimentul cu sumele 0: registrul de TVA tine factura si notele ei impreuna si
+            // trebuie socotit din nou (C4 3.1, R209), iar legatura dintre ele o da partida abia creata, si cand nota e deja contata („Contează acum”).
+            if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { } excess
+                && (excess.Excess != 0 || (excess.TakesLastPending && role == PartnerRole.Supplier)))
             {
                 var baseRon = excess.Excess == excess.VatAmountRon ? excess.BaseAmountRon
                     : precision.RoundAmount(excess.BaseAmountRon * excess.Excess / excess.VatAmountRon,

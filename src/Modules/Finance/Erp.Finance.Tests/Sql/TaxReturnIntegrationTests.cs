@@ -211,6 +211,7 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
             {
                 SourceModule = "Purchasing", DocumentId = id, PartnerId = german,
             },
+            VatLines = [new SupplierInvoiceVatLine("A-IC-S", "S21", 21m, 2000m, 420m, 420m)],
         };
         Assert.True((await Post(PostingAdapters.SupplierInvoice(invoice))).Posted);
         Assert.True((await Post(PostingAdapters.SalesInvoice(Sale(local, 1210m, 210m, day)))).Posted);
@@ -457,7 +458,7 @@ public sealed class TaxReturnIntegrationTests : FinanceTestBase, IClassFixture<F
     {
         var id = Interlocked.Increment(ref sequence);
         return new FacturaFurnizorValidata(id, partner, $"FF-{id}", date, date, "RON", 1m, total, total, vat, vat, false, false, null, false,
-            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId };
+            [new InvoiceDueDate(date.AddDays(30), total)], null, null, EInvoiceStatus.ReceivedFromSpv, null) { CompanyId = Database.CompanyId }.WithVat();
     }
 
     private async Task<T> Single<T>(string sql, object parameters)

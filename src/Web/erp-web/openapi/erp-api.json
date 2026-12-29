@@ -205498,6 +205498,12 @@
           "deductionPercent": {
             "type": "string",
             "default": "100.00"
+          },
+          "deductibleVatRon": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

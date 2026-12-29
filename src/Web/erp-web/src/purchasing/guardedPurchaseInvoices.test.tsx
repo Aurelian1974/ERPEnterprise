@@ -256,9 +256,10 @@ describe('nota de credit din factură', () => {
   ];
   const fromReceipt = line({ qtyBase: '10', sourceDocumentType: 'Purchasing.GoodsReceipt', sourceNumber: 'NIR 1' });
   const service = line({ id: 12, lineNumber: 2, variantCode: 'SRV', variantName: 'Transport', qtyBase: '3', sourceDocumentType: null });
+  const advance = line({ id: 13, lineNumber: 3, variantCode: 'AVANS', variantName: 'Avans regularizat', qtyBase: '-1', sourceDocumentType: null });
   const byId = ({ params }: { params: { path: { id: number } } }) => ({
     ...invoice({ id: params.path.id, status: 3, ...(params.path.id === 7 ? {} : { docKind: 3, status: 1 }) }),
-    lines: [fromReceipt, service],
+    lines: [fromReceipt, service, advance],
   });
   const docNo = () => screen.getByLabelText(t('purch.invoice.credit.docNo'));
   const motive = () => screen.getByLabelText(t('purch.invoice.credit.reason'));
@@ -291,6 +292,15 @@ describe('nota de credit din factură', () => {
     expect(writes).toHaveLength(0);
     await openNote();
     expect(docNo()).toHaveValue('');
+  });
+
+  it('linia cu minus (avansul regularizat) se arată cu semnul ei și nu are ce credita', async () => {
+    showNote();
+    await openNote();
+    expect(screen.queryByLabelText(t('purch.invoice.credit.qtyOf', { item: 'AVANS' }))).toBeNull();
+    const row = screen.getByText(t('purch.invoice.credit.notCreditable')).closest('tr');
+    expect(row).toHaveTextContent('AVANS');
+    expect(row).toHaveTextContent('-1');
   });
 
   it('eșecul păstrează ce s-a scris; reușita deschide nota nouă, fără întrebare și fără panoul rămas', async () => {

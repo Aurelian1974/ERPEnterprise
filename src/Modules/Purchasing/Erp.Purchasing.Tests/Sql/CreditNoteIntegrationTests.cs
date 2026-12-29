@@ -23,10 +23,8 @@ namespace Erp.Purchasing.Tests.Sql;
 /// stornarea internă (A5-A12), FS-FF care închide nota de credit cerută și FS-MAN pe 609.
 /// </summary>
 [Trait("Category", "Integration")]
-public sealed partial class CreditNoteIntegrationTests : ReceiptTestBase, IClassFixture<PurchasingDatabase>
+public sealed partial class CreditNoteIntegrationTests : InvoiceAccountingTestBase, IClassFixture<PurchasingDatabase>
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
     public CreditNoteIntegrationTests(PurchasingDatabase database) : base(database) =>
         Permissions.UnionWith([PurchasingPermissions.InvoiceDecideDifferences, PurchasingPermissions.InvoiceReverse, PurchasingPermissions.ReturnEdit,
             PurchasingPermissions.ReturnValidate, PurchasingPermissions.ReceiptReverse]);
@@ -35,70 +33,12 @@ public sealed partial class CreditNoteIntegrationTests : ReceiptTestBase, IClass
 
     private static InvoiceHeaderInput Header(string number, int? costCenter = null) => new(number, Today, null, null, 4, null, null, null, costCenter, null, null);
 
-    private async Task<GoodsReceiptDetail> ReceiptFrom(PurchaseOrderDetail order, decimal qty)
-    {
-        var generated = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, qty)], null, null));
-        return await ValidatedReceipt(generated.Single().Id, qty);
-    }
-
-    /// <summary>Ciorna de NIR cu o linie, numărată la cantitatea dată, cu avizul furnizorului, apoi validată.</summary>
-    private async Task<GoodsReceiptDetail> ValidatedReceipt(long receiptId, decimal qty)
-    {
-        var draft = await Send(new GetGoodsReceipt(receiptId));
-        var h = draft.Header;
-        await Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
-            [CountedLine(draft.Lines[0], qty)], h.RowVersion));
-        await Send(new ValidateGoodsReceipt(h.Id));
-        return await Send(new GetGoodsReceipt(h.Id));
-    }
-
     private async Task<long> ValidatedInvoiceFrom(GoodsReceiptDetail receipt, decimal qty, string number)
     {
         var generated = await Send(new GenerateSupplierInvoice(await TransactionId("FF-NIR"),
             [new GenerationPick(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id, receipt.Lines[0].Id, qty, null, null)], Header(number)));
         await Send(new ValidateSupplierInvoice(generated.Id));
         return generated.Id;
-    }
-
-    private async Task<(int Item, int Uom)> ServiceItem()
-    {
-        var (item, uom) = await NewStockItem();
-        await Execute("UPDATE i SET IsStockable = 0, ItemType = 6 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @item", new { item });
-        return (item, uom);
-    }
-
-    private async Task<int> CostCenter() =>
-        await Query<int>("""
-            INSERT INTO core.DimensionValue (CompanyId, DimensionType, Code, Name, IsActive, CreatedBy) VALUES (@CompanyId, 'COST_CENTER', @Code, N'Achiziții', 1, 1);
-            SELECT CAST(SCOPE_IDENTITY() AS int);
-            """, new { Database.CompanyId, Code = Unique("CC") });
-
-    /// <summary>Contează, ca procesatorul outbox-ului, mișcările de stoc, NIR-urile, retururile și facturile de până acum (consumatori idempotenți).</summary>
-    private async Task PostAccounting()
-    {
-        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.MiscareStocValidata' ORDER BY Id"))
-        {
-            var evt = JsonSerializer.Deserialize<MiscareStocValidata>(payload, Json)!;
-            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostStockEvents>(sp).HandleAsync(evt, Ct));
-        }
-
-        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.ReceptieNIRValidata' ORDER BY Id"))
-        {
-            var evt = JsonSerializer.Deserialize<ReceptieNIRValidata>(payload, Json)!;
-            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostReceiptEvents>(sp).HandleAsync(evt, Ct));
-        }
-
-        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.ReturFurnizorValidat' ORDER BY Id"))
-        {
-            var evt = JsonSerializer.Deserialize<ReturFurnizorValidat>(payload, Json)!;
-            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostReturnEvents>(sp).HandleAsync(evt, Ct));
-        }
-
-        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.FacturaFurnizorValidata' ORDER BY Id"))
-        {
-            var evt = JsonSerializer.Deserialize<FacturaFurnizorValidata>(payload, Json)!;
-            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostEvents>(sp).HandleAsync(evt, Ct));
-        }
     }
 
     private async Task<Dictionary<string, decimal>> Entry(string documentType, long documentId) =>
@@ -164,6 +104,12 @@ public sealed partial class CreditNoteIntegrationTests : ReceiptTestBase, IClass
         Assert.Equal(2100m, advanceEntry["4426"] + finalEntry["4426"]);
         // Cheltuiala (A7 3.7) numără avansul o singură dată: 3.000 avansul + 7.000 factura finală (10.000 marfa − 3.000 regularizarea).
         Assert.Equal(10000m, Assert.Single(await Send(new GetSpendAnalysis()), r => r.Key == supplier).SpendRon);
+
+        // Linia cu minus nu are ce credita (A5 4.11): panoul nu o oferă, iar o cantitate cerută direct e refuzată (50045).
+        var fromInvoice = await TransactionId("FS-FF");
+        var minus = (await Send(new GetSupplierInvoice(final.Id))).Lines.Single(l => l.LineKind == InvoiceLineKind.AdvanceSettlement);
+        Assert.Equal((DocumentLinkErrorCodes.LinkQtyExceeded, -1m), ((await Refused(() => Send(new GenerateSupplierCreditNote(fromInvoice,
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, final.Id, minus.Id, 1m, null, null)], Header(Unique("NC ")))))).Code, minus.Qty));
     }
 
     [Fact]
@@ -309,10 +255,6 @@ public sealed partial class CreditNoteIntegrationTests : ReceiptTestBase, IClass
 
     // ----- R210: nota de credit din factură (FS-FF) se contează din componentele ei -----
 
-    private static int paymentSequence = 880_000;
-
-    private static InvoiceHeaderInput HeaderOn(string number, DateOnly date, int? costCenter) => new(number, date, null, null, 4, null, null, null, costCenter, null, null);
-
     private async Task<FacturaFurnizorValidata> InvoiceEvent(long invoiceId) =>
         JsonSerializer.Deserialize<FacturaFurnizorValidata>(await Query<string>(
             "SELECT TOP (1) Payload FROM core.Outbox WHERE EventType LIKE N'%.FacturaFurnizorValidata' AND JSON_VALUE(Payload, '$.invoiceId') = @id ORDER BY Id DESC",
@@ -347,55 +289,6 @@ public sealed partial class CreditNoteIntegrationTests : ReceiptTestBase, IClass
         await Send(new ValidateSupplierInvoice(id));
         return id;
     }
-
-    /// <summary>
-    /// Ce face Worker-ul cu evenimentele furnizorului: partida fiecărei facturi (o singură dată), contarea și TVA-ul devenit exigibil la plată.
-    /// </summary>
-    private async Task Settle(int supplier)
-    {
-        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.FacturaFurnizorValidata' ORDER BY Id"))
-        {
-            var evt = JsonSerializer.Deserialize<FacturaFurnizorValidata>(payload, Json)!;
-            if (evt.PartnerId == supplier && await Query<int>("SELECT COUNT(*) FROM fin.OpenItem WHERE SourceDocumentType = @type AND SourceDocumentId = @id",
-                    new { type = FacturaFurnizorValidata.DocumentType, id = evt.InvoiceId }) == 0)
-            {
-                await InTransaction(sp => ActivatorUtilities.CreateInstance<RegisterInvoices>(sp).HandleAsync(evt, Ct));
-            }
-        }
-
-        await PostAccounting();
-        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.TvaLaIncasareExigibil' ORDER BY Id"))
-        {
-            var evt = JsonSerializer.Deserialize<TvaLaIncasareExigibil>(payload, Json)!;
-            if (evt.PartnerId == supplier)
-            {
-                await InTransaction(sp => ActivatorUtilities.CreateInstance<PostEvents>(sp).HandleAsync(evt, Ct));
-            }
-        }
-
-        Assert.Empty(await QueryList<string>("""
-            SELECT CONCAT(q.EventType, ' ', q.SourceDocumentId, ' ', q.Details) FROM fin.PostingQueue AS q
-            WHERE q.Status = 1 AND q.EventType = 'FacturaFurnizorValidata' AND q.SourceDocumentId IN (SELECT i.Id FROM purch.SupplierInvoice AS i WHERE i.PartnerId = @supplier)
-            """, new { supplier }));
-    }
-
-    private async Task Pay(int supplier, long invoiceId, decimal amount)
-    {
-        var item = await Query<long>("SELECT Id FROM fin.OpenItem WHERE SourceDocumentType = @type AND SourceDocumentId = @invoiceId",
-            new { type = FacturaFurnizorValidata.DocumentType, invoiceId });
-        var number = Interlocked.Increment(ref paymentSequence);
-        await InTransaction(sp => sp.GetRequiredService<ISettlementService>().RegisterPaymentAsync(new PaymentSettlementRequest(Database.CompanyId, supplier,
-            PartnerRole.Supplier, "Finance.CashDocument", number, "", $"OP-{number}", Today, "RON", 1m, amount, amount, false, [new SettlementTarget(item, null)], false), Ct));
-    }
-
-    /// <summary>Soldurile pe conturi (debit minus credit) ale tuturor notelor documentelor date, cu tot cu notele TVA-ului devenit exigibil.</summary>
-    private async Task<Dictionary<string, decimal>> Balances(params long[] documents) =>
-        (await QueryList<(string Code, decimal Amount)>("""
-            SELECT a.Code, SUM(l.DebitRon - l.CreditRon) AS Amount
-            FROM fin.JournalLine AS l JOIN fin.JournalEntry AS e ON e.Id = l.EntryId JOIN fin.GlAccount AS a ON a.Id = l.AccountId
-            WHERE e.SourceDocumentType = @type AND e.SourceDocumentId IN @documents
-            GROUP BY a.Code;
-            """, new { type = FacturaFurnizorValidata.DocumentType, documents })).ToDictionary(r => r.Code, r => r.Amount);
 
     /// <summary>Restul partidei facturii (negativ = de plătit furnizorului).</summary>
     private Task<decimal> Open(long invoiceId) =>

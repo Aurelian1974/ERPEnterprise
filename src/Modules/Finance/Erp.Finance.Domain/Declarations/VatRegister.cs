@@ -21,6 +21,12 @@ public sealed record VatRow(string OperationTypeCode, string VatRateCode, decima
 
     /// <summary>Operatiune in regim special (art. 311-312 Cod fiscal, documentul marcat SpecialRegime): sectiunea R din D394 (C4.4b).</summary>
     public bool IsSpecialRegime { get; init; }
+
+    /// <summary>TVA-ul dedus al randului (factura de furnizor, R209), in locul celui din DeductionPercent; null = dupa procent.</summary>
+    public decimal? DeductibleVatRon { get; init; }
+
+    /// <summary>TVA la incasare pe rand (factura de furnizor, R209); null = marcajul documentului.</summary>
+    public bool? IsVatOnCollection { get; init; }
 }
 
 /// <summary>
@@ -36,6 +42,12 @@ public static class VatRegister
 {
     public const byte Sales = 1;
     public const byte Purchases = 2;
+
+    /// <summary>Achizitiile cu taxare inversa (4426 = 4427): TVA-ul lor nu e datorat furnizorului, intra si la colectata.</summary>
+    public static readonly IReadOnlyList<string> ReverseChargePurchases = ["A-IC-B", "A-IC-S", "A-AE"];
+
+    /// <summary>Tipul propus de Achizitii pentru cota de 0% in tara; nu e un tip al registrului (C4 3.2).</summary>
+    private const string DomesticZeroRate = "A-S0";
 
     public static IReadOnlyList<VatRow> Build(byte direction, IReadOnlyList<string> flags, byte? partnerKind, IReadOnlyList<AccountingComponent> components,
         DateOnly date, IReadOnlyList<VatRateInfo> rates)
@@ -67,6 +79,63 @@ public static class VatRegister
             .Where(r => r.BaseRon != 0 || r.VatRon != 0)
             .ToList();
     }
+
+    /// <summary>
+    /// Randurile facturii de furnizor (R209): cate unul pe tip de operatiune si cota, din TVA-ul trimis de Achizitii pe linii, nu din componentele notei (marfa
+    /// receptionata, imobilizarile si TVA-ul nedeductibil nu au baza in ele). TVA la incasare amana numai randurile cu TVA dedus care nu sunt cu taxare inversa
+    /// (Codul fiscal art. 282 alin. (6)); celelalte sunt exigibile la data facturii.
+    /// </summary>
+    public static IReadOnlyList<VatRow> FromSupplierInvoice(IReadOnlyList<SupplierInvoiceVatLine> lines, IReadOnlyList<string> flags, DateOnly date,
+        IReadOnlyList<VatRateInfo> rates)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(flags);
+        ArgumentNullException.ThrowIfNull(rates);
+        var regularization = flags.Contains("Regularization", StringComparer.OrdinalIgnoreCase);
+        var special = flags.Contains("SpecialRegime", StringComparer.OrdinalIgnoreCase);
+        var onCollection = flags.Contains("VatOnCollection", StringComparer.OrdinalIgnoreCase);
+        return lines
+            .GroupBy(l => (Type: regularization ? "A-REG" : PurchaseType(l, date, rates), l.VatRateCode, l.VatRatePercent))
+            .Select(g =>
+            {
+                var deductible = g.Sum(l => l.DeductibleVatRon);
+                return new VatRow(g.Key.Type, g.Key.VatRateCode, g.Key.VatRatePercent, g.Sum(l => l.BaseRon), g.Sum(l => l.VatRon))
+                {
+                    IsSpecialRegime = special, DeductibleVatRon = deductible,
+                    IsVatOnCollection = onCollection && deductible != 0 && !ReverseChargePurchases.Contains(g.Key.Type),
+                };
+            })
+            .Where(r => r.BaseRon != 0 || r.VatRon != 0 || r.DeductibleVatRon != 0)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Controalele TVA-ului facturii de furnizor inainte de contare (R209): baza plus TVA-ul datorat furnizorului (fara taxarea inversa) = totalul facturii, iar
+    /// TVA-ul dedus = TVA-ul pe care nota il trece pe 4426 sau 4428. Intoarce sumele care difera; null cand sunt egale.
+    /// </summary>
+    public static (decimal Lines, decimal Total)? InvoiceTotalDifference(IReadOnlyList<SupplierInvoiceVatLine> lines, IReadOnlyList<AccountingComponent> components)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(components);
+        var declared = lines.Sum(l => l.BaseRon + (ReverseChargePurchases.Contains(l.OperationTypeCode) ? 0m : l.VatRon));
+        var total = components.Where(c => c.Component == "Total").Sum(c => c.AmountRon);
+        return declared == total ? null : (declared, total);
+    }
+
+    /// <inheritdoc cref="InvoiceTotalDifference"/>
+    public static (decimal Lines, decimal Posted)? DeductedVatDifference(IReadOnlyList<SupplierInvoiceVatLine> lines, IReadOnlyList<AccountingComponent> components)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(components);
+        var declared = lines.Sum(l => l.DeductibleVatRon);
+        var posted = components.Where(c => c.Component is "Vat" or "VatReceived" or "VatReverse").Sum(c => c.AmountRon);
+        return declared == posted ? null : (declared, posted);
+    }
+
+    /// <summary>Tipul de operatiune al randului: cel al liniei; cota de 0% in tara e taxare inversa (categoria AE) sau achizitie scutita ori neimpozabila (A-NOD).</summary>
+    private static string PurchaseType(SupplierInvoiceVatLine line, DateOnly date, IReadOnlyList<VatRateInfo> rates) =>
+        line.OperationTypeCode != DomesticZeroRate ? line.OperationTypeCode
+            : Find(rates, line.VatRateCode, date).Category == "AE" ? "A-AE" : "A-NOD";
 
     /// <summary>Tipul de operatiune (C4 3.2) pentru sens, cota, partener si marcaje.</summary>
     public static string OperationType(byte direction, VatRateInfo rate, byte? partnerKind, bool reverseCharge, bool services)

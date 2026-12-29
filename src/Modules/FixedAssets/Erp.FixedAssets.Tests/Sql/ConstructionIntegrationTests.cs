@@ -97,8 +97,9 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
     private Task PostInvoice(long invoiceId) => InTransaction(async sp =>
     {
         var detail = await sp.GetRequiredService<ISupplierInvoiceStore>().GetAsync(Database.CompanyId, invoiceId, Ct) ?? throw new InvalidOperationException();
+        var accounting = SupplierInvoiceRules.Accounting(detail, detail.Header.Number!);
         await sp.GetRequiredService<IEventAccountingPort>().PostAsync(Guid.NewGuid(), nameof(FacturaFurnizorValidata), Database.CompanyId,
-            SupplierInvoiceRules.Accounting(detail, detail.Header.Number!), Ct);
+            accounting with { InvoiceVatLines = SupplierInvoiceRules.VatLines(detail, accounting) }, Ct);
     });
 
     /// <summary>Trimite la contare evenimentele modulului scrise după <paramref name="afterOutboxId"/>, ca procesatorul outbox-ului; nimic nu rămâne în coada contării.</summary>

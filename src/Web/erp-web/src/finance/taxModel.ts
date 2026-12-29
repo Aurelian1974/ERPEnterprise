@@ -2,6 +2,7 @@ import type { components } from '../api/schema';
 
 type TaxLine = components['schemas']['TaxReturnLineDto'];
 type CalendarItem = components['schemas']['TaxCalendarItemDto'];
+type VatJournalRow = components['schemas']['VatJournalRowDto'];
 
 /** Prima si ultima zi a lunii dintr-o valoare „AAAA-LL” (campul de tip month). */
 export function monthRange(month: string): { readonly from: string; readonly to: string } {
@@ -48,6 +49,12 @@ export function pairRows(
     const value = (l: TaxLine | undefined) => l?.manualValue ?? l?.calculatedValue ?? '0.00';
     return { rowCode: code, label: of('BASE')?.label ?? code, base: value(of('BASE')), vat: value(of('VAT')) };
   });
+}
+
+/** TVA-ul dedus al facturii de furnizor (R209), de aratat numai cand difera de TVA-ul randului (parte nedeductibila sau deductibilitati diferite). */
+export function deductedVatOf(row: Pick<VatJournalRow, 'vatRon' | 'deductibleVatRon'>): string | undefined {
+  const deducted = row.deductibleVatRon ?? undefined;
+  return deducted === undefined || Number(deducted) === Number(row.vatRon) ? undefined : deducted;
 }
 
 /** Numaratorile din antetul calendarului (macheta c4-01): de depus, de verificat, gata de depus, depuse (sumele raman text, fara calcule in browser). */

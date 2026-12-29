@@ -81,6 +81,12 @@ public sealed record FacturaFurnizorValidata(long InvoiceId, int PartnerId, stri
     /// (R245). Lipsa: evenimentele de dinainte. Extensie aditiva a contractului v1 (NET-24).
     /// </summary>
     public string? SupplierDocNo { get; init; }
+
+    /// <summary>
+    /// TVA-ul facturii pe tip de operatiune si cota, adunat din linii (R209): singura sursa a randurilor din jurnalul de cumparari, D300 si D394. Lipsa
+    /// (evenimentele de dinainte): factura nu se conteaza, ci asteapta in „De contat” cu motivul. Extensie aditiva a contractului v1 (NET-24).
+    /// </summary>
+    public IReadOnlyList<SupplierInvoiceVatLine>? VatLines { get; init; }
 }
 
 /// <summary>

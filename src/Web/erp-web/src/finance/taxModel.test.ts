@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarSummary, d300Sections, monthRange, pairRows, previousMonth } from './taxModel';
+import { calendarSummary, d300Sections, deductedVatOf, monthRange, pairRows, previousMonth } from './taxModel';
 
 const line = (rowCode: string, columnCode: string, value: string, isManual = false) => ({
   rowCode,
@@ -24,6 +24,15 @@ describe('taxModel', () => {
     expect(pairRows(s.purchases)[0]?.base).toBe('0.00');
     expect(s.totals).toHaveLength(1);
     expect(s.prorataPercent).toBeUndefined();
+  });
+
+  it('shows the deducted VAT of a supplier invoice row only when it differs from the row VAT (R209)', () => {
+    expect(deductedVatOf({ vatRon: '42.00', deductibleVatRon: '31.50' })).toBe('31.50');
+    expect(deductedVatOf({ vatRon: '21.00', deductibleVatRon: '0.00' })).toBe('0.00');
+    expect(deductedVatOf({ vatRon: '0.00', deductibleVatRon: '-10.50' })).toBe('-10.50');
+    expect(deductedVatOf({ vatRon: '21.00', deductibleVatRon: '21.00' })).toBeUndefined();
+    expect(deductedVatOf({ vatRon: '21.00', deductibleVatRon: null })).toBeUndefined();
+    expect(deductedVatOf({ vatRon: '21.00' })).toBeUndefined();
   });
 
   it('separates the prorata adjustment from the manual rows (C4.3b, C4.2b)', () => {

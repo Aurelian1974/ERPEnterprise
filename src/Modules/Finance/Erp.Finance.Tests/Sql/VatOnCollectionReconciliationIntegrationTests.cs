@@ -196,7 +196,7 @@ public sealed class VatOnCollectionReconciliationIntegrationTests : FinanceTestB
     private async Task PostInvoice(string eventType, string documentType, long id, int partner, string[] flags, AccountingComponent[] components, DateOnly? day = null)
     {
         var payload = new AccountingPayload(documentType, $"{id}", day ?? Day, day ?? Day, "RON", 1m, flags, components) { DocumentId = id, PartnerId = partner };
-        var posted = await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(new PostingRequest(Guid.NewGuid(), eventType, Database.CompanyId, payload), Ct));
+        var posted = await InTransaction(sp => sp.GetRequiredService<PostingService>().PostAsync(new PostingRequest(Guid.NewGuid(), eventType, Database.CompanyId, payload).WithVat(), Ct));
         Assert.True(posted.Posted, posted.Details);
     }
 

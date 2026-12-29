@@ -134,8 +134,9 @@ public sealed class ReceiptIntakeIntegrationTests(FixedAssetsDatabase database) 
         await InTransaction(async sp =>
         {
             var detail = await sp.GetRequiredService<ISupplierInvoiceStore>().GetAsync(Database.CompanyId, invoiceId, Ct) ?? throw new InvalidOperationException();
+            var accounting = SupplierInvoiceRules.Accounting(detail, detail.Header.Number!);
             await sp.GetRequiredService<IEventAccountingPort>().PostAsync(Guid.NewGuid(), "FacturaFurnizorValidata", Database.CompanyId,
-                SupplierInvoiceRules.Accounting(detail, detail.Header.Number!), Ct);
+                accounting with { InvoiceVatLines = SupplierInvoiceRules.VatLines(detail, accounting) }, Ct);
             evt = SupplierInvoiceRules.AssetPriceDifferences(detail, detail.Header.Number!, Database.CompanyId, Guid.NewGuid());
         });
         return evt ?? throw new InvalidOperationException("Factura nu are diferență de preț.");

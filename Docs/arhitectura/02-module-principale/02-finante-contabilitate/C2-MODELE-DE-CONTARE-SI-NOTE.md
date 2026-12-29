@@ -93,6 +93,8 @@ Exemplu, factura de vânzare FV EXD 10241 către Mega Retail (13.11.2026, 12.400
 
 Contractul e versionat (`AccountingPayload` v1). F1–F5 și evenimentele de factură din F3 (`FacturaEmisa`, `FacturaFurnizorValidata`, conținutul minim din F3, 3.x) îl primesc în aceeași versiune; modulele următoare (Vânzări, Achiziții, Stocuri, HR, Mijloace fixe) îl respectă din prima lor versiune.
 
+**TVA-ul facturii de furnizor (R209, 29.12.2026).** `FacturaFurnizorValidata` poartă, pe lângă blocul `Accounting`, lista `VatLines`: tipul de operațiune, cota, baza, TVA-ul și TVA-ul dedus, în lei. Finanțele o copiază în `AccountingPayload.InvoiceVatLines`, ca să rămână și pe rândul din coadă, și scriu din ea registrul de TVA (C4, 3.1). `VatDeductionPercent` rămâne în contract, dar nu se mai citește.
+
 ### 3.2 Model de contare (`PostingModel` + `PostingModelVariant` + `PostingModelLine`)
 
 **Modelul** (`PostingModel`): `Code`, `Name`, `EventType` (de exemplu `FacturaEmisa`), `JournalId` (jurnalul în care intră nota), `IsSystem` (livrat), `IsActive`. Un model pe tip de eveniment.
@@ -264,6 +266,7 @@ Evenimentul de storno (`IsReversal = 1`, `ReversedDocumentId`) produce nota de s
 2. Utilizatorul corectează configurarea (contul pe articol, rolul, modelul) din linkul de pe rând.
 3. După salvare, sistemul reîncearcă singur rândurile cu același motiv și aceeași cheie; ce reușește dispare din coadă.
 4. Pentru perioadă închisă: fie se redeschide luna (C3), fie se cere modulului sursă un document de corecție în luna curentă. C2 nu mută singur data contabilă (decizia 3).
+5. TVA-ul la încasare devenit exigibil așteaptă factura și notele ei de credit necontate (C4 3.1) și primește motivul documentului așteptat, ca reîncercarea pe motiv să le ia pe amândouă. Dacă motivul e luna închisă, primește „eroare neașteptată”: luna plății poate fi alta decât cea redeschisă, iar jobul de reîncercare îl reia singur.
 
 ### 4.5 Storno manual al unei note
 
@@ -287,6 +290,7 @@ Când un model sau un cont pe articol s-a schimbat și notele dintr-o perioadă 
 | Componentă care nu se potrivește cu nicio linie de model | Notă dezechilibrată → coadă (motivul 6), cu componenta afișată |
 | Articol nou, fără cont de venit, și grupa lui fără cont | Coadă (motivul 1); după setarea contului pe grupă, reîncercare automată |
 | Cont analitic dezactivat după validarea documentului, înainte de contare | Coadă (motivul 2) |
+| Factură de furnizor fără `VatLines` sau cu `VatLines` diferite de totalul facturii ori de TVA-ul din notă | Coadă (motivul 7), cu mesajul care spune ce lipsește sau ce sume diferă (C4, 3.1) |
 | Document cu data contabilă într-o lună închisă | Coadă (motivul 4); nu se mută automat |
 | Notă cu 20.000 de linii (factură de retail cu multe articole) | Gruparea implicită pe cont și dimensiuni o reduce la câteva zeci de linii |
 | Linie cu sumă zero după rotunjire | Nu se scrie |

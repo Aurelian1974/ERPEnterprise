@@ -38,7 +38,7 @@ internal sealed class RetryPostingQueueHandler(IPostingStore store, PostingServi
         int posted = 0, queued = 0;
         foreach (var row in due)
         {
-            // Nici contat, nici in coada: stornarea unui document fara nota, care nu are ce inversa (C2 4.2).
+            // Nici contat, nici in coada: stornarea unui document fara nota, care nu are ce inversa (C2 4.2), si evenimentul fara TVA exigibil (C4 3.1).
             var outcome = await posting.RetryAsync(row, cancellationToken).ConfigureAwait(false);
             posted += outcome.Posted ? 1 : 0;
             queued += outcome.Reason is null ? 0 : 1;
