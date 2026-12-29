@@ -228,7 +228,7 @@ public sealed class PostingThroughOutboxIntegrationTests : BankTestBase, IClassF
 
         var waiting = await Queue(1);
         Assert.Equal([nameof(PlataInregistrata), nameof(DocumentTrezorerieStornat)], waiting.Select(q => q.EventType));
-        Assert.Contains("așteaptă și el în coadă", waiting[1].Details, StringComparison.Ordinal);
+        Assert.Contains("așteaptă și el contarea", waiting[1].Details, StringComparison.Ordinal);
         // Cat validarea asteapta, desfacerea reincercata asteapta si ea.
         Assert.Equal(new PostingRetryDto(0, 1), await Send(new RetryPostingQueue(waiting[1].Id)));
 

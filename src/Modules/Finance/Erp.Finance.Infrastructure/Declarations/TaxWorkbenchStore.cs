@@ -20,7 +20,7 @@ public sealed class TaxWorkbenchStore(IDbSession session) : ITaxWorkbenchStore
     public async Task<IReadOnlyList<TaxRowDocumentDto>> RowDocumentsAsync(int companyId, int returnId, string rowCode, CancellationToken ct) =>
         (await session.Connection.QueryAsync<DocumentRow>(session.Proc("fin.usp_TaxReturn_RowDocuments", new { CompanyId = companyId, ReturnId = returnId, RowCode = rowCode },
             ct)).ConfigureAwait(false))
-        .Select(r => new TaxRowDocumentDto(r.EntryId, JournalEntryNumbers.Display(r.JournalCode, r.EntryNumber) ?? string.Empty, r.SourceDocumentType, r.DocumentNumber,
+        .Select(r => new TaxRowDocumentDto(r.EntryId, r.JournalCode is { } journal ? JournalEntryNumbers.Display(journal, r.EntryNumber) : null, r.SourceDocumentType, r.DocumentNumber,
             r.DocumentDate, r.PartnerName, r.PartnerFiscalCode, r.OperationTypeCode, Money.Format(r.BaseRon), Money.Format(r.VatRon)))
         .ToList();
 
@@ -43,7 +43,7 @@ public sealed class TaxWorkbenchStore(IDbSession session) : ITaxWorkbenchStore
     private sealed record CalendarRow(int CompanyId, string CompanyCode, string CompanyName, string FormCode, string FormName, DateOnly PeriodFrom, DateOnly PeriodTo,
         DateOnly DueDate, int? ReturnId, byte? Status, bool NeedsReview, decimal? AmountDue);
 
-    private sealed record DocumentRow(long EntryId, int? EntryNumber, string JournalCode, string SourceDocumentType, string DocumentNumber, DateOnly DocumentDate,
+    private sealed record DocumentRow(long? EntryId, int? EntryNumber, string? JournalCode, string SourceDocumentType, string DocumentNumber, DateOnly DocumentDate,
         string? PartnerName, string? PartnerFiscalCode, string OperationTypeCode, decimal BaseRon, decimal VatRon);
 
     private sealed record WaitingRow(long Id, string EventType, string? SourceDocumentType, long? SourceDocumentId, string? SourceDocumentNumber, DateOnly AccountingDate);

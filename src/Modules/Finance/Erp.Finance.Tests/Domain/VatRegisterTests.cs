@@ -112,4 +112,20 @@ public sealed class VatRegisterTests
         Assert.Equal((340m, 342m), VatRegister.InvoiceTotalDifference([lines[0] with { BaseRon = 198 }, lines[1]], components));
         Assert.Equal((63m, 52.5m), VatRegister.DeductedVatDifference([lines[0] with { DeductibleVatRon = 42 }, lines[1]], components));
     }
+
+    [Fact]
+    [Trait("Criteriu", "02.02-C4-A2")]
+    public void The_deferred_import_vat_is_collected_and_deducted_and_the_vat_paid_at_customs_only_deducted()
+    {
+        SupplierInvoiceVatLine[] lines = [new("A-IMP-AM", "S21", 21, 1100, 231, 231), new("A-IMP-S21", "S21", 21, 1000, 210, 210), new("A-IMP-E", "E0", 0, 500, 0, 0)];
+        Assert.Null(VatRegister.DeductedVatDifference(lines, [C("CustomsDuty", 100), C("CustomsVatDeferred", 231), C("CustomsVat", 210)]));
+        Assert.Equal((441m, 231m), VatRegister.DeductedVatDifference(lines, [C("CustomsVatDeferred", 231)]));
+
+        var rows = VatRegister.FromSupplierInvoice(lines, [], Day, Rates);
+        Assert.Equal(["A-IMP-AM", "A-IMP-S21", "A-IMP-E"], rows.Select(r => r.OperationTypeCode));
+        var result = D300.Compute([.. rows.Select(r => new VatSummaryRow(VatRegister.Purchases, r.OperationTypeCode, r.OperationTypeCode, r.BaseRon, r.VatRon,
+            r.DeductibleVatRon!.Value))]);
+        decimal Total(string column) => result.Lines.Single(l => l.RowCode == "TOTAL" && l.ColumnCode == column).Value;
+        Assert.Equal((231m, 441m, 210m), (Total("COLLECTED"), Total("DEDUCTIBLE"), result.AmountRefundable));
+    }
 }

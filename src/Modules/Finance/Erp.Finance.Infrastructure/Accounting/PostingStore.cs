@@ -189,14 +189,29 @@ public sealed class PostingStore(IDbSession session, ICurrentContext context) : 
             CompanyId = companyId, EntryId = entryId, SourceDocumentType = payload.DocumentType, SourceDocumentId = payload.DocumentId,
             DocumentNumber = payload.DocumentNumber, DocumentDate = payload.DocumentDate, Direction = direction, payload.PartnerId,
             ExigibilityDate = payload.AccountingDate, IsVatOnCollection = vatOnCollection, payload.EInvoiceStatus,
-            Rows = JsonSerializer.Serialize(rows.Select(r => new
-            {
-                operationTypeCode = r.OperationTypeCode, vatRateCode = r.VatRateCode, vatRatePercent = r.VatRatePercent, baseRon = r.BaseRon, vatRon = r.VatRon,
-                deductionPercent = r.DeductionPercent, deductibleVatRon = r.DeductibleVatRon, isVatOnCollection = r.IsVatOnCollection, isProrata = r.IsProrata,
-                isSpecialRegime = r.IsSpecialRegime, partnerFiscalCode = r.PartnerFiscalCode, documentNumber = r.DocumentNumber,
-                documentDate = r.DocumentDate is { } d ? d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null,
-            })),
+            Rows = VatRowsJson(rows),
         }, ct));
+
+    private static string VatRowsJson(IReadOnlyList<Domain.Declarations.VatRow> rows) => JsonSerializer.Serialize(rows.Select(r => new
+    {
+        operationTypeCode = r.OperationTypeCode, vatRateCode = r.VatRateCode, vatRatePercent = r.VatRatePercent, baseRon = r.BaseRon, vatRon = r.VatRon,
+        deductionPercent = r.DeductionPercent, deductibleVatRon = r.DeductibleVatRon, isVatOnCollection = r.IsVatOnCollection, isProrata = r.IsProrata,
+        isSpecialRegime = r.IsSpecialRegime, partnerFiscalCode = r.PartnerFiscalCode, documentNumber = r.DocumentNumber,
+        documentDate = r.DocumentDate is { } d ? d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null,
+    }));
+
+    public async Task<PostingInsertResult> WriteVatWithoutEntryAsync(PostingRequest request, byte direction, IReadOnlyList<Domain.Declarations.VatRow> rows, string details,
+        CancellationToken ct)
+    {
+        var p = request.Payload;
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_VatEntry_WriteWithoutEntry", new
+        {
+            request.CompanyId, request.EventId, SourceDocumentType = p.DocumentType, SourceDocumentId = p.DocumentId,
+            ReversedDocumentId = p.IsReversal ? p.ReversedDocumentId : null, p.DocumentNumber, p.DocumentDate, Direction = direction, p.PartnerId,
+            ExigibilityDate = p.AccountingDate, Details = details, Rows = VatRowsJson(rows),
+        }, ct)).ConfigureAwait(false);
+        return await Written(grid).ConfigureAwait(false);
+    }
 
     public async Task<PostingInsertResult> WriteExigibleBaseAsync(PostingRequest request, decimal baseRon, string details, CancellationToken ct)
     {

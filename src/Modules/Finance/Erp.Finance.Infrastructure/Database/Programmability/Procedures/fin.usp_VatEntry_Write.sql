@@ -1,6 +1,6 @@
 CREATE OR ALTER PROCEDURE fin.usp_VatEntry_Write
     @CompanyId           int,
-    @EntryId             bigint,
+    @EntryId             bigint = NULL,
     @SourceDocumentType  varchar(50),
     @SourceDocumentId    bigint,
     @DocumentNumber      nvarchar(50),
@@ -13,9 +13,9 @@ CREATE OR ALTER PROCEDURE fin.usp_VatEntry_Write
     @Rows                nvarchar(max)
 AS
 BEGIN
-    -- Randurile registrului de TVA ale unui document, odata cu nota lui (C4 3.1, decizia 2): JSON [{operationTypeCode, vatRateCode,
-    -- vatRatePercent, baseRon, vatRon, deductionPercent, deductibleVatRon, isVatOnCollection, isProrata, isSpecialRegime, partnerFiscalCode, documentNumber,
-    -- documentDate}] (procentul de deducere, marcajul pro-rata si regimul special art. 311-312, C4.4b; art. 298, 300 Cod fiscal; la factura de furnizor,
+    -- Randurile registrului de TVA ale unui document, odata cu nota lui (C4 3.1, decizia 2; @EntryId NULL numai din fin.usp_VatEntry_WriteWithoutEntry, R211):
+    -- JSON [{operationTypeCode, vatRateCode, vatRatePercent, baseRon, vatRon, deductionPercent, deductibleVatRon, isVatOnCollection, isProrata,
+    -- isSpecialRegime, partnerFiscalCode, documentNumber, documentDate}] (procentul de deducere, marcajul pro-rata si regimul special art. 311-312, C4.4b; art. 298, 300 Cod fiscal; la factura de furnizor,
     -- TVA-ul dedus ca suma si TVA la incasare pe rand, R209; lipsa lui isVatOnCollection = marcajul documentului), cu datele partenerului
     -- copiate acum; randurile deconturilor de cheltuieli au furnizorul si bonul pe linie (C4.1b), cautat dupa codul fiscal. Statusul e-Factura
     -- (1 in e-Factura, 2 lipsa) e al documentului. Factura cu TVA la incasare nu are perioada (neexigibila). @Direction (VatEntry.Direction): 1 vanzari, 2 cumparari.

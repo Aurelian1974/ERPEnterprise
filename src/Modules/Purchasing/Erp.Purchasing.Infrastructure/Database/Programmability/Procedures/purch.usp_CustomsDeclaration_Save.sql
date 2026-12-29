@@ -23,7 +23,8 @@ CREATE OR ALTER PROCEDURE purch.usp_CustomsDeclaration_Save
 AS
 BEGIN
     -- Ciorna DVI-ului (02.04 A6 3.1, 4.2): antetul cu totalurile din linii, liniile rescrise si sursele lor (liniile facturii de import). MRN unic pe firma
-    -- (53651); o linie de factura e acoperita de cel mult un DVI activ (53653); versiune diferita: 53014 (ca la celelalte documente).
+    -- intre DVI-urile active (53651): cel stornat il elibereaza, pentru rectificativa (4.7, R211); o linie de factura e acoperita de cel mult un DVI activ (53653);
+    -- versiune diferita: 53014 (ca la celelalte documente). Status: 1 = ciorna, 3 = validat (active), 4 = stornat, 9 = anulat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -49,7 +50,7 @@ BEGIN
         THROW 50021, N'O linie de factură a DVI-ului nu există sau e a altui furnizor.', 1;
 
     IF EXISTS (SELECT 1 FROM purch.ImportCustomsDeclaration WITH (UPDLOCK, HOLDLOCK)
-               WHERE CompanyId = @CompanyId AND Mrn = @Mrn AND [Status] <> 9 AND ReversalOfId IS NULL AND (@Id IS NULL OR Id <> @Id))
+               WHERE CompanyId = @CompanyId AND Mrn = @Mrn AND [Status] IN (1, 3) AND ReversalOfId IS NULL AND (@Id IS NULL OR Id <> @Id))
         THROW 53651, N'MRN-ul este deja înregistrat pe alt DVI.', 1;
 
     IF EXISTS (SELECT 1 FROM @S AS s

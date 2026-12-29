@@ -43,8 +43,11 @@ public static class VatRegister
     public const byte Sales = 1;
     public const byte Purchases = 2;
 
-    /// <summary>Achizitiile cu taxare inversa (4426 = 4427): TVA-ul lor nu e datorat furnizorului, intra si la colectata.</summary>
-    public static readonly IReadOnlyList<string> ReverseChargePurchases = ["A-IC-B", "A-IC-S", "A-AE"];
+    /// <summary>
+    /// Achizitiile cu taxare inversa (4426 = 4427): TVA-ul lor nu e datorat furnizorului, intra si la colectata. A-IMP-AM: importul cu certificat de amanare
+    /// (art. 326 alin. (4)-(5) Cod fiscal), din declaratia vamala (R211).
+    /// </summary>
+    public static readonly IReadOnlyList<string> ReverseChargePurchases = ["A-IC-B", "A-IC-S", "A-AE", "A-IMP-AM"];
 
     /// <summary>Tipul propus de Achizitii pentru cota de 0% in tara; nu e un tip al registrului (C4 3.2).</summary>
     private const string DomesticZeroRate = "A-S0";
@@ -81,9 +84,9 @@ public static class VatRegister
     }
 
     /// <summary>
-    /// Randurile facturii de furnizor (R209): cate unul pe tip de operatiune si cota, din TVA-ul trimis de Achizitii pe linii, nu din componentele notei (marfa
-    /// receptionata, imobilizarile si TVA-ul nedeductibil nu au baza in ele). TVA la incasare amana numai randurile cu TVA dedus care nu sunt cu taxare inversa
-    /// (Codul fiscal art. 282 alin. (6)); celelalte sunt exigibile la data facturii.
+    /// Randurile facturii de furnizor (R209) si ale declaratiei vamale (R211): cate unul pe tip de operatiune si cota, din TVA-ul trimis de Achizitii pe linii, nu
+    /// din componentele notei (marfa receptionata, imobilizarile, TVA-ul nedeductibil si taxele vamale nu au baza in ele). TVA la incasare amana numai randurile
+    /// cu TVA dedus care nu sunt cu taxare inversa (Codul fiscal art. 282 alin. (6)); celelalte sunt exigibile la data facturii.
     /// </summary>
     public static IReadOnlyList<VatRow> FromSupplierInvoice(IReadOnlyList<SupplierInvoiceVatLine> lines, IReadOnlyList<string> flags, DateOnly date,
         IReadOnlyList<VatRateInfo> rates)
@@ -111,7 +114,7 @@ public static class VatRegister
 
     /// <summary>
     /// Controalele TVA-ului facturii de furnizor inainte de contare (R209): baza plus TVA-ul datorat furnizorului (fara taxarea inversa) = totalul facturii, iar
-    /// TVA-ul dedus = TVA-ul pe care nota il trece pe 4426 sau 4428. Intoarce sumele care difera; null cand sunt egale.
+    /// TVA-ul dedus = TVA-ul pe care nota il trece pe 4426 sau 4428, la fel si la declaratia vamala (R211). Intoarce sumele care difera; null cand sunt egale.
     /// </summary>
     public static (decimal Lines, decimal Total)? InvoiceTotalDifference(IReadOnlyList<SupplierInvoiceVatLine> lines, IReadOnlyList<AccountingComponent> components)
     {
@@ -128,7 +131,8 @@ public static class VatRegister
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(components);
         var declared = lines.Sum(l => l.DeductibleVatRon);
-        var posted = components.Where(c => c.Component is "Vat" or "VatReceived" or "VatReverse").Sum(c => c.AmountRon);
+        var posted = components.Where(c => c.Component is "Vat" or "VatReceived" or "VatReverse" or "CustomsVat" or "CustomsVatDeferred")
+            .Sum(c => c.AmountRon);
         return declared == posted ? null : (declared, posted);
     }
 

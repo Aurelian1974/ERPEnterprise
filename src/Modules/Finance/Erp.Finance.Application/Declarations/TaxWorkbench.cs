@@ -10,8 +10,11 @@ namespace Erp.Finance.Application.Declarations;
 public sealed record GroupTaxCalendarItemDto(int CompanyId, string CompanyCode, string CompanyName, string FormCode, string FormName, DateOnly PeriodFrom,
     DateOnly PeriodTo, DateOnly DueDate, int? ReturnId, byte? Status, bool NeedsReview, string? AmountDue);
 
-/// <summary>Un document al unui rand din decontul de TVA (C4.7b), cu nota lui, pentru detaliere si pentru explicarea diferentelor P300.</summary>
-public sealed record TaxRowDocumentDto(long EntryId, string EntryNumber, string SourceDocumentType, string DocumentNumber, DateOnly DocumentDate, string? PartnerName,
+/// <summary>
+/// Un document al unui rand din decontul de TVA (C4.7b), cu nota lui, pentru detaliere si pentru explicarea diferentelor P300. EntryId si EntryNumber lipsesc la
+/// declaratia vamala scutita si fara taxe, care nu are nota (R211).
+/// </summary>
+public sealed record TaxRowDocumentDto(long? EntryId, string? EntryNumber, string SourceDocumentType, string DocumentNumber, DateOnly DocumentDate, string? PartnerName,
     string? PartnerFiscalCode, string OperationTypeCode, string BaseRon, string VatRon);
 
 /// <summary>Un document care asteapta in „De contat” redeschiderea lunii (macheta c4-03, C4.7b).</summary>

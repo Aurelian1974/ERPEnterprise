@@ -1672,7 +1672,10 @@ function GroupCalendar({
   );
 }
 
-/** Documentele unui rand al decontului (C4.7b), cu legatura spre nota contabila; cele mai mari intai, pentru explicarea diferentelor P300. */
+/**
+ * Documentele unui rand al decontului (C4.7b), cu legatura spre nota contabila; cele mai mari intai, pentru explicarea diferentelor P300. Declaratia
+ * vamala scutita si fara taxe nu are nota (R211).
+ */
 function RowDocuments({ returnId, rowCode }: { readonly returnId: number; readonly rowCode: string }) {
   const docs = useQuery({
     queryKey: ['finance', 'tax-return', returnId, 'rows', rowCode],
@@ -1685,9 +1688,14 @@ function RowDocuments({ returnId, rowCode }: { readonly returnId: number; readon
     <table className="partner-list small">
       <tbody>
         {docs.data.map((d) => (
-          <tr key={`${String(d.entryId)}|${d.documentNumber}|${d.operationTypeCode}`}>
+          <tr key={[d.entryId, d.sourceDocumentType, d.documentNumber, d.documentDate, d.operationTypeCode, d.partnerName, d.partnerFiscalCode].join('|')}>
             <td>
-              <Link to={`/finante/contabilitate/note/${String(d.entryId)}`}>{d.entryNumber}</Link> · {d.documentNumber}
+              {d.entryId != null && (
+                <>
+                  <Link to={`/finante/contabilitate/note/${String(d.entryId)}`}>{d.entryNumber}</Link> ·{' '}
+                </>
+              )}
+              {d.documentNumber}
               <div className="muted small">
                 {isoToRo(d.documentDate)} · {d.partnerName ?? '—'}
               </div>

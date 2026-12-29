@@ -81,7 +81,7 @@ Convențiile comune tabelelor `purch` sunt cele din A1 §3. Serii: `DVI` (număr
 
 | Câmp | Regulă |
 | --- | --- |
-| `Mrn` | Numărul de referință al mișcării (18 caractere, din declarația vamală); unic pe firmă (`53651`) |
+| `Mrn` | Numărul de referință al mișcării (18 caractere, din declarația vamală); unic pe firmă între DVI-urile în ciornă și validate (`53651`): cel stornat îl eliberează (R211) |
 | `DeclarationDate`, `CustomsOfficeCode` | Data acceptării declarației și biroul vamal (de exemplu ROCT1900 Constanța Sud) |
 | `BrokerPartnerId` | Comisionarul vamal (partener), opțional |
 | `DispatchCountryCode` | Țara de expediere (de unde a plecat marfa spre UE). Se propune din țara furnizorului sau din dosarul de import. Pentru Intrastat contează țara de expediere, nu originea |
@@ -89,7 +89,7 @@ Convențiile comune tabelelor `purch` sunt cele din A1 §3. Serii: `DVI` (număr
 | `PreferenceCode`, `ProofOfOriginType`, `ProofOfOriginNo` | Preferința tarifară implicită pentru linii (codul din DVI: `100` fără preferință, erga omnes · `200` contingent · `300` preferință tarifară · alte coduri din nomenclator) și dovada originii (certificat EUR.1, A.TR, declarație de origine pe factură, REX), cu numărul ei |
 | `CustomsCurrencyCode`, `CustomsExchangeRate` | Moneda și cursul de schimb din DVI (cursul vamal, stabilit lunar, folosit de vamă pentru valoarea în vamă) |
 | `CustomsRegime` | `4000` punere în liberă circulație (implicit) · `4071` cu antrepozit · altele, din nomenclator |
-| `VatPaymentMode` | 1 TVA plătit în vamă (`4426` = `446`) · 2 TVA cu certificat de amânare (`4426` = `4427`, taxare inversă, tipul `A-IMP` cu autolichidare, Codul fiscal art. 326 alin. 4) |
+| `VatPaymentMode` | 1 TVA plătit în vamă (`4426` = `446`) · 2 TVA cu certificat de amânare (`4426` = `4427`, taxare inversă, tipul `A-IMP-AM`, Codul fiscal art. 326 alin. 4) |
 | `CustomsValueRon`, `DutyRon`, `ExciseRon`, `OtherTaxesRon`, `VatBaseRon`, `VatRon` | Totaluri, din linii |
 | `ImportInvoiceIds` | Facturile de import acoperite (legături `CUSTOMS`) |
 | `Status` | 1 Ciornă · 3 Validat · 4 Stornat · 9 Anulat |
@@ -327,11 +327,14 @@ Exemplu (ecranul `a6-07`): comanda `CF 2296` către Ningbo PackTech Co., Ltd. (C
    Verificările:
    - Σ valori în vamă ≈ factura × cursul vamal + costurile până la frontieră (avertizare peste 1%);
    - taxa vamală = valoarea × rata (avertizare la diferențe peste 1 leu pe linie);
+   - TVA-ul liniei = baza TVA × cota ei (avertizare la diferențe peste 1 leu, la salvare și la validare; de obicei s-a corectat numai cota, iar TVA-ul golit se recalculează; R211);
    - taxele din DVI față de cele propuse după cod, țară și preferință (3.1.1). O diferență dă doar avertizare, cu motivul probabil;
    - codul din DVI față de codul efectiv al articolului. Dacă diferă, apare o avertizare cu două opțiuni: păstrează codul articolului sau actualizează articolul cu codul din DVI (dreptul `Core.Item.Manage`; codul devine propriu articolului, `CnCodeOverridden = 1`). Codul folosit de vamă e de regulă cel corect.
 4. **Modul de plată a TVA-ului:**
    - plătit în vamă: `4426` = `446.TVA`, plătit apoi prin F2 sau de comisionar;
-   - cu certificat de amânare: `4426` = `4427`, tipul `A-IMP` cu autolichidare, fără plată.
+   - cu certificat de amânare: `4426` = `4427`, taxare inversă, fără plată.
+
+   TVA-ul și baza lui intră în jurnalul de cumpărări și în D300 din DVI, pe tipul modului de plată (`A-IMP-AM`, `A-IMP-S21`, `A-IMP-S11`), iar linia fără TVA, ca import scutit (`A-IMP-E`; C4 3.1, R211). De aceea cota liniei cu TVA trebuie să fie una în vigoare la data DVI-ului; altfel validarea e refuzată (`PURCH_CUSTOMS_VAT_RATE_INVALID`). Importul scutit și fără taxe nu are notă contabilă, dar baza lui e declarată.
 5. **Taxa vamală, taxa antidumping și acciza:** `408` = `446.TV` (obligația față de vamă). Ele intră în costul mărfii prin NIR-ul de import (4.4) sau, dacă NIR-ul există deja, printr-un `CA` cu componenta „taxă vamală” pe liniile lui.
 6. Validarea scrie legăturile `CUSTOMS` pe liniile facturii de import (o factură nu poate avea două DVI-uri active pe aceeași linie, `53653`) și publică `DVIValidat`, cu blocul `Accounting`.
 
@@ -430,7 +433,7 @@ Mărfurile facturate și nerecepționate la sfârșitul lunii intră în reclasi
 | --- | --- |
 | O factură de import acoperă două containere, cu două DVI-uri | Fiecare DVI consumă liniile (sau cantitățile) lui din factură; NIR-urile se fac pe fiecare DVI |
 | DVI-ul sosește după NIR (marfa a ieșit din vamă cu declarație simplificată) | NIR-ul se validează cu valoarea mărfii; taxa vamală vine prin `CA` din DVI, cu componenta 2 |
-| Rectificarea DVI de către vamă | DVI-ul se stornează și se înregistrează rectificativa; diferența de taxă intră în cost printr-un `CA` |
+| Rectificarea DVI de către vamă | DVI-ul se stornează și se înregistrează rectificativa, chiar cu același MRN; diferența de taxă intră în cost printr-un `CA` |
 | Furnizorul UE are codul de TVA invalid în VIES | Avertizare; dacă se păstrează taxarea inversă, cere drept și motiv; altfel factura se tratează ca achiziție cu TVA străin nedeductibil (cost) |
 | Factura de transport acoperă mai multe importuri | Repartizare pe mai multe NIR-uri, din furnizori diferiți, într-un singur `CA` |
 | Costul auxiliar sosește după închiderea lunii NIR-ului | `CA` în prima lună deschisă (S3 regula 6) |
@@ -449,7 +452,7 @@ Mărfurile facturate și nerecepționate la sfârșitul lunii intră în reclasi
 
 | Eveniment | Când | Conținut (pe lângă anvelopă) | Consumatori |
 | --- | --- | --- | --- |
-| `DVIValidat` v1 | Validarea DVI-ului | `DeclarationId`, `Mrn`, `DeclarationDate`, liniile (NC, origine, valoare în vamă, taxe, TVA), `VatPaymentMode`, blocul `Accounting` | C2, C4 (TVA la import), S7 (Intrastat nu, doar pentru verificare), Raportare |
+| `DVIValidat` v1 | Validarea DVI-ului | `DeclarationId`, `Mrn`, `DeclarationDate`, liniile (NC, origine, valoare în vamă, taxe, TVA), `VatPaymentMode`, blocul `Accounting` cu rândurile jurnalului de TVA (`InvoiceVatLines`, R211) | C2, C4 (TVA la import), S7 (Intrastat nu, doar pentru verificare), Raportare |
 | `DVIStornat` v1 | Stornarea | `DeclarationId`, blocul `Accounting` cu semn opus | C2, C4 |
 | `CostAchizitieRepartizat` v1 | Validarea unui `CA-NIR` din A6 | `LandedCostId`, factura sursă, NIR-urile țintă, sumele | A7, Raportare (marja reală pe import) |
 
@@ -498,7 +501,7 @@ Comportamentele de generare sunt `Customs.FromImportInvoice`, `GoodsReceipt.From
 
 | Tabel | Cheie primară | Chei unice / străine principale | Indecși suplimentari |
 | --- | --- | --- | --- |
-| `purch.ImportCustomsDeclaration` | `Id bigint` | UX `(CompanyId, Mrn) WHERE Status <> 9`; UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `BrokerPartnerId`, `CustomsCurrencyCode` | `(CompanyId, DeclarationDate)` |
+| `purch.ImportCustomsDeclaration` | `Id bigint` | UX `(CompanyId, Mrn) WHERE Status IN (1, 3) AND ReversalOfId IS NULL`; UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `BrokerPartnerId`, `CustomsCurrencyCode` | `(CompanyId, DeclarationDate)` |
 | `purch.ImportCustomsDeclarationLine` | `Id bigint` | UQ `(DeclarationId, ItemNo)`; FK `DeclarationId`, `OriginCountryCode` | `(NcCode)` |
 | `purch.GoodsReceiptLineCost` | `Id bigint` | FK `ReceiptLineId`; UX `(SourceType, SourceLineId, ReceiptLineId)` | `(ReceiptLineId) INCLUDE (Component, AmountRon)` |
 | `purch.ImportShipment` | `Id bigint` | UX `(CompanyId, Number)`; FK `PartnerId` | `(CompanyId, Status, Eta)` |
@@ -542,7 +545,7 @@ Proceduri:
 
 | Cod SQL | Cod API | HTTP | Când apare |
 | --- | --- | --- | --- |
-| 53651 | `PURCH_CUSTOMS_MRN_DUPLICATE` | 409 | MRN deja înregistrat |
+| 53651 | `PURCH_CUSTOMS_MRN_DUPLICATE` | 409 | MRN deja înregistrat pe un DVI în ciornă sau validat |
 | 53652 | `PURCH_CUSTOMS_MRN_INVALID` | 400 | MRN care nu are 18 caractere alfanumerice |
 | 53653 | `PURCH_CUSTOMS_LINE_ALREADY_DECLARED` | 409 | Linie de factură deja acoperită de alt DVI activ |
 | 53654 | `PURCH_CUSTOMS_NOT_VALIDATED` | 409 | `NIR-IMP` cu un DVI în ciornă |
@@ -558,6 +561,7 @@ Proceduri:
 | 53664 | `PURCH_ITEM_CN_MISSING` | 422 | Validarea DVI-ului cu o linie al cărei articol nu are cod NC8 |
 | 53665 | `PURCH_CUSTOMS_PROOF_OF_ORIGIN_MISSING` | 422 | Linie cu preferință tarifară (`300`) fără tipul și numărul dovezii de origine |
 | 53666 | `PURCH_CUSTOMS_COUNTRY_MISSING` | 422 | DVI fără țara de expediere sau linie fără țara de origine |
+| — | `PURCH_CUSTOMS_VAT_RATE_INVALID` | 400 | Linie de DVI cu TVA la o cotă care nu e în vigoare la data declarației (din C#, fără număr SQL; R211) |
 | 53667 | `PURCH_INVOICE_LINE_KIND_INVALID` | 409 | Felul liniei nu se poate schimba: linia nu e de serviciu, costul a fost deja repartizat sau linia de taxe refacturate are TVA |
 | 50049 | `CORE_NOMENCLATURE_FILE_INVALID` | 400 | Fișier de import fără foile sau elementele INS așteptate, sau cu alt an decât cel ales (3.7; cod din plaja Nucleu) |
 | 50050 | `CORE_NOMENCLATURE_REPLACEMENT_REQUIRED` | 409 | Aplicarea unui import care elimină un cod NC8 folosit, fără înlocuitor ales și fără marcarea articolelor pentru revizuire (cod din plaja Nucleu) |
@@ -640,6 +644,7 @@ Fiecare criteriu are cel puțin un test automat marcat `[Trait("Criteriu", "02.0
 | A6-A10 | DVI cu un cod TARIC ale cărui prime 8 cifre nu sunt valabile e refuzat (`53663`); un articol fără cod NC8 blochează validarea (`53664`); un cod diferit de cel al articolului dă avertizare și poate actualiza articolul | Test de integrare |
 | A6-A11 | Importul anual: un cod înlocuit unic se schimbă automat pe articole și familii; un cod împărțit în două pune articolul în „Coduri NC8 de revizuit” | Test de integrare (Nucleu) |
 | A6-A8 | Toate procedurile A6 rulează corect pe baza case sensitive creată pe un server cu alt collation decât baza (`SQL_Latin1_General_CP1_CS_AS`; serverele case insensitive nu se folosesc, 08 D33) (`TST-09`) | Test de integrare |
+| A6-A16 | TVA-ul DVI-ului (valoarea în vamă 1.000, taxa 100, TVA 231) apare o singură dată în jurnalul de cumpărări și în D300, cu baza 1.100: la plata în vamă pe rândul cotei, la certificatul de amânare la colectată și la deductibilă; factura furnizorului nu adaugă bază, iar `4426` și `4427` ale lunii sunt egale cu D300. Importul scutit fără taxe nu are notă, dar baza lui e declarată; o cotă care nu e în vigoare e refuzată la validare; stornarea le ia pe toate înapoi (R211) | Test de integrare (cu C2, C3, C4) |
 
 Criteriile A6-A2 și A6-A3 sunt critice: ele decid costul mărfii importate, deci marja și valoarea stocului.
 

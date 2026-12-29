@@ -250,6 +250,8 @@ Evenimentul de storno (`IsReversal = 1`, `ReversedDocumentId`) produce nota de s
 
 **Documentul care se poate valida din nou (R266, 28.12.2026).** Linia de extras desfăcută rămâne același document, deci poate avea mai multe note. Stornarea poartă momentul desfacerii (`OccurredAtUtc`) și inversează ultima notă a unei validări dinaintea lui, nu nota validării următoare. O notă făcută înainte de R266 nu are momentul validării, ci numai ora scrierii, luată de pe serverul SQL. Dacă a fost scrisă după desfacere sau cu mai puțin de 5 minute înaintea ei, poate fi a oricăreia dintre validări, deci rândul intră în „De contat”: contabilul verifică nota, o stornează din Note contabile dacă e a validării desfăcute (cere dreptul `Fin.JournalEntry.ReverseAutomatic`, 4.5), apoi ignoră rândul. Cât timp validarea așteaptă în coadă, desfacerea așteaptă și ea; dacă validarea e ignorată, desfacerea nu mai are ce inversa și iese din coadă la următoarea încercare.
 
+**Stornarea declarației vamale (R211, 29.12.2026).** Declarația vamală se stornează numai întreagă, deci `DVIStornat` are de inversat numai ce s-a contat: fără nota declarației (rândul ei a fost ignorat în „De contat”) nu scrie nicio notă și niciun rând de TVA, iar rândul lui iese din coadă. Până la R211 scria o notă cu minus fără original. Cât timp declarația așteaptă, în coadă sau încă în outbox, stornarea așteaptă și ea.
+
 **Stornarea parțială.** Numai stornarea care acoperă singură tot documentul trimite `ReversedDocumentId`. Stornarea unei părți din aviz trimite componentele ei și se contează cu modelul `AvizStornat`; altfel s-ar inversa nota întreagă, inclusiv partea rămasă la client, returnată sau facturată. Stornarea unei părți și returul nefacturat spun din ce document scad (`PartOfDocumentType`, `PartOfDocumentId`). Dacă nota acelui document e deja stornată întreagă (avizele stornate parțial înainte de R266), partea a ieșit odată cu ea: evenimentul intră în „De contat”, cu motivul, iar contabilul verifică soldul `418` al clientului.
 
 **Evenimentele fără model propriu.** `DocumentTrezorerieStornat` și `ReevaluareValutaraStornata` inversează nota originalului, iar `ReturClientReceptionat` folosește modelul `AvizStornat`, deci nu apar în `PostingModel`. Lista evenimentelor care produc notă e într-un singur loc, `fin.fn_PostingInTransit`, folosită de lista de verificări, de închiderea lunii (C3 3.3) și de „Contează acum”; `ConsumerRegistrationTests` refuză un eveniment contat care lipsește din ea.
@@ -439,6 +441,7 @@ Coduri de eroare (plaja C2 `51840–51899`, prefix API `FIN_`):
 | 51854 | `FIN_REPOST_PERIOD_CLOSED` | 409 | Recontare cerută într-o perioadă închisă |
 | 51855 | `FIN_POSTING_MODEL_MISSING` | 409 | Tip de eveniment fără model activ |
 | 51856 | `FIN_POSTING_ACCOUNT_NOT_RESOLVED` | 409 | Lanțul cheii nu a dat niciun cont |
+| 51865 | — | 500 | Închiderea unui eveniment fără notă (`fin.usp_PostingQueue_CloseWithoutEntry`) cerută fără tranzacție: greșeală de program, nu a utilizatorului (R211) |
 
 Conformitate: schema și procedurile respectă `SQL-01`–`SQL-25`, `SP-01`–`SP-21`, `MIG-01`–`MIG-07`, cu abaterile:
 

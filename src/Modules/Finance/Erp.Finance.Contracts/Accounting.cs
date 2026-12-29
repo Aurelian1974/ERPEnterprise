@@ -116,7 +116,7 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
 
     /// <summary>
     /// TVA-ul facturii de furnizor pe tip de operatiune si cota (C4 3.1, R209), pus de Finante din FacturaFurnizorValidata.VatLines; pastrat aici ca sa ramana si
-    /// in coada „De contat”. Singura sursa a randurilor ei din registrul de TVA.
+    /// in coada „De contat”. Singura sursa a randurilor ei din registrul de TVA. La fel la declaratia vamala (DVIValidat, DVIStornat; R211), unde il pun Achizitiile.
     /// </summary>
     public IReadOnlyList<SupplierInvoiceVatLine>? InvoiceVatLines { get; init; }
 
@@ -141,7 +141,8 @@ public sealed record VatDocumentLine(string? PartnerFiscalCode, string? Document
 /// <summary>
 /// TVA-ul unei facturi de furnizor pe un tip de operatiune si o cota (C4 3.1, 3.2; R209), adunat din liniile ei, in lei, cu semnul facturii (negativ pe nota de
 /// credit): BaseRon e valoarea fara TVA, VatRon tot TVA-ul (la taxarea inversa, cel autolichidat), DeductibleVatRon partea dedusa, adica exact cat trece nota
-/// contabila pe 4426 sau pe 4428 (fara partea nedeductibila, care e cost).
+/// contabila pe 4426 sau pe 4428 (fara partea nedeductibila, care e cost). La declaratia vamala (R211): baza si TVA-ul de import din declaratie, cu semn opus la
+/// stornare.
 /// </summary>
 public sealed record SupplierInvoiceVatLine(string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon, decimal DeductibleVatRon);
 

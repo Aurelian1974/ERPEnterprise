@@ -6,7 +6,9 @@ RETURN
     -- Singurul loc care spune ce evenimente produc nota: cele cu model activ si cele de mai jos, fara model propriu, fiindca inverseaza nota originalului
     -- sau folosesc modelul altui eveniment (returul nefacturat, pe modelul AvizStornat). Testul de arhitectura ConsumerRegistrationTests refuza un eveniment
     -- contat care lipseste de aici.
-    SELECT o.EventId, t.EventType, o.OccurredAt
+    -- Tot aici, si nu in procedurile care o folosesc, se citeste core.Outbox, in afara listei din Nucleu 7 (D1): abaterea iese la N6.5, cu functia publica a
+    -- Nucleului. De aceea intoarce si Id-ul, si continutul evenimentului (Payload), pentru cine cauta documentul din el.
+    SELECT o.Id, o.EventId, t.EventType, o.OccurredAt, o.Payload
     FROM core.Outbox AS o
     JOIN (SELECT m.EventType FROM fin.PostingModel AS m WHERE m.IsActive = 1
           UNION

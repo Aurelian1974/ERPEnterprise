@@ -159,7 +159,7 @@ const CUSTOMS_LINE_FIELDS: readonly { key: keyof CustomsLineDraft; label: TextKe
 ];
 
 /** a6-01: editarea DVI-ului în ciornă: antetul și liniile; taxa sau TVA-ul lăsate goale se calculează pe server din rate. */
-export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsDetail; readonly onClose: () => void }) {
+export function CustomsEditForm({ detail, onSaved, onClose }: { readonly detail: CustomsDetail; readonly onSaved: () => void; readonly onClose: () => void }) {
   const stopped = useErrorStop();
   const { rowVersion, ...read } = customsDraft(detail);
   const form = useMergedDraft<Omit<CustomsDraft, 'rowVersion'>>(read, rowVersion);
@@ -180,6 +180,7 @@ export function CustomsEditForm({ detail, onClose }: { readonly detail: CustomsD
       (r) => {
         form.saved(fields, r.rowVersion);
         setWarnings(r.warnings);
+        onSaved();
         if (r.warnings.length === 0) onClose();
       },
     );

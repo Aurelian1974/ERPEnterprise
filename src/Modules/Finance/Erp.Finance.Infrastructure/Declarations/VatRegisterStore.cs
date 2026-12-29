@@ -26,5 +26,5 @@ public sealed class VatRegisterStore(IDbSession session) : IVatRegisterStore
 
     private sealed record Row(long Id, string DocumentNumber, DateOnly DocumentDate, DateOnly? ExigibilityDate, string? PartnerName, string? PartnerFiscalCode,
         string? PartnerCountryCode, string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon, bool IsVatOnCollection,
-        bool IsReversal, long EntryId, byte? EInvoiceStatus, decimal DeductionPercent, decimal? DeductibleVatRon);
+        bool IsReversal, long? EntryId, byte? EInvoiceStatus, decimal DeductionPercent, decimal? DeductibleVatRon);
 }

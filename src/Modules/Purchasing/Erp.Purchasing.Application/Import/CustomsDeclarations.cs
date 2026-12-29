@@ -44,6 +44,9 @@ public sealed record CustomsInvoiceLine(long InvoiceLineId, int ItemVariantId, s
 public sealed record CustomsInvoiceData(long InvoiceId, int PartnerId, string CurrencyCode, decimal ExchangeRate, byte Status, string VatOperationType,
     string? DispatchCountryCode, IReadOnlyList<CustomsInvoiceLine> Lines);
 
+/// <summary>O cota TVA din nomenclatorul Nucleului, in vigoare la data DVI-ului: S (cotele taxabile) sau E (scutit).</summary>
+public sealed record CustomsVatRate(string Code, decimal Percent, string Category);
+
 public sealed record CustomsLineInput(long? Id, string NcCode, string? OriginCountryCode, string? PreferenceCode, string? ProofOfOriginType, string? ProofOfOriginNo,
     decimal NetMassKg, decimal? SupplementaryQty, decimal InvoiceValueCurrency, decimal CustomsValueRon, decimal? DutyRatePct, decimal? DutyRon,
     decimal? AdditionalDutyRatePct, decimal? AdditionalDutyRon, decimal ExciseRon, decimal OtherTaxesRon, decimal VatRatePct, decimal? VatRon,
@@ -79,6 +82,9 @@ public interface ICustomsStore
 
     /// <summary>O pagină a registrului de pe ecran (usp_CustomsDeclaration_Register), cu căutarea aplicată înaintea paginării.</summary>
     Task<CostSourcePage<CustomsDeclarationRow>> RegisterAsync(int companyId, CostSourceSearch search, CancellationToken ct);
+
+    /// <summary>Cotele TVA taxabile si cea scutita, in vigoare la data declaratiei, pentru randurile din jurnalul de TVA (R211).</summary>
+    Task<IReadOnlyList<CustomsVatRate>> GetVatRatesAsync(DateOnly date, CancellationToken ct);
 
     Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct);
 
@@ -136,6 +142,11 @@ public sealed class CustomsCalculator(ICustomsStore store, IPrecisionService pre
 
         return result;
     }
+
+    /// <summary>Avertizarile de dupa salvare: taxele, apoi TVA-ul.</summary>
+    public static IReadOnlyList<string> Warnings(IReadOnlyList<CustomsLineSave> lines) =>
+        [.. DutyWarnings(lines), .. CustomsRules.VatWarnings(lines.Select(l => (l.ItemNo, l.Input.NcCode, l.VatBaseRon, l.Input.VatRatePct, l.VatRon)),
+            "Dacă ați schimbat cota, goliți TVA-ul liniei și se recalculează.")];
 
     /// <summary>Avertizarile de comparatie (4.2): taxa din DVI fata de cea propusa, peste 1 leu pe linie.</summary>
     public static IEnumerable<string> DutyWarnings(IEnumerable<CustomsLineSave> lines) =>
@@ -271,7 +282,7 @@ internal sealed class GenerateCustomsDeclarationHandler(ICustomsStore store, Cus
         var (id, rowVersion) = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         await CustomsLinks.SyncAsync(store, links, companyId, id, transaction.Id, LinkState.Draft, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", id, new { request.InvoiceId, save.Mrn, Lines = lines.Count });
-        return new CustomsSaved(id, rowVersion, [.. CustomsCalculator.DutyWarnings(lines)]);
+        return new CustomsSaved(id, rowVersion, CustomsCalculator.Warnings(lines));
     }
 }
 
@@ -314,7 +325,7 @@ internal sealed class SaveCustomsDeclarationHandler(ICustomsStore store, Customs
         var (id, rowVersion) = await store.SaveAsync(context.CompanyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         await CustomsLinks.SyncAsync(store, links, context.CompanyId, id, h.TransactionTypeId, LinkState.Draft, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", id, new { save.Mrn, Lines = lines.Count, Duty = lines.Sum(l => l.DutyRon), Vat = lines.Sum(l => l.VatRon) });
-        return new CustomsSaved(id, rowVersion, [.. CustomsCalculator.DutyWarnings(lines)]);
+        return new CustomsSaved(id, rowVersion, CustomsCalculator.Warnings(lines));
     }
 }
 
@@ -395,6 +406,17 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
 
         var dutyDifferent = dvi.Lines.Where(l => l.ProposedDutyRon is { } p && Math.Abs(p + (l.ProposedAdditionalRon ?? 0m) - l.DutyRon - l.AdditionalDutyRon) > 1m).ToList();
         warnings.AddRange(dutyDifferent.Select(l => $"Linia {l.ItemNo}: taxa din DVI diferă de cea propusă."));
+        warnings.AddRange(CustomsRules.VatWarnings(dvi.Lines.Select(l => (l.ItemNo, l.NcCode, l.VatBaseRon, l.VatRatePct, l.VatRon)),
+            "Dacă nu e TVA-ul stabilit de vamă, stornați declarația și înregistrați-o din nou."));
+
+        // TVA-ul de import intra in jurnalul de TVA pe cota lui (R211), deci cota scrisa pe linie trebuie sa fie una in vigoare la data declaratiei.
+        var vatRates = await store.GetVatRatesAsync(h.DeclarationDate, cancellationToken).ConfigureAwait(false);
+        if (dvi.Lines.FirstOrDefault(l => CustomsRules.VatRate(l, vatRates) is null) is { } invalid)
+        {
+            throw new ErpException(ErpErrorKind.Validation, ImportErrorCodes.CustomsVatRateInvalid, string.Create(CultureInfo.GetCultureInfo("ro-RO"),
+                $"Linia {invalid.ItemNo}: {invalid.VatRatePct:0.##}% nu e o cotă de TVA în vigoare la {h.DeclarationDate:dd.MM.yyyy}, iar linia are TVA {invalid.VatRon:N2} lei. "
+                + $"Corectați cota și goliți TVA-ul liniei, ca să fie recalculat, sau, la importul scutit, treceți TVA-ul pe 0."));
+        }
 
         // Rata codului fara rata se salveaza din primul DVI (3.1.1 „Datele initiale”): erga omnes, sau pe tara de origine daca linia are preferinta.
         foreach (var line in dvi.Lines.Where(l => l.ProposedDutyRatePct is null))
@@ -422,7 +444,7 @@ internal sealed class ValidateCustomsDeclarationHandler(ICustomsStore store, ITr
         await outbox.EnqueueAsync(new DVIValidat(h.Id, number, h.Mrn, h.DeclarationDate, h.VatPaymentMode, [.. dvi.Lines.Select(l => new CustomsEventLine(l.NcCode,
             l.OriginCountryCode, l.CustomsValueRon, l.DutyRon, l.AdditionalDutyRon, l.ExciseRon, l.VatBaseRon, l.VatRon))])
         {
-            Accounting = CustomsRules.Accounting(dvi, number, 1m), CompanyId = companyId, CorrelationId = context.CorrelationId,
+            Accounting = CustomsRules.Accounting(dvi, number, 1m, vatRates), CompanyId = companyId, CorrelationId = context.CorrelationId,
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", h.Id, new { number, h.Mrn, Duty = dvi.Lines.Sum(l => l.DutyRon), Vat = dvi.Lines.Sum(l => l.VatRon) });
         return new CustomsValidated(h.Id, number, warnings, rowVersion);
@@ -453,11 +475,12 @@ internal sealed class ReverseCustomsDeclarationHandler(ICustomsStore store, IPer
             throw CustomsErrors.Conflict("CORE_PERIOD_CLOSED", "Luna DVI-ului este închisă.");
         }
 
+        var vatRates = await store.GetVatRatesAsync(h.DeclarationDate, cancellationToken).ConfigureAwait(false);
         var rowVersion = await store.SetStatusAsync(h.Id, CustomsDeclarationStatus.Reversed, null, context.UserId, h.RowVersion, cancellationToken).ConfigureAwait(false);
         await links.DeactivateAsync(CustomsLinks.Dest(h.Id), cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new DVIStornat(h.Id, h.Number!, h.Mrn)
         {
-            Accounting = CustomsRules.Accounting(dvi, h.Number!, -1m) with { IsReversal = true, ReversedDocumentId = h.Id },
+            Accounting = CustomsRules.Accounting(dvi, h.Number!, -1m, vatRates) with { IsReversal = true, ReversedDocumentId = h.Id },
             CompanyId = context.CompanyId, CorrelationId = context.CorrelationId,
         }, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.CustomsDeclaration", h.Id, new { Reversed = true });
@@ -494,10 +517,44 @@ public static class CustomsLinks
     }
 }
 
-/// <summary>Contarea DVI-ului (A6 4.2 pasii 4–5): taxele „408 = 446” (CustomsDuty), TVA-ul „4426 = 446” (CustomsVat) sau „4426 = 4427” (CustomsVatDeferred).</summary>
+/// <summary>
+/// Contarea DVI-ului (A6 4.2 pasii 4–5): taxele „408 = 446” (CustomsDuty), TVA-ul „4426 = 446” (CustomsVat) sau „4426 = 4427” (CustomsVatDeferred), cu randurile lui
+/// din jurnalul de TVA (C4 3.2, R211).
+/// </summary>
 public static class CustomsRules
 {
-    public static AccountingPayload Accounting(CustomsDeclarationDetail dvi, string number, decimal sign)
+    /// <summary>Tipurile de operatiune ale TVA-ului de import (C4 3.2): certificatul de amanare, scutirea si TVA-ul platit in vama, pe cote (A-IMP-S21).</summary>
+    public const string DeferredVatType = "A-IMP-AM";
+    public const string ExemptVatType = "A-IMP-E";
+    public const string PaidVatTypePrefix = "A-IMP-S";
+
+    /// <summary>Cota din nomenclator a liniei: linia fara TVA e scutita; null cand TVA-ul ei e pe o cota care nu e in vigoare la data declaratiei.</summary>
+    public static CustomsVatRate? VatRate(CustomsDeclarationLineDto line, IReadOnlyList<CustomsVatRate> rates) =>
+        line.VatRon == 0m ? rates.FirstOrDefault(r => r.Category == "E") ?? new CustomsVatRate("E0", 0m, "E")
+            : rates.FirstOrDefault(r => r.Category == "S" && r.Percent == line.VatRatePct);
+
+    public static SupplierInvoiceVatLine VatLine(CustomsDeclarationLineDto line, ImportVatPaymentMode mode, CustomsVatRate rate, decimal sign)
+    {
+        var type = line.VatRon == 0m ? ExemptVatType
+            : mode == ImportVatPaymentMode.DeferralCertificate ? DeferredVatType
+            : PaidVatTypePrefix + rate.Percent.ToString("0", CultureInfo.InvariantCulture);
+        return new SupplierInvoiceVatLine(type, rate.Code, rate.Percent, line.VatBaseRon * sign, line.VatRon * sign, line.VatRon * sign);
+    }
+
+    /// <summary>
+    /// Avertizarile de TVA (A6 4.2 pasul 3): TVA-ul liniei difera cu peste 1 leu de cota ei aplicata la baza, de obicei fiindca s-a corectat numai cota. Linia fara
+    /// TVA e scutita si nu se compara. <paramref name="advice"/>: ce se mai poate face, altceva pe ciorna decat pe declaratia validata.
+    /// </summary>
+    public static IEnumerable<string> VatWarnings(IEnumerable<(short ItemNo, string NcCode, decimal VatBaseRon, decimal VatRatePct, decimal VatRon)> lines, string advice) =>
+        lines.Where(l => l.VatRon != 0m && Math.Abs(l.VatRon - l.VatBaseRon * l.VatRatePct / 100m) > 1m)
+            .Select(l => string.Create(CultureInfo.GetCultureInfo("ro-RO"), $"Linia {l.ItemNo} ({l.NcCode}): TVA-ul din DVI {l.VatRon:N2} nu este {l.VatRatePct:0.##}% din baza TVA "
+                + $"{l.VatBaseRon:N2}. {advice}"));
+
+    /// <summary>
+    /// Blocul de contare al DVI-ului. Randurile de TVA lipsesc numai la stornarea unui DVI validat inainte de verificarea cotei (R211), cu o cota care nu exista:
+    /// nota lui se storneaza oricum din nota originala.
+    /// </summary>
+    public static AccountingPayload Accounting(CustomsDeclarationDetail dvi, string number, decimal sign, IReadOnlyList<CustomsVatRate> rates)
     {
         var h = dvi.Header;
         var components = new List<AccountingComponent>();
@@ -520,9 +577,10 @@ public static class CustomsRules
             }
         }
 
+        var vatLines = dvi.Lines.Select(l => VatRate(l, rates) is { } rate ? VatLine(l, h.VatPaymentMode, rate, sign) : null).ToList();
         return new AccountingPayload(PurchaseDocumentTypes.ImportCustomsDeclaration, number, h.DeclarationDate, h.DeclarationDate, "RON", 1m, [], components)
         {
-            SourceModule = "Purchasing", DocumentId = h.Id, PartnerId = h.PartnerId,
+            SourceModule = "Purchasing", DocumentId = h.Id, PartnerId = h.PartnerId, InvoiceVatLines = vatLines.Contains(null) ? null : [.. vatLines.OfType<SupplierInvoiceVatLine>()],
         };
     }
 }

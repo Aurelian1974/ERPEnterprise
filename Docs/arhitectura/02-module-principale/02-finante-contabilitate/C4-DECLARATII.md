@@ -64,7 +64,7 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3.
 
 | Câmp | Reguli |
 | --- | --- |
-| `CompanyId`, `EntryId` (nota din C2), `SourceDocumentType`, `SourceDocumentId`, `DocumentNumber`, `DocumentDate` | Legătura cu documentul și cu nota |
+| `CompanyId`, `EntryId` (nota din C2), `SourceDocumentType`, `SourceDocumentId`, `DocumentNumber`, `DocumentDate` | Legătura cu documentul și cu nota. `EntryId` lipsește numai la rândul fără TVA al unui document care nu are nimic de contat: declarația vamală scutită și fără taxe (R211) |
 | `Direction` | 1 Livrare (vânzare), 2 Achiziție |
 | `PartnerId`, `PartnerFiscalCode`, `PartnerCountryCode`, `PartnerName` | Copiate la data documentului (datele declarate nu se schimbă dacă partenerul se modifică mai târziu) |
 | `OperationTypeCode` | Tipul de operațiune fiscală (3.2) |
@@ -73,7 +73,7 @@ Convențiile de coloane, tipuri și chei sunt cele din F1, secțiunea 3.
 | `ExigibilityDate`, `PeriodYear`, `PeriodMonth` | Perioada declarației (regula 3) |
 | `IsVatOnCollection`, `ParentVatEntryId` | Pentru TVA la încasare: rândul facturii are TVA-ul neexigibil; fiecare încasare sau plată creează un rând copil cu partea exigibilă |
 | `DeductionPercent` | 100 implicit; mai puțin pentru cheltuielile cu deducere limitată (de exemplu 50% la autoturisme) |
-| `DeductibleVatRon` | TVA-ul dedus al rândului facturii de furnizor, exact cât trece nota pe `4426` (pe `4428` la TVA la încasare), cu semnul rândului (R209). NULL: TVA-ul dedus iese din `DeductionPercent` (deconturile de cheltuieli); la vânzări nu se completează |
+| `DeductibleVatRon` | TVA-ul dedus al rândului facturii de furnizor sau al declarației vamale (R211), exact cât trece nota pe `4426` (pe `4428` la TVA la încasare), cu semnul rândului (R209). NULL: TVA-ul dedus iese din `DeductionPercent` (deconturile de cheltuieli); la vânzări nu se completează |
 | `IsReversal` | Rândurile stornate (storno în roșu, cu semn) |
 | `EInvoiceStatus` | Pentru comparația cu RO e-TVA: factura e în e-Factura (trimisă sau primită) sau nu |
 
@@ -91,6 +91,14 @@ Rândurile se scriu de C2 din componentele `Net` și `Vat` ale evenimentului (C2
 - Rândul fără bază și fără TVA, numai cu TVA dedus (avansul regularizat cu altă deducere decât a facturii finale), corectează deducerea din D300; în D394 nu se declară și nu se numără.
 - Exemplu: NIR 10 × 10,00 și factura lui, 100 + 21: nota e `408` = `401` 121 și `4426` = `4428` 21, iar jurnalul are un rând `A-S21` cu baza 100, TVA 21, dedus 21.
 
+**Declarația vamală (R211, 29.12.2026).** TVA-ul de import intră în jurnalul de cumpărări, în D300 și în închiderea lunii din DVI, nu din factura furnizorului extern:
+
+- Achizițiile trimit în `DVIValidat` și `DVIStornat` (`Accounting.InvoiceVatLines`) câte un rând pe linia declarației: tipul de operațiune, cota, baza TVA din DVI (valoarea în vamă plus taxele) și TVA-ul, dedus integral. Tipul vine din modul de plată: `A-IMP-AM` la certificatul de amânare, `A-IMP-S21` sau `A-IMP-S11` la TVA-ul plătit în vamă, `A-IMP-E` pe linia fără TVA. Stornarea trimite aceleași rânduri cu semn opus; Finanțele inversează numai ce au scris (C2 4.2).
+- Factura furnizorului extern (`A-IMP`, TVA 0) rămâne în jurnal, dar nu are rând în D300: baza importului e cea din DVI, iar cu factura alături s-ar declara de două ori.
+- Înaintea notei se verifică: TVA-ul rândurilor = TVA-ul pe care nota îl trece pe `4426`. La diferență sau la un eveniment fără rânduri (declarația validată înainte de această versiune și necontată încă), declarația intră în „De contat”, cu îndrumarea din mesaj. Declarațiile deja contate nu se recalculează.
+- Importul scutit și fără taxe vamale nu are nimic de contat, deci nici notă, dar baza lui intră în jurnal și în D300. În luna închisă așteaptă în „De contat”, ca orice contare.
+- Exemplu: valoarea în vamă 1.000 lei, taxa 100, TVA 21% din 1.100 = 231. Plătit în vamă: `4426` = `446` 231, jurnalul are `A-IMP-S21` 1.100 + 231, iar D300 rândul cotei de 21% la deductibilă. Cu certificat de amânare: `4426` = `4427` 231, jurnalul are `A-IMP-AM` 1.100 + 231, iar D300 aceleași sume la colectată și la deductibilă.
+
 ### 3.2 Tipuri de operațiuni fiscale (`VatOperationType`)
 
 Nomenclator livrat, versionat pe dată, needitabil de client (vine cu actualizările). Exemple:
@@ -105,10 +113,13 @@ Nomenclator livrat, versionat pe dată, needitabil de client (vine cu actualiză
 | `A-S21`, `A-S11` | Achiziție în țară | Rândurile TVA deductibile | A (achiziții) | — | 21%, 11% |
 | `A-IC-B`, `A-IC-S` | Achiziție intracomunitară de bunuri, de servicii (taxare inversă) | TVA colectată și deductibilă, pe rândurile lor | — | `A`, `P` | Taxare inversă |
 | `A-AE` | Achiziție în țară cu taxare inversă | TVA colectată și deductibilă | C | — | Taxare inversă |
-| `A-IMP` | Import cu plata TVA în vamă sau cu certificat de amânare | Rândurile de import | — | — | Import |
+| `A-IMP` | Import: factura furnizorului extern, fără TVA | Niciun rând (baza și TVA-ul vin din DVI; R211) | — | — | Import |
+| `A-IMP-AM` | Import cu certificat de amânare de la plata TVA în vamă (Codul fiscal art. 326 alin. (4)-(5)), din DVI | TVA colectată și deductibilă, pe rândurile importului cu taxare inversă (7 și 22, OPANAF 174/2026) | — | — | Taxare inversă |
+| `A-IMP-S21`, `A-IMP-S11` | Import cu TVA plătit în vamă, din DVI (cotele vechi, `A-IMP-S19`, `-S9`, `-S5`, până la 31.07.2025) | Rândul TVA deductibile al cotei | — | — | 21%, 11% |
+| `A-IMP-E` | Import scutit de TVA, din DVI | Numai baza, pe rândul achizițiilor scutite sau neimpozabile | — | — | Scutit |
 | `A-NOD` | Achiziție fără drept de deducere | Numai baza, pe rândul achizițiilor scutite sau neimpozabile (rândul nu are câmp de taxă: schema ANAF `d300_v12_11022026.xml`, citită la 29.12.2026); TVA-ul nededus rămâne în jurnal | A | — | Nedeductibil |
 
-Rândurile exacte ale formularelor sunt în `TaxFormRowMapping` (versiunea formularului × tipul de operațiune × coloană), livrată cu produsul. Tabelul de mai sus e doar ilustrativ; codul nu presupune numere de rând.
+Rândurile exacte ale formularelor sunt în `TaxFormRowMapping` (versiunea formularului × tipul de operațiune × coloană), livrată cu produsul. Tabelul de mai sus e doar ilustrativ; codul nu presupune numere de rând. Rândul 22 repetă rândul 7 (OPANAF 174/2026, anexa 2), deci serviciile intracomunitare (`A-IC-S`) și importul cu certificat de amânare sunt pe amândouă; până la R211 `A-IC-S` era greșit pe 21, rândul regularizărilor.
 
 ### 3.3 Declarație (`TaxReturn`)
 
@@ -296,7 +307,7 @@ Exemplu de tabel complet:
 CREATE TABLE fin.VatEntry (
     Id                 bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_VatEntry PRIMARY KEY,
     CompanyId          int               NOT NULL CONSTRAINT FK_VatEntry_Company REFERENCES core.Company(Id),
-    EntryId            bigint            NOT NULL CONSTRAINT FK_VatEntry_JournalEntry REFERENCES fin.JournalEntry(Id),
+    EntryId            bigint            NULL CONSTRAINT FK_VatEntry_JournalEntry REFERENCES fin.JournalEntry(Id), -- NULL numai pe rândul fără TVA (R211)
     SourceDocumentType nvarchar(40)      NOT NULL,
     SourceDocumentId   bigint            NOT NULL,
     DocumentNumber     nvarchar(40)      NOT NULL,

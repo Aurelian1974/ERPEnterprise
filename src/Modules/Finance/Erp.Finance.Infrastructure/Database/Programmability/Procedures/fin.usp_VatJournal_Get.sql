@@ -6,7 +6,8 @@ CREATE OR ALTER PROCEDURE fin.usp_VatJournal_Get
 AS
 BEGIN
     -- Jurnalul de vanzari (1) sau de cumparari (2) al unei luni (C4 3.1, 10): randurile exigibile in luna (cu statusul e-Factura, cota de
-    -- deducere, C4.1b, si TVA-ul dedus al facturii de furnizor, R209), apoi totalurile pe tip de operatiune.
+    -- deducere, C4.1b, si TVA-ul dedus al facturii de furnizor, R209), apoi totalurile pe tip de operatiune. EntryId NULL: declaratia vamala scutita si fara taxe,
+    -- care nu are nota (R211).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 

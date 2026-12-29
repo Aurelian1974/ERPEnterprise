@@ -168,6 +168,13 @@ public interface IPostingStore
     /// raman: 51848 luna inchisa, 51849 eveniment deja tratat.
     /// </summary>
     Task<PostingInsertResult> WriteExigibleBaseAsync(PostingRequest request, decimal baseRon, string details, CancellationToken ct);
+
+    /// <summary>
+    /// Documentul fara nicio suma de contat, dar cu randuri de TVA (importul scutit fara taxe vamale, R211): randurile lui in registru, fara nota, si randul din
+    /// coada inchis, cu <paramref name="details"/>. La stornare, numai daca documentul stornat mai are baza in registru. Oprelistile notei raman: 51848 si 51849.
+    /// </summary>
+    Task<PostingInsertResult> WriteVatWithoutEntryAsync(PostingRequest request, byte direction, IReadOnlyList<Domain.Declarations.VatRow> rows, string details,
+        CancellationToken ct);
 }
 
 /// <summary>
@@ -203,14 +210,14 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
 
             if (await store.PendingReasonAsync(request.CompanyId, p.DocumentType, original, ct).ConfigureAwait(false) is { } pending)
             {
-                return await QueueAsync(request, (PostingFailureReason)pending, "Documentul stornat așteaptă și el în coadă; se rezolvă împreună.", null, ct)
+                return await QueueAsync(request, (PostingFailureReason)pending, "Documentul stornat așteaptă și el contarea; se rezolvă împreună.", null, ct)
                     .ConfigureAwait(false);
             }
 
-            if (p.Components.Count == 0)
+            if (p.Components.Count == 0 ? p.InvoiceVatLines is not { Count: > 0 } : request.EventType == "DVIStornat")
             {
-                // Stornarea pura (fara sume proprii: document de trezorerie, efect, reevaluare) a unui document fara nota: nu e nimic de inversat, nici in
-                // coada, daca a asteptat acolo dupa originalul ignorat intre timp.
+                // Stornarea pura (fara sume proprii: document de trezorerie, efect, reevaluare) si stornarea declaratiei vamale cu taxe sau TVA (mereu intreaga, R211)
+                // a unui document fara nota: nu e nimic de inversat, nici in coada, daca a asteptat acolo dupa originalul ignorat intre timp.
                 const string nothing = "Documentul stornat nu are notă contabilă de inversat.";
                 await store.CloseQueuedAsync(request.CompanyId, request.EventId, nothing, ct).ConfigureAwait(false);
                 return new PostingOutcome(null, null, nothing);
@@ -225,9 +232,19 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
                 + "clientului pe 418, corectați-l cu o notă manuală dacă e nevoie, apoi ignorați acest rând.", null, ct).ConfigureAwait(false);
         }
 
-        if (SupplierInvoiceVatError(request) is { } vatError)
+        if ((SupplierInvoiceVatError(request) ?? CustomsVatError(request)) is { } vatError)
         {
             return await QueueAsync(request, PostingFailureReason.Unexpected, vatError, null, ct).ConfigureAwait(false);
+        }
+
+        if (request.EventType is "DVIValidat" or "DVIStornat" && p.Components.Count == 0)
+        {
+            // Importul scutit fara taxe vamale (R211): nu e nimic de contat, dar baza lui intra in jurnalul de cumparari si in D300; stornarea o scoate de acolo.
+            var noEntry = p.IsReversal ? "Stornarea unei declarații vamale fără taxe și fără TVA nu are notă contabilă."
+                : "Declarația vamală nu are taxe și nici TVA, deci nu are notă contabilă; baza ei e în jurnalul de cumpărări.";
+            var rows = Domain.Declarations.VatRegister.FromSupplierInvoice(p.InvoiceVatLines!, p.Flags, p.AccountingDate, []);
+            var registered = await store.WriteVatWithoutEntryAsync(request, Domain.Declarations.VatRegister.Purchases, rows, noEntry, ct).ConfigureAwait(false);
+            return registered.ErrorCode == 0 ? new PostingOutcome(null, null, noEntry) : await Written(request, registered, ct).ConfigureAwait(false);
         }
 
         if (request.EventType == "TvaLaIncasareExigibil"
@@ -280,18 +297,34 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
                 + "Stornați-o în Achiziții, înregistrați-o din nou, apoi ignorați aici întâi rândul stornării și abia după el rândul facturii.";
         }
 
-        if (Domain.Declarations.VatRegister.InvoiceTotalDifference(lines, request.Payload.Components) is { } total)
-        {
-            return string.Create(ro, $"Baza și TVA-ul pe tip de operațiune și cotă ({total.Lines:N2} lei) diferă de totalul facturii ({total.Total:N2} lei).");
-        }
-
-        return Domain.Declarations.VatRegister.DeductedVatDifference(lines, request.Payload.Components) is { } vat
-            ? string.Create(ro, $"TVA-ul dedus pe tip de operațiune și cotă ({vat.Lines:N2} lei) diferă de TVA-ul din nota contabilă ({vat.Posted:N2} lei).")
-            : null;
+        return Domain.Declarations.VatRegister.InvoiceTotalDifference(lines, request.Payload.Components) is { } total
+            ? string.Create(ro, $"Baza și TVA-ul pe tip de operațiune și cotă ({total.Lines:N2} lei) diferă de totalul facturii ({total.Total:N2} lei).")
+            : DeductedVatError(lines, request.Payload.Components);
     }
 
+    /// <summary>TVA-ul declaratiei vamale, verificat inainte de nota (R211), ca al facturii de furnizor: altfel 4426, 4427 si jurnalul de cumparari ar diferi.</summary>
+    private static string? CustomsVatError(PostingRequest request)
+    {
+        if (request.EventType != "DVIValidat")
+        {
+            return null;
+        }
+
+        return request.Payload.InvoiceVatLines is { } lines
+            ? DeductedVatError(lines, request.Payload.Components)
+            : "Declarația vamală a fost trimisă de Achiziții fără TVA-ul pe tip de operațiune și cotă (versiune mai veche), deci nu poate intra în jurnalul de "
+                + "cumpărări. Stornați-o în Achiziții (dacă un NIR i-a preluat taxele, întâi NIR-ul), înregistrați-o din nou, apoi ignorați aici rândul declarației; "
+                + "rândul stornării se închide singur la reîncercare.";
+    }
+
+    private static string? DeductedVatError(IReadOnlyList<SupplierInvoiceVatLine> lines, IReadOnlyList<AccountingComponent> components) =>
+        Domain.Declarations.VatRegister.DeductedVatDifference(lines, components) is { } vat
+            ? string.Create(System.Globalization.CultureInfo.GetCultureInfo("ro-RO"),
+                $"TVA-ul dedus pe tip de operațiune și cotă ({vat.Lines:N2} lei) diferă de TVA-ul din nota contabilă ({vat.Posted:N2} lei).")
+            : null;
+
     /// <summary>
-    /// Registrul de TVA odata cu nota (C4 3.1, decizia 2): facturile de vanzare si de furnizor scriu randurile pe cota si tip de operatiune; TVA
+    /// Registrul de TVA odata cu nota (C4 3.1, decizia 2): facturile de vanzare, de furnizor si declaratiile vamale scriu randurile pe cota si tip de operatiune; TVA
     /// la incasare devenita exigibila scrie partea exigibila a facturii. Stornarea la sursa le copiaza cu semn schimbat (in SQL).
     /// </summary>
     private async Task RegisterVatAsync(PostingRequest request, long entryId, ResolutionData data, CancellationToken ct)
@@ -307,7 +340,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
         byte direction = request.EventType switch
         {
             "FacturaEmisa" => Domain.Declarations.VatRegister.Sales,
-            "FacturaFurnizorValidata" or "DecontCheltuieliValidat" => Domain.Declarations.VatRegister.Purchases,
+            "FacturaFurnizorValidata" or "DecontCheltuieliValidat" or "DVIValidat" => Domain.Declarations.VatRegister.Purchases,
             _ => 0,
         };
         if (direction == 0 || (request.EventType == "DecontCheltuieliValidat" && p.VatLines is null))
@@ -331,7 +364,7 @@ public sealed class PostingService(IPostingStore store, IOutbox outbox, IEnumera
         }
         else if (p.InvoiceVatLines is { } invoiceVat)
         {
-            // Factura de furnizor (R209): randurile pe tip de operatiune si cota trimise de Achizitii, verificate inainte de nota.
+            // Factura de furnizor (R209) si declaratia vamala (R211): randurile pe tip de operatiune si cota trimise de Achizitii, verificate inainte de nota.
             rows = Domain.Declarations.VatRegister.FromSupplierInvoice(invoiceVat, p.Flags, p.AccountingDate, data.VatRates);
         }
         else

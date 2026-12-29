@@ -204,7 +204,7 @@ export function CustomsDeclarationPage() {
 function CustomsBody({ detail }: { readonly detail: CustomsDetail }) {
   const { header: h, lines } = detail;
   const permissions = useCurrentUser().data?.permissions ?? [];
-  const { error, busy, run } = useImportAction();
+  const { error, setError, busy, run } = useImportAction();
   const [warnings, setWarnings] = useState<readonly string[]>([]);
   const [isEditOpen, setEditing] = useState(false);
   const canEdit = h.status === CustomsStatus.draft && permissions.includes('Purch.Customs.Edit');
@@ -297,7 +297,8 @@ function CustomsBody({ detail }: { readonly detail: CustomsDetail }) {
           )}
         </div>
       </section>
-      {editing && <CustomsEditForm detail={detail} onClose={() => setEditing(false)} />}
+      {/* Refuzul validării rămâne la vedere cât se corectează liniile de care vorbește. */}
+      {editing && <CustomsEditForm detail={detail} onSaved={() => setError(undefined)} onClose={() => setEditing(false)} />}
       {!editing && (
         <section className="card">
           <h2>{t('purch.customs.lines')}</h2>

@@ -56,7 +56,8 @@ public sealed record CustomsEventLine(string NcCode, string? OriginCountryCode, 
 
 /// <summary>
 /// DVI-ul a fost validat (A6 5.1). Blocul Accounting: taxele vamale „408 = 446” (componenta CustomsDuty) si TVA-ul de import „4426 = 446” (platit in vama,
-/// CustomsVat) sau „4426 = 4427” (certificat de amanare, CustomsVatDeferred). Consumatori: C2, C4, Raportare.
+/// CustomsVat) sau „4426 = 4427” (certificat de amanare, CustomsVatDeferred), iar InvoiceVatLines are randurile jurnalului de TVA (R211). Importul scutit, fara
+/// nicio taxa, are numai randurile de jurnal. Consumatori: C2, C4, Raportare.
 /// </summary>
 public sealed record DVIValidat(long DeclarationId, string Number, string Mrn, DateOnly DeclarationDate, ImportVatPaymentMode VatPaymentMode, IReadOnlyList<CustomsEventLine> Lines)
     : IntegrationEvent, IAccountable
@@ -94,5 +95,6 @@ public static class ImportErrorCodes
     public const string ItemCnMissing = "PURCH_ITEM_CN_MISSING";
     public const string ProofOfOriginMissing = "PURCH_CUSTOMS_PROOF_OF_ORIGIN_MISSING";
     public const string CountryMissing = "PURCH_CUSTOMS_COUNTRY_MISSING";
+    public const string CustomsVatRateInvalid = "PURCH_CUSTOMS_VAT_RATE_INVALID";
     public const string LineKindInvalid = "PURCH_INVOICE_LINE_KIND_INVALID";
 }

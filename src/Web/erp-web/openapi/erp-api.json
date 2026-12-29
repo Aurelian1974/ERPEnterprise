@@ -200760,11 +200760,17 @@
         "type": "object",
         "properties": {
           "entryId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int64"
           },
           "entryNumber": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "sourceDocumentType": {
             "type": "string"
@@ -205485,7 +205491,10 @@
             "type": "boolean"
           },
           "entryId": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int64"
           },
           "eInvoiceStatus": {

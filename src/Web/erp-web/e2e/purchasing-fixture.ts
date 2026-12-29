@@ -54,8 +54,8 @@ async function warehouse(page: Page, headers: Record<string, string>): Promise<n
 }
 
 /**
- * Seriile implicite pe anul curent, create daca lipsesc: documentele de Achizitii (comanda, NIR, factura de furnizor, retur, costuri adaugate), ordinul de plata si
- * dispozitia de plata.
+ * Seriile implicite pe anul curent, create daca lipsesc: documentele de Achizitii (comanda, NIR, factura de furnizor, retur, costuri adaugate, DVI), ordinul de
+ * plata si dispozitia de plata.
  */
 async function series(page: Page, headers: Record<string, string>) {
   const year = Number(todayRo().slice(0, 4));
@@ -69,6 +69,7 @@ async function series(page: Page, headers: Record<string, string>) {
     ['Purchasing.SupplierCreditNote', 'E2EFS', false],
     ['Purchasing.SupplierReturn', 'E2ERT', true],
     ['Inventory.LandedCost', 'E2ECA', false],
+    ['Purchasing.ImportCustomsDeclaration', 'E2EDVI', false],
     ['Finance.PaymentOrder', 'E2EOP', false],
     ['Finance.Payment', 'E2EDP', false],
   ] as const;
@@ -351,6 +352,120 @@ export async function costInvoice(
   await send(`/api/purchasing/invoices/${id}/lines/${lineId}/kind`, { invoiceId: id, lineId, lineKind: 3 });
   await send(`/api/purchasing/invoices/${id}/validate`, {});
   return { id, supplierDocNo };
+}
+
+/**
+ * Declaratia vamala in ciorna a unei facturi de import validate, prin API: un furnizor din China si un articol cu cod NC8 (o linie de 1.000 lei, factura in lei, deci
+ * cursul vamal e 1). Taxa vamala e 0, codul neavand rata in tabelul de taxe. Intoarce Id-ul declaratiei.
+ */
+export async function draftCustomsDeclaration(page: Page): Promise<number> {
+  const headers = await apiHeaders(page);
+  await series(page, headers);
+  const stamp = Date.now().toString(36).toUpperCase();
+  const today = todayRo();
+  const send = async (url: string, body: unknown) => {
+    const response = await page.request.post(url, { headers, data: body });
+    expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+    return (await response.json()) as { id: number };
+  };
+  const supplier = await send('/api/core/partners', {
+    id: null,
+    code: null,
+    name: `Ningbo E2E ${stamp} Co.`,
+    partnerType: 3,
+    fiscalCode: `CN${stamp}`,
+    isCustomer: false,
+    isSupplier: true,
+    partnerGroupId: null,
+    vatPayer: true,
+    vatOnCollection: false,
+    anafInactive: false,
+    tradeRegisterNo: null,
+    address: 'Port Rd 1',
+    city: 'Ningbo',
+    countyCode: null,
+    countryCode: 'CN',
+    postalCode: null,
+    phone: null,
+    email: null,
+    intraGroupCompanyId: null,
+    isActive: true,
+    rowVersion: null,
+  });
+  const item = await send('/api/core/items', {
+    id: null,
+    code: null,
+    name: `Bandă adezivă E2E ${stamp}`,
+    itemType: 1,
+    uomSetId: 1,
+    defaultVatRateId: 1,
+    itemGroupId: null,
+    pricePrecision: null,
+    quantityPrecision: null,
+    isStockable: true,
+    cnCode: '39191080',
+    depositItemId: null,
+    netWeightKg: '1',
+    grossWeightKg: '1',
+    volumeM3: null,
+    isActive: true,
+    rowVersion: null,
+  });
+  const variants = await page.request.get(`/api/core/items/${item.id}/variants`, { headers });
+  const variant = ((await variants.json()) as { variants: { id: number }[] }).variants[0]?.id ?? 0;
+  const invoice = await send('/api/purchasing/invoices', {
+    id: null,
+    transactionTypeId: null,
+    partnerId: supplier.id,
+    currencyCode: 'RON',
+    header: {
+      supplierDocNo: `NB ${stamp}`,
+      documentDate: today,
+      receivedDate: null,
+      accountingDate: null,
+      eInvoiceStatus: 4,
+      eInvoiceIndexNo: null,
+      supplierTotalAmount: null,
+      dueDate: null,
+      costCenterId: null,
+      projectId: null,
+      notes: null,
+    },
+    lines: [
+      {
+        id: null,
+        itemVariantId: variant,
+        uomId: null,
+        qty: '10',
+        unitPrice: '100',
+        discountPct: null,
+        vatRateId: null,
+        vatOperationType: null,
+        deductiblePct: null,
+        costCenterId: null,
+        projectId: null,
+        notes: null,
+        splits: null,
+        nonStockAssetKind: null,
+      },
+    ],
+    vat: null,
+    rowVersion: null,
+  });
+  await send(`/api/purchasing/invoices/${invoice.id}/validate`, {});
+  const declaration = await send('/api/purchasing/customs-declarations/generate', {
+    invoiceId: invoice.id,
+    mrn: `26RO${stamp}`.padEnd(18, '0'),
+    declarationDate: today,
+    customsExchangeRate: '1',
+    vatPaymentMode: 1,
+    brokerPartnerId: null,
+    customsOfficeCode: null,
+    preferenceCode: null,
+    proofOfOriginType: null,
+    proofOfOriginNo: null,
+  });
+  return declaration.id;
 }
 
 /** Contul bancar al furnizorului si un cont de trezorerie al nostru, din care se plateste. */

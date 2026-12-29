@@ -24,9 +24,8 @@ BEGIN
                  UNION ALL
                  SELECT CAST(7 AS tinyint)
                  FROM fin.fn_PostingInTransit(@CompanyId) AS t
-                 JOIN core.Outbox AS x ON x.EventId = t.EventId
                  WHERE t.EventType = CASE d.SourceDocumentType WHEN 'Sales.Invoice' THEN 'FacturaEmisa' WHEN 'Purchasing.SupplierInvoice' THEN 'FacturaFurnizorValidata' END
-                   AND JSON_VALUE(x.Payload, '$.invoiceId') = CAST(d.SourceDocumentId AS nvarchar(20))
-                   AND (d.IsOwn = 1 OR JSON_VALUE(x.Payload, '$.accounting.reversedDocumentId') IS NULL)) AS w
+                   AND JSON_VALUE(t.Payload, '$.invoiceId') = CAST(d.SourceDocumentId AS nvarchar(20))
+                   AND (d.IsOwn = 1 OR JSON_VALUE(t.Payload, '$.accounting.reversedDocumentId') IS NULL)) AS w
     ORDER BY d.IsInvoice DESC, d.SourceDocumentId;
 END;

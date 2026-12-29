@@ -84,6 +84,9 @@ public sealed class CustomsStore(IDbSession session) : ICustomsStore
         return new(await sets.ReadSingleAsync<int>().ConfigureAwait(false), rows);
     }
 
+    public async Task<IReadOnlyList<CustomsVatRate>> GetVatRatesAsync(DateOnly date, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<CustomsVatRate>(session.Proc("purch.usp_CustomsDeclaration_VatRates", new { Date = date }, ct)).ConfigureAwait(false)).ToList();
+
     public Task<byte[]> SetStatusAsync(long id, CustomsDeclarationStatus status, string? number, int userId, byte[] rowVersion, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_CustomsDeclaration_SetStatus",
             new { Id = id, Status = (byte)status, Number = number, UserId = userId, RowVersion = rowVersion }, ct));

@@ -46857,8 +46857,8 @@ export interface components {
         };
         TaxRowDocumentDto: {
             /** Format: int64 */
-            entryId: number;
-            entryNumber: string;
+            entryId: null | number;
+            entryNumber: null | string;
             sourceDocumentType: string;
             documentNumber: string;
             /** Format: date */
@@ -48103,7 +48103,7 @@ export interface components {
             isVatOnCollection: boolean;
             isReversal: boolean;
             /** Format: int64 */
-            entryId: number;
+            entryId: null | number;
             /** Format: uint8 */
             eInvoiceStatus?: null | number;
             /** @default 100.00 */
