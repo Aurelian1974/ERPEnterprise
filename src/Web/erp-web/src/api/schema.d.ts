@@ -46335,6 +46335,8 @@ export interface components {
             costAdjustmentRon?: null | string;
             /** Format: int32 */
             goodsWarehouseId?: null | number;
+            /** @default false */
+            isReceivedAfter: boolean;
         };
         SupplierInvoiceLineInput: {
             /** Format: int64 */

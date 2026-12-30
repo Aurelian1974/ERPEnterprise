@@ -40,7 +40,7 @@ export const SERVICE_LINE_KINDS = [2, 3, 6] as const;
 export const INVOICE_KIND_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.kind.1', 2: 'purch.invoice.kind.2', 3: 'purch.invoice.kind.3' };
 
 /**
- * Motivul notei de credit din factură (A5 4.11): „facturat în plus” sau „se refacturează” (numai linii întregi) pe liniile venite din NIR; „reducere de preț” scade
+ * Motivul notei de credit din factură (A5 4.11): „facturat în plus” sau „se refacturează” (numai linii întregi) pe liniile cu NIR; „reducere de preț” scade
  * valoarea liniilor de marfă recepționate sau de imobilizare nepreluate în registru, fără cantitate.
  */
 export const CreditReason = { overInvoiced: 1, toBeReinvoiced: 2, priceRebate: 3 } as const;
@@ -53,6 +53,9 @@ export const CREDIT_REASON_LABEL: Record<number, TextKey> = {
 /** Linia de factură venită dintr-o linie de NIR: pe ea nota de credit cere motivul. */
 export const isReceiptLine = (line: InvoiceLine) => line.sourceDocumentType === 'Purchasing.GoodsReceipt';
 
+/** Linia cu NIR: venită din el sau, la factura sosită înaintea mărfii, cea din care s-a făcut (R218). „Se refacturează” îi eliberează NIR-ul. */
+const hasReceipt = (line: InvoiceLine) => isReceiptLine(line) || line.isReceivedAfter;
+
 /** Linia cu minus (avansul regularizat din factura finală) nu are cantitate de creditat: serverul refuză orice cantitate din ea. */
 export const isCreditable = (line: InvoiceLine) => Number(line.qtyBase) > 0;
 
@@ -62,19 +65,19 @@ export const isCreditable = (line: InvoiceLine) => Number(line.qtyBase) > 0;
  */
 export const isRebatable = (line: InvoiceLine) => Number(line.netAmount) > 0 && (line.nonStockAssetKind > 0 ? !isReceiptLine(line) : line.lineKind === 1);
 
-/** La „se refacturează” linia venită din NIR intră numai întreagă: cantitatea ei, nemodificabilă. */
-export const creditsWholeLine = (line: InvoiceLine, reason: number | null) => reason === CreditReason.toBeReinvoiced && isReceiptLine(line);
+/** La „se refacturează” linia cu NIR intră numai întreagă: cantitatea ei, nemodificabilă. */
+export const creditsWholeLine = (line: InvoiceLine, reason: number | null) => reason === CreditReason.toBeReinvoiced && hasReceipt(line);
 
 /** Linia e aleasă dacă are tastată o cantitate validă mai mare ca zero (și la „se refacturează”: zero sau un text nevalid nu aleg linia). */
 export const creditChosen = (line: InvoiceLine, quantities: Readonly<Record<number, string>>) => parseDecimal(quantities[line.id] ?? '') > 0;
 
-/** Cantitatea de creditat a unei linii în asistentul notei: toată linia la „se refacturează” pe linia din NIR aleasă, altfel textul introdus. */
+/** Cantitatea de creditat a unei linii în asistentul notei: toată linia la „se refacturează” pe linia cu NIR aleasă, altfel textul introdus. */
 export function creditQtyOf(line: InvoiceLine, reason: number | null, quantities: Readonly<Record<number, string>>): string {
   return creditsWholeLine(line, reason) && creditChosen(line, quantities) ? line.qtyBase : (quantities[line.id] ?? '');
 }
 
 /**
- * Ce rămâne din cele tastate la schimbarea motivului: la ieșirea din „se refacturează” liniile venite din NIR se golesc (bifa liniei întregi nu rămâne drept cantitate
+ * Ce rămâne din cele tastate la schimbarea motivului: la ieșirea din „se refacturează” liniile cu NIR se golesc (bifa liniei întregi nu rămâne drept cantitate
  * la alt motiv), iar la intrarea și la ieșirea din „reducere de preț” se golesc toate (cantitățile nu devin valori, nici invers).
  */
 export function creditQuantitiesOnReason(
@@ -86,7 +89,7 @@ export function creditQuantitiesOnReason(
   if (from === to) return quantities;
   if (from === CreditReason.priceRebate || to === CreditReason.priceRebate) return {};
   if (from !== CreditReason.toBeReinvoiced) return quantities;
-  const receiptLines = new Set(lines.filter(isReceiptLine).map((l) => l.id));
+  const receiptLines = new Set(lines.filter(hasReceipt).map((l) => l.id));
   return Object.fromEntries(Object.entries(quantities).filter(([id]) => !receiptLines.has(Number(id))));
 }
 
@@ -147,10 +150,14 @@ const noteHeader = (supplierDocNo: string, documentDate: string, creditReason: n
   creditReason,
 });
 
-/** Motivul e cerut numai dacă printre liniile alese e cel puțin una venită din NIR. */
+/**
+ * Motivul e cerut numai dacă printre liniile alese e cel puțin una venită din NIR. Cel ales pleacă mereu: ce linii au NIR acum știe serverul, nu fișa citită mai demult,
+ * și tot el îl scoate de pe nota fără linii cu NIR.
+ */
 export function creditNeedsReason(lines: readonly InvoiceLine[], picks: ReturnType<typeof creditPicks>): boolean {
   return picks.some((p) => lines.some((l) => l.id === p.sourceLineId && isReceiptLine(l)));
 }
+
 /** Motivul blocării la plată (A5 3.2). */
 export const BLOCK_REASON_LABEL: Record<number, TextKey> = {
   1: 'purch.invoice.block.1',

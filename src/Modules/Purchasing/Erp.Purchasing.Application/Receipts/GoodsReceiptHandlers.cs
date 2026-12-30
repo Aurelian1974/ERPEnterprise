@@ -727,8 +727,8 @@ internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IPurc
         }
 
         // Legăturile RECEIVE ale liniilor stornate se dezactivează, deci restul sursei crește la loc; restul închis (manual sau automat) la validare se redeschide.
-        await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.GoodsReceipt, h.Id), cancellationToken, [.. pickedLines]).ConfigureAwait(false);
         var sources = (await store.GetSourcesAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false)).Where(s => pickedLines.Contains(s.DestLineId)).ToList();
+        await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.GoodsReceipt, h.Id), cancellationToken, [.. pickedLines]).ConfigureAwait(false);
         foreach (var s in sources)
         {
             await links.ReopenLineAsync(new SourceLineKey(PurchaseDocumentTypes.Module, s.SourceDocumentType, s.SourceDocumentId, s.SourceLineId, PurchaseConsumptionGroups.Receive),
@@ -738,8 +738,17 @@ internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IPurc
         await refresher.RefreshAsync(sources.Select(s => (s.SourceDocumentType, s.SourceDocumentId)), null, cancellationToken).ConfigureAwait(false);
 
         var reversal = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw ReceiptErrors.NotFound();
-        var accounting = GoodsReceiptRules.Accounting(reversal, number, ledger.IsEnabled, -1m, h.Id);
+        // Linia recepționată dintr-o factură nu a pus TVA pe 4428, deci stornarea ei nu are ce scoate. Dacă factura a eliberat-o între timp (nota „se refacturează” sau
+        // stornarea internă; fără legătură activă), TVA-ul e pe 4428 din documentul acela și iese printr-o notă a lui (R218).
+        var fromInvoice = sources.Where(s => s.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).ToList();
+        var accounting = GoodsReceiptRules.Accounting(reversal, number, ledger.IsEnabled, -1m, h.Id, fromInvoice.Select(s => written.LineMap[s.DestLineId]).ToHashSet());
         await outbox.EnqueueAsync(GoodsReceiptRules.ToReversalEvent(reversal, written.FullyReversed, accounting, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        var released = fromInvoice.Where(s => s.ActiveQty == 0m).Select(s => s.DestLineId).ToHashSet();
+        if (GoodsReceiptRules.UninvoicedVat(h.Id, h.Number!, h.PartnerId, reversal.Header.AccountingDate,
+            detail.Lines.Where(l => released.Contains(l.Id)).Select(l => (l.Id, -l.VatAmountRon)), companyId, context.CorrelationId) is { } releasedVat)
+        {
+            await outbox.EnqueueAsync(releasedVat, cancellationToken).ConfigureAwait(false);
+        }
 
         audit.Describe("Purch.GoodsReceipt", h.Id, new { Reversal = number, written.FullyReversed, Lines = pickedLines.Count, request.Reason });
         return new GoodsReceiptReversed(written.Id, number, written.FullyReversed, movementIds, written.RowVersion);

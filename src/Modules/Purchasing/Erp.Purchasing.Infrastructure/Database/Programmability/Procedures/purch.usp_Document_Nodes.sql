@@ -4,8 +4,10 @@ CREATE OR ALTER PROCEDURE purch.usp_Document_Nodes
 AS
 BEGIN
     -- Nodurile drumului documentului (02.04 A7 3.4): pentru fiecare document de achizitie dat (tip, id), numarul, data, starea, partenerul, valoarea in lei,
-    -- cine l-a validat si ce asteapta (comanda nereceptionata, NIR nefacturat, diferenta nedecisa, nota de credit asteptata, plata blocata). Documentele altor
-    -- firme sau tipurile necunoscute nu apar.
+    -- cine l-a validat si ce asteapta (comanda nereceptionata, NIR nefacturat, diferenta nedecisa, nota de credit asteptata, plata blocata). NIR-ul e nefacturat cat are o
+    -- linie nestornata cu mai mult acceptat decat facturat (purch.fn_ReceiptLineInvoicedQty). Documentele altor firme sau tipurile necunoscute nu apar.
+    -- Cifrele (SP-29): PurchaseOrder.[Status] 3 = confirmata, 6 = trimisa; GoodsReceipt.[Status] si SupplierReturn.[Status] 3 = validat; core.DocumentLink.State 2 = legatura
+    -- activa; SupplierInvoiceMatch.Result 3 = diferenta de cantitate, 4 = diferenta de pret, 5 = fara receptie; SupplierInvoiceMatch.Decision 2 = nota de credit ceruta.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -29,9 +31,9 @@ BEGIN
         UNION ALL
         SELECT g.Number, g.ReceiptDate, g.[Status], p.Name, CONVERT(decimal(19,4), g.NetAmountRon), u.DisplayName,
                CASE WHEN g.[Status] = 3 AND g.IsReversal = 0 AND EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS l
-                         OUTER APPLY (SELECT SUM(k.Qty) AS Qty FROM core.DocumentLink AS k WHERE k.SourceDocumentType = 'Purchasing.GoodsReceipt' AND k.SourceLineId = l.Id
-                                      AND k.ConsumptionGroup = 'INVOICE' AND k.State = 2) AS i
-                         WHERE l.ReceiptId = g.Id AND l.AcceptedQtyBase > ISNULL(i.Qty, 0)) THEN 'NOT_INVOICED' END
+                         CROSS APPLY purch.fn_ReceiptLineInvoicedQty(@CompanyId, l.Id) AS i
+                         WHERE l.ReceiptId = g.Id AND l.AcceptedQtyBase > i.Qty
+                           AND NOT EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS rv WHERE rv.ReversalOfLineId = l.Id)) THEN 'NOT_INVOICED' END
         FROM purch.GoodsReceipt AS g JOIN core.Partner AS p ON p.Id = g.PartnerId LEFT JOIN core.[User] AS u ON u.Id = g.ValidatedBy
         WHERE d.DocType = 'Purchasing.GoodsReceipt' AND g.Id = d.DocId AND g.CompanyId = @CompanyId
         UNION ALL

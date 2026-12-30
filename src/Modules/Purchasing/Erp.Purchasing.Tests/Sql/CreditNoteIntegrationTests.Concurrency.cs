@@ -132,6 +132,12 @@ public sealed partial class CreditNoteIntegrationTests
         Assert.Equal([receivedAll[0], receivedAll[2]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId, receivedAll));
         Assert.Equal([receivedAll[0], order, receivedAll[2]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId, receivedAll, withOrders: true));
 
+        // Nota „se refacturează” validată a eliberat NIR-ul făcut din factură: stornarea ei îl leagă la loc, deci îl blochează și pe el (R218).
+        var (releasedInvoice, released) = await GoodsAfterInvoice(10m);
+        var releasing = await GoodsCredit(releasedInvoice.InvoiceId, CreditNoteReason.ToBeReinvoiced, (releasedInvoice.LineId, 10m));
+        string[] releasedAll = [Source(Receipt, released.Nir.Header.Id), Source(PurchaseDocumentTypes.SupplierInvoice, releasedInvoice.InvoiceId), Note(releasing)];
+        Assert.Equal(releasedAll, await LockedBy(PurchaseDocumentTypes.SupplierInvoice, releasing, releasedAll));
+
         // Documentul altei firme nu blochează nimic, iar în afara unei tranzacții blocarea e refuzată (50028).
         Assert.Empty(await LockedBy(PurchaseDocumentTypes.SupplierInvoice, noteId, all, Database.CompanyId + 1000));
         Assert.Equal(50028, await SqlError(() => Execute("EXEC purch.usp_PurchaseDocument_Lock @CompanyId = @company, @DocumentType = 'Purchasing.GoodsReceipt', @DocumentId = 1",

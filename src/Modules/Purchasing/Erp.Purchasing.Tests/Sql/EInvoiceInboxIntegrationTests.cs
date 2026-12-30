@@ -159,6 +159,51 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         Assert.Equal((PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id, receipt.Lines[0].Id), (after.SourceLineType, after.SourceDocumentId!.Value, after.SourceLineId!.Value));
     }
 
+    /// <summary>
+    /// NIR-ul făcut din factură (R218) nu se propune la altă e-Factura cât factura lui e valabilă, ci lasă loc NIR-ului nefacturat; după stornarea internă a facturii se
+    /// propune din nou.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public async Task A_receipt_made_from_an_invoice_is_proposed_only_after_the_invoice_releases_it()
+    {
+        Permissions.UnionWith([PurchasingPermissions.InvoiceReverse, PurchasingPermissions.ReceiptReverse]);
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var warehouse = await NewWarehouse();
+        var (variant, uom) = await NewStockItem();
+        var code = Unique("IC-FI-");
+        await Send(new SaveSupplierItem(null, supplier, variant, false, code, "Apă plată 5 l", null, uom, null, null, null, true, null, 1, true, null));
+        var open = await ReceiptFrom(await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 10m)), 0, 10m);
+        var vatPct = await Query<decimal>("SELECT [Percent] FROM core.VatRate WHERE Id = @Id", new { Id = open.Lines[0].VatRateId });
+
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 10m, 10m));
+        var invoice = await Send(new GenerateSupplierInvoice(await TransactionId("FF-CF"), [OrderPick(order.Header.Id, order.Lines[0].Id, 10m)],
+            new InvoiceHeaderInput(Unique("FI "), Today, null, null, 4, null, null, null, null, null, null)));
+        await Send(new ValidateSupplierInvoice(invoice.Id));
+        var invoiceLine = (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single().Id;
+        var generated = (await Send(new GenerateGoodsReceipt(await TransactionId("NIR-FF"),
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Id, invoiceLine, 10m, null, null)], null, warehouse))).Single().Id;
+        var h = (await Send(new GetGoodsReceipt(generated))).Header;
+        await Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
+            [CountedLine((await Send(new GetGoodsReceipt(generated))).Lines[0], 10m)], h.RowVersion));
+        await Send(new ValidateGoodsReceipt(generated));
+
+        async Task<long?> Proposed()
+        {
+            var imported = await Send(Upload(Xml(Unique("IC "), fiscal, vatPct, (code, "Apă plată 5 l", 10m, 10m))));
+            return (await Send(new GetInboxItem(Assert.Single(imported.Created)))).Lines.Single().SourceDocumentId;
+        }
+
+        // Cel mai nou NIR e cel făcut din factură, dar e facturat: se propune celălalt; după stornarea lui, niciunul (nici NIR-ul de stornare).
+        Assert.Equal(open.Header.Id, await Proposed());
+        await Send(new ReverseGoodsReceipt(open.Header.Id, null, null, "Recepție greșită"));
+        Assert.Null(await Proposed());
+
+        await Send(new ReverseSupplierInvoice(invoice.Id, "Factură greșită"));
+        Assert.Equal(generated, await Proposed());
+    }
+
     [Fact]
     [Trait("Criteriu", "02.14-I3-A2")]
     public async Task An_invoice_downloaded_from_spv_enters_the_inbox_like_a_manual_upload_and_only_once()

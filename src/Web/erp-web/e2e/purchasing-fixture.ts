@@ -268,6 +268,90 @@ export async function invoiceFromReceipt(page: Page, receiptId: number, qty: num
   return id;
 }
 
+/**
+ * Factura sosita inaintea marfii (validata, cu articolul testului) si NIR-ul facut din ea (NIR-FF), validat, prin API; intoarce Id-urile lor si numarul NIR-ului. NIR-ul
+ * propune chiar cantitatea facturii.
+ */
+export async function invoiceBeforeReceipt(
+  page: Page,
+  data: PurchasingData,
+  qty: number,
+  price: number,
+): Promise<{ invoiceId: number; receiptId: number; receiptNumber: string }> {
+  const headers = await apiHeaders(page);
+  const today = todayRo();
+  const get = async <T>(url: string): Promise<T> => {
+    const response = await page.request.get(url, { headers });
+    expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+    return (await response.json()) as T;
+  };
+  const send = async <T>(url: string, body: unknown): Promise<T> => {
+    const response = await page.request.post(url, { headers, data: body });
+    expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+    return (await response.json()) as T;
+  };
+  const { id: invoiceId } = await send<{ id: number }>('/api/purchasing/invoices', {
+    id: null,
+    transactionTypeId: null,
+    partnerId: data.supplier.id,
+    currencyCode: 'RON',
+    header: {
+      supplierDocNo: `FI ${Date.now().toString(36).toUpperCase()}`,
+      documentDate: today,
+      receivedDate: null,
+      accountingDate: null,
+      eInvoiceStatus: 4,
+      eInvoiceIndexNo: null,
+      supplierTotalAmount: null,
+      dueDate: null,
+      costCenterId: null,
+      projectId: null,
+      notes: null,
+    },
+    lines: [
+      {
+        id: null,
+        itemVariantId: data.variant,
+        uomId: null,
+        qty: String(qty),
+        unitPrice: String(price),
+        discountPct: null,
+        vatRateId: null,
+        vatOperationType: null,
+        deductiblePct: null,
+        costCenterId: null,
+        projectId: null,
+        notes: null,
+        splits: null,
+        nonStockAssetKind: null,
+      },
+    ],
+    vat: null,
+    rowVersion: null,
+  });
+  await send(`/api/purchasing/invoices/${invoiceId}/validate`, {});
+  const { lines } = await get<{ lines: { id: number; qtyBase: string }[] }>(`/api/purchasing/invoices/${invoiceId}`);
+  const transactions = await get<{ id: number; code: string }[]>('/api/core/document-generation/transactions?DocumentType=Purchasing.GoodsReceipt');
+  const transaction = transactions.find((x) => x.code === 'NIR-FF');
+  expect(transaction, 'tranzacția NIR-FF').toBeDefined();
+  const receipts = await send<{ id: number }[]>('/api/purchasing/receipts/generate', {
+    transactionTypeId: transaction?.id,
+    picks: lines.map((l) => ({
+      sourceDocumentType: 'Purchasing.SupplierInvoice',
+      sourceDocumentId: invoiceId,
+      sourceLineId: l.id,
+      qty: l.qtyBase,
+      amount: null,
+      amountRon: null,
+    })),
+    receiptDate: null,
+    warehouseId: data.warehouse,
+  });
+  const receiptId = receipts[0]?.id ?? 0;
+  const { number: receiptNumber } = await send<{ number: string }>(`/api/purchasing/receipts/${receiptId}/validate`, {});
+  return { invoiceId, receiptId, receiptNumber };
+}
+
 /** O factura in ciorna cu o singura linie, pe un articol de serviciu nou, prin API; `kind` 1 = linia e de mijloc fix (imobilizare de preluat). */
 async function serviceInvoiceDraft(page: Page, data: PurchasingData, name: string, qty: number, price: number, kind: number | null, dueDate: string | null) {
   const headers = await apiHeaders(page);

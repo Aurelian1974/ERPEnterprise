@@ -335,6 +335,32 @@ describe('nota de credit din factură', () => {
     expect(screen.queryByRole('button', { name: t('purch.invoice.credit.act.open') })).toBeNull();
   });
 
+  it('linia din care s-a făcut NIR-ul se creditează fără motiv sau, la „se refacturează”, întreagă și cu motivul pe notă (R218)', async () => {
+    const before = line({ qtyBase: '10', sourceDocumentType: 'Purchasing.PurchaseOrder', sourceNumber: 'CF 1', isReceivedAfter: true });
+    show({ ...invoice({ status: 3 }), lines: [before] }, { [GENERATE]: { id: 8, rowVersion: 'N' } }, { [TRANSACTIONS]: transactions });
+    await openNote();
+    type(docNo(), 'NC 1');
+    type(qtyOf('ART'), '4');
+    expect(button('purch.invoice.credit.act.create')).toBeEnabled();
+    type(motive(), '2');
+    expect(screen.getByRole('checkbox', { name: t('purch.invoice.credit.wholeOf', { item: 'ART' }) })).toBeChecked();
+    press('purch.invoice.credit.act.create');
+    await notified('purch.invoice.credit.created');
+    expect(writes.at(-1)).toMatchObject({ body: { picks: [{ sourceLineId: 11, qty: '10' }], header: { creditReason: 2 } } });
+  });
+
+  it('motivul ales pleacă și de pe fișa care nu știe încă de NIR: refuzul îl dă serverul (R218)', async () => {
+    const before = line({ qtyBase: '10', sourceDocumentType: 'Purchasing.PurchaseOrder', sourceNumber: 'CF 1', isReceivedAfter: false });
+    show({ ...invoice({ status: 3 }), lines: [before] }, { [GENERATE]: { id: 8, rowVersion: 'N' } }, { [TRANSACTIONS]: transactions });
+    await openNote();
+    type(docNo(), 'NC 1');
+    type(motive(), '2');
+    type(qtyOf('ART'), '10');
+    press('purch.invoice.credit.act.create');
+    await notified('purch.invoice.credit.created');
+    expect(writes.at(-1)).toMatchObject({ body: { picks: [{ sourceLineId: 11, qty: '10' }], header: { creditReason: 2 } } });
+  });
+
   it('fără tranzacția notei din factură nu se trimite nimic, iar ce s-a scris rămâne', async () => {
     show(byId, {}, { [TRANSACTIONS]: transactions.slice(0, 1) });
     await openNote();

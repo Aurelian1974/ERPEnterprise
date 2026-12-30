@@ -3,8 +3,8 @@ CREATE OR ALTER PROCEDURE purch.usp_GoodsReceipt_Get
     @Id        bigint
 AS
 BEGIN
-    -- NIR-ul cu liniile, randurile de urmarire si sursele (02.04, A4 3.2–3.3). Seturi: antet, linii (cu cota de TVA si cat s-a facturat din cantitatea acceptata),
-    -- urmarire, surse (liniile sursa ale fiecarei linii, cu numarul documentului sursa).
+    -- NIR-ul cu liniile, randurile de urmarire si sursele (02.04, A4 3.2–3.3). Seturi: antet, linii (cu cota de TVA si cat s-a facturat din cantitatea acceptata,
+    -- purch.fn_ReceiptLineInvoicedQty), urmarire, surse (liniile sursa ale fiecarei linii, cu numarul documentului sursa).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -20,14 +20,14 @@ BEGIN
            l.AcceptedQty, l.RefusedQty, l.AcceptedQtyBase, l.UnitPrice, l.DiscountPct, l.VatRateId, vr.[Percent] AS VatPercent, l.NetAmount, l.NetAmountRon, l.VatAmountRon,
            l.UnitCostRon, l.CostCenterId, l.ProjectId, l.CloseSourceRemainder, l.OverToleranceReason, l.Notes, l.PreviousCountedQty,
            CAST(CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS rv WHERE rv.ReversalOfLineId = l.Id) THEN 1 ELSE 0 END AS bit) AS IsReversed,
-           ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceLineId = l.Id
-                     AND d.ConsumptionGroup = 'INVOICE' AND d.State = 2), 0) AS InvoicedBase, it.IsStockable, l.NonStockAssetKind
+           CAST(i.Qty AS decimal(19,6)) AS InvoicedBase, it.IsStockable, l.NonStockAssetKind
     FROM purch.GoodsReceiptLine AS l
     JOIN purch.GoodsReceipt AS r ON r.Id = l.ReceiptId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS it ON it.Id = v.ItemId
     JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
     JOIN core.VatRate AS vr ON vr.Id = l.VatRateId
+    CROSS APPLY purch.fn_ReceiptLineInvoicedQty(@CompanyId, l.Id) AS i
     WHERE r.Id = @Id AND r.CompanyId = @CompanyId
     ORDER BY l.LineNumber;
 

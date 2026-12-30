@@ -60,12 +60,19 @@ public sealed class GoodsReceiptLinkSource(IDbSession session) : ILinkableDocume
     {
         ArgumentNullException.ThrowIfNull(documentIds);
         var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_GoodsReceipt_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
+        // Marfa facturata inaintea receptiei (NIR-ul facut din factura) nu se mai factureaza o data; dupa nota „se refactureaza” sau stornarea facturii, da (R218).
+        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit)
+        {
+            GroupQty = r.InvoicedBefore == 0m ? null : new Dictionary<string, decimal>(StringComparer.Ordinal)
+            {
+                [PurchaseConsumptionGroups.Invoice] = Math.Max(0m, r.Qty - r.InvoicedBefore),
+            },
+        })];
     }
 
     private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
-    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
+    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit, decimal InvoicedBefore);
 }
 
 /// <summary>Cate avize au fost create cu o tranzactie: o tranzactie folosita nu-si schimba comportamentul (Nucleu 3.6.1, 50047).</summary>
@@ -93,8 +100,10 @@ public sealed class GoodsReceiptReader(IGoodsReceiptStore store, ICurrentContext
             return null;
         }
 
-        var accepted = detail.Lines.Sum(l => l.AcceptedQtyBase);
-        var invoiced = detail.Lines.Sum(l => Math.Min(l.InvoicedBase, l.AcceptedQtyBase));
+        // Procentul facturat, ca in lista (purch.usp_GoodsReceipt_List): fara liniile stornate.
+        var kept = detail.Lines.Where(l => !l.IsReversed).ToList();
+        var accepted = kept.Sum(l => l.AcceptedQtyBase);
+        var invoiced = kept.Sum(l => Math.Min(l.InvoicedBase, l.AcceptedQtyBase));
         return new GoodsReceiptSummaryDto(detail.Header.Id, detail.Header.Number, detail.Header.PartnerId, detail.Header.WarehouseId, detail.Header.ReceiptDate, detail.Header.Status,
             detail.Header.CurrencyCode, detail.Header.NetAmount, detail.Header.NetAmountRon, accepted == 0m ? 0m : invoiced * 100m / accepted, false);
     }
@@ -147,6 +156,22 @@ public sealed class PostReceiptEvents(IDbSession session, Erp.Finance.Contracts.
     {
         session.RequireTransaction();
         return evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReceptieNIRValidata), evt.CompanyId, evt.Accounting, ct);
+    }
+}
+
+/// <summary>
+/// Contarea TVA-ului neexigibil al marfii redevenite nefacturate (A4 5.1; R218): „4428 = 408” la stornarea interna a facturii din care s-a facut NIR-ul, cu minus la
+/// stornarea acelui NIR.
+/// </summary>
+public sealed class PostUninvoicedReceiptVatEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting)
+    : IIntegrationEventHandler<TvaReceptieNefacturata>
+{
+    public Task HandleAsync(TvaReceptieNefacturata evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null || evt.Accounting.Components.Count == 0
+            ? Task.CompletedTask
+            : accounting.PostAsync(evt.EventId, nameof(TvaReceptieNefacturata), evt.CompanyId, evt.Accounting, ct);
     }
 }
 

@@ -10,6 +10,7 @@ BEGIN
     --   2. cate NIR-uri au fost validate cu data receptiei @Today (ziua Romaniei, data de aplicatie: NET-29) si valoarea lor, pe monede;
     --   3. ultimele 10 NIR-uri validate sau stornate, cu procentul facturat ca in purch.usp_GoodsReceipt_List.
     -- Furnizorul e cel efectiv (SP-24): NIR-ul unui furnizor unit in altul se arata la cel pastrat. Un NIR nevalidat nu are nimic facturat: InvoicedPct = 0 in setul 1.
+    -- Cifrele (SP-29): GoodsReceipt.[Status] 1 = ciorna, 2 = in numarare, 3 = validat, 4 = stornat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -36,10 +37,9 @@ BEGIN
     JOIN core.Partner AS p ON p.Id = COALESCE(e.EffectivePartnerId, r.PartnerId)
     CROSS APPLY (
         SELECT ISNULL(SUM(q.Accepted), 0) AS Accepted, ISNULL(SUM(q.Invoiced), 0) AS Invoiced
-        FROM (SELECT l.AcceptedQtyBase AS Accepted,
-                     ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d WHERE d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceLineId = l.Id
-                               AND d.ConsumptionGroup = 'INVOICE' AND d.State = 2), 0) AS Invoiced
-              FROM purch.GoodsReceiptLine AS l WHERE l.ReceiptId = r.Id) AS q) AS x
+        FROM (SELECT l.AcceptedQtyBase AS Accepted, i.Qty AS Invoiced
+              FROM purch.GoodsReceiptLine AS l CROSS APPLY purch.fn_ReceiptLineInvoicedQty(@CompanyId, l.Id) AS i
+              WHERE l.ReceiptId = r.Id AND NOT EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS rv WHERE rv.ReversalOfLineId = l.Id)) AS q) AS x
     WHERE r.CompanyId = @CompanyId AND r.[Status] IN (3, 4) AND r.WarehouseId IN (SELECT w.Id FROM @WarehouseIds AS w)
     ORDER BY r.ReceiptDate DESC, r.Id DESC;
 END;

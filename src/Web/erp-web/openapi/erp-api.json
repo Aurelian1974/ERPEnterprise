@@ -198872,6 +198872,10 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "isReceivedAfter": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

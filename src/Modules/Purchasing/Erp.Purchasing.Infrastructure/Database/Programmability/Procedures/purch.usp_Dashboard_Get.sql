@@ -5,6 +5,11 @@ CREATE OR ALTER PROCEDURE purch.usp_Dashboard_Get
 AS
 BEGIN
     -- Tabloul de bord al achizitiilor (02.04 A7 3.8): indicatorii (primul set) si alertele (al doilea set). @BuyerId: doar furnizorii atribuiti achizitorului.
+    -- Receptiile nefacturate se socotesc ca in purch.usp_ReceivedNotInvoiced (R218): cu purch.fn_ReceiptLineInvoicedQty si fara liniile stornate.
+    -- Cifrele (SP-29): PurchaseOrder.[Status] 3 = confirmata, 4 = inchisa, 5 = aprobata, 6 = trimisa; SupplierInvoice.[Status] 3 si GoodsReceipt.[Status] 3 = validat;
+    -- ImportShipment.[Status] sub 6 = dosar deschis (6 = costuri complete); SupplierPriceList.[Status] 2 = activa; SupplierEvaluation.[Status] 1 = ciorna, 2 = trimisa la
+    -- aprobare, 3 = validata; SupplierEvaluationAction.[Status] 3 = inchisa; LeadTimeProposal.[Status] 1 = deschisa; SupplierPerformanceMonth.Class 3 = C, 9 = date
+    -- insuficiente. Kind, la al doilea set.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -23,11 +28,11 @@ BEGIN
               AND (@BuyerId IS NULL OR o.PartnerId IN (SELECT PartnerId FROM @P))) AS LateDeliveries,
         (SELECT COUNT(*) FROM purch.SupplierInvoice AS i WHERE i.CompanyId = @CompanyId AND i.[Status] = 3 AND i.PaymentBlockReason IS NOT NULL
             AND (@BuyerId IS NULL OR i.PartnerId IN (SELECT PartnerId FROM @P))) AS BlockedInvoices,
-        CONVERT(decimal(19,4), ISNULL((SELECT SUM(gl.NetAmountRon * (gl.AcceptedQtyBase - ISNULL(k.Qty, 0)) / gl.AcceptedQtyBase)
+        CONVERT(decimal(19,4), ISNULL((SELECT SUM(gl.NetAmountRon * CAST(gl.AcceptedQtyBase - k.Qty AS decimal(19,6)) / gl.AcceptedQtyBase)
             FROM purch.GoodsReceipt AS g JOIN purch.GoodsReceiptLine AS gl ON gl.ReceiptId = g.Id
-            OUTER APPLY (SELECT SUM(x.Qty) AS Qty FROM core.DocumentLink AS x WHERE x.SourceDocumentType = 'Purchasing.GoodsReceipt' AND x.SourceLineId = gl.Id
-                         AND x.ConsumptionGroup = 'INVOICE' AND x.State = 2) AS k
-            WHERE g.CompanyId = @CompanyId AND g.[Status] = 3 AND g.IsReversal = 0 AND gl.AcceptedQtyBase > ISNULL(k.Qty, 0)
+            CROSS APPLY purch.fn_ReceiptLineInvoicedQty(@CompanyId, gl.Id) AS k
+            WHERE g.CompanyId = @CompanyId AND g.[Status] = 3 AND g.IsReversal = 0 AND gl.AcceptedQtyBase > k.Qty
+              AND NOT EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS rv WHERE rv.ReversalOfLineId = gl.Id)
               AND (@BuyerId IS NULL OR g.PartnerId IN (SELECT PartnerId FROM @P))), 0)) AS UnbilledReceiptsRon,
         (SELECT COUNT(*) FROM purch.ImportShipment AS s WHERE s.CompanyId = @CompanyId AND s.[Status] < 6) AS OpenImports,
         CONVERT(decimal(19,4), ISNULL((SELECT SUM(r.IncumbentValueRon - r.AwardedValueRon) FROM purch.Rfq AS r WHERE r.CompanyId = @CompanyId AND r.IncumbentValueRon IS NOT NULL

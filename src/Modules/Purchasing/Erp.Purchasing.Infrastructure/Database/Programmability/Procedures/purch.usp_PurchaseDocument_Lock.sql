@@ -7,7 +7,8 @@ AS
 BEGIN
     -- Blocarea documentelor atinse de validarea sau de stornarea unui document (02.04, A5 4.11; R210): se ia la inceputul comenzii, in tranzactia ei, inaintea
     -- primei citiri si inaintea setarilor si a seriei, ca documentul si cantitatile surselor (facturat, returnat, creditat) sa ramana neschimbate pana la commit.
-    -- O folosesc salvarea ciornei, validarea si stornarea facturii sau a notei de credit, validarea si stornarea returului si stornarea NIR-ului; ordinea e aceeasi in toate:
+    -- O folosesc salvarea ciornei, validarea si stornarea facturii sau a notei de credit, decizia pe o diferenta a facturii (R217), validarea si stornarea returului si
+    -- stornarea NIR-ului; ordinea e aceeasi in toate:
     -- ciorna proprie, apoi documentele sursa in ordinea cheilor (core.usp_DocumentLink_Lock, aceeasi blocare ca la consumul, reactivarea si inchiderea liniilor),
     -- apoi restul, inclusiv numarul documentului furnizorului (UX_SupplierInvoice_SupplierDoc), a carui verificare blocheaza si numarul vecin.
     -- @DocumentType: 'Purchasing.SupplierInvoice' = orice rand din purch.SupplierInvoice (factura, avans, nota de credit), 'Purchasing.SupplierReturn' = returul,
@@ -16,12 +17,13 @@ BEGIN
     --     se blocheaza mai tarziu, in procedura de scriere, dupa blocarea surselor;
     --   - documentul insusi, NIR-urile, facturile (si avansurile regularizate) si retururile din care vin liniile lui;
     --   - NIR-urile din spatele liniilor de factura sau de retur creditate si cele facute din factura insasi sau din linia de factura creditata (factura sosita
-    --     inaintea marfii), ca nota din factura, cea din retur, returul si stornarea facturii pe aceeasi marfa sa se astepte;
+    --     inaintea marfii), ca nota din factura, cea din retur, returul si stornarea facturii pe aceeasi marfa sa se astepte; la fel NIR-urile eliberate de nota
+    --     „se refactureaza” insasi, pe care stornarea ei le leaga la loc (R218);
     --   - comenzile surse, numai cu @WithOrders = 1 (salvarea ciornei, care le consuma din nou). La validare consumul lor e deja verificat.
     -- Documentul lipsa sau al altei firme nu blocheaza nimic; il refuza handlerul.
     -- Fara tranzactie: 50028; asteptarea depasita: 50006.
     -- Cifrele: SupplierInvoice.[Status] 1 = ciorna, 2 = in aprobare; SupplierInvoice.DocKind 3 = nota de credit; SupplierReturn.[Status] 1 = ciorna;
-    -- core.DocumentLink.State 1 = legatura in ciorna, 2 = legatura activa.
+    -- core.DocumentLink.State 0 = legatura inactiva, 1 = in ciorna, 2 = activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -63,6 +65,11 @@ BEGIN
         FROM core.DocumentLink AS d
         WHERE d.SourceDocumentType = 'Purchasing.SupplierInvoice' AND d.SourceDocumentId = @DocumentId AND d.ConsumptionGroup = 'RECEIVE' AND d.CompanyId = @CompanyId
           AND d.DestDocumentType = 'Purchasing.GoodsReceipt' AND d.State IN (1, 2)
+        UNION
+        SELECT 'Purchasing.GoodsReceipt', d.DestDocumentId
+        FROM core.DocumentLink AS d
+        WHERE d.CompanyId = @CompanyId AND d.DeactivatedByDocumentType = 'Purchasing.SupplierCreditNote' AND d.DeactivatedByDocumentId = @DocumentId
+          AND d.DestDocumentType = 'Purchasing.GoodsReceipt' AND d.State = 0
         UNION
         SELECT 'Purchasing.GoodsReceipt', gl.ReceiptId
         FROM Line AS l

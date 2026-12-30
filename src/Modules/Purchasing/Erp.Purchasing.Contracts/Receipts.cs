@@ -120,6 +120,18 @@ public sealed record ReceptieNIRStornata(long ReceiptId, long ReversalReceiptId,
     public AccountingPayload? Accounting { get; init; }
 }
 
+/// <summary>
+/// TvaReceptieNefacturata v1 (A4 5.1; R218): marfa facturată înaintea recepției (NIR-ul făcut din factură) redevine nefacturată când factura e stornată intern, deci
+/// TVA-ul liniilor NIR-ului trece pe neexigibil, „4428 = 408” (componenta Vat, cum l-ar fi pus NIR-ul). Stornarea acelui NIR îl scoate, cu suma cu minus. La nota de
+/// credit „se refacturează” TVA-ul îl duce nota. Consumator: C2.
+/// </summary>
+public sealed record TvaReceptieNefacturata(long ReceiptId, string ReceiptNumber, int PartnerId, DateOnly AccountingDate) : IntegrationEvent, IAccountable
+{
+    public const string DocumentType = "Purchasing.ReceiptVat";
+
+    public AccountingPayload? Accounting { get; init; }
+}
+
 /// <summary>Codurile API ale recepției (A4 7), pentru clienții API.</summary>
 public static class PurchaseReceiptErrorCodes
 {

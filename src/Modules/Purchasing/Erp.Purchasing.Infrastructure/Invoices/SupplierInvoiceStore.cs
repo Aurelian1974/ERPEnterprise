@@ -85,6 +85,12 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             ExcludeId = excludeNoteId,
         }, ct)).ConfigureAwait(false)];
 
+    public async Task<IReadOnlyList<InvoiceReceiptLink>> GetReceiptLinksAsync(int companyId, IReadOnlyCollection<long> invoiceLineIds, long? releasedByNoteId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<InvoiceReceiptLink>(session.Proc("purch.usp_SupplierInvoice_ReceiptLinks", new
+        {
+            CompanyId = companyId, InvoiceLineIds = Tvp.Ids(invoiceLineIds.Distinct(), "core.BigIdList"), NoteId = releasedByNoteId,
+        }, ct)).ConfigureAwait(false)];
+
     public async Task<IReadOnlyDictionary<long, long>> SetCreditedInvoicesAsync(int companyId, long noteId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(long LineId, long InvoiceId)>(session.Proc("purch.usp_SupplierInvoice_CreditedInvoices", new { CompanyId = companyId, Id = noteId }, ct))
             .ConfigureAwait(false)).ToDictionary(r => r.LineId, r => r.InvoiceId);
@@ -274,19 +280,33 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
         ArgumentNullException.ThrowIfNull(documentIds);
         var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierInvoice_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct))
             .ConfigureAwait(false);
-        // Registrul de imobilizări preia din linie numai bucățile necreditate de furnizor (R214); nota de credit pleacă de la toată cantitatea.
-        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit)
+        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit) { GroupQty = GroupQty(r) })];
+    }
+
+    /// <summary>
+    /// Registrul de imobilizări preia din linie numai bucățile necreditate de furnizor (R214), iar din linia creditată „se refacturează” nu se mai face alt NIR (R218);
+    /// nota de credit pleacă de la toată cantitatea.
+    /// </summary>
+    private static Dictionary<string, decimal>? GroupQty(LineRow r)
+    {
+        var groups = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        if (r.CreditedAssetQty != 0m)
         {
-            GroupQty = r.CreditedAssetQty == 0m ? null : new Dictionary<string, decimal>(StringComparer.Ordinal)
-            {
-                [PurchaseConsumptionGroups.AssetIn] = r.Qty - r.CreditedAssetQty, [PurchaseConsumptionGroups.CipIn] = r.Qty - r.CreditedAssetQty,
-            },
-        })];
+            groups[PurchaseConsumptionGroups.AssetIn] = r.Qty - r.CreditedAssetQty;
+            groups[PurchaseConsumptionGroups.CipIn] = r.Qty - r.CreditedAssetQty;
+        }
+
+        if (r.ReinvoicedQty != 0m)
+        {
+            groups[PurchaseConsumptionGroups.Receive] = r.Qty - r.ReinvoicedQty;
+        }
+
+        return groups.Count == 0 ? null : groups;
     }
 
     private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
-    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit, decimal CreditedAssetQty);
+    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit, decimal CreditedAssetQty, decimal ReinvoicedQty);
 }
 
 /// <summary>Câte facturi au fost create cu o tranzacție (Nucleu 3.6.1, 50047).</summary>

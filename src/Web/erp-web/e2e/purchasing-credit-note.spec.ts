@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { signInFirstTime } from './helpers';
-import { assetInvoice, company, invoiceFromReceipt, purchasingData, validatedReceipt } from './purchasing-fixture';
+import { assetInvoice, company, invoiceBeforeReceipt, invoiceFromReceipt, purchasingData, validatedReceipt } from './purchasing-fixture';
 
 test('nota de credit din factura de furnizor: motivul pe liniile din NIR, „se refacturează” numai pe linia întreagă, apoi NIR-ul se facturează din nou', async ({
   page,
@@ -56,6 +56,38 @@ test('nota de credit din factura de furnizor: motivul pe liniile din NIR, „se 
   // NIR-ul a redevenit facturabil: o factură nouă pe toată cantitatea lui se generează și se validează.
   const again = await invoiceFromReceipt(page, receiptId, 10);
   expect(again).toBeGreaterThan(invoiceId);
+});
+
+test('factura sosită înaintea mărfii: nota „se refacturează” ia linia întreagă, iar NIR-ul făcut din ea se facturează din nou', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+  const data = await purchasingData(page);
+  const { invoiceId, receiptId, receiptNumber } = await invoiceBeforeReceipt(page, data, 10, 12.5);
+
+  await page.goto(`/achizitii/facturi/${invoiceId}`);
+  await page.getByRole('button', { name: 'Notă de credit', exact: true }).click();
+  await page.getByLabel('Numărul notei furnizorului').fill(`NC ${Date.now().toString(36).toUpperCase()}`);
+  // Fără motiv, linia se creditează pe cantitate, ca înainte; „se refacturează” o ia întreagă.
+  await page.getByLabel(`Cantitatea de creditat pentru ${data.itemCode}`).fill('4');
+  const create = page.getByRole('button', { name: 'Creează nota de credit' });
+  await expect(create).toBeEnabled();
+  await page.getByRole('combobox', { name: /^Motivul/ }).selectOption({ label: 'Se refacturează' });
+  await expect(page.getByRole('checkbox', { name: `Creditează toată linia ${data.itemCode}` })).toBeChecked();
+  await create.click();
+
+  await expect(page).toHaveURL(new RegExp(`/achizitii/facturi/(?!${invoiceId}$)\\d+$`));
+  await expect(page.getByText('motiv: Se refacturează')).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(data.itemCode) })).toContainText('-10');
+  await page.getByRole('button', { name: 'Validează factura' }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
+
+  // NIR-ul, fără să fie stornat, a redevenit facturabil: factura nouă pe toată cantitatea lui se generează, se validează și îl arată ca sursă.
+  const again = await invoiceFromReceipt(page, receiptId, 10);
+  await page.goto(`/achizitii/facturi/${again}`);
+  const line = page.getByRole('row', { name: new RegExp(data.itemCode) });
+  await expect(line).toContainText('125,00');
+  await expect(line).toContainText(receiptNumber);
 });
 
 test('reducerea de preț pe factura de furnizor: valoarea fără TVA pe linia de marfă, apoi corecția costului pe nota validată', async ({ page }) => {

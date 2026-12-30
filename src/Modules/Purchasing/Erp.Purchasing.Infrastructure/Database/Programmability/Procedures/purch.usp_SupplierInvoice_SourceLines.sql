@@ -7,16 +7,17 @@ BEGIN
     -- comanda (FF-CF, linia comenzii trimise sau confirmate, cu pretul confirmat daca exista), din factura validata (FS-FF, cu tipul TVA, procentul deductibil si felul liniei)
     -- sau din returul validat (FS-RT, la pretul cerut furnizorului). @Picks = JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}
     -- (cantitatea de baza aleasa in asistent). Doar documentele firmei; furnizorul, moneda si cursul vin din document. Stornarea unui retur nu e sursa (R216).
+    -- AlreadyInvoicedAtReceipt 1 = linia de NIR e legata activ de factura din care s-a facut (NIR-FF), deci nu are TVA pe 4428; dupa nota „se refactureaza” sau dupa
+    -- stornarea interna a facturii e 0, iar linia se factureaza ca orice NIR (R218).
     -- Cifrele (SP-29): SupplierInvoice.[Status] 3 si SupplierReturn.[Status] 3 = validat; SupplierInvoice.DocKind 1 = factura, 2 = avans; LineKind 1 = marfa (linia din
-    -- retur); NonStockAssetKind 0 = nu e imobilizare; AlreadyInvoicedAtReceipt 1 = NIR facut din factura.
+    -- retur); NonStockAssetKind 0 = nu e imobilizare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
     SELECT p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, p.Qty AS PickQtyBase, l.ItemVariantId, l.UomId, l.UomFactor, l.UnitPrice, l.DiscountPct, l.VatRateId,
            l.CostCenterId, l.ProjectId, r.PartnerId, r.CurrencyCode, r.ExchangeRate, it.IsStockable, r.Number AS SourceNumber,
            CASE WHEN l.AcceptedQtyBase = 0 THEN CAST(0 AS decimal(19,6)) ELSE CONVERT(decimal(19,6), l.VatAmountRon / l.AcceptedQtyBase) END AS ReceiptVatPerBaseRon,
-           CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLineSource AS s WHERE s.LineId = l.Id AND s.SourceDocumentType = 'Purchasing.SupplierInvoice') THEN 1 ELSE 0 END
-               AS AlreadyInvoicedAtReceipt,
+           CASE WHEN EXISTS (SELECT 1 FROM purch.fn_ReceiptLineInvoicedBefore(@CompanyId, l.Id) AS b WHERE b.Qty > 0) THEN 1 ELSE 0 END AS AlreadyInvoicedAtReceipt,
            CAST(NULL AS varchar(10)) AS VatOperationType, CAST(NULL AS decimal(5,2)) AS DeductiblePct, CAST(NULL AS tinyint) AS LineKind,
            l.NonStockAssetKind,
            CASE WHEN l.AcceptedQtyBase = 0 THEN CAST(0 AS decimal(19,6)) ELSE CONVERT(decimal(19,6), l.NetAmountRon / l.AcceptedQtyBase) END AS ReceiptNetPerBaseRon

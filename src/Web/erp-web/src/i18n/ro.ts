@@ -6826,10 +6826,11 @@ export const ro = {
   'purch.invoice.credit.reason.3': 'Reducere de preț',
   'purch.invoice.credit.reasonOf': 'motiv: {reason}',
   'purch.invoice.credit.hint.none':
-    'Motivul se cere pentru liniile din NIR și pentru reducerea de preț. Marfa returnată se creditează din retur, iar prețul greșit cu motivul „Reducere de preț”. Linia de imobilizare facturată fără NIR se creditează pe bucăți, cât nu e preluată în registru.',
+    'Motivul se cere pentru liniile venite din NIR și pentru reducerea de preț. Dacă marfa a fost facturată înaintea recepției, alegeți „Se refacturează” numai când furnizorul o facturează din nou. Marfa returnată se creditează din retur, iar prețul greșit cu motivul „Reducere de preț”. Linia de imobilizare facturată fără NIR se creditează pe bucăți, cât nu e preluată în registru.',
   'purch.invoice.credit.hint.1':
     'Pe liniile din NIR, „Facturat în plus” creditează cel mult cantitatea facturată peste recepție. Marfa returnată se creditează din retur, iar prețul greșit cu motivul „Reducere de preț”.',
-  'purch.invoice.credit.hint.2': '„Se refacturează” creditează liniile din NIR numai întregi; NIR-ul redevine facturabil la validarea notei.',
+  'purch.invoice.credit.hint.2':
+    '„Se refacturează” creditează numai întregi liniile venite din NIR și cele din care s-a făcut un NIR; NIR-ul redevine facturabil la validarea notei.',
   'purch.invoice.credit.hint.3':
     '„Reducere de preț” scade valoarea liniilor de marfă recepționate, fără cantitate. La validarea notei se corectează și costul mărfii: în stoc, iar pentru marfa ieșită, pe cheltuială. Se poate și pe liniile de imobilizare nepreluate încă în registru.',
   'purch.invoice.credit.col.net': 'Facturat, fără TVA ({currency})',

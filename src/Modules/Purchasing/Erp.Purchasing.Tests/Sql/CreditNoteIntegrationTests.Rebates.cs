@@ -494,7 +494,7 @@ public sealed partial class CreditNoteIntegrationTests
             Assert.Contains($"peste costul ei de acum, {cost} lei", refused.Message, StringComparison.Ordinal);
         }
 
-        var partial = await ReceivedAfterInvoice(10m, 6m);
+        var partial = await ReceivedAfterInvoice(10m, delivered: 6m);
         var six = await ValidatedReceipt(partial.ReceiptId, 6m);
         await Refuses(partial.InvoiceId, partial.LineId, 70m, "60,00");
         await Rebate(partial.InvoiceId, (partial.LineId, 60m));
@@ -542,7 +542,7 @@ public sealed partial class CreditNoteIntegrationTests
         Assert.Equal(0m, await StockOf(goods));
 
         // Primite 6 din 10, reducere, apoi restul de 4: al doilea NIR a intrat la prețul facturii, fără corecție.
-        var partial = await ReceivedAfterInvoice(10m, 6m);
+        var partial = await ReceivedAfterInvoice(10m, delivered: 6m);
         var early = await ValidatedReceipt(partial.ReceiptId, 6m);
         await Rebate(partial.InvoiceId, (partial.LineId, 12m));
         var generated = await Send(new GenerateGoodsReceipt(await TransactionId("NIR-FF"),

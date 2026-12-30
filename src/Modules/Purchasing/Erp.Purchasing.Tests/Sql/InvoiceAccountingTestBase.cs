@@ -38,7 +38,7 @@ public abstract class InvoiceAccountingTestBase(PurchasingDatabase database) : R
         var draft = await Send(new GetGoodsReceipt(receiptId));
         var h = draft.Header;
         await Send(new SaveGoodsReceipt(h.Id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
-            [CountedLine(draft.Lines[0], qty)], h.RowVersion));
+            [CountedLine(draft.Lines[0], qty, "Primit în plus")], h.RowVersion));
         await Send(new ValidateGoodsReceipt(h.Id));
         return await Send(new GetGoodsReceipt(h.Id));
     }
@@ -56,7 +56,7 @@ public abstract class InvoiceAccountingTestBase(PurchasingDatabase database) : R
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """, new { Database.CompanyId, Code = Unique("CC") });
 
-    /// <summary>Contează, ca procesatorul outbox-ului, mișcările de stoc, NIR-urile, retururile și facturile de până acum (consumatori idempotenți).</summary>
+    /// <summary>Contează, ca procesatorul outbox-ului, mișcările de stoc, NIR-urile (și stornările lor), retururile și facturile de până acum (consumatori idempotenți).</summary>
     protected async Task PostAccounting()
     {
         foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.MiscareStocValidata' ORDER BY Id"))
@@ -69,6 +69,18 @@ public abstract class InvoiceAccountingTestBase(PurchasingDatabase database) : R
         {
             var evt = JsonSerializer.Deserialize<ReceptieNIRValidata>(payload, Json)!;
             await InTransaction(sp => ActivatorUtilities.CreateInstance<PostReceiptEvents>(sp).HandleAsync(evt, Ct));
+        }
+
+        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.ReceptieNIRStornata' ORDER BY Id"))
+        {
+            var evt = JsonSerializer.Deserialize<ReceptieNIRStornata>(payload, Json)!;
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostReceiptReversalEvents>(sp).HandleAsync(evt, Ct));
+        }
+
+        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.TvaReceptieNefacturata' ORDER BY Id"))
+        {
+            var evt = JsonSerializer.Deserialize<TvaReceptieNefacturata>(payload, Json)!;
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostUninvoicedReceiptVatEvents>(sp).HandleAsync(evt, Ct));
         }
 
         foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.ReturFurnizorValidat' ORDER BY Id"))

@@ -67,7 +67,8 @@ public sealed record ReceiptSourceLine(string SourceDocumentType, long SourceDoc
 /// <summary>Sursa unei linii de NIR, scrisa la generare (usp_GoodsReceipt_SetSources) si citita la refacerea legaturilor.</summary>
 public sealed record ReceiptLineSource(long LineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId);
 
-public sealed record ReceiptSourceRow(long DestLineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal DraftQty);
+/// <summary>Sursa unei linii de NIR, cu legaturile ei in ciorna (<c>DraftQty</c>) si active (<c>ActiveQty</c>), in UM de baza.</summary>
+public sealed record ReceiptSourceRow(long DestLineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal DraftQty, decimal ActiveQty = 0m);
 
 public sealed record ReceiptTrackingInput(short? Seq, decimal Qty, string? LotCode, DateOnly? ProductionDate, DateOnly? ExpiryDate, string? SerialNo, string? Gs1Raw);
 

@@ -5,6 +5,7 @@ const PATHS: Readonly<Record<string, string>> = {
   'Sales.CustomerReturn': '/vanzari/retururi/',
   'Purchasing.SupplierInvoice': '/achizitii/facturi/',
   'Purchasing.GoodsReceipt': '/achizitii/receptii/',
+  'Purchasing.ReceiptVat': '/achizitii/receptii/',
   'Purchasing.SupplierReturn': '/achizitii/retururi/',
   'Purchasing.ImportCustomsDeclaration': '/achizitii/dvi/',
 };

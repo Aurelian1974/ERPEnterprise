@@ -111,6 +111,8 @@ public sealed class GoodsReceiptReversalIntegrationTests(PurchasingDatabase data
             [OrderPick(order.Header.Id, order.Lines[0].Id, 10m), OrderPick(order.Header.Id, order.Lines[1].Id, 20m)], null, null));
         var draft = await Receipt(generated.Single().Id);
         await SaveCounted(draft, 10m, null, CountedLine(draft.Lines[1], 20m));
+        Permissions.UnionWith([PurchasingPermissions.DashboardView, PurchasingPermissions.ReportView]);
+        var none = (await Send(new GetPurchasingDashboard())).Kpis.UnbilledReceiptsRon;
         await Send(new ValidateGoodsReceipt(draft.Header.Id));
         var receipt = await Receipt(draft.Header.Id);
 
@@ -124,6 +126,17 @@ public sealed class GoodsReceiptReversalIntegrationTests(PurchasingDatabase data
         var reversal = await Receipt(reversed.ReversalId);
         Assert.Equal(60m, reversal.Header.NetAmountRon);
         Assert.Equal(20m, reversal.Lines.Single().AcceptedQty);
+
+        // Linia stornată nu mai așteaptă factură (R218): tabloul de bord numără numai linia rămasă, iar după factura ei NIR-ul e facturat 100% și nu mai e „nefacturat”.
+        async Task<(decimal, string?, decimal, decimal, decimal)> Waiting() => ((await Send(new GetPurchasingDashboard())).Kpis.UnbilledReceiptsRon - none,
+            (await Send(new GetDocumentTrace(PurchaseDocumentTypes.GoodsReceipt, receipt.Header.Id))).Nodes.Single(n => n.Depth == 0).Pending,
+            (await Send(new ListGoodsReceipts(null, supplier, null, null, null))).Single(r => r.Id == receipt.Header.Id).InvoicedPct,
+            (await Send(new GetGoodsReceiptsToday())).Recent.Single(r => r.Id == receipt.Header.Id).InvoicedPct,
+            (await WithService<IGoodsReceiptReader, GoodsReceiptSummaryDto?>(r => r.GetAsync(receipt.Header.Id, Ct)))!.InvoicedPct);
+        Assert.Equal((50m, "NOT_INVOICED", 0m, 0m, 0m), await Waiting());
+        await LinkTo(receipt, "INVOICE", receipt.Lines[0].Id);
+        Assert.Equal((0m, null, 100m, 100m, 100m), await Waiting());
+        await Execute("UPDATE core.DocumentLink SET State = 0 WHERE DestDocumentType = 'Purchasing.SupplierInvoice' AND DestDocumentId = @Id", new { Id = InvoiceOf(receipt) });
 
         // Doar linia 2 a redevenit disponibilă pe comandă; linia stornată nu se mai storneaza, iar cea rămasă se poate storna separat.
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.DocumentLink WHERE DestDocumentType = 'Purchasing.GoodsReceipt' AND DestDocumentId = @Id AND State = 2", new { Id = receipt.Header.Id }));
@@ -155,13 +168,13 @@ public sealed class GoodsReceiptReversalIntegrationTests(PurchasingDatabase data
         Assert.False((await Seen(PurchaseDocumentTypes.PurchaseOrder, order.Header.Id)).IsCancelled);
     }
 
-    /// <summary>O legătură activă a liniilor NIR-ului ca sursă, în grupul dat (factura A5 și returul nu sunt încă implementate aici).</summary>
-    private Task LinkTo(GoodsReceiptDetail receipt, string group) => Execute("""
+    /// <summary>O legătură activă a liniilor NIR-ului (sau numai a uneia) ca sursă, în grupul dat (factura A5 și returul nu sunt încă implementate aici).</summary>
+    private Task LinkTo(GoodsReceiptDetail receipt, string group, long? lineId = null) => Execute("""
         INSERT INTO core.DocumentLink (CompanyId, SourceModule, SourceDocumentType, SourceDocumentId, SourceLineId, DestModule, DestDocumentType, DestDocumentId, DestLineId,
                                        TransactionTypeId, ConsumptionGroup, Qty, State, CreatedBy)
         SELECT @C, 'purch', 'Purchasing.GoodsReceipt', @Id, l.Id, 'purch', 'Purchasing.SupplierInvoice', @Invoice, 1, (SELECT TOP (1) Id FROM core.TransactionType), @G, l.AcceptedQtyBase, 2, 1
-        FROM purch.GoodsReceiptLine AS l WHERE l.ReceiptId = @Id
-        """, new { C = Database.CompanyId, Id = receipt.Header.Id, Invoice = InvoiceOf(receipt), G = group });
+        FROM purch.GoodsReceiptLine AS l WHERE l.ReceiptId = @Id AND l.Id = ISNULL(@Line, l.Id)
+        """, new { C = Database.CompanyId, Id = receipt.Header.Id, Invoice = InvoiceOf(receipt), G = group, Line = lineId });
 
     /// <summary>Un identificator de factura inexistent, numai al NIR-ului dat: legaturile altor NIR-uri nu ajung pe acelasi drum.</summary>
     private static long InvoiceOf(GoodsReceiptDetail receipt) => 900_000_000L + receipt.Header.Id;

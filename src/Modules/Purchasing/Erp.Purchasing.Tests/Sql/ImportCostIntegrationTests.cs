@@ -293,6 +293,22 @@ public sealed class ImportCostIntegrationTests(PurchasingDatabase database) : Re
         // Stornarea DVI-ului consumat de un NIR validat e refuzată (53661).
         Assert.Equal(ImportErrorCodes.CustomsReversalHasReceipt, (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new ReverseCustomsDeclaration(h.Id)))).Code);
         Assert.NotNull(nir.Number);
+
+        // Factura stornată intern după NIR-ul de import (A5 4.11, R218): marfa redevine nefacturată la valoarea facturii, fără TVA pe 4428 (cel din DVI rămâne),
+        // iar factura nouă din același NIR închide 408.
+        Permissions.Add(PurchasingPermissions.InvoiceReverse);
+        await Send(new ReverseSupplierInvoice(invoice.Header.Id, "Factură greșită"));
+        var notInvoiced = Assert.Single(await Send(new GetReceivedNotInvoiced(Today)), r => r.PartnerId == supplier);
+        Assert.Equal((receipt.Id, 44437.68m, 0m), (notInvoiced.DocumentId, notInvoiced.NetAmountRon, notInvoiced.VatAmountRon));
+        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%.TvaReceptieNefacturata' "
+            + "AND CAST(JSON_VALUE(Payload, '$.receiptId') AS bigint) = @Id", new { receipt.Id }));
+        var again = await Send(new GenerateSupplierInvoice(await TransactionId("FF-NIR"),
+            [new GenerationPick(PurchaseDocumentTypes.GoodsReceipt, receipt.Id, validatedReceipt.Lines.Single().Id, 24000m, null, null)],
+            new InvoiceHeaderInput(Unique("RE-"), InvoiceDate, null, null, 0, null, null, null, null, null, null)));
+        await Send(new ValidateSupplierInvoice(again.Id));
+        var closing = await Payload<FacturaFurnizorValidata>("FacturaFurnizorValidata", "invoiceId", again.Id);
+        Assert.Equal(44437.68m, closing.Accounting!.Components.Single(c => c.Component == "GoodsReceived").AmountRon);
+        Assert.DoesNotContain(await Send(new GetReceivedNotInvoiced(Today)), r => r.PartnerId == supplier);
     }
 
     [Fact]

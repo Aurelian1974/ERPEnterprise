@@ -6,8 +6,11 @@ BEGIN
     -- Factura de furnizor (02.04, A5 3.2–3.4): antetul, liniile (cu numarul documentului sursa), totalurile pe cota, scadentele, repartizarile, potrivirea si, la
     -- reducerile de pret, celelalte documente ale lor; doar din firma data. [Status] 9 = anulata; IsInternalReversal 1 = stornarea interna.
     -- CreditReason (nota de credit din factura, A5 4.11): 1 = facturat in plus, 2 = se refactureaza, 3 = reducere de pret (R212); CostAdjustmentRon = corectia de cost a
-    -- marfii facuta la validare de linia notei de reducere sau, pe linia de imobilizare (R214), restul de rotunjire scos de pe 231. GoodsWarehouseId = gestiunea in care a intrat marfa liniei: a NIR-ului ei sau, pe nota de reducere, a NIR-ului
-    -- liniei de factura reduse (primul, cand factura a sosit inaintea marfii); core.DocumentLink.State 2 = legatura activa.
+    -- marfii facuta la validare de linia notei de reducere sau, pe linia de imobilizare (R214), restul de rotunjire scos de pe 231. GoodsWarehouseId = gestiunea in care a
+    -- intrat marfa liniei: a NIR-ului ei sau, pe nota de reducere, a NIR-ului liniei de factura reduse (primul, cand factura a sosit inaintea marfii); IsReceivedAfter 1 =
+    -- linia facturii sosite inaintea marfii, din care s-a facut un NIR (in ciorna sau validat): nota „se refactureaza” ii elibereaza NIR-ul (R218). NIR-ul in ciorna al
+    -- receptiei oarbe, inca nenumarat, nu are legaturi, deci se cauta si dupa sursa liniilor lui, ca in purch.usp_SupplierInvoice_CreditContext. core.DocumentLink.State
+    -- 1 = legatura in ciorna, 2 = legatura activa; GoodsReceipt.Status 1 = Ciorna, 2 = In numarare.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,7 +29,15 @@ BEGIN
            l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
            l.SourceLineId, COALESCE(gr.Number, po.Number, si.Number, rt.Number) AS SourceNumber, l.Notes, l.AdvanceInvoiceId,
            l.NonStockAssetKind, l.AssetReleaseReason, l.ReceiptNetAmountRon, l.CostAdjustmentRon,
-           COALESCE(gr.WarehouseId, rw.WarehouseId) AS GoodsWarehouseId
+           COALESCE(gr.WarehouseId, rw.WarehouseId) AS GoodsWarehouseId,
+           CAST(CASE WHEN EXISTS (SELECT 1 FROM core.DocumentLink AS d
+                                  WHERE d.CompanyId = @CompanyId AND d.SourceDocumentType = 'Purchasing.SupplierInvoice' AND d.SourceLineId = l.Id
+                                    AND d.ConsumptionGroup = 'RECEIVE' AND d.DestDocumentType = 'Purchasing.GoodsReceipt' AND d.State IN (1, 2))
+                       OR EXISTS (SELECT 1 FROM purch.GoodsReceiptLineSource AS gs
+                                  JOIN purch.GoodsReceiptLine AS gl ON gl.Id = gs.LineId
+                                  JOIN purch.GoodsReceipt AS g ON g.Id = gl.ReceiptId AND g.CompanyId = @CompanyId AND g.[Status] IN (1, 2)
+                                  WHERE gs.SourceDocumentType = 'Purchasing.SupplierInvoice' AND gs.SourceLineId = l.Id) THEN 1 ELSE 0 END AS bit)
+               AS IsReceivedAfter
     FROM purch.SupplierInvoiceLine AS l
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId

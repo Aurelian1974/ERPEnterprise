@@ -7,8 +7,9 @@ BEGIN
     -- (ciorne si validate) si, pe linie, cea returnata validat ca nefacturata si cea facturata, ca handlerul sa imparta cantitatea pe loturi si sa calculeze TVA-ul
     -- nefacturat. Returnat ca nefacturat (LineReturnedUninvoicedBase, R216) = cantitatea retururilor validate fara cea contata ca facturata: marfa aceea o acopera
     -- facturile, deci nu scade ce a mai ramas nefacturat; la returul validat inainte de R216 (InvoicedQtyBase NULL), toata cantitatea.
-    -- Facturat (InvoicedBase) = legaturile INVOICE active; linia receptionata dintr-o factura (GoodsReceiptLineSource) e facturata toata: NIR-ul ei nu a pus TVA pe
-    -- 4428 (A4 4.7), deci nici returul nu are ce scoate. Doar NIR-urile validate, nestornate, ale firmei. @LineIds = liniile de NIR cerute (core.BigIdList).
+    -- Facturat (InvoicedBase) = legaturile INVOICE active; linia receptionata dintr-o factura (purch.fn_ReceiptLineInvoicedBefore) e facturata toata: NIR-ul ei nu a
+    -- pus TVA pe 4428 (A4 4.7), deci nici returul nu are ce scoate. Dupa nota „se refactureaza” sau stornarea interna a facturii e marfa nefacturata, cu TVA-ul pe 4428
+    -- (R218). Doar NIR-urile validate, nestornate, ale firmei. @LineIds = liniile de NIR cerute (core.BigIdList).
     -- Cifrele (SP-29): GoodsReceipt.Status 3 Validat; SupplierReturn.Status 1 Ciorna, 3 Validat; core.DocumentLink.State 2 legatura activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -20,7 +21,7 @@ BEGIN
                    WHERE x.SourceTrackingId = t.Id AND sr.[Status] IN (1, 3)), 0) AS ReturnedBase,
            ISNULL((SELECT SUM(x.QtyBase - ISNULL(x.InvoicedQtyBase, 0)) FROM purch.SupplierReturnLine AS x JOIN purch.SupplierReturn AS sr ON sr.Id = x.ReturnId
                    WHERE x.SourceReceiptLineId = l.Id AND sr.[Status] = 3), 0) AS LineReturnedUninvoicedBase,
-           CASE WHEN EXISTS (SELECT 1 FROM purch.GoodsReceiptLineSource AS s WHERE s.LineId = l.Id AND s.SourceDocumentType = 'Purchasing.SupplierInvoice')
+           CASE WHEN EXISTS (SELECT 1 FROM purch.fn_ReceiptLineInvoicedBefore(@CompanyId, l.Id) AS b WHERE b.Qty > 0)
                 THEN l.AcceptedQtyBase
                 ELSE ISNULL((SELECT SUM(d.Qty) FROM core.DocumentLink AS d
                              WHERE d.SourceModule = 'purch' AND d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceLineId = l.Id AND d.ConsumptionGroup = 'INVOICE'

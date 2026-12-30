@@ -4,7 +4,8 @@ using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Tests;
 
-/// <summary>Mesajele refuzului la stornarea notei de credit „se refacturează” și limita comună a mărfii facturate înaintea recepției (A5 4.11; R210), fără bază de date.</summary>
+/// <summary>Mesajele refuzului la stornarea notei de credit „se refacturează” și limita comună a mărfii facturate înaintea recepției (A5 4.11; R210) și „se
+/// refacturează” pe linia facturată înaintea mărfii (R218), fără bază de date.</summary>
 public sealed class CreditNoteRulesTests
 {
     [Fact]
@@ -131,5 +132,53 @@ public sealed class CreditNoteRulesTests
             Match(3, 8, 0m, InvoiceMatchResult.PriceDifference)];
 
         Assert.Equal([excess, excess, false], matches.Select(m => CreditNoteRules.OverInvoiced(lines, matches, m)));
+    }
+
+    private static readonly CreditSourceQty ReceivedAfter = new(PurchaseDocumentTypes.SupplierInvoice, 1, 100, "FF-1", (byte)SupplierInvoiceStatus.Validated, 1, 10m, null, 0m, 0m, 0m,
+        0m, 0m, 0m, 10m, 10m, 0m, null, 0m, null, ReceivedAfterVatAmountRon: 21m);
+
+    private static CreditNoteReason? Check(CreditNoteReason? reason, decimal qty, CreditSourceQty source) =>
+        CreditNoteRules.Check(reason, [new CreditNoteLine(source.SourceDocumentType, source.SourceLineId, -qty, 10m, 0m, 0)], [source]);
+
+    /// <summary>Linia din care s-a făcut un NIR: „se refacturează” rămâne pe notă și cere toată linia; celelalte motive nu se păstrează (24.12.2026).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public void A_line_received_after_the_invoice_keeps_only_the_reinvoicing_reason_and_only_for_the_whole_line()
+    {
+        Assert.Equal(CreditNoteReason.ToBeReinvoiced, Check(CreditNoteReason.ToBeReinvoiced, 10m, ReceivedAfter));
+        Assert.Null(Check(CreditNoteReason.OverInvoiced, 4m, ReceivedAfter));
+        Assert.Null(Check(null, 4m, ReceivedAfter));
+        // Fără niciun NIR linia e una obișnuită, deci nu are ce elibera.
+        Assert.Null(Check(CreditNoteReason.ToBeReinvoiced, 4m, ReceivedAfter with { ReceivedAfterQtyBase = 0m, ReceivedAfterVatAmountRon = 0m }));
+
+        string? Refusal(decimal qty, CreditSourceQty source) => (Record.Exception(() => Check(CreditNoteReason.ToBeReinvoiced, qty, source)) as ErpException)?.Code;
+        Assert.Equal(InvoiceErrorCodes.CreditWholeLine, Refusal(6m, ReceivedAfter));
+        Assert.Equal(InvoiceErrorCodes.CreditWholeLine, Refusal(10m, ReceivedAfter with { HasCustoms = true }));
+        Assert.Equal(InvoiceErrorCodes.CreditWholeLine, Refusal(10m, ReceivedAfter with { ReturnedQtyBase = 2m, ReturnNumber = "RT-1" }));
+        Assert.Equal(InvoiceErrorCodes.ReceiptNotReleasable, Refusal(10m, ReceivedAfter with { DraftReceiptDate = new DateOnly(2026, 12, 24), DraftReceiptBy = "Ana Pop" }));
+        Assert.Equal(InvoiceErrorCodes.ReceiptNotReleasable, Refusal(10m, ReceivedAfter with { LinkedQtyBase = 2m }));
+    }
+
+    /// <summary>
+    /// TVA-ul NIR-urilor făcute din factură trece pe linia notei numai la „se refacturează”; la validare trebuie să fie tot cel de la salvare.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public void The_vat_of_the_released_receipts_is_carried_by_the_note_and_must_not_change_until_it_is_validated()
+    {
+        var error = Assert.Throws<ErpException>(() => CreditNoteRules.EnsureReceiptVatKept([Line(-12.60m)], [ReceivedAfter], [Link(12.60m), Link(8.40m)]));
+        Assert.Equal(InvoiceErrorCodes.CreditWholeLine, error.Code);
+        CreditNoteRules.EnsureReceiptVatKept([Line(-21m)], [ReceivedAfter], [Link(12.60m), Link(8.40m)]);
+        // NIR-ul stornat după salvare: linia nu mai are ce elibera, deci nici TVA. Hotărăsc legăturile eliberate, nu cantitățile citite înaintea lor.
+        Assert.Throws<ErpException>(() => CreditNoteRules.EnsureReceiptVatKept([Line(-21m)], [ReceivedAfter with { ReceivedAfterQtyBase = 0m, ReceivedAfterVatAmountRon = 0m }], []));
+        Assert.Throws<ErpException>(() => CreditNoteRules.EnsureReceiptVatKept([Line(-21m)], [ReceivedAfter], []));
+        CreditNoteRules.EnsureReceiptVatKept([Line(0m)], [ReceivedAfter with { ReceivedAfterQtyBase = 0m, ReceivedAfterVatAmountRon = 0m }], []);
+        // Linia venită din NIR își are TVA-ul de pe factură, nu din NIR-uri de după ea.
+        CreditNoteRules.EnsureReceiptVatKept([Line(-5m)], [ReceivedAfter with { ReceiptLineId = 50 }], []);
+
+        static InvoiceReceiptLink Link(decimal vat) => new(1, 7, "NIR-1", 1, new DateOnly(2026, 12, 24), 70, vat, 0m, null, false);
+
+        static SupplierInvoiceLineDto Line(decimal receiptVat) => new(9, 1, InvoiceLineKind.Goods, 1, "A", "A", 1, true, 1, "BUC", 1m, -10m, -10m, 10m, 0m, -100m, -100m, 1, "S21",
+            21m, "A-INT", 100m, -21m, -21m, receiptVat, null, null, PurchaseDocumentTypes.SupplierInvoice, 100, 1, "FF-1", null);
     }
 }

@@ -59,30 +59,53 @@ public sealed partial class CreditNoteIntegrationTests
         return new Goods(supplier, nir, generated.Id, lines);
     }
 
-    /// <summary>
-    /// Factura sosită înaintea mărfii (FF-CF, validată), pentru <paramref name="qty"/> bucăți × 10 lei, și ciorna de NIR făcută din ea (NIR-FF), pe toate sau pe
-    /// primele <paramref name="received"/>.
-    /// </summary>
-    private async Task<(long InvoiceId, long LineId, long ReceiptId)> ReceivedAfterInvoice(decimal qty, decimal? received = null)
+    /// <summary>Factura sosită înaintea mărfii (FF-CF, validată) și ciorna de NIR făcută din ea (NIR-FF), pentru <paramref name="qty"/> bucăți × 10 lei; <paramref name="delivered"/> = cât s-a livrat, când nu e tot; <paramref name="invoiceDate"/> = data facturii (null: azi).</summary>
+    private async Task<(long InvoiceId, long LineId, long ReceiptId)> ReceivedAfterInvoice(decimal qty, bool vatOnCollection = false, bool reverseCharge = false,
+        decimal? delivered = null, DateOnly? invoiceDate = null)
     {
         var warehouse = await NewWarehouse();
         var supplier = await NewSupplier();
+        if (vatOnCollection)
+        {
+            await Execute("UPDATE core.Partner SET VatOnCollection = 1 WHERE Id = @supplier", new { supplier });
+        }
+
         var (variant, uom) = await NewStockItem();
         var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, qty, 10m));
-        var invoice = await Send(new GenerateSupplierInvoice(await TransactionId("FF-CF"), [OrderPick(order.Header.Id, order.Lines[0].Id, qty)], Header(Unique("GB "))));
+        var invoice = await Send(new GenerateSupplierInvoice(await TransactionId("FF-CF"), [OrderPick(order.Header.Id, order.Lines[0].Id, qty)],
+            Header(Unique("GB ")) with { DocumentDate = invoiceDate ?? Today }));
+        if (reverseCharge)
+        {
+            await WithReverseCharge(invoice.Id);
+        }
+
         await Send(new ValidateSupplierInvoice(invoice.Id));
         var lineId = (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single().Id;
         var generated = await Send(new GenerateGoodsReceipt(await TransactionId("NIR-FF"),
-            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Id, lineId, received ?? qty, null, null)], null, warehouse));
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Id, lineId, delivered ?? qty, null, null)], null, warehouse));
         return (invoice.Id, lineId, generated.Single().Id);
     }
 
-    /// <summary>Factura sosită înaintea mărfii și NIR-ul făcut din ea, validat.</summary>
-    private async Task<((long InvoiceId, long LineId) Invoice, Goods Goods)> GoodsAfterInvoice(decimal qty)
+    /// <summary>
+    /// Factura sosită înaintea mărfii și NIR-ul făcut din ea, validat pentru <paramref name="accepted"/> bucăți (fără el: toată factura). Peste factură cere dreptul de
+    /// acceptare peste toleranță.
+    /// </summary>
+    private async Task<((long InvoiceId, long LineId) Invoice, Goods Goods)> GoodsAfterInvoice(decimal qty, bool vatOnCollection = false,
+        decimal? accepted = null, bool reverseCharge = false, DateOnly? invoiceDate = null)
     {
-        var received = await ReceivedAfterInvoice(qty);
-        var receipt = await ValidatedReceipt(received.ReceiptId, qty);
+        var received = await ReceivedAfterInvoice(qty, vatOnCollection, reverseCharge, accepted < qty ? accepted : null, invoiceDate);
+        var receipt = await ValidatedReceipt(received.ReceiptId, accepted ?? qty);
         return ((received.InvoiceId, received.LineId), new Goods(receipt.Header.PartnerId, receipt, 0, []));
+    }
+
+    /// <summary>Ciorna de factură cu taxare inversă internă (A-AE) pe singura ei linie; întoarce factura.</summary>
+    private async Task<long> WithReverseCharge(long invoiceId)
+    {
+        var draft = await Send(new GetSupplierInvoice(invoiceId));
+        var line = draft.Lines.Single();
+        await Send(new SaveSupplierInvoice(invoiceId, null, draft.Header.PartnerId, null, Header(draft.Header.SupplierDocNo),
+            [new SupplierInvoiceLineInput(line.Id, line.ItemVariantId, line.UomId, line.Qty, line.UnitPrice, null, null, "A-AE", null, null, null, null)], null, draft.Header.RowVersion));
+        return invoiceId;
     }
 
     /// <summary>Factura nouă pe linia de NIR, în ciornă.</summary>
@@ -662,12 +685,15 @@ public sealed partial class CreditNoteIntegrationTests
     }
 
     /// <summary>Cutia de 12 bucăți a articolului: altă unitate de măsură decât cea de bază.</summary>
-    private Task<int> BoxOf12(int variant, int uom) => Query<int>("""
+    private Task<int> BoxOf12(int variant, int uom) => UnitOf(variant, uom, 12m);
+
+    /// <summary>Încă o unitate de măsură a articolului, cu factorul dat față de cea de bază.</summary>
+    private Task<int> UnitOf(int variant, int uom, decimal factor) => Query<int>("""
         DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
-        DECLARE @Box int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u WHERE u.Id <> @uom ORDER BY u.Id);
-        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Box, 12);
-        SELECT @Box;
-        """, new { variant, uom });
+        DECLARE @Unit int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u WHERE u.Id <> @uom ORDER BY u.Id);
+        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Unit, @factor);
+        SELECT @Unit;
+        """, new { variant, uom, factor });
 
     /// <summary>
     /// Re-salvarea neschimbată a notei „se refacturează” la un articol cu factor de UM care nu împarte exact (cutie de 12, 100 de bucăți facturate = 8,333333 cutii):
@@ -703,22 +729,21 @@ public sealed partial class CreditNoteIntegrationTests
     }
 
     /// <summary>
-    /// Factura sosită înaintea mărfii (FF-CF, cu NIR-ul făcut din ea): „se refacturează” e refuzată cu mesaj (53425), fiindcă nu are un NIR de eliberat; nota fără
-    /// motiv rămâne cum era (hotărârea responsabilului, 24.12.2026).
+    /// Factura sosită înaintea mărfii (FF-CF, cu NIR-ul făcut din ea): nota fără motiv sau ca „facturat în plus” rămâne cum era, fără motiv păstrat și fără să
+    /// elibereze NIR-ul (hotărârea responsabilului, 24.12.2026).
     /// </summary>
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
-    public async Task A_line_invoiced_before_the_goods_is_not_credited_to_be_reinvoiced_and_is_credited_as_before_without_a_reason()
+    public async Task A_line_invoiced_before_the_goods_is_credited_as_before_without_a_reason_or_as_over_invoiced()
     {
-        var (invoiceId, lineId, _) = await ReceivedAfterInvoice(10m);
-
-        var refused = await Refused(() => GoodsCreditDraft(invoiceId, CreditNoteReason.ToBeReinvoiced, (lineId, 10m)));
-        Assert.Equal(InvoiceErrorCodes.CreditWholeLine, refused.Code);
-        Assert.Contains("facturată înaintea mărfii", refused.Message, StringComparison.Ordinal);
-
-        var noteId = await GoodsCreditDraft(invoiceId, null, (lineId, 4m));
-        await Send(new ValidateSupplierInvoice(noteId));
-        var note = await Send(new GetSupplierInvoice(noteId));
-        Assert.Equal((SupplierInvoiceStatus.Validated, (CreditNoteReason?)null, -4m), (note.Header.Status, note.Header.CreditReason, note.Lines.Single().QtyBase));
+        var (invoice, goods) = await GoodsAfterInvoice(10m);
+        foreach (var reason in new CreditNoteReason?[] { null, CreditNoteReason.OverInvoiced })
+        {
+            var noteId = await GoodsCredit(invoice.InvoiceId, reason, (invoice.LineId, 4m));
+            var note = await Send(new GetSupplierInvoice(noteId));
+            Assert.Equal((SupplierInvoiceStatus.Validated, (CreditNoteReason?)null, -4m, 0m),
+                (note.Header.Status, note.Header.CreditReason, note.Lines.Single().QtyBase, note.Lines.Single().ReceiptVatAmountRon));
+            Assert.Equal((byte)2, (await ReceiptLinkOf(goods)).State);
+        }
     }
 }

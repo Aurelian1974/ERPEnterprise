@@ -456,6 +456,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         // Nota de credit (R210): motivul și limitele se verifică din nou, pe sursele blocate la începutul comenzii; ciorna dinaintea regulii sau cu sursele schimbate
         // între timp se oprește aici. Linia de imobilizare preluată între timp în registru oprește și ea nota (50046, R214).
         var released = new List<(long InvoiceId, long LineId)>();
+        IReadOnlyList<InvoiceReceiptLink> receivedAfter = [];
         IReadOnlyDictionary<long, long> creditedInvoices = new Dictionary<long, long>();
         RebateContext? rebate = null;
         IReadOnlyList<(long LineId, decimal AmountRon)> assetRest = [];
@@ -474,7 +475,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
                 l.NonStockAssetKind)).ToList();
             if (CreditNoteRules.Check(h.CreditReason, creditLines, quantities) != h.CreditReason)
             {
-                throw new ErpException(ErpErrorKind.Validation, InvoiceErrorCodes.CreditReasonRequired, "Motivul notei de credit nu mai corespunde liniilor ei; salvați din nou nota.");
+                throw new ErpException(ErpErrorKind.Validation, InvoiceErrorCodes.CreditReasonRequired, "Motivul notei de credit nu mai corespunde liniilor ei; anulați nota și faceți alta din factură.");
             }
 
             await rebates.CheckQuantitiesAsync(h.CreditReason, creditLines, quantities, h.Id, cancellationToken).ConfigureAwait(false);
@@ -482,6 +483,9 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
 
             if (h.CreditReason == CreditNoteReason.ToBeReinvoiced)
             {
+                receivedAfter = await store.GetReceiptLinksAsync(companyId, [.. quantities.Where(q => q.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice)
+                    .Select(q => q.SourceLineId)], null, cancellationToken).ConfigureAwait(false);
+                CreditNoteRules.EnsureReceiptVatKept(invoice.Lines, quantities, receivedAfter);
                 released.AddRange(quantities.Where(q => q.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && q.ReceiptLineId is not null)
                     .Select(q => (q.DocumentId, q.SourceLineId)));
             }
@@ -598,6 +602,9 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, group.Key), cancellationToken,
                 [.. group.Select(r => r.LineId)], dest).ConfigureAwait(false);
         }
+
+        // La factura sosită înaintea mărfii legătura e în sens invers, factură → NIR, deci se dezactivează pe NIR (R218); facturile creditate nu se mai pot recepționa.
+        await ReceiptLinks.ReleaseAsync(links, receivedAfter, dest, cancellationToken).ConfigureAwait(false);
 
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);

@@ -140,6 +140,8 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
     public async Task The_reconciliation_job_runs_only_for_the_companies_whose_hour_it_is()
     {
         ExtraServices.Add(s => s.AddSingleton<ISystemContextScope, EnteredCompanies>());
+        // Setarile firmei apar odata cu prima ei gestiune: testul nu depinde de cele rulate inaintea lui.
+        await NewDepot();
         await Execute("UPDATE inv.StockSettings SET ReconciliationTime = CASE CompanyId WHEN @C THEN '23:59' ELSE '00:00' END", new { C = Database.CompanyId });
         Task<int> RunAt(int hour) => WithService<IServiceScopeFactory, int>(scopes => new Infrastructure.Reports.StockReconciliationJob(scopes, new AtHour(hour),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Infrastructure.Reports.StockReconciliationJob>.Instance).RunAsync(Ct));

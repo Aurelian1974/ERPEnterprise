@@ -180,6 +180,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DVIValidat,
 builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.PerioadaContabilaInchisa, Erp.Purchasing.Infrastructure.Analysis.FreezeSupplierPerformance>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DVIStornat, Erp.Purchasing.Infrastructure.Import.PostCustomsReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRStornata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptReversalEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.TvaReceptieNefacturata, Erp.Purchasing.Infrastructure.Receipts.PostUninvoicedReceiptVatEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurnizorValidat, Erp.Purchasing.Infrastructure.Returns.PostReturnEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurnizorStornat, Erp.Purchasing.Infrastructure.Returns.PostReturnReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DiferentaFacturaFurnizorAcceptata, Erp.Purchasing.Infrastructure.Invoices.PostInvoiceDifferenceEvents>();

@@ -44,6 +44,7 @@ const HINT: Record<number, TextKey> = { 1: 'purch.invoice.credit.hint.1', 2: 'pu
 /**
  * Asistentul notei de credit din factura furnizorului (FS-FF, A5 4.11): numărul și data documentului furnizorului, liniile cu cantitatea de creditat
  * (în UM de bază) și, dacă e aleasă o linie venită din NIR, motivul: „facturat în plus” sau „se refacturează” (linia întreagă, cantitatea nu se modifică).
+ * Pe linia facturată înaintea mărfii, din care s-a făcut un NIR, „se refacturează” se poate alege, dar motivul nu e cerut (R218).
  * La „reducere de preț” (FS-MAN, R212) liniile de marfă și de imobilizare primesc, în locul cantității, valoarea redusă, fără TVA.
  * Limitele și refuzurile le dă serverul; o cantitate sau o valoare scrisă greșit oprește crearea, nu scoate linia de pe notă. Nota se creează ciornă și se deschide fișa ei. „Anulează” închide formularul fără întrebare (UI-18).
  */
@@ -76,7 +77,7 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
       fail(t('purch.invoice.credit.noTransaction'));
       return false;
     }
-    return invoiceApi.generateCreditNote(transaction.id, picks, docNo, docDate, needsReason ? reason : null);
+    return invoiceApi.generateCreditNote(transaction.id, picks, docNo, docDate, reason);
   };
   const submit = async () => {
     if (stopped(hasWrong)) {

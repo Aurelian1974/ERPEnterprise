@@ -18,6 +18,10 @@ import {
 const invoiceLine = (id: number, qtyBase: string, fromReceipt: boolean) =>
   ({ id, qtyBase, sourceDocumentType: fromReceipt ? 'Purchasing.GoodsReceipt' : null }) as unknown as InvoiceLine;
 
+/** Linia facturii sosite înaintea mărfii, din care s-a făcut un NIR (R218). */
+const receivedAfter = (id: number, qtyBase: string) =>
+  ({ id, qtyBase, sourceDocumentType: 'Purchasing.PurchaseOrder', isReceivedAfter: true }) as unknown as InvoiceLine;
+
 const match = (result: number, decision: number | null): InvoiceMatch => ({
   id: 1,
   lineId: 1,
@@ -93,6 +97,18 @@ describe('facturile de furnizor (a5-02, a5-06)', () => {
     expect(creditPicks(9, [invoiceLine(1, '1.125', true)], CreditReason.toBeReinvoiced, { 1: '1' })[0]?.qty).toBe('1.125');
     // Un cod de bare rămas în câmp de la alt motiv: linia întreagă apare nebifată, deci nu pleacă.
     expect(creditPicks(9, [invoiceLine(1, '10', true)], CreditReason.toBeReinvoiced, { 1: '12345678901234' })).toEqual([]);
+  });
+
+  it('linia din care s-a făcut NIR-ul: „se refacturează” o ia întreagă, dar motivul nu e cerut (R218)', () => {
+    const lines = [receivedAfter(1, '10'), invoiceLine(2, '3', false)];
+    const without = creditPicks(9, lines, null, { 1: '4' });
+    expect(without.map((p) => p.qty)).toEqual(['4']);
+    expect(creditNeedsReason(lines, without)).toBe(false);
+
+    const whole = creditPicks(9, lines, CreditReason.toBeReinvoiced, { 1: '4' });
+    expect(whole.map((p) => p.qty)).toEqual(['10']);
+    expect(creditNeedsReason(lines, whole)).toBe(false);
+    expect(creditQuantitiesOnReason(lines, { 1: '1', 2: '2' }, CreditReason.toBeReinvoiced, null)).toEqual({ 2: '2' });
   });
 
   it('la ieșirea din „se refacturează” liniile din NIR se golesc, deci bifa de la „se refacturează” nu ajunge cantitate la „facturat în plus”', () => {

@@ -286,9 +286,11 @@ public static class GoodsReceiptRules
     /// <summary>
     /// Blocul de contare al NIR-ului validat (A4 4.7; contractul C2 3.1). Mișcarea de stoc își trimite singură „371 = 408” (MiscareStocValidata); NIR-ul trimite doar
     /// TVA-ul de cumpărare al cantității nefacturate („4428 = 408”) și, fără Stocuri licențiat, valoarea mărfii („371 = 408”, componenta StockDirect). Sumele sunt în lei.
-    /// NIR-ul de stornare (A4 4.10) trimite aceleași componente cu semn opus (<paramref name="sign"/> = −1) și originalul în ReversedDocumentId.
+    /// NIR-ul de stornare (A4 4.10) trimite aceleași componente cu semn opus (<paramref name="sign"/> = −1) și originalul în ReversedDocumentId; el nu are surse, deci
+    /// liniile lui a căror marfă a fost recepționată dintr-o factură vin în <paramref name="invoicedLines"/> (R218).
     /// </summary>
-    public static AccountingPayload? Accounting(GoodsReceiptDetail receipt, string number, bool stockEnabled, decimal sign = 1m, long? reversedDocumentId = null)
+    public static AccountingPayload? Accounting(GoodsReceiptDetail receipt, string number, bool stockEnabled, decimal sign = 1m, long? reversedDocumentId = null,
+        IReadOnlySet<long>? invoicedLines = null)
     {
         var h = receipt.Header;
         var components = new List<AccountingComponent>();
@@ -301,7 +303,8 @@ public static class GoodsReceiptRules
             };
 
             // TVA-ul de cumpărare stă pe 4428 doar pentru cantitatea încă nefacturată: linia luată dintr-o factură (NIR-FF, FF-REC) e deja facturată (A4 4.7).
-            var invoiced = receipt.Sources.Any(s => s.LineId == line.Id && s.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice);
+            var invoiced = invoicedLines?.Contains(line.Id)
+                ?? receipt.Sources.Any(s => s.LineId == line.Id && s.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice);
             if (line.VatAmountRon != 0m && !invoiced)
             {
                 components.Add(Component("Vat", line.VatAmountRon));
@@ -324,6 +327,30 @@ public static class GoodsReceiptRules
             : new AccountingPayload("Purchasing.GoodsReceipt", number, h.ReceiptDate, h.AccountingDate, "RON", 1m, [], components)
             {
                 SourceModule = "Purchasing", DocumentId = h.Id, PartnerId = h.PartnerId, IsReversal = sign < 0m, ReversedDocumentId = reversedDocumentId,
+            };
+    }
+
+    /// <summary>
+    /// Evenimentul TvaReceptieNefacturata (A4 5.1; R218): TVA-ul liniilor unui NIR făcut din factură, când marfa redevine nefacturată (plus) sau când NIR-ul eliberat se
+    /// stornează (minus). Null dacă liniile nu au TVA.
+    /// </summary>
+    public static TvaReceptieNefacturata? UninvoicedVat(long receiptId, string number, int partnerId, DateOnly date, IEnumerable<(long LineId, decimal VatAmountRon)> lines,
+        int companyId, Guid correlationId)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var components = lines.Where(l => l.VatAmountRon != 0m).Select(l => new AccountingComponent("Vat", l.VatAmountRon, l.VatAmountRon)
+        {
+            PartnerId = partnerId, SourceLineRef = l.LineId.ToString(CultureInfo.InvariantCulture),
+        }).ToList();
+        return components.Count == 0
+            ? null
+            : new TvaReceptieNefacturata(receiptId, number, partnerId, date)
+            {
+                Accounting = new AccountingPayload(TvaReceptieNefacturata.DocumentType, number, date, date, "RON", 1m, [], components)
+                {
+                    SourceModule = "Purchasing", DocumentId = receiptId, PartnerId = partnerId,
+                },
+                CompanyId = companyId, CorrelationId = correlationId,
             };
     }
 
