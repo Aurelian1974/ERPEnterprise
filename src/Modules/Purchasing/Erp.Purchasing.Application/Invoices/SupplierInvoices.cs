@@ -113,12 +113,13 @@ public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDiction
 /// cantitatea recepționată după factură (factura sosită înaintea mărfii); pe marfa ei (linia de NIR din care vine sau cele făcute din ea): <c>ReturnedQtyBase</c>
 /// returnat, <c>ReturnNumber</c> primul retur validat, <c>ReturnCreditedQtyBase</c> creditat de alte note FS-RT validate. Linia de retur: <c>QtyBase</c> cantitatea
 /// liniei, <c>ReceivedQtyBase</c> recepționat pe linia de NIR, <c>LinkedQtyBase</c> facturat (legăturile active dintre linia de NIR și facturi), <c>ReturnedQtyBase</c>
-/// returnat, <c>CreditedQtyBase</c> creditat de alte note FS-RT validate, <c>InvoiceLineId</c> linia de factură din care s-a făcut NIR-ul (marfa facturată înainte),
-/// care vine și ea în listă.
+/// returnat, <c>CreditedQtyBase</c> creditat de alte note FS-RT validate, <c>CreditQuotaQtyBase</c> cât se poate credita cu totul prin FS-RT pe linia de NIR
+/// (purch.fn_ReturnCreditQuota), <c>InvoiceLineId</c> linia de factură din care s-a făcut NIR-ul (marfa facturată înainte), care vine și ea în listă.
 /// </summary>
 public sealed record CreditSourceQty(string SourceDocumentType, long SourceLineId, long DocumentId, string? DocumentNumber, byte DocumentStatus, short LineNumber,
     decimal QtyBase, long? ReceiptLineId, decimal ReceivedQtyBase, decimal LinkedQtyBase, decimal CreditedQtyBase, decimal ReturnedQtyBase, decimal ReceiptVatAmountRon,
-    decimal ReceiptNetAmountRon, decimal ReceivedAfterQtyBase, decimal UnitPrice, decimal DiscountPct, long? InvoiceLineId, decimal ReturnCreditedQtyBase, string? ReturnNumber);
+    decimal ReceiptNetAmountRon, decimal ReceivedAfterQtyBase, decimal UnitPrice, decimal DiscountPct, long? InvoiceLineId, decimal ReturnCreditedQtyBase, string? ReturnNumber,
+    decimal CreditQuotaQtyBase = 0m);
 
 /// <summary>O linie a notei de credit, cum o judecă regulile (A5 4.11): sursa ei, cantitatea în UM de bază, prețul și reducerea.</summary>
 public sealed record CreditNoteLine(string? SourceDocumentType, long? SourceLineId, decimal QtyBase, decimal UnitPrice, decimal DiscountPct);
@@ -154,8 +155,11 @@ public interface ISupplierInvoiceStore
     Task<IReadOnlyList<CreditSourceQty>> GetCreditContextAsync(int companyId, IReadOnlyCollection<(string SourceDocumentType, long SourceLineId)> lines, long? excludeNoteId,
         CancellationToken ct);
 
-    /// <summary>Factura din care scade fiecare linie a notei de credit (usp_SupplierInvoice_CreditedInvoices); liniile fără factură lipsesc.</summary>
-    Task<IReadOnlyDictionary<long, long>> GetCreditedInvoicesAsync(int companyId, long noteId, CancellationToken ct);
+    /// <summary>
+    /// Alege, la validarea notei de credit, factura din care scade fiecare linie a ei și o păstrează pe linie (usp_SupplierInvoice_CreditedInvoices); liniile fără
+    /// factură lipsesc din rezultat.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, long>> SetCreditedInvoicesAsync(int companyId, long noteId, CancellationToken ct);
 
     /// <summary>Facturile (ciorne sau validate) care țin azi liniile de NIR date, fără cele excluse (usp_SupplierInvoice_ReceiptLineInvoices).</summary>
     Task<IReadOnlyList<ReceiptLineInvoice>> GetReceiptLineInvoicesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds, IReadOnlyCollection<long> excludeInvoiceIds,
@@ -470,4 +474,7 @@ public static class InvoiceErrorCodes
 
     /// <summary>Nota de credit cu TVA la încasare are o linie cu TVA fără factura din care să-l scadă (53427, R160).</summary>
     public const string CreditInvoiceRequired = "PURCH_INVOICE_CREDIT_INVOICE_REQUIRED";
+
+    /// <summary>Stornarea internă a facturii care are marfă returnată, contată ca facturată; mesajul dă ordinea stornărilor (53428, R216).</summary>
+    public const string HasReturnedGoods = "PURCH_INVOICE_HAS_RETURNED_GOODS";
 }

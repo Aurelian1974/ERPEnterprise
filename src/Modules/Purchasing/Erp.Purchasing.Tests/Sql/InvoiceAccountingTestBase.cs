@@ -77,6 +77,12 @@ public abstract class InvoiceAccountingTestBase(PurchasingDatabase database) : R
             await InTransaction(sp => ActivatorUtilities.CreateInstance<PostReturnEvents>(sp).HandleAsync(evt, Ct));
         }
 
+        foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.ReturFurnizorStornat' ORDER BY Id"))
+        {
+            var evt = JsonSerializer.Deserialize<ReturFurnizorStornat>(payload, Json)!;
+            await InTransaction(sp => ActivatorUtilities.CreateInstance<PostReturnReversalEvents>(sp).HandleAsync(evt, Ct));
+        }
+
         foreach (var payload in await QueryList<string>("SELECT Payload FROM core.Outbox WHERE EventType LIKE N'%.FacturaFurnizorValidata' ORDER BY Id"))
         {
             var evt = JsonSerializer.Deserialize<FacturaFurnizorValidata>(payload, Json)!;

@@ -65089,6 +65089,87 @@
         }
       }
     },
+    "/api/purchasing/returns/{id}/reverse": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "ReverseSupplierReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseReturnBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierReturnReversed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/receipts/{id}/reverse": {
       "post": {
         "tags": [
@@ -172068,6 +172149,28 @@
           }
         }
       },
+      "ReverseReturnBody": {
+        "required": [
+          "reversalDate",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reversalDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ReverseStockDocument": {
         "required": [
           "id",
@@ -199260,6 +199363,32 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "reversalOfId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "reversalOfNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reversedById": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "reversedByNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -199294,7 +199423,8 @@
           "costAmountRon",
           "costCenterId",
           "projectId",
-          "stockMovementId"
+          "stockMovementId",
+          "invoicedQtyBase"
         ],
         "type": "object",
         "properties": {
@@ -199450,6 +199580,13 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "invoicedQtyBase": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
           }
         }
       },
@@ -199515,6 +199652,35 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "SupplierReturnReversed": {
+        "required": [
+          "reversalId",
+          "number",
+          "stockMovementIds",
+          "rowVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "reversalId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "stockMovementIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "rowVersion": {
+            "type": "string",
+            "format": "byte"
           }
         }
       },
@@ -199585,6 +199751,13 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "reversalOfId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },

@@ -26,10 +26,21 @@ public sealed record ReturFurnizorValidat(long ReturnId, string Number, int Part
     public AccountingPayload? Accounting { get; init; }
 }
 
+/// <summary>
+/// ReturFurnizorStornat v1 (02.04, A4 5.1; R216): returul validat, stornat întreg printr-un retur nou (ReversalReturnId), cu număr din seria RT; liniile sunt ale stornării,
+/// cu cantități pozitive. Consumator: C2 (nota returului se inversează cu sumele ei); ieșirea din stoc o inversează mișcarea stornată.
+/// </summary>
+public sealed record ReturFurnizorStornat(long ReturnId, long ReversalReturnId, string ReversalNumber, int PartnerId, int WarehouseId, DateOnly ReversalDate,
+    IReadOnlyList<ReturnEventLine> Lines) : IntegrationEvent, IAccountable
+{
+    public AccountingPayload? Accounting { get; init; }
+}
+
 /// <summary>Codurile de eroare ale returului (A4 7).</summary>
 public static class PurchaseReturnErrorCodes
 {
     public const string ReturnTrackingMismatch = "PURCH_RETURN_TRACKING_MISMATCH";
     public const string ReturnStockInsufficient = "PURCH_RETURN_STOCK_INSUFFICIENT";
     public const string ReturnReasonRequired = "PURCH_RETURN_REASON_REQUIRED";
+    public const string ReturnHasCreditNote = "PURCH_RETURN_HAS_CREDIT_NOTE";
 }

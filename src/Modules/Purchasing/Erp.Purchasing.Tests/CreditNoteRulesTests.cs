@@ -50,7 +50,7 @@ public sealed class CreditNoteRulesTests
         var invoice = new CreditSourceQty(PurchaseDocumentTypes.SupplierInvoice, 1, 100, "FF-1", (byte)SupplierInvoiceStatus.Validated, 1, 10m, null, 0m, 0m, creditedFromInvoice,
             returned, 0m, 0m, received, 10m, 0m, null, creditedFromReturn, returned > 0 ? "RT-1" : null);
         // Linia de retur, pe una din liniile de NIR făcute din factură: singură ar lăsa toată cantitatea notei.
-        var fromReturn = new CreditSourceQty(PurchaseDocumentTypes.SupplierReturn, 2, 200, "RT-1", 3, 1, qty, 50, 6m, 6m, 0m, 6m, 0m, 0m, 0m, 10m, 0m, 1, 0m, null);
+        var fromReturn = new CreditSourceQty(PurchaseDocumentTypes.SupplierReturn, 2, 200, "RT-1", 3, 1, qty, 50, 6m, 6m, 0m, 6m, 0m, 0m, 0m, 10m, 0m, 1, 0m, null, 6m);
 
         ErpException? Refusal(CreditSourceQty source) => Record.Exception(() => CreditNoteRules.Check(null,
             [new CreditNoteLine(source.SourceDocumentType, source.SourceLineId, -qty, 10m, 0m)], [invoice, fromReturn])) as ErpException;

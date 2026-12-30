@@ -639,6 +639,9 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/returns/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelSupplierReturn(id), ct))
             .WithName("CancelSupplierReturn").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/returns/{id:long}/reverse", (long id, ReverseReturnBody body, ISender sender, CancellationToken ct) => sender.Send(new ReverseSupplierReturn(id, body.ReversalDate, body.Reason), ct))
+            .WithName("ReverseSupplierReturn").Produces<SupplierReturnReversed>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
         // Stornarea NIR-ului (A4.3, 4.10).
         purchasing.MapPost("/receipts/{id:long}/reverse", (long id, ReverseBody body, ISender sender, CancellationToken ct) => sender.Send(new ReverseGoodsReceipt(id, body.LineIds, body.ReversalDate, body.Reason), ct))
@@ -676,6 +679,8 @@ public static class PurchasingApiRegistration
     public sealed record RecountBody(IReadOnlyList<long> LineIds);
 
     public sealed record ReverseBody(IReadOnlyList<long>? LineIds, DateOnly? ReversalDate, string? Reason);
+
+    public sealed record ReverseReturnBody(DateOnly? ReversalDate, string? Reason);
 
     public sealed record DiscrepanciesBody(IReadOnlyList<DiscrepancyDecisionInput> Items);
 

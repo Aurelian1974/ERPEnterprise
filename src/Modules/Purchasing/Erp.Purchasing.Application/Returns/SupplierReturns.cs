@@ -8,23 +8,40 @@ namespace Erp.Purchasing.Application.Returns;
 // Returul la furnizor (02.04, A4 3.5, 4.11; pasul A4.3): din NIR (RT-NIR), cu lotul, pretul si costul liniei NIR-ului, sau manual (RT-MAN).
 
 public sealed record SupplierReturnRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReturnDate, SupplierReturnStatus Status,
-    string CurrencyCode, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, bool ExpectCreditNote, byte[] RowVersion);
+    string CurrencyCode, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, bool ExpectCreditNote, byte[] RowVersion)
+{
+    /// <summary>Returul pe care îl stornează; null la un retur obișnuit.</summary>
+    public long? ReversalOfId { get; init; }
+}
 
 public sealed record SupplierReturnHeaderDto(long Id, string? Number, int TransactionTypeId, string TransactionCode, TransactionMode TransactionMode, int PartnerId,
     string PartnerName, int? DepotId, int WarehouseId, DateOnly ReturnDate, string CurrencyCode, decimal ExchangeRate, int? ReasonId, string? Reason, bool ExpectCreditNote,
     string? TransportUit, string? VehicleNo, string? DriverName, SupplierReturnStatus Status, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon,
-    decimal CostAmountRon, DateTime? ValidatedAt, string? Notes, byte[] RowVersion);
+    decimal CostAmountRon, DateTime? ValidatedAt, string? Notes, byte[] RowVersion)
+{
+    /// <summary>Returul pe care îl stornează; null la un retur obișnuit.</summary>
+    public long? ReversalOfId { get; init; }
+
+    public string? ReversalOfNumber { get; init; }
+
+    /// <summary>Stornarea returului; null cât e valabil.</summary>
+    public long? ReversedById { get; init; }
+
+    public string? ReversedByNumber { get; init; }
+}
 
 public sealed record SupplierReturnLineDto(long Id, short LineNumber, int ItemVariantId, string VariantCode, string VariantName, int UomId, string UomCode, decimal UomFactor,
     decimal Qty, decimal QtyBase, int? LotId, string? LotCode, int? SerialId, string? SerialNo, long? SourceReceiptLineId, long? SourceTrackingId, long? SourceReceiptId,
     string? SourceReceiptNumber, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon,
-    decimal? UnitCostRon, decimal? CostAmountRon, int? CostCenterId, int? ProjectId, long? StockMovementId);
+    decimal? UnitCostRon, decimal? CostAmountRon, int? CostCenterId, int? ProjectId, long? StockMovementId, decimal? InvoicedQtyBase);
 
 public sealed record SupplierReturnDetail(SupplierReturnHeaderDto Header, IReadOnlyList<SupplierReturnLineDto> Lines);
 
 public sealed record SupplierReturnSaved(long Id, byte[] RowVersion);
 
 public sealed record SupplierReturnValidated(long Id, string Number, decimal NetAmountRon, decimal CostAmountRon, IReadOnlyList<long> StockMovementIds, byte[] RowVersion);
+
+public sealed record SupplierReturnReversed(long ReversalId, string Number, IReadOnlyList<long> StockMovementIds, byte[] RowVersion);
 
 // ---------- Accesul la date ----------
 
@@ -38,13 +55,20 @@ public sealed record ReturnSave(long? Id, int TransactionTypeId, int PartnerId, 
 
 public sealed record ReturnWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<int, long> LineIds);
 
-/// <summary>Un rând de urmărire al unei linii de NIR, cu ce trebuie returului: prețul, costul, TVA-ul, lotul, cât s-a returnat deja și cât s-a facturat.</summary>
+/// <summary>
+/// Un rând de urmărire al unei linii de NIR, cu ce trebuie returului: prețul, costul, TVA-ul, lotul, cât s-a returnat deja, cât s-a returnat ca nefacturat
+/// (<c>LineReturnedUninvoicedBase</c>, pe retururi validate) și cât s-a facturat.
+/// </summary>
 public sealed record ReturnReceiptLine(long ReceiptId, string ReceiptNumber, int PartnerId, int? DepotId, int WarehouseId, string CurrencyCode, decimal ExchangeRate, long LineId,
     int ItemVariantId, int UomId, decimal UomFactor, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal UnitCostRon,
     int? CostCenterId, int? ProjectId, long TrackingId, short Seq, decimal TrackingQtyBase, int? LotId, string? LotCode, int? SerialId, string? SerialNo, decimal ReturnedBase,
-    decimal LineReturnedValidatedBase, decimal InvoicedBase);
+    decimal LineReturnedUninvoicedBase, decimal InvoicedBase);
 
-public sealed record ReturnMovement(long LineId, long StockMovementId, decimal CostAmountRon);
+/// <summary>Mișcarea și costul unei linii (prima mișcare și suma costurilor, când linia iese din mai multe loturi); InvoicedQtyBase = cât s-a contat ca marfă deja facturată (null la linia fără NIR și la stornare).</summary>
+public sealed record ReturnMovement(long LineId, long StockMovementId, decimal CostAmountRon, decimal? InvoicedQtyBase = null);
+
+/// <summary>Stornarea scrisă: documentul nou și linia lui pentru fiecare linie a originalului.</summary>
+public sealed record ReturnReversalWritten(long Id, byte[] RowVersion, IReadOnlyDictionary<long, long> LineMap);
 
 public interface ISupplierReturnStore
 {
@@ -61,6 +85,8 @@ public interface ISupplierReturnStore
     Task SetMovementsAsync(int companyId, long id, IReadOnlyList<ReturnMovement> movements, CancellationToken ct);
 
     Task CancelAsync(int companyId, long id, int userId, CancellationToken ct);
+
+    Task<ReturnReversalWritten> ReverseAsync(int companyId, long id, string number, DateOnly date, DateOnly today, string reason, int userId, CancellationToken ct);
 }
 
 // ---------- Cereri ----------
@@ -116,6 +142,24 @@ public sealed record ValidateSupplierReturn(long Id) : ICommand<SupplierReturnVa
 [RequiresPermission(PurchasingPermissions.ReturnEdit)]
 [Audited("Purch.SupplierReturn.Cancel")]
 public sealed record CancelSupplierReturn(long Id) : ICommand<bool>;
+
+/// <summary>
+/// Stornarea unui retur validat, întreg (A4 4.11; R216): retur nou cu număr din seria RT, mișcările stornate la costul lor, legăturile RETURN dezactivate (marfa se poate
+/// returna din nou) și ReturFurnizorStornat, după care nota returului se inversează cu sumele ei. Returul cu notă de credit (FS-RT), și în ciornă, e refuzat (53324).
+/// Data implicită e azi.
+/// </summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.ReturnValidate)]
+[Audited("Purch.SupplierReturn.Reverse")]
+public sealed record ReverseSupplierReturn(long Id, DateOnly? ReversalDate, string? Reason) : ICommand<SupplierReturnReversed>;
+
+internal sealed class ReverseSupplierReturnValidator : AbstractValidator<ReverseSupplierReturn>
+{
+    public ReverseSupplierReturnValidator()
+    {
+        RuleFor(x => x.Reason).NotEmpty().WithMessage("Stornarea returului cere un motiv.").MaximumLength(500).WithMessage("Motivul are cel mult 500 de caractere.");
+    }
+}
 
 internal sealed class GenerateSupplierReturnValidator : AbstractValidator<GenerateSupplierReturn>
 {

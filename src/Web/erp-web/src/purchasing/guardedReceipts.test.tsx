@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { Control } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
@@ -22,7 +22,7 @@ import { DeliveryNotePage } from './DeliveryNotePage';
 import { NewManualNotePage, NewManualReceiptPage } from './ManualDocPages';
 import { ReceiptPage } from './ReceiptPage';
 import { PurchaseReceiptsPage } from './ReceiptsPage';
-import { ReturnPage } from './ReturnPage';
+import { ReturnPage, ReturnsPage } from './ReturnPage';
 
 // Recepțiile: avizul nou, fișa NIR-ului, returul, avizul și documentele manuale nu pierd fără întrebare ce s-a scris în ele (UI-18, R236).
 
@@ -643,7 +643,7 @@ describe('stornarea și returul din NIR', () => {
     press(t('purch.receipt.act.return'));
     type(qty(), '2');
     await expectDirty();
-    press(t('purch.receipt.act.reverse'));
+    press(t('purch.reverse.act'));
     await answerLeave(false);
     expect(qty()).toHaveValue('2');
     press(t('common.cancel'));
@@ -681,12 +681,12 @@ describe('stornarea și returul din NIR', () => {
 
   it('stornarea reușită închide formularul și când recitirea eșuează', async () => {
     await openReceipt(validated());
-    press(t('purch.receipt.act.reverse'));
-    type(screen.getByLabelText(t('purch.receipt.reverse.reason')), 'Greșit');
+    press(t('purch.reverse.act'));
+    type(screen.getByLabelText(t('purch.reverse.reason')), 'Greșit');
     failReads(RECEIPT);
-    fireEvent.click(screen.getAllByRole('button', { name: t('purch.receipt.act.reverse') }).at(-1) as HTMLElement);
+    fireEvent.click(screen.getAllByRole('button', { name: t('purch.reverse.act') }).at(-1) as HTMLElement);
     await waitFor(() => expect(calls()).toEqual(['POST /api/purchasing/receipts/{id}/reverse']));
-    await waitFor(() => expect(screen.queryByLabelText(t('purch.receipt.reverse.reason'))).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText(t('purch.reverse.reason'))).toBeNull());
   });
 
   it('NIR-ul stornat de un coleg închide returul început', async () => {
@@ -747,8 +747,7 @@ describe('returul la furnizor', () => {
     },
     lines,
   });
-  const open = async (writeAnswers: Values = {}, data: unknown = returnOf()) => {
-    const permissions = ['Purch.Return.Edit', 'Purch.Return.Validate'];
+  const open = async (writeAnswers: Values = {}, data: unknown = returnOf(), permissions = ['Purch.Return.Edit', 'Purch.Return.Validate']) => {
     const view = showScreen(<ReturnPage />, {
       permissions,
       path: '/achizitii/retururi/:id',
@@ -761,7 +760,7 @@ describe('returul la furnizor', () => {
       },
       writes: writeAnswers,
     });
-    await screen.findAllByLabelText(t('purch.return.qtyOf', { item: 'ART' }));
+    await screen.findAllByText('ART');
     await expectClean();
     return view;
   };
@@ -830,6 +829,71 @@ describe('returul la furnizor', () => {
     expect(qty(1)).toHaveValue('1');
     validateReturn();
     await waitFor(() => expect(calls().slice(2)).toEqual(['POST /api/purchasing/returns/{id}/validate']));
+  });
+
+  describe('stornarea', () => {
+    const REVERSE = '/api/purchasing/returns/{id}/reverse';
+    const validated = (header: Values = {}) => returnOf({ status: 3, number: 'RT-1', ...header });
+    const reverse = () => fireEvent.click(screen.getAllByRole('button', { name: t('purch.reverse.act') }).at(-1) as HTMLElement);
+
+    it('returul validat se stornează cu motiv; refuzul rămâne la vedere cu motivul scris, reușita închide formularul și arată stornarea', async () => {
+      let refused = true;
+      await open({ [REVERSE]: () => (refused ? refuse() : { reversalId: 10, number: 'RT-2', stockMovementIds: [], rowVersion: 'S' }) }, validated());
+      press(t('purch.reverse.act'));
+      expect(screen.getAllByRole('button', { name: t('purch.reverse.act') }).at(-1)).toBeDisabled();
+      type(screen.getByLabelText(t('purch.reverse.reason')), 'Marfă găsită bună');
+      reverse();
+      expect(await screen.findByText('Refuzat.')).toBeInTheDocument();
+      expect(screen.getByLabelText(t('purch.reverse.reason'))).toHaveValue('Marfă găsită bună');
+
+      refused = false;
+      changeReads({ [RETURN]: validated({ status: 4, reversedById: 10, reversedByNumber: 'RT-2' }) });
+      reverse();
+      expect(await screen.findByRole('link', { name: 'RT-2' })).toHaveAttribute('href', '/achizitii/retururi/10');
+      expect(screen.queryByLabelText(t('purch.reverse.reason'))).toBeNull();
+      expect(screen.queryByRole('button', { name: t('purch.reverse.act') })).toBeNull();
+      expect(sent().map((s) => s.body)).toEqual(Array(2).fill({ reversalDate: null, reason: 'Marfă găsită bună' }));
+      noQuestion();
+    });
+
+    it.each([
+      ['ciorna', returnOf()],
+      ['stornarea', validated({ reversalOfId: 8, reversalOfNumber: 'RT-0' })],
+      ['returul stornat', validated({ status: 4, reversedById: 10, reversedByNumber: 'RT-2' })],
+      ['fără dreptul de validare, returul validat', validated(), ['Purch.Return.Edit']],
+    ])('%s nu are butonul de stornare', async (_, data, permissions?) => {
+      await open({}, data, permissions);
+      expect(screen.queryByRole('button', { name: t('purch.reverse.act') })).toBeNull();
+    });
+
+    it.each([
+      ['ciorna', returnOf(), true],
+      ['returul validat', validated(), true],
+      ['returul validat, fără notă cerută', validated({ expectCreditNote: false }), false],
+      ['returul stornat', validated({ status: 4, reversedById: 10, reversedByNumber: 'RT-2' }), false],
+      ['returul anulat', returnOf({ status: 9 }), false],
+    ])('%s: „se așteaptă factura de stornare” apare numai cât nota mai poate veni', async (_, data, expected) => {
+      await open({}, data);
+      expect(screen.queryAllByText(t('purch.return.expectCreditNote'), { exact: false })).toHaveLength(expected ? 1 : 0);
+    });
+
+    it('stornarea arată returul pe care îl stornează', async () => {
+      await open({}, validated({ reversalOfId: 8, reversalOfNumber: 'RT-0' }));
+      expect(screen.getByRole('link', { name: 'RT-0' })).toHaveAttribute('href', '/achizitii/retururi/8');
+    });
+
+    it('în listă, numai rândul stornării are marcajul „stornare”', async () => {
+      const row = (id: number, values: Values = {}) => ({ ...returnOf({ id, number: `RT-${id}`, status: 3, netAmountRon: '50.00', ...values }).header });
+      showScreen(<ReturnsPage />, {
+        permissions: ['Purch.Return.View'],
+        path: '/achizitii/retururi',
+        at: '/achizitii/retururi',
+        reads: { '/api/purchasing/returns': [row(12), row(11, { reversalOfId: 10 }), row(10, { status: 4, reversalOfId: null })] },
+      });
+      await screen.findByRole('link', { name: 'RT-12' });
+      const marked = screen.getAllByRole('row').filter((r) => within(r).queryByText(t('purch.return.reversal')) !== null);
+      expect(marked.map((r) => within(r).getByRole('link').textContent)).toEqual(['RT-11']);
+    });
   });
 
   it('anularea întreabă de cantitatea scrisă și pleacă fără altă întrebare', async () => {

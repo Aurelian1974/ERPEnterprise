@@ -25,6 +25,7 @@ import { importKeys } from './importApi';
 import { trailKeys } from './trailApi';
 import { transactionApi } from '../transactions/transactionsApi';
 import { RETURN_STATUS_LABEL, RETURN_STATUS_PILL, returnApi, returnKeys, returnLabel, returnPicks, useReturns } from './returnsApi';
+import { ReverseForm } from './ReverseForm';
 import { dateTimeText } from './OrderPage';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
@@ -414,7 +415,7 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
           )}
           {canReverse && (
             <button type="button" className="btn" disabled={busy} onClick={() => open('reverse')}>
-              {t('purch.receipt.act.reverse')}
+              {t('purch.reverse.act')}
             </button>
           )}
           {canReturn && (
@@ -428,7 +429,14 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
             </button>
           )}
         </div>
-        {action === 'reverse' && canReverse && <ReverseForm receiptId={h.id} act={act} busy={busy} onClose={close} />}
+        {action === 'reverse' && canReverse && (
+          <ReverseForm
+            note={t('purch.receipt.reverse.note')}
+            busy={busy}
+            onReverse={(reason) => void act(() => receiptApi.reverse(h.id, null, reason), 'purch.receipt.reversed', close)}
+            onClose={close}
+          />
+        )}
         {retail.data?.isRetail === true && (
           <RetailPanel
             view={retail.data}
@@ -506,43 +514,6 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
 }
 
 type Act = ReturnType<typeof useServerAction>['run'];
-
-/** Stornarea are numai motivul: inchiderea formularului nu intreaba (UI-18). */
-function ReverseForm({
-  receiptId,
-  act,
-  busy,
-  onClose,
-}: {
-  readonly receiptId: number;
-  readonly act: Act;
-  readonly busy: boolean;
-  readonly onClose: () => void;
-}) {
-  const [reason, setReason] = useState('');
-  return (
-    <div className="banner warn reason-form">
-      <label className="stacked">
-        {t('purch.receipt.reverse.reason')}
-        <textarea className="cell-input" rows={2} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      <div className="actions">
-        <button type="button" className="btn" disabled={busy} onClick={onClose}>
-          {t('common.cancel')}
-        </button>
-        <button
-          type="button"
-          className="btn danger"
-          disabled={busy || reason.trim() === ''}
-          onClick={() => void act(() => receiptApi.reverse(receiptId, null, reason), 'purch.receipt.reversed', onClose)}
-        >
-          {t('purch.receipt.act.reverse')}
-        </button>
-      </div>
-      <p className="muted small">{t('purch.receipt.reverse.note')}</p>
-    </div>
-  );
-}
 
 /** Returul din NIR (A4 4.11): tranzactia din surse a utilizatorului (implicita lui, altfel prima RT-NIR), cantitatile alese pe linii si motivul. */
 function ReturnForm({

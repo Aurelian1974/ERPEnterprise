@@ -144,10 +144,11 @@ Câmpuri: `LineId`, `Kind`, `Qty`, `Decision` (1 Acceptat, 2 Refuzat, 3 Reclamat
 | `ExpectCreditNote` | 1 implicit: se așteaptă factura de stornare de la furnizor (A5, `FS-RT`); 0 doar pentru retur fără valoare (ambalaje, schimb pe loc) |
 | `TransportUit`, `VehicleNo`, `DriverName` | Pentru avizul de însoțire și e-Transport |
 | `Status` | 1 Ciornă · 3 Validat · 4 Stornat · 9 Anulat |
+| `ReversalOfId` | Numai pe stornare: returul pe care îl stornează (4.11) |
 
 **Retururile de la clienți destinate furnizorului.** Decizia de calitate „retur la furnizor” din Vânzări V6 apare în lista „De returnat la furnizor” (citită prin `ICustomerReturnQueries.GetPendingSupplierReturnsAsync`), din gestiunea de retur. Returul se face cu `RT-MAN`, cu lotul și motivul preluate, iar `CustomerReturnLineId` se păstrează pe linie pentru trasabilitate (precizare din Vânzări V6, 27.11.2026).
 
-Linia: `ItemVariantId`, `UomId`, `Qty`, `QtyBase`, `LotId`, `SerialId`, `SourceReceiptLineId` (pe `RT-NIR`), `UnitPrice` și `UnitCostRon` (copiate din linia NIR-ului, 4.11), `VatRateId`. Lotul și seria trebuie să provină din NIR-ul sursă (`53318`).
+Linia: `ItemVariantId`, `UomId`, `Qty`, `QtyBase`, `LotId`, `SerialId`, `SourceReceiptLineId` (pe `RT-NIR`), `UnitPrice` și `UnitCostRon` (copiate din linia NIR-ului, 4.11), `VatRateId`. Lotul și seria trebuie să provină din NIR-ul sursă (`53318`). La validare linia din NIR primește `InvoicedQtyBase` (cât din ea s-a contat ca marfă deja facturată) și `InvoiceId` (factura acelei mărfi); rămân goale pe linia fără NIR, pe stornare și pe retururile validate înainte de R216.
 
 ### 3.6 Setările A4 (completare la `PurchaseSettings`, A1 §3.7)
 
@@ -247,6 +248,7 @@ Decizia 9. Contarea o face C2, din blocurile `Accounting` ale evenimentelor (`Ac
 | Factura validată (A5), pentru liniile recepționate | `408` = `401`, valoarea NIR-ului; `4426` = `4428` TVA-ul preluat de pe NIR; diferența de preț față de NIR, prin `CA` (S3) | `FacturaFurnizorValidata` |
 | Factura înaintea NIR-ului (`NIR-FF`, `FF-REC`) | Factura: `408` = `401` și `4426` = `401`. NIR-ul: `371` = `408`, fără partea de TVA (cantitatea e deja facturată) | Ambele |
 | Retur validat | `408` = `371` la costul NIR-ului (cost impus, 4.11); dacă linia NIR-ului nu era facturată, și `408` = `4428` TVA-ul | `MiscareStocValidata` (`RETURN_TO_SUPPLIER`), `ReturFurnizorValidat` |
+| Returul stornat | Notele de mai sus, inversate cu sumele lor: marfa prin mișcarea stornată, TVA-ul prin nota returului | `MiscareStocValidata` (stornarea), `ReturFurnizorStornat` |
 | Factura de stornare pentru retur (A5) | `401` = `408` și `401` = `4426` (cu minus) | `FacturaFurnizorValidata` (storno) |
 | Confirmare de prestare (4.9) | `6xx` (cheia `Expense`, după articol) = `408`; plus `4428` = `408` TVA-ul | `ReceptieNIRValidata` |
 
@@ -284,10 +286,12 @@ Folosită pentru o greșeală de operare (gestiune greșită, cantitate tastată
 ### 4.11 Returul la furnizor
 
 1. **Din NIR** (`RT-NIR`, recomandat): pe NIR-ul validat, „Retur la furnizor” preia liniile cu restul returnabil (grupul `RETURN`, nu se returnează mai mult decât s-a recepționat). Lotul și seria sunt cele din NIR (`53318`). Se pot alege și loturi aflate în carantină sau blocate: S4 permite returul la furnizor din aceste stări.
-2. **Manual** (`RT-MAN`): fără NIR, cu prețul introdus și dreptul `Purch.Return.Manual`; folosit pentru stocul inițial sau pentru retururile convenite comercial pe loturi vechi. Cantitatea, prețul, valoarea liniei și totalul au plaja coloanelor; peste ea, salvarea dă 400 pe câmp.
+2. **Manual** (`RT-MAN`): fără NIR, cu prețul introdus și dreptul `Purch.Return.Manual`; folosit pentru stocul inițial sau pentru retururile convenite comercial pe loturi vechi. Cantitatea, prețul, valoarea liniei și totalul au plaja coloanelor; peste ea, salvarea dă 400 pe câmp. La un articol pe loturi, linia fără lot scris iese din loturile alese de Stocuri (FEFO), iar costul ei e suma mișcărilor.
 3. **Prețul și costul**: pe `RT-NIR` prețul (pentru furnizor) și costul unitar (pentru stoc) sunt cele ale liniei NIR-ului. Mișcarea `RETURN_TO_SUPPLIER` iese **la costul impus** al NIR-ului, transmis în `InboundUnitCost` (decizia 14, precizare la S3), ca valoarea scăzută din stoc să fie egală cu ce se cere furnizorului. La CMP, Stocuri tratează ieșirea ca o intrare negativă și recalculează media; la FIFO și LIFO consumă stratul NIR-ului, când există, altfel straturile în ordinea metodei, iar diferența de cost devine ajustare (S3).
 4. **Validarea**, într-o tranzacție SQL: numărul din seria `RT`, `IStockLedger.PostAsync` cu `RETURN_TO_SUPPLIER` (verificarea de stoc a lotului, `53319`), activarea legăturilor `RETURN`, `ReturFurnizorValidat` în outbox, verificarea UIT (9).
 5. Returul se tipărește ca **aviz de însoțire a mărfii** și se poate trimite furnizorului pe email. Cu `ExpectCreditNote = 1`, returul apare în A5 ca „retur fără factură de stornare” până când `FS-RT` îl consumă (grupul `CREDIT`).
+6. **Stornarea returului validat** (R216), pentru returul greșit sau la care furnizorul renunță: `ReverseSupplierReturn`, returul întreg, cu motiv (`53320`) și cu data aleasă (implicit azi; nu în viitor și nici înaintea returului, `53315`; într-o lună deschisă). Se creează un **retur de stornare**, validat, cu număr nou din seria `RT` și `ReversalOfId` spre original, cu aceleași linii; originalul trece în „Stornat”. Într-o singură tranzacție: mișcările se stornează la costul lor (`IStockLedger.ReverseAsync`), legăturile `RETURN` se dezactivează (marfa se poate returna din nou, iar NIR-ul nefacturat se poate storna), iar `ReturFurnizorStornat` inversează nota returului cu sumele ei. Stornarea nu se stornează (`53016`).
+7. **Ordinea față de factură și de nota de credit** (hotărâtă de Aurelian, 29.12.2026): returul cu notă `FS-RT` nu se stornează; mesajul (`53324`) spune ce se face întâi: nota validată se stornează, cea în ciornă se anulează. Limita notei e pe linia de NIR (A5 §4.11), deci marfa facturată a unui retur se poate credita și din alt retur al aceleiași linii; atunci returul acela nu se stornează înaintea notei (tot `53324`, cu nota și returul ei în mesaj). Factura cu marfă returnată contată ca facturată nu se stornează intern cât returul e valabil (A5 §4.11, `53428`). Drumul complet al unei facturi greșite e deci: stornarea notei `FS-RT`, a returului, a facturii, apoi factura nouă, returul nou și nota nouă.
 
 Exemplu (ecranul `a4-04` arată și returul legat): Mihaela Dobre (Responsabil calitate) găsește la lotul `L2611-15` de APA05 din NIR 4486 (în carantină) 20 de baxuri cu sigiliul deteriorat. Le blochează în S4, iar Andreea Pop face `RT 0031` din NIR 4486: 240 buc APA05, lotul `L2611-15`, la 1,2100, valoare 290,40 lei, TVA 11% 31,94 lei. NIR 4486 e deja facturat (`FF IC 77288`), deci nota e doar `408` = `371` 290,40, iar factura de stornare a furnizorului va închide `408` și va corecta TVA-ul (A5).
 
@@ -321,6 +325,7 @@ Exemplu (ecranul `a4-04` arată și returul legat): Mihaela Dobre (Responsabil c
 | `ReceptieNIRStornata` v1 | Stornarea | `ReceiptId`, `ReversalReceiptId`, liniile stornate, blocul `Accounting` cu semn opus | A3 (redeschidere), A5, C2 |
 | `DiferenteReceptieConstatate` v1 | Validarea unui NIR cu diferențe | `ReceiptId`, `ReportId`, diferențele (tip, cantitate, decizie, motiv) | A7 (calitatea livrărilor), A5 (de reclamat), notificarea achizitorului |
 | `ReturFurnizorValidat` v1 | Validarea returului | `ReturnId`, `Number`, `PartnerId`, liniile (variantă, lot, cantitate, preț, cost), `ExpectCreditNote`, blocul `Accounting` (componenta `Vat`, doar pentru liniile NIR nefacturate) | A5 (aștepta `FS-RT`), A7, C2 |
+| `ReturFurnizorStornat` v1 | Stornarea returului (4.11) | `ReturnId`, `ReversalReturnId`, `ReversalNumber`, `PartnerId`, `WarehouseId`, `ReversalDate`, liniile stornării cu cantități pozitive, blocul `Accounting` fără sume, cu `ReversedDocumentId` = returul stornat | C2 (nota returului inversată cu sumele ei) |
 
 ### 5.2 Consumate
 
@@ -377,8 +382,8 @@ Comenzi interne A4 (MediatR): `SaveDeliveryNote`, `CancelDeliveryNote`, `SaveGoo
 | `purch.ReceiptReport` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; UQ `(ReceiptId)` | — |
 | `purch.ReceiptReportMember` | `Id bigint` | FK `ReportId`, `UserId NULL` | — |
 | `purch.ReceiptCommitteeMember` | `Id int` | UQ `(WarehouseId, UserId)`; FK `WarehouseId`, `UserId` | — |
-| `purch.SupplierReturn` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; FK `PartnerId`, `WarehouseId`, `ReasonId` | `(CompanyId, Status, ReturnDate)` |
-| `purch.SupplierReturnLine` | `Id bigint` | UQ `(ReturnId, LineNo)`; FK `ReturnId`, `ItemVariantId`, `LotId`, `SerialId`, `SourceReceiptLineId` | `(SourceReceiptLineId)` |
+| `purch.SupplierReturn` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; UX `(ReversalOfId) WHERE ReversalOfId IS NOT NULL`; FK `PartnerId`, `WarehouseId`, `ReasonId`, `ReversalOfId` | `(CompanyId, Status, ReturnDate)` |
+| `purch.SupplierReturnLine` | `Id bigint` | UQ `(ReturnId, LineNo)`; FK `ReturnId`, `ItemVariantId`, `LotId`, `SerialId`, `SourceReceiptLineId`, `InvoiceId` | `(SourceReceiptLineId)`, `(InvoiceId) WHERE InvoiceId IS NOT NULL` |
 
 `SupplierDocKey` e coloană calculată persistată (`UPPER(REPLACE(SupplierDocNo, ' ', ''))`), ca „IC 5530” și „ic5530” să fie același aviz pe baza case sensitive (`SQL-21`).
 
@@ -423,7 +428,7 @@ CREATE INDEX IX_GoodsReceiptLine_Variant ON purch.GoodsReceiptLine (ItemVariantI
 
 NIR-ul de stornare are antetul cu `IsReversal = 1` și `ReversalOfId`; liniile lui păstrează cantitățile **pozitive** (deci `CK_GoodsReceiptLine_Qty` rămâne valabil), iar semnul îl aplică procedurile: `ReverseAsync` la stoc, minusul la tipărire și în rapoarte, semnul opus în blocul contabil. Așa nu există două reguli de verificare în același tabel.
 
-Proceduri: `purch.usp_DeliveryNote_Save`, `purch.usp_GoodsReceipt_Save` (antet, linii, urmărire, diferențe din TVP-uri, `SP-07`, cu `RowVersion`, `SP-18`), `purch.usp_GoodsReceipt_FinishCount`, `purch.usp_GoodsReceipt_ValidateChecks` (toate verificările din 4.6 pasul 1, pe seturi, întoarce lista de erori pe linii), `purch.usp_GoodsReceipt_Validate` (stare, număr, legături; apelul `PostAsync` se face din C#, în aceeași tranzacție, `NET-07`), `purch.usp_GoodsReceipt_Reverse`, `purch.usp_ReceiptReport_Save`, `purch.usp_SupplierReturn_Save`, `purch.usp_SupplierReturn_Validate`, `purch.usp_Receipts_Today` (`SP-11`), `purch.usp_ReceivedNotInvoiced` (pentru C3 și raportul `408`).
+Proceduri: `purch.usp_DeliveryNote_Save`, `purch.usp_GoodsReceipt_Save` (antet, linii, urmărire, diferențe din TVP-uri, `SP-07`, cu `RowVersion`, `SP-18`), `purch.usp_GoodsReceipt_FinishCount`, `purch.usp_GoodsReceipt_ValidateChecks` (toate verificările din 4.6 pasul 1, pe seturi, întoarce lista de erori pe linii), `purch.usp_GoodsReceipt_Validate` (stare, număr, legături; apelul `PostAsync` se face din C#, în aceeași tranzacție, `NET-07`), `purch.usp_GoodsReceipt_Reverse`, `purch.usp_ReceiptReport_Save`, `purch.usp_SupplierReturn_Save`, `purch.usp_SupplierReturn_Validate`, `purch.usp_SupplierReturn_Reverse`, `purch.usp_Receipts_Today` (`SP-11`), `purch.usp_ReceivedNotInvoiced` (pentru C3 și raportul `408`).
 
 | Cod SQL | Cod API | HTTP | Când apare |
 | --- | --- | --- | --- |
@@ -449,6 +454,7 @@ Proceduri: `purch.usp_DeliveryNote_Save`, `purch.usp_GoodsReceipt_Save` (antet, 
 | 53321 | `PURCH_RECEIPT_MIXED_SOURCES` | 400 | Generarea unui NIR din surse cu furnizori sau monede diferite |
 | 53322 | `PURCH_TRANSPORT_UIT_REQUIRED` | 409 | Retur cu articole marcate e-Transport, peste praguri, fără cod UIT, cu `TransportUitCheck = 2` |
 | 53323 | `PURCH_RECEIPT_PHOTO_REQUIRED` | 400 | Diferență „deteriorat” fără fotografie, cu `ReceiptPhotoRequired = 1` |
+| 53324 | `PURCH_RETURN_HAS_CREDIT_NOTE` | 409 | Stornarea unui retur cu notă de credit (`FS-RT`) validată sau în ciornă; mesajul numește nota de stornat ori de anulat întâi |
 
 Codul `53308` e rezervat (prețul cu amănuntul lipsă e eroarea Stocuri `54008`).
 
@@ -466,7 +472,7 @@ Codul `53308` e rezervat (prețul cu amănuntul lipsă e eroarea Stocuri `54008`
 | `Purch.Receipt.AcceptShortShelfLife` | Acceptarea unui lot cu termen rămas sub prag |
 | `Purch.Receipt.NoSupplierDoc` | NIR fără document al furnizorului |
 | `Purch.ReceiptCommittee.Manage` | Comisia de recepție a gestiunii |
-| `Purch.Return.Edit`, `Purch.Return.Validate`, `Purch.Return.Manual` | Returul la furnizor; returul fără NIR |
+| `Purch.Return.Edit`, `Purch.Return.Validate`, `Purch.Return.Manual` | Returul la furnizor (`Purch.Return.Validate`: validarea și stornarea); returul fără NIR |
 
 Accesul pe gestiune vine din drepturile pe gestiuni din Stocuri (S1). Roluri livrate: **Gestionar** (`DeliveryNote.Manage`, `Receipt.View`, `Receipt.Edit`, `Receipt.Validate`, `Return.Edit`), **Șef depozit** (toate ale gestionarului, plus `Receipt.Reverse`, `AcceptOverTolerance`, `ReceiptCommittee.Manage`, `Return.Validate`), **Membru comisie** (`Receipt.View`, semnarea PV-ului), **Responsabil calitate** (`Receipt.View`, `AcceptShortShelfLife`, `Return.Edit`), **Achizitor** (`Receipt.View`, `Return.Edit`, `Return.Manual`), **Contabil furnizori** (`Receipt.View`, `Receipt.EditPrice`).
 
@@ -602,6 +608,8 @@ Livrat până acum (4.10, decizia 13, criteriul A4-A8):
 9. **Contarea**: ieșirea din stoc o contează mișcarea (`408 = 371`); `ReturFurnizorValidat` trimite TVA-ul liniilor NIR încă nefacturate (`408 = 4428`, componenta `Vat`, în proporția cantității nefacturate; linia recepționată dintr-o factură, `NIR-FF`, e facturată toată, deci returul ei nu mișcă TVA-ul) și, fără Stocuri, marfa (`StockDirect`); modelul de contare e în `17_PurchasingPostingModels.sql`. Consumatorii contabili ai Achizițiilor (`PostReceiptEvents`, `PostReceiptReversalEvents`, `PostReturnEvents`) sunt acum înregistrați în `Erp.Worker` (lipseau, deci NIR-urile nu se contau în producție).
 10. **Precizare în Stocuri** (S2 regula 6): unicitatea sursei mișcării include tipul documentului (`2026.12.116`), iar rezolvarea loturilor și reluarea compară și tipul: linia unui retur cu același Id ca rândul unui NIR primea mișcarea NIR-ului.
 11. **Ecranele**: pe NIR-ul validat „Retur la furnizor” (cantitatea pe linii și motivul), fișa returului `/achizitii/retururi/:id` (cantitățile în ciornă, validarea, anularea, drumul documentului) și lista `/achizitii/retururi` (meniul Achiziții). Teste: `SupplierReturnIntegrationTests`, `CostEngineTests` (costul impus), `returnsApi.test.ts`, E2E `purchasing-return.spec.ts`. Rămân: tipărirea ca aviz de însoțire și trimiterea pe email, retururile clienților destinate furnizorului (V6).
+
+**Stornarea returului validat** (4.11 regulile 6 și 7), livrată la R216 (30.12.2026): migrarea `2026.12.308`, `POST /returns/{id}/reverse`, consumatorul `PostReturnReversalEvents` în `Erp.Worker`; pe fișa returului „Stornează” cu motivul (data stornării e azi, ca la NIR; altă dată, numai prin API), legăturile dintre retur și stornare, iar în listă marcajul „stornare”. Întâi se returnează marfa nefacturată a liniei de NIR (recepționat − facturat − returnat ca nefacturat); marfa returnată ca facturată nu se mai scade, fiindcă o acoperă facturile. Factura mărfii returnate se alege la validarea returului, linie cu linie, din facturile rămase după retururile și notele dinainte (cea mai nouă care acoperă cantitatea, altfel cea la care a rămas cel mai mult); nota `FS-RT` o păstrează pe a ei (`SupplierInvoiceLine.CreditedInvoiceId`). Retururile validate înainte de R216 nu au cele două coloane: se socotesc ca nefacturate, se pot storna și nu opresc stornarea facturii, iar nota lor găsește factura după legături, ca la R160. Teste: `SupplierReturnRulesTests`, `CreditNoteIntegrationTests` (`ReturnReversal`, `ReturnedQuantities`), `SupplierReturnIntegrationTests`, E2E `purchasing-return.spec.ts`.
 
 **Recepția la amănunt** (4.8, A4-A7, decizia 11), livrată ulterior în A4.3:
 

@@ -10,7 +10,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     SELECT TOP (500) r.Id, r.Number, r.PartnerId, p.Name AS PartnerName, r.WarehouseId, r.ReturnDate, r.[Status], r.CurrencyCode, r.NetAmount, r.NetAmountRon, r.VatAmountRon,
-           r.ExpectCreditNote, r.RowVersion
+           r.ExpectCreditNote, r.ReversalOfId, r.RowVersion
     FROM purch.SupplierReturn AS r
     JOIN core.Partner AS p ON p.Id = r.PartnerId
     WHERE r.CompanyId = @CompanyId AND (@Status IS NULL OR r.[Status] = @Status) AND (@PartnerId IS NULL OR r.PartnerId = @PartnerId)

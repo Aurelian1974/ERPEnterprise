@@ -463,7 +463,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             }
 
             CreditNoteRules.EnsureNoAssetLines(correctedInvoices, [.. credited.Select(l => l.SourceLineId!.Value)]);
-            creditedInvoices = await store.GetCreditedInvoicesAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
+            creditedInvoices = await store.SetCreditedInvoicesAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
             CreditNoteRules.EnsureInvoiceOnCollection(h.IsVatOnCollection, invoice.Lines, creditedInvoices);
         }
 

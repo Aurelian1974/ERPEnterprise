@@ -12,7 +12,8 @@ BEGIN
     -- Returul ca document sursa (02.04, A4 4.11 pasul 5; Nucleu 3.6.2): factura de stornare FS-RT (A5) il consuma pe linie, in cantitate de baza (grupul CREDIT).
     -- @Mode 1: retururile numerotate care asteapta factura de stornare; 2: liniile retururilor din @Ids (core.BigIdList), doar din firma data; 3: cate retururi folosesc tranzactia
     -- @TransactionTypeId. @Statuses (core.IdList, valorile starii) e mereu filtru: lista goala = niciun document (apelantul trimite starile permise de tranzactie,
-    -- niciodata „fara filtru”). Cifrele (SP-29): procedura nu compara stari cu cifre; starile returului (SupplierReturn.Status) din @Statuses: 1 Ciorna, 3 Validat,
+    -- niciodata „fara filtru”). Stornarea unui retur nu e niciodata sursa: nu asteapta factura
+    -- (ExpectCreditNote = 0, @Mode 1), iar liniile ei se sar dupa ReversalOfId (@Mode 2). Cifrele (SP-29): procedura nu compara stari cu cifre; starile returului (SupplierReturn.Status) din @Statuses: 1 Ciorna, 3 Validat,
     -- 4 Stornat, 9 Anulat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -31,7 +32,7 @@ BEGIN
         JOIN purch.SupplierReturnLine AS l ON l.ReturnId = r.Id
         JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
         JOIN core.UnitOfMeasure AS u ON u.Id = l.UomId
-        WHERE r.CompanyId = @CompanyId AND r.Id IN (SELECT i.Id FROM @Ids AS i)
+        WHERE r.CompanyId = @CompanyId AND r.ReversalOfId IS NULL AND r.Id IN (SELECT i.Id FROM @Ids AS i)
         ORDER BY r.Id, l.LineNumber;
     ELSE
         SELECT COUNT(*) AS Total FROM purch.SupplierReturn WHERE TransactionTypeId = @TransactionTypeId;

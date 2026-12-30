@@ -12517,6 +12517,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/returns/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReverseSupplierReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/receipts/{id}/reverse": {
         parameters: {
             query?: never;
@@ -39192,6 +39208,11 @@ export interface components {
             accountingDate: string;
             reason: string;
         };
+        ReverseReturnBody: {
+            /** Format: date */
+            reversalDate: null | string;
+            reason: null | string;
+        };
         ReverseStockDocument: {
             /** Format: int32 */
             id: number;
@@ -46450,6 +46471,12 @@ export interface components {
             notes: null | string;
             /** Format: byte */
             rowVersion: string;
+            /** Format: int64 */
+            reversalOfId?: null | number;
+            reversalOfNumber?: null | string;
+            /** Format: int64 */
+            reversedById?: null | number;
+            reversedByNumber?: null | string;
         };
         SupplierReturnLineDto: {
             /** Format: int64 */
@@ -46506,6 +46533,8 @@ export interface components {
             projectId: null | number;
             /** Format: int64 */
             stockMovementId: null | number;
+            /** Format: decimal */
+            invoicedQtyBase: null | string;
         };
         SupplierReturnLineInput: {
             /** Format: int64 */
@@ -46524,6 +46553,14 @@ export interface components {
             unitPrice: null | string;
             /** Format: int32 */
             vatRateId: null | number;
+        };
+        SupplierReturnReversed: {
+            /** Format: int64 */
+            reversalId: number;
+            number: string;
+            stockMovementIds: number[];
+            /** Format: byte */
+            rowVersion: string;
         };
         SupplierReturnRow: {
             /** Format: int64 */
@@ -46547,6 +46584,8 @@ export interface components {
             expectCreditNote: boolean;
             /** Format: byte */
             rowVersion: string;
+            /** Format: int64 */
+            reversalOfId?: null | number;
         };
         SupplierReturnSaved: {
             /** Format: int64 */
@@ -98238,6 +98277,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": boolean;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReverseSupplierReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseReturnBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnReversed"];
                 };
             };
             /** @description Bad Request */

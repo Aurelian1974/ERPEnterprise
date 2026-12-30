@@ -103,9 +103,9 @@ internal static class CreditNoteRules
     /// (53425): altfel nota ar scădea de pe 408 altă valoare decât a pus factura pentru aceeași marfă.
     /// FS-FF: motivul e obligatoriu numai dacă nota are cel puțin o linie de factură venită din NIR (53423); liniile fără NIR nu au reguli noi. „Facturat în plus”:
     /// cel mult facturat − recepționat − creditat deja (53424). „Se refacturează”: toată cantitatea liniei, pe o linie fără altă notă de credit și fără marfă
-    /// returnată (53425); pe linia facturată înaintea mărfii (NIR făcut din factură) e refuzată (53425). FS-RT: pe fiecare linie de NIR, cel mult max(0, min(facturat,
-    /// recepționat) + returnat − recepționat − creditat deja prin FS-RT) (53424). Marfa facturată înaintea recepției și returnată se creditează o singură dată, din
-    /// factură sau din retur: pe linia facturii, FS-FF și FS-RT împreună, cel mult facturat − recepționat + returnat (53424).
+    /// returnată (53425); pe linia facturată înaintea mărfii (NIR făcut din factură) e refuzată (53425). FS-RT: pe fiecare linie de NIR, numai marfa returnată care a
+    /// fost și facturată (purch.fn_ReturnCreditQuota), fără cea creditată deja prin FS-RT (53424). Marfa facturată înaintea recepției și returnată se creditează o
+    /// singură dată, din factură sau din retur: pe linia facturii, FS-FF și FS-RT împreună, cel mult facturat − recepționat + returnat (53424).
     /// Întoarce motivul de păstrat pe document: null dacă nota nu are linii venite din NIR.
     /// </summary>
     public static CreditNoteReason? Check(CreditNoteReason? reason, IEnumerable<CreditNoteLine> lines, IReadOnlyList<CreditSourceQty> context)
@@ -187,8 +187,7 @@ internal static class CreditNoteRules
             .GroupBy(x => x.Source.ReceiptLineId!.Value))
         {
             var source = receiptLine.First().Source;
-            var limit = Math.Max(0m,
-                Math.Min(source.LinkedQtyBase, source.ReceivedQtyBase) + source.ReturnedQtyBase - source.ReceivedQtyBase - source.CreditedQtyBase);
+            var limit = Math.Max(0m, source.CreditQuotaQtyBase - source.CreditedQtyBase);
             if (receiptLine.Sum(x => x.Qty) > limit)
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,

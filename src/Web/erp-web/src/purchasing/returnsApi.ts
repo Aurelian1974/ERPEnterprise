@@ -95,6 +95,10 @@ export const returnApi = {
   async cancel(id: number) {
     return unwrap(await api.POST('/api/purchasing/returns/{id}/cancel', { params: { path: { id } } }));
   },
+  /** Stornarea la data de azi (A4 4.11): retur nou, cu marfa înapoi în gestiune. */
+  async reverse(id: number, reason: string) {
+    return unwrap(await api.POST('/api/purchasing/returns/{id}/reverse', { params: { path: { id } }, body: { reversalDate: null, reason: reason.trim() } }));
+  },
 };
 
 /** Ciorna salvata cu cantitatile modificate (UM-ul liniei); liniile din NIR isi pastreaza randul de urmarire. */

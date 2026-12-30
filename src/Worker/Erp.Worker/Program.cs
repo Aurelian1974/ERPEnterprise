@@ -181,6 +181,7 @@ builder.Services.AddIntegrationEventHandler<Erp.Finance.Contracts.Periods.Perioa
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DVIStornat, Erp.Purchasing.Infrastructure.Import.PostCustomsReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReceptieNIRStornata, Erp.Purchasing.Infrastructure.Receipts.PostReceiptReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurnizorValidat, Erp.Purchasing.Infrastructure.Returns.PostReturnEvents>();
+builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ReturFurnizorStornat, Erp.Purchasing.Infrastructure.Returns.PostReturnReversalEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.DiferentaFacturaFurnizorAcceptata, Erp.Purchasing.Infrastructure.Invoices.PostInvoiceDifferenceEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Purchasing.Contracts.ImobilizareReincadrata, Erp.Purchasing.Infrastructure.Invoices.PostAssetReleaseEvents>();
 builder.Services.AddIntegrationEventHandler<Erp.Core.Contracts.ArticolModificat, Erp.Inventory.Infrastructure.Events.EnsureItemStockSettings>();

@@ -6,7 +6,9 @@ BEGIN
     -- Liniile sursa ale unei facturi generate (02.04, A5 4.2, 4.3): din NIR (FF-NIR, linia NIR-ului validat, cu TVA-ul pus de NIR pe 4428 pe unitatea de baza) sau din
     -- comanda (FF-CF, linia comenzii trimise sau confirmate, cu pretul confirmat daca exista), din factura validata (FS-FF, cu tipul TVA, procentul deductibil si felul liniei)
     -- sau din returul validat (FS-RT, la pretul cerut furnizorului). @Picks = JSON {SourceDocumentType, SourceDocumentId, SourceLineId, Qty}
-    -- (cantitatea de baza aleasa in asistent). Doar documentele firmei; furnizorul, moneda si cursul vin din document.
+    -- (cantitatea de baza aleasa in asistent). Doar documentele firmei; furnizorul, moneda si cursul vin din document. Stornarea unui retur nu e sursa (R216).
+    -- Cifrele (SP-29): SupplierInvoice.[Status] 3 si SupplierReturn.[Status] 3 = validat; SupplierInvoice.DocKind 1 = factura, 2 = avans; LineKind 1 = marfa (linia din
+    -- retur); NonStockAssetKind 0 = nu e imobilizare; AlreadyInvoicedAtReceipt 1 = NIR facut din factura.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -47,7 +49,7 @@ BEGIN
            CAST(0 AS tinyint), CAST(0 AS decimal(19,6))
     FROM OPENJSON(@Picks) WITH (SourceDocumentType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Qty decimal(19,6)) AS p
     JOIN purch.SupplierReturnLine AS l ON p.SourceDocumentType = 'Purchasing.SupplierReturn' AND l.Id = p.SourceLineId AND l.ReturnId = p.SourceDocumentId
-    JOIN purch.SupplierReturn AS r ON r.Id = l.ReturnId AND r.CompanyId = @CompanyId AND r.[Status] = 3
+    JOIN purch.SupplierReturn AS r ON r.Id = l.ReturnId AND r.CompanyId = @CompanyId AND r.[Status] = 3 AND r.ReversalOfId IS NULL
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     JOIN core.Item AS it ON it.Id = v.ItemId;
 END;

@@ -18,6 +18,7 @@ BEGIN
     -- Pe linia de retur: QtyBase = cantitatea returnata pe linie; ReceiptLineId = linia de NIR a returului; ReceivedQtyBase = receptionat pe linia de NIR;
     -- LinkedQtyBase = facturat, adica legaturile active dintre linia de NIR si facturi (NIR -> factura, grupul INVOICE, si factura -> NIR, grupul RECEIVE, la factura
     -- sosita inaintea marfii); ReturnedQtyBase = returnat din linia de NIR, pe retururi validate; CreditedQtyBase = creditat deja prin alte note FS-RT validate;
+    -- CreditQuotaQtyBase = cat se poate credita cu totul prin FS-RT pe linia de NIR (purch.fn_ReturnCreditQuota; 0 pe linia de factura si la returul fara NIR);
     -- InvoiceLineId = linia de factura validata din care s-a facut linia de NIR (marfa facturata inainte; altfel NULL). Linia aceea de factura se intoarce si ea,
     -- chiar daca nu e ceruta: FS-FF si FS-RT pe aceeasi marfa se judeca impreuna, pe cantitatile ei.
     -- La validarea notei documentele sursa sunt deja blocate de purch.usp_PurchaseDocument_Lock, deci limitele nu se schimba pana la commit.
@@ -92,7 +93,8 @@ BEGIN
            (SELECT TOP (1) xr.Number FROM @Goods AS g
             JOIN purch.SupplierReturnLine AS x ON x.SourceReceiptLineId = g.ReceiptLineId
             JOIN purch.SupplierReturn AS xr ON xr.Id = x.ReturnId
-            WHERE g.InvoiceLineId = l.Id AND xr.CompanyId = @CompanyId AND xr.[Status] = 3 ORDER BY xr.Id) AS ReturnNumber
+            WHERE g.InvoiceLineId = l.Id AND xr.CompanyId = @CompanyId AND xr.[Status] = 3 ORDER BY xr.Id) AS ReturnNumber,
+           CAST(0 AS decimal(19,6)) AS CreditQuotaQtyBase
     FROM @Source AS s
     JOIN purch.SupplierInvoiceLine AS l ON s.SourceDocumentType = 'Purchasing.SupplierInvoice' AND l.Id = s.SourceLineId
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId AND i.CompanyId = @CompanyId
@@ -114,7 +116,8 @@ BEGIN
                    JOIN purch.SupplierReturn AS xr ON xr.Id = x.ReturnId
                    WHERE x.SourceReceiptLineId = gl.Id AND xr.CompanyId = @CompanyId AND xr.[Status] = 3), 0),
            CAST(0 AS decimal(19,4)), CAST(0 AS decimal(19,4)), CAST(0 AS decimal(19,6)), rl.UnitPrice, rl.DiscountPct, b.InvoiceLineId,
-           CAST(0 AS decimal(19,6)), CAST(NULL AS nvarchar(30))
+           CAST(0 AS decimal(19,6)), CAST(NULL AS nvarchar(30)),
+           CAST(ISNULL((SELECT q.QuotaQty FROM purch.fn_ReturnCreditQuota(@CompanyId, gl.Id, NULL, NULL) AS q), 0) AS decimal(19,6))
     FROM @Source AS s
     JOIN purch.SupplierReturnLine AS rl ON s.SourceDocumentType = 'Purchasing.SupplierReturn' AND rl.Id = s.SourceLineId
     JOIN purch.SupplierReturn AS r ON r.Id = rl.ReturnId AND r.CompanyId = @CompanyId

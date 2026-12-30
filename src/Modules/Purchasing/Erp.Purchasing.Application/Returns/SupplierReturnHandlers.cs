@@ -298,20 +298,21 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
         // Luna închisă se refuză aici, nu doar în Stocuri: fără Stocuri licențiate nu se scrie nicio mișcare (A4 4.12).
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.ReturnDate, cancellationToken).ConfigureAwait(false);
 
-        // TVA-ul nefacturat al liniilor NIR (408 = 4428) se calculează înainte de validare: după ea, returul de acum ar intra în „returnat validat”.
-        var receiptRows = await store.GetReceiptLinesAsync(companyId, [.. detail.Lines.Where(l => l.SourceReceiptLineId is not null).Select(l => l.SourceReceiptLineId!.Value)
-            .Distinct()], cancellationToken).ConfigureAwait(false);
+        // Cât din marfă e deja facturată se calculează înainte de validare: după ea, returul de acum ar intra în „returnat validat”.
+        var invoiced = SupplierReturnRules.InvoicedQuantities(detail.Lines, await store.GetReceiptLinesAsync(companyId, [.. detail.Lines
+            .Where(l => l.SourceReceiptLineId is not null).Select(l => l.SourceReceiptLineId!.Value).Distinct()], cancellationToken).ConfigureAwait(false));
         // Seria RT implicita se creeaza daca lipseste (firmele activate inainte de retur sau cu serii definite manual), ca la activarea modulului.
         await settings.EnsureAsync(companyId, context.UserId, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.SupplierReturn, h.ReturnDate, cancellationToken).ConfigureAwait(false)).Formatted;
         await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), context.UserId, cancellationToken).ConfigureAwait(false);
 
         var movements = await PostStockAsync(detail, number, cancellationToken).ConfigureAwait(false);
-        await store.SetMovementsAsync(companyId, h.Id, movements, cancellationToken).ConfigureAwait(false);
+        await store.SetMovementsAsync(companyId, h.Id, [.. SupplierReturnRules.ByLine(movements)
+            .Select(m => m with { InvoicedQtyBase = invoiced.TryGetValue(m.LineId, out var qty) ? qty : null })], cancellationToken).ConfigureAwait(false);
         await links.ActivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierReturn, h.Id), cancellationToken).ConfigureAwait(false);
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
-        var accounting = SupplierReturnRules.Accounting(validated, number, receiptRows, ledger.IsEnabled, amounts);
+        var accounting = SupplierReturnRules.Accounting(validated, number, ledger.IsEnabled, amounts);
         await outbox.EnqueueAsync(SupplierReturnRules.ToEvent(validated, number, accounting, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierReturn", h.Id, new { Number = number, validated.Header.NetAmountRon, validated.Header.CostAmountRon, Movements = movements.Count });
         return new SupplierReturnValidated(h.Id, number, validated.Header.NetAmountRon, validated.Header.CostAmountRon, [.. movements.Select(m => m.StockMovementId)],
@@ -319,8 +320,9 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
     }
 
     /// <summary>
-    /// Mișcările RETURN_TO_SUPPLIER, câte una pe linie, cu lotul și seria NIR-ului; liniile din NIR ies la costul lor (InboundUnitCost = cost impus). Fără Stocuri licențiate
-    /// nu se scrie nimic, iar costul liniei rămâne cel din NIR (sau valoarea netă, la linia manuală).
+    /// Mișcările RETURN_TO_SUPPLIER, cu lotul și seria NIR-ului; liniile din NIR ies la costul lor (InboundUnitCost = cost impus). Linia manuală fără lot scris, la un articol
+    /// urmărit pe loturi, iese din loturile alese de Stocuri (FEFO), deci poate avea mai multe mișcări. Fără Stocuri licențiate nu se scrie nimic, iar costul liniei rămâne cel
+    /// din NIR (sau valoarea netă, la linia manuală).
     /// </summary>
     private async Task<IReadOnlyList<ReturnMovement>> PostStockAsync(SupplierReturnDetail detail, string number, CancellationToken ct)
     {
@@ -352,20 +354,86 @@ internal sealed class CancelSupplierReturnHandler(ISupplierReturnStore store, ID
     }
 }
 
-/// <summary>Blocul contabil și evenimentul returului (A4 4.7, 5.1).</summary>
+/// <summary>
+/// Stornarea unui retur validat (A4 4.11; R216), într-o singură tranzacție: returul de stornare cu număr din seria RT, mișcările stornate la costul lor
+/// (IStockLedger.ReverseAsync), legăturile RETURN dezactivate (marfa se poate returna din nou, iar NIR-ul nefacturat se poate storna) și ReturFurnizorStornat.
+/// </summary>
+internal sealed class ReverseSupplierReturnHandler(ISupplierReturnStore store, IPurchaseDocumentLock documents, IDocumentLinkService links, IStockLedger ledger,
+    INumberSeriesService numbers, IWarehouseLookup warehouses, IPeriodLock periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    : ICommandHandler<ReverseSupplierReturn, SupplierReturnReversed>
+{
+    public async Task<SupplierReturnReversed> Handle(ReverseSupplierReturn request, CancellationToken cancellationToken)
+    {
+        var companyId = context.CompanyId;
+        // Returul și NIR-urile lui, blocate înaintea citirii, ca la validare: o notă de credit nouă din retur sau stornarea facturii așteaptă până la commit.
+        await documents.LockAsync(companyId, PurchaseDocumentTypes.SupplierReturn, request.Id, cancellationToken).ConfigureAwait(false);
+        var detail = await store.GetAsync(companyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
+        var h = detail.Header;
+        await ReceiptWarehouses.EnsureUsableAsync(warehouses, context, h.WarehouseId, cancellationToken).ConfigureAwait(false);
+        if (h.Status != SupplierReturnStatus.Validated || h.ReversalOfId is not null)
+        {
+            throw new ErpException(ErpErrorKind.Conflict, "PURCH_INVALID_DATA", "Se stornează doar un retur validat, care nu e el însuși o stornare.");
+        }
+
+        var today = OrderDays.Today(time);
+        var date = request.ReversalDate ?? today;
+        await ReceiptPeriods.EnsureOpenAsync(periods, companyId, date, cancellationToken).ConfigureAwait(false);
+        var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.SupplierReturn, date, cancellationToken).ConfigureAwait(false)).Formatted;
+        var written = await store.ReverseAsync(companyId, h.Id, number, date, today, request.Reason!.Trim(), context.UserId, cancellationToken).ConfigureAwait(false);
+
+        IReadOnlyList<PostedMovementDto> movements = [];
+        if (ledger.IsEnabled && detail.Lines.Any(l => l.StockMovementId is not null))
+        {
+            movements = (await ledger.ReverseAsync(new StockReversalRequest(companyId, PurchaseDocumentTypes.Module, h.Id, null, date, PurchaseDocumentTypes.SupplierReturn,
+                written.Id, number) { SourceDocumentType = PurchaseDocumentTypes.SupplierReturn }, cancellationToken).ConfigureAwait(false)).Movements;
+            await store.SetMovementsAsync(companyId, written.Id, SupplierReturnRules.ByLine(movements.Select(m => new ReturnMovement(written.LineMap[m.SourceLineId], m.MovementId,
+                Math.Abs(m.CostAmount)))), cancellationToken).ConfigureAwait(false);
+        }
+
+        await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierReturn, h.Id), cancellationToken).ConfigureAwait(false);
+        var reversal = await store.GetAsync(companyId, written.Id, cancellationToken).ConfigureAwait(false) ?? throw ReturnErrors.NotFound();
+        await outbox.EnqueueAsync(SupplierReturnRules.ToReversalEvent(reversal, h.Id, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.SupplierReturn", h.Id, new { Reversal = number, ReversalId = written.Id, Movements = movements.Count, request.Reason });
+        return new SupplierReturnReversed(written.Id, number, [.. movements.Select(m => m.MovementId)], reversal.Header.RowVersion);
+    }
+}
+
+/// <summary>Blocul contabil și evenimentele returului (A4 4.7, 5.1).</summary>
 public static class SupplierReturnRules
 {
+    /// <summary>Un singur rând pe linie, cu costul adunat și cu prima ei mișcare: linia manuală fără lot scris poate ieși din mai multe loturi.</summary>
+    public static IReadOnlyList<ReturnMovement> ByLine(IEnumerable<ReturnMovement> movements) =>
+        [.. movements.GroupBy(m => m.LineId).Select(g => g.First() with { CostAmountRon = g.Sum(m => m.CostAmountRon) })];
+
+    /// <summary>
+    /// Cât din fiecare linie venită din NIR se contează ca marfă deja facturată (R216): se returnează întâi ce nu era facturat din linia de NIR (recepționat − facturat −
+    /// returnat ca nefacturat), în ordinea liniilor. Marfa returnată ca facturată nu se scade: e acoperită de facturi, deci e deja în „facturat”.
+    /// </summary>
+    public static IReadOnlyDictionary<long, decimal> InvoicedQuantities(IReadOnlyList<SupplierReturnLineDto> lines, IReadOnlyList<ReturnReceiptLine> receiptRows)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var uninvoiced = receiptRows.GroupBy(r => r.LineId)
+            .ToDictionary(g => g.Key, g => Math.Max(0m, g.First().AcceptedQtyBase - g.First().InvoicedBase - g.First().LineReturnedUninvoicedBase));
+        var invoiced = new Dictionary<long, decimal>();
+        foreach (var line in lines.Where(l => l.SourceReceiptLineId is not null))
+        {
+            var receiptLine = line.SourceReceiptLineId!.Value;
+            var share = Math.Min(line.QtyBase, uninvoiced.GetValueOrDefault(receiptLine));
+            uninvoiced[receiptLine] = uninvoiced.GetValueOrDefault(receiptLine) - share;
+            invoiced[line.Id] = line.QtyBase - share;
+        }
+
+        return invoiced;
+    }
+
     /// <summary>
     /// Componentele returului (modelul ReturFurnizorValidat din C2): „Vat” = TVA-ul liniilor NIR încă nefacturate (408 = 4428), în proporția cantității returnate care nu
     /// fusese facturată; „StockDirect” = valoarea mărfii la cost, doar fără Stocuri licențiate (408 = 371). Ieșirea din stoc o contează mișcarea RETURN_TO_SUPPLIER.
     /// </summary>
-    public static AccountingPayload? Accounting(SupplierReturnDetail ret, string number, IReadOnlyList<ReturnReceiptLine> receiptRows, bool stockEnabled,
-        PrecisionInfo amounts)
+    public static AccountingPayload? Accounting(SupplierReturnDetail ret, string number, bool stockEnabled, PrecisionInfo amounts)
     {
         var h = ret.Header;
         var components = new List<AccountingComponent>();
-        var uninvoiced = receiptRows.GroupBy(r => r.LineId)
-            .ToDictionary(g => g.Key, g => Math.Max(0m, g.First().AcceptedQtyBase - g.First().InvoicedBase - g.First().LineReturnedValidatedBase));
         foreach (var line in ret.Lines)
         {
             AccountingComponent Component(string name, decimal amountRon) => new(name, amountRon, amountRon)
@@ -374,10 +442,9 @@ public static class SupplierReturnRules
                 SourceLineRef = line.Id.ToString(CultureInfo.InvariantCulture),
             };
 
-            if (line.SourceReceiptLineId is { } receiptLine && uninvoiced.TryGetValue(receiptLine, out var open) && open > 0m && line.VatAmountRon != 0m)
+            if (line.InvoicedQtyBase is { } invoiced && invoiced < line.QtyBase && line.VatAmountRon != 0m)
             {
-                var share = Math.Min(line.QtyBase, open);
-                uninvoiced[receiptLine] = open - share;
+                var share = line.QtyBase - invoiced;
                 var vat = share == line.QtyBase ? line.VatAmountRon : PrecisionRounding.Amount(line.VatAmountRon * share / line.QtyBase, amounts);
                 if (vat != 0m)
                 {
@@ -403,10 +470,30 @@ public static class SupplierReturnRules
     {
         var h = ret.Header;
         return new ReturFurnizorValidat(h.Id, number, h.PartnerId, h.WarehouseId, h.ReturnDate, h.ExpectCreditNote,
-            [.. ret.Lines.Select(l => new ReturnEventLine(l.Id, l.ItemVariantId, l.LotCode, l.QtyBase, l.UnitPrice, l.UnitCostRon ?? 0m, l.NetAmountRon, l.VatAmountRon,
-                l.SourceReceiptLineId))])
+            EventLines(ret))
         {
             Accounting = accounting, CompanyId = companyId, CorrelationId = correlationId,
         };
     }
+
+    /// <summary>
+    /// ReturFurnizorStornat: blocul contabil nu are sume, fiindcă nota returului se inversează cu sumele ei (C2 4.2, ReversedDocumentId); la returul fără notă (marfă
+    /// facturată toată, cu Stocuri) nu e nimic de inversat.
+    /// </summary>
+    public static ReturFurnizorStornat ToReversalEvent(SupplierReturnDetail reversal, long returnId, string number, int companyId, Guid correlationId)
+    {
+        ArgumentNullException.ThrowIfNull(reversal);
+        var h = reversal.Header;
+        return new ReturFurnizorStornat(returnId, h.Id, number, h.PartnerId, h.WarehouseId, h.ReturnDate, EventLines(reversal))
+        {
+            Accounting = new AccountingPayload(PurchaseDocumentTypes.SupplierReturn, number, h.ReturnDate, h.ReturnDate, "RON", 1m, [], [])
+            {
+                SourceModule = "Purchasing", DocumentId = h.Id, PartnerId = h.PartnerId, IsReversal = true, ReversedDocumentId = returnId,
+            },
+            CompanyId = companyId, CorrelationId = correlationId,
+        };
+    }
+
+    private static IReadOnlyList<ReturnEventLine> EventLines(SupplierReturnDetail ret) => [.. ret.Lines.Select(l => new ReturnEventLine(l.Id, l.ItemVariantId, l.LotCode,
+        l.QtyBase, l.UnitPrice, l.UnitCostRon ?? 0m, l.NetAmountRon, l.VatAmountRon, l.SourceReceiptLineId))];
 }

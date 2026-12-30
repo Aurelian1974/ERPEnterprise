@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Erp.Core.Contracts;
+using Erp.Finance.Application.Periods;
 using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Returns;
 using Erp.Purchasing.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Erp.Purchasing.Tests.Sql;
 
@@ -246,6 +248,79 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
         Assert.Equal(10m, Assert.Single((await Send(new GetSupplierReturn(again.Id))).Lines).QtyBase);
     }
 
+    /// <summary>
+    /// Stornarea (A4 4.11; R216) pune marfa la loc la costul cu care a ieșit, pe loturile ei, deși media gestiunii s-a schimbat între timp; cantitatea redevine returnabilă, iar
+    /// NIR-ul se poate storna.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public async Task A_reversed_return_brings_the_goods_back_on_their_lots_at_the_cost_they_left_with()
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var (variant, uom) = await NewStockItem(TrackingMode.Lot);
+        var (lotA, lotB) = (Unique("L"), Unique("L"));
+        var received = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), supplier, null, warehouse, Today, null, SupplierDocKind.DeliveryNote,
+            Unique("AV "), Today, null,
+            [new GoodsReceiptLineInput(null, variant, uom, 10m, 0m, 5m, null, null, null, null, false, null, null,
+                [new ReceiptTrackingInput(1, 4m, lotA, null, null, null, null), new ReceiptTrackingInput(2, 6m, lotB, null, null, null, null)])], null));
+        await Send(new ValidateGoodsReceipt(received.Id));
+        var receipt = await Send(new GetGoodsReceipt(received.Id));
+        var saved = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 7m)], Today, null, "Lot neconform"));
+        await Send(new ValidateSupplierReturn(saved.Id));
+        await ValidatedReceipt(supplier, warehouse, variant, uom, 10m, 9m, Unique("L"));
+
+        var reversal = await Send(new ReverseSupplierReturn(saved.Id, null, " Lot găsit bun "));
+        var document = await Send(new GetSupplierReturn(reversal.ReversalId));
+        Assert.Equal(("Lot găsit bun", 35m, 35m), (document.Header.Reason, document.Header.NetAmountRon, document.Header.CostAmountRon));
+        Assert.Equal([(lotA, 4m, 20m), (lotB, 3m, 15m)], document.Lines.Select(l => (l.LotCode!, l.QtyBase, l.CostAmountRon!.Value)));
+        Assert.Equal(2, reversal.StockMovementIds.Count);
+        Assert.Equal([(4m, 20m), (3m, 15m)], await QueryList<(decimal, decimal)>("SELECT QtyBase, CostAmount FROM inv.StockMovement WHERE Id IN @ids ORDER BY QtyBase DESC",
+            new { ids = reversal.StockMovementIds }));
+        Assert.Equal([(lotA, 4m), (lotB, 6m)], (await QueryList<(string Lot, decimal Qty)>("""
+            SELECT l.LotCode, SUM(s.QtyOnHand) FROM inv.Stock AS s JOIN inv.Lot AS l ON l.Id = s.LotId
+            WHERE s.WarehouseId = @warehouse AND l.LotCode IN (@lotA, @lotB) GROUP BY l.LotCode;
+            """, new { warehouse, lotA, lotB })).OrderBy(l => l.Qty));
+
+        // Cantitatea întreagă se poate returna din nou; fără retururi valabile, și NIR-ul se poate storna.
+        var again = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 10m)], Today, null, "Tot lotul"));
+        await Send(new CancelSupplierReturn(again.Id));
+        await Send(new ReverseGoodsReceipt(received.Id, null, Today, "Greșeală"));
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public async Task A_return_is_reversed_only_in_its_company_in_an_allowed_warehouse_and_in_an_open_month()
+    {
+        var warehouse = await NewWarehouse();
+        var (variant, uom) = await NewStockItem();
+        var receipt = await ValidatedReceipt(await NewSupplier(), warehouse, variant, uom, 10m, 4m);
+        var saved = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 4m)], Today, null, "Marfă neconformă"));
+        await Send(new ValidateSupplierReturn(saved.Id));
+        Task<SupplierReturnReversed> Reverse(DateOnly? date = null, int? company = null) => Send(new ReverseSupplierReturn(saved.Id, date, "Greșeală"), companyId: company);
+
+        Assert.Equal("PURCH_NOT_FOUND", (await Refused(async () => await Reverse(company: await NewCompany()))).Code);
+        Permissions.Remove(PurchasingPermissions.ReturnValidate);
+        Assert.Equal(CoreErrorCodes.Forbidden, (await Refused(() => Reverse())).Code);
+        Permissions.Add(PurchasingPermissions.ReturnValidate);
+        var dimension = await Query<int>("SELECT DimensionValueId FROM inv.Warehouse WHERE Id = @warehouse", new { warehouse });
+        DeniedDimensionValues.Add(dimension);
+        Assert.Equal(PurchaseReceiptErrorCodes.ReceiptWarehouseInvalid, (await Refused(() => Reverse())).Code);
+        DeniedDimensionValues.Remove(dimension);
+
+        // O lună închisă, dintr-un an în care nu mai lucrează niciun test.
+        await InTransaction(async sp => await sp.GetRequiredService<IAccountingPeriodStore>().CreateYearAsync(Database.CompanyId, 2019, new DateOnly(2019, 1, 1),
+            new DateOnly(2019, 12, 31), 1, Database.AdminId, Ct));
+        await Execute("""
+            UPDATE fin.AccountingPeriod SET Status = 3 WHERE CompanyId = @company AND StartDate = '2019-03-01';
+            UPDATE purch.SupplierReturn SET ReturnDate = '2019-03-10' WHERE Id = @id;
+            """, new { company = Database.CompanyId, id = saved.Id });
+        Assert.Equal(CoreErrorCodes.PeriodClosed, (await Refused(() => Reverse(new DateOnly(2019, 3, 15)))).Code);
+        Assert.Equal((SupplierReturnStatus.Validated, null, 6m), ((await Send(new GetSupplierReturn(saved.Id))).Header.Status,
+            (await Send(new GetSupplierReturn(saved.Id))).Header.ReversedById,
+            await Query<decimal>("SELECT SUM(QtyOnHand) FROM inv.Stock WHERE WarehouseId = @warehouse", new { warehouse })));
+        await Reverse();
+    }
+
     [Fact]
     public async Task A_manual_return_needs_its_right_and_a_price_and_validates_at_the_method_cost()
     {
@@ -296,6 +371,31 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
         Assert.Equal(8m, validated.CostAmountRon);   // costul stocului (4,00), nu prețul cerut furnizorului
         Assert.Empty(await Send(new ListSupplierReturns(SupplierReturnStatus.Draft, supplier)));
         Assert.Single(await Send(new ListSupplierReturns(SupplierReturnStatus.Validated, supplier)));
+    }
+
+    /// <summary>Linia manuală fără lot scris, la un articol pe loturi, iese din mai multe loturi (FEFO): costul ei e suma mișcărilor, iar stornarea le întoarce pe toate.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A4-A9")]
+    public async Task A_manual_return_without_a_lot_leaves_from_several_lots_and_its_reversal_brings_all_of_them_back()
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var (variant, uom) = await NewStockItem(TrackingMode.Lot);
+        await ValidatedReceipt(supplier, warehouse, variant, uom, 4m, 5m, Unique("L"));
+        await ValidatedReceipt(supplier, warehouse, variant, uom, 6m, 7m, Unique("L"));
+        Task<IReadOnlyList<decimal>> Lots() => QueryList<decimal>(
+            "SELECT QtyOnHand FROM inv.Stock WHERE WarehouseId = @warehouse AND ItemVariantId = @variant AND QtyOnHand <> 0 ORDER BY QtyOnHand", new { warehouse, variant });
+
+        var saved = await Send(new SaveSupplierReturn(null, null, supplier, warehouse, Today, "RON", null, "Retur comercial convenit", false, null, null, null, null,
+            [new SupplierReturnLineInput(null, variant, uom, 10m, null, null, 8m, null)], null));
+        var validated = await Send(new ValidateSupplierReturn(saved.Id));
+        var line = Assert.Single((await Send(new GetSupplierReturn(saved.Id))).Lines);
+        Assert.Equal((2, 62m, 62m, 6.2m), (validated.StockMovementIds.Count, validated.CostAmountRon, line.CostAmountRon, line.UnitCostRon));
+        Assert.Empty(await Lots());
+
+        var reversal = await Send(new ReverseSupplierReturn(saved.Id, null, "Furnizorul a renunțat"));
+        var document = await Send(new GetSupplierReturn(reversal.ReversalId));
+        Assert.Equal((2, 62m, 62m), (reversal.StockMovementIds.Count, document.Header.CostAmountRon, Assert.Single(document.Lines).CostAmountRon));
+        Assert.Equal([4m, 6m], await Lots());
     }
 
     /// <summary>R109: valori acceptate una cate una, al caror produs nu incape in coloane: 400 cu mesaj, nu eroarea bazei (NET-10).</summary>

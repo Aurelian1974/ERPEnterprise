@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { unsavedChanges } from '../components/UnsavedChanges';
+import { useActionForm } from '../components/useActionForm';
 import { useErrorStop } from '../components/useErrorStop';
 import { useLeave } from '../components/useLeave';
 import { useMergedDraft } from '../components/useMergedDraft';
@@ -27,6 +28,7 @@ import {
   useReturns,
   type ReturnDetail,
 } from './returnsApi';
+import { ReverseForm } from './ReverseForm';
 import { trailKeys } from './trailApi';
 import { LoadError } from '../components/LoadError';
 
@@ -45,7 +47,8 @@ const byLine = (lines: readonly ReturnLine[]) => {
 
 /**
  * Returul la furnizor (02.04, A4 3.5, 4.11): liniile cu lotul, prețul cerut furnizorului și costul ieșirii (costul NIR-ului), NIR-ul sursă al fiecărei linii.
- * În ciornă cantitățile se pot micșora (cel mult cât a rămas nereturnat din lot); validarea scoate marfa din stoc și dă numărul din seria RT.
+ * În ciornă cantitățile se pot micșora (cel mult cât a rămas nereturnat din lot); validarea scoate marfa din stoc și dă numărul din seria RT. Returul validat se
+ * stornează întreg, cu motiv, prin alt retur (R216).
  */
 export function ReturnPage() {
   const { id } = useParams();
@@ -83,6 +86,9 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
   const { error, setError, busy, run } = useServerAction(returnKeys.all, receiptKeys.all, trailKeys.all);
   const draft = h.status === ReturnStatus.draft;
   const canEdit = draft && permissions.includes('Purch.Return.Edit');
+  const isReversal = typeof h.reversalOfId === 'number';
+  const canReverse = h.status === ReturnStatus.validated && !isReversal && permissions.includes('Purch.Return.Validate');
+  const { form: action, open, close } = useActionForm<'reverse'>();
   const lines = byLine(ret.lines);
   const read: Quantities = Object.fromEntries(lines.map(({ line, key }) => [key, quantityForEdit(line.qty)]));
   const form = useMergedDraft(read, h.rowVersion, undefined, canEdit);
@@ -156,8 +162,18 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
         <p className="muted small">
           {t('purch.return.meta', { warehouse: warehouse?.code ?? `#${h.warehouseId}`, date: isoToRo(h.returnDate), transaction: h.transactionCode })}
           {h.reason !== null && <> · {t('purch.return.reason', { reason: h.reason })}</>}
-          {h.expectCreditNote && <> · {t('purch.return.expectCreditNote')}</>}
+          {h.expectCreditNote && (draft || h.status === ReturnStatus.validated) && <> · {t('purch.return.expectCreditNote')}</>}
         </p>
+        {typeof h.reversalOfId === 'number' && (
+          <p className="small">
+            {t('purch.return.reversalOf')} <Link to={`/achizitii/retururi/${h.reversalOfId}`}>{returnLabel(h.reversalOfNumber, h.reversalOfId)}</Link>
+          </p>
+        )}
+        {typeof h.reversedById === 'number' && (
+          <p className="small">
+            {t('purch.return.reversedBy')} <Link to={`/achizitii/retururi/${h.reversedById}`}>{returnLabel(h.reversedByNumber, h.reversedById)}</Link>
+          </p>
+        )}
         <ErrorBanner message={error} />
         <div className="actions">
           {canEdit && (
@@ -175,7 +191,20 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
               {t('purch.return.act.cancel')}
             </button>
           )}
+          {canReverse && (
+            <button type="button" className="btn" disabled={busy} onClick={() => open('reverse')}>
+              {t('purch.reverse.act')}
+            </button>
+          )}
         </div>
+        {action === 'reverse' && canReverse && (
+          <ReverseForm
+            note={t('purch.return.reverse.note')}
+            busy={busy}
+            onReverse={(reason) => void run(() => returnApi.reverse(h.id, reason), 'purch.return.reversed', close)}
+            onClose={close}
+          />
+        )}
         <table className="simple">
           <thead>
             <tr>
@@ -293,6 +322,7 @@ export function ReturnsPage() {
                   <td>{r.partnerName}</td>
                   <td>
                     <span className={RETURN_STATUS_PILL[r.status] ?? 'pill'}>{t(RETURN_STATUS_LABEL[r.status] ?? 'purch.return.status.1')}</span>
+                    {typeof r.reversalOfId === 'number' && <span className="muted small"> {t('purch.return.reversal')}</span>}
                   </td>
                   <td className="num">{moneyText(r.netAmountRon)}</td>
                 </tr>

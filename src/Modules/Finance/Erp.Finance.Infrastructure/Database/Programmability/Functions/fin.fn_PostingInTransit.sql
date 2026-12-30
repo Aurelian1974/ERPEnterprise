@@ -12,7 +12,7 @@ RETURN
     FROM core.Outbox AS o
     JOIN (SELECT m.EventType FROM fin.PostingModel AS m WHERE m.IsActive = 1
           UNION
-          SELECT v.EventType FROM (VALUES ('DocumentTrezorerieStornat'), ('ReevaluareValutaraStornata'), ('ReturClientReceptionat')) AS v(EventType)) AS t
+          SELECT v.EventType FROM (VALUES ('DocumentTrezorerieStornat'), ('ReevaluareValutaraStornata'), ('ReturClientReceptionat'), ('ReturFurnizorStornat')) AS v(EventType)) AS t
         ON o.EventType LIKE N'%.' + t.EventType
     WHERE o.CompanyId = @CompanyId AND o.ProcessedAt IS NULL
       -- Contat deja cu „Contează acum” (nota exista) sau ajuns in coada: nu mai e in tranzit; coada are pasul ei.

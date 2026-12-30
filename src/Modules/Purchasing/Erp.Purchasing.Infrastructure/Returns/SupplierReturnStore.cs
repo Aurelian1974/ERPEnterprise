@@ -15,7 +15,10 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
         {
             CompanyId = companyId, Status = status is null ? (byte?)null : (byte)status, PartnerId = partnerId, ReceiptId = receiptId,
         }, ct)).ConfigureAwait(false)).Select(r => new SupplierReturnRow(r.Id, r.Number, r.PartnerId, r.PartnerName, r.WarehouseId, r.ReturnDate,
-            (SupplierReturnStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.ExpectCreditNote, r.RowVersion))];
+            (SupplierReturnStatus)r.Status, r.CurrencyCode.Trim(), r.NetAmount, r.NetAmountRon, r.VatAmountRon, r.ExpectCreditNote, r.RowVersion)
+        {
+            ReversalOfId = r.ReversalOfId,
+        })];
 
     public async Task<SupplierReturnDetail?> GetAsync(int companyId, long id, CancellationToken ct)
     {
@@ -30,7 +33,10 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
         return new SupplierReturnDetail(
             new SupplierReturnHeaderDto(h.Id, h.Number, h.TransactionTypeId, h.TransactionCode, (TransactionMode)h.TransactionMode, h.PartnerId, h.PartnerName, h.DepotId,
                 h.WarehouseId, h.ReturnDate, h.CurrencyCode.Trim(), h.ExchangeRate, h.ReasonId, h.Reason, h.ExpectCreditNote, h.TransportUit, h.VehicleNo,
-                h.DriverName, (SupplierReturnStatus)h.Status, h.NetAmount, h.NetAmountRon, h.VatAmountRon, h.CostAmountRon, h.ValidatedAt, h.Notes, h.RowVersion),
+                h.DriverName, (SupplierReturnStatus)h.Status, h.NetAmount, h.NetAmountRon, h.VatAmountRon, h.CostAmountRon, h.ValidatedAt, h.Notes, h.RowVersion)
+            {
+                ReversalOfId = h.ReversalOfId, ReversalOfNumber = h.ReversalOfNumber, ReversedById = h.ReversedById, ReversedByNumber = h.ReversedByNumber,
+            },
             lines);
     }
 
@@ -41,7 +47,7 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
                 new { CompanyId = companyId, LineIds = Tvp.Ids(receiptLineIds, "core.BigIdList") }, ct)).ConfigureAwait(false))
                 .Select(r => new ReturnReceiptLine(r.ReceiptId, r.ReceiptNumber, r.PartnerId, r.DepotId, r.WarehouseId, r.CurrencyCode.Trim(), r.ExchangeRate, r.LineId,
                     r.ItemVariantId, r.UomId, r.UomFactor, r.AcceptedQtyBase, r.UnitPrice, r.DiscountPct, r.VatRateId, r.VatPercent, r.UnitCostRon, r.CostCenterId, r.ProjectId,
-                    r.TrackingId, r.Seq, r.TrackingQtyBase, r.LotId, r.LotCode, r.SerialId, r.SerialNo, r.ReturnedBase, r.LineReturnedValidatedBase, r.InvoicedBase))];
+                    r.TrackingId, r.Seq, r.TrackingQtyBase, r.LotId, r.LotCode, r.SerialId, r.SerialNo, r.ReturnedBase, r.LineReturnedUninvoicedBase, r.InvoicedBase))];
 
     public async Task<ReturnWritten> SaveAsync(int companyId, ReturnSave s, int userId, CancellationToken ct)
     {
@@ -66,28 +72,42 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierReturn_SetMovements", new
         {
             CompanyId = companyId, Id = id,
-            Rows = JsonSerializer.Serialize(movements.Select(m => new { m.LineId, StockMovementId = m.StockMovementId == 0 ? (long?)null : m.StockMovementId, m.CostAmountRon })),
+            Rows = JsonSerializer.Serialize(movements.Select(m => new { m.LineId, StockMovementId = m.StockMovementId == 0 ? (long?)null : m.StockMovementId, m.CostAmountRon,
+                m.InvoicedQtyBase })),
         }, ct));
 
     public Task CancelAsync(int companyId, long id, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierReturn_Cancel", new { CompanyId = companyId, Id = id, ActorId = userId }, ct));
 
+    public async Task<ReturnReversalWritten> ReverseAsync(int companyId, long id, string number, DateOnly date, DateOnly today, string reason, int userId, CancellationToken ct)
+    {
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierReturn_Reverse", new
+        {
+            CompanyId = companyId, Id = id, Number = number, ReversalDate = date, Today = today, Reason = reason, ActorId = userId,
+        }, ct)).ConfigureAwait(false);
+        var saved = await sets.ReadSingleAsync<SavedRow>().ConfigureAwait(false);
+        var lines = (await sets.ReadAsync<LineMapRow>().ConfigureAwait(false)).ToDictionary(x => x.OldLineId, x => x.NewLineId);
+        return new ReturnReversalWritten(saved.Id, saved.RowVersion, lines);
+    }
+
     private sealed record ListRow(long Id, string? Number, int PartnerId, string PartnerName, int WarehouseId, DateOnly ReturnDate, byte Status, string CurrencyCode,
-        decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, bool ExpectCreditNote, byte[] RowVersion);
+        decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, bool ExpectCreditNote, long? ReversalOfId, byte[] RowVersion);
 
     private sealed record HeaderRow(long Id, string? Number, int TransactionTypeId, string TransactionCode, byte TransactionMode, int PartnerId, string PartnerName, int? DepotId,
         int WarehouseId, DateOnly ReturnDate, string CurrencyCode, decimal ExchangeRate, int? ReasonId, string? Reason, bool ExpectCreditNote, string? TransportUit,
         string? VehicleNo, string? DriverName, byte Status, decimal NetAmount, decimal NetAmountRon, decimal VatAmountRon, decimal CostAmountRon, DateTime? ValidatedAt,
-        int? ValidatedBy, string? Notes, int CreatedBy, byte[] RowVersion);
+        int? ValidatedBy, string? Notes, int CreatedBy, long? ReversalOfId, string? ReversalOfNumber, long? ReversedById, string? ReversedByNumber, byte[] RowVersion);
 
     private sealed record ReceiptLineRow(long ReceiptId, string ReceiptNumber, int PartnerId, int? DepotId, int WarehouseId, string CurrencyCode, decimal ExchangeRate,
         long LineId, int ItemVariantId, int UomId, decimal UomFactor, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
         decimal UnitCostRon, int? CostCenterId, int? ProjectId, long TrackingId, short Seq, decimal TrackingQtyBase, int? LotId, string? LotCode, int? SerialId,
-        string? SerialNo, decimal ReturnedBase, decimal LineReturnedValidatedBase, decimal InvoicedBase);
+        string? SerialNo, decimal ReturnedBase, decimal LineReturnedUninvoicedBase, decimal InvoicedBase);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 
     private sealed record LineIdRow(short LineNumber, long LineId);
+
+    private sealed record LineMapRow(long OldLineId, long NewLineId);
 }
 
 /// <summary>Returul ca document sursă pentru factura de stornare FS-RT (A5): grupul CREDIT pe linie, în cantitate de bază.</summary>
@@ -135,5 +155,15 @@ public sealed class PostReturnEvents(IDbSession session, Erp.Finance.Contracts.A
     {
         session.RequireTransaction();
         return evt.Accounting is null || evt.Accounting.Components.Count == 0 ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReturFurnizorValidat), evt.CompanyId, evt.Accounting, ct);
+    }
+}
+
+/// <summary>Contarea stornării returului (A4 4.7; R216): nota returului, dacă are, se inversează cu sumele ei; mișcarea de stoc stornată se contează singură.</summary>
+public sealed class PostReturnReversalEvents(IDbSession session, Erp.Finance.Contracts.Accounting.IEventAccountingPort accounting) : IIntegrationEventHandler<ReturFurnizorStornat>
+{
+    public Task HandleAsync(ReturFurnizorStornat evt, CancellationToken ct)
+    {
+        session.RequireTransaction();
+        return evt.Accounting is null ? Task.CompletedTask : accounting.PostAsync(evt.EventId, nameof(ReturFurnizorStornat), evt.CompanyId, evt.Accounting, ct);
     }
 }

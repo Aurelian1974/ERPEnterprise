@@ -46,7 +46,27 @@ test('returul la furnizor din NIR: cantitatea și motivul pe fișa NIR-ului, apo
   await expect(page.getByText(`Retururi: ${number}`)).toBeVisible();
   await page.getByRole('navigation', { name: 'Meniul principal' }).getByRole('link', { name: 'Retururi la furnizor' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Retururi la furnizor' })).toBeVisible();
-  await expect(page.getByRole('link', { name: number })).toBeVisible();
+  await page.getByRole('link', { name: number }).click();
+
+  // Stornarea cere motivul și face un retur nou; marfa revine în gestiune, deci se poate returna din nou toată.
+  await page.getByRole('button', { name: 'Stornează' }).click();
+  await expect(page.getByRole('button', { name: 'Stornează' }).last()).toBeDisabled();
+  await page.getByLabel('Motivul stornării').fill('Marfa a fost găsită bună');
+  await page.getByRole('button', { name: 'Stornează' }).last().click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Returul a fost stornat' })).toBeVisible();
+  await expect(page.getByText('Stornat', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stornează' })).toHaveCount(0);
+  await page.getByText('Stornat prin').getByRole('link').click();
+  await expect(page.getByText('Stornarea returului').getByRole('link', { name: number })).toBeVisible();
+  await expect(page.getByText('Validat', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stornează' })).toHaveCount(0);
+
+  await page.goto(`/achizitii/receptii/${receiptId}`);
+  await page.getByRole('button', { name: 'Retur la furnizor' }).click();
+  await page.getByLabel(`Cantitatea de returnat pentru ${data.itemCode}`).fill('10');
+  await page.getByLabel('Motivul returului').fill('Toată marfa, din nou');
+  await page.getByRole('button', { name: 'Creează returul' }).click();
+  await expect(page).toHaveURL(/\/achizitii\/retururi\/\d+$/);
 
   // Confirmarea serviciilor pe NIR (A4 4.9) se pornește din Configurare › Achiziții și rămâne salvată.
   await page.goto('/admin/config/achizitii-generale');

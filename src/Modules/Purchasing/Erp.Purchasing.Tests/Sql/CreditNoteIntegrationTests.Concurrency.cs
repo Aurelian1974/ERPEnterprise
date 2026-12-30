@@ -122,15 +122,15 @@ public sealed partial class CreditNoteIntegrationTests
         await Execute("UPDATE purch.SupplierInvoiceLine SET AdvanceInvoiceId = @advance WHERE InvoiceId = @settling", new { advance = goods.InvoiceId, settling });
         Assert.Equal([invoice, all[^1]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, settling, all));
 
-        // Factura sosită înaintea mărfii: nota din ea blochează și NIR-ul făcut din ea; comanda ei, numai la salvarea ciornei (care o consumă din nou).
+        // Factura sosită înaintea mărfii: nota din ea și factura însăși (stornarea ei, R216) blochează și NIR-ul făcut din ea; comanda ei, numai la salvarea ciornei (care o consumă din nou).
         var received = await ReceivedAfterInvoice(10m);
         var before = await GoodsCreditDraft(received.InvoiceId, null, (received.LineId, 4m));
         var order = Source(PurchaseDocumentTypes.PurchaseOrder,
             await Query<long>("SELECT SourceDocumentId FROM purch.SupplierInvoiceLine WHERE Id = @LineId", new { received.LineId }));
         string[] receivedAll = [Source(Receipt, received.ReceiptId), order, Source(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId), Note(before)];
         Assert.Equal([receivedAll[0], receivedAll[2], receivedAll[3]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, before, receivedAll));
-        Assert.Equal([receivedAll[2]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId, receivedAll));
-        Assert.Equal([order, receivedAll[2]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId, receivedAll, withOrders: true));
+        Assert.Equal([receivedAll[0], receivedAll[2]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId, receivedAll));
+        Assert.Equal([receivedAll[0], order, receivedAll[2]], await LockedBy(PurchaseDocumentTypes.SupplierInvoice, received.InvoiceId, receivedAll, withOrders: true));
 
         // Documentul altei firme nu blochează nimic, iar în afara unei tranzacții blocarea e refuzată (50028).
         Assert.Empty(await LockedBy(PurchaseDocumentTypes.SupplierInvoice, noteId, all, Database.CompanyId + 1000));

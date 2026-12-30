@@ -64,7 +64,7 @@ const EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
     'purchasing/ImportPages.tsx InvoiceTradePanel',
     'purchasing/InvoicePages.tsx IgnoreInbox',
     'purchasing/InvoicePages.tsx InvoiceBody',
-    'purchasing/ReceiptPage.tsx ReverseForm',
+    'purchasing/ReverseForm.tsx ReverseForm',
     'sales/CreditNotesPages.tsx CreditCard',
     'sales/DocumentParts.tsx ApprovalPanel',
     'sales/DocumentParts.tsx TextForm',
@@ -152,7 +152,8 @@ describe('garda modificărilor nesalvate', () => {
   it('orice formular care salvează are gardă sau un motiv scris; excepțiile rămase fără obiect se scot', () => {
     const found = screens(src).flatMap((path) => unguarded(relative(src, path).replaceAll('\\', '/'), readFileSync(path, 'utf8')));
     expect(found.sort()).toEqual(Object.values(EXCEPTIONS).flat().sort());
-  });
+    // Citește și analizează toate ecranele: 2-3 secunde, dar peste cele 5 implicite pe un calculator încărcat.
+  }, 30_000);
 
   it('vede un formular fără gardă și îl acceptă pe cel păzit', () => {
     const form = (write: string, guard: string) =>

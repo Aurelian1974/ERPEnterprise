@@ -21,6 +21,9 @@ const answer = (index: number, ok = true) =>
   act(async () => {
     answers[index]?.(ok);
     await new Promise((resolve) => setTimeout(resolve, 5));
+    // `useExclusive` ridică blocarea printr-un temporizator pornit după răspuns, care pe un calculator încărcat poate expira după cel de sus;
+    // acesta, pornit ultimul și cu aceeași durată, vine sigur după el.
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 const onKey = vi.fn();
 const onMenuKey = vi.fn();
