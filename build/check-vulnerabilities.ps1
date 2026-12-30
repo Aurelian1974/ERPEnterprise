@@ -58,3 +58,5 @@ if ($critical.Count -gt 0) {
     exit 1
 }
 Write-Host 'check-vulnerabilities: nicio vulnerabilitate critica (NuGet si npm).'
+# Explicit: altfel ar ramane codul lui npm audit, 1 la orice constatare, iar eod.ps1 ar opri livrarea si pentru una necritica.
+exit 0
