@@ -144,8 +144,12 @@ public sealed record CreditSourceQty(string SourceDocumentType, long SourceLineI
 public sealed record InvoiceReceiptLink(long InvoiceLineId, long ReceiptId, string? ReceiptNumber, int PartnerId, DateOnly AccountingDate, long ReceiptLineId,
     decimal VatAmountRon, decimal ReturnedQtyBase, string? ReturnNumber, bool IsReversed);
 
-/// <summary>O linie a notei de credit, cum o judecă regulile (A5 4.11): sursa ei, cantitatea în UM de bază, prețul, reducerea și felul de imobilizare.</summary>
-public sealed record CreditNoteLine(string? SourceDocumentType, long? SourceLineId, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, byte NonStockAssetKind);
+/// <summary>
+/// O linie a notei de credit, cum o judecă regulile (A5 4.11): sursa ei, cantitatea în UM de bază, prețul, reducerea și felul de imobilizare. <c>IsPart</c>: cantitatea scrisă
+/// nu e toată linia facturii, chiar dacă rotunjită la zecimalele firmei dă cât ea (R219).
+/// </summary>
+public sealed record CreditNoteLine(string? SourceDocumentType, long? SourceLineId, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, byte NonStockAssetKind,
+    bool IsPart = false);
 
 /// <summary>Factura care ține o linie de NIR: numărul intern (null la ciornă), al furnizorului, data, starea și cine a creat-o.</summary>
 public sealed record ReceiptLineInvoice(long Id, string? Number, string SupplierDocNo, DateOnly DocumentDate, SupplierInvoiceStatus Status, string? CreatedByName);

@@ -71,6 +71,58 @@ internal static class CreditNoteRules
             : draft with { NonStockAssetKind = 0 };
     }
 
+    /// <summary>
+    /// Linia modificată a notei (R219). Cantitatea schimbată se compară, în unitatea de măsură a liniei, cu tot ce mai poate credita nota din linia sursă; așa linia întreagă
+    /// rămâne întreagă și când factorul nu împarte exact, oricâte zecimale ar avea cantitățile firmei. Linia nemodificată își are deja cantitatea și valoarea.
+    /// </summary>
+    /// <param name="uncredited">Restul liniilor sursă (<see cref="UncreditedAsync"/>).</param>
+    public static InvoiceLineDraft WithExactQty(InvoiceLineDraft draft, CreditNoteReason? reason, IReadOnlyList<CreditSourceQty> context,
+        IReadOnlyDictionary<(string DocumentType, long LineId), decimal> uncredited, SupplierInvoiceLineDto? invoiceLine, PrecisionInfo precision) =>
+        draft.KnownNetAmount is null && context.FirstOrDefault(c => c.SourceDocumentType == draft.SourceDocumentType && c.SourceLineId == draft.SourceLineId) is { } source
+            ? InvoiceLineQuantity.Credited(draft, Creditable(source, reason, context, uncredited[(source.SourceDocumentType, source.SourceLineId)]), invoiceLine, precision) : draft;
+
+    /// <summary>
+    /// Cât a rămas necreditat din liniile sursă ale liniilor modificate, după legăturile CREDIT, care opresc depășirea la salvare: le numără și pe ale altor note în ciornă, dar
+    /// nu ce ține deja nota aceasta.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<(string DocumentType, long LineId), decimal>> UncreditedAsync(IDocumentLinkService links, IEnumerable<InvoiceLineDraft> drafts,
+        SupplierInvoiceDetail? note, CancellationToken ct)
+    {
+        var lines = drafts.Where(d => d is { KnownNetAmount: null, SourceDocumentType: not null, SourceDocumentId: not null, SourceLineId: not null })
+            .Select(d => new SourceLineKey(PurchaseDocumentTypes.Module, d.SourceDocumentType!, d.SourceDocumentId!.Value, d.SourceLineId!.Value, PurchaseConsumptionGroups.Credit))
+            .Distinct().ToList();
+        return (await links.GetAvailableAsync(lines, ct).ConfigureAwait(false)).ToDictionary(a => (a.Line.DocumentType, a.Line.LineId!.Value), a => a.Available
+            + (note?.Lines.Where(l => l.SourceDocumentType == a.Line.DocumentType && l.SourceLineId == a.Line.LineId).Sum(l => Math.Abs(l.QtyBase)) ?? 0m));
+    }
+
+    /// <summary>
+    /// Cât se mai poate credita din linia sursă: restul ei necreditat, cel mult cât lasă limitele din <see cref="Check"/>; la „se refacturează”, toată linia, fiindcă regula cere
+    /// linia întreagă, necreditată. Cea mai mică, fiindcă două dintre ele se pot scrie la fel în unitatea de măsură a liniei (100 și 99,999996 bucăți la cutia de 12).
+    /// </summary>
+    private static decimal Creditable(CreditSourceQty source, CreditNoteReason? reason, IReadOnlyList<CreditSourceQty> context, decimal uncredited)
+    {
+        var isInvoice = source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice;
+        if (isInvoice && reason == CreditNoteReason.ToBeReinvoiced && (source.ReceiptLineId is not null || IsReceivedAfter(source)))
+        {
+            return source.QtyBase;
+        }
+
+        var creditable = source.ReceiptLineId is null ? uncredited : Math.Min(uncredited, isInvoice ? OverInvoicedLimit(source) : ReturnLimit(source));
+        var invoiceLineId = isInvoice ? source.SourceLineId : source.InvoiceLineId;
+        return context.FirstOrDefault(c => c.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && c.SourceLineId == invoiceLineId) is { ReceiptLineId: null } invoiced
+            && invoiced.ReturnedQtyBase != 0m ? Math.Min(creditable, InvoicedBeforeLimit(invoiced)) : creditable;
+    }
+
+    /// <summary>„Facturat în plus” pe linia de factură venită din NIR: ce nu mai e legat de NIR și nu e creditat.</summary>
+    private static decimal OverInvoicedLimit(CreditSourceQty source) => Math.Max(0m, source.QtyBase - source.LinkedQtyBase - source.CreditedQtyBase);
+
+    /// <summary>Marfa returnată care a fost și facturată, pe linia de NIR a returului.</summary>
+    private static decimal ReturnLimit(CreditSourceQty source) => Math.Max(0m, source.CreditQuotaQtyBase - source.CreditedQtyBase);
+
+    /// <summary>Linia de factură sosită înaintea mărfii, cu marfă returnată: creditată o singură dată, din factură sau din retur.</summary>
+    private static decimal InvoicedBeforeLimit(CreditSourceQty source) =>
+        Math.Max(0m, source.QtyBase - source.ReceivedAfterQtyBase + source.ReturnedQtyBase - source.CreditedQtyBase - source.ReturnCreditedQtyBase);
+
     /// <summary>Linia de mijloc fix luată din NIR: fișa ei vine din NIR, deci nota de credit din factură nu o poate corecta (53420).</summary>
     public static ErpException AssetFromReceipt(string line) => InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine,
         $"{line} este un mijloc fix luat din NIR; nota de credit nu se poate face pe ea. Stornați factura și introduceți din nou documentele furnizorului.");
@@ -222,7 +274,7 @@ internal static class CreditNoteRules
 
             if (reason == CreditNoteReason.OverInvoiced)
             {
-                var limit = Math.Max(0m, source.QtyBase - source.LinkedQtyBase - source.CreditedQtyBase);
+                var limit = OverInvoicedLimit(source);
                 if (qty > limit)
                 {
                     throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,
@@ -260,7 +312,7 @@ internal static class CreditNoteRules
                     $"{line} apare de mai multe ori pe notă; „se refacturează” o creditează întreagă, pe o singură linie a notei.");
             }
 
-            if (qty != source.QtyBase)
+            if (qty != source.QtyBase || noteLines.Exists(l => l.IsPart))
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
                     $"{line}: „se refacturează” creditează toată cantitatea liniei ({Qty(source.QtyBase)}). Pentru o parte din cantitate folosiți „facturat în plus”, "
@@ -272,7 +324,7 @@ internal static class CreditNoteRules
             .GroupBy(x => x.Source.ReceiptLineId!.Value))
         {
             var source = receiptLine.First().Source;
-            var limit = Math.Max(0m, source.CreditQuotaQtyBase - source.CreditedQtyBase);
+            var limit = ReturnLimit(source);
             if (receiptLine.Sum(x => x.Qty) > limit)
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,
@@ -293,7 +345,7 @@ internal static class CreditNoteRules
                 continue;
             }
 
-            var limit = Math.Max(0m, source.QtyBase - source.ReceivedAfterQtyBase + source.ReturnedQtyBase - source.CreditedQtyBase - source.ReturnCreditedQtyBase);
+            var limit = InvoicedBeforeLimit(source);
             if (invoiceLine.Sum(x => x.Qty) > limit)
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,
@@ -522,13 +574,15 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
 
         var partner = await builder.PartnerAsync(first.PartnerId, cancellationToken).ConfigureAwait(false);
         var percents = await store.GetVatPercentsAsync([.. rows.Select(r => r.VatRateId).Distinct()], cancellationToken).ConfigureAwait(false);
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
         var drafts = rows.Select(r =>
         {
             var percent = percents[r.VatRateId];
             var kind = r.LineKind is { } k ? (InvoiceLineKind)k : r.IsStockable ? InvoiceLineKind.Goods : InvoiceLineKind.Service;
             var type = r.VatOperationType ?? SupplierInvoiceBuilder.ProposeVatType(partner, percent, kind == InvoiceLineKind.Service);
-            return new InvoiceLineDraft(kind, r.ItemVariantId, r.UomId, r.UomFactor, -(r.PickQtyBase / r.UomFactor), r.UnitPrice, r.DiscountPct, r.VatRateId, percent, type,
-                r.DeductiblePct ?? (type == "A-NOD" ? 0m : 100m), 0m, r.CostCenterId, r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null);
+            return InvoiceLineQuantity.Taken(new InvoiceLineDraft(kind, r.ItemVariantId, r.UomId, r.UomFactor, 0m, r.UnitPrice, r.DiscountPct, r.VatRateId, percent, type,
+                r.DeductiblePct ?? (type == "A-NOD" ? 0m : 100m), 0m, r.CostCenterId, r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null),
+                -r.PickQtyBase, amounts);
         }).ToList();
 
         // Facturile corectate de FS-FF: nota se contează din liniile ei (R210), deci ia de pe ele cursul și repartizarea pe centre de cost.
@@ -541,7 +595,8 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
         // Motivul și limitele pe cantitate (R210, livrarea 2); la „se refacturează” linia notei poartă, cu minus, TVA-ul și valoarea NIR-ului de pe linia facturii.
         var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(rows.Select(r => ((string?)r.SourceDocumentType, (long?)r.SourceLineId))), null,
             cancellationToken).ConfigureAwait(false);
-        drafts = [.. drafts.Select(d => CreditNoteRules.WithAssetLine(d, quantities))];
+        drafts = [.. drafts.Select(d => CreditNoteRules.WithAssetLine(corrected.GetValueOrDefault(d.SourceDocumentId!.Value)?.Lines.FirstOrDefault(l => l.Id == d.SourceLineId)
+            is { } line && d.KnownQtyBase == -line.QtyBase ? InvoiceLineQuantity.WholeInvoiceLine(d, line, amounts) : d, quantities))];
         var creditLines = rows.Zip(drafts, (r, d) => new CreditNoteLine(r.SourceDocumentType, r.SourceLineId, r.PickQtyBase, r.UnitPrice, r.DiscountPct, d.NonStockAssetKind))
             .ToList();
         var reason = CreditNoteRules.Check(request.Header.CreditReason, creditLines, quantities);
@@ -573,7 +628,6 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
 
         if (corrected.Count > 0)
         {
-            var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
             var splits = new List<InvoiceSplitSave>();
             for (var i = 0; i < rows.Count; i++)
             {

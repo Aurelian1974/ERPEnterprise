@@ -249,7 +249,8 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
             if (line.SourceLineType is not null)
             {
                 picks.Add(new GenerationPick(line.SourceLineType, line.SourceDocumentId!.Value, line.SourceLineId, qty * factor, null, null));
-                overrides.Add(new InvoiceLineOverride(qty * factor, pricePerUom / factor));
+                // Valoarea liniei e cea scrisă de furnizor, nu cantitatea × prețul scos din ea (R219): 10.000,00 / 30.000 × 30.000 ar da 9.999,99 la rotunjirea spre zero.
+                overrides.Add(new InvoiceLineOverride(qty * factor, pricePerUom / factor, qty == 0m ? null : Math.Abs(line.NetAmount)));
                 continue;
             }
 

@@ -30,10 +30,17 @@ internal sealed class GetSupplierInvoiceHandler(ISupplierInvoiceStore store, ICu
         await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
 }
 
-/// <summary>O linie de calculat: ce vine din sursă sau din utilizator, înainte de valori și de TVA.</summary>
+/// <summary>
+/// O linie de calculat: ce vine din sursă sau din utilizator, înainte de valori și de TVA. <c>KnownQtyBase</c> și <c>KnownNetAmount</c>: cantitatea de bază și valoarea știute
+/// dinainte, luate întocmai (R219); null = se socotesc din cantitatea, prețul și reducerea liniei.
+/// </summary>
 public sealed record InvoiceLineDraft(InvoiceLineKind LineKind, int ItemVariantId, int UomId, decimal UomFactor, decimal Qty, decimal UnitPrice, decimal DiscountPct, int VatRateId,
     decimal VatPercent, string VatOperationType, decimal DeductiblePct, decimal ReceiptVatAmountRon, int? CostCenterId, int? ProjectId, string? SourceDocumentType,
-    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, decimal ReceiptNetAmountRon = 0m);
+    long? SourceDocumentId, long? SourceLineId, string? Notes, long? AdvanceInvoiceId = null, byte NonStockAssetKind = 0, decimal ReceiptNetAmountRon = 0m,
+    decimal? KnownQtyBase = null, decimal? KnownNetAmount = null)
+{
+    public decimal QtyBase(PrecisionInfo precision) => KnownQtyBase ?? PrecisionRounding.Quantity(Qty * UomFactor, precision);
+}
 
 /// <summary>Tipul de document al facturii în legături și în serie: notele de credit sunt „Purchasing.SupplierCreditNote” (seria FS).</summary>
 public static class InvoiceDocs
@@ -94,9 +101,8 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
 
         var lines = drafts.Select((d, i) =>
         {
-            var qtyBase = precision.RoundQuantity(d.Qty * d.UomFactor, info);
-            var net = precision.RoundAmount(d.Qty * d.UnitPrice * (1m - (d.DiscountPct / 100m)), info);
-            return (Number: (short)(i + 1), Draft: d, QtyBase: qtyBase, Net: net, NetRon: currency == "RON" ? net : precision.RoundAmount(net * rate, info));
+            var net = precision.RoundAmount(d.KnownNetAmount ?? (d.Qty * d.UnitPrice * (1m - (d.DiscountPct / 100m))), info);
+            return (Number: (short)(i + 1), Draft: d, QtyBase: d.QtyBase(info), Net: net, NetRon: currency == "RON" ? net : precision.RoundAmount(net * rate, info));
         }).ToList();
 
         // TVA-ul pe cotă și tip: calculat pe bază, înlocuit de TVA-ul furnizorului în toleranță, împărțit apoi pe linii după valoare (ultima linie ia restul).
@@ -234,6 +240,8 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
         var percents = await store.GetVatPercentsAsync([.. request.Lines.Where(l => l.VatRateId is not null).Select(l => l.VatRateId!.Value)
             .Concat(existing?.Lines.Select(l => l.VatRateId) ?? []).Concat(data?.Items.Select(i => i.VatRateId) ?? []).Distinct()], cancellationToken).ConfigureAwait(false);
         var drafts = new List<InvoiceLineDraft>();
+        // Nota de credit are cantitățile cu minus (A5 4.11), oricum ar fi introduse.
+        decimal Signed(decimal qty) => kind == SupplierInvoiceKind.CreditNote ? -Math.Abs(qty) : qty;
         foreach (var input in request.Lines)
         {
             InvoiceLineDraft draft;
@@ -242,13 +250,17 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
                 var line = existing?.Lines.FirstOrDefault(l => l.Id == lineId)
                     ?? throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE", "O linie a facturii nu mai există; reîncărcați factura.");
                 var vatRateId = input.VatRateId ?? line.VatRateId;
-                var qtyBase = input.Qty * line.UomFactor;
-                draft = new InvoiceLineDraft(line.LineKind, line.ItemVariantId, line.UomId, line.UomFactor, input.Qty, input.UnitPrice, input.DiscountPct ?? line.DiscountPct, vatRateId,
-                    percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct,
-                    line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts),
+                // Linia nemodificată își păstrează cantitatea de bază și valoarea (R219).
+                draft = InvoiceLineQuantity.Saved(new InvoiceLineDraft(line.LineKind, line.ItemVariantId, line.UomId, line.UomFactor, Signed(input.Qty), input.UnitPrice,
+                    input.DiscountPct ?? line.DiscountPct, vatRateId, percents[vatRateId], line.VatOperationType, input.DeductiblePct ?? line.DeductiblePct, 0m,
                     input.CostCenterId ?? line.CostCenterId, input.ProjectId ?? line.ProjectId, line.SourceDocumentType, line.SourceDocumentId, line.SourceLineId,
-                    input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind,
-                    line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptNetAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts));
+                    input.Notes?.Trim(), line.AdvanceInvoiceId, input.NonStockAssetKind ?? line.NonStockAssetKind), line);
+                var qtyBase = draft.QtyBase(amounts);
+                draft = draft with
+                {
+                    ReceiptVatAmountRon = line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptVatAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts),
+                    ReceiptNetAmountRon = line.QtyBase == 0m ? 0m : PrecisionRounding.Amount(line.ReceiptNetAmountRon * Math.Min(qtyBase, line.QtyBase) / line.QtyBase, amounts),
+                };
             }
             else
             {
@@ -259,7 +271,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
                 }
 
                 var vatRateId = input.VatRateId ?? item.VatRateId;
-                draft = new InvoiceLineDraft(Settings.ItemLineKinds.Propose(item.IsStockable, item.InvoiceLineKind, percents[vatRateId]), input.ItemVariantId, item.UomId, factor, input.Qty, input.UnitPrice,
+                draft = new InvoiceLineDraft(Settings.ItemLineKinds.Propose(item.IsStockable, item.InvoiceLineKind, percents[vatRateId]), input.ItemVariantId, item.UomId, factor, Signed(input.Qty), input.UnitPrice,
                     input.DiscountPct ?? 0m, vatRateId, percents[vatRateId], string.Empty, input.DeductiblePct ?? 100m, 0m, input.CostCenterId ?? request.Header.CostCenterId,
                     input.ProjectId ?? request.Header.ProjectId, null, null, null, input.Notes?.Trim(), NonStockAssetKind: input.NonStockAssetKind ?? 0);
             }
@@ -277,12 +289,14 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 
             drafts.Add(draft with
             {
-                // Nota de credit are cantitățile cu minus (A5 4.11), oricum ar fi introduse.
-                Qty = kind == SupplierInvoiceKind.CreditNote ? -Math.Abs(draft.Qty) : draft.Qty,
                 VatOperationType = chosen,
                 DeductiblePct = input.DeductiblePct ?? (chosen == "A-NOD" ? 0m : draft.DeductiblePct),
             });
         }
+
+        var correctedInvoices = new Dictionary<long, SupplierInvoiceDetail>();
+        async Task<SupplierInvoiceDetail> CorrectedAsync(long invoiceId) => correctedInvoices.TryGetValue(invoiceId, out var known) ? known
+            : correctedInvoices[invoiceId] = await store.GetAsync(companyId, invoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
 
         // Motivul și limitele pe cantitate ale notei de credit (R210, livrarea 2), la fiecare salvare; motivul netrimis rămâne cel al documentului.
         CreditNoteReason? creditReason = null;
@@ -291,10 +305,28 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
             PriceRebateRules.EnsureReasonKept(existing, request.Header.CreditReason);
             var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(drafts.Select(d => (d.SourceDocumentType, d.SourceLineId))), request.Id,
                 cancellationToken).ConfigureAwait(false);
-            drafts = [.. drafts.Select(d => CreditNoteRules.WithAssetLine(d, quantities))];
-            var creditLines = drafts.Select(d => new CreditNoteLine(d.SourceDocumentType, d.SourceLineId, PrecisionRounding.Quantity(d.Qty * d.UomFactor, amounts), d.UnitPrice,
-                d.DiscountPct, d.NonStockAssetKind)).ToList();
-            creditReason = CreditNoteRules.Check(request.Header.CreditReason ?? existing?.Header.CreditReason, creditLines, quantities);
+            var reason = request.Header.CreditReason ?? existing?.Header.CreditReason;
+            var uncredited = await CreditNoteRules.UncreditedAsync(links, reason == CreditNoteReason.PriceRebate ? [] : drafts, existing, cancellationToken).ConfigureAwait(false);
+            var creditLines = new List<CreditNoteLine>();
+            for (var i = 0; i < drafts.Count; i++)
+            {
+                var draft = CreditNoteRules.WithAssetLine(drafts[i], quantities);
+                var isPart = false;
+                // Linia reducerii de preț e o valoare, nu o cantitate creditată (R212): rămâne −1 × reducerea.
+                if (reason != CreditNoteReason.PriceRebate)
+                {
+                    var invoiceLine = draft is { SourceDocumentType: PurchaseDocumentTypes.SupplierInvoice, SourceDocumentId: { } creditedId }
+                        ? (await CorrectedAsync(creditedId).ConfigureAwait(false)).Lines.FirstOrDefault(l => l.Id == draft.SourceLineId) : null;
+                    draft = CreditNoteRules.WithExactQty(draft, reason, quantities, uncredited, invoiceLine, amounts);
+                    isPart = invoiceLine is not null && !InvoiceLineQuantity.IsWhole(draft, invoiceLine);
+                }
+
+                drafts[i] = draft;
+                creditLines.Add(new CreditNoteLine(draft.SourceDocumentType, draft.SourceLineId, draft.QtyBase(amounts), draft.UnitPrice, draft.DiscountPct, draft.NonStockAssetKind,
+                    isPart));
+            }
+
+            creditReason = CreditNoteRules.Check(reason, creditLines, quantities);
             await rebates.CheckQuantitiesAsync(creditReason, creditLines, quantities, request.Id, cancellationToken).ConfigureAwait(false);
             await register.EnsureFreeAsync(CreditNoteRules.AssetLines(quantities), "salvați nota de credit", cancellationToken).ConfigureAwait(false);
             drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, creditReason, quantities))];
@@ -302,10 +334,6 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 
         // Nota de credit din factură ia cursul (R210) și regimul de TVA la încasare (R160) al facturilor corectate, nu pe cele de azi ale furnizorului. Se citesc de pe
         // facturile liniilor rămase la fiecare salvare: și ciorna generată înaintea regulii ajunge la ele, iar factura ale cărei linii s-au scos nu mai contează.
-        var correctedInvoices = new Dictionary<long, SupplierInvoiceDetail>();
-        async Task<SupplierInvoiceDetail> CorrectedAsync(long invoiceId) => correctedInvoices.TryGetValue(invoiceId, out var known) ? known
-            : correctedInvoices[invoiceId] = await store.GetAsync(companyId, invoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-
         (decimal Rate, DateOnly? RateDate)? correctedRate = null;
         bool? correctedOnCollection = null;
         if (existing?.Header is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false, ReversedInvoiceId: { } correctedId })

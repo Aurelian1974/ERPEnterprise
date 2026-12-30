@@ -180,7 +180,7 @@ public sealed partial class CreditNoteIntegrationTests
     /// </summary>
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
-    public async Task An_uninvoiced_receipt_of_a_very_small_quantity_is_the_balance_of_408_to_the_cent()
+    public Task An_uninvoiced_receipt_of_a_very_small_quantity_is_the_balance_of_408_to_the_cent() => WithQuantityDecimals(6, async () =>
     {
         Permissions.Add(PurchasingPermissions.DashboardView);
         var none = (await Send(new GetPurchasingDashboard())).Kpis.UnbilledReceiptsRon;
@@ -188,30 +188,15 @@ public sealed partial class CreditNoteIntegrationTests
         var supplier = await NewSupplier();
         var (variant, kilogram) = await NewStockItem();
         var gram = await UnitOf(variant, kilogram, 0.001m);
-        var decimals = await QuantityDecimals(6);
-        GoodsReceiptLineDto line;
-        try
-        {
-            var order = await SentOrder(supplier, warehouse, OrderLine(variant, gram, 1.234m, 50m));
-            var draft = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 0.001234m)], null, null));
-            line = (await ValidatedReceipt(draft.Single().Id, 1.234m)).Lines.Single();
-        }
-        finally
-        {
-            await QuantityDecimals(decimals);
-        }
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, gram, 1.234m, 50m));
+        var draft = await Send(new GenerateGoodsReceipt(await PalletTransaction(), [OrderPick(order.Header.Id, order.Lines[0].Id, 0.001234m)], null, null));
+        var line = (await ValidatedReceipt(draft.Single().Id, 1.234m)).Lines.Single();
 
         Assert.Equal((0.001234m, 61.70m), (line.AcceptedQtyBase, line.NetAmountRon));
         Assert.Equal((61.70m, 12.96m), await NotInvoicedOf(supplier));
         Assert.Equal(-74.66m, (await AccountsOf(supplier)).NotInvoiced);
         Assert.Equal(none + 61.70m, (await Send(new GetPurchasingDashboard())).Kpis.UnbilledReceiptsRon);
-    }
-
-    /// <summary>Schimbă zecimalele cantității din politica firmei și le întoarce pe cele dinainte.</summary>
-    private Task<byte> QuantityDecimals(byte decimals) => Query<byte>("""
-        UPDATE p SET QuantityPrecision = @decimals OUTPUT DELETED.QuantityPrecision
-        FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @company
-        """, new { decimals, company = Database.CompanyId });
+    });
 
     /// <summary>
     /// O parte din marfă recepționată: nota creditează toată linia (−4,20 TVA direct, −16,80 pe 4428 pentru marfa primită), iar pe 408 și 4428 rămân cele 8 bucăți

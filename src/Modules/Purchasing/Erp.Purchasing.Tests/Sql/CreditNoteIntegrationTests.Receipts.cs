@@ -684,49 +684,6 @@ public sealed partial class CreditNoteIntegrationTests
         Assert.Equal(SupplierInvoiceStatus.Draft, (await Send(new GetSupplierInvoice(noteId))).Header.Status);
     }
 
-    /// <summary>Cutia de 12 bucăți a articolului: altă unitate de măsură decât cea de bază.</summary>
-    private Task<int> BoxOf12(int variant, int uom) => UnitOf(variant, uom, 12m);
-
-    /// <summary>Încă o unitate de măsură a articolului, cu factorul dat față de cea de bază.</summary>
-    private Task<int> UnitOf(int variant, int uom, decimal factor) => Query<int>("""
-        DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
-        DECLARE @Unit int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u WHERE u.Id <> @uom ORDER BY u.Id);
-        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Unit, @factor);
-        SELECT @Unit;
-        """, new { variant, uom, factor });
-
-    /// <summary>
-    /// Re-salvarea neschimbată a notei „se refacturează” la un articol cu factor de UM care nu împarte exact (cutie de 12, 100 de bucăți facturate = 8,333333 cutii):
-    /// cantitatea liniei întregi nu se pierde la rotunjire, deci nota se re-salvează și se validează.
-    /// </summary>
-    [Fact]
-    [Trait("Criteriu", "02.04-A5-4.11")]
-    public async Task A_reinvoicing_note_on_a_line_with_an_inexact_unit_factor_is_saved_again_unchanged_and_validated()
-    {
-        var warehouse = await NewWarehouse();
-        var supplier = await NewSupplier();
-        var (variant, uom) = await NewStockItem();
-        var order = await SentOrder(supplier, warehouse, OrderLine(variant, await BoxOf12(variant, uom), 10m, 120m));
-        var nir = await ReceiptFrom(order, 10m);
-        var invoice = await Send(new GenerateSupplierInvoice(await TransactionId("FF-NIR"), [new GenerationPick(Receipt, nir.Header.Id, nir.Lines[0].Id, 100m, null, null)],
-            Header(Unique("GU "))));
-        await Send(new ValidateSupplierInvoice(invoice.Id));
-        var invoiced = (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single();
-        Assert.Equal((12m, 8.333333m), (invoiced.UomFactor, invoiced.Qty));
-
-        var noteId = await GoodsCreditDraft(invoice.Id, CreditNoteReason.ToBeReinvoiced, (invoiced.Id, invoiced.QtyBase));
-        var draft = await Send(new GetSupplierInvoice(noteId));
-        var line = draft.Lines.Single();
-        Assert.Equal((-invoiced.Qty, -invoiced.QtyBase), (line.Qty, line.QtyBase));
-        await Send(new SaveSupplierInvoice(noteId, null, draft.Header.PartnerId, null, Header(draft.Header.SupplierDocNo),
-            [new SupplierInvoiceLineInput(line.Id, line.ItemVariantId, line.UomId, line.Qty, line.UnitPrice, null, null, null, null, null, null, null)], null,
-            draft.Header.RowVersion));
-        await Send(new ValidateSupplierInvoice(noteId));
-
-        var note = await Send(new GetSupplierInvoice(noteId));
-        Assert.Equal((SupplierInvoiceStatus.Validated, CreditNoteReason.ToBeReinvoiced, -invoiced.QtyBase),
-            (note.Header.Status, note.Header.CreditReason, note.Lines.Single().QtyBase));
-    }
 
     /// <summary>
     /// Factura sosită înaintea mărfii (FF-CF, cu NIR-ul făcut din ea): nota fără motiv sau ca „facturat în plus” rămâne cum era, fără motiv păstrat și fără să

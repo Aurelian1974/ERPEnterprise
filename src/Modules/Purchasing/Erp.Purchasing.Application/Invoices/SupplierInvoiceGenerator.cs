@@ -4,7 +4,7 @@ using Erp.Purchasing.Contracts;
 namespace Erp.Purchasing.Application.Invoices;
 
 /// <summary>Cantitatea și prețul de pe documentul furnizorului pentru o linie din sursă (e-Factura), pe unitatea de bază: înlocuiesc cantitatea și prețul sursei.</summary>
-public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBase);
+public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBase, decimal? NetAmount = null);
 
 /// <summary>
 /// Generarea facturii din surse (A5 4.2, 4.3), comună asistentului (GenerateSupplierInvoice) și inbox-ului e-Factura (A5 4.1 pasul 6): liniile NIR-urilor și comenzilor alese,
@@ -14,7 +14,7 @@ public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBas
 public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, InvoiceMatching matching,
     InvoiceTradeService trade, IPrecisionService precision, ICurrentContext context)
 {
-    /// <param name="overrides">Pe poziția fiecărei alegeri, cantitatea și prețul furnizorului (null: ale sursei).</param>
+    /// <param name="overrides">Pe poziția fiecărei alegeri, cantitatea, prețul și valoarea furnizorului (null: ale sursei).</param>
     /// <param name="partner">Furnizorul, când nu se alege nicio sursă.</param>
     /// <param name="currency">Moneda, când nu se alege nicio sursă.</param>
     /// <param name="manualLines">Liniile fără sursă (tranzacția trebuie să le permită).</param>
@@ -62,11 +62,12 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
             // Mijlocul fix recepționat înaintea facturii (02.15 M2.4b): linia facturii rămâne de imobilizare și ține minte netul NIR-ului facturat (închiderea lui 408).
             var asset = r.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt && r.NonStockAssetKind == 1 ? (byte)1 : (byte)0;
             var receiptNet = asset == 1 ? PrecisionRounding.Amount(r.ReceiptNetPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), amounts) : 0m;
-            return new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, qtyBase / r.UomFactor,
+            var taken = InvoiceLineQuantity.Taken(new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, 0m,
                 given is null ? r.UnitPrice : given.NetPricePerBase * r.UomFactor, given is null ? r.DiscountPct : 0m, r.VatRateId, percent, type,
                 type == "A-NOD" ? 0m : 100m,
                 fromReceipt ? PrecisionRounding.Amount(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), amounts) : 0m, r.CostCenterId,
-                r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null, NonStockAssetKind: asset, ReceiptNetAmountRon: receiptNet);
+                r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null, NonStockAssetKind: asset, ReceiptNetAmountRon: receiptNet), qtyBase, amounts);
+            return given?.NetAmount is { } net ? taken with { KnownNetAmount = net } : taken;
         }).ToList();
         drafts.AddRange(manualLines ?? []);
 

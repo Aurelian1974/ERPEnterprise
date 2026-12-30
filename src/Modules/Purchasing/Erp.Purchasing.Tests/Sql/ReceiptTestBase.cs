@@ -145,6 +145,41 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         return (variant, item.Base);
     }
 
+    /// <summary>Cutia de 12 bucăți a articolului: altă unitate de măsură decât cea de bază.</summary>
+    protected Task<int> BoxOf12(int variant, int uom) => UnitOf(variant, uom, 12m);
+
+    /// <summary>Încă o unitate de măsură a articolului, cu factorul dat față de cea de bază.</summary>
+    protected Task<int> UnitOf(int variant, int uom, decimal factor) => Query<int>("""
+        DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
+        DECLARE @Unit int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u WHERE u.Id <> @uom ORDER BY u.Id);
+        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Unit, @factor);
+        SELECT @Unit;
+        """, new { variant, uom, factor });
+
+    /// <summary>
+    /// Zecimalele cantităților firmei și, la cerere, modul de rotunjire pe durata testului; la sfârșit revin cele ale politicii STANDARD, pentru testele următoare ale
+    /// clasei.
+    /// </summary>
+    protected async Task WithQuantityDecimals(int decimals, Func<Task> test, MidpointRounding? rounding = null)
+    {
+        const string Set = """
+            UPDATE p SET QuantityPrecision = @decimals, RoundingMode = @mode
+            FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @company;
+            """;
+        var standard = await Query<(byte Decimals, byte Mode)>("""
+            SELECT p.QuantityPrecision, p.RoundingMode FROM core.PrecisionPolicy AS p JOIN core.Company AS c ON c.DefaultPrecisionPolicyId = p.Id WHERE c.Id = @company;
+            """, new { company = Database.CompanyId });
+        await Execute(Set, new { decimals, mode = rounding is { } given ? (int)given : standard.Mode, company = Database.CompanyId });
+        try
+        {
+            await test();
+        }
+        finally
+        {
+            await Execute(Set, new { decimals = (int)standard.Decimals, mode = (int)standard.Mode, company = Database.CompanyId });
+        }
+    }
+
     protected async Task<int> NewSupplier()
     {
         var code = Unique("F");

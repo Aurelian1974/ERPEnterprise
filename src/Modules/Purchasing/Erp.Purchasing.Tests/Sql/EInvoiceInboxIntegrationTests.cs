@@ -124,6 +124,59 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         Assert.Equal((byte)InvoiceMatchStatus.Matched, (await Send(new GetSupplierInvoice(saved.Id))).Header.MatchStatus);
     }
 
+    /// <summary>
+    /// Factura din e-Factura salvată din nou neschimbată rămâne pe valoarea furnizorului, deci totalul de control ține și factura se validează (R219). Exemplele: 8,333333 cutii
+    /// de 12 × 120.000 lei = 999.999,96, la o firmă cu 3 zecimale (100 de bucăți) și cu 6 (99,999996); 30.000 de bucăți la 0,33333333 lei = 10.000,00, cu prețul ținut
+    /// cu 6 zecimale, și la firma care rotunjește spre zero.
+    /// </summary>
+    [Theory]
+    [InlineData(3, 12, "8.333333", "120000", "100", "999999.96")]
+    [InlineData(6, 12, "8.333333", "120000", "99.999996", "999999.96")]
+    [InlineData(3, 1, "30000", "0.33333333", "30000", "10000.00")]
+    [InlineData(3, 1, "30000", "0.33333333", "30000", "10000.00", MidpointRounding.ToZero)]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public Task An_einvoice_saved_again_unchanged_keeps_the_value_of_the_supplier(int decimals, int factor, string qtyText, string priceText, string baseText, string netText,
+        MidpointRounding? rounding = null) => WithQuantityDecimals(decimals, async () =>
+    {
+        static decimal D(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
+        var supplier = await NewSupplier();
+        var fiscal = await FiscalCode(supplier);
+        var (variant, piece) = await NewStockItem();
+        var uom = factor == 1 ? piece : await UnitOf(variant, piece, factor);
+        var code = Unique("IC-NM-");
+        await Send(new SaveSupplierItem(null, supplier, variant, false, code, "Marfă la cutie", null, uom, null, null, null, true, null, 1, true, null));
+        var received = decimal.Ceiling(D(qtyText));
+        var order = await SentOrder(supplier, await NewWarehouse(), OrderLine(variant, uom, received, PrecisionRounding.Stored(D(priceText))));
+        var draft = await Send(new GetGoodsReceipt((await Send(new GenerateGoodsReceipt(await PalletTransaction(),
+            [OrderPick(order.Header.Id, order.Lines[0].Id, received * factor)], null, null))).Single().Id));
+        await SaveCounted(draft, received);
+        await Send(new ValidateGoodsReceipt(draft.Header.Id));
+        var vatPct = await Query<decimal>("SELECT [Percent] FROM core.VatRate WHERE Id = @Id", new { Id = draft.Lines[0].VatRateId });
+
+        var imported = await Send(Upload(Xml(Unique("IC "), fiscal, vatPct, (code, "Marfă la cutie", D(qtyText), D(priceText)))));
+        var id = (await Send(new RegisterInboxItem(Assert.Single(imported.Created)))).Id;
+        async Task<(decimal Qty, decimal QtyBase, decimal Net, string? Source)> Saved()
+        {
+            var l = (await Send(new GetSupplierInvoice(id))).Lines.Single();
+            return (l.Qty, l.QtyBase, l.NetAmount, l.SourceDocumentType);
+        }
+
+        var expected = (D(qtyText), D(baseText), D(netText), PurchaseDocumentTypes.GoodsReceipt);
+        Assert.Equal(expected, await Saved());
+
+        var invoice = await Send(new GetSupplierInvoice(id));
+        var h = invoice.Header;
+        Assert.NotNull(h.SupplierTotalAmount);
+        var line = invoice.Lines.Single();
+        await Send(new SaveSupplierInvoice(id, null, h.PartnerId, null,
+            new InvoiceHeaderInput(h.SupplierDocNo, h.DocumentDate, h.ReceivedDate, h.AccountingDate, h.EInvoiceStatus, h.EInvoiceIndexNo, h.SupplierTotalAmount, null,
+                h.CostCenterId, h.ProjectId, h.Notes),
+            [new SupplierInvoiceLineInput(line.Id, line.ItemVariantId, line.UomId, line.Qty, line.UnitPrice, null, null, null, null, null, null, null)], null, h.RowVersion));
+        Assert.Equal(expected, await Saved());
+        await Send(new ValidateSupplierInvoice(id));
+        Assert.Equal(h.SupplierTotalAmount, (await Send(new GetSupplierInvoice(id))).Header.TotalAmount);
+    }, rounding);
+
     /// <summary>NIR-ul facturat întreg nu se mai propune; linia eliberată de nota „se refacturează” (A5 4.11, R210) se propune din nou, cu cantitatea ei.</summary>
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
