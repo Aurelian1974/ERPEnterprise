@@ -127,6 +127,31 @@ public sealed class CollectionVatLedgerTests
             CollectionVatLedger.Difference(target, written));
     }
 
+    /// <summary>Partea unei note pe o factura fara randuri pe cote (R160): suma se imparte pe cotele liniilor ei, cu restul de rotunjire pe primul rand.</summary>
+    [Fact]
+    public void An_amount_due_as_a_whole_is_spread_on_the_rates_of_the_lines()
+    {
+        var exempt = new VatRateKey("L-SC", "SC", 0m);
+        VatRateAmounts standard = Row(Standard, -100m, -21m), reduced = Row(Reduced, -100m, -11m), free = Row(exempt, -50m, 0m);
+
+        // Toata nota: exact liniile ei, si cele scutite. Baza totala 0 (avans regularizat) nu opreste impartirea.
+        Assert.Equal([standard, reduced, free], CollectionVatLedger.Spread([free, reduced, standard], -250m, -32m, TestPrecision.Default));
+        VatRateAmounts advance = Row(Reduced, 100m, 11m);
+        Assert.Equal([standard, advance], CollectionVatLedger.Spread([standard, advance], 0m, -10m, TestPrecision.Default));
+
+        // 10 din 32 de lei TVA, deci si 10/32 din fiecare baza; restul de rotunjire e pe randul cu TVA-ul cel mai mare.
+        Assert.Equal([Row(Standard, -31.24m, -6.56m), Row(Reduced, -31.25m, -3.44m), Row(exempt, -15.63m, 0m)],
+            CollectionVatLedger.Spread([reduced, standard, free], -78.12m, -10m, TestPrecision.Default));
+
+        // Fara TVA: baza dupa baza randurilor; fara nimic de impartit, niciun rand.
+        Assert.Equal([Row(exempt, -20m, 0m)], CollectionVatLedger.Spread([free], -20m, 0m, TestPrecision.Default));
+        Assert.Empty(CollectionVatLedger.Spread([], -20m, 0m, TestPrecision.Default));
+        Assert.Empty(CollectionVatLedger.Spread([standard, Row(Standard, 100m, 21m)], -20m, -4.20m, TestPrecision.Default));
+        Assert.Empty(CollectionVatLedger.Spread([standard], 0m, 0m, TestPrecision.Default));
+    }
+
+    private static VatRateAmounts Row(VatRateKey key, decimal taxBase, decimal vat) => new(key, new VatAmounts(taxBase, vat, vat));
+
     private static CollectionVatDocument Document(long id, int minute, params (VatRateKey Key, decimal Base, decimal Vat, decimal OnCollection)[] rates) =>
         new(id, At(minute), [.. rates.Select(r => new VatRateAmounts(r.Key, new VatAmounts(r.Base, r.Vat, r.OnCollection)))]);
 

@@ -40,6 +40,29 @@ public sealed class SupplierInvoiceEventTests
         Assert.Equal((-21m, -10.5m), (evt.VatAmountRon, evt.VatOnCollectionAmountRon));
     }
 
+    /// <summary>R160, R215: partile notei pe facturile liniilor, cu TVA-ul lor pe cota si cel de pe 4428; linia fara factura (scutita) are partea ei.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void A_credit_note_over_several_invoices_sends_one_part_for_each_of_them()
+    {
+        var note = Invoice(true, Line(1, InvoiceLineKind.Service, -100m, -21m, 50m, 0m) with { VatOperationType = "A-S21" },
+            Line(2, InvoiceLineKind.Service, -40m, -8.40m, 100m, 0m) with { VatOperationType = "A-S21" },
+            Line(3, InvoiceLineKind.Service, -10m, -2.10m, 100m, 0m) with { VatOperationType = "A-S21" }, Line(4, InvoiceLineKind.Service, -5m, 0m, 100m, 0m) with { VatOperationType = "A-NOD" });
+        note = note with { Header = note.Header with { DocKind = SupplierInvoiceKind.CreditNote } };
+
+        var evt = SupplierInvoiceRules.ToEvent(note, "FS-1", 1, Guid.NewGuid(), new Dictionary<long, long> { [1] = 70, [2] = 80, [3] = 70 });
+
+        Assert.Null(evt.ReversedInvoiceId);
+        Assert.Equal([(70L, -133.10m, -23.10m, -12.60m), (80L, -48.40m, -8.40m, -8.40m), (null, -5m, 0m, 0m)],
+            evt.CreditedInvoices!.Select(p => (p.InvoiceId, p.TotalAmountRon, p.VatAmountRon, p.VatOnCollectionAmountRon!.Value)));
+        Assert.Equal([new SupplierInvoiceVatLine("A-S21", "S", 21m, -110m, -23.10m, -12.60m)], evt.CreditedInvoices![0].VatLines!);
+        Assert.Equal((evt.TotalAmountRon, evt.VatOnCollectionAmountRon), (evt.CreditedInvoices.Sum(p => p.TotalAmountRon), evt.CreditedInvoices.Sum(p => p.VatOnCollectionAmountRon)));
+
+        // Pe o singura factura: factura in eveniment, fara parti.
+        var single = SupplierInvoiceRules.ToEvent(note, "FS-2", 1, Guid.NewGuid(), new Dictionary<long, long> { [1] = 70, [2] = 70, [3] = 70, [4] = 70 });
+        Assert.Equal((70L, null), (single.ReversedInvoiceId, single.CreditedInvoices));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.02-F3-3.7")]
     public void The_reverse_charge_vat_is_not_vat_on_collection() =>

@@ -1,4 +1,5 @@
 using Erp.Finance.Contracts.Accounting;
+using Erp.Finance.Contracts.Settlement;
 using Erp.Sales.Application.Credits;
 using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Application.Invoices;
@@ -171,6 +172,37 @@ public sealed class InvoiceCalculatorTests
 
         Assert.Equal([("S21", 21m, 21m), ("S21B", 21m, 10.51m)], payload.Components.Where(c => c.Component == "Vat").Select(c => (c.VatRateCode, c.VatRatePercent!.Value, c.AmountRon)));
         Assert.Equal([("S21", 21m, 100.02m), ("S21B", 21m, 50.02m)], payload.Components.Where(c => c.Component == "Net").Select(c => (c.VatRateCode, c.VatRatePercent!.Value, c.AmountRon)));
+    }
+
+    /// <summary>R160, R215: nota pe doua facturi are cate o parte pe factura; restul de rotunjire al TVA-ului notei ramane pe ultima, deci partile dau nota.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void A_credit_note_over_two_invoices_is_split_by_the_invoice_of_its_lines()
+    {
+        static SalesInvoiceLineDto Of(long invoice, SalesInvoiceLineDto line) => line with { OriginalInvoiceId = invoice };
+        var lines = new[]
+        {
+            Of(7, Line(1, SalesInvoiceLineSource.Manual, null, -1m, -10m, -2.10m) with { VatRateId = 2 }),
+            Of(7, Line(2, SalesInvoiceLineSource.Manual, null, -1m, -100.02m, -21m)), Of(8, Line(3, SalesInvoiceLineSource.Manual, null, -1m, -50.02m, -10.50m)),
+        };
+        FacturaEmisa Issued(IReadOnlyList<SalesInvoiceLineDto> credited, decimal net, decimal vat)
+        {
+            var note = Invoice(credited, net, vat);
+            return InvoiceEvents.Issued(note with { Header = note.Header with { IsReversal = true, CreditKind = SalesCreditKind.ValueDiscount } }, new Dictionary<long, InvoiceDeliverySource>(),
+                new Dictionary<int, string> { [1] = "S21", [2] = "S21B" }, 1, Guid.Empty, TestPrecision.Default);
+        }
+
+        var evt = Issued(lines, -160.04m, -33.61m);
+
+        Assert.Null(evt.ReversedInvoiceId);
+        Assert.Equal([(7L, -133.12m, -23.10m), (8L, -60.53m, -10.51m)], evt.CreditedInvoices!.Select(p => (p.InvoiceId!.Value, p.TotalAmountRon, p.VatAmountRon)));
+        Assert.Equal((evt.TotalAmount, evt.VatAmount), (evt.CreditedInvoices!.Sum(p => p.TotalAmount), evt.CreditedInvoices!.Sum(p => p.VatAmount)));
+        Assert.Equal([("Discount", "S21B", -10m), ("Discount", "S21", -100.02m), ("Vat", "S21B", -2.10m), ("Vat", "S21", -21m)],
+            evt.CreditedInvoices![0].Components!.Select(c => (c.Component, c.VatRateCode, c.AmountRon)));
+
+        // Pe o singura factura: fara parti, cu factura in eveniment, ca pana acum.
+        var single = Issued([lines[0], lines[1]], -110.02m, -23.10m);
+        Assert.Equal((7L, null), (single.ReversedInvoiceId, single.CreditedInvoices));
     }
 
     [Fact]

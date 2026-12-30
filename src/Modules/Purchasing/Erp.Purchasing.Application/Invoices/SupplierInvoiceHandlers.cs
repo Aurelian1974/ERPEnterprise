@@ -83,7 +83,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
 
     public async Task<InvoiceSave> BuildAsync(long? id, SupplierInvoiceKind kind, int transactionTypeId, InvoicePartnerData partner, string currency, InvoiceHeaderInput header,
         IReadOnlyList<InvoiceLineDraft> drafts, IReadOnlyList<InvoiceVatInput>? vatInputs, byte[]? rowVersion, CancellationToken ct,
-        (decimal Rate, DateOnly? RateDate)? correctedInvoiceRate = null)
+        (decimal Rate, DateOnly? RateDate)? correctedInvoiceRate = null, bool? correctedOnCollection = null)
     {
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         // Nota de credit din factură (FS-FF) ia cursul facturii corectate, nu al zilei ei (R210): altfel aceeași marfă ar avea altă valoare în lei la întoarcere.
@@ -157,7 +157,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         var accountingDate = await AccountingDateAsync(header.DocumentDate, header.AccountingDate, ct).ConfigureAwait(false);
         var due = header.DueDate ?? header.DocumentDate.AddDays(partner.PaymentTermDays ?? 30);
         return new InvoiceSave(id, kind, transactionTypeId, partner.PartnerId, header.SupplierDocNo.Trim(), header.DocumentDate, header.ReceivedDate, accountingDate, currency, rate,
-            rateDate, partner.VatOnCollection, header.EInvoiceStatus ?? (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) ? (byte)5 : (byte)0),
+            rateDate, correctedOnCollection ?? partner.VatOnCollection, header.EInvoiceStatus ?? (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) ? (byte)5 : (byte)0),
             header.EInvoiceIndexNo, header.SupplierTotalAmount, header.CostCenterId, header.ProjectId, null, null, header.Notes?.Trim(), netTotal, vatTotal,
             saved.Sum(l => l.NetAmountRon), supplierVat.Sum(l => l.VatAmountRon), saved, vat, [new InvoiceScheduleSave(1, due, netTotal + vatTotal)], rowVersion);
     }
@@ -288,16 +288,23 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
             drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, creditReason, quantities))];
         }
 
-        // Nota de credit din factură ia cursul facturii corectate, citit de pe ea la fiecare salvare (R210): și ciorna generată înaintea regulii ajunge la el.
+        // Nota de credit din factură ia cursul (R210) și regimul de TVA la încasare (R160) al facturilor corectate, nu pe cele de azi ale furnizorului. Se citesc de pe
+        // facturile liniilor rămase la fiecare salvare: și ciorna generată înaintea regulii ajunge la ele, iar factura ale cărei linii s-au scos nu mai contează.
         (decimal Rate, DateOnly? RateDate)? correctedRate = null;
-        if (currency != "RON" && existing?.Header is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false, ReversedInvoiceId: { } correctedId })
+        bool? correctedOnCollection = null;
+        if (existing?.Header is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false, ReversedInvoiceId: { } correctedId })
         {
-            var corrected = (await store.GetAsync(companyId, correctedId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound()).Header;
-            correctedRate = (corrected.ExchangeRate, corrected.ExchangeRateDate);
+            var linked = drafts.Where(d => d.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(d => d.SourceDocumentId!.Value).Distinct().ToList();
+            foreach (var invoiceId in linked.Count > 0 ? linked : [correctedId])
+            {
+                var corrected = (await store.GetAsync(companyId, invoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound()).Header;
+                correctedRate ??= currency == "RON" ? null : (corrected.ExchangeRate, corrected.ExchangeRateDate);
+                correctedOnCollection = correctedOnCollection == true || corrected.IsVatOnCollection;
+            }
         }
 
         var save = await builder.BuildAsync(request.Id, kind, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
-            request.RowVersion, cancellationToken, correctedRate).ConfigureAwait(false);
+            request.RowVersion, cancellationToken, correctedRate, correctedOnCollection).ConfigureAwait(false);
 
         // Propunerea liniei de imobilizare (02.15 M2.4b): pe liniile noi de serviciu ale facturii, fără felul ales de utilizator, din profilul articolului și prag.
         if (kind == SupplierInvoiceKind.Invoice)
@@ -424,6 +431,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         // Nota de credit (R210): motivul și limitele se verifică din nou, pe sursele blocate la începutul comenzii; ciorna dinaintea regulii sau cu sursele schimbate
         // între timp se oprește aici. FS-FF pe o linie de imobilizare: 53420.
         var released = new List<(long InvoiceId, long LineId)>();
+        IReadOnlyDictionary<long, long> creditedInvoices = new Dictionary<long, long>();
         if (h is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false })
         {
             var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(invoice.Lines.Select(l => (l.SourceDocumentType, l.SourceLineId))), h.Id,
@@ -455,6 +463,8 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             }
 
             CreditNoteRules.EnsureNoAssetLines(correctedInvoices, [.. credited.Select(l => l.SourceLineId!.Value)]);
+            creditedInvoices = await store.GetCreditedInvoicesAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
+            CreditNoteRules.EnsureInvoiceOnCollection(h.IsVatOnCollection, invoice.Lines, creditedInvoices);
         }
 
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.AccountingDate, cancellationToken).ConfigureAwait(false);
@@ -548,7 +558,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-        await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId, creditedInvoices), cancellationToken).ConfigureAwait(false);
         if (SupplierInvoiceRules.AssetPriceDifferences(validated, number, companyId, context.CorrelationId) is { } differences)
         {
             await outbox.EnqueueAsync(differences, cancellationToken).ConfigureAwait(false);
@@ -839,29 +849,43 @@ public static class SupplierInvoiceRules
     public static IReadOnlyList<SupplierInvoiceVatLine> VatLines(SupplierInvoiceDetail invoice, AccountingPayload accounting)
     {
         ArgumentNullException.ThrowIfNull(invoice);
+        return VatLines(invoice.Lines, accounting);
+    }
+
+    /// <summary>TVA-ul liniilor date, ca mai sus: toată factura sau partea unei note de credit (R215).</summary>
+    public static IReadOnlyList<SupplierInvoiceVatLine> VatLines(IReadOnlyList<SupplierInvoiceLineDto> lines, AccountingPayload accounting)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(accounting);
         var deducted = accounting.Components.Where(c => c.SourceLineRef is not null && c.Component is "Vat" or "VatReceived" or "VatReverse")
             .GroupBy(c => c.SourceLineRef!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Sum(c => c.AmountRon), StringComparer.Ordinal);
-        return [.. invoice.Lines.GroupBy(l => (l.VatOperationType, l.VatRateCode, l.VatPercent))
+        return [.. lines.GroupBy(l => (l.VatOperationType, l.VatRateCode, l.VatPercent))
             .Select(g => new SupplierInvoiceVatLine(g.Key.VatOperationType, g.Key.VatRateCode, g.Key.VatPercent, g.Sum(l => l.NetAmountRon), g.Sum(l => l.VatAmountRon),
                 g.Sum(l => deducted.GetValueOrDefault(l.Id.ToString(CultureInfo.InvariantCulture)))))];
     }
 
-    public static FacturaFurnizorValidata ToEvent(SupplierInvoiceDetail invoice, string number, int companyId, Guid correlationId)
+    /// <param name="creditedInvoices">La nota de credit, factura scăzută de fiecare linie a ei (R215); liniile fără factură lipsesc.</param>
+    public static FacturaFurnizorValidata ToEvent(SupplierInvoiceDetail invoice, string number, int companyId, Guid correlationId,
+        IReadOnlyDictionary<long, long>? creditedInvoices = null)
     {
         var h = invoice.Header;
         var accounting = Accounting(invoice, number);
+        // Nota de credit primită (A5 4.11; R160, R215) scade facturile liniilor ei, câte o parte pe factură; stornarea internă, documentul stornat, întreg.
+        var isNote = h.DocKind == SupplierInvoiceKind.CreditNote && !h.IsInternalReversal;
+        var credited = isNote ? CreditNoteRules.Parts(invoice.Lines, creditedInvoices ?? new Dictionary<long, long>(), accounting) : [];
+        var reversedId = isNote ? (credited.Count == 1 ? credited[0].InvoiceId : null) : h.ReversedInvoiceId;
         return new FacturaFurnizorValidata(h.Id, h.PartnerId, number, h.DocumentDate, h.AccountingDate, h.CurrencyCode, h.ExchangeRate, h.TotalAmount, h.TotalAmountRon,
-            h.VatAmount, h.VatAmountRon, h.IsVatOnCollection, h.DocKind == SupplierInvoiceKind.CreditNote, h.ReversedInvoiceId, h.DocKind == SupplierInvoiceKind.Advance,
+            h.VatAmount, h.VatAmountRon, h.IsVatOnCollection, h.DocKind == SupplierInvoiceKind.CreditNote, reversedId, h.DocKind == SupplierInvoiceKind.Advance,
             [.. invoice.Schedule.Select(s => new InvoiceDueDate(s.DueDate, s.Amount))], h.CostCenterId, h.ProjectId, (EInvoiceStatus)h.EInvoiceStatus, h.EInvoiceIndexNo)
         {
             Accounting = accounting, CompanyId = companyId, CorrelationId = correlationId, IsBlockedForPayment = h.PaymentBlockReason is not null,
-            SupplierDocNo = h.SupplierDocNo, VatLines = VatLines(invoice, accounting),
+            SupplierDocNo = h.SupplierDocNo, VatLines = VatLines(invoice, accounting), CreditedInvoices = credited.Count > 1 ? credited : null,
             // TVA la incasare (F3 3.7; R131): devine exigibil la plata numai TVA-ul trecut pe 4428, adica TVA-ul deductibil al liniilor („Vat”) si al
             // receptiilor preluate („VatReceived”), fara taxarea inversa; partea nedeductibila e cheltuiala.
-            VatOnCollectionAmountRon = h.IsVatOnCollection
-                ? accounting.Components.Where(c => c.Component is "Vat" or "VatReceived" && c.VatCategory != "AE").Sum(c => c.AmountRon)
-                : null,
+            VatOnCollectionAmountRon = h.IsVatOnCollection ? VatOnCollection(accounting.Components) : null,
         };
     }
+
+    public static decimal VatOnCollection(IEnumerable<AccountingComponent> components) =>
+        components.Where(c => c.Component is "Vat" or "VatReceived" && c.VatCategory != "AE").Sum(c => c.AmountRon);
 }

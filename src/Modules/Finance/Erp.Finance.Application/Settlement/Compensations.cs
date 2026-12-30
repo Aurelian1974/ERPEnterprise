@@ -202,8 +202,8 @@ internal sealed class DeleteCompensationHandler(ICompensationStore store, ICurre
 [Audited("Fin.Compensation.Validate")]
 public sealed record ValidateCompensation(int Id, byte[] RowVersion) : ICommand<FinanceSaved>;
 
-internal sealed class ValidateCompensationHandler(ICompensationStore store, SettlementService settlement, INumberSeriesService numbers, IPeriodLock periods,
-    IOutbox outbox, ICurrentContext context, IAuditScope audit) : ICommandHandler<ValidateCompensation, FinanceSaved>
+internal sealed class ValidateCompensationHandler(ICompensationStore store, ISettlementStore settlementStore, SettlementService settlement, INumberSeriesService numbers,
+    IPeriodLock periods, IOutbox outbox, ICurrentContext context, IAuditScope audit) : ICommandHandler<ValidateCompensation, FinanceSaved>
 {
     public async Task<FinanceSaved> Handle(ValidateCompensation request, CancellationToken cancellationToken)
     {
@@ -211,6 +211,9 @@ internal sealed class ValidateCompensationHandler(ICompensationStore store, Sett
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, current.DocumentDate, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(context.CompanyId, CompensationRules.DocumentType, current.DocumentDate, cancellationToken).ConfigureAwait(false))
             .Formatted;
+        // Partidele PV-ului, cu celelalte parti ale notelor de credit, se blocheaza intai, in ordinea Id-urilor (SP-16, R160): validarea le ia numai pe cele din linii,
+        // iar alocarea cere si partile lipsa.
+        await settlementStore.LockForAllocationAsync(context.CompanyId, [.. current.Lines.Select(l => l.OpenItemId)], cancellationToken).ConfigureAwait(false);
         var lines = await store.ValidateAsync(context.CompanyId, request.Id, number, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         var pairs = lines.Select(l => l.Amount > 0
             ? new AllocationRequest(l.OpenItemId, l.TechnicalOpenItemId, l.Amount, current.DocumentDate, AllocationSource.Compensation) { CompensationId = request.Id }

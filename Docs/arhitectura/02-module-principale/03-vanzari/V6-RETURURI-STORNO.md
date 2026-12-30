@@ -167,7 +167,7 @@ Valorile sunt negative pe toată nota: cantitate negativă pentru storno și ret
 - **Data notei:** ziua validării.
 - **Cota de TVA:** cea a facturii inițiale (`52722` la încercarea de a schimba cota).
 - **Exigibilitatea:** la data notei pentru reduceri și storno. Ajustarea bazei de impozitare se face în perioada în care apare evenimentul (Codul fiscal art. 287), iar decontul (C4) o ia din data notei.
-- **TVA la încasare:** pentru o factură inițială cu TVA la încasare, nota e tot cu TVA la încasare (`4428`).
+- **TVA la încasare:** pentru o factură inițială cu TVA la încasare, nota e tot cu TVA la încasare (`4428`). La nota pe mai multe facturi e destul ca una din ele să fie cu TVA la încasare; TVA-ul fiecărei părți se scade din al facturii ei (F3 3.7, R160).
 
 | Stare | Ce se poate face | Treceri |
 | --- | --- | --- |
@@ -293,7 +293,7 @@ Datele de exemplu continuă pe cele din V1–V5. Responsabila de calitate e Miha
 | --- | --- | --- | --- |
 | `ReturClientReceptionat` v1 | Validarea returului | `ReturnId`, `PartnerId`, `DeliveryNoteId`, liniile cu lot, cantitate, motiv, cost; blocul de contare al părții nefacturate, cu valoarea calculată ca la V4 §3.9 | C2 (`707` + `4428` = `418`, din R266, 28.12.2026), V7, CRM (reclamația), Calitate |
 | `ReturClientDecizie` v1 | O decizie pe linie | `ReturnLineId`, decizia, cantitatea | Achiziții (propunerea de retur la furnizor), V7 |
-| `FacturaEmisa` v1 cu `IsReversal` = 1 | Validarea notei de credit | Conținutul din V5, plus `CreditKind`, `ReversedInvoiceId`, referințele pe linii | F3, C2, C4, V2 (rulajul rabaturilor), V3 (comanda), V7 |
+| `FacturaEmisa` v1 cu `IsReversal` = 1 | Validarea notei de credit | Conținutul din V5, plus `CreditKind`, `ReversedInvoiceId`, referințele pe linii; la nota pe mai multe facturi, `CreditedInvoices`: câte o parte pe factură, după factura inițială a liniilor (F3 4.1; R160, R215) | F3, C2, C4, V2 (rulajul rabaturilor), V3 (comanda), V7 |
 | `DecontRabatCalculat` v1 | Jobul de deconturi | `SettlementId`, `AgreementId`, perioada, suma | Notificări (Șef vânzări), F5 |
 
 ### 5.2 Consumate

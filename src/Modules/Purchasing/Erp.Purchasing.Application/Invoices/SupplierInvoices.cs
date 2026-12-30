@@ -154,6 +154,9 @@ public interface ISupplierInvoiceStore
     Task<IReadOnlyList<CreditSourceQty>> GetCreditContextAsync(int companyId, IReadOnlyCollection<(string SourceDocumentType, long SourceLineId)> lines, long? excludeNoteId,
         CancellationToken ct);
 
+    /// <summary>Factura din care scade fiecare linie a notei de credit (usp_SupplierInvoice_CreditedInvoices); liniile fără factură lipsesc.</summary>
+    Task<IReadOnlyDictionary<long, long>> GetCreditedInvoicesAsync(int companyId, long noteId, CancellationToken ct);
+
     /// <summary>Facturile (ciorne sau validate) care țin azi liniile de NIR date, fără cele excluse (usp_SupplierInvoice_ReceiptLineInvoices).</summary>
     Task<IReadOnlyList<ReceiptLineInvoice>> GetReceiptLineInvoicesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds, IReadOnlyCollection<long> excludeInvoiceIds,
         CancellationToken ct);
@@ -464,4 +467,7 @@ public static class InvoiceErrorCodes
     /// cantitatea de facturat (stornat, linie închisă) (53426, R210).
     /// </summary>
     public const string CreditReceiptReinvoiced = "PURCH_INVOICE_CREDIT_RECEIPT_REINVOICED";
+
+    /// <summary>Nota de credit cu TVA la încasare are o linie cu TVA fără factura din care să-l scadă (53427, R160).</summary>
+    public const string CreditInvoiceRequired = "PURCH_INVOICE_CREDIT_INVOICE_REQUIRED";
 }

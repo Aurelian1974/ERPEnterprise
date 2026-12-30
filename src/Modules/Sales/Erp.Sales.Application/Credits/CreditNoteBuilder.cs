@@ -234,6 +234,8 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         var unit = ctx.UnitUomId ?? throw new ErpException(ErpErrorKind.Conflict, "SALES_UOM_MISSING", "Nucleul nu are unitatea generică (C62).");
         var lines = new List<CreditLineDraft>();
         CreditSourceLine? first = null;
+        // Facturile cu TVA la incasare dintre cele creditate: nota e cu TVA la incasare daca scade cel putin una (R160).
+        HashSet<long?> creditedOnCollection = [];
         var currency = (request.CurrencyCode ?? "RON").Trim().ToUpperInvariant();
         if (request.InvoiceIds is { Count: > 0 } invoiceIds)
         {
@@ -254,6 +256,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
             }
 
             first = sources[0];
+            creditedOnCollection = [.. sources.Where(s => s.VatOnCollection).Select(s => (long?)s.InvoiceId)];
             currency = first.CurrencyCode.Trim();
             var groups = sources.Where(s => s.SourceKind != SalesInvoiceLineSource.AdvanceSettlement)
                 .GroupBy(s => (s.InvoiceId, s.VatRateId, s.VatPercent, s.VatCategoryCode))
@@ -306,7 +309,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
 
         var transaction = await TransactionAsync(CreditErrors.DiscountBehavior, ct).ConfigureAwait(false);
         var header = new CreditHeader(request.PartnerId, first?.PayerPartnerId, first?.DeliveryPointId, currency, first?.ExchangeRate ?? 1m, first?.ExchangeRateDate,
-            first?.VatOnCollection ?? false, first?.PaymentMethodId ?? ctx.DefaultPaymentMethodId, first?.SalesAgentId, first?.CostCenterId, first?.ProjectId);
+            lines.Exists(l => creditedOnCollection.Contains(l.OriginalInvoiceId)), first?.PaymentMethodId ?? ctx.DefaultPaymentMethodId, first?.SalesAgentId, first?.CostCenterId, first?.ProjectId);
         if (currency != "RON" && first is null)
         {
             throw CreditErrors.Mixed("Reducerea pe o perioadă în valută se acordă pe facturi, ca să ia cursul lor.");
@@ -375,7 +378,7 @@ public sealed class CreditNoteBuilder(IInvoiceStore invoices, ICreditNoteStore s
         var transaction = await TransactionAsync(behavior, ct).ConfigureAwait(false);
         var ctx = await invoices.GetContextAsync(context.CompanyId, first.PartnerId, date, [], null, ct).ConfigureAwait(false);
         var header = new CreditHeader(first.PartnerId, first.PayerPartnerId, first.DeliveryPointId, first.CurrencyCode.Trim(), first.ExchangeRate,
-            first.ExchangeRateDate, first.VatOnCollection, first.PaymentMethodId, first.SalesAgentId, first.CostCenterId, first.ProjectId);
+            first.ExchangeRateDate, lines.Any(l => l.Original is { VatOnCollection: true }), first.PaymentMethodId, first.SalesAgentId, first.CostCenterId, first.ProjectId);
         return await ComposeAsync(transaction.Id, kind, header, lines, reasonId, reasonNote, date, reversedInvoiceId, returnId, periodFrom, periodTo, ctx, ct)
             .ConfigureAwait(false);
     }

@@ -574,8 +574,8 @@ internal sealed class ValidateExpenseReportHandler(IAdvanceStore store, CashDraf
                 await ExpenseReports.RequirePayableInvoicesAsync(store, context.CompanyId, [line], cancellationToken).ConfigureAwait(false);
             }
 
-            var invoice = await settlementStore.FindBySourceAsync(Contracts.Settlement.FacturaFurnizorValidata.DocumentType, line.SupplierInvoiceId.Value,
-                Contracts.Settlement.PartnerRole.Supplier, cancellationToken).ConfigureAwait(false);
+            var invoice = (await settlementStore.FindBySourceAsync(Contracts.Settlement.FacturaFurnizorValidata.DocumentType, line.SupplierInvoiceId.Value,
+                Contracts.Settlement.PartnerRole.Supplier, cancellationToken).ConfigureAwait(false)).SingleOrDefault();
             await settlement.RegisterPaymentAsync(new Settlement.PaymentSettlementRequest(context.CompanyId, suppliers[line.SupplierInvoiceId.Value].PartnerId,
                 Contracts.Settlement.PartnerRole.Supplier,
                 ExpenseReports.DocumentType, report.Id, $"L{line.LineNumber}", number, report.DocumentDate, "RON", 1m, amount, amount, false,

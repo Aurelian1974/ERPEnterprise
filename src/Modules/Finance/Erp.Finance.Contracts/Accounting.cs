@@ -97,6 +97,12 @@ public sealed record AccountingPayload(string DocumentType, string? DocumentNumb
     public long? CreditedInvoiceId { get; init; }
 
     /// <summary>
+    /// Partile notei de credit pe mai multe facturi cu TVA la incasare (aditiv, R160), puse de adaptor din eveniment: registrul de TVA afla din ele cat din baza fara
+    /// TVA a notei scade fiecare factura. Null la celelalte documente.
+    /// </summary>
+    public IReadOnlyList<Settlement.CreditNotePart>? CreditedInvoices { get; init; }
+
+    /// <summary>
     /// Momentul evenimentului (UTC). Incasarile si platile (casa, banca, ordine de plata) il au toate; stornarea, numai cand documentul ramane acelasi si se
     /// poate valida din nou (linia de extras desfacuta): nota se face mai tarziu decat evenimentul, deci numai el spune care nota e cea desfacuta.
     /// Lipseste la celelalte documente si la notele dinaintea lui R266.

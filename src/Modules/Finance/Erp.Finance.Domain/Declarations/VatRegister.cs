@@ -27,7 +27,15 @@ public sealed record VatRow(string OperationTypeCode, string VatRateCode, decima
 
     /// <summary>TVA la incasare pe rand (factura de furnizor, R209; factura de vanzare, R207); null = marcajul documentului.</summary>
     public bool? IsVatOnCollection { get; init; }
+
+    /// <summary>
+    /// Baza randului fara TVA al notei de credit pe mai multe facturi, impartita pe facturile scazute (R160); null = nota pe o singura factura sau randul are TVA.
+    /// </summary>
+    public IReadOnlyList<CreditedBase>? CreditedBases { get; init; }
 }
+
+/// <summary>Cat din baza unui rand al notei de credit scade o factura; InvoiceId null = liniile fara factura.</summary>
+public sealed record CreditedBase(long? InvoiceId, decimal BaseRon);
 
 /// <summary>
 /// Registrul de TVA al unui document (C4 3.1, 3.2), ca functie pura: componentele Net (si DeliveredNet, baza facturata din avize, V5; Advance, baza
@@ -83,6 +91,25 @@ public static class VatRegister
             })
             .Where(r => r.BaseRon != 0 || r.VatRon != 0)
             .ToList();
+    }
+
+    /// <summary>
+    /// Nota de credit pe mai multe facturi (R160): randul fara TVA primeste impartirea bazei lui pe facturi. Randul e exigibil la data notei, in afara de partea
+    /// facturilor de dinainte de R207, a caror baza fara TVA asteapta incasarea; care sunt acelea stie registrul (fin.usp_VatEntry_Write). Randurile cu TVA se amana
+    /// oricum toate, iar daca partile nu dau baza randului, randul ramane neimpartit.
+    /// </summary>
+    public static IReadOnlyList<VatRow> WithCreditedBases(IReadOnlyList<VatRow> rows, IReadOnlyList<(long? InvoiceId, IReadOnlyList<VatRow> Rows)> parts)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(parts);
+        return [.. rows.Select(row =>
+        {
+            var own = parts.SelectMany(p => p.Rows.Select(r => (p.InvoiceId, Row: r)))
+                .Where(p => p.Row.OperationTypeCode == row.OperationTypeCode && p.Row.VatRateCode == row.VatRateCode && p.Row.VatRatePercent == row.VatRatePercent).ToList();
+            return row.VatRon == 0m && own.TrueForAll(p => p.Row.VatRon == 0m) && own.Sum(p => p.Row.BaseRon) == row.BaseRon
+                ? row with { CreditedBases = [.. own.Select(p => new CreditedBase(p.InvoiceId, p.Row.BaseRon))] }
+                : row;
+        })];
     }
 
     /// <summary>

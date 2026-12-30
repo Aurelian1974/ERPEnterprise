@@ -156,14 +156,15 @@ public static class InvoiceEvents
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var h = invoice.Header;
-        // Nota de credit (V6 5.1): IsReversal, cu factura stinsa cand nota crediteaza o singura factura (F3 o aloca pe partida ei).
+        // Nota de credit (V6 5.1): IsReversal, cu factura stinsa cand nota crediteaza o singura factura (F3 o aloca pe partida ei), altfel cu partile ei (R160).
         var originals = invoice.Lines.Where(l => l.OriginalInvoiceId is not null).Select(l => l.OriginalInvoiceId!.Value).Distinct().ToList();
         var reversed = h.ReversedInvoiceId ?? (originals.Count == 1 ? originals[0] : (long?)null);
+        var accounting = Accounting(invoice, notes, rateCodes, amounts, assetCostCenters);
         return new FacturaEmisa(h.Id, h.PartnerId, h.Number!, h.DocDate, h.DocDate, h.CurrencyCode, h.ExchangeRate, h.TotalAmount, h.TotalAmountRon,
             h.VatAmount, h.VatAmountRon, h.VatOnCollection, h.IsReversal, h.IsReversal ? reversed : null, h.InvoiceKind == SalesInvoiceKind.Advance,
             [.. invoice.DueDates.Select(d => new InvoiceDueDate(d.DueDate, d.Amount))], h.CostCenterId, h.ProjectId, EInvoiceStatus.NotApplicable, null)
         {
-            Accounting = Accounting(invoice, notes, rateCodes, amounts, assetCostCenters), CompanyId = companyId, CorrelationId = correlationId,
+            Accounting = accounting, CompanyId = companyId, CorrelationId = correlationId, CreditedInvoices = Credits.CreditNoteParts.Build(invoice, accounting, rateCodes),
         };
     }
 }

@@ -1,3 +1,4 @@
+using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Domain.Declarations;
 
 namespace Erp.Finance.Application.Accounting;
@@ -18,6 +19,10 @@ internal static class InvoiceVatRows
         }
 
         var kind = p.PartnerId is { } partner && data.PartnerKinds.TryGetValue(partner, out var k) ? k : (byte?)null;
-        return VatRegister.Build(direction, p.Flags, kind, p.Components, p.AccountingDate, data.VatRates);
+        var rows = Rows(p.Components);
+        return p.CreditedInvoices is { } parts ? VatRegister.WithCreditedBases(rows, [.. parts.Select(c => (c.InvoiceId, Rows(c.Components ?? [])))]) : rows;
+
+        IReadOnlyList<VatRow> Rows(IReadOnlyList<AccountingComponent> components) =>
+            VatRegister.Build(direction, p.Flags, kind, components, p.AccountingDate, data.VatRates);
     }
 }

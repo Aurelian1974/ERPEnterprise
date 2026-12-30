@@ -25,6 +25,7 @@ public static class PostingAdapters
         return Request(e.EventId, nameof(FacturaEmisa), e.CompanyId, payload with
         {
             EInvoiceStatus = payload.EInvoiceStatus ?? EInvoice(e.EInvoiceStatus), CreditedInvoiceId = e.IsReversal ? e.ReversedInvoiceId : null,
+            CreditedInvoices = e is { IsReversal: true, IsVatOnCollection: true } ? e.CreditedInvoices : null,
         });
     }
 

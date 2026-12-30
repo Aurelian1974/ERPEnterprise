@@ -66,9 +66,12 @@ public sealed record OpenItemRecord(int CompanyId, int PartnerId, PartnerRole Ro
 }
 
 /// <summary>
-/// Partida unui document sursa; IsProportional: are TVA la incasare fara randuri pe cote, deci si notele ei raman la calculul proportional (F3 3.7, R207).
+/// Partida unui document sursa, cu sumele ei (semnul partidei) si randurile de TVA la incasare (in sensul documentului); nota de credit pe mai multe facturi are
+/// cate una pe factura, cu LineKey = factura (F3 4.1, R160). IsProportional: are TVA la incasare fara randuri pe cote, deci si notele ei raman la calculul
+/// proportional (F3 3.7, R207).
 /// </summary>
-public sealed record SourceOpenItem(long Id, bool IsProportional);
+public sealed record SourceOpenItem(long Id, string LineKey, bool IsProportional, decimal Amount, decimal AmountRon, decimal VatAmount, decimal VatAmountRon,
+    decimal? VatOnCollectionAmountRon, IReadOnlyList<VatRateAmounts> VatRates);
 
 public sealed record WriteOffCreated(int WriteOffId, long WriteOffOpenItemId, decimal Amount, bool ItemIsDebit);
 
@@ -125,6 +128,9 @@ public sealed record AllocationMade(long AllocationId, int PartnerId, PartnerRol
     public decimal CreditAmount { get; init; } = Amount;
 }
 
+/// <summary>
+/// O partida inchisa sau redeschisa; ClosedAt e al documentului: null cat o alta partida a lui (nota de credit pe mai multe facturi, R160) mai are rest.
+/// </summary>
 public sealed record ChangedOpenItem(long Id, int PartnerId, PartnerRole Role, OpenItemKind Kind, string SourceDocumentType, long SourceDocumentId, DateOnly? ClosedAt);
 
 /// <summary>
@@ -284,8 +290,8 @@ public interface ISettlementStore
     Task<WriteOffCreated> CreateWriteOffAsync(int companyId, long openItemId, decimal? amount, WriteOffReason reason, string? note, DateOnly documentDate,
         decimal maxAmountRon, bool allowAboveThreshold, int userId, CancellationToken ct);
 
-    /// <summary>Partida unui document sursa (factura stornata), daca exista.</summary>
-    Task<SourceOpenItem?> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct);
+    /// <summary>Partidele unui document sursa (factura stornata: una; nota de credit pe mai multe facturi: cate una pe factura); gol daca nu are.</summary>
+    Task<IReadOnlyList<SourceOpenItem>> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct);
 
     /// <summary>Tipurile de operatiuni de trezorerie: decontarea (SettlementKind) si sensul (1 intrare, 2 iesire, 3 ambele), dupa cod.</summary>
     Task<IReadOnlyDictionary<string, (byte SettlementKind, byte Direction)>> OperationTypeKindsAsync(CancellationToken ct);
@@ -312,7 +318,8 @@ internal static class SettlementEvents
                 a.AmountRonCredit, a.AllocationDate, (byte)a.Source, isUndo), ct).ConfigureAwait(false);
         }
 
-        foreach (var item in outcome.ChangedItems.Where(i => IsInvoice(i.Kind)))
+        foreach (var item in outcome.ChangedItems.Where(i => IsInvoice(i.Kind) && (isUndo || i.ClosedAt is not null))
+            .DistinctBy(i => (i.Role, i.SourceDocumentType, i.SourceDocumentId)))
         {
             await outbox.EnqueueAsync(new FacturaAchitata(item.Role, item.SourceDocumentType, item.SourceDocumentId, item.PartnerId, item.ClosedAt, isUndo), ct)
                 .ConfigureAwait(false);
@@ -524,11 +531,12 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
     /// <summary>
     /// Factura noua (F3 4.1 pasii 3–4): storno pe factura stornata (Source 4), apoi, in modul FIFO, platile nealocate ale partenerului pe factura
     /// (cele mai vechi intai). Platile catre un furnizor blocat sau pe o factura blocata la plata nu se aloca automat.
-    /// <paramref name="hasVatRates"/>: nota de credit are TVA la incasare pe cote (R207).
+    /// <paramref name="hasVatRates"/>: nota de credit are TVA la incasare pe cote (R207); <paramref name="proportionalPart"/>: partea unei note pe mai multe facturi care
+    /// scade o factura fara randuri pe cote, cu cotele liniilor ei (R160).
     /// </summary>
     public async Task<AllocationOutcome> AllocateNewInvoiceAsync(int companyId, int partnerId, PartnerRole role, long invoiceId, decimal amount, string currencyCode,
         long? reversedId, AutoAllocationMode mode, bool partnerBlocked, CancellationToken ct, bool isIndexed = false,
-        bool hasVatRates = false)
+        bool hasVatRates = false, CollectionVatItem? proportionalPart = null)
     {
         var plan = new List<AllocationRequest>();
         var open = Math.Abs(amount);
@@ -551,7 +559,9 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
                 var baseRon = excess.Excess == excess.VatAmountRon ? excess.BaseAmountRon
                     : precision.RoundAmount(excess.BaseAmountRon * excess.Excess / excess.VatAmountRon,
                         await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false));
-                var vat = await store.WriteCreditNoteVatAsync(companyId, invoiceId, -baseRon, -excess.Excess, context.UserId, ct).ConfigureAwait(false);
+                var vat = proportionalPart is not null
+                    ? await collectionVat.CreditedProportionallyAsync(companyId, proportionalPart, -baseRon, -excess.Excess, ct).ConfigureAwait(false)
+                    : await store.WriteCreditNoteVatAsync(companyId, invoiceId, -baseRon, -excess.Excess, context.UserId, ct).ConfigureAwait(false);
                 await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat, []), false, ct).ConfigureAwait(false);
             }
         }
@@ -584,6 +594,16 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
         }
 
         return await AllocateAsync(companyId, plan, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Nota de credit a unei facturi fara partida (cu total 0, R208): nu exista incasare care sa-i faca TVA-ul exigibil, iar al facturii a fost exigibil la data
+    /// ei, deci si al notei e exigibil tot, la data ei (R160).
+    /// </summary>
+    internal async Task CreditWithoutOpenItemAsync(int companyId, CollectionVatItem note, CancellationToken ct)
+    {
+        var vat = await collectionVat.CreditedWithoutOpenItemAsync(companyId, note, ct).ConfigureAwait(false);
+        await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat), false, ct).ConfigureAwait(false);
     }
 
     /// <summary>

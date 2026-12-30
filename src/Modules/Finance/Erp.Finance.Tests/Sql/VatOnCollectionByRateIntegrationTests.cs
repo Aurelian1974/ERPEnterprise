@@ -19,7 +19,7 @@ namespace Erp.Finance.Tests.Sql;
 /// </summary>
 [Trait("Category", "Integration")]
 [Trait("Criteriu", "02.02-F3-3.7")]
-public sealed class VatOnCollectionByRateIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
+public sealed partial class VatOnCollectionByRateIntegrationTests : FinanceTestBase, IClassFixture<FinanceDatabase>
 {
     private static readonly DateOnly Day = new(2026, 10, 5);
     private static long sequence = 975_000;
@@ -655,30 +655,21 @@ public sealed class VatOnCollectionByRateIntegrationTests : FinanceTestBase, ICl
     /// <summary>
     /// Factura cu TVA la incasare cum o trimit Vanzarile (componente pe cote) sau Achizitiile (TVA-ul pe tip de operatiune si cota), ca partida si nota; TVA-ul
     /// devenit exigibil la ea se conteaza imediat. <paramref name="proportional"/>: partida ramane fara randuri pe cote, ca una de dinainte de R207;
-    /// <paramref name="postedFirst"/>: nota contabila se scrie inaintea partidei.
+    /// <paramref name="postedFirst"/>: nota contabila se scrie inaintea partidei; <paramref name="parts"/>: partile notei de credit pe mai multe facturi (R160).
     /// </summary>
     private async Task<Document> Register(bool customer, int? partner, long? original, bool full, RateLine[] rates, bool proportional = false,
-        Func<IServiceProvider, Task>? beforeCommit = null, bool post = true, bool postedFirst = false)
+        Func<IServiceProvider, Task>? beforeCommit = null, bool post = true, bool postedFirst = false, bool onCollection = true, IReadOnlyList<CreditNotePart>? parts = null)
     {
         await CenterForIncomeAndExpense();
         var who = partner ?? await NewPartner(name: Unique("Partener pe cote "));
         var id = Interlocked.Increment(ref sequence);
-        var date = original is null ? Day : Day.AddDays(2);
+        var isNote = original is not null || parts is not null;
+        var date = isNote ? Day.AddDays(2) : Day;
         var (net, vat, deducted) = (rates.Sum(r => r.Base), rates.Sum(r => r.Vat), rates.Sum(r => r.Deductible ?? r.Vat));
         InvoiceDueDate[] due = [new(date.AddDays(30), net + vat)];
-        List<AccountingComponent> components = [new("Total", net + vat, net + vat) { PartnerId = who }];
-        foreach (var r in rates)
-        {
-            // Partea nedeductibila e cheltuiala, ca la Achizitii.
-            var cost = r.Base + r.Vat - (customer ? r.Vat : r.Deductible ?? r.Vat);
-            components.Add(new("Net", cost, cost) { VatRateCode = r.Code });
-            if ((r.Deductible ?? r.Vat) is var part && part != 0m)
-            {
-                components.Add(new("Vat", part, part) { VatRateCode = r.Code });
-            }
-        }
-
-        var accounting = new AccountingPayload(Type(customer), $"F-{id}", date, date, "RON", 1m, [customer ? "Customer" : "Supplier", "VatOnCollection"], components)
+        List<AccountingComponent> components = [new("Total", net + vat, net + vat) { PartnerId = who }, .. Components(customer, rates)];
+        string[] flags = onCollection ? [customer ? "Customer" : "Supplier", "VatOnCollection"] : [customer ? "Customer" : "Supplier"];
+        var accounting = new AccountingPayload(Type(customer), $"F-{id}", date, date, "RON", 1m, flags, components)
         {
             DocumentId = id, PartnerId = who, IsReversal = full, ReversedDocumentId = full ? original : null,
         };
@@ -686,19 +677,18 @@ public sealed class VatOnCollectionByRateIntegrationTests : FinanceTestBase, ICl
         PostingRequest request;
         if (customer)
         {
-            var invoice = new FacturaEmisa(id, who, $"F-{id}", date, date, "RON", 1m, net + vat, net + vat, vat, vat, true, original is not null, original, false, due, null, null,
-                EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId, Accounting = accounting };
+            var invoice = new FacturaEmisa(id, who, $"F-{id}", date, date, "RON", 1m, net + vat, net + vat, vat, vat, onCollection, isNote, original, false, due, null, null,
+                EInvoiceStatus.Accepted, null) { CompanyId = Database.CompanyId, Accounting = accounting, CreditedInvoices = parts };
             register = items => items.RegisterAsync(invoice, Ct);
             request = PostingAdapters.SalesInvoice(invoice);
         }
         else
         {
-            var invoice = new FacturaFurnizorValidata(id, who, $"F-{id}", date, date, "RON", 1m, net + vat, net + vat, vat, vat, true, original is not null, original, false, due, null,
+            var invoice = new FacturaFurnizorValidata(id, who, $"F-{id}", date, date, "RON", 1m, net + vat, net + vat, vat, vat, onCollection, isNote, original, false, due, null,
                 null, EInvoiceStatus.ReceivedFromSpv, null)
             {
-                CompanyId = Database.CompanyId, Accounting = accounting, VatOnCollectionAmountRon = deducted, VatLines = [.. rates.GroupBy(r => r.Code)
-                    .Select(g => new SupplierInvoiceVatLine(g.Key switch { "S21" => "A-S21", "R11" => "A-S11", _ => "A-NOD" }, g.Key, Percent(g.Key), g.Sum(r => r.Base),
-                        g.Sum(r => r.Vat), g.Sum(r => r.Deductible ?? r.Vat)))],
+                CompanyId = Database.CompanyId, Accounting = accounting, VatOnCollectionAmountRon = onCollection ? deducted : null, VatLines = VatLines(rates),
+                CreditedInvoices = parts,
             };
             register = items => items.RegisterAsync(invoice, Ct);
             request = PostingAdapters.SupplierInvoice(invoice);
@@ -746,6 +736,27 @@ public sealed class VatOnCollectionByRateIntegrationTests : FinanceTestBase, ICl
             return created;
         });
     }
+
+    private static List<AccountingComponent> Components(bool customer, IEnumerable<RateLine> rates)
+    {
+        var components = new List<AccountingComponent>();
+        foreach (var r in rates)
+        {
+            // Partea nedeductibila e cheltuiala, ca la Achizitii.
+            var cost = r.Base + r.Vat - (customer ? r.Vat : r.Deductible ?? r.Vat);
+            components.Add(new("Net", cost, cost) { VatRateCode = r.Code });
+            if ((r.Deductible ?? r.Vat) is var part && part != 0m)
+            {
+                components.Add(new("Vat", part, part) { VatRateCode = r.Code });
+            }
+        }
+
+        return components;
+    }
+
+    private static List<SupplierInvoiceVatLine> VatLines(IEnumerable<RateLine> rates) => [.. rates.GroupBy(r => r.Code)
+        .Select(g => new SupplierInvoiceVatLine(g.Key switch { "S21" => "A-S21", "R11" => "A-S11", _ => "A-NOD" }, g.Key, Percent(g.Key), g.Sum(r => r.Base),
+            g.Sum(r => r.Vat), g.Sum(r => r.Deductible ?? r.Vat)))];
 
     /// <summary>Desface alocarea platii (sau a notei de credit, cu partida ei) pe factura, ca utilizatorul, si conteaza TVA-ul intors.</summary>
     private async Task Undo(Document invoice, long document, long? item = null)

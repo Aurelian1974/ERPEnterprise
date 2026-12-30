@@ -46,6 +46,24 @@ public sealed class VatRegisterTests
         Assert.Equal("L-S23", Row(Day, -1, null).OperationTypeCode);
     }
 
+    /// <summary>Nota pe mai multe facturi (R160): numai randul fara TVA isi imparte baza pe facturi, si numai cand partile il dau exact.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public void The_row_without_vat_of_a_credit_note_is_split_by_its_invoices()
+    {
+        static IReadOnlyList<VatRow> Rows(params AccountingComponent[] components) => VatRegister.Build(1, ["VatOnCollection"], 1, components, Day, Rates);
+        var rows = Rows(C("Net", -40, "S21"), C("Vat", -8.40m, "S21"), C("Net", -70, "E0"));
+        (long?, IReadOnlyList<VatRow>)[] parts = [(1, Rows(C("Net", -40, "S21"), C("Vat", -8.40m, "S21"), C("Net", -20, "E0"))), (null, Rows(C("Net", -50, "E0")))];
+
+        var split = VatRegister.WithCreditedBases(rows, parts);
+        Assert.Null(split.Single(r => r.VatRateCode == "S21").CreditedBases);
+        var exempt = split.Single(r => r.VatRateCode == "E0");
+        Assert.Equal((-70m, 0m), (exempt.BaseRon, exempt.VatRon));
+        Assert.Equal([new CreditedBase(1, -20), new CreditedBase(null, -50)], exempt.CreditedBases!);
+
+        Assert.All(VatRegister.WithCreditedBases(rows, [parts[0]]), r => Assert.Null(r.CreditedBases));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.02-C4-A4")]
     public void Intra_community_export_and_reverse_charge_operations_are_recognised()

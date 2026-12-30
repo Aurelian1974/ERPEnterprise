@@ -332,7 +332,7 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         """, new { P = partner })).Split('|', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>Un tur al Worker-ului cu consumatorii contabili ai livrarii si ai facturii. Gestiunile inventate isi primesc intai valoarea de dimensiune, ceruta de note.</summary>
-    private async Task Dispatch()
+    private async Task Dispatch(bool withOpenItems = false)
     {
         await Query<int>("""
             SET IDENTITY_INSERT core.DimensionValue ON;
@@ -354,6 +354,11 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         services.AddIntegrationEventHandler<AvizStornat, PostDeliveryEvents>();
         services.AddIntegrationEventHandler<ReturClientReceptionat, PostDeliveryEvents>();
         services.AddIntegrationEventHandler<FacturaEmisa, Erp.Finance.Infrastructure.Events.PostEvents>();
+        if (withOpenItems)
+        {
+            services.AddIntegrationEventHandler<FacturaEmisa, Erp.Finance.Infrastructure.Events.RegisterInvoices>();
+        }
+
         await using var provider = services.BuildServiceProvider();
         var dispatcher = provider.GetRequiredService<OutboxDispatcher>();
         while ((await dispatcher.RunOnceAsync(Ct)).Fetched > 0)
@@ -750,6 +755,71 @@ public sealed class ReturnCreditIntegrationTests(SalesDatabase database) : Sales
         Assert.Equal("SALES_CREDIT_OVER_INVOICED", await Error(() => Send(new CreateValueCredit(invoice.Header.PartnerId, 100m, credit.Header.ReasonId!.Value,
             "Reducere comercială", [invoice.Header.Id]))));
     }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task A_value_credit_over_two_invoices_lowers_each_of_them_by_its_share(bool firstOnCollection, bool secondOnCollection)
+    {
+        // R215: doua facturi de 121 lei si o reducere de 80 + TVA, cate 48,40 din fiecare; cu TVA la incasare, neexigibilul scade tot pe factura lui (R160).
+        await Ensure();
+        var (note, partner, _, _) = await Delivered(20m, 10m, 6m);
+        long[] invoices = [await HalfInvoiced(note, firstOnCollection), await HalfInvoiced(note, secondOnCollection)];
+
+        var saved = await Send(new CreateValueCredit(partner, 80m, await Reason("PRETGRESIT"), "Reducere comercială", invoices));
+        var credit = await Send(new GetInvoice(saved.Id));
+        Assert.Equal((-80m, -16.80m, secondOnCollection), (credit.Header.NetAmount, credit.Header.VatAmount, credit.Header.VatOnCollection));
+        await Send(new ValidateInvoice(saved.Id, saved.RowVersion));
+        await Dispatch(withOpenItems: true);
+
+        Assert.Empty(await Problems(partner));
+        Assert.Equal([(invoices[0], "", 72.60m), (invoices[1], "", 72.60m), (saved.Id, $"{invoices[0]}", 0m), (saved.Id, $"{invoices[1]}", 0m)], await OpenItems(partner));
+        Assert.Equal((firstOnCollection ? 12.60m : 0m) + (secondOnCollection ? 12.60m : 0m), await PendingVat(partner));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [Trait("Criteriu", "02.02-F3-3.7")]
+    public async Task The_credit_note_of_a_return_over_two_invoices_has_vat_on_collection_if_one_of_them_has(bool firstOnCollection, bool secondOnCollection)
+    {
+        // Returul a 14 bucati din 20: 10 sunt pe prima factura (121 lei), 4 pe a doua (48,40 din 121).
+        await Ensure(qualityCheck: false);
+        var (note, partner, _, _) = await Delivered(20m, 10m, 6m);
+        long[] invoices = [await HalfInvoiced(note, firstOnCollection), await HalfInvoiced(note, secondOnCollection)];
+        var returned = await Return(note, partner, 14m, "GRESIT");
+        await Send(new ReceiveReturn(returned.Id, null, returned.RowVersion));
+
+        var credit = await Send(new GetInvoice((await Send(new GetReturn(returned.Id))).Header.CreditNoteId!.Value));
+        Assert.Equal((SalesCreditKind.Return, -140m, -29.40m, firstOnCollection || secondOnCollection),
+            (credit.Header.CreditKind, credit.Header.NetAmount, credit.Header.VatAmount, credit.Header.VatOnCollection));
+        await Send(new ValidateInvoice(credit.Header.Id, credit.Header.RowVersion));
+        await Dispatch(withOpenItems: true);
+
+        Assert.Empty(await Problems(partner));
+        Assert.Equal([(invoices[0], "", 0m), (invoices[1], "", 72.60m), (credit.Header.Id, $"{invoices[0]}", 0m), (credit.Header.Id, $"{invoices[1]}", 0m)],
+            await OpenItems(partner));
+        Assert.Equal(secondOnCollection ? 12.60m : 0m, await PendingVat(partner));
+    }
+
+    /// <summary>Factura validata a 10 bucati din aviz, cu sau fara TVA la incasare.</summary>
+    private async Task<long> HalfInvoiced(SalesDeliveryNoteDetail note, bool onCollection)
+    {
+        var draft = await Send(new GenerateInvoice(await Transaction("FV-AV"),
+            [new GenerationPick(SalesDocumentTypes.DeliveryNote, note.Header.Id, note.Lines[0].Id, 10m, null, null)], null));
+        await Query<int>("UPDATE sales.SalesInvoice SET VatOnCollection = @onCollection WHERE Id = @Id; SELECT 1;", new { onCollection, draft.Id });
+        await Send(new ValidateInvoice(draft.Id, (await Send(new GetInvoice(draft.Id))).Header.RowVersion));
+        return draft.Id;
+    }
+
+    private Task<IReadOnlyList<(long, string, decimal)>> OpenItems(int partner) => QueryList<(long, string, decimal)>(
+        "SELECT SourceDocumentId, SourceLineKey, OpenAmount FROM fin.OpenItem WHERE PartnerId = @partner ORDER BY SourceDocumentId, Id", new { partner });
+
+    private Task<decimal> PendingVat(int partner) => Query<decimal>(
+        "SELECT ISNULL(SUM(VatRon), 0) FROM fin.fn_OpenItemPendingVat(@C, '2099-12-31') WHERE PartnerId = @partner", new { C = Database.CompanyId, partner });
 
     [Fact]
     [Trait("Criteriu", "02.03-V6-A8")]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Accounting;
 using Erp.Finance.Application.Treasury;
@@ -12,7 +13,7 @@ namespace Erp.Finance.Application.Settlement;
 /// <summary>
 /// Factura primita prin eveniment devine partida deschisa (F3 4.1), idempotent pe document; apoi storno pe factura stornata si platile
 /// nealocate pe factura (FIFO). Apelata de consumatorii FacturaEmisa si FacturaFurnizorValidata, in tranzactia lor. Factura cu total 0 nu are
-/// partida: RegisterAsync intoarce 0.
+/// partida: RegisterAsync intoarce 0. Nota de credit pe mai multe facturi are cate o partida pe factura (R160, R215): RegisterAsync o intoarce pe prima.
 /// </summary>
 public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService settlement, IPenaltyStore penalties, PaymentBlocks blocks, IPostingStore posting,
     ICurrentContext context)
@@ -21,11 +22,14 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
     {
         ArgumentNullException.ThrowIfNull(evt);
         var penalty = evt.IsReversal ? null : evt.PenaltyCalculationId;
-        var id = await RegisterAsync(CompanyOf(evt), PartnerRole.Customer, "Sales", FacturaEmisa.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
+        var id = await RegisterAsync(new InvoiceEntry(CompanyOf(evt), PartnerRole.Customer, "Sales", FacturaEmisa.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
             evt.DocumentDate, evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon,
             evt.IsVatOnCollection, evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus,
-            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, penalty is not null, vatDetails: evt.Accounting is null ? null : PostingAdapters.SalesInvoice(evt))
-            .ConfigureAwait(false);
+            evt.EInvoiceIndexNo)
+        {
+            IndexCurrencyCode = evt.IndexCurrencyCode, IndexedAmount = evt.IndexedAmount, IsPenalty = penalty is not null,
+            VatDetails = evt.Accounting is null ? null : PostingAdapters.SalesInvoice(evt), Parts = evt.CreditedInvoices ?? [],
+        }, ct).ConfigureAwait(false);
         if (penalty is { } calculation)
         {
             // Factura de penalitati (F3 4.7 pasul 3): calculul trece in Facturat cand toti partenerii lui au factura.
@@ -35,76 +39,226 @@ public sealed class InvoiceOpenItems(ISettlementStore store, SettlementService s
         return id;
     }
 
-    public Task<long> RegisterAsync(FacturaFurnizorValidata evt, CancellationToken ct) =>
-        RegisterAsync(CompanyOf(evt), PartnerRole.Supplier, "Purchasing", FacturaFurnizorValidata.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
+    public Task<long> RegisterAsync(FacturaFurnizorValidata evt, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(evt);
+        return RegisterAsync(new InvoiceEntry(CompanyOf(evt), PartnerRole.Supplier, "Purchasing", FacturaFurnizorValidata.DocumentType, evt.InvoiceId, evt.PartnerId, evt.Number,
             evt.DocumentDate, evt.AccountingDate, evt.CurrencyCode, evt.ExchangeRate, evt.TotalAmount, evt.TotalAmountRon, evt.VatAmount, evt.VatAmountRon,
             evt.IsVatOnCollection, evt.IsReversal, evt.ReversedInvoiceId, evt.IsAdvanceInvoice, evt.DueDates, evt.CostCenterId, evt.ProjectId, evt.EInvoiceStatus,
-            evt.EInvoiceIndexNo, evt.IndexCurrencyCode, evt.IndexedAmount, ct, vatOnCollectionRon: evt.VatOnCollectionAmountRon, supplierDocNo: evt.SupplierDocNo,
-            vatDetails: evt.VatLines is null ? null : PostingAdapters.SupplierInvoice(evt));
+            evt.EInvoiceIndexNo)
+        {
+            IndexCurrencyCode = evt.IndexCurrencyCode, IndexedAmount = evt.IndexedAmount, VatOnCollectionRon = evt.VatOnCollectionAmountRon, SupplierDocNo = evt.SupplierDocNo,
+            VatDetails = evt.VatLines is null ? null : PostingAdapters.SupplierInvoice(evt), Parts = evt.CreditedInvoices ?? [],
+        }, ct);
+    }
 
     // Firma din anvelopa evenimentului; procesatorul outbox-ului o pune si in context (cand publicatorul nu a completat-o in eveniment).
     private int CompanyOf(IntegrationEvent evt) => evt.CompanyId != 0 ? evt.CompanyId : context.CompanyId;
 
-    private async Task<long> RegisterAsync(int companyId, PartnerRole role, string module, string documentType, long invoiceId, int partnerId, string number,
-        DateOnly documentDate, DateOnly accountingDate, string currencyCode, decimal exchangeRate, decimal total, decimal totalRon, decimal vat, decimal vatRon,
-        bool vatOnCollection, bool isReversal, long? reversedInvoiceId, bool isAdvance, IReadOnlyList<InvoiceDueDate> dueDates, int? costCenterId, int? projectId,
-        EInvoiceStatus eInvoiceStatus, string? eInvoiceIndexNo, string? indexCurrencyCode, decimal? indexedAmount, CancellationToken ct, bool isPenalty = false,
-        decimal? vatOnCollectionRon = null, string? supplierDocNo = null, PostingRequest? vatDetails = null)
+    /// <summary>
+    /// Ce se inregistreaza dintr-o factura, comun Vanzarilor si Achizitiilor; sumele au semnul documentului. La nota de credit pe mai multe facturi, fiecare parte
+    /// se inregistreaza ca o nota a ei (LineKey = factura), cu sumele partii.
+    /// </summary>
+    private sealed record InvoiceEntry(int CompanyId, PartnerRole Role, string Module, string DocumentType, long InvoiceId, int PartnerId, string Number,
+        DateOnly DocumentDate, DateOnly AccountingDate, string CurrencyCode, decimal ExchangeRate, decimal Total, decimal TotalRon, decimal Vat, decimal VatRon,
+        bool IsVatOnCollection, bool IsReversal, long? ReversedInvoiceId, bool IsAdvance, IReadOnlyList<InvoiceDueDate> DueDates, int? CostCenterId, int? ProjectId,
+        EInvoiceStatus EInvoiceStatus, string? EInvoiceIndexNo)
     {
-        if (total == 0m)
+        public string LineKey { get; init; } = "";
+
+        public string? IndexCurrencyCode { get; init; }
+
+        public decimal? IndexedAmount { get; init; }
+
+        public bool IsPenalty { get; init; }
+
+        public decimal? VatOnCollectionRon { get; init; }
+
+        public string? SupplierDocNo { get; init; }
+
+        /// <summary>Blocul din care se fac randurile de TVA pe cote; null la evenimentele numai cu totaluri.</summary>
+        public PostingRequest? VatDetails { get; init; }
+
+        public IReadOnlyList<CreditNotePart> Parts { get; init; } = [];
+    }
+
+    private async Task<long> RegisterAsync(InvoiceEntry entry, CancellationToken ct)
+    {
+        if (entry.Total == 0m)
         {
             // Factura cu total 0 (avansul regularizat integral, R208) nu are ce deconta, deci nu are partida; nota contabila si jurnalul de TVA le
             // scrie consumatorul contabil. Cu TVA la incasare, TVA-ul ei e exigibil la data facturii (PostingService, R207): nu exista incasare care sa-l faca.
             // Factura de penalitati isi inchide calculul prin partida ei (F3 4.7): fara partida, calculul ar ramane nefacturat in tacere.
-            if (isPenalty)
+            if (entry.IsPenalty)
             {
-                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE", $"Factura de penalități {number} are totalul 0.");
+                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE", $"Factura de penalități {entry.Number} are totalul 0.");
             }
 
             return 0;
         }
 
-        var isCustomer = role == PartnerRole.Customer;
-        var sign = SettlementRules.InvoiceSign(isCustomer);
-        SourceOpenItem? original = null;
-        if (isReversal && reversedInvoiceId is { } reversed)
+        if (entry is { IsReversal: true, ReversedInvoiceId: { } reversed })
         {
-            original = await store.FindBySourceAsync(documentType, reversed, role, ct).ConfigureAwait(false);
+            var originals = await store.FindBySourceAsync(entry.DocumentType, reversed, entry.Role, ct).ConfigureAwait(false);
+            return originals.Count > 1
+                ? await ReversePartsAsync(entry, originals, ct).ConfigureAwait(false)
+                : await RegisterItemsAsync([new ItemToRegister(entry, originals.SingleOrDefault(), null)], ct).ConfigureAwait(false);
         }
 
-        // TVA la incasare pe cote (R207): nota unei facturi fara randuri pe cote ramane, ca ea, la calculul proportional.
-        var byRate = vatOnCollection && vatDetails is not null && original is not { IsProportional: true };
-        var vatRates = byRate ? await VatRatesAsync(companyId, role, vatDetails!, ct).ConfigureAwait(false) : [];
-        var onCollectionRon = byRate ? vatRates.Sum(r => r.Amounts.OnCollection) : vatOnCollectionRon;
-        var schedules = dueDates.Count > 1 ? dueDates.Select(d => d with { Amount = sign * d.Amount }).ToArray() : [];
-        var due = dueDates.Count == 0 ? documentDate : dueDates.Min(d => d.DueDate);
-        var created = await store.CreateItemAsync(new OpenItemRecord(companyId, partnerId, role, SettlementRules.InvoiceKind(isReversal, isAdvance, isPenalty), module,
-            documentType, invoiceId, "", number, documentDate, accountingDate, due, currencyCode, exchangeRate, sign * total, sign * totalRon, sign * vat,
-            sign * vatRon, vatOnCollection, SettlementRules.InvoiceGlAccount(isCustomer), eInvoiceStatus, eInvoiceIndexNo, costCenterId, projectId, original?.Id,
-            schedules) { VatOnCollectionAmountRon = sign * onCollectionRon, SupplierDocNo = supplierDocNo, VatRates = vatRates }, context.UserId, ct).ConfigureAwait(false);
-        var isIndexed = currencyCode == "RON" && !string.IsNullOrWhiteSpace(indexCurrencyCode) && indexedAmount is > 0;
-        if (created.Created && isIndexed)
-        {
-            await store.SetIndexAsync(companyId, created.Id, indexCurrencyCode!.Trim().ToUpperInvariant(), indexedAmount!.Value, ct).ConfigureAwait(false);
-        }
-
-        if (created.Created)
-        {
-            var blocked = created.IsPartnerPaymentBlocked || (!isCustomer && await blocks.ReasonAsync(partnerId, ct).ConfigureAwait(false) is not null);
-            await settlement.AllocateNewInvoiceAsync(companyId, partnerId, role, created.Id, sign * total, currencyCode, original?.Id, created.Mode,
-                blocked, ct, isIndexed, vatRates.Count > 0).ConfigureAwait(false);
-        }
-
-        return created.Id;
+        return entry is { IsReversal: true, Parts.Count: > 0 }
+            ? await RegisterPartsAsync(entry, ct).ConfigureAwait(false)
+            : await RegisterItemsAsync([new ItemToRegister(entry, null, null)], ct).ConfigureAwait(false);
     }
 
-    /// <summary>Randurile amanate la incasare ale facturii, aceleasi pe care contarea le scrie in registrul de TVA (C4 3.1), adunate pe cheie.</summary>
-    private async Task<IReadOnlyList<VatRateAmounts>> VatRatesAsync(int companyId, PartnerRole role, PostingRequest request, CancellationToken ct)
+    /// <summary>
+    /// Nota de credit pe mai multe facturi (R160, R215): fiecare parte are partida ei, legata de factura pe care o scade, deci alocarea si TVA-ul la incasare se
+    /// socotesc pe factura aceea, nu pe toata nota. La furnizor, nota care scade si o factura cu TVA la incasare fara randuri pe cote (de dinainte de R207) ramane
+    /// cu o singura partida, pe prima factura, ca pana la R160: registrul de TVA tine asemenea facturi impreuna cu notele lor intregi
+    /// (fin.fn_VatOnCollectionDocuments, C4 3.1), deci o nota impartita ar aduce la fiecare factura si liniile celorlalte, pe cotele lor.
+    /// </summary>
+    private async Task<long> RegisterPartsAsync(InvoiceEntry entry, CancellationToken ct)
+    {
+        EnsureWhole(entry, entry.Parts.Sum(p => p.TotalAmount), entry.Parts.Sum(p => p.TotalAmountRon));
+        var parts = new List<(CreditNotePart Part, SourceOpenItem? Original)>(entry.Parts.Count);
+        foreach (var part in entry.Parts.Where(p => p.TotalAmount != 0m || p.TotalAmountRon != 0m || p.VatAmountRon != 0m))
+        {
+            if (part.TotalAmount == 0m)
+            {
+                throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE", $"Nota de credit {entry.Number} are o parte cu totalul 0 și TVA diferit de 0.");
+            }
+
+            parts.Add((part, part.InvoiceId is { } invoice
+                ? (await store.FindBySourceAsync(entry.DocumentType, invoice, entry.Role, ct).ConfigureAwait(false)).SingleOrDefault()
+                : null));
+        }
+
+        if (entry is { Role: PartnerRole.Supplier, IsVatOnCollection: true } && parts.Exists(p => p.Original is { IsProportional: true }))
+        {
+            var (part, original) = parts.Find(p => p.Original is not null);
+            return await RegisterItemsAsync([new ItemToRegister(entry with { ReversedInvoiceId = part.InvoiceId }, original, null)], ct).ConfigureAwait(false);
+        }
+
+        return await RegisterItemsAsync([.. parts.Select(p => new ItemToRegister(entry with
+        {
+            LineKey = p.Part.InvoiceId?.ToString(CultureInfo.InvariantCulture) ?? "", Total = p.Part.TotalAmount, TotalRon = p.Part.TotalAmountRon, Vat = p.Part.VatAmount,
+            VatRon = p.Part.VatAmountRon, VatOnCollectionRon = p.Part.VatOnCollectionAmountRon, ReversedInvoiceId = p.Part.InvoiceId, DueDates = PartDue(entry, p.Part.TotalAmount),
+            VatDetails = entry.VatDetails is not { } details ? null
+                : details with { Payload = details.Payload with { Components = p.Part.Components ?? [], InvoiceVatLines = p.Part.VatLines, CreditedInvoices = null } },
+        }, p.Original, null))], ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Stornarea unei note de credit pe mai multe facturi: fiecare partida a ei se storneaza cu sumele ei.</summary>
+    private Task<long> ReversePartsAsync(InvoiceEntry entry, IReadOnlyList<SourceOpenItem> originals, CancellationToken ct)
+    {
+        // Partida furnizorului are sumele cu semn schimbat fata de document.
+        var sign = SettlementRules.InvoiceSign(entry.Role == PartnerRole.Customer);
+        EnsureWhole(entry, -sign * originals.Sum(o => o.Amount), -sign * originals.Sum(o => o.AmountRon));
+        return RegisterItemsAsync([.. originals.Select(o => new ItemToRegister(entry with
+        {
+            LineKey = o.LineKey, Total = -sign * o.Amount, TotalRon = -sign * o.AmountRon, Vat = -sign * o.VatAmount, VatRon = -sign * o.VatAmountRon,
+            VatOnCollectionRon = -sign * o.VatOnCollectionAmountRon, DueDates = PartDue(entry, -sign * o.Amount),
+        }, o, [.. o.VatRates.Select(r => r with { Amounts = VatAmounts.Zero.Minus(r.Amounts) })]))], ct);
+    }
+
+    private static IReadOnlyList<InvoiceDueDate> PartDue(InvoiceEntry entry, decimal total) =>
+        entry.DueDates.Count == 0 ? [] : [new InvoiceDueDate(entry.DueDates.Min(d => d.DueDate), total)];
+
+    private static void EnsureWhole(InvoiceEntry entry, decimal total, decimal totalRon)
+    {
+        if (total != entry.Total || totalRon != entry.TotalRon)
+        {
+            throw new ErpException(ErpErrorKind.Validation, "FIN_INVALID_REFERENCE",
+                $"Părțile notei de credit pe facturi nu dau totalul documentului {entry.Number}; partida nu s-a înregistrat.");
+        }
+    }
+
+    /// <summary>O partida de inregistrat; ReversedRates: randurile de TVA ale partii stornate, null = din liniile documentului.</summary>
+    private sealed record ItemToRegister(InvoiceEntry Entry, SourceOpenItem? Original, IReadOnlyList<VatRateAmounts>? ReversedRates);
+
+    private sealed record RegisteredItem(InvoiceEntry Entry, SourceOpenItem? Original, OpenItemCreated Item, IReadOnlyList<VatRateAmounts> VatRates, bool IsIndexed);
+
+    /// <summary>
+    /// Partidele unui document, apoi alocarea lor; intoarce prima. Alocarea incepe dupa ce exista toate, ca documentul sa se socoteasca inchis (FacturaAchitata)
+    /// numai cand sunt toate inchise; facturile lor se blocheaza inainte, in ordinea Id-urilor (SP-16), ca o plata pe aceleasi facturi sa nu le ia invers.
+    /// </summary>
+    private async Task<long> RegisterItemsAsync(IReadOnlyList<ItemToRegister> items, CancellationToken ct)
+    {
+        var registered = new List<RegisteredItem>(items.Count);
+        foreach (var item in items)
+        {
+            registered.Add(await CreateItemAsync(item, ct).ConfigureAwait(false));
+        }
+
+        if (registered.Count > 1)
+        {
+            await store.LockForAllocationAsync(items[0].Entry.CompanyId,
+                [.. registered.SelectMany(r => r.Original is { } o ? new[] { o.Id, r.Item.Id } : [r.Item.Id]).Distinct()], ct).ConfigureAwait(false);
+        }
+
+        foreach (var item in registered.Where(r => r.Item.Created))
+        {
+            await SettleAsync(item, registered.Count > 1, ct).ConfigureAwait(false);
+        }
+
+        return registered[0].Item.Id;
+    }
+
+    private async Task<RegisteredItem> CreateItemAsync(ItemToRegister item, CancellationToken ct)
+    {
+        var (e, original, reversedRates) = item;
+        var isCustomer = e.Role == PartnerRole.Customer;
+        var sign = SettlementRules.InvoiceSign(isCustomer);
+        // TVA la incasare pe cote (R207): nota unei facturi fara randuri pe cote ramane, ca ea, la calculul proportional.
+        var byRate = e.IsVatOnCollection && e.VatDetails is not null && original is not { IsProportional: true };
+        var vatRates = reversedRates ?? (byRate ? await VatRatesAsync(e.CompanyId, e.Role, e.VatDetails!, ct).ConfigureAwait(false) : []);
+        var onCollectionRon = byRate && reversedRates is null ? vatRates.Sum(r => r.Amounts.OnCollection) : e.VatOnCollectionRon;
+        var schedules = e.DueDates.Count > 1 ? e.DueDates.Select(d => d with { Amount = sign * d.Amount }).ToArray() : [];
+        var due = e.DueDates.Count == 0 ? e.DocumentDate : e.DueDates.Min(d => d.DueDate);
+        var created = await store.CreateItemAsync(new OpenItemRecord(e.CompanyId, e.PartnerId, e.Role, SettlementRules.InvoiceKind(e.IsReversal, e.IsAdvance, e.IsPenalty),
+            e.Module, e.DocumentType, e.InvoiceId, e.LineKey, e.Number, e.DocumentDate, e.AccountingDate, due, e.CurrencyCode, e.ExchangeRate, sign * e.Total,
+            sign * e.TotalRon, sign * e.Vat, sign * e.VatRon, e.IsVatOnCollection, SettlementRules.InvoiceGlAccount(isCustomer), e.EInvoiceStatus, e.EInvoiceIndexNo,
+            e.CostCenterId, e.ProjectId, original?.Id, schedules)
+        {
+            VatOnCollectionAmountRon = sign * onCollectionRon, SupplierDocNo = e.SupplierDocNo, VatRates = vatRates,
+        }, context.UserId, ct).ConfigureAwait(false);
+        var isIndexed = e.CurrencyCode == "RON" && !string.IsNullOrWhiteSpace(e.IndexCurrencyCode) && e.IndexedAmount is > 0;
+        if (created.Created && isIndexed)
+        {
+            await store.SetIndexAsync(e.CompanyId, created.Id, e.IndexCurrencyCode!.Trim().ToUpperInvariant(), e.IndexedAmount!.Value, ct).ConfigureAwait(false);
+        }
+
+        return new RegisteredItem(e, original, created, vatRates, isIndexed);
+    }
+
+    private async Task SettleAsync(RegisteredItem registered, bool isPart, CancellationToken ct)
+    {
+        var (e, original, item, vatRates, isIndexed) = registered;
+        CollectionVatItem Vat(IReadOnlyList<VatRateAmounts> rates) => new(new CollectionVatDocument(item.Id, default, rates), e.Role, e.PartnerId, e.DocumentType, e.InvoiceId,
+            e.AccountingDate, null);
+        if (e is { IsReversal: true, ReversedInvoiceId: not null } && original is null && vatRates.Count > 0)
+        {
+            await settlement.CreditWithoutOpenItemAsync(e.CompanyId, Vat(vatRates), ct).ConfigureAwait(false);
+        }
+
+        // Partea pe o factura fara randuri pe cote (de dinainte de R207): partida ei nu are cote, dar registrul are, deci ce devine exigibil isi duce cotele (R160).
+        var isCustomer = e.Role == PartnerRole.Customer;
+        var part = isPart && isCustomer && original is { IsProportional: true } && e.VatDetails is { } details
+            ? Vat(await VatRatesAsync(e.CompanyId, e.Role, details, ct, onlyOnCollection: false).ConfigureAwait(false)) : null;
+        var blocked = item.IsPartnerPaymentBlocked || (!isCustomer && await blocks.ReasonAsync(e.PartnerId, ct).ConfigureAwait(false) is not null);
+        await settlement.AllocateNewInvoiceAsync(e.CompanyId, e.PartnerId, e.Role, item.Id, SettlementRules.InvoiceSign(isCustomer) * e.Total, e.CurrencyCode, original?.Id,
+            item.Mode, blocked, ct, isIndexed, vatRates.Count > 0, part).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Randurile amanate la incasare ale facturii, aceleasi pe care contarea le scrie in registrul de TVA (C4 3.1), adunate pe cheie;
+    /// <paramref name="onlyOnCollection"/> fals: si cele fara TVA.
+    /// </summary>
+    private async Task<IReadOnlyList<VatRateAmounts>> VatRatesAsync(int companyId, PartnerRole role, PostingRequest request, CancellationToken ct, bool onlyOnCollection = true)
     {
         var p = request.Payload;
         var data = await posting.LoadContextAsync(companyId, p.AccountingDate, p.PartnerId is { } partner ? [partner] : [], [], [], ct).ConfigureAwait(false);
         return [.. InvoiceVatRows.Build(role == PartnerRole.Customer ? VatRegister.Sales : VatRegister.Purchases, request, data)
-            .Where(r => r.IsVatOnCollection == true)
+            .Where(r => r.IsVatOnCollection == true || !onlyOnCollection)
             .GroupBy(r => new VatRateKey(r.OperationTypeCode, r.VatRateCode, r.VatRatePercent))
             .Select(g => new VatRateAmounts(g.Key, new VatAmounts(g.Sum(r => r.BaseRon), g.Sum(r => r.VatRon), g.Sum(r => r.DeductibleVatRon ?? r.VatRon))))];
     }
@@ -485,6 +639,9 @@ internal sealed class CreateWriteOffsHandler(ISettlementStore store, SettlementS
         await CashAccess.EnsureOpenPeriodAsync(periods, context.CompanyId, date, cancellationToken).ConfigureAwait(false);
         var threshold = await settings.WriteOffMaxAmountRonAsync(context.CompanyId, cancellationToken).ConfigureAwait(false);
         var above = context.HasPermission(FinancePermissions.WriteOffAboveThreshold);
+        // Toate partidele cererii, cu celelalte parti ale notelor de credit, se blocheaza inaintea buclei, in ordinea Id-urilor (SP-16, R160): ajustarea le ia pe rand,
+        // iar alocarea ei cere si partile nealese.
+        await store.LockForAllocationAsync(context.CompanyId, [.. request.Items.Select(i => i.OpenItemId)], cancellationToken).ConfigureAwait(false);
         var created = new List<int>();
         foreach (var item in request.Items)
         {

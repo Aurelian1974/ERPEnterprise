@@ -295,6 +295,11 @@ public sealed partial class CreditNoteIntegrationTests : InvoiceAccountingTestBa
         Query<decimal>("SELECT OpenAmount FROM fin.OpenItem WHERE SourceDocumentType = @type AND SourceDocumentId = @invoiceId",
             new { type = FacturaFurnizorValidata.DocumentType, invoiceId });
 
+    /// <summary>Partidele notei de credit pe mai multe facturi: factura, suma și restul.</summary>
+    private Task<IReadOnlyList<(string Invoice, decimal Amount, decimal Open)>> PartsOf(long noteId) => QueryList<(string, decimal, decimal)>(
+        "SELECT SourceLineKey, Amount, OpenAmount FROM fin.OpenItem WHERE SourceDocumentType = @type AND SourceDocumentId = @noteId ORDER BY Id",
+        new { type = FacturaFurnizorValidata.DocumentType, noteId });
+
     /// <summary>Stările notelor contabile ale documentului (2 = validată, 3 = stornată), în ordinea scrierii.</summary>
     private Task<IReadOnlyList<byte>> EntryStatuses(long documentId) =>
         QueryList<byte>("SELECT Status FROM fin.JournalEntry WHERE SourceDocumentType = @type AND SourceDocumentId = @documentId ORDER BY Id",

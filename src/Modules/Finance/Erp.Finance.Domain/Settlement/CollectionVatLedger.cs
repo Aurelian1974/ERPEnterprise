@@ -66,6 +66,29 @@ public sealed class CollectionVatLedger
         }
     }
 
+    /// <summary>
+    /// O suma devenita exigibila la un document fara randuri pe cote pe partida, impartita pe cotele liniilor lui: aceeasi parte din fiecare rand, cat e TVA-ul
+    /// exigibil din TVA-ul documentului (fara TVA: baza exigibila din baza lui). Restul de rotunjire merge pe randul cu TVA-ul cel mai mare; randurile ramase la 0
+    /// lipsesc. Randurile care nu spun nimic despre suma (fara niciuna sau cu totalul 0) nu o pot imparti: niciun rand.
+    /// </summary>
+    public static IReadOnlyList<VatRateAmounts> Spread(IReadOnlyList<VatRateAmounts> rates, decimal baseRon, decimal vatRon, PrecisionInfo precision)
+    {
+        ArgumentNullException.ThrowIfNull(rates);
+        ArgumentNullException.ThrowIfNull(precision);
+        var total = rates.Aggregate(VatAmounts.Zero, (sum, r) => sum.Plus(r.Amounts));
+        var (due, whole) = total.Vat != 0m ? (vatRon, total.Vat) : (baseRon, total.Base);
+        if (whole == 0m)
+        {
+            return [];
+        }
+
+        var parts = rates.OrderByDescending(r => Math.Abs(r.Amounts.Vat)).Select(r => (r.Key, Base: PrecisionRounding.Amount(r.Amounts.Base * due / whole, precision),
+            Vat: PrecisionRounding.Amount(r.Amounts.Vat * due / whole, precision))).ToList();
+        var (restBase, restVat) = (baseRon - parts.Sum(p => p.Base), vatRon - parts.Sum(p => p.Vat));
+        return [.. parts.Select((p, i) => i == 0 ? (p.Key, Base: p.Base + restBase, Vat: p.Vat + restVat) : p).Where(p => p.Base != 0m || p.Vat != 0m)
+            .Select(p => new VatRateAmounts(p.Key, new VatAmounts(p.Base, p.Vat, p.Vat)))];
+    }
+
     /// <summary>Neexigibilul unui rand; Owner = documentul pe care se scrie cand devine exigibil, Total = semnul din care se scade.</summary>
     private sealed record Row(long Owner, VatAmounts Total, VatAmounts Pending);
 

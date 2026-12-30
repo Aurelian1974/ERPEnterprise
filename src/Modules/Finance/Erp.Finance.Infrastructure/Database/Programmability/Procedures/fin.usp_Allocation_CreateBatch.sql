@@ -5,7 +5,8 @@ CREATE OR ALTER PROCEDURE fin.usp_Allocation_CreateBatch
     @UserId      int
 AS
 BEGIN
-    -- Un lot de alocari (02.02, F3 3.3, 3.7, 7), in tranzactia apelantului. Partidele atinse se blocheaza in ordinea Id-urilor (SP-16), apoi:
+    -- Un lot de alocari (02.02, F3 3.3, 3.7, 7), in tranzactia apelantului. Partidele atinse, si numai ele (FORCESEEK: la o tabela mica planul ar citi-o toata,
+    -- cu blocarea fiecarui rand), se blocheaza in ordinea Id-urilor (SP-16), apoi:
     -- debit cu credit (51401), acelasi partener, rol si firma in afara compensarii (51402), monede diferite doar cu curs incrucisat (51418),
     -- totalul pe partida nu depaseste restul, pe fiecare parte (51403). Sumele pe parti, valorile contabile in lei, cursul incrucisat si
     -- diferenta de curs vin calculate de FxCalculator (F4 4.1) pe partidele blocate inainte; procedura scrie alocarile, scade restul si
@@ -22,7 +23,8 @@ BEGIN
     -- Side: 1 colectat, 2 deductibil); fin.Allocation.Source 3 = compensare (singura intre parteneri sau roluri diferite), 4 = storno (nu face TVA
     -- exigibil); fin.Allocation.Status 1 = activa (2 = desfacuta); fin.FxDifference.Source 1 = alocare, 4 = indexare la plata.
     -- Corectiile F4 4.6 (alocare cu data intr-o luna deja reevaluata) se scriu in asteptare, pentru rularea urmatoare.
-    -- Intoarce: 1) alocarile; 2) partidele inchise; 3) randurile de TVA la incasare; 4) diferentele de curs.
+    -- Intoarce: 1) alocarile; 2) partidele inchise, cu ClosedAt al documentului (ultima inchidere a partidelor lui; NULL cat una mai are rest: nota de credit pe
+    -- mai multe facturi are cate o partida pe factura, blocate toate inainte, in fin.usp_OpenItem_LockForAllocation; R160); 3) randurile de TVA la incasare; 4) diferentele de curs.
     -- Partidele unui partener unit se aloca si cu ale partenerului pastrat (N5.6): partenerul se compara pe cel efectiv (core.v_PartnerEffective).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -38,9 +40,9 @@ BEGIN
     INSERT INTO @Items
     SELECT o.Id, o.CompanyId, o.PartnerId, COALESCE(e.EffectivePartnerId, o.PartnerId), o.Role, o.Kind, o.CurrencyCode, o.ExchangeRate, o.Amount, o.AmountRon,
         o.OpenAmount, o.DocumentDate, o.VatAmountRon, o.VatOnCollectionRon, o.IsVatOnCollection
-    FROM fin.OpenItem AS o WITH (UPDLOCK, ROWLOCK)
+    FROM (SELECT DebitOpenItemId AS Id FROM @Allocations UNION SELECT CreditOpenItemId FROM @Allocations) AS x
+    JOIN fin.OpenItem AS o WITH (UPDLOCK, ROWLOCK, FORCESEEK (PK_OpenItem (Id))) ON o.Id = x.Id
     LEFT JOIN core.v_PartnerEffective AS e ON e.PartnerId = o.PartnerId
-    WHERE o.Id IN (SELECT DebitOpenItemId FROM @Allocations UNION SELECT CreditOpenItemId FROM @Allocations)
     ORDER BY o.Id;
 
     IF EXISTS (SELECT 1 FROM @Allocations AS a WHERE a.DebitAmount <= 0 OR a.CreditAmount <= 0)
@@ -97,7 +99,7 @@ BEGIN
         IndexedOpenAmount = CASE WHEN o.IndexedAmount IS NULL THEN NULL ELSE (SELECT CAST(rnd.Amount AS decimal(19,2)) FROM core.fn_RoundMagnitude(ISNULL(TRY_CAST(o.IndexedAmount AS decimal(15,2)) * TRY_CAST(o.OpenAmount - x.Delta AS decimal(14,2)) / o.Amount, o.IndexedAmount * (o.OpenAmount - x.Delta) / o.Amount), @AmountDecimals, @RoundingMode) AS rnd) END,
         ClosedAt      = CASE WHEN o.OpenAmount - x.Delta = 0 THEN x.LastDate END,
         ModifiedAt    = SYSUTCDATETIME(), ModifiedBy = @UserId
-    FROM fin.OpenItem AS o
+    FROM fin.OpenItem AS o WITH (FORCESEEK (PK_OpenItem (Id)))
     JOIN (SELECT ItemId, SUM(Delta) AS Delta, SUM(DeltaRon) AS DeltaRon, MAX(AllocationDate) AS LastDate
           FROM (SELECT DebitOpenItemId AS ItemId, DebitAmount AS Delta, AmountRonDebit AS DeltaRon, AllocationDate FROM @Rows
                 UNION ALL
@@ -180,8 +182,11 @@ BEGIN
     JOIN fin.OpenItem AS c ON c.Id = r.CreditOpenItemId
     ORDER BY r.RowNo;
 
-    SELECT o.Id, o.PartnerId, o.Role, o.Kind, o.SourceDocumentType, o.SourceDocumentId, o.ClosedAt
+    SELECT o.Id, o.PartnerId, o.Role, o.Kind, o.SourceDocumentType, o.SourceDocumentId, CASE WHEN d.OpenItems = 0 THEN d.ClosedAt END AS ClosedAt
     FROM fin.OpenItem AS o JOIN @Items AS i ON i.Id = o.Id
+    CROSS APPLY (SELECT COUNT(CASE WHEN x.OpenAmount <> 0 THEN 1 END) AS OpenItems, MAX(x.ClosedAt) AS ClosedAt
+                 FROM fin.OpenItem AS x
+                 WHERE x.SourceDocumentType = o.SourceDocumentType AND x.SourceDocumentId = o.SourceDocumentId AND x.Role = o.Role AND x.CompanyId = @CompanyId) AS d
     WHERE o.OpenAmount = 0 AND i.OpenAmount <> 0;
 
     SELECT v.OpenItemId, o.SourceDocumentType, o.SourceDocumentId, v.Side, v.ExigibilityDate, v.BaseAmountRon, v.VatAmountRon, CAST(0 AS bit) AS IsReversal,

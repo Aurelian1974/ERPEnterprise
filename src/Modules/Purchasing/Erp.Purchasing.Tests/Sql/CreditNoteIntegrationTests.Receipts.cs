@@ -558,7 +558,9 @@ public sealed partial class CreditNoteIntegrationTests
         var after = await GoodsBalances(goods, goods.InvoiceId, serviceInvoice, noteId);
         Assert.Equal((Of(receiptOnly, "408"), Of(receiptOnly, "4428"), 12.60m), (Of(after, "408"), Of(after, "4428"), Of(after, "4426")));
         Assert.Equal(-72.60m, Of(after, "401"));
-        Assert.Equal(Of(after, "401"), await Open(goods.InvoiceId) + await Open(serviceInvoice) + await Open(noteId));
+        // Nota scade fiecare factură cu linia ei (R160, R215): marfa creditată integral, din serviciu rămân 72,60.
+        Assert.Equal((0m, -72.60m), (await Open(goods.InvoiceId), await Open(serviceInvoice)));
+        Assert.Equal([($"{goods.InvoiceId}", 121m, 0m), ($"{serviceInvoice}", 48.40m, 0m)], await PartsOf(noteId));
         Assert.Equal(0m, await InvoicedOn(goods));
     }
 

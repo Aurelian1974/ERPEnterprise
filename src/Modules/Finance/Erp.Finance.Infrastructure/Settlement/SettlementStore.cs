@@ -280,9 +280,16 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         return new WriteOffCreated(r.WriteOffId, r.WriteOffOpenItemId, r.Amount, r.ItemIsDebit);
     }
 
-    public Task<SourceOpenItem?> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<SourceOpenItem?>(session.Proc("fin.usp_OpenItem_FindBySource",
-            new { SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId, Role = (byte)role }, ct));
+    public async Task<IReadOnlyList<SourceOpenItem>> FindBySourceAsync(string sourceDocumentType, long sourceDocumentId, PartnerRole role, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_OpenItem_FindBySource",
+            new { SourceDocumentType = sourceDocumentType, SourceDocumentId = sourceDocumentId, Role = (byte)role }, ct)).ConfigureAwait(false);
+        var items = (await grid.ReadAsync<SourceItemRow>().ConfigureAwait(false)).ToList();
+        var rates = (await grid.ReadAsync<SourceVatRow>().ConfigureAwait(false)).ToLookup(r => r.OpenItemId);
+        return [.. items.Select(i => new SourceOpenItem(i.Id, i.SourceLineKey, i.IsProportional, i.Amount, i.AmountRon, i.VatAmount, i.VatAmountRon, i.VatOnCollectionAmountRon,
+            [.. rates[i.Id].Select(r => new VatRateAmounts(new VatRateKey(r.OperationTypeCode, r.VatRateCode, r.VatRatePercent),
+                new VatAmounts(r.BaseRon, r.VatRon, r.VatOnCollectionRon)))]))];
+    }
 
     public Task<DateOnly?> AllocationDateAsync(int companyId, long allocationId, CancellationToken ct) =>
         session.Connection.QuerySingleOrDefaultAsync<DateOnly?>(session.Proc("fin.usp_Allocation_Date", new { CompanyId = companyId, AllocationId = allocationId }, ct));
@@ -336,6 +343,12 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
 
     private sealed record UndoneVatRow(long RootId, long OpenItemId, long AllocationId, DateOnly ExigibilityDate, string OperationTypeCode, string VatRateCode,
         decimal VatRatePercent, decimal BaseRon, decimal VatRon, decimal VatOnCollectionRon);
+
+    private sealed record SourceItemRow(long Id, string SourceLineKey, bool IsProportional, decimal Amount, decimal AmountRon, decimal VatAmount, decimal VatAmountRon,
+        decimal? VatOnCollectionAmountRon);
+
+    private sealed record SourceVatRow(long OpenItemId, string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon,
+        decimal VatOnCollectionRon);
 
     private sealed record OpenRow(long OpenItemId, byte Role, byte Kind, string SourceDocumentType, long SourceDocumentId, string DocumentNo, DateOnly DocumentDate,
         DateOnly DueDate, DateOnly NextDueDate, string CurrencyCode, decimal Amount, decimal OpenAmount, bool IsDisputed, string? DisputeNote, bool IsBlockedForPayment,

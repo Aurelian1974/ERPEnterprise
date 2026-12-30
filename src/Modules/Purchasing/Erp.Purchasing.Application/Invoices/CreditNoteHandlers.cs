@@ -1,4 +1,5 @@
 using Erp.Core.Contracts;
+using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
@@ -50,6 +51,41 @@ internal static class CreditNoteRules
         {
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine, "Nota de credit pe linii de imobilizare nu e încă disponibilă.");
         }
+    }
+
+    /// <summary>
+    /// Nota de credit cu TVA la încasare scade TVA-ul neexigibil al unei facturi anume (Codul fiscal art. 282 alin. (10)); linia cu TVA și fără factură nu are din
+    /// ce să-l scadă, deci nota se refuză la validare (53427; R160, hotărârea responsabilului, 24.12.2026).
+    /// </summary>
+    public static void EnsureInvoiceOnCollection(bool isVatOnCollection, IEnumerable<SupplierInvoiceLineDto> lines, IReadOnlyDictionary<long, long> creditedInvoices)
+    {
+        if (isVatOnCollection && lines.FirstOrDefault(l => l.VatAmountRon != 0m && !IntraEuVatRules.ReverseChargeTypes.Contains(l.VatOperationType)
+            && !creditedInvoices.ContainsKey(l.Id)) is { } line)
+        {
+            throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditInvoiceRequired,
+                $"Furnizorul aplică TVA la încasare, iar linia {line.LineNumber} a notei de credit nu are factura din care se scade TVA-ul. Faceți nota din factură (FS-FF) "
+                + "sau din returul mărfii facturate (FS-RT).");
+        }
+    }
+
+    /// <summary>Partea notei pe fiecare factură scăzută de liniile ei (R160, R215), în ordinea liniilor; liniile fără factură fac o parte a lor.</summary>
+    public static IReadOnlyList<CreditNotePart> Parts(IReadOnlyList<SupplierInvoiceLineDto> lines, IReadOnlyDictionary<long, long> creditedInvoices,
+        AccountingPayload accounting)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(accounting);
+        return [.. lines.GroupBy(l => creditedInvoices.TryGetValue(l.Id, out var invoiceId) ? invoiceId : (long?)null).Select(g =>
+        {
+            var own = g.ToList();
+            var ids = own.Select(l => l.Id.ToString(CultureInfo.InvariantCulture)).ToHashSet(StringComparer.Ordinal);
+            var due = own.Where(l => !IntraEuVatRules.ReverseChargeTypes.Contains(l.VatOperationType)).ToList();
+            var (vat, vatRon) = (due.Sum(l => l.VatAmount), due.Sum(l => l.VatAmountRon));
+            return new CreditNotePart(g.Key, own.Sum(l => l.NetAmount) + vat, own.Sum(l => l.NetAmountRon) + vatRon, vat, vatRon)
+            {
+                VatLines = SupplierInvoiceRules.VatLines(own, accounting),
+                VatOnCollectionAmountRon = SupplierInvoiceRules.VatOnCollection(accounting.Components.Where(c => c.SourceLineRef is { } line && ids.Contains(line))),
+            };
+        })];
     }
 
     private static readonly CultureInfo Ro = CultureInfo.GetCultureInfo("ro-RO");
@@ -342,7 +378,7 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
         }
 
         var save = await builder.BuildAsync(null, SupplierInvoiceKind.CreditNote, request.TransactionTypeId, partner, first.CurrencyCode.Trim(), request.Header, drafts, null,
-            null, cancellationToken, correctedRate).ConfigureAwait(false);
+            null, cancellationToken, correctedRate, corrected.Count > 0 ? corrected.Values.Any(i => i.Header.IsVatOnCollection) : null).ConfigureAwait(false);
         if (first.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice)
         {
             save = save with { ReversedInvoiceId = first.SourceDocumentId };

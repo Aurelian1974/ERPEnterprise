@@ -198,6 +198,7 @@ public sealed class PostingStore(IDbSession session, ICurrentContext context) : 
         deductionPercent = r.DeductionPercent, deductibleVatRon = r.DeductibleVatRon, isVatOnCollection = r.IsVatOnCollection, isProrata = r.IsProrata,
         isSpecialRegime = r.IsSpecialRegime, partnerFiscalCode = r.PartnerFiscalCode, documentNumber = r.DocumentNumber,
         documentDate = r.DocumentDate is { } d ? d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null,
+        creditedBases = r.CreditedBases?.Select(b => new { invoiceId = b.InvoiceId, baseRon = b.BaseRon }),
     }));
 
     public async Task<PostingInsertResult> WriteVatWithoutEntryAsync(PostingRequest request, byte direction, IReadOnlyList<Domain.Declarations.VatRow> rows, string details,

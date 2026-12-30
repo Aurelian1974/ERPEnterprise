@@ -83,6 +83,10 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             ExcludeId = excludeNoteId,
         }, ct)).ConfigureAwait(false)];
 
+    public async Task<IReadOnlyDictionary<long, long>> GetCreditedInvoicesAsync(int companyId, long noteId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<(long LineId, long InvoiceId)>(session.Proc("purch.usp_SupplierInvoice_CreditedInvoices", new { CompanyId = companyId, Id = noteId }, ct))
+            .ConfigureAwait(false)).ToDictionary(r => r.LineId, r => r.InvoiceId);
+
     public async Task<IReadOnlyList<ReceiptLineInvoice>> GetReceiptLineInvoicesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds,
         IReadOnlyCollection<long> excludeInvoiceIds, CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<ReceiptLineInvoice>(session.Proc("purch.usp_SupplierInvoice_ReceiptLineInvoices", new

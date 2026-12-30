@@ -64,6 +64,35 @@ public sealed class CollectionVat(ISettlementStore store, IPrecisionService prec
         }, ct);
 
     /// <summary>
+    /// Nota unei facturi fara partida, deci fara neexigibil din care sa scada (R160): tot TVA-ul ei e exigibil la data ei contabila, ca la nota unei facturi
+    /// incasate.
+    /// </summary>
+    public async Task<IReadOnlyList<VatCashEntryMade>> CreditedWithoutOpenItemAsync(int companyId, CollectionVatItem note, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        var state = new CollectionVatState(note with { Document = new CollectionVatDocument(0, note.Document.CreatedAt, []) }, 0m, [note], [],
+            new Dictionary<(long OpenItemId, VatRateKey Key), VatAmounts>(), []);
+        var rounding = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        return await SaveAsync(companyId, [.. Entries(state, CollectionVatLedger.Difference(Exigible(state, _ => true, rounding), state.Written), note.AccountingDate, null, false)],
+            ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Partea unei note pe mai multe facturi care scade o factura fara randuri pe cote (de dinainte de R207): ce devine exigibil la ea se scrie numai pe cotele
+    /// liniilor ei. Fara ele, registrul ar imparti suma pe toate randurile amanate ale notei, deci si pe cotele celorlalte facturi (R160). Numai la client: nota
+    /// furnizorului cu o asemenea factura nu se imparte. Liniile care nu pot imparti suma o lasa registrului.
+    /// </summary>
+    public async Task<IReadOnlyList<VatCashEntryMade>> CreditedProportionallyAsync(int companyId, CollectionVatItem part, decimal baseRon, decimal vatRon, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        var rates = CollectionVatLedger.Spread(part.Document.Rates, baseRon, vatRon, await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false));
+        return rates.Count == 0
+            ? await store.WriteCreditNoteVatAsync(companyId, part.Document.OpenItemId, baseRon, vatRon, context.UserId, ct).ConfigureAwait(false)
+            : await SaveAsync(companyId, [Entry(part, [.. rates.Select(r => new ExigibleVat(part.Document.OpenItemId, r.Key, r.Amounts))], part.AccountingDate, null, false)],
+                ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Dupa desfacerea unor alocari: diferenta fata de starea fara ele. Ce facusera exigibil chiar ele se intoarce la data desfacerii, care poate fi a documentului
     /// (linia de extras, ordinul de plata), dar nu inainte sa fi devenit exigibil: plata mai veche decat factura il facuse exigibil abia la data facturii. Ce se
     /// schimba din cauza lor la notele si la platile de dupa, nu inaintea ultimei date la care documentul acela a facut ceva exigibil: altfel luna platii ar primi
@@ -104,7 +133,11 @@ public sealed class CollectionVat(ISettlementStore store, IPrecisionService prec
         }
 
         var rounding = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
-        var made = states.SelectMany(s => compute(s, rounding)).ToList();
+        return await SaveAsync(companyId, [.. states.SelectMany(s => compute(s, rounding))], ct).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<VatCashEntryMade>> SaveAsync(int companyId, IReadOnlyList<VatCashEntryMade> made, CancellationToken ct)
+    {
         if (made.Count > 0)
         {
             await store.WriteCollectionVatAsync(companyId, made, context.UserId, ct).ConfigureAwait(false);
@@ -118,15 +151,14 @@ public sealed class CollectionVat(ISettlementStore store, IPrecisionService prec
         CollectionVatLedger.Exigible(state.Invoice.Document, state.Amount, state.Notes.Select(n => n.Document), state.Allocations.Select(a => a.Vat).Where(included), rounding);
 
     private static IEnumerable<VatCashEntryMade> Entries(CollectionVatState state, IReadOnlyList<ExigibleVat> due, DateOnly date, long? allocationId, bool isReversal) =>
-        due.GroupBy(e => e.OpenItemId).Select(g =>
+        due.GroupBy(e => e.OpenItemId).Select(g => Entry(state.Item(g.Key), [.. g], date, allocationId, isReversal));
+
+    private static VatCashEntryMade Entry(CollectionVatItem item, IReadOnlyList<ExigibleVat> due, DateOnly date, long? allocationId, bool isReversal) =>
+        new(item.Document.OpenItemId, item.SourceDocumentType, item.SourceDocumentId, (byte)item.Role, date, due.Sum(e => e.Amounts.Base), due.Sum(e => e.Amounts.OnCollection),
+            isReversal, item.PartnerId)
         {
-            var item = state.Item(g.Key);
-            return new VatCashEntryMade(g.Key, item.SourceDocumentType, item.SourceDocumentId, (byte)item.Role, date, g.Sum(e => e.Amounts.Base),
-                g.Sum(e => e.Amounts.OnCollection), isReversal, item.PartnerId)
-            {
-                AllocationId = allocationId,
-                Components = [.. g.Select(e => new SupplierInvoiceVatLine(e.Key.OperationTypeCode, e.Key.VatRateCode, e.Key.VatRatePercent, e.Amounts.Base, e.Amounts.Vat,
-                    e.Amounts.OnCollection))],
-            };
-        });
+            AllocationId = allocationId,
+            Components = [.. due.Select(e => new SupplierInvoiceVatLine(e.Key.OperationTypeCode, e.Key.VatRateCode, e.Key.VatRatePercent, e.Amounts.Base, e.Amounts.Vat,
+                e.Amounts.OnCollection))],
+        };
 }

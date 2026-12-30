@@ -49,6 +49,12 @@ public sealed record FacturaEmisa(long InvoiceId, int PartnerId, string Number, 
     /// calculul trece in Facturat cand fiecare partener si moneda a lui are factura.
     /// </summary>
     public int? PenaltyCalculationId { get; init; }
+
+    /// <summary>
+    /// Nota de credit pe mai multe facturi: partile ei, cate una pe factura (F3 4.1; R160). Lipsa: nota pe o singura factura (ReversedInvoiceId) sau fara
+    /// factura. Extensie aditiva a contractului v1 (NET-24).
+    /// </summary>
+    public IReadOnlyList<CreditNotePart>? CreditedInvoices { get; init; }
 }
 
 /// <summary>Factura de furnizor validata in Achizitii (02.04), acelasi continut minim ca FacturaEmisa (F3 4.1); definita aici din acelasi motiv.</summary>
@@ -87,6 +93,28 @@ public sealed record FacturaFurnizorValidata(long InvoiceId, int PartnerId, stri
     /// (evenimentele de dinainte): factura nu se conteaza, ci asteapta in „De contat” cu motivul. Extensie aditiva a contractului v1 (NET-24).
     /// </summary>
     public IReadOnlyList<SupplierInvoiceVatLine>? VatLines { get; init; }
+
+    /// <summary>
+    /// Nota de credit pe mai multe facturi: partile ei, ca la FacturaEmisa (F3 4.1; R160, R215). La stornarea interna lipsesc: Finantele storneaza partile
+    /// inregistrate ale notei. Extensie aditiva a contractului v1 (NET-24).
+    /// </summary>
+    public IReadOnlyList<CreditNotePart>? CreditedInvoices { get; init; }
+}
+
+/// <summary>
+/// Partea unei note de credit care scade o factura a ei (F3 4.1; R160, R215): sumele cu semnul notei, iar suma partilor = totalurile notei. InvoiceId null =
+/// liniile fara factura. Modulul emitent trimite partile numai cand nota are cel putin doua.
+/// </summary>
+public sealed record CreditNotePart(long? InvoiceId, decimal TotalAmount, decimal TotalAmountRon, decimal VatAmount, decimal VatAmountRon)
+{
+    /// <summary>La client: componentele de baza si de TVA ale liniilor partii, din blocul de contare al notei.</summary>
+    public IReadOnlyList<AccountingComponent>? Components { get; init; }
+
+    /// <summary>La furnizor: TVA-ul liniilor partii pe tip de operatiune si cota.</summary>
+    public IReadOnlyList<SupplierInvoiceVatLine>? VatLines { get; init; }
+
+    /// <summary>La furnizor, TVA la incasare: partea din TVA trecuta pe 4428, ca FacturaFurnizorValidata.VatOnCollectionAmountRon.</summary>
+    public decimal? VatOnCollectionAmountRon { get; init; }
 }
 
 /// <summary>
