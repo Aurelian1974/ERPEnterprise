@@ -4,8 +4,9 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_CreditedInvoices
 AS
 BEGIN
     -- Factura din care scade fiecare linie a notei de credit @Id (02.04, A5 4.11; R160, R215, R216), aleasa la validarea ei, pastrata pe linie (CreditedInvoiceId) si
-    -- intoarsa: la nota din factura (FS-FF), factura liniei; la nota din retur (FS-RT), dupa purch.fn_ReturnedGoodsInvoices: factura pastrata pe linia returului la
-    -- validarea lui, iar pentru returul contat ca nefacturat sau validat inainte de R216, factura marfii de azi, dupa legaturile active ale liniei de NIR.
+    -- intoarsa: la nota din factura (FS-FF, reducerea de pret), factura liniei; la nota din retur (FS-RT), dupa purch.fn_ReturnedGoodsInvoices: factura pastrata pe
+    -- linia returului la validarea lui, iar pentru returul contat ca nefacturat sau validat inainte de R216, factura marfii de azi, dupa legaturile active ale liniei
+    -- de NIR.
     -- Linia fara factura (manuala sau din returul fara NIR) ramane goala si lipseste din rezultat. Doar din firma data.
     -- Alegerea tine cat tranzactia validarii (sursele sunt blocate de purch.usp_PurchaseDocument_Lock); fara tranzactie: 53016 (SP-03).
     -- Cifrele: SupplierInvoice.[Status] 1 = ciorna, 2 = in aprobare, 3 = validata; nota validata isi pastreaza alegerea.

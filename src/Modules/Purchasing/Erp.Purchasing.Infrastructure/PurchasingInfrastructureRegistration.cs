@@ -100,6 +100,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IAssetPurchaseLineReader, Invoices.AssetPurchaseLineReader>();
         services.AddScoped<IAssetPurchaseLineRelease, Application.Invoices.AssetPurchaseLineRelease>();
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
+        services.AddScoped<Application.Invoices.PriceRebates>();
         services.AddScoped<Application.Invoices.AssetLineKinds>();
         services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
@@ -231,6 +232,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53319] = (ErpErrorKind.Conflict, "PURCH_RETURN_STOCK_INSUFFICIENT"),
         [53320] = (ErpErrorKind.Validation, "PURCH_RETURN_REASON_REQUIRED"),
         [53324] = (ErpErrorKind.Conflict, PurchaseReturnErrorCodes.ReturnHasCreditNote),
+        [53325] = (ErpErrorKind.Conflict, "PURCH_RECEIPT_HAS_REBATE"),
         [53401] = (ErpErrorKind.Conflict, "PURCH_INVOICE_DUPLICATE"),
         [53403] = (ErpErrorKind.Conflict, "PURCH_INVOICE_NOT_EDITABLE"),
         [53404] = (ErpErrorKind.Validation, "PURCH_INVOICE_LINE_NO_VARIANT"),

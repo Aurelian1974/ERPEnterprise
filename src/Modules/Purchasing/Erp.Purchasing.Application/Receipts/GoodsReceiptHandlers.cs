@@ -677,7 +677,8 @@ internal sealed class CancelGoodsReceiptHandler(IGoodsReceiptStore store, IDocum
 /// <summary>
 /// Stornarea NIR-ului (A4 4.10), într-o singură tranzacție (NET-07): NIR-ul de stornare cu număr din seria NIR, mișcările de stoc stornate la costul lor (IStockLedger.ReverseAsync),
 /// legăturile liniilor stornate dezactivate, restul închis al surselor redeschis, starea comenzilor și avizelor reluată și evenimentul cu blocul contabil de semn opus.
-/// Un NIR cu factură legată (53310) sau cu retur (53311) nu se mai storneaza; fara Stocuri licentiat nu se scrie nicio miscare.
+/// Un NIR cu factură legată (53310), cu retur (53311) sau cu costul corectat de o reducere de preț validată (53325) nu se mai storneaza; fara Stocuri licentiat nu se
+/// scrie nicio miscare.
 /// </summary>
 internal sealed class ReverseGoodsReceiptHandler(IGoodsReceiptStore store, IPurchaseDocumentLock documents, IDocumentLinkService links, IStockLedger ledger,
     INumberSeriesService numbers, SourceStateRefresher refresher, ReceiptWarehouseAccess access, IPeriodLock periods, IOutbox outbox, ICurrentContext context, TimeProvider time, IAuditScope audit)

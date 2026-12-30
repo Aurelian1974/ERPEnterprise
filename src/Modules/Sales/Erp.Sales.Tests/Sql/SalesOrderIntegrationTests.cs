@@ -109,6 +109,11 @@ public sealed class FakeStockLedger : IStockLedger
         Task.FromResult<IReadOnlyList<StockAvailabilityDto>>([.. itemVariantIds.Where(v => warehouseId is not null && OnHand.ContainsKey((warehouseId.Value, v)))
             .Select(v => new StockAvailabilityDto(v, warehouseId!.Value, depotId, OnHand[(warehouseId!.Value, v)], 0m, OnHand[(warehouseId!.Value, v)]))]);
 
+    public Task ReverseInboundCostAsync(InboundCostReversalRequest request, CancellationToken ct) => throw new NotSupportedException();
+
+    public Task<IReadOnlyDictionary<long, decimal>> InboundCostsAsync(int companyId, string sourceModule, IReadOnlyCollection<long> sourceLineIds, CancellationToken ct) =>
+        throw new NotSupportedException();
+
     public Task<int> AdjustInboundCostAsync(InboundCostAdjustmentRequest request, CancellationToken ct) => throw new NotSupportedException();
 
     public Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct) =>

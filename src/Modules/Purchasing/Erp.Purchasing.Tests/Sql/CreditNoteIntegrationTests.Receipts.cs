@@ -2,6 +2,7 @@ using Dapper;
 using Erp.Core.Contracts;
 using Erp.Finance.Application.Settlement;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application.Invoices;
 using Erp.Purchasing.Application.Receipts;
 using Erp.Purchasing.Application.Returns;
@@ -25,17 +26,26 @@ public sealed partial class CreditNoteIntegrationTests
     }
 
     /// <summary>NIR de <paramref name="received"/> bucăți × 10 lei și factura FF-NIR validată, cu câte o linie pentru fiecare cantitate dată (fără cantități: fără factură).</summary>
-    private async Task<Goods> GoodsInvoice(decimal received, bool vatOnCollection, params decimal[] invoiced)
+    private Task<Goods> GoodsInvoice(decimal received, bool vatOnCollection, params decimal[] invoiced) =>
+        GoodsInvoiceOf(null, received, vatOnCollection, invoiced);
+
+    /// <summary>Ca <see cref="GoodsInvoice"/>, la furnizorul dat (null: unul nou).</summary>
+    private Task<Goods> GoodsInvoiceOf(int? sameSupplier, decimal received, bool vatOnCollection, params decimal[] invoiced) =>
+        GoodsInvoiceValued(ValuationMethod.Fifo, 10m, sameSupplier, received, vatOnCollection, invoiced);
+
+    private async Task<Goods> GoodsInvoiceValued(ValuationMethod method, decimal price, int? sameSupplier, decimal received, bool vatOnCollection, params decimal[] invoiced)
     {
         var warehouse = await NewWarehouse();
-        var supplier = await NewSupplier();
+        var supplier = sameSupplier ?? await NewSupplier();
         if (vatOnCollection)
         {
             await Execute("UPDATE core.Partner SET VatOnCollection = 1 WHERE Id = @supplier", new { supplier });
         }
 
         var (variant, uom) = await NewStockItem();
-        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, received, 10m));
+        await Execute("UPDATE s SET ValuationMethod = @method FROM inv.ItemStockSettings AS s JOIN core.ItemVariant AS v ON v.ItemId = s.ItemId WHERE v.Id = @variant",
+            new { method, variant });
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, received, price));
         var nir = await ReceiptFrom(order, received);
         if (invoiced.Length == 0)
         {
@@ -49,8 +59,11 @@ public sealed partial class CreditNoteIntegrationTests
         return new Goods(supplier, nir, generated.Id, lines);
     }
 
-    /// <summary>Factura sosită înaintea mărfii (FF-CF, validată) și ciorna de NIR făcută din ea (NIR-FF), pentru <paramref name="qty"/> bucăți × 10 lei.</summary>
-    private async Task<(long InvoiceId, long LineId, long ReceiptId)> ReceivedAfterInvoice(decimal qty)
+    /// <summary>
+    /// Factura sosită înaintea mărfii (FF-CF, validată), pentru <paramref name="qty"/> bucăți × 10 lei, și ciorna de NIR făcută din ea (NIR-FF), pe toate sau pe
+    /// primele <paramref name="received"/>.
+    /// </summary>
+    private async Task<(long InvoiceId, long LineId, long ReceiptId)> ReceivedAfterInvoice(decimal qty, decimal? received = null)
     {
         var warehouse = await NewWarehouse();
         var supplier = await NewSupplier();
@@ -60,7 +73,7 @@ public sealed partial class CreditNoteIntegrationTests
         await Send(new ValidateSupplierInvoice(invoice.Id));
         var lineId = (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single().Id;
         var generated = await Send(new GenerateGoodsReceipt(await TransactionId("NIR-FF"),
-            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Id, lineId, qty, null, null)], null, warehouse));
+            [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoice.Id, lineId, received ?? qty, null, null)], null, warehouse));
         return (invoice.Id, lineId, generated.Single().Id);
     }
 
@@ -586,7 +599,7 @@ public sealed partial class CreditNoteIntegrationTests
         var invoiceDraft = await InvoiceDraftOn(await GoodsInvoice(10m, false), 10m);
         var noteDraft = await GoodsCreditDraft(goods.InvoiceId, CreditNoteReason.ToBeReinvoiced, (goods.Lines[1], 4m));
         Assert.Equal(53423, await SqlError(() => Execute(Save, new { id = invoiceDraft, company = Database.CompanyId, reason = (byte)1, actor = Database.AdminId })));
-        Assert.Equal(53423, await SqlError(() => Execute(Save, new { id = noteDraft, company = Database.CompanyId, reason = (byte)3, actor = Database.AdminId })));
+        Assert.Equal(53423, await SqlError(() => Execute(Save, new { id = noteDraft, company = Database.CompanyId, reason = (byte)4, actor = Database.AdminId })));
 
         // purch.usp_SupplierInvoice_Validate, apelată direct pe ciorna notei a cărei factură a fost stornată între timp (53422).
         await Send(new ReverseSupplierInvoice(goods.InvoiceId, "Greșeală"));
@@ -646,6 +659,14 @@ public sealed partial class CreditNoteIntegrationTests
         Assert.Equal(SupplierInvoiceStatus.Draft, (await Send(new GetSupplierInvoice(noteId))).Header.Status);
     }
 
+    /// <summary>Cutia de 12 bucăți a articolului: altă unitate de măsură decât cea de bază.</summary>
+    private Task<int> BoxOf12(int variant, int uom) => Query<int>("""
+        DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
+        DECLARE @Box int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u WHERE u.Id <> @uom ORDER BY u.Id);
+        INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Box, 12);
+        SELECT @Box;
+        """, new { variant, uom });
+
     /// <summary>
     /// Re-salvarea neschimbată a notei „se refacturează” la un articol cu factor de UM care nu împarte exact (cutie de 12, 100 de bucăți facturate = 8,333333 cutii):
     /// cantitatea liniei întregi nu se pierde la rotunjire, deci nota se re-salvează și se validează.
@@ -657,13 +678,7 @@ public sealed partial class CreditNoteIntegrationTests
         var warehouse = await NewWarehouse();
         var supplier = await NewSupplier();
         var (variant, uom) = await NewStockItem();
-        var box = await Query<int>("""
-            DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @variant);
-            DECLARE @Box int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u WHERE u.Id <> @uom ORDER BY u.Id);
-            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Box, 12);
-            SELECT @Box;
-            """, new { variant, uom });
-        var order = await SentOrder(supplier, warehouse, OrderLine(variant, box, 10m, 120m));
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, await BoxOf12(variant, uom), 10m, 120m));
         var nir = await ReceiptFrom(order, 10m);
         var invoice = await Send(new GenerateSupplierInvoice(await TransactionId("FF-NIR"), [new GenerationPick(Receipt, nir.Header.Id, nir.Lines[0].Id, 100m, null, null)],
             Header(Unique("GU "))));

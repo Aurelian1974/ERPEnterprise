@@ -340,6 +340,9 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/invoices/credit-notes/generate", (GenerateSupplierCreditNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GenerateSupplierCreditNote").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        purchasing.MapPost("/invoices/credit-notes/rebate", (GenerateSupplierRebateNote body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
+            .WithName("GenerateSupplierRebateNote").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/invoices/advance", (CreateAdvanceInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("CreateAdvanceInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);

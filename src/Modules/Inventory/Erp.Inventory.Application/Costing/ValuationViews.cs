@@ -139,7 +139,7 @@ internal sealed class ValuationViewHandler(IValuationViewStore store, CostRecalc
         var number = await numbers.NextAsync(context.CompanyId, NumberSeriesType, document.EffectiveDate, cancellationToken).ConfigureAwait(false);
         var (saved, items, keys) = await store.ValidateChangeAsync(context.CompanyId, request.Id, request.RowVersion, number.Formatted,
             BusinessDay.Today(time), context.UserId, cancellationToken).ConfigureAwait(false);
-        await recalculator.RunAsync(context.CompanyId, keys, null, cancellationToken).ConfigureAwait(false);
+        await recalculator.RunAsync(context.CompanyId, keys, null, false, cancellationToken).ConfigureAwait(false);
         await outbox.EnqueueAsync(new MetodaEvaluareSchimbata(request.Id, number.Formatted, items.Select(i => i.ItemId).ToList(),
             items.Select(i => i.OldMethod).ToList(), document.NewMethod, document.EffectiveDate, document.Reason) { CompanyId = context.CompanyId },
             cancellationToken).ConfigureAwait(false);

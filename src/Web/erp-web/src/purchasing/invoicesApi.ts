@@ -39,15 +39,25 @@ export const SERVICE_LINE_KINDS = [2, 3, 6] as const;
 
 export const INVOICE_KIND_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.kind.1', 2: 'purch.invoice.kind.2', 3: 'purch.invoice.kind.3' };
 
-/** Motivul notei de credit din factură pe linii venite din NIR (A5 4.11): „facturat în plus” sau „se refacturează” (numai linii întregi). */
-export const CreditReason = { overInvoiced: 1, toBeReinvoiced: 2 } as const;
-export const CREDIT_REASON_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.credit.reason.1', 2: 'purch.invoice.credit.reason.2' };
+/**
+ * Motivul notei de credit din factură (A5 4.11): „facturat în plus” sau „se refacturează” (numai linii întregi) pe liniile venite din NIR; „reducere de preț” scade
+ * valoarea liniilor de marfă recepționate, fără cantitate.
+ */
+export const CreditReason = { overInvoiced: 1, toBeReinvoiced: 2, priceRebate: 3 } as const;
+export const CREDIT_REASON_LABEL: Record<number, TextKey> = {
+  1: 'purch.invoice.credit.reason.1',
+  2: 'purch.invoice.credit.reason.2',
+  3: 'purch.invoice.credit.reason.3',
+};
 
 /** Linia de factură venită dintr-o linie de NIR: pe ea nota de credit cere motivul. */
 export const isReceiptLine = (line: InvoiceLine) => line.sourceDocumentType === 'Purchasing.GoodsReceipt';
 
 /** Linia cu minus (avansul regularizat din factura finală) nu are cantitate de creditat: serverul refuză orice cantitate din ea. */
 export const isCreditable = (line: InvoiceLine) => Number(line.qtyBase) > 0;
+
+/** Reducerea de preț se scrie numai pe liniile de marfă cu plus; că marfa e recepționată verifică serverul. */
+export const isRebatable = (line: InvoiceLine) => line.lineKind === 1 && Number(line.netAmount) > 0;
 
 /** La „se refacturează” linia venită din NIR intră numai întreagă: cantitatea ei, nemodificabilă. */
 export const creditsWholeLine = (line: InvoiceLine, reason: number | null) => reason === CreditReason.toBeReinvoiced && isReceiptLine(line);
@@ -60,14 +70,19 @@ export function creditQtyOf(line: InvoiceLine, reason: number | null, quantities
   return creditsWholeLine(line, reason) && creditChosen(line, quantities) ? line.qtyBase : (quantities[line.id] ?? '');
 }
 
-/** La ieșirea din „se refacturează” liniile venite din NIR se golesc: bifa liniei întregi nu rămâne drept cantitate tastată la alt motiv. */
+/**
+ * Ce rămâne din cele tastate la schimbarea motivului: la ieșirea din „se refacturează” liniile venite din NIR se golesc (bifa liniei întregi nu rămâne drept cantitate
+ * la alt motiv), iar la intrarea și la ieșirea din „reducere de preț” se golesc toate (cantitățile nu devin valori, nici invers).
+ */
 export function creditQuantitiesOnReason(
   lines: readonly InvoiceLine[],
   quantities: Readonly<Record<number, string>>,
   from: number | null,
   to: number | null,
 ): Readonly<Record<number, string>> {
-  if (from === to || from !== CreditReason.toBeReinvoiced) return quantities;
+  if (from === to) return quantities;
+  if (from === CreditReason.priceRebate || to === CreditReason.priceRebate) return {};
+  if (from !== CreditReason.toBeReinvoiced) return quantities;
   const receiptLines = new Set(lines.filter(isReceiptLine).map((l) => l.id));
   return Object.fromEntries(Object.entries(quantities).filter(([id]) => !receiptLines.has(Number(id))));
 }
@@ -93,11 +108,35 @@ export function creditPicks(invoiceId: number, lines: readonly InvoiceLine[], re
   });
 }
 
+/** Reducerile de preț scrise pe linii: valoarea fără TVA, în moneda facturii; liniile goale sau zero nu se trimit. */
+export function rebatePicks(invoiceId: number, lines: readonly InvoiceLine[], amounts: Readonly<Record<number, string>>) {
+  return lines.filter(isRebatable).flatMap((l) => {
+    const value = parseDecimal(amounts[l.id] ?? '');
+    return value > 0 ? [{ invoiceId, invoiceLineId: l.id, netAmount: decimalOf(value) }] : [];
+  });
+}
+
 /** Tranzacția notei de credit din factură (comportamentul `CreditNote.FromInvoice`, de exemplu FS-FF): cea implicită a utilizatorului, altfel prima. */
 export function creditTransactionOf<T extends { behavior: string; isDefault: boolean }>(transactions: readonly T[]): T | undefined {
   const fromInvoice = transactions.filter((x) => x.behavior === 'CreditNote.FromInvoice');
   return fromInvoice.find((x) => x.isDefault) ?? fromInvoice[0];
 }
+
+/** Antetul notei de credit făcute din factură: numărul și data documentului furnizorului; restul îl pune serverul. */
+const noteHeader = (supplierDocNo: string, documentDate: string, creditReason: number | null) => ({
+  supplierDocNo: supplierDocNo.trim(),
+  documentDate,
+  receivedDate: null,
+  accountingDate: null,
+  eInvoiceStatus: null,
+  eInvoiceIndexNo: null,
+  supplierTotalAmount: null,
+  dueDate: null,
+  costCenterId: null,
+  projectId: null,
+  notes: null,
+  creditReason,
+});
 
 /** Motivul e cerut numai dacă printre liniile alese e cel puțin una venită din NIR. */
 export function creditNeedsReason(lines: readonly InvoiceLine[], picks: ReturnType<typeof creditPicks>): boolean {
@@ -264,24 +303,15 @@ export const invoiceApi = {
   ) {
     return unwrap(
       await api.POST('/api/purchasing/invoices/credit-notes/generate', {
-        body: {
-          transactionTypeId,
-          picks,
-          header: {
-            supplierDocNo: supplierDocNo.trim(),
-            documentDate,
-            receivedDate: null,
-            accountingDate: null,
-            eInvoiceStatus: null,
-            eInvoiceIndexNo: null,
-            supplierTotalAmount: null,
-            dueDate: null,
-            costCenterId: null,
-            projectId: null,
-            notes: null,
-            creditReason,
-          },
-        },
+        body: { transactionTypeId, picks, header: noteHeader(supplierDocNo, documentDate, creditReason) },
+      }),
+    );
+  },
+  /** Nota de reducere de preț; tranzacția o alege serverul (nota manuală implicită a utilizatorului, FS-MAN), iar motivul îl pune el. */
+  async generateRebateNote(picks: ReturnType<typeof rebatePicks>, supplierDocNo: string, documentDate: string) {
+    return unwrap(
+      await api.POST('/api/purchasing/invoices/credit-notes/rebate', {
+        body: { transactionTypeId: null, picks, header: noteHeader(supplierDocNo, documentDate, null) },
       }),
     );
   },

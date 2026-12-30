@@ -22,6 +22,18 @@ public interface IStockLedger
     /// </summary>
     Task<int> AdjustInboundCostAsync(InboundCostAdjustmentRequest request, CancellationToken ct);
 
+    /// <summary>
+    /// Intoarce corectiile de cost de un fel ale unui document stornat (02.05, S3 3.3): documente CA noi, validate, cu sumele opuse, pe aceleasi intrari.
+    /// Fara corectii sau fara Stocuri licentiat nu face nimic.
+    /// </summary>
+    Task ReverseInboundCostAsync(InboundCostReversalRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Costul de acum, in lei, al intrarilor date prin liniile sursa ale modulului, dupa care se judeca o reducere inainte de documentul CA (02.05, S3 3.3): costul unei
+    /// intrari nu poate cobori sub zero. Gol fara Stocuri licentiat; o linie fara intrare nestornata e refuzata.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, decimal>> InboundCostsAsync(int companyId, string sourceModule, IReadOnlyCollection<long> sourceLineIds, CancellationToken ct);
+
     /// <summary>Propunerea FEFO de loturi pentru o iesire (02.05, S4 3.5, 6): loturile disponibile, cu durata minima a clientului.</summary>
     Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct);
 
@@ -124,6 +136,9 @@ public enum AllocationBasis : byte
 /// <summary>Cererea de cost adaugat: suma fara TVA in RON (negativa la reducere), baza de repartizare si liniile de receptie vizate.</summary>
 public sealed record InboundCostAdjustmentRequest(int CompanyId, InboundCostSourceKind Kind, long SupplierInvoiceId, DateOnly AccountingDate, decimal AmountRon,
     AllocationBasis Basis, IReadOnlyList<InboundCostTarget> Targets, bool ValidateImmediately);
+
+/// <summary>Corectiile documentului <c>SupplierInvoiceId</c>, de intors la data contabila data; documentele CA noi sunt ale stornarii, <c>ReversalInvoiceId</c>.</summary>
+public sealed record InboundCostReversalRequest(int CompanyId, InboundCostSourceKind Kind, long SupplierInvoiceId, long ReversalInvoiceId, DateOnly AccountingDate);
 
 /// <summary>O linie de receptie vizata: modulul si linia sursa a miscarii de intrare; suma, doar la repartizarea manuala.</summary>
 public sealed record InboundCostTarget(string SourceModule, long SourceLineId, decimal? ManualAmountRon);
@@ -228,6 +243,11 @@ public sealed class NoStockLedger : IStockLedger
         Task.FromResult<IReadOnlyList<StockAvailabilityDto>>([]);
 
     public Task<int> AdjustInboundCostAsync(InboundCostAdjustmentRequest request, CancellationToken ct) => Task.FromResult(0);
+
+    public Task ReverseInboundCostAsync(InboundCostReversalRequest request, CancellationToken ct) => Task.CompletedTask;
+
+    public Task<IReadOnlyDictionary<long, decimal>> InboundCostsAsync(int companyId, string sourceModule, IReadOnlyCollection<long> sourceLineIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<long, decimal>>(new Dictionary<long, decimal>());
 
     public Task<IReadOnlyList<LotAllocationDto>> ProposeLotsAsync(LotProposalRequest request, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<LotAllocationDto>>([]);

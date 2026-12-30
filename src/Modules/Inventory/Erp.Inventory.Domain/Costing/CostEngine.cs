@@ -61,7 +61,10 @@ public sealed class CostKeyState
 
     public List<CostLayerState> Layers { get; init; } = [];
 
-    /// <summary>Ultima iesire pe minus la CMP, careia i se ataseaza regularizarea (S3 3.4 punctul 4).</summary>
+    /// <summary>
+    /// Iesirea care a lasat cheia pe minus: la CMP primeste regularizarea (S3 3.4 punctul 4). Cat cheia e pe minus, e ultima ei iesire, la orice metoda (cheia poate
+    /// trece intre timp la CMP): miscarea existenta (citita odata cu starea) sau randul din calculul curent.
+    /// </summary>
     public long? LastNegativeMovementId { get; set; }
 
     public int? LastNegativeRow { get; set; }
@@ -93,6 +96,9 @@ public sealed record CostReversal(decimal OriginalAmount, IReadOnlyList<(CostLay
         : this(originalAmount, consumptions, inboundLayer is null ? [] : [inboundLayer])
     {
     }
+
+    /// <summary>Ajustarea din stoc a iesirii stornate (costul impus al returului, regularizarea negativului): se intoarce odata cu ea.</summary>
+    public decimal OriginalAdjustment { get; init; }
 }
 
 /// <summary>
@@ -120,8 +126,22 @@ public static class CostEngine
 
     public const byte NegativeRegularizationKind = 2;
 
-    public static CostLineResult Apply(CostKeyState key, CostLine line, PrecisionInfo amounts) =>
-        line.Qty > 0 ? In(key, line, amounts) : Out(key, line, amounts);
+    public static CostLineResult Apply(CostKeyState key, CostLine line, PrecisionInfo amounts)
+    {
+        if (line.Qty > 0)
+        {
+            return In(key, line, amounts);
+        }
+
+        var result = Out(key, line, amounts);
+        if (key.Qty < 0)
+        {
+            key.LastNegativeMovementId = null;
+            key.LastNegativeRow = line.Row;
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// Schimbarea metodei de evaluare la o data (S1 4.5), fara schimbarea valorii cheii: spre CMP straturile deschise se inchid (valoarea ramane in
@@ -190,10 +210,13 @@ public static class CostEngine
                 }
             }
 
+            // Fara ajustarea originalului, cheia ar ramane cu diferenta dintre costul impus si valoarea pusa inapoi in straturi.
             var amount = -reversal.OriginalAmount;
+            var adjustment = -reversal.OriginalAdjustment;
             key.Qty += qty;
-            key.Value += amount;
-            return new CostLineResult(line.Row, Unit(amount, qty), amount, [], [], [], false);
+            key.Value += amount + adjustment;
+            return new CostLineResult(line.Row, Unit(amount, qty), amount, [], [],
+                adjustment == 0 ? [] : [new CostAdjustmentResult(null, line.Row, adjustment, RecalculationKind)], false);
         }
 
         var parts = line.Counter is { } counter
@@ -331,8 +354,6 @@ public static class CostEngine
                 var coveredValue = covered > 0 ? key.Value : 0;
                 amount = -(coveredValue + Money((qty - covered) * (key.LastUnitCost ?? (covered > 0 ? Unit(key.Value, key.Qty) : key.FallbackUnitCost ?? 0)), amounts));
                 negative = true;
-                key.LastNegativeMovementId = null;
-                key.LastNegativeRow = line.Row;
             }
 
             key.Qty -= qty;
@@ -415,12 +436,6 @@ public static class CostEngine
         if (!Layered(key))
         {
             var negative = key.Qty < qty;
-            if (negative)
-            {
-                key.LastNegativeMovementId = null;
-                key.LastNegativeRow = line.Row;
-            }
-
             key.Qty -= qty;
             key.Value += amount;
             if (key.Qty == 0 && key.Value != 0)

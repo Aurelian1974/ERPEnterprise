@@ -59,14 +59,7 @@ public sealed partial class CreditNoteIntegrationTests
         var second = await ServiceInvoice(10m, 10m, vatOnCollection: true, ofSupplier: first.Supplier);
         var note = await CreditOver(first, second);
         await Settle(first.Supplier);
-        var allocations = await QueryList<long>("""
-            SELECT a.Id FROM fin.Allocation AS a JOIN fin.OpenItem AS o ON o.Id IN (a.DebitOpenItemId, a.CreditOpenItemId)
-            WHERE a.Status = 1 AND o.SourceDocumentType = @type AND o.SourceDocumentId = @note
-            """, new { type = FacturaFurnizorValidata.DocumentType, note });
-        Assert.Equal(2, allocations.Count);
-        // Comanda UndoAllocation nu e înregistrată în mediatorul acestor teste, deci desfacerea o face direct Finanțele. Nimic nu e plătit,
-        // deci desfacerea nu are TVA exigibil de întors.
-        await InTransaction(sp => sp.GetRequiredService<ISettlementStore>().UndoAsync(Database.CompanyId, allocations, "Notă greșită", false, Today, Database.AdminId, Ct));
+        Assert.Equal(2, await UndoAllocations(note));
 
         await Send(new ReverseSupplierInvoice(note, "Notă greșită"));
         await Settle(first.Supplier);
@@ -202,6 +195,19 @@ public sealed partial class CreditNoteIntegrationTests
         Assert.False((await Send(new GetSupplierInvoice(noteId))).Header.IsVatOnCollection);
         var evt = await InvoiceEvent(noteId);
         Assert.Equal((false, second.InvoiceId), (evt.IsVatOnCollection, evt.ReversedInvoiceId!.Value));
+    }
+
+    /// <summary>Desface alocările notei de credit pe facturile ei; întoarce câte erau.</summary>
+    private async Task<int> UndoAllocations(long note)
+    {
+        var allocations = await QueryList<long>("""
+            SELECT a.Id FROM fin.Allocation AS a JOIN fin.OpenItem AS o ON o.Id IN (a.DebitOpenItemId, a.CreditOpenItemId)
+            WHERE a.Status = 1 AND o.SourceDocumentType = @type AND o.SourceDocumentId = @note
+            """, new { type = FacturaFurnizorValidata.DocumentType, note });
+        // Comanda UndoAllocation nu e înregistrată în mediatorul acestor teste, deci desfacerea o face direct Finanțele. Nimic nu e plătit,
+        // deci desfacerea nu are TVA exigibil de întors.
+        await InTransaction(sp => sp.GetRequiredService<ISettlementStore>().UndoAsync(Database.CompanyId, allocations, "Notă greșită", false, Today, Database.AdminId, Ct));
+        return allocations.Count;
     }
 
     private Task<long> CreditOver(params (int Supplier, long InvoiceId, long LineId, int Center)[] invoices) => CreditOver(invoices, validate: true);

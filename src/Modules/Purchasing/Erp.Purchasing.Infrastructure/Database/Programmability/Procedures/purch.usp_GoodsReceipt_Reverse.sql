@@ -14,13 +14,17 @@ BEGIN
     -- liniile cu cantitate acceptata nestornata (@AllLines = 1; lista se ignora) sau doar pentru cele alese (@AllLines = 0, liniile din @LineIds, core.BigIdList). Stocul, legaturile si evenimentul sunt ale handlerului,
     -- in aceeasi tranzactie (NET-07). Originalul trece in „Stornat” cand nu mai are nicio linie nestornata; altfel ramane „Validat”.
     -- NIR lipsa: 53017; nu e validat, e el insusi de stornare sau o linie aleasa nu poate fi stornata: 53301; data in viitor: 53315; factura legata: 53310; retur legat: 53311.
-    -- Cifrele (SP-29): GoodsReceipt.Status 3 Validat, 4 Stornat; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva).
+    -- NIR-ul facut din factura (NIR-FF) nu se storneaza cat o nota de reducere de pret validata i-a corectat costul (53325, A5 4.11, R212): marfa ar iesi la costul
+    -- redus, iar NIR-ul nou ar intra la pretul facturii, cu rest pe 408. Corectat = NIR-ul era validat inaintea notei. Validarea notei blocheaza intai
+    -- NIR-urile facturii (purch.usp_PurchaseDocument_Lock), iar stornarea blocheaza NIR-ul ei, deci pornite deodata nu trec amandoua.
+    -- Cifrele (SP-29): GoodsReceipt.Status 3 Validat, 4 Stornat; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva); SupplierInvoice: DocKind 3 = nota de
+    -- credit, IsInternalReversal 0 = primita de la furnizor, [Status] 3 = validata, CreditReason 3 = reducere de pret.
     -- Intoarce seturile: (Id nou, versiunea, originalul complet stornat), (linie veche, linie noua), (rand de urmarire vechi, nou, miscarea de stoc veche).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @Status tinyint, @IsReversal bit;
-    SELECT @Status = [Status], @IsReversal = IsReversal
+    DECLARE @Status tinyint, @IsReversal bit, @ValidatedAt datetime2(3);
+    SELECT @Status = [Status], @IsReversal = IsReversal, @ValidatedAt = ValidatedAt
     FROM purch.GoodsReceipt WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id AND CompanyId = @CompanyId;
     IF @Status IS NULL
         THROW 53017, N'NIR-ul nu există.', 1;
@@ -46,6 +50,21 @@ BEGIN
     IF EXISTS (SELECT 1 FROM core.DocumentLink AS d JOIN @Pick AS p ON p.LineId = d.SourceLineId
                WHERE d.SourceDocumentType = 'Purchasing.GoodsReceipt' AND d.SourceDocumentId = @Id AND d.ConsumptionGroup = 'RETURN' AND d.State IN (1, 2))
         THROW 53311, N'NIR-ul (sau o linie aleasă) are retur legat; stornarea nu mai e posibilă.', 1;
+    DECLARE @RebateNote nvarchar(30) = (
+        SELECT TOP (1) n.Number
+        FROM @Pick AS p
+        JOIN core.DocumentLink AS d ON d.DestDocumentType = 'Purchasing.GoodsReceipt' AND d.DestDocumentId = @Id AND d.DestLineId = p.LineId
+        JOIN purch.SupplierInvoiceLine AS nl ON nl.SourceDocumentType = 'Purchasing.SupplierInvoice' AND nl.SourceLineId = d.SourceLineId
+        JOIN purch.SupplierInvoice AS n ON n.Id = nl.InvoiceId
+        WHERE d.CompanyId = @CompanyId AND d.SourceDocumentType = 'Purchasing.SupplierInvoice' AND d.ConsumptionGroup = 'RECEIVE' AND d.State = 2
+          AND n.CompanyId = @CompanyId AND n.DocKind = 3 AND n.IsInternalReversal = 0 AND n.[Status] = 3 AND n.CreditReason = 3 AND n.ValidatedAt >= @ValidatedAt
+        ORDER BY n.Id DESC);
+    IF @RebateNote IS NOT NULL
+    BEGIN
+        DECLARE @RebateMessage nvarchar(2048) = core.fn_ThrowMessage(CONCAT(N'Costul mărfii din NIR (sau de pe o linie aleasă) a fost corectat de reducerea de preț ', @RebateNote,
+            N'; stornați întâi nota de credit ', @RebateNote, N'.'));
+        THROW 53325, @RebateMessage, 1;
+    END;
 
     DECLARE @NewId bigint;
     INSERT INTO purch.GoodsReceipt (CompanyId, Number, TransactionTypeId, PartnerId, DepotId, WarehouseId, ReceiptDate, AccountingDate, CurrencyCode, ExchangeRate, ExchangeRateDate,

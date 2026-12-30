@@ -49,7 +49,8 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         }, ct)).ConfigureAwait(false);
         var keyRows = (await grid.ReadAsync<KeyRow>().ConfigureAwait(false)).ToList();
         var layerRows = (await grid.ReadAsync<LayerRow>().ConfigureAwait(false)).ToList();
-        var amounts = (await grid.ReadAsync<(long MovementId, decimal CostAmount)>().ConfigureAwait(false)).ToDictionary(r => r.MovementId, r => r.CostAmount);
+        var amounts = (await grid.ReadAsync<(long MovementId, decimal CostAmount, decimal InStockAdjustment)>().ConfigureAwait(false))
+            .ToDictionary(r => r.MovementId, r => (r.CostAmount, r.InStockAdjustment));
         var consumptions = (await grid.ReadAsync<(long OutboundMovementId, long CostLayerId, decimal Qty, decimal CostAmount)>().ConfigureAwait(false)).ToList();
 
         static CostKey Key(int warehouse, int depotKey, int variant, int lotKey) =>
@@ -62,6 +63,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         var states = keyRows.ToDictionary(k => Key(k.WarehouseId, k.DepotKey, k.ItemVariantId, k.LotKey), k => new CostKeyState
         {
             Method = (CostMethod)k.Method, Qty = k.QtyOnHand, Value = k.CostOnHand, LastUnitCost = k.LastUnitCost, FallbackUnitCost = k.FallbackUnitCost,
+            LastNegativeMovementId = k.LastNegativeMovementId,
         });
         foreach (var (key, layer) in layers.Values)
         {
@@ -262,7 +264,7 @@ public sealed class StockMovementStore(IDbSession session) : IStockMovementStore
         int? SerialId, string? SerialNo, DateOnly? WarrantyUntil);
 
     private sealed record KeyRow(int WarehouseId, int DepotKey, int ItemVariantId, int LotKey, decimal QtyOnHand, decimal CostOnHand, decimal? LastUnitCost,
-        byte Method, decimal? FallbackUnitCost);
+        byte Method, decimal? FallbackUnitCost, long? LastNegativeMovementId);
 
     private sealed record LayerRow(long Id, int WarehouseId, int DepotKey, int ItemVariantId, int LotKey, DateOnly LayerDate, long PostingSeq, decimal QtyIn,
         decimal QtyRemaining, decimal ValueRemaining, decimal UnitCost, bool IsNegative, long MovementId, long? OriginLayerId);

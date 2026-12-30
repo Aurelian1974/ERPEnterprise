@@ -28,13 +28,13 @@ test('nota de credit din factura de furnizor: motivul pe liniile din NIR, „se 
   await expect(create).toBeDisabled();
 
   // „Facturat în plus” pe o factură egală cu recepția: serverul refuză și trimite la nota din retur și la cea manuală.
-  await page.getByLabel('Motivul (pentru liniile din NIR)').selectOption({ label: 'Facturat în plus' });
+  await page.getByRole('combobox', { name: /^Motivul/ }).selectOption({ label: 'Facturat în plus' });
   await create.click();
   await expect(page.getByText(/ca „facturat în plus” se pot credita cel mult 0/)).toBeVisible();
   await expect(page.getByText(/\(FS-RT\).*\(FS-MAN\)/)).toBeVisible();
 
   // „Se refacturează”: cantitatea devine toată linia și nu mai poate fi modificată.
-  await page.getByLabel('Motivul (pentru liniile din NIR)').selectOption({ label: 'Se refacturează' });
+  await page.getByRole('combobox', { name: /^Motivul/ }).selectOption({ label: 'Se refacturează' });
   await expect(page.getByLabel(`Cantitatea de creditat pentru ${data.itemCode}`)).toHaveCount(0);
   const whole = page.getByRole('checkbox', { name: `Creditează toată linia ${data.itemCode}` });
   await expect(whole).toBeChecked();
@@ -56,4 +56,44 @@ test('nota de credit din factura de furnizor: motivul pe liniile din NIR, „se 
   // NIR-ul a redevenit facturabil: o factură nouă pe toată cantitatea lui se generează și se validează.
   const again = await invoiceFromReceipt(page, receiptId, 10);
   expect(again).toBeGreaterThan(invoiceId);
+});
+
+test('reducerea de preț pe factura de furnizor: valoarea fără TVA pe linia de marfă, apoi corecția costului pe nota validată', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+  const data = await purchasingData(page);
+  const receiptId = (await validatedReceipt(page, data, 10, 12.5)).id;
+  const invoiceId = await invoiceFromReceipt(page, receiptId, 10);
+
+  await page.goto(`/achizitii/facturi/${invoiceId}`);
+  await page.getByRole('button', { name: 'Notă de credit', exact: true }).click();
+  await page.getByLabel('Numărul notei furnizorului').fill(`RP ${Date.now().toString(36).toUpperCase()}`);
+  await page.getByRole('combobox', { name: /^Motivul/ }).selectOption({ label: 'Reducere de preț' });
+  const rebate = page.getByLabel(`Reducerea de preț pentru ${data.itemCode}`);
+  const create = page.getByRole('button', { name: 'Creează nota de credit' });
+  await expect(create).toBeDisabled();
+
+  // Peste valoarea liniei (10 × 12,50): serverul spune cât a rămas.
+  await rebate.fill('125,001');
+  await create.click();
+  await expect(page.getByText(/cu cel mult două zecimale/)).toBeVisible();
+  await rebate.fill('125,01');
+  await create.click();
+  await expect(page.getByText(/trece de valoarea rămasă, 125,00 fără TVA/)).toBeVisible();
+  await rebate.fill('25');
+  await create.click();
+
+  await expect(page).toHaveURL(new RegExp(`/achizitii/facturi/(?!${invoiceId}$)\\d+$`));
+  await expect(page.getByText('motiv: Reducere de preț')).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(data.itemCode) })).toContainText('-25,00');
+  await page.getByRole('button', { name: 'Validează factura' }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
+  await expect(page.getByText('corecția costului mărfii: -25,00 lei')).toBeVisible();
+
+  // Nota trimite la factura redusă, iar factura la nota ei.
+  await page.getByRole('region', { name: 'Facturi reduse' }).getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/achizitii/facturi/${invoiceId}$`));
+  const rebates = page.getByRole('region', { name: 'Reduceri de preț' });
+  await expect(rebates.getByRole('row', { name: /Notă de credit/ })).toContainText('-25,00');
 });

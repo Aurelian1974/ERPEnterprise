@@ -46,6 +46,7 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
         var schedule = (await sets.ReadAsync<InvoiceScheduleDto>().ConfigureAwait(false)).ToList();
         var splits = (await sets.ReadAsync<InvoiceSplitDto>().ConfigureAwait(false)).ToList();
         var matches = (await sets.ReadAsync<InvoiceMatchDto>().ConfigureAwait(false)).ToList();
+        var rebates = (await sets.ReadAsync<RebateDocumentDto>().ConfigureAwait(false)).ToList();
         if (h is null)
         {
             return null;
@@ -62,7 +63,8 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             [.. vat],
             [.. schedule],
             [.. splits],
-            matches);
+            matches,
+            rebates);
     }
 
     public async Task<IReadOnlyList<InvoiceSourceLine>> GetSourceLinesAsync(int companyId, IReadOnlyList<GenerationPick> picks, CancellationToken ct) =>
@@ -86,6 +88,22 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
     public async Task<IReadOnlyDictionary<long, long>> SetCreditedInvoicesAsync(int companyId, long noteId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<(long LineId, long InvoiceId)>(session.Proc("purch.usp_SupplierInvoice_CreditedInvoices", new { CompanyId = companyId, Id = noteId }, ct))
             .ConfigureAwait(false)).ToDictionary(r => r.LineId, r => r.InvoiceId);
+
+    public async Task<RebateContext> GetRebateContextAsync(int companyId, IReadOnlyCollection<RebateRequest> asked, long? excludeNoteId, CancellationToken ct)
+    {
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_RebateContext", new
+        {
+            CompanyId = companyId, Lines = JsonSerializer.Serialize(asked), ExcludeId = excludeNoteId,
+        }, ct)).ConfigureAwait(false);
+        var lines = (await sets.ReadAsync<RebateLine>().ConfigureAwait(false)).ToList();
+        return new RebateContext(lines, (await sets.ReadAsync<RebateTarget>().ConfigureAwait(false)).ToList());
+    }
+
+    public Task SetCostAdjustmentsAsync(int companyId, long noteId, IReadOnlyCollection<(long LineId, decimal AmountRon)> lines, CancellationToken ct) =>
+        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoice_SetCostAdjustments", new
+        {
+            CompanyId = companyId, Id = noteId, Lines = JsonSerializer.Serialize(lines.Select(l => new { l.LineId, l.AmountRon })),
+        }, ct));
 
     public async Task<IReadOnlyList<ReceiptLineInvoice>> GetReceiptLineInvoicesAsync(int companyId, IReadOnlyCollection<long> receiptLineIds,
         IReadOnlyCollection<long> excludeInvoiceIds, CancellationToken ct) =>
@@ -203,10 +221,11 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             CompanyId = companyId, Id = id, Number = number, AccountingDate = accountingDate, Reason = reason, ActorId = userId,
         }, ct));
 
-    public async Task<InvoiceMatchStatus> CloseCreditRequestsAsync(int companyId, long invoiceId, string reason, int userId, CancellationToken ct) =>
+    public async Task<InvoiceMatchStatus> CloseCreditRequestsAsync(int companyId, long invoiceId, IReadOnlyCollection<long> lineIds, string reason, int userId,
+        CancellationToken ct) =>
         (InvoiceMatchStatus)await session.Connection.QuerySingleAsync<byte>(session.Proc("purch.usp_SupplierInvoice_CloseCreditRequests", new
         {
-            CompanyId = companyId, InvoiceId = invoiceId, Reason = reason, ActorId = userId,
+            CompanyId = companyId, InvoiceId = invoiceId, LineIds = Tvp.Ids(lineIds, "core.BigIdList"), Reason = reason, ActorId = userId,
         }, ct)).ConfigureAwait(false);
 
     private sealed record ListRow(long Id, byte DocKind, string? Number, string SupplierDocNo, int PartnerId, string PartnerName, DateOnly DocumentDate, DateOnly AccountingDate,

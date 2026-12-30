@@ -15,7 +15,10 @@ namespace Erp.Purchasing.Tests.Sql;
 /// </summary>
 public sealed partial class CreditNoteIntegrationTests
 {
-    /// <summary>Soldurile pe conturi (debit minus credit) ale tuturor documentelor furnizorului: NIR-uri, facturi, note, retururi și stornările lor, cu mișcările de stoc.</summary>
+    /// <summary>
+    /// Soldurile pe conturi (debit minus credit) ale tuturor documentelor furnizorului: NIR-uri, facturi, note, retururi și stornările lor, cu mișcările de stoc și
+    /// corecțiile de cost ale facturilor.
+    /// </summary>
     private async Task<Dictionary<string, decimal>> SupplierBalances(int supplier) =>
         (await QueryList<(string Code, decimal Amount)>("""
             SELECT a.Code, SUM(l.DebitRon - l.CreditRon) AS Amount
@@ -25,6 +28,8 @@ public sealed partial class CreditNoteIntegrationTests
                    AND e.SourceDocumentId IN (SELECT g.Id FROM purch.GoodsReceipt AS g WHERE g.PartnerId = @supplier))
                OR (e.SourceDocumentType IN ('Purchasing.SupplierReturn', 'Inventory.Purchasing.SupplierReturn')
                    AND e.SourceDocumentId IN (SELECT r.Id FROM purch.SupplierReturn AS r WHERE r.PartnerId = @supplier))
+               OR (e.SourceDocumentType = 'Inventory.CostAdjustment.CA'
+                   AND e.SourceDocumentId IN (SELECT c.Id FROM inv.LandedCost AS c JOIN purch.SupplierInvoice AS i ON i.Id = c.SupplierInvoiceId WHERE i.PartnerId = @supplier))
             GROUP BY a.Code;
             """, new { type = FacturaFurnizorValidata.DocumentType, supplier })).ToDictionary(r => r.Code, r => r.Amount);
 

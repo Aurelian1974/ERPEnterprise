@@ -165,10 +165,15 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
     /// <summary>Legăturile INVOICE ale liniilor din surse (una pe linie, cantitatea de bază), în ciornă până la validare.</summary>
     /// <remarks>
     /// Pe linia din NIR legătura consumă cel mult cantitatea recepționată încă nefacturată (MatchData): cantitatea facturată în plus rămâne diferență de potrivire
-    /// (A5 4.4), nu consum peste NIR.
+    /// (A5 4.4), nu consum peste NIR. Nota de reducere de preț (R212) nu creditează cantitate, deci nu consumă liniile facturii: rămân de creditat întregi.
     /// </remarks>
     public static IReadOnlyList<LinkRequest> Links(InvoiceSave save, IReadOnlyDictionary<int, long> lineIds, MatchData? data = null)
     {
+        if (save.CreditReason == CreditNoteReason.PriceRebate)
+        {
+            return [];
+        }
+
         var open = data?.Lines.Where(l => l.ReceiptLineId is not null).ToDictionary(l => l.LineId, l => l.ReceiptOpenQtyBase ?? 0m) ?? [];
         return [.. save.Lines.Where(l => l.SourceLineId is not null)
             .Select(l => (Line: l, LineId: lineIds[l.LineNumber]))
@@ -191,8 +196,8 @@ internal sealed class GenerateSupplierInvoiceHandler(SupplierInvoiceGenerator ge
 }
 
 internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders,
-    IDocumentLinkService links, ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds, IPrecisionService precision,
-    ICurrentContext context, IAuditScope audit)
+    IDocumentLinkService links, ITransactionTypeService transactions, InvoiceMatching matching, InvoiceTradeService trade, AssetLineKinds kinds, PriceRebates rebates,
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<SaveSupplierInvoice, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(SaveSupplierInvoice request, CancellationToken cancellationToken)
@@ -280,11 +285,13 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
         CreditNoteReason? creditReason = null;
         if (kind == SupplierInvoiceKind.CreditNote && existing?.Header.IsInternalReversal != true)
         {
+            PriceRebateRules.EnsureReasonKept(existing, request.Header.CreditReason);
             var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(drafts.Select(d => (d.SourceDocumentType, d.SourceLineId))), request.Id,
                 cancellationToken).ConfigureAwait(false);
-            creditReason = CreditNoteRules.Check(request.Header.CreditReason ?? existing?.Header.CreditReason,
-                drafts.Select(d => new CreditNoteLine(d.SourceDocumentType, d.SourceLineId, PrecisionRounding.Quantity(d.Qty * d.UomFactor, amounts), d.UnitPrice, d.DiscountPct)),
-                quantities);
+            var creditLines = drafts.Select(d => new CreditNoteLine(d.SourceDocumentType, d.SourceLineId, PrecisionRounding.Quantity(d.Qty * d.UomFactor, amounts), d.UnitPrice,
+                d.DiscountPct)).ToList();
+            creditReason = CreditNoteRules.Check(request.Header.CreditReason ?? existing?.Header.CreditReason, creditLines, quantities);
+            await rebates.CheckQuantitiesAsync(creditReason, creditLines, quantities, request.Id, cancellationToken).ConfigureAwait(false);
             drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, creditReason, quantities))];
         }
 
@@ -305,6 +312,12 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 
         var save = await builder.BuildAsync(request.Id, kind, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
             request.RowVersion, cancellationToken, correctedRate, correctedOnCollection).ConfigureAwait(false);
+
+        if (creditReason == CreditNoteReason.PriceRebate)
+        {
+            await rebates.CheckAsync([.. save.Lines.Where(l => l.SourceLineId is not null).Select(l => new RebateAmount(l.LineNumber, l.SourceLineId!.Value, -l.NetAmount, -l.NetAmountRon))],
+                request.Id, cancellationToken).ConfigureAwait(false);
+        }
 
         // Propunerea liniei de imobilizare (02.15 M2.4b): pe liniile noi de serviciu ale facturii, fără felul ales de utilizator, din profilul articolului și prag.
         if (kind == SupplierInvoiceKind.Invoice)
@@ -387,7 +400,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
     INumberSeriesService numbers, IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
-    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, Suppliers.SupplierBlockGuard blocks, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, PriceRebates rebates, Suppliers.SupplierBlockGuard blocks, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
@@ -432,6 +445,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         // între timp se oprește aici. FS-FF pe o linie de imobilizare: 53420.
         var released = new List<(long InvoiceId, long LineId)>();
         IReadOnlyDictionary<long, long> creditedInvoices = new Dictionary<long, long>();
+        RebateContext? rebate = null;
         if (h is { DocKind: SupplierInvoiceKind.CreditNote, IsInternalReversal: false })
         {
             var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(invoice.Lines.Select(l => (l.SourceDocumentType, l.SourceLineId))), h.Id,
@@ -443,11 +457,13 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
                     $"Factura corectată {stale.DocumentNumber} nu mai este validată (a fost stornată); nota de credit nu se mai poate valida.");
             }
 
-            if (CreditNoteRules.Check(h.CreditReason, invoice.Lines.Select(l => new CreditNoteLine(l.SourceDocumentType, l.SourceLineId, l.QtyBase, l.UnitPrice, l.DiscountPct)),
-                quantities) != h.CreditReason)
+            var creditLines = invoice.Lines.Select(l => new CreditNoteLine(l.SourceDocumentType, l.SourceLineId, l.QtyBase, l.UnitPrice, l.DiscountPct)).ToList();
+            if (CreditNoteRules.Check(h.CreditReason, creditLines, quantities) != h.CreditReason)
             {
                 throw new ErpException(ErpErrorKind.Validation, InvoiceErrorCodes.CreditReasonRequired, "Motivul notei de credit nu mai corespunde liniilor ei; salvați din nou nota.");
             }
+
+            await rebates.CheckQuantitiesAsync(h.CreditReason, creditLines, quantities, h.Id, cancellationToken).ConfigureAwait(false);
 
             if (h.CreditReason == CreditNoteReason.ToBeReinvoiced)
             {
@@ -463,6 +479,11 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
             }
 
             CreditNoteRules.EnsureNoAssetLines(correctedInvoices, [.. credited.Select(l => l.SourceLineId!.Value)]);
+            if (h.CreditReason == CreditNoteReason.PriceRebate)
+            {
+                rebate = await rebates.CheckAsync(PriceRebateRules.Amounts(invoice), h.Id, cancellationToken).ConfigureAwait(false);
+            }
+
             creditedInvoices = await store.SetCreditedInvoicesAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
             CreditNoteRules.EnsureInvoiceOnCollection(h.IsVatOnCollection, invoice.Lines, creditedInvoices);
         }
@@ -535,6 +556,11 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         var number = (await numbers.NextAsync(companyId, documentType, h.AccountingDate, cancellationToken).ConfigureAwait(false)).Formatted;
         await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), blockReason, context.UserId, cancellationToken).ConfigureAwait(false);
 
+        if (rebate is not null)
+        {
+            await rebates.ApplyAsync(invoice, rebate, cancellationToken).ConfigureAwait(false);
+        }
+
         // Diferențele de preț în toleranță se acceptă automat: o corecție CA mică, grupată pe factură, pe rândurile de urmărire ale NIR-urilor.
         var tolerance = InvoiceControlRules.ToleranceTargets(outcomes, matchData.Tracking, amounts);
         if (tolerance.Count > 0)
@@ -558,16 +584,19 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
 
         var validated = await store.GetAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-        await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId, creditedInvoices), cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(validated, number, companyId, context.CorrelationId, creditedInvoices, ledger.IsEnabled), cancellationToken)
+            .ConfigureAwait(false);
         if (SupplierInvoiceRules.AssetPriceDifferences(validated, number, companyId, context.CorrelationId) is { } differences)
         {
             await outbox.EnqueueAsync(differences, cancellationToken).ConfigureAwait(false);
         }
 
-        // Nota de credit din factură (FS-FF) închide diferențele „notă de credit cerută” ale facturilor sursă și le deblochează plata, dacă nu mai rămâne alt motiv.
-        foreach (var sourceInvoice in invoice.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(l => l.SourceDocumentId!.Value).Distinct())
+        // Nota de credit din factură închide diferențele „notă de credit cerută” ale liniilor creditate (reducerea de preț, nu și pe cele cu marfă facturată în plus) și
+        // deblochează plata facturii, dacă nu mai rămâne alt motiv.
+        foreach (var sourceInvoice in invoice.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).GroupBy(l => l.SourceDocumentId!.Value))
         {
-            await CreditNoteRules.CloseRequestsAsync(store, settings, outbox, context, sourceInvoice, number, cancellationToken).ConfigureAwait(false);
+            await CreditNoteRules.CloseRequestsAsync(store, settings, outbox, context, sourceInvoice.Key, [.. sourceInvoice.Select(l => l.SourceLineId!.Value).Distinct()],
+                h.CreditReason == CreditNoteReason.PriceRebate, number, cancellationToken).ConfigureAwait(false);
         }
 
         audit.Describe("Purch.SupplierInvoice", h.Id, new { Number = number, validated.Header.TotalAmountRon, Warnings = warnings.Count, MatchStatus = matchStatus, blockReason });
@@ -651,7 +680,10 @@ public static class SupplierInvoiceRules
         return (line.NetAmount + line.VatAmount - deductible, line.NetAmountRon + line.VatAmountRon - deductibleRon);
     }
 
-    public static AccountingPayload Accounting(SupplierInvoiceDetail invoice, string number)
+    /// <param name="stockEnabled">
+    /// Stocurile sunt licențiate: corecția de cost a reducerii de preț (R212) o contează documentul CA; altfel nota o contează singură („StockDirect”, „371 = 408”).
+    /// </param>
+    public static AccountingPayload Accounting(SupplierInvoiceDetail invoice, string number, bool stockEnabled = true)
     {
         var h = invoice.Header;
         var components = new List<AccountingComponent>();
@@ -735,6 +767,11 @@ public static class SupplierInvoiceRules
                     {
                         components.Add(Component("Vat", line.VatAmount - Doc(receiptVat), line.VatAmountRon - receiptVat));
                     }
+                }
+
+                if (!stockEnabled && line.CostAdjustmentRon is { } adjustment && adjustment != 0m)
+                {
+                    components.Add(Component("StockDirect", Doc(adjustment), adjustment) with { WarehouseId = line.GoodsWarehouseId });
                 }
             }
             else if (line.NonStockAssetKind == 1 && line.SourceDocumentType == PurchaseDocumentTypes.GoodsReceipt)
@@ -866,10 +903,10 @@ public static class SupplierInvoiceRules
 
     /// <param name="creditedInvoices">La nota de credit, factura scăzută de fiecare linie a ei (R215); liniile fără factură lipsesc.</param>
     public static FacturaFurnizorValidata ToEvent(SupplierInvoiceDetail invoice, string number, int companyId, Guid correlationId,
-        IReadOnlyDictionary<long, long>? creditedInvoices = null)
+        IReadOnlyDictionary<long, long>? creditedInvoices = null, bool stockEnabled = true)
     {
         var h = invoice.Header;
-        var accounting = Accounting(invoice, number);
+        var accounting = Accounting(invoice, number, stockEnabled);
         // Nota de credit primită (A5 4.11; R160, R215) scade facturile liniilor ei, câte o parte pe factură; stornarea internă, documentul stornat, întreg.
         var isNote = h.DocKind == SupplierInvoiceKind.CreditNote && !h.IsInternalReversal;
         var credited = isNote ? CreditNoteRules.Parts(invoice.Lines, creditedInvoices ?? new Dictionary<long, long>(), accounting) : [];

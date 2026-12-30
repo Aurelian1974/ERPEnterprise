@@ -6,7 +6,10 @@ AS
 BEGIN
     -- Starea de cost a cheilor unui apel (02.05, S3 4.1), in tranzactia apelantului: randurile de sold create daca lipsesc si blocate in ordinea
     -- cheii (UPDLOCK, SP-16), metoda (a modelului pe firma; gestiunile la pret cu amanuntul cu descarcarea prin K la cost mediu, S3 3.7), costul de rezerva (media
-    -- variantei in firma, apoi costul standard), straturile deschise si, pentru stornari, miscarile stornate cu consumurile si stratul lor.
+    -- variantei in firma, apoi costul standard), iesirea care a lasat cheia pe minus (cat e pe minus, ultima ei iesire: regularizarea CMP se leaga de ea),
+    -- straturile deschise si, pentru stornari, miscarile stornate cu ajustarea lor din stoc, consumurile si stratul lor. Cifrele: ValuationBasis 2 = gestiune la
+    -- pret cu amanuntul; RetailDischargeMethod 1 = descarcare prin K; ValuationMethod 2 = CMP; CostAdjustment.InStock 1 = schimba valoarea stocului fara sa fie in
+    -- costul miscarii.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -27,7 +30,12 @@ BEGIN
     SELECT s.WarehouseId, s.DepotKey, s.ItemVariantId, s.LotKey, s.QtyOnHand, s.CostOnHand, s.LastUnitCost,
         CAST(CASE WHEN w.ValuationBasis = 2 AND COALESCE(w.RetailDischargeMethod, ss.RetailDischargeMethod, 1) = 1 THEN 2 ELSE COALESCE(iss.ValuationMethod, ss.DefaultValuationMethod, 2) END AS tinyint) AS Method,
         COALESCE((SELECT SUM(x.CostOnHand) / NULLIF(SUM(x.QtyOnHand), 0) FROM inv.Stock AS x
-                  WHERE x.CompanyId = @CompanyId AND x.ItemVariantId = s.ItemVariantId AND x.QtyOnHand > 0), iss.StandardCost) AS FallbackUnitCost
+                  WHERE x.CompanyId = @CompanyId AND x.ItemVariantId = s.ItemVariantId AND x.QtyOnHand > 0), iss.StandardCost) AS FallbackUnitCost,
+        CASE WHEN s.QtyOnHand < 0
+             THEN (SELECT TOP (1) m.Id FROM inv.StockMovement AS m
+                   WHERE m.WarehouseId = s.WarehouseId AND ISNULL(m.DepotId, 0) = s.DepotKey AND m.ItemVariantId = s.ItemVariantId
+                     AND ISNULL(m.LotId, 0) = s.LotKey AND m.QtyBase < 0
+                   ORDER BY m.MovementDate DESC, m.PostingSeq DESC) END AS LastNegativeMovementId
     FROM inv.Stock AS s
     JOIN @Locked AS l ON l.StockId = s.Id
     JOIN inv.Warehouse AS w ON w.Id = s.WarehouseId
@@ -43,7 +51,9 @@ BEGIN
        OR c.MovementId IN (SELECT Id FROM @ReversalOf)
        OR c.Id IN (SELECT x.CostLayerId FROM inv.CostLayerConsumption AS x WHERE x.OutboundMovementId IN (SELECT Id FROM @ReversalOf));
 
-    SELECT m.Id AS MovementId, m.CostAmount FROM inv.StockMovement AS m WHERE m.Id IN (SELECT Id FROM @ReversalOf);
+    SELECT m.Id AS MovementId, m.CostAmount,
+           ISNULL((SELECT SUM(a.Amount) FROM inv.CostAdjustment AS a WHERE a.MovementId = m.Id AND a.InStock = 1), 0) AS InStockAdjustment
+    FROM inv.StockMovement AS m WHERE m.Id IN (SELECT Id FROM @ReversalOf);
 
     SELECT x.OutboundMovementId, x.CostLayerId, x.Qty, x.CostAmount FROM inv.CostLayerConsumption AS x WHERE x.OutboundMovementId IN (SELECT Id FROM @ReversalOf);
 END;

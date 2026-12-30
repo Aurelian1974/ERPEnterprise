@@ -276,7 +276,7 @@ Cu setarea 1, o copie a tranzacției `NIR-CF` cu filtrul `SERVICE_LINES_ONLY` pr
 
 Folosită pentru o greșeală de operare (gestiune greșită, cantitate tastată greșit), nu pentru o relație comercială (decizia 13).
 
-1. Se poate storna doar un NIR validat, fără factură legată (`53310`) și fără retur (`53311`), integral sau pe linii alese.
+1. Se poate storna doar un NIR validat, fără factură legată (`53310`) și fără retur (`53311`), integral sau pe linii alese. NIR-ul făcut din factură (`NIR-FF`), cu costul corectat de o reducere de preț validată (A5 4.11, R212), se stornează numai după nota de reducere (`53325`, cu numărul ei în mesaj): altfel marfa ar ieși la costul redus, iar NIR-ul nou ar intra la prețul facturii. Exemplu: factură 10 × 10, reducere de 40; NIR-ul stornat și refăcut ar fi lăsat `371` = 100 și `408` = −40.
 2. Stornarea creează un **NIR de stornare**: număr nou din seria `NIR`, aceleași linii, afișate și tipărite cu minus (stocate pozitiv, cu `IsReversal = 1` pe antet, 7), `ReversalOfId` spre original, data aleasă (implicit azi; data originalului doar dacă luna lui e deschisă).
 3. `IStockLedger.ReverseAsync` stornează mișcările rândurilor de urmărire, la costul lor (S2 §4.6: stornarea refolosește costul mișcărilor stornate). Dacă din lot s-a ieșit deja, verificarea de stoc negativ din S2 decide (politica „blocat” refuză).
 4. Legăturile `RECEIVE` ale liniilor stornate se dezactivează, deci restul comenzii sau al avizului crește la loc; o comandă închisă automat se redeschide.
@@ -455,6 +455,7 @@ Proceduri: `purch.usp_DeliveryNote_Save`, `purch.usp_GoodsReceipt_Save` (antet, 
 | 53322 | `PURCH_TRANSPORT_UIT_REQUIRED` | 409 | Retur cu articole marcate e-Transport, peste praguri, fără cod UIT, cu `TransportUitCheck = 2` |
 | 53323 | `PURCH_RECEIPT_PHOTO_REQUIRED` | 400 | Diferență „deteriorat” fără fotografie, cu `ReceiptPhotoRequired = 1` |
 | 53324 | `PURCH_RETURN_HAS_CREDIT_NOTE` | 409 | Stornarea unui retur cu notă de credit (`FS-RT`) validată sau în ciornă; mesajul numește nota de stornat ori de anulat întâi |
+| 53325 | `PURCH_RECEIPT_HAS_REBATE` | 409 | Stornarea unui NIR (sau a unor linii) cu costul corectat de o notă de reducere de preț validată; mesajul numește nota de stornat întâi |
 
 Codul `53308` e rezervat (prețul cu amănuntul lipsă e eroarea Stocuri `54008`).
 

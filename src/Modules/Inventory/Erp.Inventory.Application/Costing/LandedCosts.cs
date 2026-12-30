@@ -21,6 +21,8 @@ public sealed record LandedCostItemDto(int Id, string? Number, DateOnly Document
 /// <summary>O intrare tinta (inv.usp_LandedCost_Targets): Id-ul cerut (miscarea sau linia sursa), miscarea, cheia si baza de repartizare.</summary>
 public sealed record LandedCostTarget(long RequestedId, long MovementId, CostKey Key, decimal QtyBase, decimal CostAmount, decimal? WeightKg, decimal? VolumeM3);
 
+public sealed record LandedCostAllocated(long MovementId, decimal Amount);
+
 public sealed record LandedCostRecord(int? Id, int CompanyId, DateOnly DocumentDate, DateOnly AccountingDate, byte SourceKind, long? SupplierInvoiceId,
     int? PartnerId, decimal Amount, byte AllocationBasis, string? Notes, IReadOnlyList<(long MovementId, decimal? ManualAmount, decimal AllocatedAmount)> Lines,
     byte[]? RowVersion);
@@ -37,6 +39,9 @@ public interface ILandedCostStore
     Task<IReadOnlyList<LandedCostItemDto>> ListAsync(int companyId, byte? status, CancellationToken ct);
 
     Task BeginValidationAsync(int companyId, int id, byte[]? rowVersion, CancellationToken ct);
+
+    /// <summary>Cat a adaugat la fiecare intrare documentele CA validate, de felul dat, ale unei facturi (inv.usp_LandedCost_AllocatedOfInvoice).</summary>
+    Task<IReadOnlyList<LandedCostAllocated>> AllocatedOfInvoiceAsync(int companyId, byte sourceKind, long supplierInvoiceId, CancellationToken ct);
 
     Task<InventorySaved> SetStatusAsync(int companyId, int id, byte status, string? number, decimal? stockAmount, decimal? expenseAmount, byte[]? rowVersion,
         int userId, CancellationToken ct);
@@ -90,6 +95,13 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
             draft.PartnerId, draft.Amount, draft.AllocationBasis, draft.Notes, lines, draft.RowVersion), context.UserId, ct).ConfigureAwait(false);
     }
 
+    public Task<IReadOnlyList<LandedCostAllocated>> AllocatedOfInvoiceAsync(int companyId, byte sourceKind, long supplierInvoiceId, CancellationToken ct) =>
+        store.AllocatedOfInvoiceAsync(companyId, sourceKind, supplierInvoiceId, ct);
+
+    /// <summary>Costul de acum al intrarilor, dupa linia sursa (IStockLedger.InboundCostsAsync).</summary>
+    public async Task<IReadOnlyDictionary<long, decimal>> InboundCostsAsync(int companyId, string sourceModule, IReadOnlyCollection<long> sourceLineIds, CancellationToken ct) =>
+        (await store.TargetsAsync(companyId, [.. sourceLineIds.Distinct()], sourceModule, ct).ConfigureAwait(false)).ToDictionary(t => t.RequestedId, t => t.CostAmount);
+
     public async Task<InventorySaved> ValidateAsync(int companyId, int id, byte[]? rowVersion, CancellationToken ct)
     {
         await store.BeginValidationAsync(companyId, id, rowVersion, ct).ConfigureAwait(false);
@@ -102,7 +114,7 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
         // Tintele se reverifica (intre timp o receptie poate fi stornata), apoi cheile se aduc la zi: ce era in coada tine de recalculare, nu de CA.
         var targets = await store.TargetsAsync(companyId, document.Lines.Select(l => l.MovementId).ToList(), null, ct).ConfigureAwait(false);
         var keys = targets.Select(t => t.Key).Distinct().ToList();
-        await recalculator.RunAsync(companyId, keys, null, ct).ConfigureAwait(false);
+        await recalculator.RunAsync(companyId, keys, null, true, ct).ConfigureAwait(false);
 
         var deltas = document.Lines.ToDictionary(l => l.MovementId, l => Parse(l.AllocatedAmount));
         if (targets.Any(t => t.CostAmount + deltas[t.MovementId] < 0))
@@ -112,7 +124,7 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
         }
 
         var kind = document.SourceKind == 2 ? PriceDifferenceKind : LandedCostKind;
-        var changes = await recalculator.RunAsync(companyId, keys, new CostAttribution(kind, DocumentType, id, document.AccountingDate, deltas), ct)
+        var changes = await recalculator.RunAsync(companyId, keys, new CostAttribution(kind, DocumentType, id, document.AccountingDate, deltas), true, ct)
             .ConfigureAwait(false);
 
         var lines = Split(targets, deltas, changes);
@@ -128,35 +140,33 @@ public sealed class LandedCostService(ILandedCostStore store, CostRecalculator r
 
     /// <summary>
     /// Impartirea efectului intre stoc si cheltuiala, din schimbarile de cost: iesirile (fara perechile transferurilor) sunt Expense, fiecare cu
-    /// miscarea ei; restul ramane pe stoc, pe cheie. Ce nu se regaseste in schimbari (regularizari, lant oprit la limita) ramane pe prima tinta.
+    /// miscarea ei, la fel si ajustarile care nu stau in costul miscarii (regularizarea negativului, costul impus al returului la furnizor); pe stoc,
+    /// fiecare cheie primeste exact cat i s-a schimbat valoarea. Restul fata de suma documentului apare numai cand lantul transferurilor s-a oprit la limita: e
+    /// valoarea aflata intre doua gestiuni si sta pe cheltuiala, de unde o ia recalcularea cheilor ramase in coada (371 = 607).
     /// </summary>
     internal static IReadOnlyList<CostAdjustmentEventLine> Split(IReadOnlyList<LandedCostTarget> targets, IReadOnlyDictionary<long, decimal> deltas,
         IReadOnlyList<CostChange> changes)
     {
         var transferPairs = changes.Where(c => c.Movement.CounterMovementId is not null).Select(c => c.Movement.CounterMovementId!.Value).ToHashSet();
         var targetIds = targets.Select(t => t.MovementId).ToHashSet();
-        var expense = changes.Where(c => !targetIds.Contains(c.Movement.Id) && !transferPairs.Contains(c.Movement.Id) && c.Movement.CounterMovementId is null)
-            .Select(c => new CostAdjustmentEventLine(c.Key.WarehouseId, c.Key.ItemVariantId, c.Movement.Id, -c.Delta, "Expense"))
+        bool IsIssue(CostChange c) => !targetIds.Contains(c.Movement.Id) && !transferPairs.Contains(c.Movement.Id) && c.Movement.CounterMovementId is null;
+        // O miscare se poate schimba de mai multe ori in lantul transferurilor: pe document e o singura linie, cu suma.
+        var expense = changes.GroupBy(c => (c.Key, c.Movement.Id)).Select(g => new CostAdjustmentEventLine(g.Key.Key.WarehouseId, g.Key.Key.ItemVariantId, g.Key.Id,
+                -g.Sum(c => (IsIssue(c) ? c.Delta : 0m) + c.AdjustmentDelta), "Expense"))
             .Where(l => l.Amount != 0)
             .ToList();
-        var expenseIds = expense.Select(e => e.SourceMovementId).ToHashSet();
-        var stock = changes.Where(c => !expenseIds.Contains(c.Movement.Id))
-            .GroupBy(c => c.Key)
-            .Select(g => (Key: g.Key, Amount: g.Sum(c => c.Delta),
-                Movement: targets.FirstOrDefault(t => t.Key == g.Key)?.MovementId ?? g.First().Movement.Id))
+        var stock = changes.GroupBy(c => c.Key)
+            .Select(g => new CostAdjustmentEventLine(g.Key.WarehouseId, g.Key.ItemVariantId, targets.FirstOrDefault(t => t.Key == g.Key)?.MovementId ?? g.First().Movement.Id,
+                g.Sum(c => c.StockDelta), "Stock"))
+            .Where(l => l.Amount != 0)
             .ToList();
-        var stockByKey = stock.ToDictionary(s => s.Key, s => (s.Amount, s.Movement));
-        var first = targets[0];
         var rest = deltas.Values.Sum() - expense.Sum(e => e.Amount) - stock.Sum(s => s.Amount);
         if (rest != 0)
         {
-            stockByKey[first.Key] = stockByKey.TryGetValue(first.Key, out var current) ? (current.Amount + rest, current.Movement) : (rest, first.MovementId);
+            expense.Add(new CostAdjustmentEventLine(targets[0].Key.WarehouseId, targets[0].Key.ItemVariantId, null, rest, "Expense"));
         }
 
-        return stockByKey.Where(s => s.Value.Amount != 0)
-            .Select(s => new CostAdjustmentEventLine(s.Key.WarehouseId, s.Key.ItemVariantId, s.Value.Movement, s.Value.Amount, "Stock"))
-            .Concat(expense)
-            .ToList();
+        return [.. stock, .. expense];
     }
 
     public static ErpException NotFound() => ErpException.NotFound("INV_LANDED_COST_NOT_FOUND", "Documentul de costuri adăugate nu există în firma curentă.");

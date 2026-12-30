@@ -10981,6 +10981,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/invoices/credit-notes/rebate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GenerateSupplierRebateNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/invoices/advance": {
         parameters: {
             query?: never;
@@ -29858,6 +29874,12 @@ export interface components {
             transactionTypeId: number;
             picks: components["schemas"]["GenerationPick"][];
         };
+        GenerateSupplierRebateNote: {
+            /** Format: int32 */
+            transactionTypeId: null | number;
+            picks: components["schemas"]["RebatePick"][];
+            header: components["schemas"]["InvoiceHeaderInput"];
+        };
         GenerateSupplierReturn: {
             /** Format: date */
             returnDate: null | string;
@@ -37652,7 +37674,27 @@ export interface components {
         };
         RebateAgreementStatus: number;
         RebateBasis: number;
+        RebateDocumentDto: {
+            /** Format: int64 */
+            invoiceId: number;
+            docKind: components["schemas"]["SupplierInvoiceKind"];
+            number: null | string;
+            supplierDocNo: string;
+            /** Format: date */
+            documentDate: string;
+            status: components["schemas"]["SupplierInvoiceStatus"];
+            /** Format: decimal */
+            netAmount: string;
+        };
         RebatePeriodKind: number;
+        RebatePick: {
+            /** Format: int64 */
+            invoiceId: number;
+            /** Format: int64 */
+            invoiceLineId: number;
+            /** Format: decimal */
+            netAmount: string;
+        };
         RebateSettlementDto: {
             /** Format: int64 */
             id: number;
@@ -46138,6 +46180,7 @@ export interface components {
             schedule: components["schemas"]["InvoiceScheduleDto"][];
             splits?: null | components["schemas"]["InvoiceSplitDto"][];
             matches?: null | components["schemas"]["InvoiceMatchDto"][];
+            rebateDocuments?: null | components["schemas"]["RebateDocumentDto"][];
         };
         SupplierInvoiceHeaderDto: {
             /** Format: int64 */
@@ -46288,6 +46331,10 @@ export interface components {
              * @default 0
              */
             receiptNetAmountRon: string;
+            /** Format: decimal */
+            costAdjustmentRon?: null | string;
+            /** Format: int32 */
+            goodsWarehouseId?: null | number;
         };
         SupplierInvoiceLineInput: {
             /** Format: int64 */
@@ -93249,6 +93296,66 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GenerateSupplierRebateNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateSupplierRebateNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierInvoiceSaved"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

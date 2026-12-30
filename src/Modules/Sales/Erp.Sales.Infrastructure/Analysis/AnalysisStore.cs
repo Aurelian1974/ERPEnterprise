@@ -340,8 +340,10 @@ public sealed class SalesFactEvents(IDbSession session, ISalesAnalysisStore stor
     {
         session.RequireTransaction();
         ArgumentNullException.ThrowIfNull(evt);
-        var lines = evt.Lines.Where(l => l.SourceMovementId is not null && l.Amount != 0m)
-            .GroupBy(l => l.SourceMovementId!.Value).Select(g => new CostAdjustmentShare(g.Key, g.Sum(l => l.Amount))).ToList();
+        // Costul vanzarii: la felurile 1 si 2 liniile poarta schimbarea valorii stocului, deci costul se schimba invers; la 3 si 4, numai liniile de cheltuiala.
+        var stockChange = evt.AdjustmentKind is 1 or 2;
+        var lines = evt.Lines.Where(l => l.SourceMovementId is not null && l.Amount != 0m && (stockChange || l.TargetKind == "Expense"))
+            .GroupBy(l => l.SourceMovementId!.Value).Select(g => new CostAdjustmentShare(g.Key, g.Sum(l => stockChange ? -l.Amount : l.Amount))).ToList();
         if (lines.Count > 0)
         {
             await store.ApplyCostAdjustmentAsync(evt.CompanyId, evt.EventId, evt.AdjustmentKind, evt.AccountingDate, lines, ct).ConfigureAwait(false);

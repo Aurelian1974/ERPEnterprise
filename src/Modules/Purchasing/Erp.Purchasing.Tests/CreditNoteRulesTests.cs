@@ -61,4 +61,27 @@ public sealed class CreditNoteRulesTests
             Assert.Equal(allowed ? null : InvoiceErrorCodes.CreditQtyExceeded, Refusal(fromReturn)?.Code);
         }
     }
+
+    /// <summary>
+    /// Două linii ale facturii din aceeași linie de NIR, cu 10 bucăți rămase de facturat: potrivirea compară fiecare linie cu toate cele 10, deci numai suma lor spune
+    /// dacă s-a facturat în plus. A treia linie, din alt NIR (5 din 5, preț greșit), nu intră în sumă.
+    /// </summary>
+    [Theory]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    [InlineData(6, 4, false)]
+    [InlineData(6, 3, false)]
+    [InlineData(8, 8, true)]
+    [InlineData(14, 0, true)]
+    public void Goods_are_invoiced_in_excess_when_all_the_lines_of_the_receipt_line_exceed_it(int first, int second, bool excess)
+    {
+        static SupplierInvoiceLineDto Line(long id, decimal qty) => new(id, (short)id, InvoiceLineKind.Goods, 1, "V", "Articol", 1, true, 1, "BUC", 1m, qty, qty, 12m, 0m, qty * 12m,
+            qty * 12m, 1, "S", 21m, "A", 100m, 0m, 0m, 0m, null, null, null, null, null, null, null);
+        static InvoiceMatchDto Match(long lineId, long receiptLineId, decimal qtyDiff, InvoiceMatchResult result) =>
+            new(lineId, lineId, null, receiptLineId, 0m, null, 10m, 12m, qtyDiff, 0m, result, MatchDecision.CreditNoteRequested, null, null, null, null);
+        SupplierInvoiceLineDto[] lines = [Line(1, first), Line(2, second), Line(3, 5m)];
+        InvoiceMatchDto[] matches = [Match(1, 7, first - 10m, InvoiceMatchResult.QuantityDifference), Match(2, 7, second - 10m, InvoiceMatchResult.QuantityDifference),
+            Match(3, 8, 0m, InvoiceMatchResult.PriceDifference)];
+
+        Assert.Equal([excess, excess, false], matches.Select(m => CreditNoteRules.OverInvoiced(lines, matches, m)));
+    }
 }

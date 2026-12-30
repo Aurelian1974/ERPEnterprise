@@ -84,7 +84,11 @@ public sealed record StockMovementDto(long Id, long PostingSeq, DateOnly Movemen
     string VariantCode, string MovementTypeCode, string QtyBase, string UnitCost, string CostAmount, string? BalanceQty, string SourceModule,
     string SourceDocumentType, long SourceDocumentId, string? SourceDocumentNumber, string? ReasonCode, bool IsForcedNegative, long? ReversalOfId);
 
-/// <summary>O linie a unei ajustari de cost: cheia, miscarea afectata (iesirea, pentru marja din Vanzari V7), suma si tinta (Stock sau Expense).</summary>
+/// <summary>
+/// O linie a unei ajustari de cost: cheia, miscarea afectata (iesirea, pentru marja din Vanzari V7), suma si tinta (Stock sau Expense). La recalculare si la
+/// regularizarea negativului (felurile 1 si 2) suma e schimbarea valorii stocului, deci costul iesirii se schimba invers; la costul adaugat si la diferenta de pret
+/// (3 si 4) fiecare linie poarta schimbarea tintei ei: liniile Expense, cresterea costului iesirilor.
+/// </summary>
 public sealed record CostAdjustmentEventLine(int WarehouseId, int ItemVariantId, long? SourceMovementId, decimal Amount, string TargetKind);
 
 /// <summary>

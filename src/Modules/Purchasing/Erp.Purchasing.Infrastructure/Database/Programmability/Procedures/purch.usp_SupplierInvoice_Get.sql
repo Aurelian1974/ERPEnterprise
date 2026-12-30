@@ -3,8 +3,11 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierInvoice_Get
     @Id        bigint
 AS
 BEGIN
-    -- Factura de furnizor (02.04, A5 3.2–3.4): antetul, liniile (cu numarul documentului sursa), totalurile pe cota si scadentele; doar din firma data.
-    -- CreditReason (nota de credit din factura pe linii venite din NIR, A5 4.11): 1 = facturat in plus, 2 = se refactureaza.
+    -- Factura de furnizor (02.04, A5 3.2–3.4): antetul, liniile (cu numarul documentului sursa), totalurile pe cota, scadentele, repartizarile, potrivirea si, la
+    -- reducerile de pret, celelalte documente ale lor; doar din firma data. [Status] 9 = anulata; IsInternalReversal 1 = stornarea interna.
+    -- CreditReason (nota de credit din factura, A5 4.11): 1 = facturat in plus, 2 = se refactureaza, 3 = reducere de pret (R212); CostAdjustmentRon = corectia de cost a
+    -- marfii facuta la validare de linia notei de reducere. GoodsWarehouseId = gestiunea in care a intrat marfa liniei: a NIR-ului ei sau, pe nota de reducere, a NIR-ului
+    -- liniei de factura reduse (primul, cand factura a sosit inaintea marfii); core.DocumentLink.State 2 = legatura activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -22,7 +25,8 @@ BEGIN
            l.UomFactor, l.Qty, l.QtyBase, l.UnitPrice, l.DiscountPct, l.NetAmount, l.NetAmountRon, l.VatRateId, vr.Code AS VatRateCode, vr.[Percent] AS VatPercent,
            l.VatOperationType, l.DeductiblePct, l.VatAmount, l.VatAmountRon, l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType, l.SourceDocumentId,
            l.SourceLineId, COALESCE(gr.Number, po.Number, si.Number, rt.Number) AS SourceNumber, l.Notes, l.AdvanceInvoiceId,
-           l.NonStockAssetKind, l.AssetReleaseReason, l.ReceiptNetAmountRon
+           l.NonStockAssetKind, l.AssetReleaseReason, l.ReceiptNetAmountRon, l.CostAdjustmentRon,
+           COALESCE(gr.WarehouseId, rw.WarehouseId) AS GoodsWarehouseId
     FROM purch.SupplierInvoiceLine AS l
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
@@ -33,6 +37,17 @@ BEGIN
     LEFT JOIN purch.PurchaseOrder AS po ON l.SourceDocumentType = 'Purchasing.PurchaseOrder' AND po.Id = l.SourceDocumentId
     LEFT JOIN purch.SupplierInvoice AS si ON l.SourceDocumentType = 'Purchasing.SupplierInvoice' AND si.Id = l.SourceDocumentId
     LEFT JOIN purch.SupplierReturn AS rt ON l.SourceDocumentType = 'Purchasing.SupplierReturn' AND rt.Id = l.SourceDocumentId
+    OUTER APPLY (SELECT TOP (1) x.WarehouseId
+                 FROM (SELECT g.WarehouseId, g.Id
+                       FROM purch.SupplierInvoiceLine AS sl JOIN purch.GoodsReceipt AS g ON g.Id = sl.SourceDocumentId AND g.CompanyId = @CompanyId
+                       WHERE sl.Id = l.SourceLineId AND sl.SourceDocumentType = 'Purchasing.GoodsReceipt'
+                       UNION ALL
+                       SELECT g.WarehouseId, g.Id
+                       FROM core.DocumentLink AS d JOIN purch.GoodsReceipt AS g ON g.Id = d.DestDocumentId AND g.CompanyId = @CompanyId
+                       WHERE d.CompanyId = @CompanyId AND d.SourceDocumentType = 'Purchasing.SupplierInvoice' AND d.SourceLineId = l.SourceLineId
+                         AND d.ConsumptionGroup = 'RECEIVE' AND d.DestDocumentType = 'Purchasing.GoodsReceipt' AND d.State = 2) AS x
+                 WHERE l.SourceDocumentType = 'Purchasing.SupplierInvoice' AND l.CostAdjustmentRon IS NOT NULL
+                 ORDER BY x.Id) AS rw
     WHERE l.InvoiceId = @Id AND i.CompanyId = @CompanyId
     ORDER BY l.LineNumber;
 
@@ -64,4 +79,20 @@ BEGIN
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId
     WHERE l.InvoiceId = @Id AND i.CompanyId = @CompanyId
     ORDER BY l.LineNumber;
+
+    -- Reducerile de pret (CreditReason 3) nu sunt in core.DocumentLink, deci fisa le ia de aici: pe factura, notele care o reduc; pe nota, facturile reduse.
+    SELECT o.Id AS InvoiceId, o.DocKind, o.Number, o.SupplierDocNo, o.DocumentDate, o.[Status], SUM(x.NetAmount) AS NetAmount
+    FROM (SELECT nl.InvoiceId AS OtherId, nl.NetAmount
+          FROM purch.SupplierInvoiceLine AS l
+          JOIN purch.SupplierInvoiceLine AS nl ON nl.SourceDocumentType = 'Purchasing.SupplierInvoice' AND nl.SourceLineId = l.Id
+          JOIN purch.SupplierInvoice AS n ON n.Id = nl.InvoiceId AND n.CreditReason = 3 AND n.IsInternalReversal = 0 AND n.[Status] <> 9
+          WHERE l.InvoiceId = @Id
+          UNION ALL
+          SELECT nl.SourceDocumentId, nl.NetAmount
+          FROM purch.SupplierInvoice AS n
+          JOIN purch.SupplierInvoiceLine AS nl ON nl.InvoiceId = n.Id AND nl.SourceDocumentType = 'Purchasing.SupplierInvoice'
+          WHERE n.Id = @Id AND n.CompanyId = @CompanyId AND n.CreditReason = 3 AND n.IsInternalReversal = 0) AS x
+    JOIN purch.SupplierInvoice AS o ON o.Id = x.OtherId AND o.CompanyId = @CompanyId
+    GROUP BY o.Id, o.DocKind, o.Number, o.SupplierDocNo, o.DocumentDate, o.[Status]
+    ORDER BY o.Id;
 END;

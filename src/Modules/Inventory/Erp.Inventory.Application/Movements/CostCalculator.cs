@@ -8,7 +8,8 @@ public readonly record struct CostKey(int WarehouseId, int? DepotId, int ItemVar
 
 /// <summary>Starea de cost citita pentru un apel (inv.usp_StockCost_Load): cheile blocate, straturile si datele stornarilor.</summary>
 public sealed record CostLoad(IReadOnlyDictionary<CostKey, CostKeyState> Keys, IReadOnlyDictionary<long, CostLayerState> Layers,
-    IReadOnlyDictionary<long, decimal> ReversalAmounts, IReadOnlyList<(long OutboundMovementId, long LayerId, decimal Qty, decimal Value)> ReversalConsumptions);
+    IReadOnlyDictionary<long, (decimal Amount, decimal InStockAdjustment)> ReversalAmounts,
+    IReadOnlyList<(long OutboundMovementId, long LayerId, decimal Qty, decimal Value)> ReversalConsumptions);
 
 /// <summary>O linie de inregistrat: cererea, randul din apel si, la stornare, miscarea stornata.</summary>
 public sealed record CostedPostingLine(int Row, StockMovementRequest Request, long? ReversalOfId, int? CounterRow);
@@ -66,7 +67,8 @@ public static class CostCalculator
                     key.Layers.Add(layer);
                 }
 
-                reversal = new CostReversal(load.ReversalAmounts[original], consumptions, r.QtyBase < 0 ? inbound : []);
+                var (amount, adjustment) = load.ReversalAmounts[original];
+                reversal = new CostReversal(amount, consumptions, r.QtyBase < 0 ? inbound : []) { OriginalAdjustment = adjustment };
             }
 
             CostCounter? counter = null;

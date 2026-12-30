@@ -174,7 +174,32 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
             return 0;
         }
 
-        var modules = request.Targets.Select(t => t.SourceModule).Distinct().ToList();
+        // La repartizarea manuala cu toate sumele date, o intrare vizata de mai multe linii ale documentului (doua linii de factura din aceeasi linie de receptie) se
+        // corecteaza o data, cu suma lor, iar cele fara suma ies. In rest cererea merge neschimbata la documentul CA, care isi face verificarile.
+        var manual = request.Basis == AllocationBasis.Manual && request.Targets.All(t => t.ManualAmountRon is not null);
+        IReadOnlyList<InboundCostTarget> targets = !manual
+            ? request.Targets
+            : [.. request.Targets.GroupBy(t => (t.SourceModule, t.SourceLineId))
+                .Select(g => new InboundCostTarget(g.Key.SourceModule, g.Key.SourceLineId, g.Sum(t => t.ManualAmountRon))).Where(t => t.ManualAmountRon != 0m)];
+        if (targets.Count == 0)
+        {
+            return 0;
+        }
+
+        // Un document CA nu poate avea suma 0 (CK_LandedCost_Amount): corectiile care se compenseaza intre ele fac doua, cele cu plus si cele cu minus.
+        if (manual && request.AmountRon == 0m && targets.Sum(t => t.ManualAmountRon ?? 0m) == 0m)
+        {
+            var first = 0;
+            foreach (var side in targets.GroupBy(t => t.ManualAmountRon > 0m).OrderByDescending(g => g.Key))
+            {
+                var id = await AdjustInboundCostAsync(request with { Targets = [.. side], AmountRon = side.Sum(t => t.ManualAmountRon ?? 0m) }, ct).ConfigureAwait(false);
+                first = first == 0 ? id : first;
+            }
+
+            return first;
+        }
+
+        var modules = targets.Select(t => t.SourceModule).Distinct().ToList();
         if (modules.Count != 1)
         {
             throw new ErpException(ErpErrorKind.Validation, "INV_LANDED_COST_TARGET_INVALID", "Liniile vizate de costul adăugat trebuie să fie din același modul.");
@@ -182,7 +207,7 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
 
         var saved = await landedCosts.SaveAsync(request.CompanyId, new Costing.LandedCostDraft(null, request.AccountingDate, request.AccountingDate,
             (byte)request.Kind, request.SupplierInvoiceId, null, request.AmountRon, (byte)request.Basis, null, modules[0],
-            request.Targets.Select(t => (t.SourceLineId, t.ManualAmountRon)).ToList(), null), ct).ConfigureAwait(false);
+            targets.Select(t => (t.SourceLineId, t.ManualAmountRon)).ToList(), null), ct).ConfigureAwait(false);
         if (request.ValidateImmediately)
         {
             await landedCosts.ValidateAsync(request.CompanyId, saved.Id, null, ct).ConfigureAwait(false);
@@ -190,6 +215,28 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
 
         return saved.Id;
     }
+
+    public async Task ReverseInboundCostAsync(InboundCostReversalRequest request, CancellationToken ct)
+    {
+        if (!IsEnabled)
+        {
+            return;
+        }
+
+        // Pe miscari, nu pe liniile sursa: corectia se intoarce exact unde s-a facut. Suma fiecarui document e a semnului lui, deci nu e niciodata 0.
+        var allocated = await landedCosts.AllocatedOfInvoiceAsync(request.CompanyId, (byte)request.Kind, request.SupplierInvoiceId, ct).ConfigureAwait(false);
+        foreach (var side in allocated.Where(a => a.Amount != 0m).GroupBy(a => a.Amount > 0m).OrderByDescending(g => g.Key))
+        {
+            var targets = side.Select(a => (a.MovementId, (decimal?)-a.Amount)).ToList();
+            var saved = await landedCosts.SaveAsync(request.CompanyId, new Costing.LandedCostDraft(null, request.AccountingDate, request.AccountingDate, (byte)request.Kind,
+                request.ReversalInvoiceId, null, -side.Sum(a => a.Amount), (byte)AllocationBasis.Manual, null, null, targets, null), ct).ConfigureAwait(false);
+            await landedCosts.ValidateAsync(request.CompanyId, saved.Id, null, ct).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<IReadOnlyDictionary<long, decimal>> InboundCostsAsync(int companyId, string sourceModule, IReadOnlyCollection<long> sourceLineIds, CancellationToken ct) =>
+        IsEnabled && sourceLineIds.Count > 0 ? await landedCosts.InboundCostsAsync(companyId, sourceModule, sourceLineIds, ct).ConfigureAwait(false)
+            : new Dictionary<long, decimal>();
 
     /// <summary>Rezervarea unei linii (S5 3.2, 6); fara Stocuri licentiat nu rezerva nimic.</summary>
     public Task<ReservationResult> ReserveAsync(ReservationRequest request, CancellationToken ct) =>

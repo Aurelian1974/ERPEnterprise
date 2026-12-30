@@ -95,6 +95,10 @@ public sealed class LandedCostStore(IDbSession session) : ILandedCostStore
         Translated(() => session.Connection.ExecuteAsync(session.Proc("inv.usp_LandedCost_BeginValidation",
             new { CompanyId = companyId, Id = id, RowVersion = rowVersion }, ct)));
 
+    public async Task<IReadOnlyList<LandedCostAllocated>> AllocatedOfInvoiceAsync(int companyId, byte sourceKind, long supplierInvoiceId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<LandedCostAllocated>(session.Proc("inv.usp_LandedCost_AllocatedOfInvoice",
+            new { CompanyId = companyId, SourceKind = sourceKind, SupplierInvoiceId = supplierInvoiceId }, ct)).ConfigureAwait(false)];
+
     public Task<InventorySaved> SetStatusAsync(int companyId, int id, byte status, string? number, decimal? stockAmount, decimal? expenseAmount,
         byte[]? rowVersion, int userId, CancellationToken ct) =>
         Translated(() => session.Connection.QuerySingleAsync<InventorySaved>(session.Proc("inv.usp_LandedCost_SetStatus", new

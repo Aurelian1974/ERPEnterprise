@@ -154,6 +154,63 @@ public sealed class CostEngineTests
         Assert.Equal(9m, Assert.Single(back.Adjustments).Amount);   // 63 in stoc, 72 cerut furnizorului
     }
 
+    [Theory]
+    [Trait("Criteriu", "02.05-S3-3.2")]
+    [InlineData(CostMethod.Fifo)]
+    [InlineData(CostMethod.Average)]
+    public void Reversing_a_return_to_the_supplier_takes_back_its_adjustment_too(CostMethod method)
+    {
+        // Returul a 6 bucati la 12, din 6 bucati de 63 de lei: ajustarea de 9 se intoarce cu el, deci cheia si straturile revin la 63.
+        var key = new CostKeyState { Method = method };
+        Post(key, 3, 10);
+        Post(key, 3, 11, 1);
+        var back = Post(key, -6, 12m, 2);
+        var undone = CostEngine.Apply(key, new CostLine(500, 6, Day.AddDays(3), 500, null, null,
+            new CostReversal(back.Amount, back.Consumptions.Select(c => (c.Layer, c.Qty, c.Value)).ToList(), (CostLayerState?)null)
+            {
+                OriginalAdjustment = back.Adjustments.Sum(a => a.Amount),
+            }), TestPrecision.Default);
+
+        Assert.Equal((72m, -9m), (undone.Amount, Assert.Single(undone.Adjustments).Amount));
+        Assert.Equal((6m, 63m), (key.Qty, key.Value));
+        if (method == CostMethod.Fifo)
+        {
+            Assert.Equal(key.Value, key.Layers.Sum(l => l.ValueRemaining));
+        }
+    }
+
+    [Fact]
+    [Trait("Criteriu", "02.05-S3-A7")]
+    public void The_regularization_at_average_cost_goes_to_the_issue_that_left_the_key_negative()
+    {
+        // Iesirea inregistrata intr-un apel dinainte vine cu starea cheii.
+        var loaded = new CostKeyState { Method = CostMethod.Average, Qty = -2, Value = -20, LastUnitCost = 10, LastNegativeMovementId = 77 };
+        var adjustment = Assert.Single(Post(loaded, 10, 12).Adjustments);
+        Assert.Equal((77L, (int?)null, -4m), (adjustment.MovementId!.Value, adjustment.MovementRow, adjustment.Amount));
+
+        // Stornarea unei receptii din care s-a vandut lasa cheia pe minus: regularizarea e a ei, nu a vanzarii de dinainte.
+        var key = new CostKeyState { Method = CostMethod.Average };
+        var receipt = Post(key, 10, 10);
+        Post(key, -4, day: 1);
+        CostEngine.Apply(key, new CostLine(500, -10, Day.AddDays(2), 500, null, null, new CostReversal(receipt.Amount, [], (CostLayerState?)null)), TestPrecision.Default);
+        Assert.Equal((-4m, -40m), (key.Qty, key.Value));
+        adjustment = Assert.Single(Post(key, 10, 12, 3).Adjustments);
+        Assert.Equal((500, -8m), (adjustment.MovementRow!.Value, adjustment.Amount));
+        Assert.Equal((6m, 72m), (key.Qty, key.Value));
+
+        // Cheia ajunsa pe minus la straturi, cu o vanzare sau cu un retur la cost impus, si trecuta apoi la CMP.
+        foreach (var imposed in new decimal?[] { null, 10m })
+        {
+            var layered = new CostKeyState { Method = CostMethod.Fifo };
+            Post(layered, 10, 10);
+            var sale = CostEngine.Apply(layered, new CostLine(700, -12, Day.AddDays(1), 700, imposed), TestPrecision.Default);
+            Assert.Equal(-120m, sale.Amount);
+            CostEngine.ChangeMethod(layered, CostMethod.Average, Day.AddDays(2), 700, 700);
+            adjustment = Assert.Single(Post(layered, 10, 12, 3).Adjustments);
+            Assert.Equal((700, -4m), (adjustment.MovementRow!.Value, adjustment.Amount));
+        }
+    }
+
     [Fact]
     public void Other_issues_ignore_an_inbound_unit_cost()
     {

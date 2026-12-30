@@ -287,6 +287,7 @@ internal sealed class DecideInvoiceDifferenceHandler(ISupplierInvoiceStore store
             [new AccountingComponent(component, amountRon, amountRon)
             {
                 PartnerId = h.PartnerId, ItemId = line.ItemId, CostCenterId = line.CostCenterId ?? h.CostCenterId, ProjectId = line.ProjectId ?? h.ProjectId,
+                WarehouseId = component == "StockDirect" ? line.GoodsWarehouseId : null,
                 SourceLineRef = match.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
             }])
         {

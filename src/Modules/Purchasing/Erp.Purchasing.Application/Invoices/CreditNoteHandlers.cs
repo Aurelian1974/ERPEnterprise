@@ -63,8 +63,8 @@ internal static class CreditNoteRules
             && !creditedInvoices.ContainsKey(l.Id)) is { } line)
         {
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditInvoiceRequired,
-                $"Furnizorul aplică TVA la încasare, iar linia {line.LineNumber} a notei de credit nu are factura din care se scade TVA-ul. Faceți nota din factură (FS-FF) "
-                + "sau din returul mărfii facturate (FS-RT).");
+                $"Furnizorul aplică TVA la încasare, iar linia {line.LineNumber} a notei de credit nu are factura din care se scade TVA-ul. Faceți nota din factură (FS-FF), "
+                + "din returul mărfii facturate (FS-RT) sau, la o reducere de preț, din liniile facturii (FS-MAN).");
         }
     }
 
@@ -99,7 +99,8 @@ internal static class CreditNoteRules
 
     /// <summary>
     /// Regulile pe cantitate ale notei de credit (A5 4.11; R210, livrarea 2), la generare, la salvare și la validare. <paramref name="lines"/> = liniile notei, cu
-    /// cantitatea de bază; <paramref name="context"/> = cantitățile surselor lor. Linia venită din NIR rămâne la prețul și reducerea facturii, cu oricare motiv
+    /// cantitatea de bază; <paramref name="context"/> = cantitățile surselor lor. Nota de reducere de preț (R212) nu creditează cantitate, deci are numai regulile ei
+    /// (PriceRebates), cât are cel puțin o linie de factură. Linia venită din NIR rămâne la prețul și reducerea facturii, cu oricare motiv
     /// (53425): altfel nota ar scădea de pe 408 altă valoare decât a pus factura pentru aceeași marfă.
     /// FS-FF: motivul e obligatoriu numai dacă nota are cel puțin o linie de factură venită din NIR (53423); liniile fără NIR nu au reguli noi. „Facturat în plus”:
     /// cel mult facturat − recepționat − creditat deja (53424). „Se refacturează”: toată cantitatea liniei, pe o linie fără altă notă de credit și fără marfă
@@ -115,6 +116,11 @@ internal static class CreditNoteRules
             .GroupBy(l => (l.SourceDocumentType!, l.SourceLineId!.Value))
             .Select(g => (Source: sources[g.Key], Qty: g.Sum(l => Math.Abs(l.QtyBase)), Lines: g.ToList())).ToList();
 
+        if (reason == CreditNoteReason.PriceRebate)
+        {
+            return credited.Exists(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice) ? reason : null;
+        }
+
         var fromReceipt = credited.Where(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && x.Source.ReceiptLineId is not null).ToList();
         if (fromReceipt.Count > 0 && reason is not (CreditNoteReason.OverInvoiced or CreditNoteReason.ToBeReinvoiced))
         {
@@ -128,8 +134,8 @@ internal static class CreditNoteRules
         {
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
                 $"Linia {before.LineNumber} a facturii {before.DocumentNumber} a fost facturată înaintea mărfii (NIR-ul s-a făcut din factură); „se refacturează” se face numai "
-                + "pe liniile de factură venite din NIR. Pentru marfa returnată folosiți nota de credit din retur (FS-RT), iar pentru o reducere de preț, nota de credit "
-                + "manuală (FS-MAN).");
+                + "pe liniile de factură venite din NIR. Pentru marfa returnată folosiți nota de credit din retur (FS-RT), iar pentru o reducere de preț, motivul "
+                + "„reducere de preț” (FS-MAN).");
         }
 
         foreach (var (source, qty, noteLines) in fromReceipt)
@@ -139,7 +145,7 @@ internal static class CreditNoteRules
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
                     $"{line}: nota de credit păstrează prețul ({Qty(source.UnitPrice)}) și reducerea ({Qty(source.DiscountPct)}%) de pe factură. Pentru o reducere de preț "
-                    + "folosiți nota de credit manuală (FS-MAN).");
+                    + "alegeți motivul „reducere de preț” (FS-MAN).");
             }
 
             if (reason == CreditNoteReason.OverInvoiced)
@@ -150,7 +156,7 @@ internal static class CreditNoteRules
                     throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditQtyExceeded,
                         $"{line}: ca „facturat în plus” se pot credita cel mult {Qty(limit)} (facturat {Qty(source.QtyBase)}, recepționat {Qty(source.LinkedQtyBase)}, "
                         + $"creditat deja {Qty(source.CreditedQtyBase)}). Pentru marfa returnată folosiți nota de credit din retur (FS-RT), iar pentru o reducere de preț, "
-                        + "nota de credit manuală (FS-MAN).");
+                        + "motivul „reducere de preț” (FS-MAN).");
                 }
 
                 continue;
@@ -160,6 +166,13 @@ internal static class CreditNoteRules
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
                     $"{line} are deja o notă de credit; „se refacturează” se face numai pe o linie întreagă, necreditată.");
+            }
+
+            // Nota ar credita toată valoarea facturii, deși o parte s-a redus deja (R212).
+            if (source.RebateAmount != 0m)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} are deja o reducere de preț; stornați întâi nota de reducere, apoi creditați linia ca „se refacturează”.");
             }
 
             if (source.ReturnedQtyBase != 0m)
@@ -179,7 +192,7 @@ internal static class CreditNoteRules
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
                     $"{line}: „se refacturează” creditează toată cantitatea liniei ({Qty(source.QtyBase)}). Pentru o parte din cantitate folosiți „facturat în plus”, "
-                    + "nota de credit din retur (FS-RT) sau nota de credit manuală (FS-MAN).");
+                    + "nota de credit din retur (FS-RT) sau, la o reducere de preț, motivul „reducere de preț” (FS-MAN).");
             }
         }
 
@@ -215,7 +228,7 @@ internal static class CreditNoteRules
                     $"Linia {source.LineNumber} a facturii {source.DocumentNumber} (facturată înaintea mărfii): marfa returnată se creditează o singură dată, din factură sau "
                     + $"din retur; se mai pot credita cel mult {Qty(limit)} (facturat {Qty(source.QtyBase)}, recepționat {Qty(source.ReceivedAfterQtyBase)}, returnat "
                     + $"{Qty(source.ReturnedQtyBase)}, creditat deja din factură {Qty(source.CreditedQtyBase)}, din retur {Qty(source.ReturnCreditedQtyBase)}). Pentru o "
-                    + "reducere de preț folosiți nota de credit manuală (FS-MAN).");
+                    + "reducere de preț alegeți motivul „reducere de preț” (FS-MAN).");
             }
         }
 
@@ -279,22 +292,45 @@ internal static class CreditNoteRules
         }
     }
 
+    /// <summary>
+    /// Închide cererile de notă de credit de pe liniile creditate (<paramref name="lineIds"/>); cele de pe alte linii ale facturii rămân, fiindcă nota nu le acoperă (R212).
+    /// Reducerea de preț (<paramref name="priceOnly"/>) lasă deschise cererile liniilor cu marfă facturată în plus: aceea rămâne pe 408 până la nota pe cantitate.
+    /// </summary>
     public static async Task CloseRequestsAsync(ISupplierInvoiceStore store, PurchaseSettingsDto settings, IOutbox outbox, ICurrentContext context, long invoiceId,
-        string creditNoteNumber, CancellationToken ct)
+        IReadOnlyCollection<long> lineIds, bool priceOnly, string creditNoteNumber, CancellationToken ct)
     {
         var invoice = await store.GetAsync(context.CompanyId, invoiceId, ct).ConfigureAwait(false);
-        if (invoice is null || invoice.Header.Status != SupplierInvoiceStatus.Validated
-            || !(invoice.Matches ?? []).Any(m => m.Decision == MatchDecision.CreditNoteRequested))
+        var closed = invoice?.Header.Status != SupplierInvoiceStatus.Validated ? []
+            : (invoice.Matches ?? []).Where(m => m.Decision == MatchDecision.CreditNoteRequested && lineIds.Contains(m.LineId)
+                && !(priceOnly && OverInvoiced(invoice.Lines, invoice.Matches!, m))).Select(m => m.LineId).ToHashSet();
+        if (invoice is null || closed.Count == 0)
         {
             return;
         }
 
-        var status = await store.CloseCreditRequestsAsync(context.CompanyId, invoiceId, $"Notă de credit {creditNoteNumber}", context.UserId, ct).ConfigureAwait(false);
+        var status = await store.CloseCreditRequestsAsync(context.CompanyId, invoiceId, closed, $"Notă de credit {creditNoteNumber}", context.UserId, ct)
+            .ConfigureAwait(false);
         var h = invoice.Header;
-        var decisions = (invoice.Matches ?? []).Select(m => m.Decision == MatchDecision.CreditNoteRequested ? MatchDecision.CorrectedByDocument : m.Decision);
+        var decisions = (invoice.Matches ?? []).Select(m => closed.Contains(m.LineId) ? MatchDecision.CorrectedByDocument : m.Decision);
         var reason = InvoiceControlRules.BlockReason(settings, status, decisions, InvoiceControlRules.ApprovalRequired(invoice, settings) && h.ApprovalStatus != 2,
             h.PaymentBlockReason == 3 ? null : h.PaymentBlockReason);
         await PaymentBlocks.ApplyAsync(store, outbox, context, invoiceId, h.PaymentBlockReason, reason, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Diferența de cantitate e marfă facturată în plus numai dacă toate liniile facturii din aceeași linie de NIR depășesc cantitatea rămasă de facturat la potrivire
+    /// (cantitatea liniei − QtyDiff). O linie de 6 și una de 4 din 10 primite au fiecare diferență, dar nu e nimic în plus.
+    /// </summary>
+    internal static bool OverInvoiced(IReadOnlyList<SupplierInvoiceLineDto> lines, IReadOnlyList<InvoiceMatchDto> matches, InvoiceMatchDto match)
+    {
+        if (match.Result != InvoiceMatchResult.QuantityDifference)
+        {
+            return false;
+        }
+
+        var siblings = matches.Where(m => m.ReceiptLineId == match.ReceiptLineId).Select(m => m.LineId).ToHashSet();
+        var open = lines.Single(l => l.Id == match.LineId).QtyBase - match.QtyDiff;
+        return lines.Where(l => siblings.Contains(l.Id)).Sum(l => l.QtyBase) > open;
     }
 }
 
@@ -309,6 +345,8 @@ internal sealed class GenerateSupplierCreditNoteValidator : AbstractValidator<Ge
         RuleFor(x => x).Must(x => x.Picks.Select(p => p.SourceDocumentType).Distinct().Count() <= 1)
             .WithMessage("Nota de credit preia fie linii de factură (FS-FF), fie linii de retur (FS-RT).").OverridePropertyName("Picks");
         RuleFor(x => x.Header).SetValidator(new InvoiceHeaderValidator());
+        RuleFor(x => x.Header.CreditReason).NotEqual(CreditNoteReason.PriceRebate)
+            .WithMessage("Reducerea de preț se generează cu valoarea ei pe liniile facturii, nu cu o cantitate.");
     }
 }
 
@@ -316,8 +354,8 @@ internal sealed class GenerateSupplierCreditNoteValidator : AbstractValidator<Ge
 /// Nota de credit din factură (FS-FF) sau din retur (FS-RT), A5 4.11: liniile alese, cu cantitatea cu minus, prețul, reducerea, cota și tipul TVA din sursă; legăturile CREDIT
 /// rămân în ciornă până la validare. FS-FF ține minte factura corectată (ReversedInvoiceId), pentru partida F3.
 /// </summary>
-internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, IPrecisionService precision,
-    ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierCreditNote, SupplierInvoiceSaved>
+internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, PriceRebates rebates,
+    IPrecisionService precision, ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierCreditNote, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(GenerateSupplierCreditNote request, CancellationToken cancellationToken)
     {
@@ -359,8 +397,9 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
         // Motivul și limitele pe cantitate (R210, livrarea 2); la „se refacturează” linia notei poartă, cu minus, TVA-ul și valoarea NIR-ului de pe linia facturii.
         var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(rows.Select(r => ((string?)r.SourceDocumentType, (long?)r.SourceLineId))), null,
             cancellationToken).ConfigureAwait(false);
-        var reason = CreditNoteRules.Check(request.Header.CreditReason,
-            rows.Select(r => new CreditNoteLine(r.SourceDocumentType, r.SourceLineId, r.PickQtyBase, r.UnitPrice, r.DiscountPct)), quantities);
+        var creditLines = rows.Select(r => new CreditNoteLine(r.SourceDocumentType, r.SourceLineId, r.PickQtyBase, r.UnitPrice, r.DiscountPct)).ToList();
+        var reason = CreditNoteRules.Check(request.Header.CreditReason, creditLines, quantities);
+        await rebates.CheckQuantitiesAsync(reason, creditLines, quantities, null, cancellationToken).ConfigureAwait(false);
         drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, reason, quantities))];
 
         // Cu linii din facturi la cursuri diferite nota nu ar avea un singur curs.
@@ -477,8 +516,8 @@ internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, S
 /// dezactivează (NIR-urile și comenzile redevin nefacturate), iar FacturaFurnizorValidata a stornării închide partida și inversează nota.
 /// </summary>
 internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
-    INumberSeriesService numbers, IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IEInvoiceInboxStore inbox, IOutbox outbox,
-    ICurrentContext context, IAuditScope audit)
+    INumberSeriesService numbers, IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IEInvoiceInboxStore inbox,
+    PriceRebates rebates, IOutbox outbox, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<ReverseSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ReverseSupplierInvoice request, CancellationToken cancellationToken)
@@ -532,12 +571,19 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
             await links.ReactivateAsync(own, cancellationToken).ConfigureAwait(false);
         }
 
+        // Stornarea notei de reducere de preț (R212): corecția de cost se întoarce prin altă CA, cu sumele opuse, pe aceleași intrări.
+        if (h is { DocKind: SupplierInvoiceKind.CreditNote, CreditReason: CreditNoteReason.PriceRebate })
+        {
+            await rebates.ReverseAsync(h.Id, reversalId, accountingDate, cancellationToken).ConfigureAwait(false);
+        }
+
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
         await inbox.ReopenForInvoiceAsync(companyId, h.Id, context.UserId, cancellationToken).ConfigureAwait(false);
 
         var reversal = await store.GetAsync(companyId, reversalId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
-        await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(reversal, number, companyId, context.CorrelationId), cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(reversal, number, companyId, context.CorrelationId, stockEnabled: rebates.StockEnabled), cancellationToken)
+            .ConfigureAwait(false);
         if (SupplierInvoiceRules.AssetPriceDifferences(reversal, number, companyId, context.CorrelationId) is { } differences)
         {
             await outbox.EnqueueAsync(differences, cancellationToken).ConfigureAwait(false);

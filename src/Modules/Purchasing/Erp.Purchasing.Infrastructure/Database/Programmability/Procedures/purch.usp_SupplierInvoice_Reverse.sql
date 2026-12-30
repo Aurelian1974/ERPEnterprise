@@ -10,7 +10,7 @@ BEGIN
     -- Stornarea interna a facturii de furnizor (02.04, A5 4.11): un document DocKind 3, IsInternalReversal 1, validat cu numarul dat (seria FS), cu liniile, TVA-ul pe cote,
     -- scadentele si repartizarile cu minus (aceleasi surse, pentru contarea in oglinda), la data contabila data; factura sursa trece in starea 4 (stornata). Legaturile si
     -- evenimentul sunt ale handlerului (SP-03). Factura care nu e validata sau e deja o stornare: 53403; lipsa: 53017. Intoarce Id-ul stornarii.
-    -- Factura cu o nota de credit din ea (FS-FF) validata nu se storneaza: intai se storneaza nota (53421, A5 4.11, R210). Verificarea se face pe randul facturii
+    -- Factura cu o nota de credit din ea (FS-FF sau reducerea de pret, R212) validata nu se storneaza: intai se storneaza nota (53421, A5 4.11, R210). Verificarea se face pe randul facturii
     -- blocat aici; stornarea facturii si validarea notei iau intai aceeasi blocare (purch.usp_PurchaseDocument_Lock), deci din cele doua trece una singura. Nota in ciorna nu opreste stornarea.
     -- Factura cu marfa returnata contata ca facturata nu se storneaza (53428, R216): returul nu a pus TVA-ul NIR-ului la loc, deci refacturarea ar lasa rest pe 408 si pe
     -- 4428. E refuzata cand returul validat e al facturii (SupplierReturnLine.InvoiceId) sau cand facturile ramase pe linia de NIR nu mai acopera cat s-a returnat
@@ -110,10 +110,10 @@ BEGIN
     WHEN NOT MATCHED THEN
         INSERT (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon, VatRateId, VatOperationType,
             DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, ProjectId, SourceDocumentType, SourceDocumentId, SourceLineId, AdvanceInvoiceId, Notes,
-            NonStockAssetKind, ReceiptNetAmountRon)
+            NonStockAssetKind, ReceiptNetAmountRon, CostAdjustmentRon)
         VALUES (@ReversalId, l.LineNumber, l.LineKind, l.ItemVariantId, l.UomId, l.UomFactor, -l.Qty, -l.QtyBase, l.UnitPrice, l.DiscountPct, -l.NetAmount, -l.NetAmountRon,
             l.VatRateId, l.VatOperationType, l.DeductiblePct, -l.VatAmount, -l.VatAmountRon, -l.ReceiptVatAmountRon, l.CostCenterId, l.ProjectId, l.SourceDocumentType,
-            l.SourceDocumentId, l.SourceLineId, l.AdvanceInvoiceId, l.Notes, l.NonStockAssetKind, -l.ReceiptNetAmountRon)
+            l.SourceDocumentId, l.SourceLineId, l.AdvanceInvoiceId, l.Notes, l.NonStockAssetKind, -l.ReceiptNetAmountRon, -l.CostAdjustmentRon)
     OUTPUT l.Id, inserted.Id INTO @LineMap (SourceLineId, NewLineId);
 
     INSERT INTO purch.SupplierInvoiceVat (InvoiceId, VatRateId, VatOperationType, BaseAmount, VatCalculated, VatDocument, VatAmount)

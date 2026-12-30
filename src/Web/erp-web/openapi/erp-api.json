@@ -58361,6 +58361,76 @@
         }
       }
     },
+    "/api/purchasing/invoices/credit-notes/rebate": {
+      "post": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GenerateSupplierRebateNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSupplierRebateNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierInvoiceSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/invoices/advance": {
       "post": {
         "tags": [
@@ -138512,6 +138582,32 @@
           }
         }
       },
+      "GenerateSupplierRebateNote": {
+        "required": [
+          "transactionTypeId",
+          "picks",
+          "header"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionTypeId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebatePick"
+            }
+          },
+          "header": {
+            "$ref": "#/components/schemas/InvoiceHeaderInput"
+          }
+        }
+      },
       "GenerateSupplierReturn": {
         "required": [
           "returnDate",
@@ -166686,8 +166782,71 @@
       "RebateBasis": {
         "type": "integer"
       },
+      "RebateDocumentDto": {
+        "required": [
+          "invoiceId",
+          "docKind",
+          "number",
+          "supplierDocNo",
+          "documentDate",
+          "status",
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "docKind": {
+            "$ref": "#/components/schemas/SupplierInvoiceKind"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierDocNo": {
+            "type": "string"
+          },
+          "documentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SupplierInvoiceStatus"
+          },
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
+      },
       "RebatePeriodKind": {
         "type": "integer"
+      },
+      "RebatePick": {
+        "required": [
+          "invoiceId",
+          "invoiceLineId",
+          "netAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoiceLineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "netAmount": {
+            "type": "string",
+            "format": "decimal"
+          }
+        }
       },
       "RebateSettlementDto": {
         "required": [
@@ -198218,6 +198377,15 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceMatchDto"
             }
+          },
+          "rebateDocuments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RebateDocumentDto"
+            }
           }
         }
       },
@@ -198690,6 +198858,20 @@
             "type": "string",
             "format": "decimal",
             "default": 0
+          },
+          "costAdjustmentRon": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "decimal"
+          },
+          "goodsWarehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

@@ -7,7 +7,9 @@ CREATE OR ALTER PROCEDURE inv.usp_StockCost_History
 AS
 BEGIN
     -- Istoria unei chei pentru recalculare (02.05, S3 3.5): randul de sold blocat, metoda si costul de rezerva, toate miscarile in ordinea totala
-    -- (data, PostingSeq), pentru intrarile din transferuri consumurile si valoarea iesirii pereche (din cheia sursei) si schimbarile de metoda.
+    -- (data, PostingSeq), pentru intrarile din transferuri consumurile si valoarea iesirii pereche (din cheia sursei), schimbarile de metoda si
+    -- ajustarile scrise care schimba valoarea stocului. Cifrele: ValuationBasis 2 = gestiune la pret cu amanuntul; RetailDischargeMethod 1 = descarcare
+    -- prin K; ValuationMethod 2 = CMP; ValuationMethodChange.Status 2 = validata; CostAdjustment.InStock 1 = schimba stocul fara sa fie in miscari.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -51,4 +53,11 @@ BEGIN
     JOIN core.ItemVariant AS v ON v.Id = @ItemVariantId AND v.ItemId = l.ItemId
     WHERE c.CompanyId = @CompanyId AND c.Status = 2 AND l.OldMethod IS NOT NULL
     ORDER BY c.EffectiveDate, c.Id;
+
+    -- Refacerea le inlocuieste, iar diferenta fata de ele se publica in contabilitate.
+    SELECT a.MovementId, SUM(a.Amount) AS Amount
+    FROM inv.CostAdjustment AS a
+    WHERE a.CompanyId = @CompanyId AND a.WarehouseId = @WarehouseId AND ISNULL(a.DepotId, 0) = ISNULL(@DepotId, 0) AND a.ItemVariantId = @ItemVariantId
+      AND ISNULL(a.LotId, 0) = ISNULL(@LotId, 0) AND a.InStock = 1
+    GROUP BY a.MovementId;
 END;

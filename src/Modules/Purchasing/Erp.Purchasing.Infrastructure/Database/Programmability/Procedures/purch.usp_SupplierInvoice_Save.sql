@@ -44,8 +44,8 @@ BEGIN
     -- @AdvanceOrderId: comanda facturii de avans (A5.3, 4.9; doar la creare); linia de regularizare poarta AdvanceInvoiceId (factura de avans a firmei, 53016).
     -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
     -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).
-    -- @CreditReason: motivul notei de credit din factura pe linii venite din NIR (A5 4.11, R210): 1 = facturat in plus, 2 = se refactureaza; NULL la celelalte
-    -- documente si la nota fara linii din NIR. Regulile motivului (cand e obligatoriu, limitele pe cantitate) sunt ale handlerului; aici numai valoarea: 53423.
+    -- @CreditReason: motivul notei de credit din factura (A5 4.11): 1 = facturat in plus, 2 = se refactureaza (pe linii venite din NIR, R210), 3 = reducere de pret
+    -- (R212); NULL la celelalte documente si la nota fara linii din NIR. Regulile motivului (cand e obligatoriu, limitele pe cantitate) sunt ale handlerului; aici numai valoarea: 53423.
     -- Cifrele: @DocKind 1 = factura, 2 = factura de avans, 3 = nota de credit / storno; @EInvoiceStatus 0 = furnizor scutit de e-Factura, 4 = primita din SPV,
     -- 5 = neprimita; LineKind 1 = marfa, 2 = serviciu, 3 = cost de achizitie, 4 = regularizare de avans, 5 = garantie SGR, 6 = taxe vamale refacturate;
     -- NonStockAssetKind 0 = linie obisnuita, 1 = mijloc fix, 2 = investitie in curs; [Status] 1 = ciorna (singura care se salveaza), 4 = stornata, 9 = anulata
@@ -126,8 +126,8 @@ BEGIN
             THROW 53014, N'Factura a fost modificată de alt utilizator; reîncărcați datele.', 1;
     END;
 
-    IF @CreditReason IS NOT NULL AND (@DocKind <> 3 OR @CreditReason NOT IN (1, 2))
-        THROW 53423, N'Motivul se alege numai pe nota de credit: „facturat în plus” sau „se refacturează”.', 1;
+    IF @CreditReason IS NOT NULL AND (@DocKind <> 3 OR @CreditReason NOT IN (1, 2, 3))
+        THROW 53423, N'Motivul se alege numai pe nota de credit: „facturat în plus”, „se refacturează” sau „reducere de preț”.', 1;
 
     -- Dublura (regula 2): verificata aici, cu mesaj, si garantata de indexul unic; randurile cu aceeasi cheie se blocheaza (RCSI, SP-14).
     DECLARE @Key nvarchar(40) = UPPER(REPLACE(REPLACE(REPLACE(REPLACE(@SupplierDocNo, N' ', N''), N'-', N''), N'/', N''), N'.', N''));

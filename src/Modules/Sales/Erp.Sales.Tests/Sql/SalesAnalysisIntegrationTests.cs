@@ -453,7 +453,8 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM core.Outbox WHERE EventType LIKE N'%TintaDepasita%' AND Payload LIKE @P",
             new { P = $"%\"dimensionId\":{agentId},%" }));
 
-        // CostStocAjustat de +0,04 lei/buc pe 31.000 buc: marja 96.900,00; acelasi eveniment nu se aplica de doua ori.
+        // Costul de transport repartizat (CA, felul 3) de +0,04 lei/buc pe 31.000 buc: marja 96.900,00; acelasi eveniment nu se aplica de doua ori. Linia de stoc a
+        // documentului nu e cost al vanzarii, chiar daca poarta aceeasi miscare.
         var movement = await Query<long>("""
             DECLARE @M bigint = (SELECT TOP (1) StockMovementId FROM sales.SalesDeliveryNoteLot WHERE LineId = @L);
             IF @M IS NULL
@@ -464,13 +465,21 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
             END;
             SELECT @M;
             """, new { L = tea.Note.Lines[0].Id });
-        var adjustment = new CostStocAjustat(1, "inventory", "Inventory.Recalculation", 1, Today,
-            [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, 1240m, "Expense")]) { CompanyId = Database.CompanyId };
+        var adjustment = new CostStocAjustat(3, "inv", "CA", 1, Today, [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, 1240m, "Expense"),
+            new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, 500m, "Stock")]) { CompanyId = Database.CompanyId };
         await Handle(h => h.HandleAsync(adjustment, Ct));
         await Handle(h => h.HandleAsync(adjustment, Ct));
         var after = await Row();
         Assert.Equal((321740.00m, 96900.00m, 320500.00m), (after.CostAmountRon, after.MarginRon, after.ProvisionalCostRon));
-        Assert.Contains((await Send(new GetSalesMargin(Month, Today, 1))).CostChanges, c => c.AdjustmentKind == 1 && c.AmountRon >= 1240m);
+        Assert.Contains((await Send(new GetSalesMargin(Month, Today, 1))).CostChanges, c => c.AdjustmentKind == 3 && c.AmountRon >= 1240m);
+
+        // Recalcularea (1) si regularizarea negativului (2) poarta schimbarea valorii stocului (S3 5.1): stocul scade cu 25, costul vanzarii creste cu 25, si invers (R294).
+        foreach (var (kind, side, stock, cost) in new[] { ((byte)1, "Expense", -25m, 321765.00m), ((byte)2, "Stock", 25m, 321740.00m) })
+        {
+            await Handle(h => h.HandleAsync(new CostStocAjustat(kind, "test", "TEST", 3, Today, [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, stock, side)])
+                { CompanyId = Database.CompanyId }, Ct));
+            Assert.Equal(cost, (await Row()).CostAmountRon);
+        }
 
         // Dupa marja definitiva, costul randului nu se mai schimba (52801); corectia intra ca rand de ajustare in luna ei.
         // Marja devine definitivă la închiderea lunii în Stocuri: luna anterioară închisă nu atinge rândurile lunii curente, luna curentă le finalizează.
@@ -487,7 +496,7 @@ public sealed class SalesAnalysisIntegrationTests(SalesDatabase database) : Sale
         Assert.Equal(52801, direct.Number);
         var next = Month.AddMonths(1);
         await Handle(h => h.HandleAsync(new CostStocAjustat(1, "inventory", "Inventory.Recalculation", 2, next,
-            [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, 310m, "Expense")]) { CompanyId = Database.CompanyId }, Ct));
+            [new CostAdjustmentEventLine(tea.Warehouse, tea.Variant, movement, -310m, "Expense")]) { CompanyId = Database.CompanyId }, Ct));
         var rows = await Facts(first.Header.Id);
         Assert.Equal(2, rows.Count);
         Assert.Equal((311240.00m, true), (rows[0].CostAmountRon, rows[0].IsFinal));

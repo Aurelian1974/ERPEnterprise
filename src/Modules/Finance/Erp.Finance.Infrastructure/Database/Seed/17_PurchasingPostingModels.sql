@@ -81,7 +81,8 @@ WHERE NOT EXISTS (SELECT 1 FROM fin.PostingModelLine AS l WHERE l.VariantId = pv
 -- Factura de furnizor din Achizitii (A5 4.10), componente in plus fata de modelul generic Net / Vat / Total (11_PostingModels): „GoodsReceived” = marfa trecuta prin
 -- 408 (408 = 401, valoarea neta plus TVA-ul pus de NIR pe 4428); „VatReceived” = TVA-ul NIR-ului mutat pe deductibil (4426 = 4428); „ReceiptVatCancel” = TVA-ul NIR-ului
 -- anulat la taxarea inversa (408 = 4428); la TVA la incasare (10) „VatReceived” trece
--- TVA-ul NIR-ului pe partener (4428 cu furnizorul = 4428 al receptiei); „VatReverse” = taxarea inversa pe o factura mixta (4426 = 4427). Se adauga variantelor existente doar daca lipsesc.
+-- TVA-ul NIR-ului pe partener (4428 cu furnizorul = 4428 al receptiei); „VatReverse” = taxarea inversa pe o factura mixta (4426 = 4427); „StockDirect” = corectia de cost a
+-- notei de reducere de pret (A5 4.11, R212), numai fara Stocuri licentiate (371 = 408; cu ele o conteaza documentul CA). Se adauga variantelor existente doar daca lipsesc.
 DECLARE @InvoiceLines TABLE (Priority int, Component varchar(40), Offset int, Side tinyint, AccountKey varchar(40), DefaultCode nvarchar(20),
     CopyDimensions tinyint NOT NULL DEFAULT (0));
 INSERT INTO @InvoiceLines (Priority, Component, Offset, Side, AccountKey, DefaultCode, CopyDimensions) VALUES
@@ -99,7 +100,13 @@ INSERT INTO @InvoiceLines (Priority, Component, Offset, Side, AccountKey, Defaul
     (10, 'VatReverse',       1, 1, 'VatDeductible',            N'4426', 0),
     (10, 'VatReverse',       2, 2, 'VatCollected',             N'4427', 0),
     (90, 'VatReverse',       1, 1, 'VatDeductible',            N'4426', 0),
-    (90, 'VatReverse',       2, 2, 'VatCollected',             N'4427', 0);
+    (90, 'VatReverse',       2, 2, 'VatCollected',             N'4427', 0),
+    (10, 'StockDirect',      1, 1, 'Stock',                    N'371', 16),
+    (10, 'StockDirect',      2, 2, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (20, 'StockDirect',      1, 1, 'Stock',                    N'371', 16),
+    (20, 'StockDirect',      2, 2, 'GoodsReceivedNotInvoiced', N'408', 0),
+    (90, 'StockDirect',      1, 1, 'Stock',                    N'371', 16),
+    (90, 'StockDirect',      2, 2, 'GoodsReceivedNotInvoiced', N'408', 0);
 
 INSERT INTO fin.PostingModelLine (VariantId, LineNumber, Component, FilterOperationTypeCode, Side, AccountKey, DefaultAccountId, CopyDimensions, DescriptionTemplate)
 SELECT pv.Id, (SELECT ISNULL(MAX(l.LineNumber), 0) FROM fin.PostingModelLine AS l WHERE l.VariantId = pv.Id) + x.LineOrder, x.Component, NULL, x.Side, x.AccountKey, a.Id, x.CopyDimensions,

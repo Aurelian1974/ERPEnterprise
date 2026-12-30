@@ -8,7 +8,9 @@ import {
   creditTransactionOf,
   fileToBase64,
   invoiceLabel,
+  isRebatable,
   needsDecision,
+  rebatePicks,
   type InvoiceLine,
   type InvoiceMatch,
 } from './invoicesApi';
@@ -93,6 +95,22 @@ describe('facturile de furnizor (a5-02, a5-06)', () => {
     const kept = creditQuantitiesOnReason(lines, typed, CreditReason.toBeReinvoiced, CreditReason.overInvoiced);
     expect(kept).toEqual({ 2: '2' });
     expect(creditPicks(9, lines, CreditReason.overInvoiced, kept).map((p) => [p.sourceLineId, p.qty])).toEqual([[2, '2']]);
+  });
+
+  it('reducerea de preț trimite valoarea fără TVA, numai pe liniile de marfă cu plus', () => {
+    const goods = (id: number, lineKind: number, netAmount: string) => ({ id, lineKind, netAmount }) as unknown as InvoiceLine;
+    const lines = [goods(1, 1, '100'), goods(2, 2, '30'), goods(3, 1, '-10'), goods(4, 1, '50'), goods(5, 1, '50')];
+    expect(lines.map(isRebatable)).toEqual([true, false, false, true, true]);
+    expect(rebatePicks(9, lines, { 1: '40,5', 2: '5', 3: '1', 4: '0', 5: 'abc' })).toEqual([{ invoiceId: 9, invoiceLineId: 1, netAmount: '40.5' }]);
+  });
+
+  it('la intrarea și la ieșirea din „reducere de preț” se golește tot: cantitățile nu devin valori, nici invers', () => {
+    const lines = [invoiceLine(1, '10', true), invoiceLine(2, '3', false)];
+    const typed = { 1: '4', 2: '2' };
+    expect(creditQuantitiesOnReason(lines, typed, CreditReason.overInvoiced, CreditReason.priceRebate)).toEqual({});
+    expect(creditQuantitiesOnReason(lines, typed, null, CreditReason.priceRebate)).toEqual({});
+    expect(creditQuantitiesOnReason(lines, typed, CreditReason.priceRebate, null)).toEqual({});
+    expect(creditQuantitiesOnReason(lines, typed, CreditReason.priceRebate, CreditReason.priceRebate)).toEqual(typed);
   });
 
   it('alege tranzacția notei din factură: cea implicită, altfel prima; nu pe cea din retur sau manuală', () => {

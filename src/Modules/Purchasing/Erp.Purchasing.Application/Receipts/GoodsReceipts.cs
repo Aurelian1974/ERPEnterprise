@@ -144,7 +144,7 @@ public interface IGoodsReceiptStore
     /// <summary>Înlocuiește diferențele NIR-ului în ciornă (usp_GoodsReceipt_SaveDiscrepancies).</summary>
     Task SaveDiscrepanciesAsync(int companyId, long id, IReadOnlyList<ReceiptDiscrepancyDto> rows, int userId, CancellationToken ct);
 
-    /// <summary>Creeaza NIR-ul de stornare (usp_GoodsReceipt_Reverse): liniile alese (gol = toate cele nestornate), cu numarul dat; verificarile 53310 si 53311 sunt in SQL.</summary>
+    /// <summary>Creeaza NIR-ul de stornare (usp_GoodsReceipt_Reverse): liniile alese (gol = toate cele nestornate), cu numarul dat; verificarile 53310, 53311 si 53325 sunt in SQL.</summary>
     Task<ReceiptReversalWritten> ReverseAsync(int companyId, long id, IReadOnlyList<long>? lineIds, string number, DateOnly reversalDate, DateOnly today, string? reason, int userId, CancellationToken ct);
 }
 
@@ -228,7 +228,7 @@ public sealed record GoodsReceiptReversed(long ReversalId, string Number, bool F
 /// <summary>
 /// Stornarea unui NIR validat, nefacturat si fara retur, integral sau pe liniile alese (A4 4.10, decizia 13): NIR de stornare cu numar nou din seria NIR, stornarea miscarilor
 /// de stoc la costul lor, dezactivarea legaturilor (restul comenzii sau avizului creste la loc, iar comanda inchisa automat se redeschide) si evenimentul ReceptieNIRStornata
-/// cu blocul contabil de semn opus. Factura legata: 53310; retur legat: 53311. Data implicita e azi.
+/// cu blocul contabil de semn opus. Factura legata: 53310; retur legat: 53311; costul corectat de o reducere de pret: 53325. Data implicita e azi.
 /// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.ReceiptReverse)]

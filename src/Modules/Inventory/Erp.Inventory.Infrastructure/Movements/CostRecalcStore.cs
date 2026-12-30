@@ -42,7 +42,11 @@ public sealed class CostRecalcStore(IDbSession session) : ICostRecalcStore
             .ToLookup(p => p.OutboundMovementId, p => new CostCounterPart(p.Qty, p.CostAmount, p.LayerDate, p.PostingSeq, p.LayerId));
         var changes = (await grid.ReadAsync<(DateOnly EffectiveDate, byte OldMethod, byte NewMethod)>().ConfigureAwait(false))
             .Select(c => (c.EffectiveDate, (CostMethod)c.OldMethod, (CostMethod)c.NewMethod)).ToList();
-        return new CostHistory((CostMethod)head.Method, head.FallbackUnitCost, movements, amounts, parts) { MethodChanges = head.IsForced ? [] : changes };
+        var inStock = (await grid.ReadAsync<(long MovementId, decimal Amount)>().ConfigureAwait(false)).ToList();
+        return new CostHistory((CostMethod)head.Method, head.FallbackUnitCost, movements, amounts, parts)
+        {
+            MethodChanges = head.IsForced ? [] : changes, InStockAdjustments = inStock,
+        };
     }
 
     public async Task<IReadOnlyList<(CostKey Key, DateOnly FromDate)>> RebuildAsync(int companyId, CostKey key,

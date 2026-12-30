@@ -7,7 +7,7 @@ import { settleList, useListPage } from '../components/useListPage';
 import { useDocumentForms } from '../components/useActionForm';
 import { useLeave } from '../components/useLeave';
 import { useServerAction } from '../components/useServerAction';
-import { t } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
@@ -27,6 +27,7 @@ import {
   INVOICE_KIND_LABEL,
   INVOICE_STATUS_LABEL,
   INVOICE_STATUS_PILL,
+  CreditReason,
   InvoiceStatus,
   LINE_KIND_LABEL,
   MATCH_DECISION_LABEL,
@@ -425,6 +426,48 @@ export function InvoicePage() {
   return <InvoiceBody key={detail.data.header.id} invoice={detail.data} />;
 }
 
+/** Celelalte documente ale reducerilor de preț (R212): pe factură, notele care o reduc; pe nota de reducere, facturile reduse. */
+function RebateDocuments({ invoice, title }: { readonly invoice: InvoiceDetail; readonly title: TextKey }) {
+  const documents = invoice.rebateDocuments ?? [];
+  if (documents.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby="rebates-title">
+      <h2 id="rebates-title">{t(title)}</h2>
+      <table className="simple">
+        <thead>
+          <tr>
+            <th scope="col">{t('purch.invoice.rebate.document')}</th>
+            <th scope="col">{t('purch.invoice.rebate.date')}</th>
+            <th scope="col" className="num">
+              {t('purch.invoice.rebate.amount', { currency: invoice.header.currencyCode })}
+            </th>
+            <th scope="col">{t('purch.invoice.rebate.status')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {documents.map((d) => (
+            <tr key={d.invoiceId}>
+              <td>
+                <Link to={`/achizitii/facturi/${d.invoiceId}`}>
+                  {t('purch.invoice.heading', {
+                    kind: t(INVOICE_KIND_LABEL[d.docKind] ?? 'purch.invoice.kind.1'),
+                    number: invoiceLabel(d.number, d.supplierDocNo),
+                  })}
+                </Link>
+              </td>
+              <td>{isoToRo(d.documentDate)}</td>
+              <td className="num">{moneyText(d.netAmount)}</td>
+              <td>
+                <span className={INVOICE_STATUS_PILL[d.status] ?? 'pill'}>{t(INVOICE_STATUS_LABEL[d.status] ?? 'purch.invoice.status.1')}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const h = invoice.header;
   const leave = useLeave();
@@ -440,6 +483,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
     setReasonStage(stage);
     setReason('');
   }
+  const rebateNote = h.creditReason === CreditReason.priceRebate;
   const draft = h.status === InvoiceStatus.draft;
   const validated = h.status === InvoiceStatus.validated;
   const matches = invoice.matches ?? [];
@@ -635,6 +679,9 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
                   <td>{l.lineNumber}</td>
                   <td>
                     <strong>{l.variantCode}</strong> {l.variantName}
+                    {l.costAdjustmentRon !== null && l.costAdjustmentRon !== undefined && (
+                      <div className="muted small">{t('purch.invoice.credit.costAdjustment', { amount: moneyText(l.costAdjustmentRon) })}</div>
+                    )}
                   </td>
                   <td className="num">
                     {qtyText(l.qty)} {l.uomCode}
@@ -742,7 +789,9 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           validatedImport={validated && invoice.lines.some((l) => l.vatOperationType === 'A-IMP')}
         />
       )}
-      {!draft && (
+      <RebateDocuments invoice={invoice} title={rebateNote ? 'purch.invoice.rebate.invoices' : 'purch.invoice.rebate.notes'} />
+      {/* Nota de reducere nu consumă cantități, deci nu are legături în „Drumul documentului”: facturile ei sunt în tabelul de mai sus. */}
+      {!draft && !rebateNote && (
         <section className="card">
           <DocumentTrailPanel
             document={{ module: 'purch', documentType: h.docKind === 3 ? 'Purchasing.SupplierCreditNote' : 'Purchasing.SupplierInvoice', documentId: h.id }}

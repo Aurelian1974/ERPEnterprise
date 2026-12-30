@@ -397,6 +397,105 @@ describe('nota de credit din factură', () => {
     await waitFor(() => expect(writes.at(-1)?.body).toMatchObject({ picks: [{ sourceLineId: 12, qty: '1' }] }));
   });
 
+  describe('reducerea de preț', () => {
+    const REBATE = '/api/purchasing/invoices/credit-notes/rebate';
+    const goods = line({ lineKind: 1, qtyBase: '10', netAmount: '1000', sourceDocumentType: 'Purchasing.GoodsReceipt', sourceNumber: 'NIR 1' });
+    const rebateOf = (item: string) => screen.getByLabelText(t('purch.invoice.credit.rebateOf', { item }));
+    const showRebate = (answers: Readonly<Record<string, unknown>> = {}) =>
+      show(
+        ({ params }: { params: { path: { id: number } } }) => ({ ...byId({ params }), lines: [goods, service, advance] }),
+        { [REBATE]: { id: 8, rowVersion: 'N' }, ...answers },
+        // Tranzacția o alege serverul: nota manuală nu are nevoie de tranzacția notei din factură.
+        { [TRANSACTIONS]: [] },
+      );
+
+    it('se scrie ca valoare fără TVA pe liniile de marfă, iar nota se deschide fără întrebare', async () => {
+      const { router } = showRebate();
+      await openNote();
+      type(docNo(), ' RP 1 ');
+      type(qtyOf('ART'), '4');
+      type(motive(), '3');
+      // Cantitatea scrisă la alt motiv nu devine valoare.
+      expect(rebateOf('ART')).toHaveValue('');
+      expect(rebateOf('ART').closest('tr')).toHaveTextContent('1.000,00');
+      // Serviciul și avansul regularizat nu au cost de marfă de corectat.
+      expect(screen.getAllByText(t('purch.invoice.credit.notRebatable')).map((cell) => cell.closest('tr')?.textContent)).toEqual([
+        expect.stringContaining('SRV'),
+        expect.stringContaining('AVANS'),
+      ]);
+      expect(button('purch.invoice.credit.act.create')).toBeDisabled();
+      type(rebateOf('ART'), '40,50');
+      press('purch.invoice.credit.act.create');
+      await notified('purch.invoice.credit.created');
+      await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/facturi/8'));
+      noQuestion();
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toMatchObject({
+        call: `POST ${REBATE}`,
+        body: {
+          transactionTypeId: null,
+          picks: [{ invoiceId: 7, invoiceLineId: 11, netAmount: '40.5' }],
+          header: { supplierDocNo: 'RP 1', creditReason: null },
+        },
+      });
+    });
+
+    // Suma are cel mult două zecimale: serverul nu o rotunjește tăcut. Un cod de bare scanat în câmp (14 cifre) nu scoate linia de pe notă.
+    it.each(['-5', '40,555', '1.500', '12345678901234'])(
+      'valoarea scrisă greșit (%s) oprește crearea; refuzul serverului păstrează ce s-a scris',
+      async (wrong) => {
+        showRebate();
+        await openNote();
+        // Până la alegerea motivului, indicația spune când se cere.
+        expect(screen.getByText(t('purch.invoice.credit.hint.none'))).toBeInTheDocument();
+        type(docNo(), 'RP 1');
+        type(motive(), '3');
+        type(rebateOf('ART'), wrong);
+        press('purch.invoice.credit.act.create');
+        expect(await screen.findByText(t('purch.invoice.credit.rebateInvalid'))).toBeInTheDocument();
+        expect(rebateOf('ART')).toHaveAttribute('aria-invalid', 'true');
+        expect(writes).toHaveLength(0);
+        type(rebateOf('ART'), '40');
+        failWrites(true);
+        press('purch.invoice.credit.act.create');
+        expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+        expect(rebateOf('ART')).toHaveValue('40');
+        expect(motive()).toHaveValue('3');
+        await expectDirty();
+      },
+    );
+
+    const other = { invoiceId: 7, docKind: 1, number: 'FF 7', supplierDocNo: 'F-7', documentDate: '2026-12-20', status: 3, netAmount: '-40' };
+
+    it('pe nota validată se văd corecția costului mărfii și factura redusă, în locul drumului fără legături', async () => {
+      show({
+        ...invoice({ id: 8, status: 3, docKind: 3, creditReason: 3 }),
+        lines: [line({ lineKind: 1, costAdjustmentRon: '-40' }), line({ id: 12, lineNumber: 2 })],
+        rebateDocuments: [other],
+      });
+      expect(await screen.findByText(t('purch.invoice.credit.costAdjustment', { amount: '-40,00' }))).toBeInTheDocument();
+      expect(screen.getByText(new RegExp(`· motiv: ${t('purch.invoice.credit.reason.3')}`))).toBeInTheDocument();
+      const invoices = within(screen.getByRole('region', { name: t('purch.invoice.rebate.invoices') }));
+      expect(invoices.getByRole('link')).toHaveAttribute('href', '/achizitii/facturi/7');
+      expect(invoices.getByRole('row', { name: /FF 7/ })).toHaveTextContent('20.12.2026-40,00');
+      expect(screen.queryByRole('heading', { name: t('purch.trail.title') })).not.toBeInTheDocument();
+    });
+
+    it('factura arată notele care o reduc, cu starea lor; fără ele, tabelul lipsește', async () => {
+      const { client } = show({
+        ...invoice({ status: 3 }),
+        rebateDocuments: [{ ...other, invoiceId: 8, docKind: 3, number: null, supplierDocNo: 'RP 1', status: 1 }],
+      });
+      const notes = within(await screen.findByRole('region', { name: t('purch.invoice.rebate.notes') }));
+      expect(notes.getByRole('link', { name: /RP 1/ })).toHaveAttribute('href', '/achizitii/facturi/8');
+      expect(notes.getByText(t('purch.invoice.status.1'))).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: t('purch.trail.title') })).toBeInTheDocument();
+      changeReads({ [INVOICE]: { ...invoice({ status: 3 }), rebateDocuments: [] } });
+      await rereadAll(client);
+      await waitFor(() => expect(screen.queryByRole('region', { name: t('purch.invoice.rebate.notes') })).not.toBeInTheDocument());
+    });
+  });
+
   it('nota se cere numai din factura validată', async () => {
     show(invoice({ status: 1 }));
     await screen.findByRole('button', { name: t('purch.invoice.act.validate') });

@@ -6,8 +6,10 @@ import { useDraftGuard } from '../components/useDraftGuard';
 import { useErrorStop } from '../components/useErrorStop';
 import type { useServerAction } from '../components/useServerAction';
 import { todayIso } from '../format/date';
-import { t } from '../i18n';
+import { isMoney } from '../format/typedNumber';
+import { t, type TextKey } from '../i18n';
 import { transactionApi } from '../transactions/transactionsApi';
+import { moneyText } from './ordersApi';
 import { qtyText } from './pricesApi';
 import { invalidOptional } from './purchasingApi';
 import {
@@ -22,6 +24,8 @@ import {
   creditQuantitiesOnReason,
   invoiceApi,
   isCreditable,
+  isRebatable,
+  rebatePicks,
   type InvoiceDetail,
 } from './invoicesApi';
 
@@ -35,10 +39,13 @@ interface Props {
   readonly onClose: () => void;
 }
 
+const HINT: Record<number, TextKey> = { 1: 'purch.invoice.credit.hint.1', 2: 'purch.invoice.credit.hint.2', 3: 'purch.invoice.credit.hint.3' };
+
 /**
  * Asistentul notei de credit din factura furnizorului (FS-FF, A5 4.11): numărul și data documentului furnizorului, liniile cu cantitatea de creditat
  * (în UM de bază) și, dacă e aleasă o linie venită din NIR, motivul: „facturat în plus” sau „se refacturează” (linia întreagă, cantitatea nu se modifică).
- * Limitele și refuzurile le dă serverul; o cantitate scrisă greșit oprește crearea, nu scoate linia de pe notă. Nota se creează ciornă și se deschide fișa ei. „Anulează” închide formularul fără întrebare (UI-18).
+ * La „reducere de preț” (FS-MAN, R212) liniile de marfă primesc, în locul cantității, valoarea redusă, fără TVA.
+ * Limitele și refuzurile le dă serverul; o cantitate sau o valoare scrisă greșit oprește crearea, nu scoate linia de pe notă. Nota se creează ciornă și se deschide fișa ei. „Anulează” închide formularul fără întrebare (UI-18).
  */
 export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
   const navigate = useNavigate();
@@ -49,14 +56,20 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
   const [quantities, setQuantities] = useState<Record<number, string>>({});
   const h = invoice.header;
   const lines = invoice.lines;
-  const picks = creditPicks(h.id, lines, reason, quantities);
+  const rebate = reason === CreditReason.priceRebate;
+  const picks = rebate ? [] : creditPicks(h.id, lines, reason, quantities);
+  const rebates = rebate ? rebatePicks(h.id, lines, quantities) : [];
   const needsReason = creditNeedsReason(lines, picks);
-  const isWrong = (l: (typeof lines)[number]) => !creditsWholeLine(l, reason) && invalidOptional(quantities[l.id] ?? '');
+  const isWrong = (l: (typeof lines)[number]) => {
+    const text = quantities[l.id] ?? '';
+    return rebate ? text.trim() !== '' && !isMoney(text, 13) : !creditsWholeLine(l, reason) && invalidOptional(text);
+  };
   const hasWrong = lines.some(isWrong);
   const typed = Object.entries(quantities).filter(([, qty]) => qty !== '');
   const guard = useDraftGuard([docNo, docDate, reason, typed], ACTION_FORM);
 
   const create = async () => {
+    if (rebate) return invoiceApi.generateRebateNote(rebates, docNo, docDate);
     const transactions = await transactionApi.forDocument('Purchasing.SupplierCreditNote', new AbortController().signal);
     const transaction = creditTransactionOf(transactions);
     if (transaction === undefined) {
@@ -67,7 +80,7 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
   };
   const submit = async () => {
     if (stopped(hasWrong)) {
-      fail(t('purch.invoice.credit.qtyInvalid'));
+      fail(t(rebate ? 'purch.invoice.credit.rebateInvalid' : 'purch.invoice.credit.qtyInvalid'));
       return;
     }
     let noteId = 0;
@@ -104,7 +117,7 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
             }}
           >
             <option value="">{t('purch.invoice.credit.reason.none')}</option>
-            {[CreditReason.overInvoiced, CreditReason.toBeReinvoiced].map((r) => (
+            {[CreditReason.overInvoiced, CreditReason.toBeReinvoiced, CreditReason.priceRebate].map((r) => (
               <option key={r} value={r}>
                 {t(CREDIT_REASON_LABEL[r] ?? 'purch.invoice.credit.reason.1')}
               </option>
@@ -112,7 +125,7 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
           </select>
         </label>
       </div>
-      <p className="small">{t(reason === CreditReason.toBeReinvoiced ? 'purch.invoice.credit.hint.2' : 'purch.invoice.credit.hint.1')}</p>
+      <p className="small">{t(HINT[reason ?? 0] ?? 'purch.invoice.credit.hint.none')}</p>
       <table className="simple">
         <thead>
           <tr>
@@ -120,10 +133,10 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
             <th scope="col">{t('purch.receipt.col.item')}</th>
             <th scope="col">{t('purch.invoice.col.source')}</th>
             <th scope="col" className="num">
-              {t('purch.invoice.credit.col.invoiced')}
+              {rebate ? t('purch.invoice.credit.col.net', { currency: h.currencyCode }) : t('purch.invoice.credit.col.invoiced')}
             </th>
             <th scope="col" className="num">
-              {t('purch.invoice.credit.col.qty')}
+              {rebate ? t('purch.invoice.credit.col.rebate', { currency: h.currencyCode }) : t('purch.invoice.credit.col.qty')}
             </th>
           </tr>
         </thead>
@@ -138,9 +151,11 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
                   <strong>{l.variantCode}</strong> {l.variantName}
                 </td>
                 <td>{l.sourceNumber ?? '—'}</td>
-                <td className="num">{qtyText(l.qtyBase)}</td>
+                <td className="num">{rebate ? moneyText(l.netAmount) : qtyText(l.qtyBase)}</td>
                 <td className="num">
-                  {!isCreditable(l) ? (
+                  {rebate && !isRebatable(l) ? (
+                    t('purch.invoice.credit.notRebatable')
+                  ) : !isCreditable(l) ? (
                     t('purch.invoice.credit.notCreditable')
                   ) : whole ? (
                     <label className="check">
@@ -156,7 +171,7 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
                     <input
                       className="cell-input num"
                       inputMode="decimal"
-                      aria-label={t('purch.invoice.credit.qtyOf', { item: l.variantCode })}
+                      aria-label={t(rebate ? 'purch.invoice.credit.rebateOf' : 'purch.invoice.credit.qtyOf', { item: l.variantCode })}
                       aria-invalid={isWrong(l)}
                       value={quantities[l.id] ?? ''}
                       onChange={(e) => setQuantities({ ...quantities, [l.id]: e.target.value })}
@@ -175,7 +190,9 @@ export function CreditNotePanel({ invoice, busy, run, fail, onClose }: Props) {
         <button
           type="button"
           className="btn primary"
-          disabled={busy || (picks.length === 0 && !hasWrong) || docNo.trim() === '' || docDate === '' || (needsReason && reason === null)}
+          disabled={
+            busy || (picks.length === 0 && rebates.length === 0 && !hasWrong) || docNo.trim() === '' || docDate === '' || (needsReason && reason === null)
+          }
           onClick={() => void submit()}
         >
           {t('purch.invoice.credit.act.create')}
