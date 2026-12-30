@@ -583,7 +583,7 @@ internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, S
 /// </summary>
 internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
     INumberSeriesService numbers, IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IEInvoiceInboxStore inbox,
-    PriceRebates rebates, AssetLineRegister register, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    PriceRebates rebates, InvoiceCorrections corrections, AssetLineRegister register, IOutbox outbox, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<ReverseSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ReverseSupplierInvoice request, CancellationToken cancellationToken)
@@ -649,6 +649,15 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
         if (h is { DocKind: SupplierInvoiceKind.CreditNote, CreditReason: CreditNoteReason.PriceRebate })
         {
             await rebates.ReverseAsync(invoice, reversalId, accountingDate, cancellationToken).ConfigureAwait(false);
+        }
+        else if (h.DocKind == SupplierInvoiceKind.Invoice)
+        {
+            // Corecțiile făcute de factură pentru diferențele față de NIR se întorc odată cu ea (R217).
+            await corrections.ReverseInvoiceAsync(invoice, reversalId, accountingDate, cancellationToken).ConfigureAwait(false);
+        }
+        else if (h is { DocKind: SupplierInvoiceKind.CreditNote, CreditReason: CreditNoteReason.ToBeReinvoiced })
+        {
+            await corrections.RestoreAsync(invoice, reversalId, accountingDate, cancellationToken).ConfigureAwait(false);
         }
 
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();

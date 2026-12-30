@@ -101,6 +101,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<IAssetPurchaseLineRelease, Application.Invoices.AssetPurchaseLineRelease>();
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
         services.AddScoped<Application.Invoices.PriceRebates>();
+        services.AddScoped<Application.Invoices.InvoiceCorrections>();
         services.AddScoped<Application.Invoices.AssetLineKinds>();
         services.AddScoped<Application.Invoices.AssetLineRegister>();
         services.AddScoped<Application.Invoices.AssetLineRest>();

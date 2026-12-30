@@ -140,7 +140,7 @@ public sealed class PriceRebateRulesTests
     public void A_price_rebate_does_not_take_the_cost_of_the_goods_below_zero(double correction, bool hasCost, string? code)
     {
         var context = Context(Line, (11, 1m), (12, 2m));
-        var targets = PriceRebateRules.Targets([(1, 1L, (decimal)correction)], context, Amounts);
+        var targets = PriceRebateRules.Targets([(1, 1L, (decimal)correction)], context);
         var costs = hasCost ? new Dictionary<long, decimal> { [11] = 20m, [12] = 40m } : [];
         Assert.Equal(code, Refusal(() => PriceRebateRules.CheckCosts(targets, costs, context)));
     }
@@ -150,7 +150,7 @@ public sealed class PriceRebateRulesTests
     [Trait("Criteriu", "02.04-A5-4.11")]
     public void The_cost_adjustment_is_split_over_the_goods_by_quantity_and_the_last_one_takes_the_rest()
     {
-        var targets = PriceRebateRules.Targets([(1, 1L, -6m), (2, 1L, -4m)], Context(Line, (11, 1m), (12, 1m), (13, 1m)), Amounts);
+        var targets = PriceRebateRules.Targets([(1, 1L, -6m), (2, 1L, -4m)], Context(Line, (11, 1m), (12, 1m), (13, 1m)));
         Assert.Equal([(11L, -3.33m), (12L, -3.33m), (13L, -3.34m)], targets.Select(t => (t.SourceLineId, t.ManualAmountRon!.Value)));
     }
 }

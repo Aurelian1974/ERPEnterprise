@@ -411,8 +411,8 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
     INumberSeriesService numbers, IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
-    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, PriceRebates rebates, AssetLineRegister register, AssetLineRest rest, Suppliers.SupplierBlockGuard blocks,
-    IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, PriceRebates rebates, InvoiceCorrections corrections, AssetLineRegister register, AssetLineRest rest,
+    Suppliers.SupplierBlockGuard blocks, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
@@ -569,6 +569,11 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         {
             await rebates.ApplyAsync(invoice, rebate, cancellationToken).ConfigureAwait(false);
         }
+        else if (h.CreditReason == CreditNoteReason.ToBeReinvoiced)
+        {
+            // Factura creditată își pierde NIR-ul, deci și corecțiile făcute pentru el (R217).
+            await corrections.ReleaseAsync(invoice, cancellationToken).ConfigureAwait(false);
+        }
 
         if (assetRest.Count > 0)
         {
@@ -576,7 +581,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         }
 
         // Diferențele de preț în toleranță se acceptă automat: o corecție CA mică, grupată pe factură, pe rândurile de urmărire ale NIR-urilor.
-        var tolerance = InvoiceControlRules.ToleranceTargets(outcomes, matchData.Tracking, amounts);
+        var tolerance = InvoiceControlRules.ToleranceTargets(outcomes, matchData.Tracking);
         if (tolerance.Count > 0)
         {
             await ledger.AdjustInboundCostAsync(new InboundCostAdjustmentRequest(companyId, InboundCostSourceKind.InvoicePriceDifference, h.Id, h.AccountingDate,
@@ -638,8 +643,9 @@ internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, 
 public static class SupplierInvoiceRules
 {
     /// <summary>
-    /// O suma derivata din factura validata (TVA-ul deductibil al liniei, partile repartizarii, echivalentul in moneda facturii): se recalculeaza la contare, la
-    /// stornare, la citirea liniilor de imobilizare si la „Nu e imobilizare”, deci modul e fix, ca rezultatul sa nu depinda de politica zilei (R182).
+    /// O suma derivata din factura validata (TVA-ul deductibil al liniei, partile repartizarii, echivalentul in moneda facturii, corectiile fata de NIR): se
+    /// recalculeaza la contare, la stornare, la citirea liniilor de imobilizare si la „Nu e imobilizare”, deci modul e fix, ca rezultatul sa nu depinda de politica
+    /// zilei (R182).
     /// </summary>
     // NET-14, exceptie: suma derivata dintr-un document validat, recalculata ulterior; mod fix pana se memoreaza la validare (R182)
     public static decimal Derived(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);

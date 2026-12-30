@@ -486,13 +486,13 @@ public sealed partial class CreditNoteIntegrationTests
     }
 
     /// <summary>NIR de 6 bucăți și factura furnizorului validată pentru 10: 4 facturate în plus pe singura ei linie.</summary>
-    private async Task<(Goods Goods, long InvoiceId, long LineId)> OverInvoiced()
+    private async Task<(Goods Goods, long InvoiceId, long LineId)> OverInvoiced(int? costCenter = null)
     {
         var goods = await GoodsInvoice(6m, false);
         var invoiceId = await InvoiceDraftOn(goods, 6m);
         var draft = await Send(new GetSupplierInvoice(invoiceId));
         var line = draft.Lines.Single();
-        await Send(new SaveSupplierInvoice(invoiceId, null, draft.Header.PartnerId, null, Header(draft.Header.SupplierDocNo),
+        await Send(new SaveSupplierInvoice(invoiceId, null, draft.Header.PartnerId, null, Header(draft.Header.SupplierDocNo, costCenter),
             [new SupplierInvoiceLineInput(line.Id, line.ItemVariantId, line.UomId, 10m, line.UnitPrice, null, null, null, null, null, null, null)], null, draft.Header.RowVersion));
         await Send(new ValidateSupplierInvoice(invoiceId));
         return (goods, invoiceId, (await Send(new GetSupplierInvoice(invoiceId))).Lines.Single().Id);

@@ -207,14 +207,13 @@ public static class PriceRebateRules
     }
 
     /// <summary>Corecția pe rândurile de urmărire ale mărfii, după cantitate; ultimul rând al liniei ia restul.</summary>
-    public static IReadOnlyList<InboundCostTarget> Targets(IEnumerable<(short LineNumber, long InvoiceLineId, decimal AmountRon)> adjustments, RebateContext context,
-        PrecisionInfo amounts)
+    public static IReadOnlyList<InboundCostTarget> Targets(IEnumerable<(short LineNumber, long InvoiceLineId, decimal AmountRon)> adjustments, RebateContext context)
     {
         ArgumentNullException.ThrowIfNull(adjustments);
         ArgumentNullException.ThrowIfNull(context);
         return [.. adjustments.GroupBy(a => a.InvoiceLineId).SelectMany(g => InvoiceControlRules.Targets(
             [.. context.Targets.Where(t => t.InvoiceLineId == g.Key).Select(t => new ReceiptTrackingRow(t.TrackingId, t.InvoiceLineId, t.QtyBase))],
-            g.Key, g.Sum(a => a.AmountRon), amounts))];
+            g.Key, g.Sum(a => a.AmountRon)))];
     }
 }
 
@@ -230,7 +229,7 @@ public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledge
             noteId, ct).ConfigureAwait(false);
         var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         PriceRebateRules.Check(rebates, data, amounts);
-        var targets = PriceRebateRules.Targets(PriceRebateRules.CostAdjustments(rebates, data), data, amounts);
+        var targets = PriceRebateRules.Targets(PriceRebateRules.CostAdjustments(rebates, data), data);
         PriceRebateRules.CheckCosts(targets, await ledger.InboundCostsAsync(context.CompanyId, PurchaseDocumentTypes.Module, [.. targets.Select(t => t.SourceLineId).Distinct()], ct)
             .ConfigureAwait(false), data);
         return data;
@@ -265,8 +264,7 @@ public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledge
 
         var ids = note.Lines.ToDictionary(l => l.LineNumber, l => l.Id);
         await store.SetCostAdjustmentsAsync(context.CompanyId, note.Header.Id, [.. adjustments.Select(a => (ids[a.LineNumber], a.AmountRon))], ct).ConfigureAwait(false);
-        var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
-        var targets = PriceRebateRules.Targets(adjustments, data, amounts);
+        var targets = PriceRebateRules.Targets(adjustments, data);
         await ledger.AdjustInboundCostAsync(new InboundCostAdjustmentRequest(context.CompanyId, InboundCostSourceKind.RebateAfterReceipt, note.Header.Id,
             note.Header.AccountingDate, targets.Sum(t => t.ManualAmountRon ?? 0m), AllocationBasis.Manual, targets, true), ct).ConfigureAwait(false);
     }
