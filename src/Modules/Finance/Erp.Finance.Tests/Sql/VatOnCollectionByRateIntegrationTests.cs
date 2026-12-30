@@ -225,17 +225,13 @@ public sealed partial class VatOnCollectionByRateIntegrationTests : FinanceTestB
         var invoice = await Invoice(customer, Standard, Reduced);
         var payment = await Pay(invoice, closing ? 121m : 58m);
         var note = await Credit(invoice, closing ? Reduced : Standard);
-        var undoneFrom = await Query<DateOnly>("SELECT CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)");
+        var today = await Today();
 
         await Undo(invoice, payment);
 
         Assert.Empty(await DueByRate(invoice, note));
         await Settled(invoice, closing ? 21m : 11m);
-        Assert.Equal([(true, true)], await QueryList<(bool, bool)>("""
-            SELECT DISTINCT CAST(CASE WHEN ExigibilityDate BETWEEN @undoneFrom AND CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date) THEN 1 ELSE 0 END AS bit),
-                CAST(CASE WHEN AllocationId IS NULL THEN 0 ELSE 1 END AS bit)
-            FROM fin.VatCashEntry WHERE OpenItemId IN @items AND IsReversal = 1
-            """, new { items = new[] { invoice.Item, note.Item }, undoneFrom }));
+        await GivenBackSince(today, invoice.Item, note.Item);
 
         await Pay(invoice, closing ? 121m : 111m);
         Assert.Equal([closing ? new Due(21m, 100m, 21m, 21m) : new Due(11m, 100m, 11m, 11m)], await DueByRate(invoice, note));
@@ -479,6 +475,144 @@ public sealed partial class VatOnCollectionByRateIntegrationTests : FinanceTestB
     }
 
     /// <summary>
+    /// R161: factura de dinainte de R207, de 200 + 42, platita integral, cu nota de 100 + 21 (−21 exigibil la data ei). Plata desfacuta intoarce si partea notei:
+    /// exigibil 0, neexigibil 21, nu −21 si 42. La fel cu doua note, din care numai a doua trecuse de neexigibilul ramas dupa o plata partiala. Desfacerea cu data
+    /// platii, dinaintea notei, nu lasa nimic in nicio zi; plata reluata inchide factura cu exact documentele.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
+    public async Task An_undone_payment_gives_back_what_the_credit_notes_of_an_open_item_without_rates_had_made_due(bool customer, bool atPaymentDate, bool twoNotes)
+    {
+        var invoice = await Register(customer, null, null, false, [new RateLine("S21", 200m, 42m)], proportional: true);
+        var payment = await Pay(invoice, twoNotes ? 121m : 242m);
+        List<Document> documents = [invoice, await Credit(invoice, new RateLine("S21", 100m, 21m))];
+        if (twoNotes)
+        {
+            documents.Add(await Credit(invoice, new RateLine("S21", 50m, 10.50m)));
+        }
+
+        var left = twoNotes ? 10.50m : 21m;
+        Assert.Contains((Day.AddDays(2), -left * 100m / 21m, -left), await DueByDate([.. documents]));
+
+        if (atPaymentDate)
+        {
+            await InTransaction(async sp =>
+            {
+                await sp.GetRequiredService<ISettlementService>().ReversePaymentAsync(Database.CompanyId, "Finance.CashDocument", payment, null, Day.AddDays(1), Ct);
+                return true;
+            });
+            await PostExigible(invoice.Partner);
+        }
+        else
+        {
+            var today = await Today();
+            await Undo(invoice, payment);
+            await GivenBackSince(today, invoice.Item, documents[^1].Item);
+        }
+
+        Assert.Empty(await DueByRate([.. documents]));
+        await Settled(invoice, left);
+        // Fisa partenerului socoteste neexigibilul partidei cu alta interogare.
+        var item = (await Send(new GetOpenItems(invoice.Partner, customer ? PartnerRole.Customer : PartnerRole.Supplier))).Single(o => o.OpenItemId == invoice.Item);
+        Assert.Equal(left, TextDecimal.Parse(item.VatNonExigibleRon));
+        if (atPaymentDate)
+        {
+            Assert.Empty(await DueByDate([.. documents]));
+        }
+
+        await Pay(invoice, left * 121m / 21m);
+        Assert.Equal([new Due(21m, left * 100m / 21m, left, left)], await DueByRate([.. documents]));
+        await Settled(invoice, 0m);
+    }
+
+    /// <summary>
+    /// R161: doua plati desfacute pe rand, a doua la data ei, dinaintea notei (linia de extras): ce mai avea nota exigibil se intoarce in ziua ei, nu in cea a
+    /// primei desfaceri. 181,50 + 60,50 aduc 31,50 + 10,50 exigibil.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_second_undone_payment_gives_the_vat_of_the_note_back_in_the_day_of_the_note_not_of_the_first_undoing(bool customer)
+    {
+        var invoice = await Register(customer, null, null, false, [new RateLine("S21", 200m, 42m)], proportional: true);
+        var first = await Pay(invoice, 181.50m);
+        var second = await Pay(invoice, 60.50m);
+        var note = await Credit(invoice, Standard);
+        await Undo(invoice, second);
+        Assert.Equal([new Due(21m, 100m, 21m, 21m)], await DueByRate(invoice, note));
+
+        await InTransaction(async sp =>
+        {
+            await sp.GetRequiredService<ISettlementService>().ReversePaymentAsync(Database.CompanyId, "Finance.CashDocument", first, null, Day.AddDays(1), Ct);
+            return true;
+        });
+        await PostExigible(invoice.Partner);
+
+        Assert.Equal([(Day.AddDays(1), 50m, 10.50m), (Day.AddDays(2), -50m, -10.50m)], await DueByDate(invoice, note));
+        await Settled(invoice, 21m);
+    }
+
+    /// <summary>
+    /// Plata desfacuta inainte de R161 a lasat pe prima nota −21 exigibil, desi neexigibilul il acoperea: nota noua il gaseste liber, ca inainte, deci nu mai face si
+    /// ea nimic exigibil, iar documentele se inchid cu 0. Desfacerea alocarii notei noi nu ii da primei note cei 21 luati de a doua, iar desfacerea unei parti din
+    /// plata ii intoarce numai cat a crescut neexigibilul.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_note_after_a_payment_undone_before_the_update_takes_the_vat_the_first_note_left_pending(bool customer)
+    {
+        var invoice = await Register(customer, null, null, false, [new RateLine("S21", 200m, 42m)], proportional: true);
+        await Pay(invoice, 60.50m);
+        var half = await Pay(invoice, 60.50m);
+        var payment = await Pay(invoice, 121m);
+        var note = await Credit(invoice, Standard);
+        await Undo(invoice, payment);
+        Assert.Equal(1, await Query<int>("DELETE FROM fin.VatCashEntry WHERE OpenItemId = @Item AND IsReversal = 1; SELECT @@ROWCOUNT;", new { note.Item }));
+
+        var second = await Credit(invoice, Standard);
+
+        Assert.Equal((21m, -21m, 0m), await DueVat());
+
+        await Undo(invoice, 0, second.Item);
+        Assert.Equal((21m, -21m, 0m), await DueVat());
+
+        await Undo(invoice, half);
+        Assert.Equal((10.50m, -10.50m, 0m), await DueVat());
+
+        // TVA-ul exigibil al facturii si al celor doua note.
+        Task<(decimal, decimal, decimal)> DueVat() => Query<(decimal, decimal, decimal)>("""
+            SELECT SUM(CASE WHEN OpenItemId = @invoice THEN VatAmountRon ELSE 0 END), SUM(CASE WHEN OpenItemId = @first THEN VatAmountRon ELSE 0 END),
+                SUM(CASE WHEN OpenItemId = @last THEN VatAmountRon ELSE 0 END)
+            FROM fin.VatCashEntry WHERE OpenItemId IN (@invoice, @first, @last)
+            """, new { invoice = invoice.Item, first = note.Item, last = second.Item });
+    }
+
+    /// <summary>R161: la fel baza scazuta de nota fara TVA a facturii incasate (R207).</summary>
+    [Fact]
+    public async Task An_undone_payment_gives_back_the_base_lowered_by_a_credit_note_without_vat()
+    {
+        var invoice = await Register(true, null, null, false, [Standard, Exempt], proportional: true);
+        var payment = await Pay(invoice, 171m);
+        var note = await Credit(invoice, Exempt);
+        Assert.Contains((Day.AddDays(2), -50m, 0m), await DueByDate(invoice, note));
+        var today = await Today();
+
+        await Undo(invoice, payment);
+        Assert.Empty(await DueByRate(invoice, note));
+        await GivenBackSince(today, invoice.Item, note.Item);
+
+        await Pay(invoice, 171m);
+        Assert.Equal((100m, 21m), ((await DueByRate(invoice, note)).Sum(d => d.Base), (await DueByRate(invoice, note)).Sum(d => d.Vat)));
+        await Settled(invoice, 0m);
+    }
+
+    /// <summary>
     /// Factura integral scutita: cea noua e exigibila la data ei, deci si nota partiala; la cea de dinainte de R207 randul a ramas amanat in registru, deci ramane
     /// si al notei, altfel in declaratie ar intra numai baza cu minus.
     /// </summary>
@@ -632,12 +766,28 @@ public sealed partial class VatOnCollectionByRateIntegrationTests : FinanceTestB
             new { Database.CompanyId, Database.OtherCompanyId, allocation, rows = Rows(invoice.Item, allocation) }, true));
         Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fin.VatCashEntry WHERE OpenItemId = @Item", new { invoice.Item }));
 
+        // La fel la partida fara randuri pe cote, cu nota ei (R161).
+        var old = await Register(true, null, null, false, [Standard], proportional: true);
+        await Pay(old, 121m);
+        var note = await Credit(old, Standard);
+        var ofOld = await Query<long>("SELECT Id FROM fin.Allocation WHERE DebitOpenItemId = @Item", new { old.Item });
+        const string notes = "EXEC fin.usp_OpenItemVat_ProportionalNotes @CompanyId = @CompanyId, @OpenItemIds = @ids;";
+        const string writeNote = "EXEC fin.usp_VatCashEntry_CreditNoteWrite @CompanyId = @CompanyId, @CreditNoteId = @Item, @BaseAmountRon = 100, @VatAmountRon = 21, @UserId = 1, "
+            + "@AllocationId = @ofOld, @UndoneOn = '2026-10-10';";
+        Assert.Equal(51424, await Refused(notes, new { Database.CompanyId, ids = Tvp.Ids([old.Item], "core.BigIdList") }, false));
+        Assert.Equal(51424, await Refused(writeNote, new { Database.CompanyId, note.Item, ofOld }, false));
+        Assert.Equal(51021, await Refused("UPDATE fin.Allocation SET CompanyId = @OtherCompanyId WHERE Id = @ofOld; " + writeNote,
+            new { Database.CompanyId, Database.OtherCompanyId, note.Item, ofOld }, true));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM fin.VatCashEntry WHERE OpenItemId = @Item", new { note.Item }));
+
         // Starea unei partide a altei firme e goala, desi partida exista.
         await InTransaction(async sp =>
         {
             var settlement = sp.GetRequiredService<ISettlementStore>();
             Assert.Equal(invoice.Item, Assert.Single(await settlement.CollectionVatStateAsync(Database.CompanyId, [invoice.Item], Ct)).Invoice.Document.OpenItemId);
             Assert.Empty(await settlement.CollectionVatStateAsync(Database.OtherCompanyId, [invoice.Item], Ct));
+            Assert.Equal(note.Item, Assert.Single(await settlement.ProportionalNotesAsync(Database.CompanyId, [old.Item], Ct)).Id);
+            Assert.Empty(await settlement.ProportionalNotesAsync(Database.OtherCompanyId, [old.Item], Ct));
             return true;
         });
     }
@@ -834,6 +984,16 @@ public sealed partial class VatOnCollectionByRateIntegrationTests : FinanceTestB
         WHERE SourceDocumentType = @type AND SourceDocumentId IN @ids AND ParentVatEntryId IS NOT NULL
         GROUP BY ExigibilityDate HAVING SUM(BaseRon) <> 0 OR SUM(VatRon) <> 0 ORDER BY ExigibilityDate;
         """, new { type = Type(documents[0].Customer), ids = documents.Select(d => d.Id) });
+
+    private Task<DateOnly> Today() => Query<DateOnly>("SELECT CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date)");
+
+    /// <summary>Ce s-a intors pe partidele date e la data desfacerii (<paramref name="from"/> = ziua de dinaintea ei) si are alocarea desfacuta.</summary>
+    private async Task GivenBackSince(DateOnly from, params long[] items) =>
+        Assert.Equal([.. items.Order().Select(i => (i, true, true))], await QueryList<(long, bool, bool)>("""
+            SELECT DISTINCT OpenItemId, CAST(CASE WHEN ExigibilityDate BETWEEN @from AND CAST(SYSDATETIMEOFFSET() AT TIME ZONE N'GTB Standard Time' AS date) THEN 1 ELSE 0 END AS bit),
+                CAST(CASE WHEN AllocationId IS NULL THEN 0 ELSE 1 END AS bit)
+            FROM fin.VatCashEntry WHERE OpenItemId IN @items AND IsReversal = 1 ORDER BY OpenItemId
+            """, new { items, from }));
 
     /// <summary>Randurile facturii exigibile la data ei, fara sa astepte plata: data, baza si TVA-ul.</summary>
     private Task<IReadOnlyList<(DateOnly, decimal, decimal)>> DueAtInvoiceDate(Document document) => QueryList<(DateOnly, decimal, decimal)>("""

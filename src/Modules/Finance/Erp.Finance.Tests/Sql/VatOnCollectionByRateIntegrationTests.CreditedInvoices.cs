@@ -162,6 +162,42 @@ public sealed partial class VatOnCollectionByRateIntegrationTests
     }
 
     /// <summary>
+    /// R161: desfacerea platii facturii vechi intoarce ce facuse exigibil partea notei pe ea, tot pe cotele liniilor ei; partea celeilalte facturi, ramasa incasata, nu
+    /// se schimba. Cu plata in doua transe si numai a doua desfacuta, neexigibilul ramas (4,20) acopera jumatate din parte.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_undone_payment_gives_back_the_part_of_the_note_on_the_rates_of_its_own_lines(bool partly)
+    {
+        var old = await Register(true, null, null, false, [Standard, Exempt], proportional: true);
+        var other = await Register(true, old.Partner, null, false, [Reduced], proportional: true);
+        if (partly)
+        {
+            await Pay(old, 136.80m);
+        }
+
+        var payment = await Pay(old, partly ? 34.20m : 171m);
+        await Pay(other, 111m);
+        var note = await CreditParts((old, PartOfStandard), (old, Exempt with { Base = 20m }), (other, new RateLine("R11", 50m, 5.50m)));
+        Due ofOther = new(11m, -50m, -5.50m, -5.50m);
+        Assert.Equal([new Due(0m, -20m, 0m, 0m), ofOther, new Due(21m, -40m, -8.40m, -8.40m)], await DueByRate(note));
+
+        var today = await Today();
+        await Undo(old, payment);
+        await GivenBackSince(today, old.Item, await PartOf(note, old));
+
+        Assert.Equal(partly ? [new Due(0m, -10m, 0m, 0m), ofOther, new Due(21m, -20m, -4.20m, -4.20m)] : [ofOther], await DueByRate(note));
+        await Settled(old, partly ? 0m : 12.60m);
+
+        await Pay(old, partly ? 34.20m : 171m);
+        await Settled(old, 0m);
+        // Documentele: 150 + 21, minus 60 + 8,40, si nota celeilalte facturi. Factura veche isi imparte singura baza (limita din F3 3.7).
+        Assert.Equal(partly ? [new Due(0m, -10m, 0m, 0m), ofOther, new Due(21m, 100m, 12.60m, 12.60m)] : [ofOther, new Due(21m, 90m, 12.60m, 12.60m)],
+            await DueByRate(old, note));
+    }
+
+    /// <summary>
     /// Baza scutita a notei pe o factura de dinainte de R207 si una noua: partea facturii vechi asteapta incasarea ei, ca randul ei scutit, iar a celei noi e
     /// exigibila la data notei, fiindca nicio incasare nu o mai aduce. Registrul se termina cu exact documentele; la fel cand nota se conteaza inaintea partidelor ei.
     /// </summary>

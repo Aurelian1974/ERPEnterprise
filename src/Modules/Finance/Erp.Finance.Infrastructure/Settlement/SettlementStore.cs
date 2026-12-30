@@ -35,15 +35,25 @@ public sealed class SettlementStore(IDbSession session) : ISettlementStore
         return new OpenItemCreated(row.Id, row.Created, (AutoAllocationMode)row.AutoAllocationMode, row.IsPartnerPaymentBlocked);
     }
 
-    public Task<CreditNoteVatExcess?> CreditNoteVatExcessAsync(int companyId, long creditNoteId, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<CreditNoteVatExcess?>(session.Proc("fin.usp_VatCashEntry_CreditNote",
-            new { CompanyId = companyId, CreditNoteId = creditNoteId }, ct));
+    public async Task<IReadOnlyList<ProportionalNote>> ProportionalNotesAsync(int companyId, IReadOnlyCollection<long> invoiceIds, CancellationToken ct)
+    {
+        using var grid = await session.Connection.QueryMultipleAsync(session.Proc("fin.usp_OpenItemVat_ProportionalNotes",
+            new { CompanyId = companyId, OpenItemIds = Tvp.Ids(invoiceIds, "core.BigIdList") }, ct)).ConfigureAwait(false);
+        var notes = (await grid.ReadAsync<ProportionalNote>().ConfigureAwait(false)).ToList();
+        var rates = (await grid.ReadAsync<(long OpenItemId, string OperationTypeCode, string VatRateCode, decimal VatRatePercent, decimal BaseRon, decimal VatRon)>()
+            .ConfigureAwait(false)).ToLookup(r => r.OpenItemId);
+        return [.. notes.Select(n => n with
+        {
+            Rates = [.. rates[n.Id].Select(r => new VatRateAmounts(new VatRateKey(r.OperationTypeCode, r.VatRateCode, r.VatRatePercent), new VatAmounts(r.BaseRon, r.VatRon, r.VatRon)))],
+        })];
+    }
 
     public async Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon,
-        int userId, CancellationToken ct) =>
+        int userId, CancellationToken ct, long? undoneAllocationId = null, DateOnly? undoneOn = null) =>
         (await session.Connection.QueryAsync<VatCashEntryMade>(session.Proc("fin.usp_VatCashEntry_CreditNoteWrite", new
         {
             CompanyId = companyId, CreditNoteId = creditNoteId, BaseAmountRon = baseAmountRon, VatAmountRon = vatAmountRon, UserId = userId,
+            AllocationId = undoneAllocationId, UndoneOn = undoneOn,
         }, ct)).ConfigureAwait(false)).ToList();
 
     public async Task<IReadOnlyList<OpenItemCandidate>> CandidatesAsync(int companyId, int partnerId, PartnerRole role, string currencyCode, byte side,

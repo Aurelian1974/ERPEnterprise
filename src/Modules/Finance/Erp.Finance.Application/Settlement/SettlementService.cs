@@ -134,10 +134,17 @@ public sealed record AllocationMade(long AllocationId, int PartnerId, PartnerRol
 public sealed record ChangedOpenItem(long Id, int PartnerId, PartnerRole Role, OpenItemKind Kind, string SourceDocumentType, long SourceDocumentId, DateOnly? ClosedAt);
 
 /// <summary>
-/// Partea din TVA-ul unei note de credit care devine exigibila negativ (pozitiva), cu TVA-ul si baza notei (R130). TakesLastPending: nota ia exact tot
-/// neexigibilul ramas al unei facturi care are deja TVA exigibil (R209). La nota fara TVA, BaseAmountRon e numai baza in plus fata de cea neexigibila (R207).
+/// O nota de credit fara randuri pe cote (de dinainte de R207), cu starea facturii ei: TVA-ul facturii pe 4428, cat a devenit exigibil din el si ce a ramas neexigibil
+/// inaintea acestor note. VatRon si BaseRon = ce scade nota (pozitive la nota obisnuita); NoteVatRon si NoteBaseRon = ce a scris deja exigibil, in sensul documentului;
+/// LastExigibilityDate = ultima data la care a facut exigibil ceva, fara desfaceri.
 /// </summary>
-public sealed record CreditNoteVatExcess(decimal Excess, decimal VatAmountRon, decimal BaseAmountRon, bool TakesLastPending);
+public sealed record ProportionalNote(long InvoiceId, decimal InvoiceVatRon, decimal ExigibleVatRon, decimal PendingVatRon, decimal PendingBaseRon, long Id, byte Role,
+    int PartnerId, string SourceDocumentType, long SourceDocumentId, DateOnly AccountingDate, decimal VatRon, decimal BaseRon, decimal NoteVatRon, decimal NoteBaseRon,
+    DateOnly? LastExigibilityDate)
+{
+    /// <summary>Ce a scris exigibil pe cote partea unei note pe mai multe facturi (R160); gol la nota intreaga, care nu are cote.</summary>
+    public IReadOnlyList<VatRateAmounts> Rates { get; init; } = [];
+}
 
 /// <summary>TVA-ul la incasare devenit exigibil la o operatiune, pe un document: VatAmountRon e TVA-ul mutat de pe 4428.</summary>
 public sealed record VatCashEntryMade(long OpenItemId, string SourceDocumentType, long SourceDocumentId, byte Side, DateOnly ExigibilityDate,
@@ -238,14 +245,17 @@ public interface ISettlementStore
     Task<AllocationOutcome> AllocateAsync(int companyId, IReadOnlyList<PlannedAllocation> allocations, int userId, CancellationToken ct);
 
     /// <summary>
-    /// TVA-ul la incasare al unei note de credit legate de factura (Codul fiscal art. 282 alin. (10); R130), sub blocarea facturii: partea din TVA-ul
-    /// notei care depaseste TVA-ul neexigibil ramas al facturii, cu TVA-ul si baza notei; null daca nu e nimic de facut.
+    /// Notele de credit cu TVA la incasare fara randuri pe cote ale facturilor date, in ordinea inregistrarii, sub blocarea facturilor (Codul fiscal art. 282
+    /// alin. (10); R130, R161); facturile fara asemenea note lipsesc.
     /// </summary>
-    Task<CreditNoteVatExcess?> CreditNoteVatExcessAsync(int companyId, long creditNoteId, CancellationToken ct);
+    Task<IReadOnlyList<ProportionalNote>> ProportionalNotesAsync(int companyId, IReadOnlyCollection<long> invoiceIds, CancellationToken ct);
 
-    /// <summary>Randul exigibil negativ al notei de credit (sume negative, rotunjite de apelant); gol daca exista deja.</summary>
+    /// <summary>
+    /// Randul exigibil al notei de credit (in sensul documentului, rotunjit de apelant); gol daca exista deja. Cu alocarea desfacuta (R161), diferenta adusa de
+    /// desfacerea ei, la data data.
+    /// </summary>
     Task<IReadOnlyList<VatCashEntryMade>> WriteCreditNoteVatAsync(int companyId, long creditNoteId, decimal baseAmountRon, decimal vatAmountRon, int userId,
-        CancellationToken ct);
+        CancellationToken ct, long? undoneAllocationId = null, DateOnly? undoneOn = null);
 
     /// <summary>Starea TVA-ului la incasare pe cote al partidelor date, blocate in ordinea Id-urilor (R207); partidele fara cote lipsesc.</summary>
     Task<IReadOnlyList<CollectionVatState>> CollectionVatStateAsync(int companyId, IReadOnlyCollection<long> openItemIds, CancellationToken ct);
@@ -546,24 +556,10 @@ public sealed class SettlementService(ISettlementStore store, IFinanceSettings s
             var vat = await collectionVat.CreditedAsync(companyId, credited, invoiceId, ct).ConfigureAwait(false);
             await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat), false, ct).ConfigureAwait(false);
         }
-        else if (reversedId is not null)
+        else if (reversedId is { } proportional)
         {
-            // Partidele fara randuri pe cote (de dinainte de R207). Nota de credit cu TVA la incasare: TVA-ul ei care depaseste neexigibilul facturii
-            // devine exigibil cu semn opus la data notei, cu baza proportionala rotunjita prin precizia firmei (R130, SP-13); la factura cu TVA la
-            // incasare negativ partea in plus e negativa (R131).
-            // La furnizor, nota care ia exact tot neexigibilul ramas trimite evenimentul cu sumele 0: registrul de TVA tine factura si notele ei impreuna si
-            // trebuie socotit din nou (C4 3.1, R209), iar legatura dintre ele o da partida abia creata, si cand nota e deja contata („Contează acum”).
-            if (await store.CreditNoteVatExcessAsync(companyId, invoiceId, ct).ConfigureAwait(false) is { } excess
-                && (excess.Excess != 0 || excess.VatAmountRon == 0 || (excess.TakesLastPending && role == PartnerRole.Supplier)))
-            {
-                var baseRon = excess.Excess == excess.VatAmountRon ? excess.BaseAmountRon
-                    : precision.RoundAmount(excess.BaseAmountRon * excess.Excess / excess.VatAmountRon,
-                        await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false));
-                var vat = proportionalPart is not null
-                    ? await collectionVat.CreditedProportionallyAsync(companyId, proportionalPart, -baseRon, -excess.Excess, ct).ConfigureAwait(false)
-                    : await store.WriteCreditNoteVatAsync(companyId, invoiceId, -baseRon, -excess.Excess, context.UserId, ct).ConfigureAwait(false);
-                await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat, []), false, ct).ConfigureAwait(false);
-            }
+            var vat = await collectionVat.CreditedProportionallyAsync(companyId, proportional, invoiceId, proportionalPart, ct).ConfigureAwait(false);
+            await SettlementEvents.PublishAsync(outbox, new AllocationOutcome([], [], vat), false, ct).ConfigureAwait(false);
         }
 
         if (reversedId is { } original)

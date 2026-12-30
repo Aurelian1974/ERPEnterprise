@@ -26,7 +26,8 @@ public sealed record CollectionVatState(CollectionVatItem Invoice, decimal Amoun
 /// <summary>
 /// TVA la incasare pe cote (F3 3.7, R207), dupa alocari, note de credit si desfaceri, in tranzactia lor: cat trebuie sa fie exigibil acum o spune
 /// CollectionVatLedger din starea facturii, iar aici se scrie diferenta fata de ce s-a scris deja, cate un eveniment pe operatiune si document. Partidele fara
-/// randuri pe cote (de dinainte de R207) raman la calculul proportional din fin.usp_Allocation_CreateBatch, fin.usp_Allocation_Undo si fin.usp_VatCashEntry_CreditNote.
+/// randuri pe cote (de dinainte de R207) raman la calculul proportional: platile si desfacerile lor in fin.usp_Allocation_CreateBatch si fin.usp_Allocation_Undo,
+/// notele de credit in ProportionalCreditVat.
 /// </summary>
 public sealed class CollectionVat(ISettlementStore store, IPrecisionService precision, ICurrentContext context)
 {
@@ -78,27 +79,15 @@ public sealed class CollectionVat(ISettlementStore store, IPrecisionService prec
     }
 
     /// <summary>
-    /// Partea unei note pe mai multe facturi care scade o factura fara randuri pe cote (de dinainte de R207): ce devine exigibil la ea se scrie numai pe cotele
-    /// liniilor ei. Fara ele, registrul ar imparti suma pe toate randurile amanate ale notei, deci si pe cotele celorlalte facturi (R160). Numai la client: nota
-    /// furnizorului cu o asemenea factura nu se imparte. Liniile care nu pot imparti suma o lasa registrului.
-    /// </summary>
-    public async Task<IReadOnlyList<VatCashEntryMade>> CreditedProportionallyAsync(int companyId, CollectionVatItem part, decimal baseRon, decimal vatRon, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(part);
-        var rates = CollectionVatLedger.Spread(part.Document.Rates, baseRon, vatRon, await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false));
-        return rates.Count == 0
-            ? await store.WriteCreditNoteVatAsync(companyId, part.Document.OpenItemId, baseRon, vatRon, context.UserId, ct).ConfigureAwait(false)
-            : await SaveAsync(companyId, [Entry(part, [.. rates.Select(r => new ExigibleVat(part.Document.OpenItemId, r.Key, r.Amounts))], part.AccountingDate, null, false)],
-                ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// Dupa desfacerea unor alocari: diferenta fata de starea fara ele. Ce facusera exigibil chiar ele se intoarce la data desfacerii, care poate fi a documentului
     /// (linia de extras, ordinul de plata), dar nu inainte sa fi devenit exigibil: plata mai veche decat factura il facuse exigibil abia la data facturii. Ce se
     /// schimba din cauza lor la notele si la platile de dupa, nu inaintea ultimei date la care documentul acela a facut ceva exigibil: altfel luna platii ar primi
     /// TVA de pe un document emis mai tarziu.
     /// </summary>
-    public Task<IReadOnlyList<VatCashEntryMade>> UndoneAsync(int companyId, IReadOnlyList<AllocationMade> undone, DateOnly date, CancellationToken ct) =>
+    public async Task<IReadOnlyList<VatCashEntryMade>> UndoneAsync(int companyId, IReadOnlyList<AllocationMade> undone, DateOnly date, CancellationToken ct) =>
+        [.. await UndoneByRateAsync(companyId, undone, date, ct).ConfigureAwait(false), .. await UndoneProportionallyAsync(companyId, undone, date, ct).ConfigureAwait(false)];
+
+    private Task<IReadOnlyList<VatCashEntryMade>> UndoneByRateAsync(int companyId, IReadOnlyList<AllocationMade> undone, DateOnly date, CancellationToken ct) =>
         WriteAsync(companyId, [.. undone.SelectMany(a => new[] { a.Debit.Id, a.Credit.Id }).Distinct()], (state, rounding) =>
         {
             var invoice = state.Invoice.Document.OpenItemId;
@@ -120,6 +109,86 @@ public sealed class CollectionVat(ISettlementStore store, IPrecisionService prec
             static Dictionary<(long OpenItemId, VatRateKey Key), VatAmounts> Sum(IEnumerable<ExigibleVat> rows) => rows.GroupBy(r => (r.OpenItemId, r.Key))
                 .ToDictionary(g => g.Key, g => g.Aggregate(VatAmounts.Zero, (sum, r) => sum.Plus(r.Amounts)));
         }, ct);
+
+    /// <summary>
+    /// Nota de credit fara randuri pe cote, abia inregistrata: TVA-ul ei (sau, la nota fara TVA, baza) care depaseste neexigibilul facturii devine exigibil cu semn
+    /// opus la data ei (R130, R207); notele dinainte scad neexigibilul cu ce au scris. La furnizor, nota care ia exact tot neexigibilul ramas trimite evenimentul cu
+    /// sumele 0: registrul de TVA tine factura si notele ei impreuna si trebuie socotit din nou (C4 3.1, R209), iar legatura dintre ele o da partida abia creata, si
+    /// cand nota e deja contata („Contează acum”).
+    /// <paramref name="part"/>: partea unei note pe mai multe facturi, cu cotele liniilor ei: ce devine exigibil se scrie numai pe ele. Fara ele, registrul ar
+    /// imparti suma pe toate randurile amanate ale notei, deci si pe cotele celorlalte facturi (R160). Numai la client: nota furnizorului cu o asemenea factura
+    /// nu se imparte.
+    /// </summary>
+    public async Task<IReadOnlyList<VatCashEntryMade>> CreditedProportionallyAsync(int companyId, long invoiceId, long creditNoteId, CollectionVatItem? part, CancellationToken ct)
+    {
+        var notes = await store.ProportionalNotesAsync(companyId, [invoiceId], ct).ConfigureAwait(false);
+        if (notes.SingleOrDefault(n => n.Id == creditNoteId) is not { } note)
+        {
+            return [];
+        }
+
+        var rounding = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        var due = ProportionalCreditVat.Registered(note.InvoiceVatRon, Pending(note), notes.Where(n => n.Id != creditNoteId).Select(Written),
+            Written(note) with { Exigible = null }, rounding);
+        var recalculates = due.TakesLastPending && note.ExigibleVatRon != 0m && note.Role == (byte)PartnerRole.Supplier;
+        return due.Exigible is { Vat: 0m, Base: 0m } && !recalculates ? []
+            : await WriteProportionallyAsync(companyId, part ?? Item(note), new CreditedVat(-due.Exigible.Vat, -due.Exigible.Base), note.AccountingDate, null, rounding, ct)
+                .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Desfacerea unei plati creste neexigibilul facturii, deci notele ei fara randuri pe cote fac exigibil mai putin decat la inregistrare (R161): diferenta se
+    /// intoarce la data desfacerii, dar nu inaintea datei la care nota a facut-o exigibila (o desfacere de dinainte nu o muta), si pe cotele pe care a scris-o partea
+    /// unei note pe mai multe facturi.
+    /// </summary>
+    private async Task<IReadOnlyList<VatCashEntryMade>> UndoneProportionallyAsync(int companyId, IReadOnlyList<AllocationMade> undone, DateOnly date, CancellationToken ct)
+    {
+        var notes = await store.ProportionalNotesAsync(companyId, [.. undone.SelectMany(a => new[] { a.Debit.Id, a.Credit.Id }).Distinct()], ct).ConfigureAwait(false);
+        if (notes.Count == 0)
+        {
+            return [];
+        }
+
+        var made = new List<VatCashEntryMade>();
+        var rounding = await precision.ResolveAsync(companyId, null, null, ct).ConfigureAwait(false);
+        foreach (var invoice in notes.GroupBy(n => n.InvoiceId).Where(g => g.Any(n => n.LastExigibilityDate is not null)))
+        {
+            var allocation = undone.Where(a => a.Debit.Id == invoice.Key || a.Credit.Id == invoice.Key).Max(a => a.AllocationId);
+            var due = ProportionalCreditVat.Exigible(invoice.First().InvoiceVatRon, Pending(invoice.First()), invoice.Select(Written), rounding)
+                .ToDictionary(d => d.OpenItemId, d => d.Exigible);
+            foreach (var note in invoice)
+            {
+                var back = new CreditedVat(-due[note.Id].Vat - note.NoteVatRon, -due[note.Id].Base - note.NoteBaseRon);
+                if (back is not { Vat: 0m, Base: 0m })
+                {
+                    made.AddRange(await WriteProportionallyAsync(companyId, Item(note), back, Later(date, note.LastExigibilityDate ?? note.AccountingDate), allocation, rounding,
+                        ct).ConfigureAwait(false));
+                }
+            }
+        }
+
+        return made;
+    }
+
+    /// <summary>Neexigibilul facturii inaintea notelor fara randuri pe cote; e acelasi pe randul fiecareia.</summary>
+    private static CreditedVat Pending(ProportionalNote n) => new(n.PendingVatRon, n.PendingBaseRon);
+
+    private static ProportionalCreditNote Written(ProportionalNote n) => new(n.Id, new CreditedVat(n.VatRon, n.BaseRon), new CreditedVat(-n.NoteVatRon, -n.NoteBaseRon));
+
+    /// <summary>Suma exigibila, in sensul documentului, pe cotele date; fara cote care s-o poata imparti, un singur rand, pe care il imparte registrul.</summary>
+    private async Task<IReadOnlyList<VatCashEntryMade>> WriteProportionallyAsync(int companyId, CollectionVatItem note, CreditedVat due, DateOnly date,
+        long? undoneAllocationId, PrecisionInfo rounding, CancellationToken ct)
+    {
+        var id = note.Document.OpenItemId;
+        var rates = CollectionVatLedger.Spread(note.Document.Rates, due.Base, due.Vat, rounding);
+        return rates.Count == 0
+            ? await store.WriteCreditNoteVatAsync(companyId, id, due.Base, due.Vat, context.UserId, ct, undoneAllocationId, date).ConfigureAwait(false)
+            : await SaveAsync(companyId, [Entry(note, [.. rates.Select(r => new ExigibleVat(id, r.Key, r.Amounts))], date, undoneAllocationId, undoneAllocationId is not null)],
+                ct).ConfigureAwait(false);
+    }
+
+    private static CollectionVatItem Item(ProportionalNote n) => new(new CollectionVatDocument(n.Id, default, n.Rates), (PartnerRole)n.Role, n.PartnerId, n.SourceDocumentType,
+        n.SourceDocumentId, n.AccountingDate, n.LastExigibilityDate);
 
     private static DateOnly Later(DateOnly a, DateOnly b) => a > b ? a : b;
 

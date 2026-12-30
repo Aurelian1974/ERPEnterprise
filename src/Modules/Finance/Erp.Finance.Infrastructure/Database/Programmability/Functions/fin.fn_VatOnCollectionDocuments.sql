@@ -4,7 +4,7 @@ AS
 RETURN
     -- Documentele care impart acelasi TVA la incasare (C4 3.1, R209): factura si notele ei de credit, oricare dintre ele ar fi documentul dat. Legatura o da
     -- partida, deci documentul care are partida si asteapta contarea e aici, iar nota de credit contata inaintea partidei ei („Contează acum”, partida reluata)
-    -- lipseste pana cand o are; atunci se socoteste din nou partea exigibila (fin.usp_VatCashEntry_CreditNote). Stornarea unei note de credit e singura
+    -- lipseste pana cand o are; atunci se socoteste din nou partea exigibila (TakesLastPending, ProportionalCreditVat). Stornarea unei note de credit e singura
     -- (nu tine de factura), ca in F3 3.7.
     -- Cifre (SP-29): fin.OpenItem.Kind 2 = nota de credit, iar facturile cu TVA la incasare sunt 1 = factura, 3 = factura de avans, 4 = nota de debit,
     -- 6 = sold initial.

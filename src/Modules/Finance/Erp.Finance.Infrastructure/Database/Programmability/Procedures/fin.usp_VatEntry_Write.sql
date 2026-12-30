@@ -23,7 +23,7 @@ BEGIN
     -- La factura de vanzare, isVatOnCollection vine pe rand (R207: randul fara TVA e exigibil la data facturii). Daca partida ei e proportionala (fara randuri
     -- pe cote, de dinainte de R207), incasarile fac exigibila toata baza ei, deci toate randurile raman amanate, ca la inregistrarea partidei. La fel nota de credit
     -- a unei asemenea facturi (@CreditedInvoiceId sau partida notei, cand exista), si cand nota nu are TVA sau se conteaza inaintea partidei ei: baza ei se scade
-    -- din baza facturii la inchidere (fin.ufn_OpenItemCreditedVat), iar ce depaseste baza ramasa o face exigibila fin.usp_VatCashEntry_CreditNote.
+    -- din baza facturii la inchidere (fin.ufn_OpenItemCreditedVat), iar ce depaseste baza ramasa o face exigibila partida notei (ProportionalCreditVat).
     -- Factura veche fara TVA (integral scutita) nu are partida proportionala, dar randul ei fara TVA a ramas amanat in registru: si al notei ramane, altfel in
     -- declaratie ar intra numai baza cu minus.
     -- Nota pe mai multe facturi (R160): amanarea se hotaraste pe baza fiecarei facturi (creditedBases, numai la randul fara TVA). Partea facturilor proportionale
