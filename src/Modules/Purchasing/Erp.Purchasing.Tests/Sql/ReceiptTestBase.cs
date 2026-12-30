@@ -78,7 +78,13 @@ public abstract class ReceiptTestBase(PurchasingDatabase database) : PurchasingT
         context.Permissions.UnionWith(Permissions);
         context.DeniedDimensionValues.UnionWith(DeniedDimensionValues);
         services.AddSingleton<ICurrentContext>(context);
+        Configure(services);
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>Înregistrările proprii ale unui test, după cele comune.</summary>
+    protected virtual void Configure(IServiceCollection services)
+    {
     }
 
     /// <summary>Un serviciu al unui modul în tranzacția proprie (consumatori, ca Worker-ul).</summary>

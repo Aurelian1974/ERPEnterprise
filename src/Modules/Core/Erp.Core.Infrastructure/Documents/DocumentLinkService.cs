@@ -83,7 +83,8 @@ public sealed class DocumentLinkService(
         foreach (var link in links)
         {
             var source = lines[(link.Source.DocumentType, link.Source.DocumentId, link.Source.LineId)];
-            DocumentLinkSql.AddLine(table, link.Source, source, link.DestLineId, link.Qty, link.Amount, link.AmountRon, consumptionGroup: null);
+            DocumentLinkSql.AddLine(table, link.Source, source, link.DestLineId, link.Qty, link.Amount, link.AmountRon, consumptionGroup: null,
+                source.QtyFor(transaction.ConsumptionGroup));
         }
 
         await session.Connection.ExecuteAsync(session.Proc("core.usp_DocumentLink_Consume", new
@@ -132,7 +133,8 @@ public sealed class DocumentLinkService(
         var table = DocumentLinkSql.LineTable();
         foreach (var key in keys)
         {
-            DocumentLinkSql.AddLine(table, key, lines[(key.DocumentType, key.DocumentId, key.LineId)], null, null, null, null, key.ConsumptionGroup);
+            var source = lines[(key.DocumentType, key.DocumentId, key.LineId)];
+            DocumentLinkSql.AddLine(table, key, source, null, null, null, null, key.ConsumptionGroup, source.QtyFor(key.ConsumptionGroup));
         }
 
         var noTolerance = new List<int>();
@@ -165,8 +167,8 @@ public sealed class DocumentLinkService(
         var table = DocumentLinkSql.LineTable();
         foreach (var line in lines.Distinct())
         {
-            DocumentLinkSql.AddLine(table, line, sourceLines[(line.DocumentType, line.DocumentId, line.LineId)], null, null, null, null,
-                line.ConsumptionGroup);
+            var source = sourceLines[(line.DocumentType, line.DocumentId, line.LineId)];
+            DocumentLinkSql.AddLine(table, line, source, null, null, null, null, line.ConsumptionGroup, source.QtyFor(line.ConsumptionGroup));
         }
 
         var rows = await session.Connection.QueryAsync<AvailableRow>(session.Proc("core.usp_DocumentLink_Available", new
@@ -202,7 +204,7 @@ public sealed class DocumentLinkService(
         {
             context.CompanyId, context.UserId, SourceModule = DocumentLinkSql.Ansi(line.Module, 10),
             SourceDocumentType = DocumentLinkSql.Ansi(line.DocumentType, 40), SourceDocumentId = line.DocumentId, SourceLineId = line.LineId,
-            ConsumptionGroup = DocumentLinkSql.Ansi(line.ConsumptionGroup, 20), SourceQty = source.Qty ?? 0m, ClosedQty = closedQty, Reason = reason,
+            ConsumptionGroup = DocumentLinkSql.Ansi(line.ConsumptionGroup, 20), SourceQty = source.QtyFor(line.ConsumptionGroup) ?? 0m, ClosedQty = closedQty, Reason = reason,
         }, ct)).ConfigureAwait(false);
     }
 
@@ -374,7 +376,7 @@ internal static class DocumentLinkSql
     }
 
     public static void AddLine(DataTable table, SourceLineKey key, SourceLineRow source, long? destLineId, decimal? qty, decimal? amount,
-        decimal? amountRon, string? consumptionGroup) =>
-        table.AddRow(key.Module, key.DocumentType, key.DocumentId, key.LineId, consumptionGroup, source.DocumentStatus, source.Qty,
+        decimal? amountRon, string? consumptionGroup, decimal? sourceQty) =>
+        table.AddRow(key.Module, key.DocumentType, key.DocumentId, key.LineId, consumptionGroup, source.DocumentStatus, sourceQty,
             source.Amount, source.AmountRon, destLineId, qty, amount, amountRon);
 }

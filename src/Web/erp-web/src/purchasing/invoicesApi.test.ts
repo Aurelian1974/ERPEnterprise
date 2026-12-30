@@ -88,6 +88,13 @@ describe('facturile de furnizor (a5-02, a5-06)', () => {
     ]);
   });
 
+  it('cantitatea pleacă exact cum e scrisă, nu trecută prin număr', () => {
+    expect(creditPicks(9, [invoiceLine(1, '9000000000.05', false)], CreditReason.overInvoiced, { 1: '9.000.000.000,05' })[0]?.qty).toBe('9000000000.05');
+    expect(creditPicks(9, [invoiceLine(1, '1.125', true)], CreditReason.toBeReinvoiced, { 1: '1' })[0]?.qty).toBe('1.125');
+    // Un cod de bare rămas în câmp de la alt motiv: linia întreagă apare nebifată, deci nu pleacă.
+    expect(creditPicks(9, [invoiceLine(1, '10', true)], CreditReason.toBeReinvoiced, { 1: '12345678901234' })).toEqual([]);
+  });
+
   it('la ieșirea din „se refacturează” liniile din NIR se golesc, deci bifa de la „se refacturează” nu ajunge cantitate la „facturat în plus”', () => {
     const lines = [invoiceLine(1, '10', true), invoiceLine(2, '3', false)];
     const typed = { 1: '1', 2: '2' };
@@ -97,11 +104,22 @@ describe('facturile de furnizor (a5-02, a5-06)', () => {
     expect(creditPicks(9, lines, CreditReason.overInvoiced, kept).map((p) => [p.sourceLineId, p.qty])).toEqual([[2, '2']]);
   });
 
+  it('reducerea de preț se scrie și pe linia de imobilizare, dar nu pe cea luată din NIR', () => {
+    const asset = (nonStockAssetKind: number, sourceDocumentType: string | null, netAmount = '100') =>
+      ({ id: 1, lineKind: 2, netAmount, nonStockAssetKind, sourceDocumentType }) as unknown as InvoiceLine;
+    expect(isRebatable(asset(1, null))).toBe(true);
+    expect(isRebatable(asset(2, null))).toBe(true);
+    expect(isRebatable(asset(1, 'Purchasing.GoodsReceipt'))).toBe(false);
+    expect(isRebatable(asset(1, null, '-100'))).toBe(false);
+  });
+
   it('reducerea de preț trimite valoarea fără TVA, numai pe liniile de marfă cu plus', () => {
-    const goods = (id: number, lineKind: number, netAmount: string) => ({ id, lineKind, netAmount }) as unknown as InvoiceLine;
+    const goods = (id: number, lineKind: number, netAmount: string) => ({ id, lineKind, netAmount, nonStockAssetKind: 0 }) as unknown as InvoiceLine;
     const lines = [goods(1, 1, '100'), goods(2, 2, '30'), goods(3, 1, '-10'), goods(4, 1, '50'), goods(5, 1, '50')];
     expect(lines.map(isRebatable)).toEqual([true, false, false, true, true]);
     expect(rebatePicks(9, lines, { 1: '40,5', 2: '5', 3: '1', 4: '0', 5: 'abc' })).toEqual([{ invoiceId: 9, invoiceLineId: 1, netAmount: '40.5' }]);
+    // Suma pleacă așa cum e scrisă: trecută prin număr, ar fi 9000000000.049999, iar serverul refuză a treia zecimală.
+    expect(rebatePicks(9, lines, { 1: '9.000.000.000,05' })[0]?.netAmount).toBe('9000000000.05');
   });
 
   it('la intrarea și la ieșirea din „reducere de preț” se golește tot: cantitățile nu devin valori, nici invers', () => {

@@ -126,15 +126,17 @@ public sealed record InvoiceWritten(long Id, byte[] RowVersion, IReadOnlyDiction
 /// liniei, <c>ReceivedQtyBase</c> recepționat pe linia de NIR, <c>LinkedQtyBase</c> facturat (legăturile active dintre linia de NIR și facturi), <c>ReturnedQtyBase</c>
 /// returnat, <c>CreditedQtyBase</c> creditat de alte note FS-RT validate, <c>CreditQuotaQtyBase</c> cât se poate credita cu totul prin FS-RT pe linia de NIR
 /// (purch.fn_ReturnCreditQuota), <c>InvoiceLineId</c> linia de factură din care s-a făcut NIR-ul (marfa facturată înainte), care vine și ea în listă. <c>RebateAmount</c>:
-/// cât s-a redus deja din linia de factură prin note de reducere de preț validate, fără TVA, în moneda ei (R212).
+/// cât s-a redus deja din linia de factură prin note de reducere de preț validate, fără TVA, în moneda ei (R212). De la <c>NonStockAssetKind</c> încolo: felul, proiectul,
+/// centrul de cost și TVA-ul liniei de factură, luate întocmai de nota pe linia de imobilizare (R214); 0 și null pe linia de retur.
 /// </summary>
 public sealed record CreditSourceQty(string SourceDocumentType, long SourceLineId, long DocumentId, string? DocumentNumber, byte DocumentStatus, short LineNumber,
     decimal QtyBase, long? ReceiptLineId, decimal ReceivedQtyBase, decimal LinkedQtyBase, decimal CreditedQtyBase, decimal ReturnedQtyBase, decimal ReceiptVatAmountRon,
     decimal ReceiptNetAmountRon, decimal ReceivedAfterQtyBase, decimal UnitPrice, decimal DiscountPct, long? InvoiceLineId, decimal ReturnCreditedQtyBase, string? ReturnNumber,
-    decimal CreditQuotaQtyBase = 0m, decimal RebateAmount = 0m);
+    decimal CreditQuotaQtyBase = 0m, decimal RebateAmount = 0m, byte NonStockAssetKind = 0, int? ProjectId = null, int? CostCenterId = null, int VatRateId = 0,
+    decimal VatPercent = 0m, string? VatOperationType = null, decimal DeductiblePct = 0m);
 
-/// <summary>O linie a notei de credit, cum o judecă regulile (A5 4.11): sursa ei, cantitatea în UM de bază, prețul și reducerea.</summary>
-public sealed record CreditNoteLine(string? SourceDocumentType, long? SourceLineId, decimal QtyBase, decimal UnitPrice, decimal DiscountPct);
+/// <summary>O linie a notei de credit, cum o judecă regulile (A5 4.11): sursa ei, cantitatea în UM de bază, prețul, reducerea și felul de imobilizare.</summary>
+public sealed record CreditNoteLine(string? SourceDocumentType, long? SourceLineId, decimal QtyBase, decimal UnitPrice, decimal DiscountPct, byte NonStockAssetKind);
 
 /// <summary>Factura care ține o linie de NIR: numărul intern (null la ciornă), al furnizorului, data, starea și cine a creat-o.</summary>
 public sealed record ReceiptLineInvoice(long Id, string? Number, string SupplierDocNo, DateOnly DocumentDate, SupplierInvoiceStatus Status, string? CreatedByName);
@@ -480,7 +482,9 @@ public static class InvoiceErrorCodes
     /// <summary>Linia nu mai este o linie de imobilizare de preluat a unei facturi validate (53450, M2.4).</summary>
     public const string AssetLineNotPending = "PURCH_INVOICE_ASSET_LINE_NOT_PENDING";
 
-    /// <summary>Nota de credit din factură (FS-FF) pe o linie de imobilizare a facturii (53420, R210).</summary>
+    /// <summary>
+    /// Nota de credit pe o linie de mijloc fix luată din NIR (R210) sau pe o linie al cărei fel de imobilizare s-a schimbat după salvarea notei (53420, R214).
+    /// </summary>
     public const string CreditAssetLine = "PURCH_INVOICE_CREDIT_ASSET_LINE";
 
     /// <summary>Stornarea internă a unei facturi care are o notă de credit din ea validată (53421, R210).</summary>
@@ -518,4 +522,7 @@ public static class InvoiceErrorCodes
 
     /// <summary>Reducerea de preț peste valoarea rămasă a liniei de factură (53430, R212).</summary>
     public const string RebateExceeded = "PURCH_INVOICE_REBATE_EXCEEDED";
+
+    /// <summary>„Nu e imobilizare” pe o linie cu o notă de credit din ea, în ciornă sau validată (53431, R214).</summary>
+    public const string AssetLineHasCreditNote = "PURCH_INVOICE_ASSET_LINE_HAS_CREDIT_NOTE";
 }

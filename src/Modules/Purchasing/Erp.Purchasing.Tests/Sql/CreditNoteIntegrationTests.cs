@@ -526,53 +526,6 @@ public sealed partial class CreditNoteIntegrationTests : InvoiceAccountingTestBa
 
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
-    public async Task A_credit_note_refuses_the_fixed_asset_lines_of_an_invoice_and_takes_its_other_lines()
-    {
-        var supplier = await NewSupplier();
-        var (item, uom) = await ServiceItem();
-        var center = await CostCenter();
-        var saved = await Send(new SaveSupplierInvoice(null, await TransactionId("FF-MAN"), supplier, "RON", HeaderOn(Unique("SV "), Today, center),
-            [
-                new SupplierInvoiceLineInput(null, item, uom, 10m, 10m, null, null, null, null, null, null, null),
-                new SupplierInvoiceLineInput(null, item, uom, 1m, 1000m, null, null, null, null, null, null, null, NonStockAssetKind: 1),
-            ], null, null));
-        await Send(new ValidateSupplierInvoice(saved.Id));
-        var lines = (await Send(new GetSupplierInvoice(saved.Id))).Lines;
-        var (service, asset) = (lines.Single(l => l.NonStockAssetKind == 0).Id, lines.Single(l => l.NonStockAssetKind == 1).Id);
-        var transaction = await TransactionId("FS-FF");
-        GenerationPick Pick(long lineId, decimal qty) => new(PurchaseDocumentTypes.SupplierInvoice, saved.Id, lineId, qty, null, null);
-
-        // Linia de imobilizare e refuzată singură și alături de cealaltă; nu rămâne nicio ciornă.
-        foreach (var picks in new GenerationPick[][] { [Pick(asset, 1m)], [Pick(service, 4m), Pick(asset, 1m)] })
-        {
-            var refused = await Refused(() => Send(new GenerateSupplierCreditNote(transaction, picks, HeaderOn(Unique("NC "), Today, center))));
-            Assert.Equal(InvoiceErrorCodes.CreditAssetLine, refused.Code);
-            Assert.Equal("Nota de credit pe linii de imobilizare nu e încă disponibilă.", refused.Message);
-        }
-
-        Assert.Equal(0, await Query<int>("SELECT COUNT(*) FROM purch.SupplierInvoice WHERE PartnerId = @supplier AND DocKind = 3", new { supplier }));
-
-        // Linia obișnuită a aceleiași facturi se creditează.
-        var creditId = await Credit(saved.Id, service, 4m, center);
-        Assert.Equal(SupplierInvoiceStatus.Validated, (await Send(new GetSupplierInvoice(creditId))).Header.Status);
-    }
-
-    [Fact]
-    [Trait("Criteriu", "02.04-A5-4.11")]
-    public async Task A_draft_credit_note_on_a_fixed_asset_line_is_refused_at_validation()
-    {
-        var (_, invoiceId, lineId, center) = await ServiceInvoice(1m, 1000m);
-        var creditId = await CreditDraft(invoiceId, lineId, 1m, center);
-
-        // Ciorna de dinaintea regulii: linia creditată e una de imobilizare.
-        await Execute("UPDATE purch.SupplierInvoiceLine SET NonStockAssetKind = 1 WHERE Id = @lineId", new { lineId });
-        var refused = await Refused(() => Send(new ValidateSupplierInvoice(creditId)));
-        Assert.Equal(InvoiceErrorCodes.CreditAssetLine, refused.Code);
-        Assert.Equal(SupplierInvoiceStatus.Draft, (await Send(new GetSupplierInvoice(creditId))).Header.Status);
-    }
-
-    [Fact]
-    [Trait("Criteriu", "02.04-A5-4.11")]
     public async Task A_draft_credit_note_split_by_amounts_follows_the_invoice_split_when_its_quantity_changes_and_keeps_a_split_sent_with_the_request()
     {
         var supplier = await NewSupplier();

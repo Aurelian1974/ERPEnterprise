@@ -26,7 +26,7 @@ public sealed record GetGroupTransferOrigin(long IntakeId) : IQuery<IReadOnlyLis
 [RequiresPermission(FixedAssetsPermissions.AssetView)]
 public sealed record GetGroupInvoiceMatches(long? InvoiceId = null) : IQuery<IReadOnlyList<GroupInvoiceMatchDto>>;
 
-internal sealed class GroupTransferLinkHandlers(IAssetIntakeStore intakes, IAssetPurchaseLineReader purchases, IDocumentLinkService links,
+internal sealed class GroupTransferLinkHandlers(IAssetIntakeStore intakes, IAssetPurchaseLineReader purchases, GroupInvoiceMatching matching, IDocumentLinkService links,
     ICurrentContext context)
     : IQueryHandler<GetGroupTransferOrigin, IReadOnlyList<GroupTransferOriginDto>>, IQueryHandler<GetGroupInvoiceMatches, IReadOnlyList<GroupInvoiceMatchDto>>
 {
@@ -35,29 +35,9 @@ internal sealed class GroupTransferLinkHandlers(IAssetIntakeStore intakes, IAsse
 
     public async Task<IReadOnlyList<GroupInvoiceMatchDto>> Handle(GetGroupInvoiceMatches request, CancellationToken cancellationToken)
     {
-        var lines = (await purchases.ListAsync(context.CompanyId, null, cancellationToken).ConfigureAwait(false))
-            .Where(l => (request.InvoiceId is null || l.InvoiceId == request.InvoiceId) && l.DocumentType == PurchaseDocumentTypes.SupplierInvoice
-                && GroupInvoiceMatching.Normalize(l.SupplierDocNo).Length > 0)
-            .ToList();
-        if (lines.Count == 0)
-        {
-            return [];
-        }
-
-        var matched = new List<(AssetPurchaseLineDto Line, GroupIntakeRef Intake)>();
-        foreach (var partner in lines.GroupBy(l => l.PartnerId))
-        {
-            var groupIntakes = await intakes.ListGroupIntakesAsync(context.CompanyId, partner.Key, cancellationToken).ConfigureAwait(false);
-            foreach (var line in partner)
-            {
-                var number = GroupInvoiceMatching.Normalize(line.SupplierDocNo);
-                if (groupIntakes.FirstOrDefault(i => GroupInvoiceMatching.Normalize(i.SourceDocumentRef) == number) is { } intake)
-                {
-                    matched.Add((line, intake));
-                }
-            }
-        }
-
+        var matched = await matching.MatchAsync((await purchases.ListAsync(context.CompanyId, null, cancellationToken).ConfigureAwait(false))
+            .Where(l => (request.InvoiceId is null || l.InvoiceId == request.InvoiceId) && l.DocumentType == PurchaseDocumentTypes.SupplierInvoice), cancellationToken)
+            .ConfigureAwait(false);
         if (matched.Count == 0)
         {
             return [];

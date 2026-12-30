@@ -680,7 +680,11 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
                   <td>
                     <strong>{l.variantCode}</strong> {l.variantName}
                     {l.costAdjustmentRon !== null && l.costAdjustmentRon !== undefined && (
-                      <div className="muted small">{t('purch.invoice.credit.costAdjustment', { amount: moneyText(l.costAdjustmentRon) })}</div>
+                      <div className="muted small">
+                        {t(l.nonStockAssetKind ? 'purch.invoice.credit.assetRest' : 'purch.invoice.credit.costAdjustment', {
+                          amount: moneyText(l.costAdjustmentRon),
+                        })}
+                      </div>
                     )}
                   </td>
                   <td className="num">

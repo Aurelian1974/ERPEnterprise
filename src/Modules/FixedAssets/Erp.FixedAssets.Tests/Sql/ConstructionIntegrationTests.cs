@@ -234,6 +234,40 @@ public sealed class ConstructionIntegrationTests(FixedAssetsDatabase database) :
         Assert.Equal(ConstructionErrorCodes.Status, await Error(() => Send(new AddConstructionLabor(rampId, new DateOnly(2026, 12, 1), 10m, costCenter))));
     }
 
+    /// <summary>Reducerea de preț validată chiar când factura se adaugă la investiție: adăugarea o așteaptă și preia valoarea redusă (R214).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task Adding_an_invoice_waits_for_the_credit_note_being_validated_on_its_line_and_takes_the_reduced_value()
+    {
+        Allow();
+        var (id, project) = await Ramp("PRJ-RABAT");
+        var (invoiceId, lineId) = await Invoice("RBT 100", 10_000m, project);
+        var tx = await Transaction("INC-FF");
+        await RebateDuring(invoiceId, lineId, "RBT 101", 1_500m,
+            () => Send(new AddInvoicesToConstruction(id, tx, [new ConstructionInvoicePick(invoiceId, lineId, 1m)])));
+        Assert.Equal(8_500m, await Query<decimal>("SELECT Amount FROM fa.ConstructionCost WHERE ConstructionId = @id", new { id }));
+    }
+
+    /// <summary>Reducerea pe toata valoarea liniei de investitie (R214): nu mai e cost de preluat, deci linia iese din coada; dupa stornarea reducerii revine.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A6")]
+    public async Task A_construction_line_whose_whole_value_was_rebated_leaves_the_queue_until_the_rebate_is_reversed()
+    {
+        Allow();
+        var (_, project) = await Ramp("PRJ-RABAT-TOT");
+        var (invoiceId, lineId) = await Invoice("RBT 200", 1_000m, project);
+        async Task<string?> Queued() => (await Send(new GetPendingAssetIntakes())).SingleOrDefault(q => q.LineId == lineId)?.ValueRon;
+        Task<long> Rebate(string docNo, decimal price) => Query<long>(CreditNoteSql, new { invoiceId, lineId, docNo, qty = 1m, price, reason = (byte)3 });
+        await Rebate("RBT 201", 400m);
+        Assert.Equal("600.00", await Queued());
+
+        var last = await Rebate("RBT 202", 600m);
+        Assert.Null(await Queued());
+
+        await Execute("UPDATE purch.SupplierInvoice SET [Status] = 4 WHERE Id = @last", new { last });
+        Assert.Equal("600.00", await Queued());
+    }
+
     [Fact]
     [Trait("Criteriu", "02.15-M2-A6")]
     public async Task A_partial_settlement_leaves_the_rest_in_progress_and_its_reversal_reopens_the_construction()

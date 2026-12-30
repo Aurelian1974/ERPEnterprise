@@ -120,7 +120,17 @@ public sealed record SourceDocumentRow(long DocumentId, string Number, DateOnly 
 /// generare (3.6.4, pasul 3).
 /// </summary>
 public sealed record SourceLineRow(long DocumentId, long? LineId, byte DocumentStatus, decimal? Qty, decimal? Amount, decimal? AmountRon,
-    string? Label = null, string? Unit = null);
+    string? Label = null, string? Unit = null)
+{
+    /// <summary>
+    /// Cantitatea liniei pe grupurile de consum la care difera de <see cref="Qty"/>. Exemplu: din linia de imobilizare a unei facturi creditate in parte, nota de
+    /// credit pleaca de la toata cantitatea, iar registrul de imobilizari numai de la bucatile necreditate (R214). Grupul care lipseste foloseste Qty.
+    /// </summary>
+    public IReadOnlyDictionary<string, decimal>? GroupQty { get; init; }
+
+    public decimal? QtyFor(string? consumptionGroup) =>
+        consumptionGroup is not null && GroupQty is not null && GroupQty.TryGetValue(consumptionGroup, out var qty) ? qty : Qty;
+}
 
 /// <summary>Implementat de modulul care detine documentul sursa (3.6.2): cantitatea liniei sursa nu sta in core.</summary>
 public interface ILinkableDocumentSource

@@ -274,12 +274,19 @@ public sealed class SupplierInvoiceLinkSource(IDbSession session) : ILinkableDoc
         ArgumentNullException.ThrowIfNull(documentIds);
         var rows = await session.Connection.QueryAsync<LineRow>(session.Proc("purch.usp_SupplierInvoice_Source", new { CompanyId = companyId, Mode = (byte)2, Ids = Tvp.Ids(documentIds, "core.BigIdList") }, ct))
             .ConfigureAwait(false);
-        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit))];
+        // Registrul de imobilizări preia din linie numai bucățile necreditate de furnizor (R214); nota de credit pleacă de la toată cantitatea.
+        return [.. rows.Select(r => new SourceLineRow(r.DocumentId, r.LineId, r.DocumentStatus, r.Qty, null, null, r.Label, r.Unit)
+        {
+            GroupQty = r.CreditedAssetQty == 0m ? null : new Dictionary<string, decimal>(StringComparer.Ordinal)
+            {
+                [PurchaseConsumptionGroups.AssetIn] = r.Qty - r.CreditedAssetQty, [PurchaseConsumptionGroups.CipIn] = r.Qty - r.CreditedAssetQty,
+            },
+        })];
     }
 
     private sealed record FindRow(long DocumentId, string Number, DateOnly DocDate, byte Status, int PartnerId, string PartnerName, string CurrencyCode);
 
-    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit);
+    private sealed record LineRow(long DocumentId, long LineId, byte DocumentStatus, decimal Qty, string Label, string Unit, decimal CreditedAssetQty);
 }
 
 /// <summary>Câte facturi au fost create cu o tranzacție (Nucleu 3.6.1, 50047).</summary>
@@ -302,16 +309,30 @@ public sealed class PostInvoiceDifferenceEvents(IDbSession session, Erp.Finance.
     }
 }
 
-/// <summary>Liniile de imobilizare ale facturilor validate (02.15 M2.4), pentru Mijloace fixe; valoarea capitalizată cu regulile contării (SupplierInvoiceRules).</summary>
+/// <summary>
+/// Liniile de imobilizare ale facturilor validate (02.15 M2.4), pentru Mijloace fixe; valoarea capitalizată cu regulile contării (SupplierInvoiceRules), mai puțin notele de
+/// credit ale liniei (R214): suma e exact cea rămasă pe 231, fiindcă fiecare document își rotunjește partea nedeductibilă separat, iar restul scos de nota care a închis
+/// linia se scade și el. Netul rămâne între zero și valoarea capitalizată, ca bucățile preluate să nu aibă o parte cu minus din rotunjiri.
+/// </summary>
 public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchaseLineReader
 {
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
     {
-        var rows = await session.Connection.QueryAsync<Row>(session.Proc("purch.usp_SupplierInvoice_AssetLines",
+        using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierInvoice_AssetLines",
             new { CompanyId = companyId, AllLines = lineIds is null, LineIds = Tvp.Ids(lineIds ?? [], "core.BigIdList") }, ct)).ConfigureAwait(false);
-        return [.. rows.Select(r => new AssetPurchaseLineDto(r.InvoiceId, r.Number, r.DocumentDate, r.AccountingDate,
-            r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName, r.QtyBase, r.NetAmountRon,
-            Value(r), r.CostCenterId, r.ProjectId, r.InvoiceStatus, SupplierDocNo: r.SupplierDocNo))];
+        var rows = (await sets.ReadAsync<Row>().ConfigureAwait(false)).ToList();
+        var credits = (await sets.ReadAsync<CreditRow>().ConfigureAwait(false)).ToLookup(c => c.LineId);
+        // Linia creditată integral nu mai are bucăți de preluat.
+        return [.. rows.Select(r =>
+        {
+            var value = Value(r.NetAmountRon, r.VatAmountRon, r.DeductiblePct, r.VatOperationType)
+                + credits[r.LineId].Sum(c => Value(c.NetAmountRon, c.VatAmountRon, c.DeductiblePct, c.VatOperationType) + c.AssetRestRon);
+            return new AssetPurchaseLineDto(r.InvoiceId, r.Number, r.DocumentDate, r.AccountingDate,
+                r.PartnerId, r.PartnerName, r.LineId, r.LineNumber, r.NonStockAssetKind, r.ItemId, r.ItemVariantId, r.VariantCode, r.VariantName,
+                r.QtyBase + credits[r.LineId].Where(c => !c.IsRebate).Sum(c => c.QtyBase),
+                Math.Max(0m, Math.Min(value, r.NetAmountRon + credits[r.LineId].Sum(c => c.NetAmountRon))), value,
+                r.CostCenterId, r.ProjectId, r.InvoiceStatus, SupplierDocNo: r.SupplierDocNo);
+        }).Where(l => l.QtyBase > 0m)];
     }
 
     public async Task<IReadOnlyList<AssetPurchaseLineDto>> ListReceiptLinesAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct)
@@ -324,13 +345,16 @@ public sealed class AssetPurchaseLineReader(IDbSession session) : IAssetPurchase
     }
 
     // Ca SupplierInvoiceRules.CapitalizedValue, in lei: netul plus TVA-ul nedeductibil, fara taxarea inversa, cu aceeasi rotunjire (Derived).
-    private static decimal Value(Row r) => IntraEuVatRules.ReverseChargeTypes.Contains(r.VatOperationType)
-        ? r.NetAmountRon
-        : r.NetAmountRon + r.VatAmountRon - SupplierInvoiceRules.Derived(r.VatAmountRon * r.DeductiblePct / 100m);
+    private static decimal Value(decimal netRon, decimal vatRon, decimal deductiblePct, string vatOperationType) => IntraEuVatRules.ReverseChargeTypes.Contains(vatOperationType)
+        ? netRon
+        : netRon + vatRon - SupplierInvoiceRules.Derived(vatRon * deductiblePct / 100m);
 
     private sealed record Row(long InvoiceId, string Number, DateOnly DocumentDate, DateOnly AccountingDate, int PartnerId, string PartnerName, long LineId, short LineNumber,
         byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon, decimal VatAmountRon,
         decimal DeductiblePct, string VatOperationType, int? CostCenterId, int? ProjectId, byte InvoiceStatus, string? SupplierDocNo);
+
+    private sealed record CreditRow(long LineId, bool IsRebate, decimal QtyBase, decimal NetAmountRon, decimal VatAmountRon, decimal DeductiblePct, string VatOperationType,
+        decimal AssetRestRon);
 
     private sealed record ReceiptRow(long ReceiptId, string Number, DateOnly ReceiptDate, DateOnly AccountingDate, int PartnerId, string PartnerName, long LineId,
         short LineNumber, byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon,

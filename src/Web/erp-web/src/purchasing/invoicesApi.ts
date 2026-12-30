@@ -5,7 +5,7 @@ import type { TextKey } from '../i18n';
 import type { components } from '../api/schema';
 import { pagedQuery } from '../components/useListPage';
 import { PAGE_SIZE } from '../partners/partnerApi';
-import { decimalOf } from '../format/money';
+import { typedDecimal } from '../format/typedNumber';
 import { parseDecimal } from './purchasingApi';
 
 export type InvoiceRow = components['schemas']['SupplierInvoiceRow'];
@@ -41,7 +41,7 @@ export const INVOICE_KIND_LABEL: Record<number, TextKey> = { 1: 'purch.invoice.k
 
 /**
  * Motivul notei de credit din factură (A5 4.11): „facturat în plus” sau „se refacturează” (numai linii întregi) pe liniile venite din NIR; „reducere de preț” scade
- * valoarea liniilor de marfă recepționate, fără cantitate.
+ * valoarea liniilor de marfă recepționate sau de imobilizare nepreluate în registru, fără cantitate.
  */
 export const CreditReason = { overInvoiced: 1, toBeReinvoiced: 2, priceRebate: 3 } as const;
 export const CREDIT_REASON_LABEL: Record<number, TextKey> = {
@@ -56,8 +56,11 @@ export const isReceiptLine = (line: InvoiceLine) => line.sourceDocumentType === 
 /** Linia cu minus (avansul regularizat din factura finală) nu are cantitate de creditat: serverul refuză orice cantitate din ea. */
 export const isCreditable = (line: InvoiceLine) => Number(line.qtyBase) > 0;
 
-/** Reducerea de preț se scrie numai pe liniile de marfă cu plus; că marfa e recepționată verifică serverul. */
-export const isRebatable = (line: InvoiceLine) => line.lineKind === 1 && Number(line.netAmount) > 0;
+/**
+ * Reducerea de preț se scrie pe liniile cu plus de marfă și de imobilizare (R214), în afara imobilizării luate din NIR; că marfa e recepționată și că imobilizarea nu e
+ * încă în registru verifică serverul.
+ */
+export const isRebatable = (line: InvoiceLine) => Number(line.netAmount) > 0 && (line.nonStockAssetKind > 0 ? !isReceiptLine(line) : line.lineKind === 1);
 
 /** La „se refacturează” linia venită din NIR intră numai întreagă: cantitatea ei, nemodificabilă. */
 export const creditsWholeLine = (line: InvoiceLine, reason: number | null) => reason === CreditReason.toBeReinvoiced && isReceiptLine(line);
@@ -87,19 +90,25 @@ export function creditQuantitiesOnReason(
   return Object.fromEntries(Object.entries(quantities).filter(([id]) => !receiptLines.has(Number(id))));
 }
 
+/** Textul scris, exact cum e, dacă e un număr mai mare ca zero: trecut prin `number`, o valoare mare ar pleca schimbată. */
+function positiveText(text: string): string | undefined {
+  const value = typedDecimal(text);
+  return value !== undefined && Number(value) > 0 ? value : undefined;
+}
+
 /** Liniile alese pentru nota de credit (cantitatea în UM de bază); liniile goale sau zero nu se trimit. */
 export function creditPicks(invoiceId: number, lines: readonly InvoiceLine[], reason: number | null, quantities: Readonly<Record<number, string>>) {
   return lines.flatMap((l) => {
-    const whole = creditsWholeLine(l, reason);
-    const text = creditQtyOf(l, reason, quantities);
-    const value = whole ? Number(creditChosen(l, quantities)) : parseDecimal(text);
-    return value > 0
+    // Linia întreagă pleacă numai bifată, cu cantitatea ei, textul serverului: citit ca text scris, „1.125” ar fi ambiguu.
+    const whole = creditChosen(l, quantities) ? l.qtyBase : undefined;
+    const qty = creditsWholeLine(l, reason) ? whole : positiveText(quantities[l.id] ?? '');
+    return qty !== undefined
       ? [
           {
             sourceDocumentType: 'Purchasing.SupplierInvoice',
             sourceDocumentId: invoiceId,
             sourceLineId: l.id,
-            qty: whole ? text : decimalOf(value),
+            qty,
             amount: null,
             amountRon: null,
           },
@@ -111,8 +120,8 @@ export function creditPicks(invoiceId: number, lines: readonly InvoiceLine[], re
 /** Reducerile de preț scrise pe linii: valoarea fără TVA, în moneda facturii; liniile goale sau zero nu se trimit. */
 export function rebatePicks(invoiceId: number, lines: readonly InvoiceLine[], amounts: Readonly<Record<number, string>>) {
   return lines.filter(isRebatable).flatMap((l) => {
-    const value = parseDecimal(amounts[l.id] ?? '');
-    return value > 0 ? [{ invoiceId, invoiceLineId: l.id, netAmount: decimalOf(value) }] : [];
+    const netAmount = positiveText(amounts[l.id] ?? '');
+    return netAmount !== undefined ? [{ invoiceId, invoiceLineId: l.id, netAmount }] : [];
   });
 }
 

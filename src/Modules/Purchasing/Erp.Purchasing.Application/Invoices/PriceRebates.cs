@@ -7,13 +7,15 @@ using System.Globalization;
 namespace Erp.Purchasing.Application.Invoices;
 
 // Reducerea de preț pe marfa facturată și recepționată (02.04, A5 4.11; R212): „401 = 408” pe notă și „371 / 607 = 408” prin corecția de cost (CA).
+// Pe linia de imobilizare încă nepreluată în registru (R214): „401 = 231” pe notă, fără altă corecție; valoarea de preluat din coadă scade cu ea.
 
 /// <summary>
 /// O linie de factură, cum o judecă reducerea de preț (usp_SupplierInvoice_RebateContext): <c>CreditedQtyBase</c> creditat deja din cantitate (FS-FF, FS-RT),
 /// <c>RebateAmount</c> redus deja, fără TVA, în moneda facturii, <c>OpenPriceDiffRon</c> diferența de preț față de NIR rămasă pe 408, neacoperită de alte reduceri.
 /// </summary>
 public sealed record RebateLine(long InvoiceLineId, long InvoiceId, string? DocumentNumber, byte DocumentStatus, byte DocKind, short LineNumber, byte LineKind,
-    decimal QtyBase, decimal NetAmount, decimal CreditedQtyBase, decimal RebateAmount, bool HasUndecidedDifference, decimal OpenPriceDiffRon);
+    decimal QtyBase, decimal NetAmount, decimal CreditedQtyBase, decimal RebateAmount, bool HasUndecidedDifference, decimal OpenPriceDiffRon, byte NonStockAssetKind = 0,
+    bool FromReceipt = false);
 
 /// <summary>Un rând de urmărire al mărfii recepționate dintr-o linie de factură: ținta corecției de cost.</summary>
 public sealed record RebateTarget(long InvoiceLineId, long TrackingId, decimal QtyBase);
@@ -26,8 +28,8 @@ public sealed record RebateContext(IReadOnlyList<RebateLine> Lines, IReadOnlyLis
 /// </summary>
 public sealed record RebateRequest(long InvoiceLineId, decimal NetAmount, decimal QtyBase);
 
-/// <summary>O linie a notei de reducere: linia de factură redusă și valoarea fără TVA, cu plus, în moneda facturii și în lei.</summary>
-public sealed record RebateAmount(short LineNumber, long InvoiceLineId, decimal Net, decimal NetRon);
+/// <summary>O linie a notei de reducere: linia de factură redusă, valoarea fără TVA, cu plus, în moneda facturii și în lei, și felul de imobilizare de pe notă.</summary>
+public sealed record RebateAmount(short LineNumber, long InvoiceLineId, decimal Net, decimal NetRon, byte NonStockAssetKind = 0);
 
 /// <summary>Regulile și sumele reducerii de preț, fără acces la date.</summary>
 public static class PriceRebateRules
@@ -43,7 +45,13 @@ public static class PriceRebateRules
     {
         ArgumentNullException.ThrowIfNull(note);
         return [.. note.Lines.Where(l => l.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && l.SourceLineId is not null)
-            .Select(l => new RebateAmount(l.LineNumber, l.SourceLineId!.Value, -l.NetAmount, -l.NetAmountRon))];
+            .Select(l => new RebateAmount(l.LineNumber, l.SourceLineId!.Value, -l.NetAmount, -l.NetAmountRon, l.NonStockAssetKind))];
+    }
+
+    public static RebateAmount Amount(InvoiceLineSave line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return new RebateAmount(line.LineNumber, line.SourceLineId!.Value, -line.NetAmount, -line.NetAmountRon, line.NonStockAssetKind);
     }
 
     /// <summary>
@@ -61,7 +69,8 @@ public static class PriceRebateRules
 
     /// <summary>
     /// Reducerea se face pe liniile de marfă ale unei facturi validate (53422, 53429), cu marfa recepționată (53429) și fără diferențe față de NIR nedecise (53415), cel
-    /// mult cât a mai rămas din valoarea liniei după cantitățile creditate și reducerile de dinainte (53430).
+    /// mult cât a mai rămas din valoarea liniei după cantitățile creditate și reducerile de dinainte (53430). Linia de imobilizare (R214) nu are marfă de recepționat; cea
+    /// luată din NIR e refuzată (53420).
     /// </summary>
     public static void Check(IReadOnlyCollection<RebateAmount> rebates, RebateContext context, PrecisionInfo amounts)
     {
@@ -77,13 +86,25 @@ public static class PriceRebateRules
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditInvoiceNotValidated, $"Factura {source.DocumentNumber} nu este validată; reducerea de preț scade o factură validată.");
             }
 
-            if (source.DocKind != (byte)SupplierInvoiceKind.Invoice || source.LineKind != (byte)InvoiceLineKind.Goods)
+            var isAsset = source.NonStockAssetKind > 0;
+            if (isAsset && source.FromReceipt)
             {
-                throw InvoiceErrors.Conflict(InvoiceErrorCodes.RebateInvalid,
-                    $"{line} nu este o linie de marfă; reducerea de preț pe linia facturii corectează costul mărfii. Pentru servicii folosiți nota de credit din factură (FS-FF).");
+                throw CreditNoteRules.AssetFromReceipt(line);
             }
 
-            if (!context.Targets.Any(t => t.InvoiceLineId == group.Key))
+            if (group.Any(r => r.NonStockAssetKind != source.NonStockAssetKind))
+            {
+                throw CreditNoteRules.AssetKindChanged(line);
+            }
+
+            if (source.DocKind != (byte)SupplierInvoiceKind.Invoice || (source.LineKind != (byte)InvoiceLineKind.Goods && !isAsset))
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.RebateInvalid,
+                    $"{line} nu este o linie de marfă sau de imobilizare; reducerea de preț pe linia facturii corectează costul lor. Pentru servicii folosiți nota de credit din "
+                    + "factură (FS-FF).");
+            }
+
+            if (!isAsset && !context.Targets.Any(t => t.InvoiceLineId == group.Key))
             {
                 throw InvoiceErrors.Conflict(InvoiceErrorCodes.RebateInvalid, $"{line}: marfa nu este recepționată, deci nu are cost de corectat. Faceți întâi recepția.");
             }
@@ -134,9 +155,19 @@ public static class PriceRebateRules
     private static decimal Left(RebateLine source, decimal creditedNow, PrecisionInfo amounts) => source.QtyBase == 0m ? 0m
         : PrecisionRounding.Amount(source.NetAmount * Math.Max(0m, source.QtyBase - source.CreditedQtyBase - creditedNow) / source.QtyBase, amounts) - source.RebateAmount;
 
+    /// <summary>Liniile de factură cărora reducerea le ia toată valoarea rămasă.</summary>
+    public static IReadOnlySet<long> Exhausted(IReadOnlyCollection<RebateAmount> rebates, RebateContext context, PrecisionInfo amounts)
+    {
+        ArgumentNullException.ThrowIfNull(rebates);
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Lines.Where(l => rebates.Any(r => r.InvoiceLineId == l.InvoiceLineId)
+            && Left(l, 0m, amounts) == rebates.Where(r => r.InvoiceLineId == l.InvoiceLineId).Sum(r => r.Net)).Select(l => l.InvoiceLineId).ToHashSet();
+    }
+
     /// <summary>
     /// Corecția de cost a fiecărei linii de notă, în lei: minus reducerea, plus diferența de preț față de NIR rămasă pe 408, pe care reducerea o acoperă întâi. Așa costul
-    /// mărfii ajunge la prețul facturii fără reducere, iar 408 rămâne la zero pentru linia aceea. Diferența o ia prima linie a notei pe linia de factură.
+    /// mărfii ajunge la prețul facturii fără reducere, iar 408 rămâne la zero pentru linia aceea. Diferența o ia prima linie a notei pe linia de factură. Liniile de
+    /// imobilizare nu au corecție: nota lor scade direct 231 (R214).
     /// </summary>
     public static IReadOnlyList<(short LineNumber, long InvoiceLineId, decimal AmountRon)> CostAdjustments(IReadOnlyCollection<RebateAmount> rebates, RebateContext context)
     {
@@ -144,7 +175,7 @@ public static class PriceRebateRules
         ArgumentNullException.ThrowIfNull(context);
         var open = context.Lines.ToDictionary(l => l.InvoiceLineId, l => l.OpenPriceDiffRon);
         var result = new List<(short, long, decimal)>(rebates.Count);
-        foreach (var r in rebates)
+        foreach (var r in rebates.Where(r => r.NonStockAssetKind == 0))
         {
             result.Add((r.LineNumber, r.InvoiceLineId, open[r.InvoiceLineId] - r.NetRon));
             open[r.InvoiceLineId] = 0m;
@@ -188,7 +219,7 @@ public static class PriceRebateRules
 }
 
 /// <summary>Reducerea de preț: verificarea ei la generare, la salvare și la validare, corecția de cost și întoarcerea ei la stornare.</summary>
-public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledger, IPrecisionService precision, ICurrentContext context)
+public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledger, AssetLineRegister register, IPrecisionService precision, ICurrentContext context)
 {
     public bool StockEnabled => ledger.IsEnabled;
 
@@ -227,6 +258,11 @@ public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledge
     {
         ArgumentNullException.ThrowIfNull(note);
         var adjustments = PriceRebateRules.CostAdjustments(PriceRebateRules.Amounts(note), data);
+        if (adjustments.Count == 0)
+        {
+            return;
+        }
+
         var ids = note.Lines.ToDictionary(l => l.LineNumber, l => l.Id);
         await store.SetCostAdjustmentsAsync(context.CompanyId, note.Header.Id, [.. adjustments.Select(a => (ids[a.LineNumber], a.AmountRon))], ct).ConfigureAwait(false);
         var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
@@ -235,8 +271,21 @@ public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledge
             note.Header.AccountingDate, targets.Sum(t => t.ManualAmountRon ?? 0m), AllocationBasis.Manual, targets, true), ct).ConfigureAwait(false);
     }
 
-    public Task ReverseAsync(long noteId, long reversalId, DateOnly accountingDate, CancellationToken ct) =>
-        ledger.ReverseInboundCostAsync(new InboundCostReversalRequest(context.CompanyId, InboundCostSourceKind.RebateAfterReceipt, noteId, reversalId, accountingDate), ct);
+    /// <summary>
+    /// La stornarea notei: corecția de cost se întoarce. Linia de imobilizare preluată între timp în registru, la valoarea redusă, oprește stornarea (50046, R214): valoarea
+    /// întoarsă pe 231 nu ar mai avea bucata pe care s-o ia.
+    /// </summary>
+    public async Task ReverseAsync(SupplierInvoiceDetail note, long reversalId, DateOnly accountingDate, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        var data = await store.GetRebateContextAsync(context.CompanyId, [.. PriceRebateRules.Amounts(note).Select(r => r.InvoiceLineId).Distinct()
+                .Select(id => new RebateRequest(id, 0m, 0m))], note.Header.Id, ct)
+            .ConfigureAwait(false);
+        await register.EnsureNotTakenAsync(data.Lines.Select(l => new AssetLineRef(l.InvoiceId, l.InvoiceLineId, l.NonStockAssetKind,
+            $"Linia {l.LineNumber} a facturii {l.DocumentNumber}")), "stornați nota de reducere", ct).ConfigureAwait(false);
+        await ledger.ReverseInboundCostAsync(new InboundCostReversalRequest(context.CompanyId, InboundCostSourceKind.RebateAfterReceipt, note.Header.Id, reversalId,
+            accountingDate), ct).ConfigureAwait(false);
+    }
 }
 
 internal sealed class GenerateSupplierRebateNoteValidator : AbstractValidator<GenerateSupplierRebateNote>
@@ -257,7 +306,7 @@ internal sealed class GenerateSupplierRebateNoteValidator : AbstractValidator<Ge
 /// deductibilitatea, centrul de cost, cursul și regimul de TVA la încasare vin din factură. Ține minte prima factură (ReversedInvoiceId), ca nota din factură (FS-FF).
 /// </summary>
 internal sealed class GenerateSupplierRebateNoteHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, PriceRebates rebates,
-    ITransactionTypeService transactions, ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierRebateNote, SupplierInvoiceSaved>
+    AssetLineRegister register, ITransactionTypeService transactions, IPrecisionService precision, ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierRebateNote, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(GenerateSupplierRebateNote request, CancellationToken cancellationToken)
     {
@@ -286,15 +335,26 @@ internal sealed class GenerateSupplierRebateNoteHandler(ISupplierInvoiceStore st
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.CurrencyMismatch, "Nota de credit în valută corectează facturi cu același curs; alegeți liniile unei singure facturi.");
         }
 
+        await register.EnsureFreeAsync(lines.Select(x => new AssetLineRef(x.Pick.InvoiceId, x.Line.Id, x.Line.NonStockAssetKind,
+            $"Linia {x.Line.LineNumber} a facturii {invoices[x.Pick.InvoiceId].Header.Number}")), "faceți nota de reducere", cancellationToken).ConfigureAwait(false);
         var partner = await builder.PartnerAsync(first.PartnerId, cancellationToken).ConfigureAwait(false);
+        // Linia de imobilizare (R214): nota poartă felul ei, centrul de cost și proiectul, ale liniei sau ale facturii, ca să scadă același cont 231.
         var drafts = lines.Select(x => new InvoiceLineDraft(x.Line.LineKind, x.Line.ItemVariantId, x.Line.UomId, x.Line.UomFactor, -1m, x.Pick.NetAmount, 0m, x.Line.VatRateId,
-            x.Line.VatPercent, x.Line.VatOperationType, x.Line.DeductiblePct, 0m, x.Line.CostCenterId, x.Line.ProjectId, PurchaseDocumentTypes.SupplierInvoice, x.Pick.InvoiceId,
-            x.Pick.InvoiceLineId, null)).ToList();
+            x.Line.VatPercent, x.Line.VatOperationType, x.Line.DeductiblePct, 0m,
+            x.Line.NonStockAssetKind > 0 ? x.Line.CostCenterId ?? invoices[x.Pick.InvoiceId].Header.CostCenterId : x.Line.CostCenterId,
+            x.Line.NonStockAssetKind > 0 ? x.Line.ProjectId ?? invoices[x.Pick.InvoiceId].Header.ProjectId : x.Line.ProjectId, PurchaseDocumentTypes.SupplierInvoice,
+            x.Pick.InvoiceId, x.Pick.InvoiceLineId, null, NonStockAssetKind: x.Line.NonStockAssetKind)).ToList();
         var save = await builder.BuildAsync(null, SupplierInvoiceKind.CreditNote, transaction.Id, partner, first.CurrencyCode, request.Header, drafts, null, null, cancellationToken,
             first.CurrencyCode == "RON" ? null : (first.ExchangeRate, first.ExchangeRateDate), invoices.Values.Any(i => i.Header.IsVatOnCollection)).ConfigureAwait(false);
-        save = save with { ReversedInvoiceId = first.Id, CreditReason = CreditNoteReason.PriceRebate };
-        await rebates.CheckAsync([.. save.Lines.Select(l => new RebateAmount(l.LineNumber, l.SourceLineId!.Value, -l.NetAmount, -l.NetAmountRon))], null, cancellationToken)
-            .ConfigureAwait(false);
+        // Linia repartizată pe centre de cost sau proiecte (serviciul de imobilizare) se reduce pe aceleași părți, ca la nota din factură (R214).
+        var amounts = await precision.ResolveAsync(companyId, null, null, cancellationToken).ConfigureAwait(false);
+        save = save with
+        {
+            ReversedInvoiceId = first.Id, CreditReason = CreditNoteReason.PriceRebate,
+            Splits = [.. save.Lines.Zip(request.Picks).SelectMany(x => InvoiceControlRules.Splits(x.First,
+                CreditNoteRules.SplitsOf(invoices[x.Second.InvoiceId], x.Second.InvoiceLineId, x.First.NetAmount, amounts), save.ExchangeRate, amounts))],
+        };
+        await rebates.CheckAsync([.. save.Lines.Select(PriceRebateRules.Amount)], null, cancellationToken).ConfigureAwait(false);
         var written = await store.SaveAsync(companyId, save, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", written.Id, new { PriceRebate = true, save.PartnerId, save.SupplierDocNo, Lines = save.Lines.Count, save.NetAmountRon });
         return new SupplierInvoiceSaved(written.Id, written.RowVersion, []);

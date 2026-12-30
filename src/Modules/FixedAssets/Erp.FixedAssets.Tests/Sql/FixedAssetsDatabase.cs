@@ -117,6 +117,50 @@ public abstract class FixedAssetsTestBase(FixedAssetsDatabase database)
         await unit.CommitAsync(Ct);
     }
 
+    /// <summary>
+    /// Nota de credit validata a furnizorului pe o linie de factura (A5 4.11, R214), scrisa direct, ca si factura: bucati la pretul facturii (@reason NULL) sau, cu motivul 3,
+    /// o reducere de pret (@qty 1, @price = reducerea). Intoarce Id-ul notei.
+    /// </summary>
+    protected const string CreditNoteSql = """
+        DECLARE @Net decimal(19,2) = -@qty * @price, @Vat decimal(19,2) = ROUND(-@qty * @price * 0.21, 2);
+        INSERT INTO purch.SupplierInvoice (CompanyId, DocKind, Number, TransactionTypeId, PartnerId, SupplierDocNo, DocumentDate, AccountingDate, CurrencyCode, ExchangeRate,
+            [Status], NetAmount, VatAmount, TotalAmount, NetAmountRon, VatAmountRon, TotalAmountRon, ValidatedAt, ValidatedBy, ReversedInvoiceId, CreditReason, CreatedBy)
+        SELECT CompanyId, 3, N'NC ' + @docNo, TransactionTypeId, PartnerId, @docNo, DocumentDate, AccountingDate, CurrencyCode, ExchangeRate,
+               3, @Net, @Vat, @Net + @Vat, @Net, @Vat, @Net + @Vat, SYSUTCDATETIME(), 1, Id, @reason, 1
+        FROM purch.SupplierInvoice WHERE Id = @invoiceId;
+        DECLARE @Note bigint = SCOPE_IDENTITY();
+        INSERT INTO purch.SupplierInvoiceLine (InvoiceId, LineNumber, LineKind, ItemVariantId, UomId, UomFactor, Qty, QtyBase, UnitPrice, DiscountPct, NetAmount, NetAmountRon,
+            VatRateId, VatOperationType, DeductiblePct, VatAmount, VatAmountRon, ReceiptVatAmountRon, CostCenterId, NonStockAssetKind, SourceDocumentType, SourceDocumentId, SourceLineId)
+        SELECT @Note, 1, LineKind, ItemVariantId, UomId, UomFactor, -@qty, -@qty, @price, 0, @Net, @Net,
+               VatRateId, VatOperationType, DeductiblePct, @Vat, @Vat, 0, CostCenterId, NonStockAssetKind, 'Purchasing.SupplierInvoice', @invoiceId, Id
+        FROM purch.SupplierInvoiceLine WHERE Id = @lineId;
+        SELECT @Note;
+        """;
+
+    /// <summary>
+    /// O reducere de pret validata pe linia facturii in timp ce porneste <paramref name="operation"/>: nota blocheaza factura (ca validarea ei din Achizitii) si se
+    /// incheie abia dupa ce operatia ajunge sa o astepte.
+    /// </summary>
+    protected async Task RebateDuring(long invoiceId, long lineId, string docNo, decimal rebate, Func<Task> operation)
+    {
+        var running = Task.CompletedTask;
+        await InTransaction(async sp =>
+        {
+            await sp.GetRequiredService<IDocumentLinkService>().LockSourcesAsync([("Purchasing.SupplierInvoice", invoiceId)], Ct);
+            var session = sp.GetRequiredService<IDbSession>();
+            await session.Connection.ExecuteAsync(CreditNoteSql, new { invoiceId, lineId, docNo, qty = 1m, price = rebate, reason = (byte)3 }, session.Transaction);
+            running = Task.Run(operation, Ct);
+            for (var turn = 0; turn < 600 && !running.IsCompleted && await session.Connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID", transaction: session.Transaction) == 0; turn++)
+            {
+                await Task.Delay(50, Ct);
+            }
+
+            Assert.False(running.IsCompleted, "operatiunea nu a asteptat factura blocata de nota de credit");
+        });
+        await running;
+    }
+
     protected async Task<T> Query<T>(string sql, object? parameters = null)
     {
         await using var connection = new SqlConnection(Database.ConnectionString);

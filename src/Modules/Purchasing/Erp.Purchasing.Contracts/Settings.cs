@@ -63,6 +63,10 @@ public static class PurchaseConsumptionGroups
     public const string Credit = "CREDIT";
     public const string Customs = "CUSTOMS";
     public const string Landed = "LANDED";
+
+    /// <summary>Linia de mijloc fix și cea de investiție în curs, preluate în registrul Mijloacelor fixe (FixedAssetConsumptionGroups, 02.15 M2).</summary>
+    public const string AssetIn = "ASSET_IN";
+    public const string CipIn = "CIP_IN";
 }
 
 /// <summary>Comanda cerută pentru facturile cu articole stocabile: 0 nu · 1 avertizare · 2 blocare.</summary>

@@ -12,11 +12,35 @@ namespace Erp.FixedAssets.Application.Intakes;
 /// Momentele: validarea facturii (înaintea generării automate MFI-FF) și validarea MFI-GRP (factura venită înaintea ei); anularea sau stornarea MFI-GRP de către
 /// primitor redeschide liniile, dacă nu mai e altă MFI-GRP cu același număr. Anularea ciornei de către vânzător (stornarea FV-MF) nu le redeschide: factura
 /// primitorului se stornează și ea (nota de credit), iar liniile ei ies din coadă odată cu ea.
-/// Închiderile pe ASSET_IN / CIP_IN le face numai acest pas.
+/// Închiderile pe ASSET_IN / CIP_IN le face numai acest pas. Achizițiile întreabă aici dacă linia e acoperită de MFI-GRP (IGroupAssetIntakeReader, R214).
 /// </summary>
 public sealed class GroupInvoiceMatching(IAssetPurchaseLineReader purchases, IAssetIntakeStore intakes, IDocumentLinkService links, ICurrentContext context,
-    ILogger<GroupInvoiceMatching> log)
+    ILogger<GroupInvoiceMatching> log) : IGroupAssetIntakeReader
 {
+    /// <summary>Liniile date care au o intrare MFI-GRP în ciornă sau validată (același partener, numărul furnizorului = numărul FV-MF), cu intrarea lor.</summary>
+    public async Task<IReadOnlyList<(AssetPurchaseLineDto Line, GroupIntakeRef Intake)>> MatchAsync(IEnumerable<AssetPurchaseLineDto> lines, CancellationToken ct)
+    {
+        var matched = new List<(AssetPurchaseLineDto, GroupIntakeRef)>();
+        foreach (var partner in lines.Where(l => Normalize(l.SupplierDocNo).Length > 0).GroupBy(l => l.PartnerId))
+        {
+            var groupIntakes = await intakes.ListGroupIntakesAsync(context.CompanyId, partner.Key, ct).ConfigureAwait(false);
+            foreach (var line in partner)
+            {
+                var number = Normalize(line.SupplierDocNo);
+                if (groupIntakes.FirstOrDefault(i => Normalize(i.SourceDocumentRef) == number) is { } intake)
+                {
+                    matched.Add((line, intake));
+                }
+            }
+        }
+
+        return matched;
+    }
+
+    public async Task<IReadOnlyDictionary<long, string>> ListAsync(int companyId, IReadOnlyCollection<long> invoiceLineIds, CancellationToken ct) =>
+        (await MatchAsync(await purchases.ListAsync(companyId, invoiceLineIds, ct).ConfigureAwait(false), ct).ConfigureAwait(false))
+            .ToDictionary(m => m.Line.LineId, m => Label(m.Intake.Number));
+
     /// <summary>La validarea facturii de furnizor: o leagă de MFI-GRP cu același partener și număr, dacă există.</summary>
     public async Task OnInvoiceValidatedAsync(long invoiceId, CancellationToken ct)
     {

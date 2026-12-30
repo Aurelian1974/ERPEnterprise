@@ -551,6 +551,8 @@ internal sealed class AssetValueChangeCommandHandlers(IAssetValueChangeStore sto
                 throw ValueChangeRules.Invalid("Alegeți linia facturii pentru fiecare modernizare.");
             }
 
+            // Facturile se blocheaza inaintea citirii valorilor: o nota de credit validata intre timp pe aceeasi linie ar schimba valoarea de preluat (R214).
+            await links.LockSourcesAsync(inputs.Select(l => (FixedAssetBehaviors.SupplierInvoice, l.InvoiceId!.Value)), ct).ConfigureAwait(false);
             purchaseLines = (await purchases.ListAsync(context.CompanyId, [.. inputs.Select(l => l.InvoiceLineId!.Value).Distinct()], ct).ConfigureAwait(false))
                 .ToDictionary(l => l.LineId);
             if (inputs.Any(l => !purchaseLines.TryGetValue(l.InvoiceLineId!.Value, out var line) || line.InvoiceId != l.InvoiceId

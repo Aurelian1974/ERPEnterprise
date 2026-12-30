@@ -31,6 +31,54 @@ public sealed class CreditNoteRulesTests
         Assert.Contains("stornat", free.Message, StringComparison.Ordinal);
     }
 
+    private static readonly CreditSourceQty AssetLine = new(PurchaseDocumentTypes.SupplierInvoice, 1, 100, "FF-1", (byte)SupplierInvoiceStatus.Validated, 1, 2m, null, 0m, 0m,
+        0m, 0m, 0m, 0m, 0m, 500m, 10m, null, 0m, null, NonStockAssetKind: 2, ProjectId: 9);
+
+    public static TheoryData<string, CreditSourceQty, CreditNoteLine, string?> AssetLines
+    {
+        get
+        {
+            var note = new CreditNoteLine(PurchaseDocumentTypes.SupplierInvoice, 1, -1m, 500m, 10m, 2);
+            return new()
+            {
+                { "o bucată, la prețul facturii", AssetLine, note, null },
+                { "o parte de bucată din mijlocul fix", AssetLine with { NonStockAssetKind = 1 }, note with { NonStockAssetKind = 1, QtyBase = -0.5m }, InvoiceErrorCodes.CreditWholeLine },
+                { "toată linia de mijloc fix facturată cu zecimale", AssetLine with { NonStockAssetKind = 1, QtyBase = 1.5m }, note with { NonStockAssetKind = 1, QtyBase = -1.5m }, null },
+                { "o parte din investiția în curs", AssetLine, note with { QtyBase = -0.5m }, null },
+                { "alt preț", AssetLine, note with { UnitPrice = 400m }, InvoiceErrorCodes.CreditWholeLine },
+                { "altă reducere", AssetLine, note with { DiscountPct = 0m }, InvoiceErrorCodes.CreditWholeLine },
+                { "linia are deja o reducere de preț", AssetLine with { RebateAmount = 50m }, note, InvoiceErrorCodes.CreditWholeLine },
+                { "linia a trecut pe cheltuială", AssetLine with { NonStockAssetKind = 0 }, note, InvoiceErrorCodes.CreditAssetLine },
+                { "linia a devenit de imobilizare", AssetLine, note with { NonStockAssetKind = 0 }, InvoiceErrorCodes.CreditAssetLine },
+                { "mijloc fix luat din NIR", AssetLine with { ReceiptLineId = 50 }, note, InvoiceErrorCodes.CreditAssetLine },
+            };
+        }
+    }
+
+    /// <summary>Linia de imobilizare (R214): bucăți întregi, la prețul și reducerea facturii, cât linia are același fel și nu vine din NIR.</summary>
+    [Theory]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    [MemberData(nameof(AssetLines))]
+    public void An_asset_line_is_credited_by_pieces_at_the_price_of_the_invoice(string scenario, CreditSourceQty source, CreditNoteLine note, string? code)
+    {
+        Assert.NotEmpty(scenario);
+        Assert.Equal(code, (Record.Exception(() => CreditNoteRules.Check(null, [note], [source])) as ErpException)?.Code);
+    }
+
+    /// <summary>Linia notei ia felul, centrul, proiectul și TVA-ul liniei de factură; pe o linie obișnuită felul e 0, iar restul rămâne al ei.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public void The_note_line_takes_the_asset_kind_the_project_and_the_vat_of_the_invoice_line()
+    {
+        var source = AssetLine with { CostCenterId = 8, VatRateId = 3, VatPercent = 11m, VatOperationType = "A-S11", DeductiblePct = 50m };
+        var draft = new InvoiceLineDraft(InvoiceLineKind.Service, 1, 1, 1m, -1m, 500m, 10m, 1, 21m, "N", 100m, 0m, null, 5, PurchaseDocumentTypes.SupplierInvoice, 100, 1, null);
+        Assert.Equal(draft with { NonStockAssetKind = 2, CostCenterId = 8, ProjectId = 9, VatRateId = 3, VatPercent = 11m, VatOperationType = "A-S11", DeductiblePct = 50m },
+            CreditNoteRules.WithAssetLine(draft, [source]));
+        Assert.Equal(draft, CreditNoteRules.WithAssetLine(draft with { NonStockAssetKind = 1 }, [source with { NonStockAssetKind = 0 }]));
+        var fromReturn = draft with { SourceDocumentType = PurchaseDocumentTypes.SupplierReturn };
+        Assert.Equal(fromReturn, CreditNoteRules.WithAssetLine(fromReturn, [source]));
+    }
+
     /// <summary>
     /// Linia de factură 10, recepționată după ea pe două linii de NIR (6 și 4): limita e pe linia facturii, facturat − recepționat + returnat − creditat din
     /// factură − creditat din retur, iar fără marfă returnată nota din factură nu are limită nouă.
@@ -53,7 +101,7 @@ public sealed class CreditNoteRulesTests
         var fromReturn = new CreditSourceQty(PurchaseDocumentTypes.SupplierReturn, 2, 200, "RT-1", 3, 1, qty, 50, 6m, 6m, 0m, 6m, 0m, 0m, 0m, 10m, 0m, 1, 0m, null, 6m);
 
         ErpException? Refusal(CreditSourceQty source) => Record.Exception(() => CreditNoteRules.Check(null,
-            [new CreditNoteLine(source.SourceDocumentType, source.SourceLineId, -qty, 10m, 0m)], [invoice, fromReturn])) as ErpException;
+            [new CreditNoteLine(source.SourceDocumentType, source.SourceLineId, -qty, 10m, 0m, 0)], [invoice, fromReturn])) as ErpException;
 
         Assert.Equal(allowed ? null : InvoiceErrorCodes.CreditQtyExceeded, Refusal(invoice)?.Code);
         if (returned > 0)

@@ -498,6 +498,21 @@ public sealed partial class CreditNoteIntegrationTests
         return (goods, invoiceId, (await Send(new GetSupplierInvoice(invoiceId))).Lines.Single().Id);
     }
 
+    /// <summary>purch.usp_SupplierInvoice_Save, apelată direct pe ciorna @id, cu liniile ei din tabel și motivul @reason.</summary>
+    private const string SaveInvoiceSql = """
+        DECLARE @Lines nvarchar(max) = (SELECT * FROM purch.SupplierInvoiceLine WHERE InvoiceId = @id FOR JSON PATH);
+        DECLARE @Kind tinyint, @Type int, @Partner int, @No nvarchar(40), @Date date, @Accounting date, @Currency char(3), @Rate decimal(19,8), @Collection bit,
+                @EInvoice tinyint, @Net decimal(19,4), @Vat decimal(19,4), @NetRon decimal(19,4), @VatRon decimal(19,4), @Version binary(8);
+        SELECT @Kind = DocKind, @Type = TransactionTypeId, @Partner = PartnerId, @No = SupplierDocNo, @Date = DocumentDate, @Accounting = AccountingDate,
+               @Currency = CurrencyCode, @Rate = ExchangeRate, @Collection = IsVatOnCollection, @EInvoice = EInvoiceStatus, @Net = NetAmount, @Vat = VatAmount,
+               @NetRon = NetAmountRon, @VatRon = VatAmountRon, @Version = RowVersion
+        FROM purch.SupplierInvoice WHERE Id = @id;
+        EXEC purch.usp_SupplierInvoice_Save @Id = @id, @CompanyId = @company, @DocKind = @Kind, @TransactionTypeId = @Type, @PartnerId = @Partner, @SupplierDocNo = @No,
+            @DocumentDate = @Date, @AccountingDate = @Accounting, @CurrencyCode = @Currency, @ExchangeRate = @Rate, @IsVatOnCollection = @Collection,
+            @EInvoiceStatus = @EInvoice, @NetAmount = @Net, @VatAmount = @Vat, @NetAmountRon = @NetRon, @VatAmountRon = @VatRon, @Lines = @Lines, @Vat = N'[]',
+            @Schedule = N'[]', @RowVersion = @Version, @CreditReason = @reason, @ActorId = @actor;
+        """;
+
     private static async Task<int> SqlError(Func<Task> action) => (await Assert.ThrowsAsync<SqlException>(action)).Number;
 
     [Fact]
@@ -582,24 +597,11 @@ public sealed partial class CreditNoteIntegrationTests
     public async Task The_procedures_refuse_a_reason_off_a_credit_note_and_a_credit_note_whose_invoice_is_no_longer_validated()
     {
         // purch.usp_SupplierInvoice_Save, apelată direct: motiv pe o factură (53423) și motiv în afara valorilor pe o notă (53423).
-        const string Save = """
-            DECLARE @Lines nvarchar(max) = (SELECT * FROM purch.SupplierInvoiceLine WHERE InvoiceId = @id FOR JSON PATH);
-            DECLARE @Kind tinyint, @Type int, @Partner int, @No nvarchar(40), @Date date, @Accounting date, @Currency char(3), @Rate decimal(19,8), @Collection bit,
-                    @EInvoice tinyint, @Net decimal(19,4), @Vat decimal(19,4), @NetRon decimal(19,4), @VatRon decimal(19,4), @Version binary(8);
-            SELECT @Kind = DocKind, @Type = TransactionTypeId, @Partner = PartnerId, @No = SupplierDocNo, @Date = DocumentDate, @Accounting = AccountingDate,
-                   @Currency = CurrencyCode, @Rate = ExchangeRate, @Collection = IsVatOnCollection, @EInvoice = EInvoiceStatus, @Net = NetAmount, @Vat = VatAmount,
-                   @NetRon = NetAmountRon, @VatRon = VatAmountRon, @Version = RowVersion
-            FROM purch.SupplierInvoice WHERE Id = @id;
-            EXEC purch.usp_SupplierInvoice_Save @Id = @id, @CompanyId = @company, @DocKind = @Kind, @TransactionTypeId = @Type, @PartnerId = @Partner, @SupplierDocNo = @No,
-                @DocumentDate = @Date, @AccountingDate = @Accounting, @CurrencyCode = @Currency, @ExchangeRate = @Rate, @IsVatOnCollection = @Collection,
-                @EInvoiceStatus = @EInvoice, @NetAmount = @Net, @VatAmount = @Vat, @NetAmountRon = @NetRon, @VatAmountRon = @VatRon, @Lines = @Lines, @Vat = N'[]',
-                @Schedule = N'[]', @RowVersion = @Version, @CreditReason = @reason, @ActorId = @actor;
-            """;
         var goods = await GoodsInvoice(10m, false, 6m, 4m);
         var invoiceDraft = await InvoiceDraftOn(await GoodsInvoice(10m, false), 10m);
         var noteDraft = await GoodsCreditDraft(goods.InvoiceId, CreditNoteReason.ToBeReinvoiced, (goods.Lines[1], 4m));
-        Assert.Equal(53423, await SqlError(() => Execute(Save, new { id = invoiceDraft, company = Database.CompanyId, reason = (byte)1, actor = Database.AdminId })));
-        Assert.Equal(53423, await SqlError(() => Execute(Save, new { id = noteDraft, company = Database.CompanyId, reason = (byte)4, actor = Database.AdminId })));
+        Assert.Equal(53423, await SqlError(() => Execute(SaveInvoiceSql, new { id = invoiceDraft, company = Database.CompanyId, reason = (byte)1, actor = Database.AdminId })));
+        Assert.Equal(53423, await SqlError(() => Execute(SaveInvoiceSql, new { id = noteDraft, company = Database.CompanyId, reason = (byte)4, actor = Database.AdminId })));
 
         // purch.usp_SupplierInvoice_Validate, apelată direct pe ciorna notei a cărei factură a fost stornată între timp (53422).
         await Send(new ReverseSupplierInvoice(goods.InvoiceId, "Greșeală"));

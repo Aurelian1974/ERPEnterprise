@@ -543,7 +543,7 @@ Disponibil = Cantitatea liniei sursă (o dă modulul sursă)
 Maxim preluabil = Disponibil + Cantitatea liniei × OverTolerancePct / 100
 ```
 
-Cantitatea liniei sursă nu stă în `core`: fiecare modul o expune prin `ILinkableDocumentSource` (6). Calculul pe mai multe linii se face o dată, cu TVP (`SP-07`), prin `core.usp_DocumentLink_Available`.
+Cantitatea liniei sursă nu stă în `core`: fiecare modul o expune prin `ILinkableDocumentSource` (6). Un grup de consum poate avea cantitatea lui (`SourceLineRow.GroupQty`, R214): registrul de imobilizări pornește numai de la bucățile necreditate ale liniei de factură, iar nota de credit de la toată cantitatea. Atunci formula, toleranța și închiderea liniei folosesc cantitatea grupului; un grup fără cantitate proprie o folosește pe a liniei. Calculul pe mai multe linii se face o dată, cu TVP (`SP-07`), prin `core.usp_DocumentLink_Available`.
 
 **Concurența.** Procedura `core.usp_DocumentLink_Consume` ia un `sp_getapplock` exclusiv pe resursa `DL:{SourceDocumentType}:{SourceDocumentId}`, în tranzacția documentului destinație (`SP-03`), recalculează disponibilul și scrie legăturile. A doua generare simultană din aceeași sursă așteaptă și apoi vede cantitatea deja consumată (`50045` dacă depășește). Comanda care blochează și altceva înaintea consumului ia sursele de la început, cu `IDocumentLinkService.LockSourcesAsync` (aceeași blocare, `SP-16`). Refuzul e `50006`: cu starea 1 la așteptarea depășită (15 secunde), cu starea 3 la blocarea reciprocă, pe care aplicația o reia singură ca pe orice deadlock (`SP-17`).
 

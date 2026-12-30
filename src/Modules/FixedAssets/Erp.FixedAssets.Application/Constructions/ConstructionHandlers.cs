@@ -271,6 +271,8 @@ internal sealed class AddConstructionCostHandler(IConstructionStore store, IAsse
             throw new ErpException(ErpErrorKind.Validation, IntakeErrorCodes.TransactionNotSupported, $"Tranzacția {tx.Code} nu adaugă facturi la investiție.");
         }
 
+        // Facturile se blocheaza inaintea citirii valorilor: o nota de credit validata intre timp pe aceeasi linie ar schimba valoarea de preluat (R214).
+        await links.LockSourcesAsync(request.Lines.Select(l => (FixedAssetBehaviors.SupplierInvoice, l.InvoiceId)), cancellationToken).ConfigureAwait(false);
         var lines = (await purchases.ListAsync(context.CompanyId, [.. request.Lines.Select(l => l.InvoiceLineId)], cancellationToken).ConfigureAwait(false))
             .ToDictionary(l => l.LineId);
         var info = await precision.ResolveAsync(context.CompanyId, null, null, cancellationToken).ConfigureAwait(false);

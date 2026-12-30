@@ -29,7 +29,8 @@ public interface ISupplierInvoiceDirectory
 /// O linie de imobilizare a unei facturi de furnizor validate (02.15 M2 3.3, pasul M2.4): NonStockAssetKind 1 mijloc fix (coada „Imobilizări de preluat”, grupul ASSET_IN),
 /// 2 investiție în curs (CIP_IN). ValueRon = netul plus TVA-ul nedeductibil (valoarea pusă pe 231.PRL / 231.INV), din care NetAmountRon e netul; cantitatea în UM de bază.
 /// Pe linia de NIR (M2.4b, DocumentType = Purchasing.GoodsReceipt): InvoiceId e NIR-ul, DocumentDate data recepției, ValueRon netul NIR-ului plus diferențele de preț ale
-/// facturilor luate din ea (soldul liniei pe 231.PRL). SupplierDocNo = numărul documentului furnizorului (doar la factură), pentru legarea facturii de grup de MFI-GRP (M5.8).
+/// facturilor luate din ea (soldul liniei pe 231.PRL). Linia creditată de furnizor (R214): cantitatea și valorile rămase după notele de credit
+/// validate. SupplierDocNo = numărul documentului furnizorului (doar la factură), pentru legarea facturii de grup de MFI-GRP (M5.8).
 /// </summary>
 public sealed record AssetPurchaseLineDto(long InvoiceId, string Number, DateOnly DocumentDate, DateOnly AccountingDate, int PartnerId, string PartnerName, long LineId,
     short LineNumber, byte NonStockAssetKind, int ItemId, int ItemVariantId, string VariantCode, string VariantName, decimal QtyBase, decimal NetAmountRon,
@@ -40,8 +41,9 @@ public sealed record AssetPurchaseLineDto(long InvoiceId, string Number, DateOnl
 public interface IAssetPurchaseLineReader
 {
     /// <summary>
-    /// Liniile cu NonStockAssetKind &gt; 0 ale facturilor validate (fără stornări și fără liniile luate din NIR, a căror fișă intră din NIR) ale firmei; lineIds dat =
-    /// doar acele linii.
+    /// Liniile cu NonStockAssetKind &gt; 0 ale facturilor validate (fără stornări, fără liniile luate din NIR, a căror fișă intră din NIR, și fără cele creditate integral)
+    /// ale firmei; lineIds dat = doar acele linii. Cine folosește valoarea la o preluare blochează întâi factura (IDocumentLinkService.LockSourcesAsync), ca o notă de credit
+    /// validată în același timp să nu o schimbe.
     /// </summary>
     Task<IReadOnlyList<AssetPurchaseLineDto>> ListAsync(int companyId, IReadOnlyCollection<long>? lineIds, CancellationToken ct);
 
@@ -56,6 +58,16 @@ public interface IAssetPurchaseLineReader
 public interface IAssetLineKindProposer
 {
     Task<byte> ProposeAsync(int companyId, DateOnly date, int itemId, decimal unitValueRon, int? projectId, CancellationToken ct);
+}
+
+/// <summary>
+/// Bunul unei facturi din grup care intră în registru prin transferul în grup (02.15 M5.8, MFI-GRP), nu din linia facturii: implementat de Mijloace fixe. Cât intrarea e în
+/// ciornă sau validată, linia nu mai are valoare de preluat pe 231, deci nu se creditează și nu trece pe cheltuială (R214). Lipsa modulului = nicio intrare.
+/// </summary>
+public interface IGroupAssetIntakeReader
+{
+    /// <summary>Din liniile de imobilizare date, cele acoperite de o intrare MFI-GRP, cu numărul ei („(ciornă)” până la validare).</summary>
+    Task<IReadOnlyDictionary<long, string>> ListAsync(int companyId, IReadOnlyCollection<long> invoiceLineIds, CancellationToken ct);
 }
 
 /// <summary>O diferență de preț NIR → factură pe o linie de mijloc fix recepționată înaintea facturii (M2.4b), în lei, cu semn.</summary>

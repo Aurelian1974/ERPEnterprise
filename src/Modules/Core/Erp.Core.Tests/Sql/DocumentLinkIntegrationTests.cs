@@ -283,6 +283,58 @@ public sealed class DocumentLinkIntegrationTests(DocumentLinkDatabase database) 
         Assert.Equal(3840m, available.Single(a => a.Line.ConsumptionGroup == "INVOICE").Available);
     }
 
+    /// <summary>Sursa care da pe un grup alta cantitate decat a liniei (R214): grupul ei se consuma, se citeste si se inchide pe cantitatea lui, celelalte pe a liniei.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public async Task A_group_with_its_own_quantity_is_consumed_and_closed_on_that_quantity_and_the_others_on_the_line()
+    {
+        var (orderId, lineId) = (NewId(), NewId());
+        orders.Add(5, new SourceLineRow(orderId, lineId, 4, 10m, null, null) { GroupQty = new Dictionary<string, decimal> { ["RECEIVE"] = 6m } });
+        var (receive, invoice) = (OrderLine(orderId, lineId), OrderLine(orderId, lineId, "INVOICE"));
+        Assert.Equal((6m, 10m), ((await AvailableAsync(receive)).Available, (await AvailableAsync(invoice)).Available));
+
+        Assert.Equal(50045, await SqlErrorAsync(() => ConsumeAsync("NIR-CF", Nir(NewId()), [new LinkRequest(receive, NewId(), 7m, null, null)])));
+        await ConsumeAsync("NIR-CF", Nir(NewId()), [new LinkRequest(receive, NewId(), 5m, null, null)]);
+        await ConsumeAsync("FF-CF", new DocumentRef("purch", Invoice, NewId()), [new LinkRequest(invoice, NewId(), 10m, null, null)]);
+        Assert.Equal((1m, 0m), ((await AvailableAsync(receive)).Available, (await AvailableAsync(invoice)).Available));
+
+        // Inchiderea restului: cel mult ce a ramas pe grup.
+        async Task Close(decimal qty)
+        {
+            await using var scope = await BeginAsync();
+            await scope.Links.CloseLineAsync(receive, qty, "Rest renunțat", Ct);
+            await scope.CommitAsync();
+        }
+
+        Assert.Equal(50045, await SqlErrorAsync(() => Close(2m)));
+
+        // Reactivarea dupa o dezactivare de alt document (nota de credit): tot pe cantitatea grupului, chiar daca linia ar mai avea loc.
+        var credit = new DocumentRef("purch", "Purchasing.SupplierCreditNote", NewId());
+        var receipt = Nir(NewId());
+        await ConsumeAsync("NIR-CF", receipt, [new LinkRequest(receive, NewId(), 1m, null, null)]);
+        async Task InScope(Func<IDocumentLinkService, Task> action)
+        {
+            await using var scope = await BeginAsync();
+            await action(scope.Links);
+            await scope.CommitAsync();
+        }
+
+        await InScope(links => links.DeactivateAsync(receipt, Ct, null, credit));
+        Assert.Equal(1m, (await AvailableAsync(receive)).Available);
+        var replacement = Nir(NewId());
+        await ConsumeAsync("NIR-CF", replacement, [new LinkRequest(receive, NewId(), 1m, null, null)]);
+        IReadOnlyList<ReactivationShortfall> shortfalls = [];
+        await InScope(async links => shortfalls = await links.CheckReactivationAsync(credit, Ct));
+        Assert.Equal(lineId, Assert.Single(shortfalls).Line.LineId);
+        await InScope(links => links.DeactivateAsync(replacement, Ct));
+        await InScope(links => links.ReactivateAsync(credit, Ct));
+        Assert.Equal(0m, (await AvailableAsync(receive)).Available);
+        await InScope(links => links.DeactivateAsync(receipt, Ct));
+
+        await Close(1m);
+        Assert.Equal(0m, (await AvailableAsync(receive)).Available);
+    }
+
     [Fact]
     [Trait("Criteriu", "02.04-A1-A6")]
     public async Task A_draft_reserves_the_quantity_cancelling_it_releases_it_and_reversing_a_validated_receipt_restores_it()

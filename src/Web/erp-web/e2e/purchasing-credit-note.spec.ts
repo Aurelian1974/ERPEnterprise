@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { signInFirstTime } from './helpers';
-import { company, invoiceFromReceipt, purchasingData, validatedReceipt } from './purchasing-fixture';
+import { assetInvoice, company, invoiceFromReceipt, purchasingData, validatedReceipt } from './purchasing-fixture';
 
 test('nota de credit din factura de furnizor: motivul pe liniile din NIR, „se refacturează” numai pe linia întreagă, apoi NIR-ul se facturează din nou', async ({
   page,
@@ -96,4 +96,37 @@ test('reducerea de preț pe factura de furnizor: valoarea fără TVA pe linia de
   await expect(page).toHaveURL(new RegExp(`/achizitii/facturi/${invoiceId}$`));
   const rebates = page.getByRole('region', { name: 'Reduceri de preț' });
   await expect(rebates.getByRole('row', { name: /Notă de credit/ })).toContainText('-25,00');
+});
+
+test('nota de credit pe linia de mijloc fix: o bucată, apoi o reducere de preț, iar coada „Imobilizări de preluat” arată ce a rămas', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+  const data = await purchasingData(page);
+  const asset = await assetInvoice(page, data, 3, 1000);
+  const credit = async (label: string, value: string, reason?: string) => {
+    await page.goto(`/achizitii/facturi/${asset.id}`);
+    await page.getByRole('button', { name: 'Notă de credit', exact: true }).click();
+    await page.getByLabel('Numărul notei furnizorului').fill(`NI ${Date.now().toString(36).toUpperCase()}`);
+    if (reason !== undefined) {
+      await page.getByRole('combobox', { name: /^Motivul/ }).selectOption({ label: reason });
+    }
+    await page.getByLabel(`${label} pentru ${asset.itemCode}`).fill(value);
+    await page.getByRole('button', { name: 'Creează nota de credit' }).click();
+    await expect(page).toHaveURL(new RegExp(`/achizitii/facturi/(?!${asset.id}$)\\d+$`));
+    await page.getByRole('button', { name: 'Validează factura' }).click();
+    await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
+  };
+
+  // Pe bucăți, fără motiv: linia nu vine din NIR.
+  await credit('Cantitatea de creditat', '1');
+  await expect(page.getByRole('row', { name: new RegExp(asset.itemCode) })).toContainText('-1.000,00');
+  await credit('Reducerea de preț', '100', 'Reducere de preț');
+  await expect(page.getByRole('row', { name: new RegExp(asset.itemCode) })).toContainText('-100,00');
+
+  // Din 3 bucăți de 1.000 rămân 2, la 1.900: 950 bucata.
+  await page.goto('/mijloace-fixe/de-preluat');
+  const pending = page.getByRole('row', { name: new RegExp(asset.itemCode) });
+  await expect(pending.getByRole('cell').filter({ hasText: /^2$/ })).toBeVisible();
+  await expect(pending).toContainText('950,00');
 });

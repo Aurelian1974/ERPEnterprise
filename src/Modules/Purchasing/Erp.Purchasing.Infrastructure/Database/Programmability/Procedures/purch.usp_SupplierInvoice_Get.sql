@@ -6,7 +6,7 @@ BEGIN
     -- Factura de furnizor (02.04, A5 3.2–3.4): antetul, liniile (cu numarul documentului sursa), totalurile pe cota, scadentele, repartizarile, potrivirea si, la
     -- reducerile de pret, celelalte documente ale lor; doar din firma data. [Status] 9 = anulata; IsInternalReversal 1 = stornarea interna.
     -- CreditReason (nota de credit din factura, A5 4.11): 1 = facturat in plus, 2 = se refactureaza, 3 = reducere de pret (R212); CostAdjustmentRon = corectia de cost a
-    -- marfii facuta la validare de linia notei de reducere. GoodsWarehouseId = gestiunea in care a intrat marfa liniei: a NIR-ului ei sau, pe nota de reducere, a NIR-ului
+    -- marfii facuta la validare de linia notei de reducere sau, pe linia de imobilizare (R214), restul de rotunjire scos de pe 231. GoodsWarehouseId = gestiunea in care a intrat marfa liniei: a NIR-ului ei sau, pe nota de reducere, a NIR-ului
     -- liniei de factura reduse (primul, cand factura a sosit inaintea marfii); core.DocumentLink.State 2 = legatura activa.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;

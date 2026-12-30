@@ -1,6 +1,7 @@
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Purchasing.Application.Invoices;
+using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Tests;
 
@@ -101,6 +102,34 @@ public sealed class SupplierInvoiceEventTests
         var evt = SupplierInvoiceRules.ToEvent(Invoice(false, Line(1, InvoiceLineKind.Service, 100m, 21m, 100m, 0m)), "FF-5", 1, Guid.NewGuid());
 
         Assert.Equal(("FF-5", "F-1"), (evt.Number, evt.SupplierDocNo));
+    }
+
+    /// <summary>
+    /// Nota pe linia de imobilizare (R214): antetul ei nu completeaza centrul si proiectul liniei, iar restul de rotunjire iese de pe 231 pe cheltuiala, cu nota echilibrata,
+    /// si pe o linie repartizata. Linia obisnuita ia in continuare antetul.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public void A_note_on_an_asset_line_posts_the_rounding_rest_on_the_expense_and_does_not_take_the_project_of_its_header()
+    {
+        var asset = Line(1, InvoiceLineKind.Service, -33.40m, -7.01m, 50m, 0m) with
+        {
+            NonStockAssetKind = 1, SourceDocumentType = PurchaseDocumentTypes.SupplierInvoice, SourceDocumentId = 70, SourceLineId = 700, CostAdjustmentRon = -0.02m,
+        };
+        var note = Invoice(false, asset, Line(2, InvoiceLineKind.Service, -10m, -2.10m, 100m, 0m));
+        note = note with { Header = note.Header with { DocKind = SupplierInvoiceKind.CreditNote, CostCenterId = 5, ProjectId = 6 } };
+
+        var components = SupplierInvoiceRules.Accounting(note, "FS-1").Components;
+
+        Assert.Equal([("AssetPending", -36.92m, null, null), ("Net", 0.02m, 5, null)],
+            components.Where(c => c.SourceLineRef == "1" && c.Component != "Vat").Select(c => (c.Component, c.AmountRon, c.CostCenterId, c.ProjectId)));
+        var other = Assert.Single(components, c => c is { SourceLineRef: "2", Component: "Rebate" });
+        Assert.Equal((5, 6), (other.CostCenterId, other.ProjectId));
+
+        var split = note with { Lines = [asset], Splits = [new InvoiceSplitDto(1, 8, null, 50m, null, -16.70m), new InvoiceSplitDto(1, null, 9, 50m, null, -16.70m)] };
+        Assert.Equal([("AssetPending", -18.46m, 8, null), ("AssetPending", -18.46m, null, 9), ("Net", 0.02m, 5, null)],
+            SupplierInvoiceRules.Accounting(split, "FS-2").Components.Where(c => c.SourceLineRef == "1" && c.Component != "Vat")
+                .Select(c => (c.Component, c.AmountRon, c.CostCenterId, c.ProjectId)));
     }
 
     private static SupplierInvoiceDetail Invoice(bool vatOnCollection, params SupplierInvoiceLineDto[] lines)

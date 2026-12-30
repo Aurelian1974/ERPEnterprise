@@ -15,6 +15,9 @@ BEGIN
     -- active), pe care „se refactureaza” e refuzata; pe linia de retur e 0. Marfa liniei = linia de NIR din care vine ori liniile de NIR facute din ea; pe marfa ei:
     -- ReturnedQtyBase = returnat, pe retururi validate; ReturnNumber = numarul primului retur validat; ReturnCreditedQtyBase = creditat deja prin alte note FS-RT.
     -- UnitPrice, DiscountPct = pretul si reducerea liniei sursa: linia notei le pastreaza pe cele ale facturii.
+    -- NonStockAssetKind, CostCenterId, ProjectId = felul de imobilizare al liniei de factura, centrul de cost si proiectul ei (ale liniei, altfel ale facturii); VatRateId,
+    -- VatPercent, VatOperationType, DeductiblePct = TVA-ul liniei. Nota pe linia de imobilizare le ia pe toate de pe ea, ca sa scada de pe 231 ce a pus factura (R214).
+    -- Pe linia de retur: 0 si NULL.
     -- Nota de reducere de pret (R212) nu crediteaza cantitate, deci nu intra la CreditedQtyBase; valoarea ei e in RebateAmount: cat s-a redus deja din linia de
     -- factura prin alte note validate, fara TVA, in moneda facturii. Pe linia de retur e 0.
     -- Pe linia de retur: QtyBase = cantitatea returnata pe linie; ReceiptLineId = linia de NIR a returului; ReceivedQtyBase = receptionat pe linia de NIR;
@@ -25,7 +28,8 @@ BEGIN
     -- chiar daca nu e ceruta: FS-FF si FS-RT pe aceeasi marfa se judeca impreuna, pe cantitatile ei.
     -- La validarea notei documentele sursa sunt deja blocate de purch.usp_PurchaseDocument_Lock, deci limitele nu se schimba pana la commit.
     -- Cifrele: [Status] 3 = document validat (factura, nota, retur); DocKind 3 = nota de credit; IsInternalReversal 0 = nota primita de la furnizor (nu stornarea
-    -- interna); CreditReason 3 = reducere de pret; core.DocumentLink.State 1 = legatura in ciorna, 2 = legatura activa.
+    -- interna); CreditReason 3 = reducere de pret; core.DocumentLink.State 1 = legatura in ciorna, 2 = legatura activa; NonStockAssetKind 0 = linie obisnuita,
+    -- 1 = mijloc fix, 2 = investitie in curs.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -101,10 +105,13 @@ BEGIN
            ISNULL((SELECT SUM(-nl.NetAmount) FROM purch.SupplierInvoiceLine AS nl
                    JOIN purch.SupplierInvoice AS n ON n.Id = nl.InvoiceId
                    WHERE nl.SourceDocumentType = 'Purchasing.SupplierInvoice' AND nl.SourceLineId = l.Id AND n.CompanyId = @CompanyId AND n.DocKind = 3
-                     AND n.IsInternalReversal = 0 AND n.[Status] = 3 AND n.CreditReason = 3 AND (@ExcludeId IS NULL OR n.Id <> @ExcludeId)), 0) AS RebateAmount
+                     AND n.IsInternalReversal = 0 AND n.[Status] = 3 AND n.CreditReason = 3 AND (@ExcludeId IS NULL OR n.Id <> @ExcludeId)), 0) AS RebateAmount,
+           l.NonStockAssetKind, COALESCE(l.ProjectId, i.ProjectId) AS ProjectId, COALESCE(l.CostCenterId, i.CostCenterId) AS CostCenterId, l.VatRateId,
+           vr.[Percent] AS VatPercent, l.VatOperationType, l.DeductiblePct
     FROM @Source AS s
     JOIN purch.SupplierInvoiceLine AS l ON s.SourceDocumentType = 'Purchasing.SupplierInvoice' AND l.Id = s.SourceLineId
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId AND i.CompanyId = @CompanyId
+    JOIN core.VatRate AS vr ON vr.Id = l.VatRateId
     UNION ALL
     SELECT s.SourceDocumentType, s.SourceLineId, r.Id, r.Number, r.[Status], rl.LineNumber, ABS(rl.QtyBase), rl.SourceReceiptLineId,
            ISNULL(gl.AcceptedQtyBase, 0),
@@ -125,7 +132,7 @@ BEGIN
            CAST(0 AS decimal(19,4)), CAST(0 AS decimal(19,4)), CAST(0 AS decimal(19,6)), rl.UnitPrice, rl.DiscountPct, b.InvoiceLineId,
            CAST(0 AS decimal(19,6)), CAST(NULL AS nvarchar(30)),
            CAST(ISNULL((SELECT q.QuotaQty FROM purch.fn_ReturnCreditQuota(@CompanyId, gl.Id, NULL, NULL) AS q), 0) AS decimal(19,6)),
-           CAST(0 AS decimal(19,4))
+           CAST(0 AS decimal(19,4)), CAST(0 AS tinyint), CAST(NULL AS int), CAST(NULL AS int), 0, 0, NULL, 0
     FROM @Source AS s
     JOIN purch.SupplierReturnLine AS rl ON s.SourceDocumentType = 'Purchasing.SupplierReturn' AND rl.Id = s.SourceLineId
     JOIN purch.SupplierReturn AS r ON r.Id = rl.ReturnId AND r.CompanyId = @CompanyId

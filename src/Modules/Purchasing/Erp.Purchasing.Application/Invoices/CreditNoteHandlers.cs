@@ -41,17 +41,43 @@ internal static class CreditNoteRules
         return result;
     }
 
-    /// <summary>
-    /// FS-FF nu preia linii de imobilizare ale facturii (NonStockAssetKind 1 mijloc fix, 2 investiție în curs): nota s-ar conta pe cheltuială, nu pe 231 (R210, 53420).
-    /// Se verifică la generare și la validare, pe liniile facturilor corectate.
-    /// </summary>
-    public static void EnsureNoAssetLines(IEnumerable<SupplierInvoiceDetail> correctedInvoices, IReadOnlyCollection<long> creditedLineIds)
+    /// <summary>Repartizarea liniei de notă după linia <paramref name="lineId"/> a facturii; goală, dacă linia facturii nu e repartizată.</summary>
+    public static IReadOnlyList<InvoiceSplitInput> SplitsOf(SupplierInvoiceDetail invoice, long lineId, decimal creditNet, PrecisionInfo amounts)
     {
-        if (correctedInvoices.Any(invoice => invoice.Lines.Any(l => l.NonStockAssetKind > 0 && creditedLineIds.Contains(l.Id))))
-        {
-            throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine, "Nota de credit pe linii de imobilizare nu e încă disponibilă.");
-        }
+        ArgumentNullException.ThrowIfNull(invoice);
+        var own = (invoice.Splits ?? []).Where(x => x.LineId == lineId).ToList();
+        return own.Count == 0 ? [] : SplitsOf(own, invoice.Lines.First(l => l.Id == lineId).NetAmount, creditNet, amounts);
     }
+
+    /// <summary>Liniile de imobilizare ale facturilor creditate, pentru întrebarea dacă au intrat în registru (AssetLineRegister, 50046; R214).</summary>
+    public static IEnumerable<AssetLineRef> AssetLines(IEnumerable<CreditSourceQty> context) =>
+        context.Where(c => c.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && c.NonStockAssetKind > 0)
+            .Select(c => new AssetLineRef(c.DocumentId, c.SourceLineId, c.NonStockAssetKind, $"Linia {c.LineNumber} a facturii {c.DocumentNumber}"));
+
+    /// <summary>
+    /// Linia notei pe o imobilizare ia de pe linia de factură felul, centrul de cost, proiectul și TVA-ul (cota, tipul și procentul deductibil), orice ar trimite cererea și
+    /// oricare ar fi azi regimul furnizorului: scade de pe 231 și din 4426 ce a pus factura (R214). Linia obișnuită rămâne cum e.
+    /// </summary>
+    public static InvoiceLineDraft WithAssetLine(InvoiceLineDraft draft, IReadOnlyList<CreditSourceQty> context)
+    {
+        var source = draft.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice
+            ? context.FirstOrDefault(c => c.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && c.SourceLineId == draft.SourceLineId) : null;
+        return source is { NonStockAssetKind: > 0 }
+            ? draft with
+            {
+                NonStockAssetKind = source.NonStockAssetKind, CostCenterId = source.CostCenterId, ProjectId = source.ProjectId, VatRateId = source.VatRateId,
+                VatPercent = source.VatPercent, VatOperationType = source.VatOperationType ?? draft.VatOperationType, DeductiblePct = source.DeductiblePct,
+            }
+            : draft with { NonStockAssetKind = 0 };
+    }
+
+    /// <summary>Linia de mijloc fix luată din NIR: fișa ei vine din NIR, deci nota de credit din factură nu o poate corecta (53420).</summary>
+    public static ErpException AssetFromReceipt(string line) => InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine,
+        $"{line} este un mijloc fix luat din NIR; nota de credit nu se poate face pe ea. Stornați factura și introduceți din nou documentele furnizorului.");
+
+    /// <summary>Felul liniei s-a schimbat după salvarea notei: nota ar scădea alt cont decât cel pe care e valoarea acum (53420); la salvare îl ia din nou.</summary>
+    public static ErpException AssetKindChanged(string line) => InvoiceErrors.Conflict(InvoiceErrorCodes.CreditAssetLine,
+        $"{line} și-a schimbat felul (imobilizare sau cheltuială) după salvarea notei de credit; salvați din nou nota.");
 
     /// <summary>
     /// Nota de credit cu TVA la încasare scade TVA-ul neexigibil al unei facturi anume (Codul fiscal art. 282 alin. (10)); linia cu TVA și fără factură nu are din
@@ -107,6 +133,9 @@ internal static class CreditNoteRules
     /// returnată (53425); pe linia facturată înaintea mărfii (NIR făcut din factură) e refuzată (53425). FS-RT: pe fiecare linie de NIR, numai marfa returnată care a
     /// fost și facturată (purch.fn_ReturnCreditQuota), fără cea creditată deja prin FS-RT (53424). Marfa facturată înaintea recepției și returnată se creditează o
     /// singură dată, din factură sau din retur: pe linia facturii, FS-FF și FS-RT împreună, cel mult facturat − recepționat + returnat (53424).
+    /// Linia de imobilizare fără NIR (R214) păstrează prețul și reducerea facturii (53425), fiindcă fiecare bucată creditată iese din coada „Imobilizări de preluat” cu
+    /// valoarea ei; mijlocul fix se creditează pe bucăți întregi (53425). Reducerea de preț scade numai valoarea și are motivul ei (R212). Linia de mijloc fix luată din NIR
+    /// e refuzată (53420).
     /// Întoarce motivul de păstrat pe document: null dacă nota nu are linii venite din NIR.
     /// </summary>
     public static CreditNoteReason? Check(CreditNoteReason? reason, IEnumerable<CreditNoteLine> lines, IReadOnlyList<CreditSourceQty> context)
@@ -119,6 +148,46 @@ internal static class CreditNoteRules
         if (reason == CreditNoteReason.PriceRebate)
         {
             return credited.Exists(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice) ? reason : null;
+        }
+
+        foreach (var (source, qty, noteLines) in credited.Where(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice))
+        {
+            var line = $"Linia {source.LineNumber} a facturii {source.DocumentNumber}";
+            if (source is { NonStockAssetKind: > 0, ReceiptLineId: not null })
+            {
+                throw AssetFromReceipt(line);
+            }
+
+            if (noteLines.Any(l => l.NonStockAssetKind != source.NonStockAssetKind))
+            {
+                throw AssetKindChanged(line);
+            }
+
+            if (source.NonStockAssetKind == 0)
+            {
+                continue;
+            }
+
+            if (noteLines.Any(l => l.UnitPrice != source.UnitPrice || l.DiscountPct != source.DiscountPct))
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} este de imobilizare: nota de credit păstrează prețul ({Qty(source.UnitPrice)}) și reducerea ({Qty(source.DiscountPct)}%) de pe factură. Pentru o "
+                    + "reducere de preț alegeți motivul „reducere de preț” (FS-MAN).");
+            }
+
+            // O fișă este o bucată: după o parte de bucată creditată, restul liniei nu s-ar mai putea prelua în registru.
+            if (source.NonStockAssetKind == 1 && source.QtyBase == decimal.Truncate(source.QtyBase) && qty != decimal.Truncate(qty))
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} este de mijloc fix: se creditează bucăți întregi, nu {Qty(qty)}. Pentru o parte din valoare alegeți motivul „reducere de preț” (FS-MAN).");
+            }
+
+            // Nota ar scădea bucățile la prețul întreg, deși o parte din valoarea lor s-a redus deja.
+            if (source.RebateAmount != 0m)
+            {
+                throw InvoiceErrors.Conflict(InvoiceErrorCodes.CreditWholeLine,
+                    $"{line} are deja o reducere de preț; stornați întâi nota de reducere, apoi creditați bucățile.");
+            }
         }
 
         var fromReceipt = credited.Where(x => x.Source.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice && x.Source.ReceiptLineId is not null).ToList();
@@ -355,7 +424,8 @@ internal sealed class GenerateSupplierCreditNoteValidator : AbstractValidator<Ge
 /// rămân în ciornă până la validare. FS-FF ține minte factura corectată (ReversedInvoiceId), pentru partida F3.
 /// </summary>
 internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, PriceRebates rebates,
-    IPrecisionService precision, ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateSupplierCreditNote, SupplierInvoiceSaved>
+    AssetLineRegister register, IPrecisionService precision, ICurrentContext context, IAuditScope audit)
+    : ICommandHandler<GenerateSupplierCreditNote, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(GenerateSupplierCreditNote request, CancellationToken cancellationToken)
     {
@@ -392,14 +462,15 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
             corrected[invoiceId] = await store.GetAsync(companyId, invoiceId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         }
 
-        CreditNoteRules.EnsureNoAssetLines(corrected.Values, [.. rows.Where(r => r.SourceDocumentType == PurchaseDocumentTypes.SupplierInvoice).Select(r => r.SourceLineId)]);
-
         // Motivul și limitele pe cantitate (R210, livrarea 2); la „se refacturează” linia notei poartă, cu minus, TVA-ul și valoarea NIR-ului de pe linia facturii.
         var quantities = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(rows.Select(r => ((string?)r.SourceDocumentType, (long?)r.SourceLineId))), null,
             cancellationToken).ConfigureAwait(false);
-        var creditLines = rows.Select(r => new CreditNoteLine(r.SourceDocumentType, r.SourceLineId, r.PickQtyBase, r.UnitPrice, r.DiscountPct)).ToList();
+        drafts = [.. drafts.Select(d => CreditNoteRules.WithAssetLine(d, quantities))];
+        var creditLines = rows.Zip(drafts, (r, d) => new CreditNoteLine(r.SourceDocumentType, r.SourceLineId, r.PickQtyBase, r.UnitPrice, r.DiscountPct, d.NonStockAssetKind))
+            .ToList();
         var reason = CreditNoteRules.Check(request.Header.CreditReason, creditLines, quantities);
         await rebates.CheckQuantitiesAsync(reason, creditLines, quantities, null, cancellationToken).ConfigureAwait(false);
+        await register.EnsureFreeAsync(CreditNoteRules.AssetLines(quantities), "faceți nota de credit", cancellationToken).ConfigureAwait(false);
         drafts = [.. drafts.Select(d => CreditNoteRules.WithReceiptAmounts(d, reason, quantities))];
 
         // Cu linii din facturi la cursuri diferite nota nu ar avea un singur curs.
@@ -435,13 +506,8 @@ internal sealed class GenerateSupplierCreditNoteHandler(ISupplierInvoiceStore st
                     continue;
                 }
 
-                var invoice = corrected[rows[i].SourceDocumentId];
-                var own = (invoice.Splits ?? []).Where(x => x.LineId == rows[i].SourceLineId).ToList();
-                if (own.Count > 0)
-                {
-                    var given = CreditNoteRules.SplitsOf(own, invoice.Lines.First(l => l.Id == rows[i].SourceLineId).NetAmount, save.Lines[i].NetAmount, amounts);
-                    splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate, amounts));
-                }
+                var given = CreditNoteRules.SplitsOf(corrected[rows[i].SourceDocumentId], rows[i].SourceLineId, save.Lines[i].NetAmount, amounts);
+                splits.AddRange(InvoiceControlRules.Splits(save.Lines[i], given, save.ExchangeRate, amounts));
             }
 
             save = save with { Splits = splits };
@@ -517,7 +583,7 @@ internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, S
 /// </summary>
 internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
     INumberSeriesService numbers, IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IEInvoiceInboxStore inbox,
-    PriceRebates rebates, IOutbox outbox, ICurrentContext context, IAuditScope audit)
+    PriceRebates rebates, AssetLineRegister register, IOutbox outbox, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<ReverseSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ReverseSupplierInvoice request, CancellationToken cancellationToken)
@@ -532,11 +598,19 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
             throw InvoiceErrors.Conflict("PURCH_INVOICE_NOT_EDITABLE", "Se stornează doar o factură validată, o singură dată.");
         }
 
-        // Liniile de imobilizare preluate în registru (02.15 M2.4) sau rezervate de o ciornă: întâi se stornează intrarea (50046).
-        var assetLines = invoice.Lines.Where(l => l.NonStockAssetKind > 0).Select(l => l.Id).ToList();
-        if (assetLines.Count > 0)
+        // Liniile de imobilizare preluate în registru (02.15 M2.4) sau rezervate de o ciornă: întâi se stornează intrarea (50046). Nota de credit pe bucăți se stornează și
+        // după preluarea celorlalte: bucățile ei revin în coadă, cu valoarea lor. Excepție: linia cu o reducere de preț validată după nota pe bucăți, unde valoarea rămasă
+        // s-ar împărți din nou la toate bucățile și o parte ar rămâne pe 231. Stornarea reducerii o verifică PriceRebates.ReverseAsync (R214).
+        if (h.DocKind != SupplierInvoiceKind.CreditNote)
         {
-            await links.EnsureSourceFreeAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(h.DocKind), h.Id), assetLines, cancellationToken)
+            await register.EnsureNotTakenAsync(invoice.Lines.Select(l => new AssetLineRef(h.Id, l.Id, l.NonStockAssetKind, $"Linia {l.LineNumber} a facturii {h.Number}")),
+                "stornați factura", cancellationToken).ConfigureAwait(false);
+        }
+        else if (h.CreditReason != CreditNoteReason.PriceRebate && invoice.Lines.Any(l => l.NonStockAssetKind > 0))
+        {
+            var credited = await store.GetCreditContextAsync(companyId, CreditNoteRules.Sources(invoice.Lines.Select(l => (l.SourceDocumentType, l.SourceLineId))), h.Id,
+                cancellationToken).ConfigureAwait(false);
+            await register.EnsureNotTakenAsync(CreditNoteRules.AssetLines(credited.Where(c => c.RebateAmount != 0m)), "stornați nota de credit", cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -574,7 +648,7 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
         // Stornarea notei de reducere de preț (R212): corecția de cost se întoarce prin altă CA, cu sumele opuse, pe aceleași intrări.
         if (h is { DocKind: SupplierInvoiceKind.CreditNote, CreditReason: CreditNoteReason.PriceRebate })
         {
-            await rebates.ReverseAsync(h.Id, reversalId, accountingDate, cancellationToken).ConfigureAwait(false);
+            await rebates.ReverseAsync(invoice, reversalId, accountingDate, cancellationToken).ConfigureAwait(false);
         }
 
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();

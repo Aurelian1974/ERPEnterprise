@@ -102,6 +102,8 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Invoices.SupplierInvoiceBuilder>();
         services.AddScoped<Application.Invoices.PriceRebates>();
         services.AddScoped<Application.Invoices.AssetLineKinds>();
+        services.AddScoped<Application.Invoices.AssetLineRegister>();
+        services.AddScoped<Application.Invoices.AssetLineRest>();
         services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
         services.AddScoped<Application.Invoices.IInvoiceTradeStore, Invoices.InvoiceTradeStore>();
@@ -245,6 +247,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53422] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceErrorCodes.CreditInvoiceNotValidated),
         [53423] = (ErpErrorKind.Validation, Application.Invoices.InvoiceErrorCodes.CreditReasonRequired),
         [53428] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceErrorCodes.HasReturnedGoods),
+        [53431] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceErrorCodes.AssetLineHasCreditNote),
         [53450] = (ErpErrorKind.Conflict, Application.Invoices.InvoiceErrorCodes.AssetLineNotPending),
         [53651] = (ErpErrorKind.Conflict, ImportErrorCodes.MrnDuplicate),
         [53653] = (ErpErrorKind.Conflict, ImportErrorCodes.LineAlreadyDeclared),

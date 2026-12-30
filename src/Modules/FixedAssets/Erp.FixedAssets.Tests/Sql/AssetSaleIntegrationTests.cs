@@ -480,9 +480,16 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         // A doua rulare (evenimentul retrimis) nu inchide din nou.
         await InTransaction(sp => sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(groupInvoice, Ct), Database.OtherCompanyId);
         Assert.Null(await Pending());
+        // Cat MFI-GRP e in ciorna sau validata, linia nu se crediteaza din Achizitii (R214).
+        Task Credit() => InTransaction(sp => sp.GetRequiredService<Erp.Purchasing.Application.Invoices.AssetLineRegister>().EnsureFreeAsync(
+            [new(groupInvoice, groupLine, 1, "Linia 1")], "faceti nota de credit", Ct), Database.OtherCompanyId);
+        var refused = await Assert.ThrowsAsync<ErpException>(Credit);
+        Assert.Equal(DocumentLinkErrorCodes.SourceLineLocked, refused.Code);
+        Assert.Contains("transferul în grup (ciornă)", refused.Message, StringComparison.Ordinal);
         await Send(new CancelAssetIntake(intakeId, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).RowVersion),
             companyId: Database.OtherCompanyId);
         Assert.Equal("1", await Pending());
+        await Credit();
         Assert.Empty(await Send(new GetGroupInvoiceMatches(groupInvoice), companyId: Database.OtherCompanyId));
 
         // Stornarea facturii readuce fisa (ciorna primitorului e deja anulata).
@@ -513,13 +520,7 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
         List<int> created = [];
         async Task<int> Linked(string name, int? company)
         {
-            created.Add(await Query<int>("""
-                INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
-                    IntraGroupCompanyId, CreatedBy)
-                VALUES (@Code, @Name, 1, @Fiscal, 1, 1, 1, N'Str. Fabricii 2', N'Cluj-Napoca', N'CJ', 'RO', 1, @Company, 1);
-                SELECT CAST(SCOPE_IDENTITY() AS int);
-                """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Name = name, Fiscal = Random.Shared.Next(1000000, 9999999).ToString(),
-                Company = company }));
+            created.Add(await GroupPartner(name, company));
             return created[^1];
         }
 
@@ -569,6 +570,68 @@ public sealed class AssetSaleIntegrationTests(FixedAssetsDatabase database) : Fi
             await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE Id IN @created; SELECT 0;", new { created });
         }
     }
+
+    /// <summary>
+    /// Vanzatorul storneaza FV-MF cat MFI-GRP e in ciorna: ciorna se anuleaza, dar linia facturii primitorului ramane inchisa (M5.8). Bunul nu a intrat in registru, deci
+    /// nota de credit pe ea nu mai e oprita (R214), iar coada ramane fara linie si dupa nota.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M5-A7")]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public async Task The_group_invoice_can_be_credited_after_the_seller_reversed_the_sale_though_its_line_stays_closed()
+    {
+        await Allow();
+        var (laptop, _) = await Asset("Laptop Dell Latitude (grup, stornat)", 4_200m);
+        int[] partners = [await GroupPartner("Exemplu Primitor SRL", Database.OtherCompanyId), await GroupPartner("Exemplu Vânzător SRL", Database.CompanyId)];
+        try
+        {
+            var saved = await AssetDraft(partners[0], laptop, 5_000m);
+            await Send(new ValidateInvoice(saved.Id, (await Send(new GetInvoice(saved.Id))).Header.RowVersion));
+            var intakeId = await Query<long>("""
+                SELECT i.Id FROM fa.AssetIntake AS i JOIN fa.AssetIntakeLine AS l ON l.AssetIntakeId = i.Id
+                WHERE i.CompanyId = @Other AND l.SourceDocumentType = 'FixedAssets.AssetDisposal' AND l.SourceDocumentId = @Id
+                """, new { Other = Database.OtherCompanyId, Id = await SaleOf(saved.Id) });
+            var intake = await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId);
+            var (invoiceId, lineId) = await GroupSupplierInvoice(intake.PartnerId!.Value, intake.SourceDocumentRef!);
+            await InTransaction(sp => sp.GetRequiredService<GroupInvoiceMatching>().OnInvoiceValidatedAsync(invoiceId, Ct), Database.OtherCompanyId);
+            Task Credit() => InTransaction(sp => sp.GetRequiredService<Erp.Purchasing.Application.Invoices.AssetLineRegister>().EnsureFreeAsync(
+                [new(invoiceId, lineId, 1, "Linia 1")], "faceti nota de credit", Ct), Database.OtherCompanyId);
+            Assert.Equal(DocumentLinkErrorCodes.SourceLineLocked, (await Assert.ThrowsAsync<ErpException>(Credit)).Code);
+
+            var reason = await Query<int>("SELECT Id FROM sales.ReasonCode WHERE CodeKey = N'EROARE'");
+            var reversal = await Send(new CreateInvoiceReversal(saved.Id, reason, "Transfer anulat"));
+            await Send(new ValidateInvoice(reversal.Id, (await Send(new GetInvoice(reversal.Id))).Header.RowVersion));
+
+            Assert.Equal((byte)4, (await Send(new GetAssetIntake(intakeId), companyId: Database.OtherCompanyId)).Status);
+            async Task<(decimal Closed, decimal Available)> Line()
+            {
+                IReadOnlyList<AvailableLine> lines = [];
+                await InTransaction(async sp => lines = await sp.GetRequiredService<IDocumentLinkService>().GetAvailableAsync(
+                    [new SourceLineKey("purch", "Purchasing.SupplierInvoice", invoiceId, lineId, FixedAssetConsumptionGroups.AssetIn)], Ct), Database.OtherCompanyId);
+                return (lines.Single().Closed, lines.Single().Available);
+            }
+
+            Assert.Equal((1m, 0m), await Line());
+            await Credit();
+
+            await Query<long>(CreditNoteSql, new { invoiceId, lineId, docNo = "GRP-NC 1", qty = 1m, price = 5_000m, reason = (byte?)null });
+            Assert.Equal(1m, (await Line()).Closed);
+            Assert.DoesNotContain(await Send(new GetPendingAssetIntakes(), companyId: Database.OtherCompanyId), q => q.LineId == lineId);
+        }
+        finally
+        {
+            // Ca la testul dinainte: partenerii legati de firme nu raman activi.
+            await Query<int>("UPDATE core.Partner SET IsActive = 0 WHERE Id IN @partners; SELECT 0;", new { partners });
+        }
+    }
+
+    /// <summary>Partener activ care reprezinta o firma din grup.</summary>
+    private Task<int> GroupPartner(string name, int? company) => Query<int>("""
+        INSERT INTO core.Partner (Code, Name, PartnerType, FiscalCode, IsCustomer, IsSupplier, VatPayer, Address, City, CountyCode, CountryCode, IsActive,
+            IntraGroupCompanyId, CreatedBy)
+        VALUES (@Code, @Name, 1, @Fiscal, 1, 1, 1, N'Str. Fabricii 2', N'Cluj-Napoca', N'CJ', 'RO', 1, @Company, 1);
+        SELECT CAST(SCOPE_IDENTITY() AS int);
+        """, new { Code = "G" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Name = name, Fiscal = Random.Shared.Next(1000000, 9999999).ToString(), Company = company });
 
     /// <summary>Factura de furnizor validata a firmei primitoare (OtherCompanyId), cu o linie de mijloc fix, ca dupa importul din SPV (M5.8).</summary>
     private Task<(long InvoiceId, long LineId)> GroupSupplierInvoice(int partnerId, string docNo) => Query<(long, long)>("""

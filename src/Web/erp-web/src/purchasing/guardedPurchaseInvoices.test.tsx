@@ -434,7 +434,7 @@ describe('nota de credit din factură', () => {
         call: `POST ${REBATE}`,
         body: {
           transactionTypeId: null,
-          picks: [{ invoiceId: 7, invoiceLineId: 11, netAmount: '40.5' }],
+          picks: [{ invoiceId: 7, invoiceLineId: 11, netAmount: '40.50' }],
           header: { supplierDocNo: 'RP 1', creditReason: null },
         },
       });
@@ -479,6 +479,16 @@ describe('nota de credit din factură', () => {
       expect(invoices.getByRole('link')).toHaveAttribute('href', '/achizitii/facturi/7');
       expect(invoices.getByRole('row', { name: /FF 7/ })).toHaveTextContent('20.12.2026-40,00');
       expect(screen.queryByRole('heading', { name: t('purch.trail.title') })).not.toBeInTheDocument();
+    });
+
+    it.each(['-0.01', '0.01'])('pe linia de imobilizare corecția de %s lei e a imobilizărilor de preluat, nu a costului mărfii', async (rest) => {
+      show({
+        ...invoice({ id: 8, status: 3, docKind: 3 }),
+        lines: [line({ nonStockAssetKind: 1, costAdjustmentRon: rest })],
+      });
+      const amount = rest.replace('.', ',');
+      expect(await screen.findByText(t('purch.invoice.credit.assetRest', { amount }))).toBeInTheDocument();
+      expect(screen.queryByText(t('purch.invoice.credit.costAdjustment', { amount }))).not.toBeInTheDocument();
     });
 
     it('factura arată notele care o reduc, cu starea lor; fără ele, tabelul lipsește', async () => {

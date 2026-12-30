@@ -19,11 +19,12 @@ BEGIN
     --   HasUndecidedDifference = 1 cat linia are o diferenta fata de NIR inca nedecisa;
     --   OpenPriceDiffRon = diferenta de pret fata de NIR ramasa pe 408 (nu a corectat costul marfii), minus partea acoperita de reducerile de dinainte. O corecteaza
     --     toleranta (Result 2) si acceptarea pretului (Result 4 cu Decision 1); in rest ramane.
+    --   NonStockAssetKind = felul de imobilizare al liniei (reducerea ei scade 231, nu costul marfii; R214); FromReceipt = 1: linia vine din NIR.
     -- Al doilea set: randurile de urmarire ale marfii receptionate din fiecare linie, tintele corectiei de cost (CA): linia de NIR din care vine linia de factura si
     -- liniile de NIR facute din ea (factura sosita inaintea marfii).
     -- Cifrele: SupplierInvoice.[Status] 3, SupplierReturn.[Status] 3, GoodsReceipt.[Status] 3 = validat; DocKind 3 = nota de credit; IsInternalReversal 0 = nota primita
     -- de la furnizor; CreditReason 3 = reducere de pret; Result 2 = in toleranta, 3 = diferenta de cantitate, 4 = diferenta de pret; Decision 1 = acceptata;
-    -- core.DocumentLink.State 2 = legatura activa.
+    -- core.DocumentLink.State 2 = legatura activa; NonStockAssetKind 0 = linie obisnuita, 1 = mijloc fix, 2 = investitie in curs.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -131,7 +132,8 @@ BEGIN
            j.CreditedQtyBase + ISNULL(r.Qty, 0) AS CreditedQtyBase, j.RebateAmount,
            CAST(CASE WHEN m.Result IN (3, 4) AND m.Decision IS NULL THEN 1 ELSE 0 END AS bit) AS HasUndecidedDifference,
            CONVERT(decimal(19,4), CASE WHEN m.PriceDiffAmountRon IS NULL OR m.Result NOT IN (3, 4) OR (m.Result = 4 AND m.Decision = 1) THEN 0
-                                       ELSE m.PriceDiffAmountRon END - j.CoveredRon) AS OpenPriceDiffRon
+                                       ELSE m.PriceDiffAmountRon END - j.CoveredRon) AS OpenPriceDiffRon,
+           l.NonStockAssetKind, CAST(CASE WHEN l.SourceDocumentType = 'Purchasing.GoodsReceipt' THEN 1 ELSE 0 END AS bit) AS FromReceipt
     FROM @Line AS j
     JOIN purch.SupplierInvoiceLine AS l ON l.Id = j.Id
     JOIN purch.SupplierInvoice AS i ON i.Id = l.InvoiceId

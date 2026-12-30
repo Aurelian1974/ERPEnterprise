@@ -42,11 +42,11 @@ public sealed partial class CreditNoteIntegrationTests
     }
 
     /// <summary>La fel, cu centrul de cost implicit al firmei (C1 3.2), cerut de cheltuiala corecției: documentul CA nu are centru de cost.</summary>
-    private async Task SettleWithExpenses(int supplier)
+    private async Task SettleWithExpenses(int supplier, int? center = null)
     {
         const string setting = "Fin.Posting.DefaultCostCenterId";
         await Execute("INSERT INTO fin.CompanySetting (CompanyId, Code, Value, ModifiedBy) VALUES (@CompanyId, @setting, @center, 1)",
-            new { Database.CompanyId, setting, center = (await CostCenter()).ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            new { Database.CompanyId, setting, center = (center ?? await CostCenter()).ToString(System.Globalization.CultureInfo.InvariantCulture) });
         try
         {
             await SettleWithCosts(supplier);
@@ -427,9 +427,9 @@ public sealed partial class CreditNoteIntegrationTests
 
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
-    public async Task The_cost_adjustment_is_written_only_on_a_validated_rebate_note_of_the_company_in_a_transaction()
+    public async Task The_cost_adjustment_is_written_only_on_a_validated_credit_note_of_the_company_in_a_transaction()
     {
-        const string NotRebate = "Corecția de cost se scrie numai pe nota de reducere de preț validată.";
+        const string NotRebate = "Corecția se scrie numai pe o notă de credit validată a furnizorului.";
         var goods = await GoodsInvoice(10m, false, 10m);
         var draft = await RebateDraft(goods.InvoiceId, (goods.Lines[0], 10m));
         var noteId = await Rebate(goods.InvoiceId, (goods.Lines[0], 10m));
@@ -448,7 +448,15 @@ public sealed partial class CreditNoteIntegrationTests
         Assert.Equal((53403, NotRebate), await Call(draft, line));
         Assert.Equal((53403, NotRebate), await Call(goods.InvoiceId, goods.Lines[0]));
         Assert.Equal((53403, NotRebate), await Call(noteId, line, company: Database.CompanyId + 1_000_000));
-        Assert.Equal((53403, "O linie a corecției de cost nu este a notei de reducere."), await Call(noteId, goods.Lines[0]));
+        Assert.Equal((53403, "O linie a corecției nu este a notei de credit."), await Call(noteId, goods.Lines[0]));
+
+        // Nota pe cantitate are corecție numai pe linia de imobilizare (R214).
+        var service = await ServiceInvoice(2m, 10m);
+        var byQuantity = await Credit(service.InvoiceId, service.LineId, 1m, service.Center);
+        Assert.Equal((53403, "Corecția se scrie numai pe nota de reducere de preț sau pe o linie de imobilizare."),
+            await Call(byQuantity, (await Send(new GetSupplierInvoice(byQuantity))).Lines.Single().Id));
+        var reversal = await Send(new ReverseSupplierInvoice(byQuantity, "Notă greșită"));
+        Assert.Equal((53403, NotRebate), await Call(reversal.Id, (await Send(new GetSupplierInvoice(reversal.Id))).Lines.Single().Id));
     }
 
     [Fact]

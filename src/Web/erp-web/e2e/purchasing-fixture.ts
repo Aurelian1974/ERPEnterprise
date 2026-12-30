@@ -268,16 +268,8 @@ export async function invoiceFromReceipt(page: Page, receiptId: number, qty: num
   return id;
 }
 
-/**
- * O factura validata de transport, cu o singura linie de cost de achizitie (articol de serviciu), prin API; intoarce documentul furnizorului.
- * Fara scadenta ceruta, serverul o ia din conditiile furnizorului.
- */
-export async function costInvoice(
-  page: Page,
-  data: PurchasingData,
-  amount: number,
-  dueDate: string | null = null,
-): Promise<{ id: number; supplierDocNo: string }> {
+/** O factura in ciorna cu o singura linie, pe un articol de serviciu nou, prin API; `kind` 1 = linia e de mijloc fix (imobilizare de preluat). */
+async function serviceInvoiceDraft(page: Page, data: PurchasingData, name: string, qty: number, price: number, kind: number | null, dueDate: string | null) {
   const headers = await apiHeaders(page);
   const stamp = Date.now().toString(36).toUpperCase();
   const today = todayRo();
@@ -289,7 +281,7 @@ export async function costInvoice(
   const item = await send('/api/core/items', {
     id: null,
     code: null,
-    name: `Transport E2E ${stamp}`,
+    name: `${name} E2E ${stamp}`,
     itemType: 6,
     uomSetId: 1,
     defaultVatRateId: 1,
@@ -306,7 +298,7 @@ export async function costInvoice(
     rowVersion: null,
   });
   const variants = await page.request.get(`/api/core/items/${item.id}/variants`, { headers });
-  const variant = ((await variants.json()) as { variants: { id: number }[] }).variants[0]?.id ?? 0;
+  const variant = ((await variants.json()) as { variants: { id: number; code: string }[] }).variants[0];
   const supplierDocNo = `TR ${stamp}`;
   const { id } = await send('/api/purchasing/invoices', {
     id: null,
@@ -329,10 +321,10 @@ export async function costInvoice(
     lines: [
       {
         id: null,
-        itemVariantId: variant,
+        itemVariantId: variant?.id ?? 0,
         uomId: null,
-        qty: '1',
-        unitPrice: String(amount),
+        qty: String(qty),
+        unitPrice: String(price),
         discountPct: null,
         vatRateId: null,
         vatOperationType: null,
@@ -341,17 +333,38 @@ export async function costInvoice(
         projectId: null,
         notes: null,
         splits: null,
-        nonStockAssetKind: null,
+        nonStockAssetKind: kind,
       },
     ],
     vat: null,
     rowVersion: null,
   });
+  return { id, supplierDocNo, itemCode: variant?.code ?? '', headers, send };
+}
+
+/**
+ * O factura validata de transport, cu o singura linie de cost de achizitie (articol de serviciu), prin API; intoarce documentul furnizorului.
+ * Fara scadenta ceruta, serverul o ia din conditiile furnizorului.
+ */
+export async function costInvoice(
+  page: Page,
+  data: PurchasingData,
+  amount: number,
+  dueDate: string | null = null,
+): Promise<{ id: number; supplierDocNo: string }> {
+  const { id, supplierDocNo, headers, send } = await serviceInvoiceDraft(page, data, 'Transport', 1, amount, null, dueDate);
   const detail = await page.request.get(`/api/purchasing/invoices/${id}`, { headers });
   const lineId = ((await detail.json()) as { lines: { id: number }[] }).lines[0]?.id ?? 0;
   await send(`/api/purchasing/invoices/${id}/lines/${lineId}/kind`, { invoiceId: id, lineId, lineKind: 3 });
   await send(`/api/purchasing/invoices/${id}/validate`, {});
   return { id, supplierDocNo };
+}
+
+/** O factura validata cu o linie de mijloc fix, fara NIR (coada „Imobilizari de preluat”), prin API; intoarce Id-ul si codul articolului. */
+export async function assetInvoice(page: Page, data: PurchasingData, qty: number, price: number): Promise<{ id: number; itemCode: string }> {
+  const { id, itemCode, send } = await serviceInvoiceDraft(page, data, 'Compresor', qty, price, 1, null);
+  await send(`/api/purchasing/invoices/${id}/validate`, {});
+  return { id, itemCode };
 }
 
 /**

@@ -13,13 +13,17 @@ public sealed class PriceRebateRulesTests
     private static readonly RebateLine Line = new(1, 7, "FF-1", (byte)SupplierInvoiceStatus.Validated, (byte)SupplierInvoiceKind.Invoice, 1, (byte)InvoiceLineKind.Goods, 3m, 100m, 0m, 0m,
         false, 0m);
 
+    /// <summary>Linia de imobilizare (R214): serviciu cu fel de mijloc fix, fără marfă de urmărit.</summary>
+    private static readonly RebateLine Asset = Line with { InvoiceLineId = 2, LineKind = (byte)InvoiceLineKind.Service, NonStockAssetKind = 1 };
+
     private static RebateContext Context(RebateLine line, params (long Tracking, decimal Qty)[] goods) =>
         new([line], [.. goods.Select(g => new RebateTarget(line.InvoiceLineId, g.Tracking, g.Qty))]);
 
     private static string? Refusal(Action check) => (Record.Exception(check) as ErpException)?.Code;
 
     private static string? Check(RebateLine line, params decimal[] amounts) => Refusal(() => PriceRebateRules.Check(
-        [.. amounts.Select((net, i) => new RebateAmount((short)(i + 1), line.InvoiceLineId, net, net))], Context(line, (11, 3m)), Amounts));
+        [.. amounts.Select((net, i) => new RebateAmount((short)(i + 1), line.InvoiceLineId, net, net, line.NonStockAssetKind))],
+        line.NonStockAssetKind > 0 ? Context(line) : Context(line, (11, 3m)), Amounts));
 
     public static TheoryData<string, RebateLine, string?> Lines => new()
     {
@@ -28,6 +32,8 @@ public sealed class PriceRebateRulesTests
         { "nota de credit", Line with { DocKind = (byte)SupplierInvoiceKind.CreditNote }, InvoiceErrorCodes.RebateInvalid },
         { "serviciul", Line with { LineKind = (byte)InvoiceLineKind.Service }, InvoiceErrorCodes.RebateInvalid },
         { "diferența nedecisă", Line with { HasUndecidedDifference = true }, InvoiceErrorCodes.DifferenceUndecided },
+        { "imobilizarea, fără marfă recepționată", Asset, null },
+        { "mijlocul fix luat din NIR", Asset with { FromReceipt = true }, InvoiceErrorCodes.CreditAssetLine },
     };
 
     [Theory]
@@ -47,6 +53,9 @@ public sealed class PriceRebateRulesTests
         Assert.Equal("PURCH_INVALID_REFERENCE", Refusal(() => PriceRebateRules.Check([new RebateAmount(1, 2, 10m, 10m)], Context(Line, (11, 3m)), Amounts)));
         Assert.Equal("PURCH_INVALID_DATA", Check(Line, 10m, -5m));
         Assert.Equal("PURCH_INVALID_DATA", Check(Line, 0m));
+
+        // Linia trecută pe cheltuială după salvarea notei (R214).
+        Assert.Equal(InvoiceErrorCodes.CreditAssetLine, Refusal(() => PriceRebateRules.Check([new RebateAmount(1, 2, 10m, 10m, 1)], Context(Asset with { NonStockAssetKind = 0 }), Amounts)));
     }
 
     /// <summary>Din linia de 3 bucăți, 100 lei: ce rămâne după cantitatea creditată, rotunjit la bani, minus ce s-a redus deja; două linii ale notei se adună.</summary>

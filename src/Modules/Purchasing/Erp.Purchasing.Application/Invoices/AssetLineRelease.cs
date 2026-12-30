@@ -8,10 +8,10 @@ namespace Erp.Purchasing.Application.Invoices;
 
 /// <summary>
 /// „Nu e imobilizare” (02.15 M2 3.3, pasul M2.4), cerut de Mijloace fixe din coada „Imobilizări de preluat”: linia de mijloc fix a facturii validate, încă nepreluată
-/// (50046 dacă are legături ASSET_IN în ciornă sau active), trece pe cheltuială, cu motivul. Nota „6xx = 231.PRL” (ImobilizareReincadrata) are valoarea pusă de factură pe
+/// (50046 dacă are legături ASSET_IN în ciornă sau active) și fără notă de credit (53431, R214), trece pe cheltuială, cu motivul. Nota „6xx = 231.PRL” (ImobilizareReincadrata) are valoarea pusă de factură pe
 /// 231.PRL, în luna deschisă a zilei. Linia de investiție în curs (NonStockAssetKind 2, legăturile CIP_IN) trece la fel pe cheltuială, din 231.INV, cu proiectul (M2.5).
 /// </summary>
-public sealed class AssetPurchaseLineRelease(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, IDocumentLinkService links, IOutbox outbox,
+public sealed class AssetPurchaseLineRelease(ISupplierInvoiceStore store, SupplierInvoiceBuilder builder, AssetLineRegister register, IOutbox outbox,
     ICurrentContext context, TimeProvider time) : IAssetPurchaseLineRelease
 {
     public async Task ReleaseAsync(long invoiceId, long lineId, string reason, CancellationToken ct)
@@ -24,7 +24,8 @@ public sealed class AssetPurchaseLineRelease(ISupplierInvoiceStore store, Suppli
             throw InvoiceErrors.Conflict(InvoiceErrorCodes.AssetLineNotPending, "Linia nu este o linie de imobilizare de preluat a unei facturi validate.");
         }
 
-        await links.EnsureSourceFreeAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierInvoice, h.Id), [lineId], ct).ConfigureAwait(false);
+        await register.EnsureFreeAsync([new AssetLineRef(h.Id, line.Id, line.NonStockAssetKind, $"Linia {line.LineNumber} a facturii {h.Number}")],
+            "treceți linia pe cheltuială", ct).ConfigureAwait(false);
         var date = await builder.AccountingDateAsync(OrderDays.Today(time), null, ct).ConfigureAwait(false);
         await store.ReleaseAssetLineAsync(context.CompanyId, h.Id, lineId, reason, context.UserId, ct).ConfigureAwait(false);
 

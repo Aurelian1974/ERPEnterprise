@@ -98,7 +98,7 @@ internal sealed class GetPendingAssetIntakesHandler(IAssetPurchaseLineReader pur
             .Concat(await purchases.ListReceiptLinesAsync(context.CompanyId, null, cancellationToken).ConfigureAwait(false))
             .Where(l => request.Kind is null || l.NonStockAssetKind == request.Kind).ToList();
         var remaining = await PendingLines.RemainingAsync(links, lines, cancellationToken).ConfigureAwait(false);
-        var open = lines.Where(l => remaining[PendingLines.Id(l)] > 0m).OrderBy(l => l.DocumentDate).ThenBy(l => l.InvoiceId).ThenBy(l => l.LineNumber).ToList();
+        var open = lines.Where(l => remaining[PendingLines.Id(l)] > 0m && PendingLines.HasWork(l)).OrderBy(l => l.DocumentDate).ThenBy(l => l.InvoiceId).ThenBy(l => l.LineNumber).ToList();
         var byItem = open.Count == 0
             ? []
             : (await profiles.ListAsync(context.CompanyId, [.. open.Select(l => l.ItemId).Distinct()], cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.ItemId);
@@ -120,6 +120,12 @@ internal sealed class GetPendingAssetIntakesHandler(IAssetPurchaseLineReader pur
 internal static class PendingLines
 {
     public static (string DocumentType, long LineId) Id(AssetPurchaseLineDto line) => (line.DocumentType, line.LineId);
+
+    /// <summary>
+    /// Linia de investitie fara valoare (reducere de pret pe toata suma, R214) nu mai are cost de preluat, deci nu asteapta nimic; mijlocul fix da si atunci, la valoarea 0,
+    /// cate o fisa pe bucata.
+    /// </summary>
+    public static bool HasWork(AssetPurchaseLineDto line) => line.NonStockAssetKind != 2 || line.ValueRon != 0m;
 
     public static SourceLineKey Key(AssetPurchaseLineDto line) => new(PurchaseDocumentTypes.Module, line.DocumentType, line.InvoiceId, line.LineId,
         line.NonStockAssetKind == 2 ? FixedAssetConsumptionGroups.CipIn : FixedAssetConsumptionGroups.AssetIn);
@@ -153,6 +159,8 @@ internal sealed class GenerateAssetIntakesFromInvoicesHandler(IAssetIntakeStore 
                 : $"Tranzacția {tx.Code} nu este o intrare din factura de furnizor.");
         }
 
+        // Sursele se blocheaza inaintea citirii valorilor: o nota de credit validata intre timp pe aceeasi linie ar schimba valoarea de preluat (R214).
+        await links.LockSourcesAsync(request.Lines.Select(l => (sourceType, l.InvoiceId)), cancellationToken).ConfigureAwait(false);
         var receipt = sourceType == FixedAssetBehaviors.GoodsReceipt;
         var lineIds = request.Lines.Select(l => l.InvoiceLineId).ToList();
         var purchaseLines = (receipt

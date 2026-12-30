@@ -191,6 +191,21 @@ public sealed class ValueChangeIntegrationTests(FixedAssetsDatabase database) : 
             null, [input with { AsComponent = false, ComponentName = null }]))));
     }
 
+    /// <summary>Reducerea de preț validată chiar când se face modernizarea din factură: modernizarea o așteaptă și preia valoarea redusă (R214).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A2")]
+    public async Task An_improvement_waits_for_the_credit_note_being_validated_on_its_line_and_takes_the_reduced_value()
+    {
+        Allow();
+        var asset = await Asset("Stivuitor cu reducere", 50_000m);
+        var (invoiceId, lineId) = await Invoice("LND 55200", 10_000m);
+        var tx = await Transaction("MVM-MOD");
+        long id = 0;
+        await RebateDuring(invoiceId, lineId, "LND 55201", 1_500m, async () => id = (await Send(new CreateAssetValueChange(tx, new DateOnly(2026, 11, 21), null, null, null, null,
+            [new AssetValueChangeLineInput(asset, RemainingLifeMonths: 48, InvoiceId: invoiceId, InvoiceLineId: lineId)]))).Id);
+        Assert.Equal("8500.00", (await Send(new GetAssetValueChange(id))).Lines.Single().Amount);
+    }
+
     [Fact]
     [Trait("Criteriu", "02.15-M4-A10")]
     public async Task A_manual_improvement_is_reversed_only_while_no_later_depreciation_exists()

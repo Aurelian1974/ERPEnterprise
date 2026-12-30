@@ -98,6 +98,10 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
             """, new { Database.CompanyId, DocNo = docNo, Day = Day.ToDateTime(TimeOnly.MinValue), Qty = qty, Price = price, Net = net, VatAmount = vat, CostCenter = costCenter });
     }
 
+    /// <summary>Nota de credit validată a furnizorului pe linia facturii (FixedAssetsTestBase.CreditNoteSql).</summary>
+    private Task<long> CreditNote(long invoiceId, long lineId, string docNo, decimal qty, decimal price, byte? reason = null) =>
+        Query<long>(CreditNoteSql, new { invoiceId, lineId, docNo, qty, price, reason });
+
     /// <summary>Nota facturii (FacturaFurnizorValidata, modelul C2 cu liniile de imobilizare), ca la validarea din A5.</summary>
     private Task PostInvoice(long invoiceId) => InTransaction(async sp =>
     {
@@ -191,6 +195,74 @@ public sealed class PendingIntakeIntegrationTests(FixedAssetsDatabase database) 
         // Stornarea intrării readuce linia în coadă, cu toate bucățile.
         await Send(new ReverseAssetIntake(intake.Id, Day, "Factura greșită", (await Send(new GetAssetIntake(intake.Id))).RowVersion));
         Assert.Equal("5", (await Send(new GetPendingAssetIntakes())).Single(q => q.LineId == lineId).RemainingQty);
+    }
+
+    /// <summary>
+    /// Notele de credit ale furnizorului pe linia nepreluată (R214): coada arată bucățile și valoarea rămase, egale cu 231.PRL, iar în registru intră numai ele, la valoarea
+    /// redusă; după intrare 231.PRL revine la soldul de dinainte.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A4")]
+    [Trait("Criteriu", "02.04-A5-4.11")]
+    public async Task The_supplier_credit_notes_leave_only_the_remaining_pieces_and_value_to_be_taken_into_the_register()
+    {
+        Allow();
+        var before = await PendingBalance();
+        var (invoiceId, lineId) = await Invoice("DTS 88270", 3m, 5_500m);
+        await PostInvoice(invoiceId);
+        await PostInvoice(await CreditNote(invoiceId, lineId, "88271", 1m, 5_500m));
+        await PostInvoice(await CreditNote(invoiceId, lineId, "88272", 1m, 600m, 3));
+        Assert.Equal(before + 10_400m, await PendingBalance());
+
+        var queue = (await Send(new GetPendingAssetIntakes())).Single(q => q.LineId == lineId);
+        Assert.Equal(("2", "2", "10400.00", "5200.00"), (queue.Qty, queue.RemainingQty, queue.ValueRon, queue.UnitValueRon));
+
+        var tx = await Transaction("MFI-FF");
+        var all = await Pick(invoiceId, lineId, 3);
+        Assert.Equal(DocumentLinkErrorCodes.LinkQtyExceeded, await Error(() => Send(new GenerateAssetIntakesFromInvoices(tx, [all]))));
+        var generated = await Send(new GenerateAssetIntakesFromInvoices(tx, [await Pick(invoiceId, lineId, 2)]));
+        var draft = await Send(new GetAssetIntake(generated.Intakes.Single().Id));
+        Assert.Equal(["5200.00", "5200.00"], draft.Lines.Select(l => l.IntakeValue));
+        var done = await Send(new ValidateAssetIntake(draft.Id, draft.RowVersion));
+        await PostIntake(done.Id);
+
+        Assert.Equal(before, await PendingBalance());
+        Assert.DoesNotContain(await Send(new GetPendingAssetIntakes()), q => q.LineId == lineId);
+    }
+
+    /// <summary>Reducerea pe toată valoarea liniei (R214): bucățile rămân în coadă fără valoare și intră în registru așa, deci linia nu rămâne blocată.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A4")]
+    public async Task Pieces_whose_whole_value_was_rebated_enter_the_register_with_no_value()
+    {
+        Allow();
+        var before = await PendingBalance();
+        var (invoiceId, lineId) = await Invoice("DTS 88290", 2m, 1_000m);
+        await PostInvoice(invoiceId);
+        await PostInvoice(await CreditNote(invoiceId, lineId, "88291", 1m, 2_000m, 3));
+        var queue = (await Send(new GetPendingAssetIntakes())).Single(q => q.LineId == lineId);
+        Assert.Equal(("2", "0.00"), (queue.RemainingQty, queue.ValueRon));
+
+        var generated = await Send(new GenerateAssetIntakesFromInvoices(await Transaction("MFI-FF"), [await Pick(invoiceId, lineId, 2)]));
+        var draft = await Send(new GetAssetIntake(generated.Intakes.Single().Id));
+        Assert.Equal(["0.00", "0.00"], draft.Lines.Select(l => l.IntakeValue));
+        await Send(new ValidateAssetIntake(draft.Id, draft.RowVersion));
+        Assert.DoesNotContain(await Send(new GetPendingAssetIntakes()), q => q.LineId == lineId);
+        Assert.Equal(before, await PendingBalance());
+    }
+
+    /// <summary>Reducerea de preț validată chiar când se face intrarea: intrarea o așteaptă și preia valoarea redusă, nu pe cea citită înaintea ei.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M2-A4")]
+    public async Task An_intake_waits_for_the_credit_note_being_validated_on_its_line_and_takes_the_reduced_value()
+    {
+        Allow();
+        var (invoiceId, lineId) = await Invoice("DTS 88280", 1m, 5_500m);
+        var (tx, pick) = (await Transaction("MFI-FF"), await Pick(invoiceId, lineId, 1));
+        long intakeId = 0;
+        await RebateDuring(invoiceId, lineId, "88281", 600m,
+            async () => intakeId = (await Send(new GenerateAssetIntakesFromInvoices(tx, [pick]))).Intakes.Single().Id);
+        Assert.Equal("4900.00", (await Send(new GetAssetIntake(intakeId))).Lines.Single().IntakeValue);
     }
 
     [Fact]
