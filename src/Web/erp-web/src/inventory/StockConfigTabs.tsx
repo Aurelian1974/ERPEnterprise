@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { positionIn, unwrap, withShownRows } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { useErrorStop } from '../components/useErrorStop';
 import { LoadError } from '../components/LoadError';
@@ -681,9 +681,10 @@ export function StockReportsTab() {
       setError(t(`inv.cfg.buckets.${invalid}` as TextKey));
       return;
     }
-    const sent = rows.map((r) => ({ ...r, depreciationPct: decimalForApi(r.depreciationPct) })).sort((a, b) => a.fromDays - b.fromDays);
+    const ordered = [...rows].sort((a, b) => a.fromDays - b.fromDays);
+    const sent = ordered.map((r) => ({ ...r, depreciationPct: decimalForApi(r.depreciationPct) }));
     await run(
-      async () => unwrap(await api.PUT('/api/inventory/aging-buckets', { body: { buckets: sent } })),
+      () => withShownRows(async () => unwrap(await api.PUT('/api/inventory/aging-buckets', { body: { buckets: sent } })), ordered, positionIn(rows)),
       'inv.cfg.saved',
       (saved) => {
         queryClient.setQueryData(stockConfigKeys.buckets, saved);

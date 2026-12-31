@@ -314,7 +314,7 @@ internal sealed class SaveCashFlowAlertRulesValidator : AbstractValidator<SaveCa
 {
     public SaveCashFlowAlertRulesValidator()
     {
-        RuleFor(x => x.Rules).NotNull().Must(r => r.Count <= 50);
+        RuleFor(x => x.Rules).NotNull().Must(r => r.Count <= 50).WithMessage("Se pot defini cel mult 50 de reguli.");
         RuleForEach(x => x.Rules).ChildRules(r =>
         {
             r.RuleFor(x => x.MinBalanceRon).Must(v => Money.ParseOptional(v) is not null).WithMessage("Pragul trebuie să fie o sumă.");

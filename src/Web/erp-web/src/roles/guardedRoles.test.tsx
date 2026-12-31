@@ -14,6 +14,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -202,6 +203,13 @@ describe('excepțiile utilizatorilor', () => {
     fireEvent.click(cell('Ana', 'View'));
     await expectSaveCycle(save);
     expect(sent().at(-1)).toEqual([{ permissionId: 1, effect: 'R', reason: null }]);
+  });
+
+  it('matricea n-are numere de rând: refuzul numește dreptul (R260)', async () => {
+    await showUsers({ [savePath]: refusedRow({ 'overrides[0].reason': 'Rândul 1: Motivul: cel mult 200 de caractere.' }) });
+    fireEvent.click(cell('Ana', 'View'));
+    save();
+    expect(await screen.findByText(/Parteneri · Vizualizare: Motivul: cel mult 200 de caractere\./)).toBeInTheDocument();
   });
 
   it('cealaltă vedere întreabă, „Anulează” nu', async () => {

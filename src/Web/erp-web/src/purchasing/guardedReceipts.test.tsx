@@ -14,6 +14,7 @@ import {
   held,
   noQuestion,
   notifierMock,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -276,6 +277,15 @@ describe('liniile NIR-ului', () => {
     expect(sent()).toEqual([]);
     expect(counted()).toHaveValue(text);
     notify.mockRestore();
+  });
+
+  it('refuzul unei linii are numărul ei din NIR (R260)', async () => {
+    await openReceipt(receiptOf({}, { lines: [receiptLine(10, { lineNumber: 4 }), receiptLine(11, { lineNumber: 7 })] }), {
+      writes: { [RECEIPT]: refusedRow({ 'lines[1].countedQty': 'Linia 2: Cantitatea numărată: de completat.' }) },
+    });
+    type(counted(1), '9');
+    save();
+    expect(await screen.findByText(/Linia 7: Cantitatea numărată: de completat\./)).toBeInTheDocument();
   });
 
   it('din alt tab, cantitatea ambiguă oprește salvarea cu linia ei și deschide „Linii”', async () => {
@@ -774,6 +784,16 @@ describe('returul la furnizor', () => {
     saveReturn();
     await waitFor(() => expect(sent()).toHaveLength(1));
     expect(sent()[0]?.body).toMatchObject({ lines: [{ qty: '1500' }, { qty: '4' }] });
+  });
+
+  it('refuzul unei linii are numărul ei din retur (R260)', async () => {
+    await open(
+      { [RETURN]: refusedRow({ 'lines[1].qty': 'Linia 2: Cantitatea: valoarea trebuie să fie mai mare decât 0.' }) },
+      returnOf({}, [returnLine(1), returnLine(2, { lineNumber: 5 })]),
+    );
+    type(qty(1), '3');
+    saveReturn();
+    expect(await screen.findByText(/Linia 5: Cantitatea: valoarea trebuie să fie mai mare decât 0\./)).toBeInTheDocument();
   });
 
   it('cantitatea scrisă întreabă la plecare; pleacă numai ce s-a schimbat, iar a doua salvare are versiunea nouă', async () => {

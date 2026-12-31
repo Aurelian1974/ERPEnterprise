@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { ApiError, unwrap, withShownRows } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
@@ -307,19 +307,25 @@ function Detail({ id, user, onDeleted }: { readonly id: number; readonly user: C
   const saveLines = async () => {
     if (inputs === undefined) return;
     await run(async () => {
-      unwrap(
-        await api.POST('/api/finance/compensations', {
-          body: {
-            id,
-            documentDate: c.documentDate,
-            kind: c.kind,
-            externalRef: c.externalRef,
-            currencyCode: c.currencyCode,
-            note: c.note,
-            lines: inputs,
-            rowVersion: c.rowVersion,
-          },
-        }),
+      // Pe ecran liniile stau în două tabele, fără număr, iar cele scoase nu pleacă: refuzul numește documentul.
+      await withShownRows(
+        async () =>
+          unwrap(
+            await api.POST('/api/finance/compensations', {
+              body: {
+                id,
+                documentDate: c.documentDate,
+                kind: c.kind,
+                externalRef: c.externalRef,
+                currencyCode: c.currencyCode,
+                note: c.note,
+                lines: inputs,
+                rowVersion: c.rowVersion,
+              },
+            }),
+          ),
+        inputs,
+        (x) => c.lines.find((l) => l.openItemId === x.openItemId)?.documentNo,
       );
       setEdits({});
       setRemoved(new Set());

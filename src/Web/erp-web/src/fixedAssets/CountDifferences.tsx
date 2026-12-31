@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile } from '../api/download';
-import { ApiError, problemMessage } from '../api/problem';
+import { ApiError, problemMessage, withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -30,6 +30,8 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 
 const diffKey = (k: number) => `fa.diff.kind.${String(k)}` as TextKey;
 const resKey = (k: number) => `fa.diff.res.${String(k)}` as TextKey;
+/** Bunul unei diferențe, cum e scris pe rând. */
+const assetText = (d: Difference) => `${d.labelCode ?? ''} ${d.name ?? ''}`.trim();
 
 /**
  * Diferențele inventarului (m7-03, pasul M7.3): lista cu filtrele (toate, de rezolvat, mijloace fixe, obiecte de inventar), rezolvarea fiecăreia
@@ -136,7 +138,7 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
                     {d.condition !== null && d.differenceKind === DIFF.CONDITION ? ` · ${t(`fa.scan.condition.${String(d.condition)}` as TextKey)}` : ''}
                   </td>
                   <td>
-                    {`${d.labelCode ?? ''} ${d.name ?? ''}`.trim()}
+                    {assetText(d)}
                     <div className="muted small">{where}</div>
                   </td>
                   <td className="num">{quantityText(d.quantity)}</td>
@@ -260,9 +262,13 @@ export function CountDifferences({ count }: { readonly count: AssetCount }) {
             onClick={() =>
               void run(
                 () =>
-                  differencesApi.resolve(
-                    count.id,
-                    changed.map((d) => resolutionBody(d, draftFor(d))),
+                  withShownRows(
+                    differencesApi.resolve(
+                      count.id,
+                      changed.map((d) => resolutionBody(d, draftFor(d))),
+                    ),
+                    changed,
+                    assetText,
                   ),
                 'fa.diff.saved',
               )

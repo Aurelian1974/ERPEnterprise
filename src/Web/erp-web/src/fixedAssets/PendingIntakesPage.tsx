@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { problemMessage, withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -139,13 +139,20 @@ export function PendingIntakesPage() {
     const ids: number[] = [];
     try {
       for (const group of picksByTransaction(lines, chosen, opts)) {
-        const result = await faDocumentApi.generateFromQueue({
-          transactionTypeId: group.transactionTypeId,
-          lines: group.lines,
-          documentDate: date === '' ? null : date,
-          commissionImmediately: commission,
-          sourceDocumentType: group.sourceDocumentType,
-        });
+        const result = await withShownRows(
+          faDocumentApi.generateFromQueue({
+            transactionTypeId: group.transactionTypeId,
+            lines: group.lines,
+            documentDate: date === '' ? null : date,
+            commissionImmediately: commission,
+            sourceDocumentType: group.sourceDocumentType,
+          }),
+          group.lines,
+          (pick) => {
+            const line = lines.find((l) => l.sourceDocumentType === group.sourceDocumentType && l.lineId === pick.invoiceLineId);
+            return line === undefined ? undefined : `${line.invoiceNumber}, ${line.variantCode}`;
+          },
+        );
         ids.push(...result.intakes.map((x) => x.id));
         // Ce s-a generat iese pe loc din alegere: daca urmatoarea cerere pica, reincercarea le trimite numai pe celelalte.
         const sent = new Set(group.lines.map((l) => `${group.sourceDocumentType}:${l.invoiceLineId}`));

@@ -12,6 +12,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -503,11 +504,11 @@ describe('stocul sub minim', () => {
     neededDate: '2026-12-30',
   });
   const ROWS = '/api/inventory/reports/stock-below-min';
-  const open = async (rows: unknown = [low(1), low(2)]) => {
+  const open = async (rows: unknown = [low(1), low(2)], answer: unknown = 1) => {
     const view = showScreen(<StockBelowMinPage />, {
       permissions: stockPermissions,
       reads: { '/api/inventory/warehouses': warehouses, [ROWS]: rows },
-      writes: { '/api/inventory/replenishment-proposals': 1 },
+      writes: { '/api/inventory/replenishment-proposals': answer },
     });
     await screen.findByRole('checkbox', { name: 'ART-1' });
     await screen.findByRole('option', { name: 'G1 · Central' });
@@ -524,6 +525,13 @@ describe('stocul sub minim', () => {
     expect(writes.at(-1)?.body).toEqual({ lines: [{ warehouseId: 1, itemVariantId: 2, qty: '9', neededDate: '2026-12-30' }] });
     expect(notify).toHaveBeenCalledWith(t('inv.sr.replenishSent', { count: 1 }));
     expect(button(send(0))).toBeDisabled();
+  });
+
+  it('pleacă numai rândurile bifate, iar tabelul n-are numere: refuzul numește articolul și gestiunea (R260)', async () => {
+    await open([low(1), { ...low(2), warehouseCode: 'G2' }], refusedRow({ 'lines[0].qty': 'Linia 1: Cantitatea: valoarea trebuie să fie mai mare decât 0.' }));
+    check('ART-2');
+    press(send(1));
+    expect(await screen.findByText(/ART-2, G2: Cantitatea: valoarea trebuie să fie mai mare decât 0\./)).toBeInTheDocument();
   });
 
   it('gestiunea și orizontul întreabă cât există bife; fără ele, se aplică pe loc', async () => {

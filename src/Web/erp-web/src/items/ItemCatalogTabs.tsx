@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { errorMessage } from '../api/problem';
+import { errorMessage, withShownRows } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useDebounced } from '../components/useDebounced';
@@ -318,7 +318,7 @@ function TranslationsForm({
       return;
     }
     void run(
-      () => catalogApi.saveTranslations(itemId, list),
+      () => withShownRows(catalogApi.saveTranslations(itemId, list), list, (r) => t(`lang.${r.languageCode}` as TextKey)),
       'common.saved',
       () => {
         // Randurile goale nu s-au trimis: ies si din formular, ca numele curatat sa fie punctul de pornire al modificarilor urmatoare.

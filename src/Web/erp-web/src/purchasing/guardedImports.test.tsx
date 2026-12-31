@@ -13,6 +13,7 @@ import {
   held,
   noQuestion,
   notifierMock,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -284,6 +285,20 @@ describe('comerțul exterior al facturii', () => {
     await expectSaveCycle(save);
     expect(writes.at(-1)).toMatchObject({ call: `PUT ${TRADE}`, body: { incotermPlace: 'Constanța' } });
     await waitFor(() => expect(screen.queryByLabelText(t('purch.imp.incotermPlace'))).toBeNull());
+  });
+
+  it('refuzul unei linii are numărul ei din factură (R260)', async () => {
+    const line = (lineId: number, lineNumber: number) => ({ ...tradeOf().lines[0], lineId, lineNumber });
+    showScreen(<InvoiceTradePanel invoiceId={8} draft validatedImport={false} />, {
+      permissions,
+      reads: { ...me(permissions), [TRADE]: tradeOf({ lines: [line(80, 1), line(81, 4)] }), [NOMENCLATURES]: nomenclatures },
+      writes: { [TRADE]: refusedRow({ 'lines[1].cnCode': 'Linia 2: Codul NC: cel mult 8 caractere.' }) },
+    });
+    await screen.findByRole('heading', { name: t('purch.trade.title') });
+    press(t('purch.imp.edit'));
+    type(place(), 'Constanța');
+    save();
+    expect(await screen.findByText(/Linia 4: Codul NC: cel mult 8 caractere\./)).toBeInTheDocument();
   });
 
   it('același câmp schimbat de un coleg oprește salvarea; un alt câmp se preia', async () => {

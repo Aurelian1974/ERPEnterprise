@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { ApiError, unwrap, withShownRows } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -515,25 +515,31 @@ function DetailBody({ p, user, onDeleted }: { readonly p: ProposalDetail; readon
               className="btn ghost"
               onClick={() =>
                 void run(
-                  async () =>
-                    unwrap(
-                      await api.PUT('/api/finance/payment-proposals/{id}', {
-                        params: { path: { id: p.id } },
-                        body: {
-                          id: p.id,
-                          name: p.name,
-                          plannedPaymentDate: p.plannedPaymentDate,
-                          dueDateUntil: p.dueDateUntil,
-                          defaultTreasuryAccountId: p.defaultTreasuryAccountId,
-                          lines: p.lines.map((l) => ({
-                            openItemId: l.openItemId,
-                            proposedAmount: amounts[l.id] ?? l.proposedAmount,
-                            treasuryAccountId: l.treasuryAccountId,
-                            included: !unchecked.has(l.id),
-                          })),
-                          rowVersion: p.rowVersion,
-                        },
-                      }),
+                  () =>
+                    // Pe ecran liniile stau grupate pe furnizori, fără număr: refuzul numește documentul.
+                    withShownRows(
+                      async () =>
+                        unwrap(
+                          await api.PUT('/api/finance/payment-proposals/{id}', {
+                            params: { path: { id: p.id } },
+                            body: {
+                              id: p.id,
+                              name: p.name,
+                              plannedPaymentDate: p.plannedPaymentDate,
+                              dueDateUntil: p.dueDateUntil,
+                              defaultTreasuryAccountId: p.defaultTreasuryAccountId,
+                              lines: p.lines.map((l) => ({
+                                openItemId: l.openItemId,
+                                proposedAmount: amounts[l.id] ?? l.proposedAmount,
+                                treasuryAccountId: l.treasuryAccountId,
+                                included: !unchecked.has(l.id),
+                              })),
+                              rowVersion: p.rowVersion,
+                            },
+                          }),
+                        ),
+                      p.lines,
+                      (l) => l.documentNo,
                     ),
                   'pp.saved',
                 )

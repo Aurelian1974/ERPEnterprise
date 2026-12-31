@@ -121,7 +121,8 @@ internal sealed class SaveManualEntryValidator : AbstractValidator<SaveManualEnt
     {
         RuleFor(x => x.Description).MaximumLength(400);
         RuleFor(x => x.DocumentRef).MaximumLength(50);
-        RuleFor(x => x.Lines).NotEmpty().WithMessage("Adăugați cel puțin o linie.").Must(l => l.Count <= 2000);
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Adăugați cel puțin o linie.")
+            .Must(l => l.Count <= 2000).WithMessage("O notă are cel mult 2.000 de linii.");
         RuleForEach(x => x.Lines).ChildRules(l =>
         {
             l.RuleFor(x => x.Side).InclusiveBetween((byte)1, (byte)2);

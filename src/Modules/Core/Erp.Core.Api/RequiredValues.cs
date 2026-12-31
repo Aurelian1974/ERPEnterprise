@@ -9,13 +9,15 @@ namespace Erp.Core.Api;
 /// <summary>
 /// Listele si obiectele pe care tipul cererii nu le admite goale sunt verificate la citirea ei, cu 400 pe campul lor (NET-10): lista sau obiectul
 /// lipsa ori <c>null</c> (<c>IReadOnlyList&lt;Linie&gt; Lines</c>, <c>Antet Header</c>, fara <c>?</c>) si elementul <c>null</c> al listei. Serializatorul
-/// le lasa sa treaca, iar validatorii si handler-ele le citesc fara sa se astepte la null, deci ar da 500. Contractul OpenAPI le cere deja; un
-/// validator nou nu trebuie sa le verifice singur. Textele raman ale validatorilor, cu mesajele lor.
+/// le lasa sa treaca, iar validatorii si handler-ele le citesc fara sa se astepte la null, deci ar da 500. La fel versiunea inregistrarii
+/// (<c>byte[] RowVersion</c>), lipsa sau goala: ajunsa null la procedura, ar suprascrie modificarea altcuiva fara refuz (R242). Contractul OpenAPI
+/// le cere deja; un validator nou nu trebuie sa le verifice singur. Textele raman ale validatorilor, cu mesajele lor.
 /// </summary>
 public static class RequiredValues
 {
     private const string EmptyElement = "Lista are un element gol.";
     private const string Missing = "Câmpul este obligatoriu.";
+    private const string MissingVersion = "Lipsește versiunea înregistrării.";
 
     /// <summary>Modificatorul de contract pentru <see cref="JsonSerializerOptions"/> ale API-ului; scrierea raspunsurilor ramane neatinsa.</summary>
     public static void Apply(JsonTypeInfo typeInfo)
@@ -46,25 +48,26 @@ public static class RequiredValues
         };
     }
 
-    private sealed record Rule(string Name, Func<object, object?> Read, bool ValueRequired, bool ElementsRequired)
+    private sealed record Rule(string Name, Func<object, object?> Read, bool ValueRequired, bool ElementsRequired, bool IsVersion)
     {
         public static Rule? For(string name, Func<object, object?> read, NullabilityInfo info, Type type)
         {
-            var isList = type != typeof(string) && type != typeof(byte[]) && typeof(IEnumerable).IsAssignableFrom(type);
+            var isBinary = type == typeof(byte[]);
+            var isList = type != typeof(string) && !isBinary && typeof(IEnumerable).IsAssignableFrom(type);
             var element = isList ? info.ElementType ?? (info.GenericTypeArguments is [var single] ? single : null) : null;
-            var value = info.ReadState == NullabilityState.NotNull && (isList || (type.IsClass && DecimalText.IsMigrated(type)));
+            var value = info.ReadState == NullabilityState.NotNull && (isList || isBinary || (type.IsClass && DecimalText.IsMigrated(type)));
             var elements = element is { Type.IsValueType: false, ReadState: NullabilityState.NotNull };
-            return value || elements ? new Rule(name, read, value, elements) : null;
+            return value || elements ? new Rule(name, read, value, elements, isBinary && name.EndsWith("Version", StringComparison.Ordinal)) : null;
         }
 
         public void Check(object instance)
         {
             var value = Read(instance);
-            if (value is null)
+            if (value is null || (IsVersion && value is byte[] { Length: 0 }))
             {
                 if (ValueRequired)
                 {
-                    throw new RequestValueException(Name, Missing);
+                    throw new RequestValueException(Name, IsVersion ? MissingVersion : Missing);
                 }
 
                 return;

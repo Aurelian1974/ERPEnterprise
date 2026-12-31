@@ -13,6 +13,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -121,6 +122,22 @@ describe('nota manuală', () => {
     type(debit as HTMLElement, '6022');
     type(credit as HTMLElement, '401');
     await expectSaveCycle(() => press(t('manual.saveDraft')));
+  });
+
+  it('refuzul pe o linie spune numărul ei din ecran, și când liniile goale nu se trimit (R260)', async () => {
+    showScreen(<ManualEntryPage />, {
+      reads: books,
+      writes: {
+        '/api/finance/journal-entries': refusedRow({ 'lines[0].amountRon': 'Linia 1: Suma e pozitivă.' }),
+      },
+    });
+    await screen.findByRole('button', { name: t('manual.saveDraft') });
+    await waitFor(() => expect(document.querySelectorAll('datalist option')).toHaveLength(2));
+    type(screen.getAllByLabelText(t('manual.amount'))[1] as HTMLElement, '100');
+    type(screen.getAllByLabelText(t('entry.account'))[1] as HTMLElement, '401');
+    press(t('manual.saveDraft'));
+    expect(await screen.findByText('Linia 2: Suma e pozitivă.')).toBeInTheDocument();
+    await expectDirty();
   });
 
   it('„Anulează” nu întreabă, altă plecare întreabă', async () => {
@@ -372,6 +389,19 @@ describe('alocarea', () => {
     return view;
   };
 
+  it('refuzul unei perechi nu dă un număr de rând: perechile sunt calculate, nu sunt pe ecran (R260)', async () => {
+    showScreen(<AllocationPage />, {
+      reads,
+      at: '/?partener=7',
+      permissions: ['Fin.Allocation.Manage'],
+      writes: { '/api/finance/allocations': refusedRow({ 'pairs[0].amount': 'Rândul 1: Suma: mai mare decât 0.' }) },
+    });
+    fireEvent.click(await screen.findByRole('checkbox', { name: t('settle.alloc.pickItem', { document: 'FF-1' }) }));
+    fireEvent.click(screen.getByRole('checkbox', { name: t('settle.alloc.pickItem', { document: 'INC-1' }) }));
+    press(t('settle.alloc.allocate'));
+    expect(await screen.findByText('Suma: mai mare decât 0.')).toBeInTheDocument();
+  });
+
   it('bifele se încheie numai cu alocarea reușită', async () => {
     await open();
     await expectSaveCycle(() => press(t('settle.alloc.allocate')));
@@ -622,6 +652,23 @@ describe('extrasul de cont', () => {
     type(await screen.findByLabelText(t('bank.newOrder.number')), 'FF-9');
     await expectSaveCycle(() => press(t('bank.newOrder.create')));
   });
+
+  it('refuzul ordinului făcut din linie nu dă un număr de rând: ordinul are o singură linie (R260)', async () => {
+    const supplier = { ...reconciliation.operationTypes[0], id: 8, code: 'PLATA-FURNIZOR', name: 'Plată furnizor' };
+    showScreen(<BankReconcilePage />, {
+      reads: {
+        ...reads,
+        '/api/finance/bank-reconciliation/{accountId}': { ...reconciliation, operationTypes: [...reconciliation.operationTypes, supplier] },
+        '/api/finance/bank-statement-lines/{id}': { ...reads['/api/finance/bank-statement-lines/{id}'], matchStatus: 1, partnerId: 5 },
+      },
+      permissions,
+      writes: { '/api/finance/bank-statement-lines/{id}/payment-order': refusedRow({ 'lines[0].amount': 'Linia 1: Suma: mai mare decât 0.' }) },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('bank.newOrder') }));
+    type(await screen.findByLabelText(t('bank.newOrder.number')), 'FF-9');
+    press(t('bank.newOrder.create'));
+    expect(await screen.findByText('Suma: mai mare decât 0.')).toBeInTheDocument();
+  });
 });
 
 describe('ordinele de plată', () => {
@@ -770,6 +817,42 @@ describe('ordinele de plată', () => {
   });
 });
 
+describe('refuzul unei linii a ordinului de plată', () => {
+  const line = { id: 1, operationTypeId: 4, operationTypeName: 'Comision', amount: '100.00', settlementRef: null };
+  const order = {
+    id: 1,
+    number: 'OP-1',
+    status: 1,
+    documentDate: '2026-12-10',
+    requestedExecutionDate: '2026-12-10',
+    beneficiaryName: 'Furnizor 1',
+    amount: '200.00',
+    currencyCode: 'RON',
+    purpose: 2,
+    partnerId: null,
+    isUrgent: false,
+    lines: [line, { ...line, id: 2 }],
+    rowVersion: 'A',
+  };
+
+  it('linia din formular nu are număr; celelalte linii ale ordinului îl au (R260)', async () => {
+    showScreen(<PaymentOrdersPage />, {
+      reads: {
+        '/api/finance/bank-accounts': bankAccounts,
+        '/api/finance/bank-reconciliation/{accountId}': reconciliation,
+        '/api/finance/payment-orders': [order],
+        '/api/finance/payment-orders/{id}': order,
+      },
+      permissions: ['Fin.PaymentOrder.Create'],
+      writes: { '/api/finance/payment-orders/{id}': refusedRow({ 'lines[0].amount': 'Linia 1: Suma.', 'lines[1].amount': 'Linia 2: Suma.' }) },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: t('order.edit') }));
+    type(await screen.findByLabelText(t('bank.col.amount')), '90');
+    press(t('order.saveDraft'));
+    expect(await screen.findByText('Suma. · Linia 2: Suma.')).toBeInTheDocument();
+  });
+});
+
 describe('ordinul de plată deschis', () => {
   const order = (id: number) => ({
     id,
@@ -886,6 +969,21 @@ describe('propunerile de plată', () => {
       },
       permissions: ['Fin.PaymentProposal.Create'],
     });
+
+  it('refuzul unei linii numește documentul: pe ecran liniile stau pe furnizori, fără număr (R260)', async () => {
+    showScreen(<PaymentProposalsPage />, {
+      reads: {
+        '/api/finance/payment-proposals': [proposal],
+        '/api/finance/payment-proposals/{id}': proposal,
+        '/api/finance/treasury-accounts': { accounts: bankAccounts, lookups: {} },
+      },
+      permissions: ['Fin.PaymentProposal.Create'],
+      writes: { '/api/finance/payment-proposals/{id}': refusedRow({ 'lines[0].proposedAmount': 'Linia 1: Suma e pozitivă.' }) },
+    });
+    type(await screen.findByRole('textbox', { name: t('pp.col.amount') }), '60');
+    press(t('pp.act.save'));
+    expect(await screen.findByText('FF-1: Suma e pozitivă.')).toBeInTheDocument();
+  });
 
   it('sumele și bifele nesalvate opresc trimiterea la aprobare și altă propunere', async () => {
     show();
@@ -1123,6 +1221,20 @@ describe('compensările', () => {
     // Întrebarea s-a pus o dată, înaintea creării: ciorna nouă se deschide direct.
     expect(await screen.findByRole('heading', { level: 2, name: /PV-900/ })).toBeVisible();
     noQuestion();
+  });
+
+  it('refuzul unei linii numește documentul: liniile scoase nu pleacă, iar tabelele nu au numere (R260)', async () => {
+    const other = { ...compensation.lines[0], lineNumber: 3, openItemId: 3, documentNo: 'FF-3' };
+    showScreen(<CompensationsPage />, {
+      reads: { '/api/finance/compensations': [compensation], '/api/finance/compensations/{id}': { ...compensation, lines: [...compensation.lines, other] } },
+      permissions: ['Fin.Compensation.Create'],
+      writes: { '/api/finance/compensations': refusedRow({ 'lines[1].amount': 'Linia 2: Suma: diferită de 0.' }) },
+    });
+    // Se scoate prima linie: a doua din cerere e FF-3, a treia de pe ecran.
+    fireEvent.click(await screen.findByRole('button', { name: t('comp.removeLine', { document: 'FF-1' }) }));
+    press(t('comp.saveLines'));
+    expect(writes.at(-1)?.body).toMatchObject({ lines: [{ openItemId: 2 }, { openItemId: 3 }] });
+    expect(await screen.findByText('FF-3: Suma: diferită de 0.')).toBeInTheDocument();
   });
 
   it('suma schimbată cere confirmare la alt proces-verbal și se încheie la salvare', async () => {

@@ -105,4 +105,72 @@ public sealed class RequestReadingTests
         Assert.Empty(versions.Where(p => p.PropertyType != typeof(byte[])).Select(p => $"{p.DeclaringType!.FullName}.{p.Name}"));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Erp.Core.Application.Reports.SaveReportView>("""{"rowVersion":"nu e Base64"}""", Options));
     }
+
+    /// <summary>
+    /// Comenzile fara <c>Id</c>, dupa alta cheie (firma, partenerul, articolul, codul), a caror versiune lipsa inseamna „prima salvare”: procedura fiecareia refuza
+    /// salvarea fara versiune cand inregistrarea exista deja (cele doua generari de factura cer versiunea in validator, cand se adauga la o ciorna). O comanda
+    /// noua se adauga aici numai dupa ce i s-a verificat procedura.
+    /// </summary>
+    private static readonly string[] RefusedByTheirOwnRule =
+    [
+        "GenerateInvoice", "IssueAdvanceInvoice", "SaveAnafCompany", "SaveCloseStep", "SaveCustomerTerms", "SaveDimensionType", "SaveInstallationSettings",
+        "SaveItemPurchaseSettings", "SaveItemStockSettings", "SaveItemTradeInfo", "SavePartnerFinanceProfile", "SaveRetentionSettings", "SaveSmtpSettings",
+        "SaveSupplierTerms", "SetItemBlock", "SetItemFamily", "SetPartnerBlock",
+    ];
+
+    /// <summary>
+    /// O versiune care poate lipsi, oriunde in comanda, e ceruta de undeva cand inregistrarea exista: altfel salvarea ar suprascrie modificarea altcuiva fara refuz
+    /// (SP-18, R242). Comanda cu <c>Id</c> obligatoriu o cere prin tip (<c>byte[] RowVersion</c>, fara <c>?</c>), deci la citirea cererii; cele cu <c>int? Id</c>,
+    /// randurile lor si obiectul interior al unei comenzi cu <c>Id</c> obligatoriu, prin validarea comuna (<c>RowVersionRule</c>).
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "SP-18")]
+    public void A_version_that_may_be_missing_is_required_when_the_record_exists()
+    {
+        var nullability = new NullabilityInfoContext();
+        var found = 0;
+        var unprotected = new List<string>();
+        foreach (var command in Requests().Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>))))
+        {
+            var existing = HasRequiredId(command);
+            foreach (var (path, owner, version, inList) in Versions(command, string.Empty, false, []))
+            {
+                found++;
+                var asked = nullability.Create(version).ReadState == NullabilityState.NotNull
+                    || (owner == command ? owner.GetProperty("Id") is not null && !existing : owner.GetProperty("Id") is not null || (existing && !inList));
+                if (!asked)
+                {
+                    unprotected.Add(path.Length == 0 && !existing ? command.Name : $"{command.FullName}: {path}{version.Name}");
+                }
+            }
+        }
+
+        Assert.True(found > 350, $"Prea putine versiuni gasite: {found}.");
+        Assert.Equal(RefusedByTheirOwnRule, unprotected.Order(StringComparer.Ordinal));
+    }
+
+    private static bool HasRequiredId(Type type) => type.GetProperty("Id") is { } id && Nullable.GetUnderlyingType(id.PropertyType) is null;
+
+    private static IEnumerable<(string Path, Type Owner, PropertyInfo Version, bool InList)> Versions(Type type, string path, bool inList, IReadOnlyList<Type> parents)
+    {
+        if (type.FullName?.StartsWith("Erp.", StringComparison.Ordinal) != true || type.IsEnum || parents.Contains(type))
+        {
+            yield break;
+        }
+
+        foreach (var property in type.GetProperties())
+        {
+            if (property.PropertyType == typeof(byte[]) && property.Name.EndsWith("RowVersion", StringComparison.Ordinal))
+            {
+                yield return (path, type, property, inList);
+                continue;
+            }
+
+            var element = property.PropertyType.GetElementType() ?? property.PropertyType.GetGenericArguments().FirstOrDefault();
+            foreach (var inner in Versions(element ?? property.PropertyType, $"{path}{property.Name}.", inList || element is not null, [.. parents, type]))
+            {
+                yield return inner;
+            }
+        }
+    }
 }

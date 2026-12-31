@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { positionIn, withShownRows } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { useErrorStop } from '../components/useErrorStop';
 import { ErrorBanner } from '../components/Field';
@@ -55,15 +56,21 @@ export function DocumentForm({
     setShowErrors(true);
     if (stopped(draftHasErrors(errors) || reasonMissing)) return;
     await run(
-      async () => {
-        if (revise === true && draft.id !== null) {
-          if (quote) await docsApi.reviseQuote(draft.id, reason.trim(), recalculate, toSaveQuote(draft));
-          else await docsApi.reviseOrder(draft.id, reason.trim(), toSaveOrder(draft));
-          return draft.id;
-        }
-        const saved = quote ? await docsApi.saveQuote(toSaveQuote(draft)) : await docsApi.saveOrder(toSaveOrder(draft));
-        return saved.id;
-      },
+      () =>
+        // Numarul liniei ca in tabel: o linie salvata il pastreaza pe al ei si dupa stergerea alteia.
+        withShownRows(
+          async () => {
+            if (revise === true && draft.id !== null) {
+              if (quote) await docsApi.reviseQuote(draft.id, reason.trim(), recalculate, toSaveQuote(draft));
+              else await docsApi.reviseOrder(draft.id, reason.trim(), toSaveOrder(draft));
+              return draft.id;
+            }
+            const saved = quote ? await docsApi.saveQuote(toSaveQuote(draft)) : await docsApi.saveOrder(toSaveOrder(draft));
+            return saved.id;
+          },
+          draft.lines,
+          (l) => l.lineNo ?? positionIn(draft.lines)(l),
+        ),
       t(revise === true ? 'sales.doc.revised' : 'common.saved'),
       (id) => {
         markClean();

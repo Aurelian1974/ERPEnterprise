@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, problemMessage, unwrap } from '../api/problem';
+import { ApiError, problemMessage, unwrap, withShownRows } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
@@ -530,7 +530,12 @@ export function StockBelowMinPage() {
 
   const send = () =>
     run(
-      async () => unwrap(await api.POST('/api/inventory/replenishment-proposals', { body: { lines } })),
+      () =>
+        withShownRows(
+          async () => unwrap(await api.POST('/api/inventory/replenishment-proposals', { body: { lines } })),
+          chosen,
+          (r) => `${r.variantCode}, ${r.warehouseCode}`,
+        ),
       (count) => t('inv.sr.replenishSent', { count }),
       () => {
         setSelected(new Set());

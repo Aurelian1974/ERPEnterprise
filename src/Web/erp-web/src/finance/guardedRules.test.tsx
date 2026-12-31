@@ -11,6 +11,7 @@ import {
   expectSaveCycle,
   held,
   noQuestion,
+  refusedRow,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -161,6 +162,20 @@ describe('regulile de mapare', () => {
     await chartRead();
     await expectSaveCycle(() => press(t('common.save')));
     expect(writes.at(-1)?.body).toMatchObject({ targets: [{ accountId: 11, percent: '37.5' }] });
+  });
+
+  it('refuzul pe o țintă spune numărul ei din ecran, și când rândurile goale nu se trimit (R260)', async () => {
+    const empty = { accountId: '', code: '', name: '', percent: '' };
+    showScreen(<MappingRulesPage />, {
+      reads: { ...reads, [rulesPath]: [{ ...rule(1, 10, 'Prima'), targets: [empty, { accountId: 11, code: 'T1', name: 'Țintă', percent: '100' }] }] },
+      permissions,
+      writes: { [`${rulesPath}/{ruleId}`]: refusedRow({ 'targets[0].percent': 'Rândul 1: Procentul: între 0 și 100.' }) },
+    });
+    fireEvent.click(await screen.findByText(/T1/));
+    type(await screen.findByLabelText(t('map.note')), 'Schimbată');
+    await chartRead();
+    press(t('common.save'));
+    expect(await screen.findByText('Rândul 2: Procentul: între 0 și 100.')).toBeInTheDocument();
   });
 
   it('„Renunț” deschide regula aleasă, respectiv alt plan', async () => {

@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { unwrap } from '../api/problem';
+import { unwrap, withoutRows } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
@@ -840,7 +840,9 @@ function NewOrderForm({
       await onDone();
       onClose();
     } catch (e) {
-      onError(e instanceof Error ? e.message : t('common.notSaved'));
+      // Ordinul are o singură linie, făcută din linia de extras: pe ecran nu e niciun rând cu număr.
+      const shown = withoutRows(e);
+      onError(shown instanceof Error ? shown.message : t('common.notSaved'));
     }
   });
   return (

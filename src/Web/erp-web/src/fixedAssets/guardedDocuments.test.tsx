@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, refusedRow, showScreen, writes } from '../testing/formHarness';
 import { CommissioningsPage } from './CommissioningsPage';
 import { ConservationsPage } from './ConservationsPage';
 import { ConstructionsPage } from './ConstructionsPage';
@@ -225,6 +225,25 @@ describe('investițiile în curs', () => {
     const form = await area(t(legend));
     fill(form);
     await expectSaveCycle(() => press(t(button), form));
+  });
+
+  it.each<readonly [TextKey, string, string]>([
+    ['fa.inc.invoices', 'invoices', 'FF-2, Dirigenție'],
+    ['fa.inc.stockIssues', 'stock-issues', 'BC-2, NIS'],
+  ])('%s: pleacă numai liniile alese, iar tabelul n-are numere: refuzul numește documentul și articolul (R260)', async (legend, action, name) => {
+    const [invoice] = reads[`${FA}/pending-intakes`] as readonly object[];
+    const [issue] = reads[`${FA}/constructions/{id}/stock-issues`] as readonly object[];
+    await open(
+      {
+        [`${FA}/pending-intakes`]: [invoice, { ...invoice, lineId: 2, invoiceNumber: 'FF-2', variantName: 'Dirigenție' }],
+        [`${FA}/constructions/{id}/stock-issues`]: [issue, { ...issue, lineId: 52, number: 'BC-2', variantCode: 'NIS' }],
+      },
+      { [`${FA}/constructions/{id}/${action}`]: refusedRow({ 'lines[0].qty': 'Linia 1: Cantitatea: valoarea trebuie să fie mai mare decât 0.' }) },
+    );
+    const form = await area(t(legend));
+    fireEvent.click(within(form.getByRole('table')).getAllByRole('checkbox')[1] as HTMLElement);
+    press(t('fa.inc.addInvoices'), form);
+    expect(await screen.findByText(new RegExp(`${name}: Cantitatea: valoarea trebuie să fie mai mare decât 0\\.`))).toBeInTheDocument();
   });
 
   it('bonul de consum cu o cantitate care nu se poate citi nu se adaugă cu zero', async () => {

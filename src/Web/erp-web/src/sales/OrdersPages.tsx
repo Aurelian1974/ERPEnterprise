@@ -1,6 +1,7 @@
 import { compareDecimals, positiveDecimal, subtractDecimals, sumAmounts } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { ErrorBanner } from '../components/Field';
@@ -931,8 +932,12 @@ function PromiseAnalysis({
       () =>
         void run(
           // Corpul e comanda citita, cu versiunea ei: dupa o recitire esuata, a doua impartire e refuzata, nu o strica pe prima.
-          tracked<{ readonly rowVersion: string }>(() =>
-            h.status === OrderStatus.confirmed ? docsApi.reviseOrder(h.id, t('sales.order.promise.splitReason'), body) : docsApi.saveOrder(body),
+          tracked(() =>
+            withShownRows<{ readonly rowVersion: string }, (typeof body.lines)[number]>(
+              h.status === OrderStatus.confirmed ? docsApi.reviseOrder(h.id, t('sales.order.promise.splitReason'), body) : docsApi.saveOrder(body),
+              body.lines,
+              (l) => l.lineNo ?? undefined,
+            ),
           ),
           t('sales.order.promise.splitDone'),
         ),

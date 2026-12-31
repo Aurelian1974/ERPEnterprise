@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, refusedRow, showScreen, writes } from '../testing/formHarness';
 import { AnalyticAllocationSection } from './AnalyticAllocationSection';
 import { AssetGroupsPage } from './AssetGroupsPage';
 import { DepreciationProfilesPage } from './DepreciationProfilesPage';
@@ -92,6 +92,21 @@ describe('grupele', () => {
     await open();
     await expectSaveCycle(save);
     expect(await screen.findByRole('heading', { name: 'G1 Scule' })).toBeInTheDocument();
+  });
+
+  it('pleacă numai regimurile bifate: refuzul numește regimul, nu poziția lui (R260)', async () => {
+    const book = (bookCode: string) => ({ bookCode, depreciationProfileId: 1, usefulLifeMonths: 60, minimumMonths: null });
+    const accounts = { assetAccountCode: '205', depreciationAccountCode: '2805', depreciationExpenseAccountCode: '6811' };
+    const tools = { ...group(1), ...accounts, nature: 2, books: ['BOOK', 'TAX'].map(book) } as unknown as AssetGroupEdit;
+    showScreen(<AssetGroupsPage />, {
+      reads: { ...me, '/api/fixed-assets/groups': [tools], '/api/fixed-assets/groups/{id}': tools },
+      writes: { '/api/fixed-assets/groups/{id}': refusedRow({ 'books[1].usefulLifeMonths': 'Rândul 2: Durata: cel mult 600.' }) },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'G1' }));
+    await screen.findByRole('heading', { name: 'G1 Grupa 1' });
+    type(field('fa.nom.name'), 'Scule');
+    save();
+    expect(await screen.findByText(/Fiscal: Durata: cel mult 600\./)).toBeInTheDocument();
   });
 
   it('ce se scrie după o salvare a cărei recitire a eșuat e din nou nesalvat', async () => {

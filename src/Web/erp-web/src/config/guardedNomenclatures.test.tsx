@@ -12,6 +12,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -239,9 +240,54 @@ describe('cotele TVA, editate în tabel', () => {
     expect(calls()).toEqual([]);
     await expectDirty();
   });
+
+  it('refuzul serverului spune o singură dată rândul, cu numărul din tabel, nu din cererea cu rândurile modificate (R260)', async () => {
+    showScreen(<NomenclaturesTab />, {
+      reads,
+      writes: {
+        '/api/core/vat-rates': refusedRow({ 'rows[0].name': 'Rândul 1: Denumirea este obligatorie.' }),
+      },
+    });
+    type(await screen.findByLabelText(`${t('nom.vat.name')} B`), ' ');
+    await expectDirty();
+    saveRows(1);
+    await screen.findByText('Rândul 2: Denumirea este obligatorie.');
+    expect(lastRows()).toHaveLength(1);
+    await expectDirty();
+  });
+
+  it('cu filtru, numărul e cel din tabelul de pe ecran; rândul ascuns de filtru e numit după cod (R260)', async () => {
+    await open();
+    type(screen.getByLabelText(`${t('nom.vat.validTo')} B`), 'x');
+    type(screen.getByRole('searchbox'), 'cota b');
+    saveRows(1);
+    await screen.findByText(t('nom.invalidRow', { row: 1, message: t('validation.date') }));
+    type(screen.getByRole('searchbox'), 'cota a');
+    saveRows(1);
+    await screen.findByText(`B: ${t('validation.date')}`);
+    expect(calls()).toEqual([]);
+  });
 });
 
 describe('unitățile, seturile de UM și grupele', () => {
+  it('unitățile, cu filtru: refuzul are numărul de pe ecran, iar pentru rândul ascuns codul lui (R260)', async () => {
+    showScreen(<NomenclaturesTab />, {
+      at: '/?lista=units',
+      reads,
+      writes: {
+        '/api/core/units-of-measure': refusedRow({
+          'rows[0].name': 'Rândul 1: Denumirea: de completat.',
+          'rows[1].name': 'Rândul 2: Denumirea: de completat.',
+        }),
+      },
+    });
+    type(await screen.findByDisplayValue('Unitate H87'), 'Bucată');
+    type(screen.getByDisplayValue('Unitate KGM'), 'Kilogram');
+    type(screen.getByRole('searchbox'), 'KGM');
+    saveRows(2);
+    await screen.findByText('H87: Denumirea: de completat. · Rândul 1: Denumirea: de completat.');
+  });
+
   it('unitățile: a doua salvare după o recitire eșuată, cu ecranul blocat până la recitire', async () => {
     const answer = held();
     showScreen(<NomenclaturesTab />, { at: '/?lista=units', reads, writes: { '/api/core/units-of-measure': 1 } });

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useErrorStop } from '../components/useErrorStop';
@@ -346,7 +347,7 @@ export function InvoiceTradeForm({ invoiceId, trade, onClose }: { readonly invoi
       return;
     }
     void run(
-      () => importApi.saveTrade(invoiceId, tradePayload(draft)),
+      () => withShownRows(importApi.saveTrade(invoiceId, tradePayload(draft)), draft.lines, (l) => l.lineNumber),
       'purch.imp.tradeSaved',
       () => {
         form.saved(draft);

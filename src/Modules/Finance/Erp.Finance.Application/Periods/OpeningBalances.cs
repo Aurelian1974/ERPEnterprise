@@ -48,7 +48,7 @@ internal sealed class ImportOpeningBalancesValidator : AbstractValidator<ImportO
     public ImportOpeningBalancesValidator()
     {
         RuleFor(x => x.StartDate).Must(d => d.Day == 1).WithMessage("Luna de start începe în prima zi.");
-        RuleFor(x => x.Rows).NotEmpty().Must(r => r.Count <= 20_000);
+        RuleFor(x => x.Rows).NotEmpty().Must(r => r.Count <= 20_000).WithMessage("Un import are cel mult 20.000 de rânduri.");
         RuleForEach(x => x.Rows).ChildRules(r =>
         {
             r.RuleFor(x => x.AccountCode).NotEmpty().MaximumLength(20);

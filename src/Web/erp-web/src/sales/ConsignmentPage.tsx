@@ -1,6 +1,7 @@
 import { decimalOf } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { useErrorStop } from '../components/useErrorStop';
@@ -81,18 +82,22 @@ export function ConsignmentPage() {
     if (stopped(draft.bad.length > 0) || site === undefined || partnerId === undefined || draft.lines.length === 0) return;
     void run(
       () =>
-        deliveryApi.saveReport({
-          id: null,
-          docDate: todayIso(),
-          partnerId,
-          consignmentWarehouseId: site.id,
-          periodFrom: period.from,
-          periodTo: period.to,
-          source: 1,
-          note: null,
-          lines: draft.lines.map((l) => ({ ...l, qtyBase: decimalOf(l.qtyBase) })),
-          rowVersion: null,
-        }),
+        withShownRows(
+          deliveryApi.saveReport({
+            id: null,
+            docDate: todayIso(),
+            partnerId,
+            consignmentWarehouseId: site.id,
+            periodFrom: period.from,
+            periodTo: period.to,
+            source: 1,
+            note: null,
+            lines: draft.lines.map((l) => ({ ...l, qtyBase: decimalOf(l.qtyBase) })),
+            rowVersion: null,
+          }),
+          draft.lines,
+          (l) => rows.find((r) => r.itemVariantId === l.itemVariantId)?.variantCode,
+        ),
       t('common.saved'),
       (r) => {
         setReport(false);

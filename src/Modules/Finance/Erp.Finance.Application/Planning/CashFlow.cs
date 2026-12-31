@@ -369,7 +369,7 @@ internal sealed class SavePaymentDelayBucketsValidator : AbstractValidator<SaveP
 {
     public SavePaymentDelayBucketsValidator()
     {
-        RuleFor(x => x.Buckets).NotEmpty().Must(b => b.Count <= 20)
+        RuleFor(x => x.Buckets).NotEmpty().Must(b => b.Count <= 20).WithMessage("Se pot defini cel mult 20 de intervale.")
             .Must(b => CashFlowPeriods.CoverTheAxis(b.Select(x => new DelayBucketDefinition(x.Code, x.Name, x.DaysFrom, x.DaysTo, x.IsUncollectible)).ToList()))
             .WithMessage("Intervalele trebuie să acopere toate zilele, în ordine, fără suprapuneri și fără goluri.")
             .Must(b => b.Select(x => x.Code.Trim().ToUpperInvariant()).Distinct().Count() == b.Count).WithMessage("Codurile intervalelor trebuie să fie unice.");

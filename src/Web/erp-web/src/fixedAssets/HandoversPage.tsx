@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { downloadFile } from '../api/download';
+import { unnumbered } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -340,13 +341,15 @@ function ItemRow({
   const link = documentLink(item.resolutionDocumentType, item.resolutionDocumentId);
   const generate = async () => {
     if (plan === undefined || transaction === undefined || resolution === 0) return false;
-    const documentId = await handoverApi.generate(item, resolution, {
-      transactionId: transaction.id,
-      date: todayIso(),
-      employeeId: handover.employeeId,
-      successorId: handover.successorEmployeeId,
-      locationId: locationId === 0 ? null : locationId,
-    });
+    const documentId = await unnumbered(
+      handoverApi.generate(item, resolution, {
+        transactionId: transaction.id,
+        date: todayIso(),
+        employeeId: handover.employeeId,
+        successorId: handover.successorEmployeeId,
+        locationId: locationId === 0 ? null : locationId,
+      }),
+    );
     await handoverApi.resolve(handover.id, item.id, resolution, plan.documentType, documentId, handover.rowVersion);
     return true;
   };

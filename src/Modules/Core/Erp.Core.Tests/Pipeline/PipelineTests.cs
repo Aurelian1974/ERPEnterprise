@@ -163,6 +163,51 @@ public sealed class PipelineTests
         Assert.Equal(0, unitOfWork.Begun);
     }
 
+    /// <summary>R242: inregistrarea existenta se salveaza numai cu versiunea ei, chiar daca validatorul comenzii nu o cere; regula proprie isi pastreaza mesajul.</summary>
+    [Fact]
+    [Trait("Criteriu", "SP-18")]
+    public async Task An_existing_record_is_not_saved_without_its_version()
+    {
+        var (sender, calls) = Build();
+
+        async Task<IReadOnlyDictionary<string, string[]>> Refused(SaveThing command) =>
+            (await Assert.ThrowsAsync<ErpValidationException>(() => sender.Send(command, Ct))).Errors;
+
+        Assert.Equal(["Lipsește versiunea înregistrării."], (await Refused(new SaveThing(5, "raft", null)))["rowVersion"]);
+        Assert.Equal(["Lipsește versiunea înregistrării."], (await Refused(new SaveThing(5, "raft", [])))["rowVersion"]);
+        Assert.Equal(["Mesajul propriu."], (await Refused(new SaveThing(5, "cu regula proprie", null)))["rowVersion"]);
+        Assert.Equal(["name", "rowVersion"], (await Refused(new SaveThing(5, "", null))).Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(0, calls.Count);
+        Assert.Equal(0, unitOfWork.Begun);
+
+        Assert.Equal(1, await sender.Send(new SaveThing(null, "raft nou", null), Ct));
+        Assert.Equal(2, await sender.Send(new SaveThing(5, "raft", [1]), Ct));
+    }
+
+    /// <summary>R242: versiunea se cere si cand sta in randurile sau in obiectul interior al comenzii, cu calea ei.</summary>
+    [Fact]
+    [Trait("Criteriu", "SP-18")]
+    public async Task A_version_inside_the_command_is_required_too()
+    {
+        var (sender, calls) = Build();
+        SaveThing added = new(null, "raft nou", null), kept = new(5, "raft", [1]), unsafeRow = new(6, "raft", null);
+
+        async Task<IReadOnlyDictionary<string, string[]>> Refused(ICommand<int> command) =>
+            (await Assert.ThrowsAsync<ErpValidationException>(() => sender.Send(command, Ct))).Errors;
+
+        var rows = await Refused(new SaveThings([added, kept, unsafeRow, unsafeRow], new NumberedThing(3, null)));
+        Assert.Equal(["numbered.rowVersion", "rows[2].rowVersion", "rows[3].rowVersion"], rows.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["Rândul 3: Lipsește versiunea înregistrării."], rows["rows[2].rowVersion"]);
+        // Obiectul interior al reviziei e chiar inregistrarea ei, cu sau fara Id propriu; randurile noi ale ei nu au versiune.
+        Assert.Equal(["thing.rowVersion"], (await Refused(new ReviseThing(5, added, [added]))).Keys);
+        Assert.Equal(["thing.rowVersion"], (await Refused(new ReviseThing(5, unsafeRow, []))).Keys);
+        Assert.Equal(0, calls.Count);
+        Assert.Equal(0, unitOfWork.Begun);
+
+        Assert.Equal(1, await sender.Send(new SaveThings([added, kept], new NumberedThing(0, null)), Ct));
+        Assert.Equal(2, await sender.Send(new ReviseThing(5, kept, [added]), Ct));
+    }
+
     [Fact]
     public async Task Invalid_query_returns_field_errors_without_running_the_handler_or_opening_a_transaction()
     {

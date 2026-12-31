@@ -1,6 +1,7 @@
 import { compareDecimals, decimalOf, positiveDecimal, subtractDecimals } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { positionIn, withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { useErrorStop } from '../components/useErrorStop';
@@ -367,27 +368,30 @@ function NewReturnForm({ note }: { readonly note: NonNullable<ReturnType<typeof 
   const save = () => {
     setShow(true);
     if (stopped(errors.none || errors.bad.length > 0) || reasonId === undefined) return;
+    const filled = lines.filter((l) => (drafts[l.id]?.qty ?? '').trim() !== '');
     void run(
       () =>
-        returnsApi.save({
-          id: null,
-          docDate,
-          partnerId: h.partnerId,
-          deliveryNoteId: h.id,
-          isDeposit: false,
-          reasonId,
-          reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
-          customerDocRef: customerDocRef.trim() === '' ? null : customerDocRef.trim(),
-          customerDocDate: null,
-          complaintRef: null,
-          requiresPickup,
-          warehouseId: null,
-          notes: null,
-          lines: lines
-            .filter((l) => (drafts[l.id]?.qty ?? '').trim() !== '')
-            .map((l) => ({ deliveryNoteLineId: l.id, itemVariantId: null, qty: decimalOf(parseNumber(drafts[l.id]?.qty ?? '')) })),
-          rowVersion: null,
-        }),
+        withShownRows(
+          returnsApi.save({
+            id: null,
+            docDate,
+            partnerId: h.partnerId,
+            deliveryNoteId: h.id,
+            isDeposit: false,
+            reasonId,
+            reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
+            customerDocRef: customerDocRef.trim() === '' ? null : customerDocRef.trim(),
+            customerDocDate: null,
+            complaintRef: null,
+            requiresPickup,
+            warehouseId: null,
+            notes: null,
+            lines: filled.map((l) => ({ deliveryNoteLineId: l.id, itemVariantId: null, qty: decimalOf(parseNumber(drafts[l.id]?.qty ?? '')) })),
+            rowVersion: null,
+          }),
+          filled,
+          (l) => l.lineNo,
+        ),
       (r) => (r.warnings.length > 0 ? `${t('common.saved')} ${r.warnings.join(' ')}` : t('common.saved')),
       (r) => {
         markClean();
@@ -552,28 +556,32 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
     if (reasonId === undefined || (!deposit && reasonNote.trim() === '') || warehouseId === undefined || filled.length === 0) return;
     void run(
       () =>
-        returnsApi.save({
-          id: null,
-          docDate,
-          partnerId,
-          deliveryNoteId: null,
-          reasonId,
-          reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
-          isDeposit: deposit,
-          customerDocRef: customerDocRef.trim() === '' ? null : customerDocRef.trim(),
-          customerDocDate: null,
-          complaintRef: null,
-          requiresPickup: false,
-          warehouseId,
-          notes: null,
-          lines: filled.map((l) => ({
-            deliveryNoteLineId: null,
-            itemVariantId: l.variant?.id ?? null,
-            qty: decimalOf(parseNumber(l.qty)),
-            ...(deposit || l.cost.trim() === '' ? {} : { unitCostRon: decimalOf(parseNumber(l.cost)) }),
-          })),
-          rowVersion: null,
-        }),
+        withShownRows(
+          returnsApi.save({
+            id: null,
+            docDate,
+            partnerId,
+            deliveryNoteId: null,
+            reasonId,
+            reasonNote: reasonNote.trim() === '' ? null : reasonNote.trim(),
+            isDeposit: deposit,
+            customerDocRef: customerDocRef.trim() === '' ? null : customerDocRef.trim(),
+            customerDocDate: null,
+            complaintRef: null,
+            requiresPickup: false,
+            warehouseId,
+            notes: null,
+            lines: filled.map((l) => ({
+              deliveryNoteLineId: null,
+              itemVariantId: l.variant?.id ?? null,
+              qty: decimalOf(parseNumber(l.qty)),
+              ...(deposit || l.cost.trim() === '' ? {} : { unitCostRon: decimalOf(parseNumber(l.cost)) }),
+            })),
+            rowVersion: null,
+          }),
+          filled,
+          positionIn(lines),
+        ),
       (r) => (r.warnings.length > 0 ? `${t('common.saved')} ${r.warnings.join(' ')}` : t('common.saved')),
       (r) => {
         markClean();
@@ -788,11 +796,10 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
   const receive = () => {
     setShow(true);
     if (stopped(badReceived.length > 0)) return;
-    const changed = detail.lines
-      .filter((l) => (received[l.id] ?? '').trim() !== '')
-      .map((l) => ({ lineId: l.id, qtyReceived: parseNumber(received[l.id] ?? '') }));
+    const filled = detail.lines.filter((l) => (received[l.id] ?? '').trim() !== '');
+    const changed = filled.map((l) => ({ lineId: l.id, qtyReceived: parseNumber(received[l.id] ?? '') }));
     void run(
-      tracked(() => returnsApi.receive(h.id, changed.length === 0 ? null : changed, version)),
+      tracked(() => withShownRows(returnsApi.receive(h.id, changed.length === 0 ? null : changed, version), filled, (l) => l.lineNo)),
       (r) => t(returnStatusKey(r.status)),
       clear,
     );
@@ -802,14 +809,18 @@ function ReturnBody({ detail }: { readonly detail: ReturnDetail }) {
     if (waiting.some((l) => decisions[l.id] === undefined)) return;
     void run(
       tracked(() =>
-        returnsApi.decide(
-          h.id,
-          waiting.map((l) => ({
-            lineId: l.id,
-            disposition: decisions[l.id]?.disposition ?? Disposition.restock,
-            note: (decisions[l.id]?.note ?? '').trim() === '' ? null : (decisions[l.id]?.note ?? '').trim(),
-          })),
-          version,
+        withShownRows(
+          returnsApi.decide(
+            h.id,
+            waiting.map((l) => ({
+              lineId: l.id,
+              disposition: decisions[l.id]?.disposition ?? Disposition.restock,
+              note: (decisions[l.id]?.note ?? '').trim() === '' ? null : (decisions[l.id]?.note ?? '').trim(),
+            })),
+            version,
+          ),
+          waiting,
+          (l) => l.lineNo,
         ),
       ),
       (r) => (r.creditNoteId == null ? t('sales.ret.decided') : t('sales.ret.decidedWithCredit')),

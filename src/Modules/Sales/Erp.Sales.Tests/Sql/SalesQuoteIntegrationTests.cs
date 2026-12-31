@@ -145,7 +145,12 @@ public sealed class SalesQuoteIntegrationTests(SalesDatabase database) : SalesTe
         Assert.Equal((short)2, r2State.Revision);
         await Assert.ThrowsAnyAsync<Exception>(() => Query<int>("UPDATE sales.SalesDocumentRevision SET Reason = N'x' WHERE DocumentId = @Id; SELECT 1;", new { Id = id }));
         // Motivul lipsa il opreste validarea (si SQL-ul, 52223, ca a doua linie de aparare).
-        await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ReviseQuote(id, " ", false, Draft(partner, c.ListId, [Line(c.Variants[0], 1m)]))));
+        var next = Draft(partner, c.ListId, [Line(c.Variants[0], 1m)]) with { RowVersion = r2State.RowVersion };
+        Assert.Equal(["reason"], (await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ReviseQuote(id, " ", false, next)))).Errors.Keys);
+        // R242: fara versiunea citita, revizia ar trece peste schimbarea altcuiva; cu una veche e conflict.
+        Assert.Equal(["quote.rowVersion"], (await Assert.ThrowsAsync<ErpValidationException>(() =>
+            Send(new ReviseQuote(id, "Fără versiune", false, next with { RowVersion = null })))).Errors.Keys);
+        Assert.Equal("SALES_CONCURRENCY_CONFLICT", await Error(() => Send(new ReviseQuote(id, "Versiune veche", false, next with { RowVersion = revised.RowVersion }))));
     }
 
     [Fact]

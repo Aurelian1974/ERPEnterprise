@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { errorMessage, unwrap } from '../api/problem';
+import { errorMessage, unwrap, withShownRows } from '../api/problem';
 import type { components } from '../api/schema';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -97,12 +97,17 @@ function Editor({
       return;
     }
     void run(
-      async () =>
-        unwrap(
-          await api.PUT('/api/core/default-dimensions/{source}/{sourceId}', {
-            params: { path: { source, sourceId } },
-            body: { source, sourceId, rows: body },
-          }),
+      () =>
+        withShownRows(
+          async () =>
+            unwrap(
+              await api.PUT('/api/core/default-dimensions/{source}/{sourceId}', {
+                params: { path: { source, sourceId } },
+                body: { source, sourceId, rows: body },
+              }),
+            ),
+          body,
+          (r) => rows.find((x) => x.dimensionType === r.dimensionType)?.typeName,
         ),
       'common.saved',
       () => saved(draft),

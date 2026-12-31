@@ -72,7 +72,8 @@ internal sealed class SaveRecurringTemplateValidator : AbstractValidator<SaveRec
         RuleFor(x => x.Description).MaximumLength(400);
         RuleFor(x => x.Periodicity).Must(p => p is 1 or 3 or 6 or 12).WithMessage("Periodicitatea e lunară, trimestrială, semestrială sau anuală.");
         RuleFor(x => x.EndDate).GreaterThanOrEqualTo(x => x.NextDate).When(x => x.EndDate is not null);
-        RuleFor(x => x.Lines).NotEmpty().WithMessage("Adăugați cel puțin o linie.").Must(l => l.Count <= 500);
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Adăugați cel puțin o linie.")
+            .Must(l => l.Count <= 500).WithMessage("Un șablon are cel mult 500 de linii.");
         RuleForEach(x => x.Lines).ChildRules(l =>
         {
             l.RuleFor(x => x.Side).InclusiveBetween((byte)1, (byte)2);

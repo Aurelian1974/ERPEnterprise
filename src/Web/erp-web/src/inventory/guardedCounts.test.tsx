@@ -15,6 +15,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   showScreen,
   writes,
 } from '../testing/formHarness';
@@ -155,6 +156,15 @@ describe('lista de numărare', () => {
     await settled();
     expect(lot()).toHaveValue('L-9');
     expect(unsavedChanges.any()).toBe(true);
+  });
+
+  it('scanarea trimite o singură linie, pe care ecranul nu o numără: refuzul nu are poziție (R260)', async () => {
+    await open('/?count=1&list=1', {
+      [`${INV}/terminal/counts/{uid}/lists/{listNo}/lines`]: refusedRow({ 'lines[0].qty': 'Linia 1: Cantitatea: valoarea trebuie să fie cel puțin 0.' }),
+    });
+    type(code(), '594001');
+    press(t('inv.list.scan'));
+    await waitFor(() => expect(notify).toHaveBeenLastCalledWith('Cantitatea: valoarea trebuie să fie cel puțin 0.', 'error'));
   });
 
   it('un al doilea clic cât se înregistrează scanarea nu trimite nimic', async () => {

@@ -1,6 +1,7 @@
 import { decimalOf, decimalOrNull, sumAmounts } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { useErrorStop } from '../components/useErrorStop';
@@ -755,7 +756,9 @@ function NoteBody({ note }: { readonly note: NoteDetail }) {
             onCancel={done}
             onConfirm={(at, by, lines) =>
               void run(
-                tracked(() => deliveryApi.confirmNote(h.id, at, by, lines, version)),
+                tracked(() =>
+                  withShownRows(deliveryApi.confirmNote(h.id, at, by, lines, version), lines, (x) => note.lines.find((l) => l.id === x.lineId)?.variantCode),
+                ),
                 t('sales.dn.confirmed'),
                 done,
               )

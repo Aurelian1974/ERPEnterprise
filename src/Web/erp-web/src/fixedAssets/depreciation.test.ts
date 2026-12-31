@@ -92,6 +92,7 @@ describe('Mijloace fixe › citirile utilajelor (M3.3)', () => {
       { assetId: null, inventoryNumber: 'MF 000377', periodMonth: '2026-11-01', units: '412', meterValue: '9626' },
       { assetId: null, inventoryNumber: 'MF 000378', periodMonth: '2026-11-01', units: '296.5', meterValue: null },
     ]);
+    expect(parsed.fileRows).toEqual([2, 3]);
     expect(parsed.rejected).toEqual([4]);
   });
 });

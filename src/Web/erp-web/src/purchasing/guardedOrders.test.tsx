@@ -13,6 +13,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -499,6 +500,18 @@ describe('confirmarea furnizorului', () => {
     });
   });
 
+  it('ecranul n-are numere de linie: refuzul numește articolul, cu poziția livrării lui (R260)', async () => {
+    showConfirm(order(), {
+      '/api/purchasing/orders/{id}/confirmation': refusedRow({
+        'lines[1].schedules[0].confirmedQty': 'Linia 2, rândul 1: Cantitatea confirmată: de completat.',
+      }),
+    });
+    await screen.findByLabelText(t(REF));
+    type(field(REF), 'OC-7');
+    press('purch.order.confirm.save');
+    expect(await screen.findByText(/ART2, rândul 1: Cantitatea confirmată: de completat\./)).toBeInTheDocument();
+  });
+
   it('data mai târzie și prețul peste toleranță cer fiecare decizia lor', async () => {
     showConfirm(order(), {
       '/api/purchasing/orders/{id}/confirmation/preview': [{ lineId: 11, confirmedUnitPrice: '9', needsDecision: true }],
@@ -618,6 +631,17 @@ describe('reviziile comenzii', () => {
       ],
     });
     await notified('purch.order.rev.saved');
+  });
+
+  it('linia închisă pleacă și ea, dar nu se vede în formular: refuzul numește articolul (R260)', async () => {
+    showRevisions(order({}, [line(1, { isClosed: true }), line(2)]), {
+      '/api/purchasing/orders/{id}/revise': refusedRow({ 'lines[1].unitPrice': 'Linia 2: Prețul unitar: valoarea trebuie să fie cel puțin 0.' }),
+    });
+    await open();
+    type(price(0), '6');
+    type(field(REASON), 'Preț nou');
+    press('purch.order.rev.save');
+    expect(await screen.findByText(/ART2: Prețul unitar: valoarea trebuie să fie cel puțin 0\./)).toBeInTheDocument();
   });
 
   it('plecarea cu revizia începută întreabă', async () => {

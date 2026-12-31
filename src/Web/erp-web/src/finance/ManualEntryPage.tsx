@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { atShownRow, positionIn, problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { useDimensions } from '../dimensions/dimensionsApi';
@@ -113,17 +113,16 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
 
   const save = exclusive(async (validate: boolean) => {
     setError(undefined);
-    const lines = rows
-      .filter((r) => r.accountCode.trim() !== '' || r.amountRon.trim() !== '')
-      .map((r) => ({
-        accountId: postable.get(r.accountCode.trim())?.id ?? 0,
-        side: r.side,
-        amountRon: fromCents(toCents(r.amountRon) ?? 0),
-        partnerId: r.partner?.id ?? null,
-        costCenterId: r.costCenterId ?? null,
-        projectId: r.projectId ?? null,
-        description: r.description.trim() === '' ? null : r.description.trim(),
-      }));
+    const filled = rows.filter((r) => r.accountCode.trim() !== '' || r.amountRon.trim() !== '');
+    const lines = filled.map((r) => ({
+      accountId: postable.get(r.accountCode.trim())?.id ?? 0,
+      side: r.side,
+      amountRon: fromCents(toCents(r.amountRon) ?? 0),
+      partnerId: r.partner?.id ?? null,
+      costCenterId: r.costCenterId ?? null,
+      projectId: r.projectId ?? null,
+      description: r.description.trim() === '' ? null : r.description.trim(),
+    }));
     if (journal === undefined || unknown.length > 0 || lines.some((l) => l.accountId === 0)) {
       setError(t('manual.fixAccounts'));
       return;
@@ -156,7 +155,7 @@ function Editor({ entry }: { readonly entry: Entry | undefined }) {
       await queryClient.invalidateQueries({ queryKey: entryKeys.all });
       void navigate('/finante/contabilitate/note');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(atShownRow(e, filled, positionIn(rows))));
     }
   });
 

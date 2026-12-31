@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { ApiError, atShownRow, problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
@@ -338,7 +338,8 @@ function SplitPanel({
       notify(t('chart.splitDone', { lines: result.lineCount, moved: result.movedRon }));
       await queryClient.invalidateQueries({ queryKey: keys.all });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      // Pleacă numai analiticele cu procent, iar tabelul nu le numerotează: refuzul numește contul.
+      setError(problemMessage(atShownRow(e, targets, (x) => children.find((c) => c.id === x.accountId)?.code)));
     }
   });
 

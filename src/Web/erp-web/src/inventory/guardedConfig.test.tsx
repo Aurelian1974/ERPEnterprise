@@ -3,7 +3,18 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, failWrites, noQuestion, showScreen, writes } from '../testing/formHarness';
+import {
+  answerLeave,
+  changeReads,
+  expectClean,
+  expectDirty,
+  expectSaveCycle,
+  failWrites,
+  noQuestion,
+  refusedRow,
+  showScreen,
+  writes,
+} from '../testing/formHarness';
 import { expectStockGates, stockPermissions } from '../testing/stockRights';
 import { DepotsPage } from './DepotsPage';
 import { ItemStockTab } from './ItemStockTab';
@@ -739,6 +750,20 @@ describe('configurarea', () => {
     await expectSaveCycle(() => press(t('common.save'), area()));
     expect(lastWrite()?.body).toEqual({ buckets: [buckets[0], { fromDays: 90, depreciationPct: '12.5' }] });
     await waitFor(() => expect(area().getAllByLabelText(t('inv.cfg.depreciationPct'))).toHaveLength(1));
+  });
+
+  it('intervalele pleacă ordonate după zile, iar refuzul are poziția din tabel (R260)', async () => {
+    showScreen(<StockReportsTab />, {
+      permissions: stockPermissions,
+      reads: { [SETTINGS]: settings(), [BUCKETS]: [buckets[0], { fromDays: 30, depreciationPct: '5' }, buckets[1]] },
+      writes: { [BUCKETS]: refusedRow({ 'buckets[1].depreciationPct': 'Rândul 2: Procentul: cel mult 100.' }) },
+    });
+    const area = () => card('inv.cfg.agingBuckets');
+    await waitFor(() => expect(area().getAllByLabelText(t('inv.cfg.fromDays'))).toHaveLength(3));
+    type(area().getAllByLabelText(t('inv.cfg.fromDays'))[1] as HTMLElement, '120');
+    press(t('common.save'), area());
+    expect(await area().findByText(/Rândul 3: Procentul: cel mult 100\./)).toBeInTheDocument();
+    expect(lastWrite()?.body).toMatchObject({ buckets: [{ fromDays: 0 }, { fromDays: 90 }, { fromDays: 120 }] });
   });
 
   it('fără intervalele citite nu se poate adăuga sau salva: lista trimisă ar șterge-o pe cea de pe server', async () => {

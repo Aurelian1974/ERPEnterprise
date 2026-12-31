@@ -4,8 +4,8 @@ namespace Erp.Data;
 /// Citirea pe pagini a unei liste intregi, pentru rapoarte si exporturi (SP-10): procedura intoarce cel mult <see cref="Size"/> randuri de dupa ultimul rand
 /// citit (keyset), in ordinea listei, iar ajutorul le aduna pana la prima pagina incompleta. Fiecare pagina e o comanda scurta; nicio lista nu se mai
 /// opreste la prima pagina fara sa se vada.
-/// Limita: paginile nu au un instantaneu comun. Un document validat nu se mai schimba, deci numai o ciorna careia i se muta data chiar in timpul exportului
-/// poate lipsi din el sau aparea de doua ori; un document nou, mai recent decat pagina citita, intra in exportul urmator.
+/// Limita: paginile nu au un instantaneu comun. Un rand caruia i se schimba cheia ordinii chiar in timpul exportului (data unei ciorne sau sosirea estimata a
+/// unui dosar de import) poate lipsi din el sau aparea de doua ori; un document nou, mai recent decat pagina citita, intra in exportul urmator.
 /// </summary>
 public static class KeysetPages
 {

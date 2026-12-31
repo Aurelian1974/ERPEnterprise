@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -102,7 +103,11 @@ function ReturnBody({ ret }: { readonly ret: ReturnDetail }) {
       const qty = form.draft[key] ?? read[key];
       return qty === undefined || qty === read[key] ? [] : [[line.id, qty] as const];
     });
-    const saved = await returnApi.save({ ...toSaveReturn(ret, Object.fromEntries(typed)), rowVersion: form.version ?? h.rowVersion });
+    const saved = await withShownRows(
+      returnApi.save({ ...toSaveReturn(ret, Object.fromEntries(typed)), rowVersion: form.version ?? h.rowVersion }),
+      ret.lines,
+      (l) => l.lineNumber,
+    );
     form.saved(form.draft, saved.rowVersion);
   };
   const validate = async () => {

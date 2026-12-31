@@ -62,6 +62,44 @@ public sealed class PingCommandHandler(IOutbox outbox, IAuditScope audit, Handle
     }
 }
 
+/// <summary>O salvare care creeaza sau modifica, fara regula proprie pentru versiune (SP-18, R242).</summary>
+[Module("Core")]
+[RequiresPermission("Core.Settings.Manage")]
+public sealed record SaveThing(int? Id, string Name, byte[]? RowVersion) : ICommand<int>;
+
+/// <summary>Randuri care se creeaza sau se modifica, si un rand cu <c>Id</c> 0 pentru unul nou (R242).</summary>
+[Module("Core")]
+[RequiresPermission("Core.Settings.Manage")]
+public sealed record SaveThings(IReadOnlyList<SaveThing> Rows, NumberedThing? Numbered = null) : ICommand<int>;
+
+public sealed record NumberedThing(int Id, byte[]? RowVersion);
+
+/// <summary>Revizia unei inregistrari existente: versiunea ei sta in obiectul interior (R242).</summary>
+[Module("Core")]
+[RequiresPermission("Core.Settings.Manage")]
+public sealed record ReviseThing(int Id, SaveThing Thing, IReadOnlyList<SaveThing> Added) : ICommand<int>;
+
+public sealed class SaveThingsHandler(HandlerCalls calls) : ICommandHandler<SaveThings, int>, ICommandHandler<ReviseThing, int>
+{
+    public Task<int> Handle(SaveThings request, CancellationToken cancellationToken) => Task.FromResult(++calls.Count);
+
+    public Task<int> Handle(ReviseThing request, CancellationToken cancellationToken) => Task.FromResult(++calls.Count);
+}
+
+public sealed class SaveThingValidator : AbstractValidator<SaveThing>
+{
+    public SaveThingValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty();
+        RuleFor(x => x.RowVersion).NotNull().When(x => x.Name == "cu regula proprie").WithMessage("Mesajul propriu.");
+    }
+}
+
+public sealed class SaveThingHandler(HandlerCalls calls) : ICommandHandler<SaveThing, int>
+{
+    public Task<int> Handle(SaveThing request, CancellationToken cancellationToken) => Task.FromResult(++calls.Count);
+}
+
 [Module("Core")]
 [RequiresPermission("Core.Settings.Manage")]
 public sealed record OtherCommand : ICommand<int>;
@@ -433,11 +471,13 @@ public static class FakePartnerServices
 [Module("Core")]
 [AuthenticatedUser]
 public sealed record LinesProbe(IReadOnlyList<LineProbe> Lines, IReadOnlyList<string>? Codes = null, IReadOnlyList<string?>? Notes = null,
-    HeaderProbe? Header = null) : IQuery<int>;
+    HeaderProbe? Header = null, VersionProbe? Record = null) : IQuery<int>;
 
 public sealed record HeaderProbe(LineProbe Line, IReadOnlyList<long> Ids);
 
 public sealed record LineProbe(decimal Qty, LineProbe[]? Lots = null);
+
+public sealed record VersionProbe(byte[] RowVersion, byte[]? OldVersion = null);
 
 public sealed class LinesProbeValidator : AbstractValidator<LinesProbe>
 {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, refusedRow, showScreen, writes } from '../testing/formHarness';
 import { DocumentSettingsTab } from './DocumentSettingsTab';
 import { OrderImportPage, OrderImportsPage } from './OrderImportPages';
 import { ReportSettingsTab } from './ReportSettingsTab';
@@ -74,6 +74,25 @@ describe('țintele lunii', () => {
     writes.length = 0;
     await expectSaveCycle(() => press('common.save'));
     expect(target().value).toBe('');
+  });
+
+  it('ținta refuzată nu dă un număr de rând: se trimite una singură, din formular sau din rândul ei (R260)', async () => {
+    showScreen(<SalesTargetsPage />, {
+      reads: {
+        '/api/core/me': user,
+        '/api/sales/agents': [{ id: 2, name: 'Ana', isActive: true }],
+        '/api/sales/targets': [{ id: 1, dimension: 1, dimensionId: 2, name: 'Ana', measure: 1, targetValue: '100', realized: '50', achievementPct: '50' }],
+      },
+      writes: { '/api/sales/targets': refusedRow({ 'targets[0].targetValue': 'Rândul 1: Valoarea: cel puțin 0.' }) },
+    });
+    await screen.findByRole('option', { name: 'Ana' });
+    type(field('sales.an.dim.1'), '2');
+    type(target(), '500');
+    press('common.save');
+    expect(await screen.findByText('Valoarea: cel puțin 0.')).toBeInTheDocument();
+    press('sales.an.target.remove');
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    expect(await screen.findByText('Valoarea: cel puțin 0.')).toBeInTheDocument();
   });
 
   it('creșterea pentru generare e păzită separat', async () => {

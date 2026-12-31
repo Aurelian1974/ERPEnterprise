@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { errorMessage } from '../api/problem';
+import { errorMessage, withShownRows } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -519,6 +519,12 @@ export function RolesByUser({
     );
   };
 
+  /** Dreptul unei exceptii, cum se citeste pe ecran: matricea nu are numere de rand. */
+  const permissionLabel = ({ permissionId }: { readonly permissionId: number }) => {
+    const code = matrix.permissions.find((p) => p.id === permissionId)?.code;
+    return code === undefined ? undefined : `${resourceLabel(splitCode(code).resource)} · ${actionLabel(splitCode(code).action)}`;
+  };
+
   const save = () => {
     if (pending.some(({ now }) => now?.effect === 'G' && now.reason.trim() === '')) {
       setError(t('role.pending.reasonRequired'));
@@ -533,7 +539,7 @@ export function RolesByUser({
       for (const u of changed) {
         const overrides = toInput(draftOf(u));
         try {
-          await roleApi.saveOverrides(u.id, companyId, overrides);
+          await withShownRows(roleApi.saveOverrides(u.id, companyId, overrides), overrides, permissionLabel);
         } catch (e) {
           // Refuzul poate veni din ce s-a schimbat între timp, deci matricea se recitește și acum.
           await queryClient.invalidateQueries({ queryKey: roleKeys.all });

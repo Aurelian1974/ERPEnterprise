@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -255,7 +256,11 @@ function ReceiptBody({ receipt }: { readonly receipt: ReceiptDetail }) {
     setError(text);
   };
   const save = tracked(async () => {
-    const saved = await receiptApi.save(toSaveReceipt(receipt, lines.draft, can('Purch.Receipt.EditPrice'), lines.version ?? h.rowVersion));
+    const saved = await withShownRows(
+      receiptApi.save(toSaveReceipt(receipt, lines.draft, can('Purch.Receipt.EditPrice'), lines.version ?? h.rowVersion)),
+      receipt.lines,
+      (l) => l.lineNumber,
+    );
     lines.saved(lines.draft, saved.rowVersion);
     return saved;
   });

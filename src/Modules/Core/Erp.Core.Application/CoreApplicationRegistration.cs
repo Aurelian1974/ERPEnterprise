@@ -53,6 +53,7 @@ public static class CoreApplicationRegistration
             config.AddOpenBehavior(typeof(Documents.GenerateFromSourcesBehavior<,>));
             config.AddOpenBehavior(typeof(AuditBehavior<,>));
         });
+        ValidationTexts.Use();
         services.AddValidatorsFromAssemblies(assemblies, ServiceLifetime.Scoped, includeInternalTypes: true);
         services.AddScoped<AuditScope>();
         services.AddScoped<Documents.GenerationValidator>();

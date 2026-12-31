@@ -3,7 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
+import {
+  answerLeave,
+  changeReads,
+  expectClean,
+  expectDirty,
+  expectSaveCycle,
+  noQuestion,
+  refusedRow,
+  rereadAll,
+  showScreen,
+  writes,
+} from '../testing/formHarness';
 import { ReturnSettingsTab } from './ReturnSettingsTab';
 import { NewReturnPage, ReturnPage } from './ReturnsPages';
 
@@ -74,6 +85,27 @@ describe('returul nou din aviz', () => {
     noQuestion();
   });
 
+  it('refuzul pe o linie spune numărul ei din coloana „#”: liniile fără stoc nu sunt pe ecran, cele goale nu pleacă (R260)', async () => {
+    const [stocked] = note(1).lines;
+    const lines = [
+      { ...stocked, id: 1, isStockable: false, variantCode: 'SRV' },
+      { ...stocked, id: 2, lineNo: 2, variantCode: 'GOL' },
+      { ...stocked, id: 3, lineNo: 3 },
+    ];
+    showScreen(<NewReturnPage />, {
+      reads: { [NOTE]: { ...note(1), lines }, ...reasons },
+      path: '/nou',
+      at: '/nou?aviz=1',
+      writes: { '/api/sales/returns': refusedRow({ 'lines[0].qty': 'Linia 1: Cantitatea returnată trebuie să fie pozitivă.' }) },
+    });
+    await screen.findByRole('option', { name: /DEF/ });
+    type(qty(), '2');
+    type(label(new RegExp(t('sales.ret.reason'))), '31');
+    press(t('common.save'));
+    expect(await screen.findByText('Linia 3: Cantitatea returnată trebuie să fie pozitivă.')).toBeInTheDocument();
+    expect(writes.at(-1)?.body).toMatchObject({ lines: [{ deliveryNoteLineId: 3 }] });
+  });
+
   it('alt aviz în adresă întreabă, iar „Renunț” începe un retur gol', async () => {
     const { router } = await open();
     // Avizul 2 e deja citit: fără `key`, formularul ar rămâne montat cu ce era scris pentru avizul 1.
@@ -131,6 +163,23 @@ describe('returul fără aviz', () => {
     noQuestion();
   });
 
+  it('refuzul pe o linie spune numărul ei din tabel, și când liniile fără articol nu se trimit (R260)', async () => {
+    showScreen(<NewReturnPage />, {
+      reads: reasons,
+      path: '/nou',
+      at: '/nou?sgr=1&client=7&nume=Client',
+      writes: { '/api/sales/returns': refusedRow({ 'lines[0].qty': 'Linia 1: Cantitatea returnată trebuie să fie pozitivă.' }) },
+    });
+    await screen.findByRole('option', { name: /DEF/ });
+    press(t('sales.doc.addLine'));
+    fireEvent.click(screen.getAllByRole('button', { name: 'alege articolul' })[1] as HTMLElement);
+    type(label(`${t('sales.ret.col.qty')} 2`), '2');
+    type(label('gestiunea'), '2');
+    type(label(new RegExp(`^${t('sales.ret.reason')} `)), '31');
+    press(t('common.save'));
+    expect(await screen.findByText('Linia 2: Cantitatea returnată trebuie să fie pozitivă.')).toBeInTheDocument();
+  });
+
   it('alt client în adresă începe un formular gol', async () => {
     const { router } = await open('/nou?manual=1&client=7');
     type(label('gestiunea'), '2');
@@ -144,7 +193,7 @@ describe('returul fără aviz', () => {
 
 describe('fișa returului', () => {
   const RETURN = '/api/sales/returns/{id}';
-  const open = async (status: number) => {
+  const open = async (status: number, refused: Readonly<Record<string, () => never>> = {}) => {
     const view = showScreen(<ReturnPage />, {
       reads: {
         [RETURN]: {
@@ -186,6 +235,7 @@ describe('fișa returului', () => {
       writes: {
         [`${RETURN}/receive`]: { id: 60, status: 3, rowVersion: 'NOU' },
         [`${RETURN}/disposition`]: { id: 60, status: 5, creditNoteId: null, rowVersion: 'NOU' },
+        ...refused,
       },
     });
     await screen.findByRole('button', { name: t(status === 3 ? 'sales.ret.decide' : 'sales.ret.receive') });
@@ -235,6 +285,18 @@ describe('fișa returului', () => {
     },
   });
 
+  it('recepția refuzată pe o linie spune numărul ei din retur, nu din cererea cu liniile completate (R260)', async () => {
+    const { client } = await open(1, { [`${RETURN}/receive`]: refusedRow({ 'lines[0].qtyReceived': 'Linia 1: Cantitatea: cel puțin 0.' }) });
+    const one = answer(1)[RETURN];
+    const two = { ...one.lines[0], id: 2, lineNo: 3, variantCode: 'ALT' };
+    changeReads({ [RETURN]: { ...one, lines: [...one.lines, two] } });
+    await rereadAll(client);
+    type(label(`${t('sales.ret.col.received')} ALT`), '4');
+    press(t('sales.ret.receive'));
+    expect(await screen.findByText('Linia 3: Cantitatea: cel puțin 0.')).toBeInTheDocument();
+    expect(writes.at(-1)?.body).toMatchObject({ lines: [{ lineId: 2, qtyReceived: '4' }] });
+  });
+
   it('după autorizarea nerecitită, cantitatea scrisă rămâne la recitirea reușită și pleacă cu versiunea ei', async () => {
     const { client } = await open(1);
     changeReads({ [RETURN]: unreachable });
@@ -282,6 +344,24 @@ describe('fișa returului', () => {
     type(label(`${t('field.notes')} ART`), 'spart');
     await expectSaveCycle(() => press(t('sales.ret.decide')));
     expect(writes.at(-1)?.body).toMatchObject({ lines: [{ lineId: 1, disposition: 2, note: 'spart' }] });
+  });
+
+  it('decizia refuzată spune numărul liniei din retur: liniile nerecepționate nu pleacă (R260)', async () => {
+    const { client } = await open(3, { [`${RETURN}/disposition`]: refusedRow({ 'lines[0].note': 'Linia 1: Nota: cel mult 300 de caractere.' }) });
+    const one = answer(3, {}, { qtyReceived: '5' })[RETURN];
+    changeReads({
+      [RETURN]: {
+        ...one,
+        lines: [
+          { ...one.lines[0], id: 9, qtyReceived: '0', variantCode: 'GOL' },
+          { ...one.lines[0], lineNo: 2 },
+        ],
+      },
+    });
+    await rereadAll(client);
+    type(disposition(), '2');
+    press(t('sales.ret.decide'));
+    expect(await screen.findByText('Linia 2: Nota: cel mult 300 de caractere.')).toBeInTheDocument();
   });
 
   it.each([

@@ -214,7 +214,10 @@ public sealed class CoreApiTests
         }
     }
 
-    /// <summary>R104, R109, R110: elementul null, lista sau obiectul obligatoriu lipsa si valoarea uriasa fac o cerere gresita, legata de campul ei, nu o eroare neprevazuta.</summary>
+    /// <summary>
+    /// R104, R109, R110: elementul null, lista sau obiectul obligatoriu lipsa si valoarea uriasa fac o cerere gresita, legata de campul ei, nu o eroare
+    /// neprevazuta; la fel versiunea lipsa sau goala, care altfel ar ajunge null la procedura (R242).
+    /// </summary>
     [Theory]
     [Trait("Criteriu", "NET-10")]
     [InlineData("{\"lines\":[null]}", "lines[0]")]
@@ -231,6 +234,10 @@ public sealed class CoreApiTests
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"header\":{\"line\":{\"qty\":\"1\"},\"ids\":[]}}", null)]
     [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"codes\":[\"a\"],\"notes\":[null]}", null)]
     [InlineData("{\"lines\":[{\"qty\":\"1\",\"lots\":null}],\"codes\":null}", null)]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"record\":{}}", "record.rowVersion")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"record\":{\"rowVersion\":null}}", "record.rowVersion")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"record\":{\"rowVersion\":\"\"}}", "record.rowVersion")]
+    [InlineData("{\"lines\":[{\"qty\":\"1\"}],\"record\":{\"rowVersion\":\"AAAAAAAAB9E=\"}}", null)]
     public async Task A_missing_or_oversized_value_is_400_on_its_field(string json, string? field)
     {
         var (client, _) = await StartAsync();
@@ -248,7 +255,10 @@ public sealed class CoreApiTests
         {
             using var body = JsonDocument.Parse(text);
             Assert.Equal(CoreErrorCodes.Validation, body.RootElement.GetProperty("code").GetString());
-            Assert.Equal(field, Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject()).Name);
+            var error = Assert.Single(body.RootElement.GetProperty("errors").EnumerateObject());
+            Assert.Equal(field, error.Name);
+            // Refuzata la citire, cererea spune linia ca la validare (R260).
+            Assert.Equal(field.StartsWith("lines[0]", StringComparison.Ordinal), error.Value[0].GetString()!.StartsWith("Linia 1", StringComparison.Ordinal));
         }
     }
 

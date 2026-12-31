@@ -2,7 +2,19 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, held, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
+import {
+  answerLeave,
+  changeReads,
+  expectClean,
+  expectDirty,
+  expectSaveCycle,
+  held,
+  noQuestion,
+  refusedRow,
+  rereadAll,
+  showScreen,
+  writes,
+} from '../testing/formHarness';
 import type { DepreciationForecast, UsageReadingRow } from './depreciationApi';
 import { DepreciationForecastPage } from './DepreciationForecastPage';
 import type { InUseRecordRow } from './inUseApi';
@@ -130,9 +142,10 @@ describe('citirile utilajelor', () => {
   const path = '/api/fixed-assets/usage-readings';
   const units = () => screen.getByLabelText(t('fa.reading.unitsOf', { number: 'MF 1' }));
   const month = () => field(t('fa.reading.month'));
-  const open = async () => {
+  const open = async (writeAnswers: Readonly<Record<string, unknown>> = {}) => {
     const view = showScreen(<UsageReadingsPage />, {
-      reads: { ...me('FixedAssets.UsageReading.Enter'), [path]: [reading(1), reading(2, { isLocked: true })] },
+      reads: { ...me('FixedAssets.UsageReading.Enter'), [path]: [reading(2, { isLocked: true }), reading(1)] },
+      writes: writeAnswers,
     });
     await waitFor(() => expect(units()).toHaveValue(''));
     await expectClean();
@@ -144,6 +157,26 @@ describe('citirile utilajelor', () => {
     type(units(), '12,5');
     await expectSaveCycle(() => press(t('fa.reading.save')));
     expect(writes.at(-1)?.body).toMatchObject({ readings: [{ assetId: 1, units: '12.5' }], source: 1 });
+  });
+
+  const refused = { [path]: refusedRow({ 'readings[0].units': 'Rândul 1: Unitățile: valoarea trebuie să fie cel puțin 0.' }) };
+
+  it('tabelul nu își numără rândurile și pleacă numai cele scrise: refuzul numește mijlocul fix (R260)', async () => {
+    await open(refused);
+    type(units(), '12');
+    press(t('fa.reading.save'));
+    expect(await screen.findByText(/MF 1: Unitățile: valoarea trebuie să fie cel puțin 0\./)).toBeInTheDocument();
+  });
+
+  it('la import, refuzul are rândul din fișier, cu antetul și rândurile goale numărate (R260)', async () => {
+    await open(refused);
+    await act(async () => {
+      fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+        target: { files: [{ text: () => Promise.resolve('Nr. inventar;Luna;Unitati\n\nMF 1;2026-11;30') }] },
+      });
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(/Rândul 3: Unitățile: valoarea trebuie să fie cel puțin 0\./)).toBeInTheDocument();
   });
 
   it('altă lună întreabă, iar rândurile lunii vechi nu se pot edita până sosesc cele noi', async () => {

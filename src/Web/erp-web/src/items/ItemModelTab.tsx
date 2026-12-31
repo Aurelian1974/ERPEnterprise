@@ -1,3 +1,4 @@
+import { withShownRows } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
@@ -158,8 +159,21 @@ function ModelEditor({
       setError(t('app.changedByOther'));
       return false;
     }
+    const sent = body();
     return run(
-      () => itemModelApi.saveModel(body()),
+      // Pleaca numai atributele completate: refuzul numeste atributul. Valorile permise sunt bife, fara rand.
+      () =>
+        withShownRows(
+          withShownRows(
+            itemModelApi.saveModel(sent),
+            sent.attributes,
+            (v) => model.attributes.find((a) => a.attributeId === v.attributeId)?.name,
+            'attributes',
+          ),
+          sent.allowed,
+          () => undefined,
+          'allowed',
+        ),
       'common.saved',
       () => {
         const sent: AttributeValues = Object.fromEntries(

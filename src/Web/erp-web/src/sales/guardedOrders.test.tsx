@@ -13,12 +13,13 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
 } from '../testing/formHarness';
 import { DraftPriceApproval } from './OrderPricingPanel';
-import { NewSalesOrderPage, SalesOrderPage } from './OrdersPages';
+import { NewSalesOrderPage, ReviseSalesOrderPage, SalesOrderPage } from './OrdersPages';
 import { QuotePage, ReviseQuotePage } from './QuotesPages';
 
 // Oferta și comanda nu pierd fără întrebare ce s-a scris în formularele lor (UI-18, R236-5).
@@ -155,6 +156,28 @@ const base = {
 const show = (element: ReactElement, path: string, at: string, reads: object, answers: object = {}) =>
   showScreen(element, { reads: { ...base, ...reads }, writes: answers as Readonly<Record<string, unknown>>, path, at });
 
+/** Împărțirea propusă a livrării 51, pe care `splitPromise` o dă oricărei linii. */
+const splitPromise = {
+  hasStockData: true,
+  promiseHorizonDays: 60,
+  pickLeadDays: 1,
+  schedules: [
+    {
+      scheduleId: 51,
+      requestedDate: '2026-12-30',
+      qty: '10',
+      availableQty: '4',
+      shortQty: '6',
+      coveredOn: '2027-01-05',
+      promisedDate: null,
+      promiseRiskDate: null,
+      split: [
+        { date: '2026-12-30', qty: '4' },
+        { date: '2027-01-05', qty: '6' },
+      ],
+    },
+  ],
+};
 const showQuote = (patch: object, answers?: object) =>
   show(<QuotePage />, '/vanzari/oferte/:id', '/vanzari/oferte/5', { '/api/sales/quotes/{id}': document(patch) }, answers);
 const showOrder = (patch: object, reads: object = {}, answers?: object) =>
@@ -188,6 +211,54 @@ describe('formularul ofertei și al comenzii', () => {
     });
     await waitFor(() => expect(router.state.location.pathname).toBe('/vanzari/oferte/5'));
     noQuestion();
+  });
+});
+
+describe('numărul liniei în refuz (R260)', () => {
+  /** După ștergerea primei linii, cea rămasă își păstrează numărul 2, iar cea nouă e a doua în tabel. */
+  const lines = [line(2), line(3, { lineNo: null })];
+  const refused = refusedRow({
+    'order.lines[0].qty': 'Linia 1: Cantitatea: mai mare decât 0.',
+    'order.lines[1].qty': 'Linia 2: Cantitatea: de completat.',
+  });
+
+  it('la revizie, linia salvată are numărul ei din coloana „#”, iar cea nouă poziția din tabel', async () => {
+    show(
+      <ReviseSalesOrderPage />,
+      '/vanzari/comenzi/:id/revizie',
+      '/vanzari/comenzi/8/revizie',
+      { '/api/sales/orders/{id}': byId((id) => ({ header: header(id, { status: 3 }), lines, sends: [] })) },
+      { '/api/sales/orders/{id}/revise': refused },
+    );
+    type(await screen.findByLabelText(new RegExp(t('sales.doc.reviseReason'))), 'Cantități noi');
+    fireEvent.click(screen.getByRole('button', { name: t('sales.doc.saveRevision') }));
+    expect(await screen.findByText('Linia 2: Cantitatea: mai mare decât 0. · Linia 2: Cantitatea: de completat.')).toBeInTheDocument();
+  });
+
+  it('la împărțirea livrării, numărul liniei din comandă', async () => {
+    show(
+      <SalesOrderPage />,
+      '/vanzari/comenzi/:id',
+      '/vanzari/comenzi/8',
+      {
+        '/api/sales/orders/{id}': byId((id) => ({ header: header(id, { status: 3 }), lines: [line(4)], sends: [] })),
+        '/api/sales/orders/{id}/lines/{lineId}/promise': splitPromise,
+      },
+      { '/api/sales/orders/{id}/revise': refusedRow({ 'order.lines[0].schedules[1].qty': 'Linia 1, rândul 2: Cantitatea: mai mare decât 0.' }) },
+    );
+    await screen.findByRole('tab', { name: new RegExp(`^${t('sales.doc.tab.promise')}`) });
+    openTab('sales.doc.tab.promise');
+    fireEvent.click(await screen.findByRole('button', { name: t('sales.order.promise.applySplit') }));
+    expect(await screen.findByText('Linia 4, rândul 2: Cantitatea: mai mare decât 0.')).toBeInTheDocument();
+  });
+
+  it('la acceptarea ofertei, articolul: formularul nu arată numere de linie', async () => {
+    showQuote({ status: 6 }, { '/api/sales/quotes/{id}/accept': refusedRow({ 'lines[1].acceptedQty': 'Linia 2: Cantitatea: mai mare decât 0.' }) });
+    await screen.findByRole('button', { name: t('sales.quote.accept') });
+    press('sales.quote.accept');
+    await screen.findByLabelText(t('sales.quote.acceptedBy'));
+    press('sales.quote.acceptOnly');
+    expect(await screen.findByText('ART2: Cantitatea: mai mare decât 0.')).toBeInTheDocument();
   });
 });
 
@@ -582,30 +653,8 @@ describe('fișa comenzii', () => {
     await waitFor(() => expect(calls()).toEqual(['POST /api/sales/delivery-notes/generate']));
   });
 
-  const promise = {
-    hasStockData: true,
-    promiseHorizonDays: 60,
-    pickLeadDays: 1,
-    schedules: [
-      {
-        scheduleId: 51,
-        requestedDate: '2026-12-30',
-        qty: '10',
-        availableQty: '4',
-        shortQty: '6',
-        coveredOn: '2027-01-05',
-        promisedDate: null,
-        promiseRiskDate: null,
-        split: [
-          { date: '2026-12-30', qty: '4' },
-          { date: '2027-01-05', qty: '6' },
-        ],
-      },
-    ],
-  };
-
   it('împărțirea livrării întreabă cât anularea e începută', async () => {
-    showOrder({ status: 3 }, { '/api/sales/orders/{id}/lines/{lineId}/promise': promise });
+    showOrder({ status: 3 }, { '/api/sales/orders/{id}/lines/{lineId}/promise': splitPromise });
     await startCancel();
     openTab('sales.doc.tab.promise');
     await screen.findByRole('button', { name: t('sales.order.promise.applySplit') });
@@ -622,7 +671,7 @@ describe('fișa comenzii', () => {
     { status: 3, applied: 'POST /api/sales/orders/{id}/revise', next: 'sales.doc.cancel', call: 'POST /api/sales/orders/{id}/cancel' },
     { status: 1, applied: 'PUT /api/sales/orders/{id}', next: 'sales.doc.delete', call: 'POST /api/sales/orders/{id}/delete' },
   ] as const)('după împărțirea nerecitită (starea $status), acțiunea următoare pleacă cu versiunea întoarsă de ea', async ({ status, applied, next, call }) => {
-    showOrder({ status, number: status === 1 ? null : 'CC-8' }, { '/api/sales/orders/{id}/lines/{lineId}/promise': promise });
+    showOrder({ status, number: status === 1 ? null : 'CC-8' }, { '/api/sales/orders/{id}/lines/{lineId}/promise': splitPromise });
     await screen.findByRole('button', { name: t(next) });
     openTab('sales.doc.tab.promise');
     await screen.findByRole('button', { name: t('sales.order.promise.applySplit') });

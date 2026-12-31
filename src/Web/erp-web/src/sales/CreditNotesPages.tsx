@@ -1,6 +1,7 @@
 import { decimalOf, subtractDecimals } from '../format/money';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useErrorStop } from '../components/useErrorStop';
@@ -458,7 +459,8 @@ function PriceDifferenceForm({ invoice }: { readonly invoice: InvoiceDetail }) {
     setShow(true);
     if (stopped(bad.length > 0) || reasonId === undefined || chosen.length === 0) return;
     void run(
-      () => returnsApi.priceDifference(h.id, reasonId, reasonNote.trim() === '' ? null : reasonNote.trim(), differences),
+      () =>
+        withShownRows(returnsApi.priceDifference(h.id, reasonId, reasonNote.trim() === '' ? null : reasonNote.trim(), differences), chosen, (l) => l.lineNo),
       t('sales.cn.created'),
       (r) => {
         guard.markClean();

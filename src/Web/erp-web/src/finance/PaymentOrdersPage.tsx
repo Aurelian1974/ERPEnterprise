@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { ApiError, unwrap, withShownRows } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner, type Option } from '../components/Field';
@@ -575,7 +575,17 @@ function OrderForm({
       // Detaliile plății numesc facturile (F2 3.6): la altă factură se compun din nou pe server.
       const remittanceInfo = settlementRef === (first?.settlementRef ?? null) ? (order?.remittanceInfo ?? null) : null;
       try {
-        const saved = await orderApi.save({
+        const lines = [
+          {
+            operationTypeId: typeId,
+            amount,
+            settlementRef,
+            costCenterId: first?.costCenterId ?? null,
+            projectId: first?.projectId ?? null,
+          },
+          ...rest,
+        ];
+        const request = orderApi.save({
           id: order?.id ?? null,
           treasuryAccountId: accountId,
           documentDate,
@@ -591,18 +601,11 @@ function OrderForm({
           beneficiaryFiscalCode: v.beneficiaryFiscalCode.trim() === '' ? null : v.beneficiaryFiscalCode.trim(),
           remittanceInfo,
           budgetObligationRef: v.budgetObligationRef.trim() === '' ? null : v.budgetObligationRef.trim(),
-          lines: [
-            {
-              operationTypeId: typeId,
-              amount,
-              settlementRef,
-              costCenterId: first?.costCenterId ?? null,
-              projectId: first?.projectId ?? null,
-            },
-            ...rest,
-          ],
+          lines,
           rowVersion: order?.rowVersion ?? null,
         });
+        // Pe ecran e numai prima linie, fără număr; celelalte rămân cum sunt în ordin.
+        const saved = await withShownRows(request, lines, (l) => (l === lines[0] ? undefined : lines.indexOf(l) + 1));
         form.reset(form.getValues());
         guard.markClean();
         notify(t('order.saved'));

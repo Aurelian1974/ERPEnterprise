@@ -63,7 +63,8 @@ internal sealed class DraftProfitAppropriationValidator : AbstractValidator<Draf
     {
         RuleFor(x => x.Year).InclusiveBetween(2000, 2100);
         RuleFor(x => x.DecisionNumber).NotEmpty().WithMessage("Scrieți numărul hotărârii AGA.").MaximumLength(50);
-        RuleFor(x => x.Lines).NotEmpty().WithMessage("Adăugați cel puțin o destinație a profitului.").Must(l => l.Count <= 100);
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Adăugați cel puțin o destinație a profitului.")
+            .Must(l => l.Count <= 100).WithMessage("Repartizarea are cel mult 100 de destinații.");
         RuleForEach(x => x.Lines).ChildRules(l =>
             l.RuleFor(x => x.AmountRon).Must(a => Money.ParseOptional(a) is > 0).WithMessage("Suma e pozitivă."));
         RuleFor(x => x.FileName).NotEmpty().WithMessage("Atașați hotărârea AGA.").MaximumLength(255);

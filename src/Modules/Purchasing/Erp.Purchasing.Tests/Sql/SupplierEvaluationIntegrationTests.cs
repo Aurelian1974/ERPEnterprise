@@ -20,6 +20,10 @@ public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase databa
     private static CriterionInput[] Rated(SupplierEvaluationDetail e, params byte[] ratings) =>
         [.. e.Criteria.Select((c, i) => new CriterionInput(c.CriterionId, ratings[i], null, c.HasExpiry ? new DateOnly(2027, 3, 14) : null))];
 
+    /// <summary>Salvarea ciornei cu versiunea ei curenta, ca ecranul dupa recitire.</summary>
+    private async Task<EvaluationHeaderDto> Save(long id, CriterionInput[] criteria, EvaluationDecision? decision = null, params EvaluationActionInput[] actions) =>
+        await Send(new SaveSupplierEvaluation(id, criteria, decision, null, actions, (await Send(new GetSupplierEvaluation(id))).Header.RowVersion));
+
     [Fact]
     [Trait("Criteriu", "02.04-A7-A5")]
     public async Task EVF_0012_scores_79_3_needs_an_action_plan_and_a_not_approved_evaluation_blocks_the_supplier()
@@ -34,24 +38,27 @@ public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase databa
         Assert.Equal("PURCH_EVALUATION_DUPLICATE", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new CreateSupplierEvaluation(supplier)))).Code);
 
         // 5 criterii, media 3,8 → 70,0; scorul final 0,80 × 81,6 + 0,20 × 70,0 = 79,3, clasa B, decizia propusă „Aprobat condiționat”.
-        var saved = await Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), null, null, []));
+        var saved = await Save(id, Rated(draft, 5, 4, 4, 3, 3));
         Assert.Equal((70.0m, 79.3m, (byte)SupplierClass.B, (byte)EvaluationDecision.ConditionallyApproved), (saved.ManualScore!.Value, saved.FinalScore!.Value, saved.FinalClass,
             saved.ProposedDecision!.Value));
         // Nota scoasă dintr-un criteriu nu mai intră în scor: media (5 + 4 + 4 + 3) / 4 = 4 → 75,0 (R243).
         CriterionInput[] four = [.. Rated(draft, 5, 4, 4, 3, 3).Select((c, i) => i == 4 ? c with { Rating = null } : c)];
-        Assert.Equal(75.0m, (await Send(new SaveSupplierEvaluation(id, four, null, null, []))).ManualScore);
+        Assert.Equal(75.0m, (await Save(id, four)).ManualScore);
         Assert.Null((await Send(new GetSupplierEvaluation(id))).Criteria[4].Rating);
-        await Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), null, null, []));
+        // Versiunea citită înaintea acestor salvări e veche: a doua salvare nu o suprascrie pe prima (SP-18, R242).
+        Assert.Equal("PURCH_EVALUATION_NOT_EDITABLE", (await Assert.ThrowsAnyAsync<ErpException>(() =>
+            Send(new SaveSupplierEvaluation(id, Rated(draft, 1, 1, 1, 1, 1), null, null, [], draft.Header.RowVersion)))).Code);
+        await Save(id, Rated(draft, 5, 4, 4, 3, 3));
         Assert.Equal("PURCH_EVALUATION_ACTIONS_REQUIRED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SubmitSupplierEvaluation(id)))).Code);
         Assert.Equal("PURCH_EVALUATION_DECISION_REASON", (await Assert.ThrowsAnyAsync<ErpException>(() =>
-            Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), EvaluationDecision.Approved, null, [])))).Code);
+            Save(id, Rated(draft, 5, 4, 4, 3, 3), EvaluationDecision.Approved))).Code);
 
-        await Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 4, 4, 3, 3), null, null, [
+        await Save(id, Rated(draft, 5, 4, 4, 3, 3), null,
             new EvaluationActionInput("Confirmă datele de livrare în 24 de ore și anunță întârzierile", 2, "Furnizor Ambalaje", new DateOnly(2027, 1, 31)),
-            new EvaluationActionInput("Verificarea lunară a OTIF", 1, "Laura Vasile", new DateOnly(2027, 5, 31))]));
+            new EvaluationActionInput("Verificarea lunară a OTIF", 1, "Laura Vasile", new DateOnly(2027, 5, 31)));
         Assert.StartsWith("EVF", await Send(new SubmitSupplierEvaluation(id)), StringComparison.Ordinal);
         Assert.Equal("PURCH_EVALUATION_NOT_EDITABLE", (await Assert.ThrowsAnyAsync<ErpException>(() =>
-            Send(new SaveSupplierEvaluation(id, Rated(draft, 5, 5, 5, 5, 5), null, null, [])))).Code);
+            Save(id, Rated(draft, 5, 5, 5, 5, 5)))).Code);
         Assert.Equal(Today.AddMonths(6), await Send(new ApproveSupplierEvaluation(id)));
         Assert.False(await Query<bool>("SELECT IsBlocked FROM purch.SupplierTerms WHERE CompanyId = @CompanyId AND PartnerId = @supplier", new { Database.CompanyId, supplier }));
 
@@ -74,7 +81,7 @@ public sealed class SupplierEvaluationIntegrationTests(PurchasingDatabase databa
         await Ambalaje(weak, from.AddMonths(2), otif: 5);
         var weakId = await Send(new CreateSupplierEvaluation(weak));
         var weakDraft = await Send(new GetSupplierEvaluation(weakId));
-        var weakSaved = await Send(new SaveSupplierEvaluation(weakId, Rated(weakDraft, 2, 2, 2, 2, 2), null, null, []));
+        var weakSaved = await Save(weakId, Rated(weakDraft, 2, 2, 2, 2, 2));
         Assert.Equal("PURCH_EVALUATION_NOT_VALIDATED", (await Assert.ThrowsAnyAsync<ErpException>(() => Send(new SendSupplierEvaluation(weakId)))).Code);
         Assert.Equal((byte)EvaluationDecision.NotApproved, weakSaved.Decision);
         await Send(new SubmitSupplierEvaluation(weakId));

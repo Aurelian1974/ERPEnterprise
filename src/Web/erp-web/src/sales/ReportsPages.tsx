@@ -1,6 +1,7 @@
 import { compareDecimals, decimalOf, subtractDecimals } from '../format/money';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { unnumbered } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -496,9 +497,11 @@ export function SalesTargetsPage() {
   const add = () =>
     run(
       () =>
-        analysisApi.saveTargets(year, month, [
-          { dimension: draft.dimension, dimensionId: dimensionId ?? 0, measure: draft.measure, targetValue: decimalOf(value) },
-        ]),
+        unnumbered(
+          analysisApi.saveTargets(year, month, [
+            { dimension: draft.dimension, dimensionId: dimensionId ?? 0, measure: draft.measure, targetValue: decimalOf(value) },
+          ]),
+        ),
       t('sales.an.target.saved'),
       () => {
         setDraft({ ...draft, dimensionId: '', value: '' });
@@ -508,7 +511,8 @@ export function SalesTargetsPage() {
     );
   const remove = (row: SalesTargetRow) =>
     run(
-      () => analysisApi.saveTargets(year, month, [{ dimension: row.dimension, dimensionId: row.dimensionId, measure: row.measure, targetValue: null }]),
+      () =>
+        unnumbered(analysisApi.saveTargets(year, month, [{ dimension: row.dimension, dimensionId: row.dimensionId, measure: row.measure, targetValue: null }])),
       t('sales.an.target.removed'),
     );
   const measureValue = (row: SalesTargetRow, v: number | string) => (row.measure === 3 || row.measure === 4 ? numberText(v) : moneyText(v));

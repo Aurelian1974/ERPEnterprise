@@ -13,6 +13,7 @@ import {
   expectSaveCycle,
   failWrites,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -72,6 +73,17 @@ describe('dimensiunile implicite', () => {
     save();
     await expectClean();
     expect(lastBody()).toMatchObject({ rows: [{ dimensionValueId: 2 }, { dimensionValueId: 3 }] });
+  });
+
+  it('se trimit numai dimensiunile completate: refuzul numește dimensiunea (R260)', async () => {
+    showScreen(<DefaultDimensionsTab source={3} sourceId={9} active canManage />, {
+      reads: { [path]: page(null, 1) },
+      writes: { [path]: refusedRow({ 'rows[0].dimensionValueId': 'Rândul 1: Valoarea: de completat.' }) },
+    });
+    await screen.findByText('Centru');
+    write(value('Proiect'), '3');
+    save();
+    expect(await screen.findByText(/Proiect: Valoarea: de completat\./)).toBeInTheDocument();
   });
 
   it('modificarea altcuiva pe alt tip se păstrează; același câmp schimbat de un coleg oprește salvarea până la „Anulează”', async () => {
@@ -596,6 +608,16 @@ describe('Configurare › Tranzacții', () => {
   };
   const name = () => screen.getByLabelText(t('tx.name'));
   const openTab = (key: TextKey) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(t(key)) }));
+
+  it('semnalele se scriu într-un singur câmp: refuzul numește semnalul (R260)', async () => {
+    showScreen(<TransactionsTab user={user} />, {
+      reads: { [path]: page(transaction(1, 'Prima')) },
+      writes: { [`${path}/{id}`]: refusedRow({ 'postingFlags[1]': 'Rândul 2: Semnalul nu e recunoscut.' }) },
+    });
+    write(await screen.findByLabelText(t('tx.postingFlags')), 'ALFA, BETA');
+    save();
+    expect(await screen.findByText(/BETA: Semnalul nu e recunoscut\./)).toBeInTheDocument();
+  });
 
   it('altă tranzacție întreabă, alt tab nu; un rol debifat și bifat la loc nu e o modificare', async () => {
     await show();

@@ -15,6 +15,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -162,6 +163,20 @@ describe('decizia pe referat', () => {
     press('purch.req.act.approve');
     await waitFor(() => expect(lastBody().lines).toEqual([{ lineId: 2, approvedQty: null, reject: true, reason: t('purch.req.rejectedLine') }]));
     expect(screen.queryByText(t('purch.req.qtyReason'))).toBeNull();
+  });
+
+  it('se trimit numai liniile schimbate, iar refuzul are numărul liniei din referat (R260)', async () => {
+    show(
+      <PurchaseRequestPage />,
+      { [REQUEST]: request() },
+      { [`${REQUEST}/decide`]: refusedRow({ 'lines[0].approvedQty': 'Linia 1: Cantitatea aprobată: valoarea trebuie să fie mai mare decât 0.' }) },
+    );
+    await screen.findByRole('button', { name: t('purch.req.act.approve') });
+    type(qty(1), '7');
+    type(comment(), 'prea mult');
+    press('purch.req.act.approve');
+    expect(await screen.findByText(/Linia 2: Cantitatea aprobată: valoarea trebuie să fie mai mare decât 0\./)).toBeInTheDocument();
+    expect(lastBody().lines).toMatchObject([{ lineId: 2 }]);
   });
 
   it('comentariul singur nu e păzit; cantitatea adusă înapoi nu mai e o modificare', async () => {

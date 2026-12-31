@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/problem';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, refusedRow, showScreen, writes } from '../testing/formHarness';
 import { AssetCountScanPage } from './AssetCountScanPage';
 import { AssetCountsPage } from './AssetCountsPage';
 import type { AssetCount } from './countApi';
@@ -201,6 +201,13 @@ describe('diferențele inventarului', () => {
     await expectClean();
     type(resolution(0), '2');
     await expectSaveCycle(() => press(t('fa.diff.save')));
+  });
+
+  it('se trimit numai rezolvările schimbate, iar tabelul n-are numere: refuzul numește bunul (R260)', async () => {
+    await open({ '/api/fixed-assets/asset-counts/{id}/resolutions': refusedRow({ 'resolutions[0].reason': 'Rândul 1: Motivul: de completat.' }) });
+    type(resolution(0), '2');
+    press(t('fa.diff.save'));
+    expect(await screen.findByText(/MF 1 Stivuitor: Motivul: de completat\./)).toBeInTheDocument();
   });
 
   it('filtrul și reîncărcarea păstrează rezolvarea; alt inventar întreabă', async () => {

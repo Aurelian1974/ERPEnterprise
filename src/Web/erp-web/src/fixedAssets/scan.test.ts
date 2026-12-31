@@ -169,7 +169,10 @@ describe('lotul refuzat pe rând (R137)', () => {
 
   it('numește numai scanările din erorile pe `scans[i]`, cu mesajele lor', () => {
     const rejected = rejectedScans(
-      refused(400, { 'scans[1].code': ['Codul are cel mult 40 de caractere.'], 'scans[1].description': ['Descrierea are cel mult 400 de caractere.'] }),
+      refused(400, {
+        'scans[1].code': ['Rândul 2: Codul are cel mult 40 de caractere.'],
+        'scans[1].description': ['Rândul 2: Descrierea are cel mult 400 de caractere.'],
+      }),
       batch,
     );
     expect([...(rejected?.entries() ?? [])]).toEqual([

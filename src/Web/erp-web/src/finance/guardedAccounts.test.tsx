@@ -13,6 +13,7 @@ import {
   expectSaveCycle,
   held,
   noQuestion,
+  refusedRow,
   notifierMock,
   rereadAll,
   showScreen,
@@ -585,6 +586,22 @@ describe('planul de conturi', () => {
     expect(screen.getByLabelText(`${t('chart.splitPercent')} 401.01`)).toHaveValue('100');
     await expectSaveCycle(() => press(t('chart.splitRun')));
     expect(await screen.findByRole('tab', { name: t('chart.tab.general') })).toBeInTheDocument();
+  });
+
+  it('refuzul unui procent numește analiticul: pleacă numai cele completate, iar tabelul nu are numere (R260)', async () => {
+    showScreen(<ChartOfAccountsPage />, {
+      reads: { ...reads, '/api/finance/gl-accounts': [...accounts, account(4, '401.02', 'Externi', 1, 5)] },
+      permissions,
+      writes: { '/api/finance/gl-accounts/{id}/split': refusedRow({ 'targets[0].percent': 'Rândul 1: Procentul e între 0 și 100.' }) },
+    });
+    await pick();
+    press(t('chart.split'));
+    type(await screen.findByLabelText(`${t('chart.splitPercent')} 401.02`), '100');
+    type(screen.getByLabelText(t('chart.splitDate')), '2026-12-31');
+    await waitFor(() => expect(screen.getByRole('button', { name: t('chart.splitRun') })).toBeEnabled());
+    press(t('chart.splitRun'));
+    expect(await screen.findByText('401.02: Procentul e între 0 și 100.')).toBeInTheDocument();
+    expect(writes.at(-1)?.body).toMatchObject({ targets: [{ accountId: 4 }] });
   });
 
   it('procentele rămân când alt filtru sau jurnalele nu se pot citi', async () => {

@@ -87,11 +87,18 @@ $setupGroups = @(
     , @('Sql.ReleasedKitUpgradeIntegrationTests')
 ) | ForEach-Object { , @($_ | ForEach-Object { "Erp.Setup.Tests.$_" }) }
 
-# Achizitiile in doua jumatati egale ca durata (cea mai lunga parte dupa Setup); clasele noi merg in a doua.
+# Achizitiile in doua jumatati, fara notele de credit (mai jos); clasele noi merg in a doua.
 $purchasingFirst = @('DeliveryNoteIntegrationTests', 'GoodsReceiptIntegrationTests', 'ImportCostIntegrationTests', 'InvoiceMatchingIntegrationTests',
     'PurchaseNeedIntegrationTests', 'PurchaseRequestIntegrationTests', 'QuotationIntegrationTests', 'RetailReceiptIntegrationTests',
     'ServiceConfirmationIntegrationTests', 'SupplierCatalogIntegrationTests', 'SupplierInvoiceIntegrationTests', 'SupplierPerformanceIntegrationTests') |
     ForEach-Object { "Erp.Purchasing.Tests.Sql.$_" }
+
+# Notele de credit ale furnizorilor: o singura clasa (testele ei ruleaza pe rand), cat jumatate din durata Achizitiilor. Metodele ei, citite din fisiere, merg in
+# trei parti egale ca numar; ultima ia tot ce nu e in celelalte, deci si o metoda pe care citirea n-ar recunoaste-o.
+$creditNotes = 'Erp.Purchasing.Tests.Sql.CreditNoteIntegrationTests'
+$creditNoteMethods = @(Get-ChildItem (Join-Path $root 'src/Modules/Purchasing/Erp.Purchasing.Tests/Sql/CreditNoteIntegrationTests*.cs') | Sort-Object Name |
+    Select-String -Pattern '^    public (?:async )?(?:Task|void) (\w+)\(' | ForEach-Object { "$creditNotes.$($_.Matches[0].Groups[1].Value)" })
+$creditNoteGroups = @(0, 1 | ForEach-Object { $k = $_; , @(for ($i = $k; $i -lt $creditNoteMethods.Count; $i += 3) { $creditNoteMethods[$i] }) })
 
 # Finante (trezoreria, criteriile 02.02-F1…F5); restul claselor din Erp.Finance.Tests merg la Contabilitate.
 $financeTreasury = @('AdvanceIntegrationTests', 'BankFolderImportTests', 'BankLineIntegrationTests', 'BankMatchingIntegrationTests',
@@ -130,7 +137,15 @@ $parts = foreach ($name in $projects.Keys | Where-Object { $_ -in $Project }) {
     }
     elseif ($halves.ContainsKey($name)) {
         [pscustomobject]@{ Name = "$name-1"; Project = $projects[$name]; Filter = @($halves[$name] | ForEach-Object { '--filter-class', $_ }) }
-        [pscustomobject]@{ Name = "$name-2"; Project = $projects[$name]; Filter = @($halves[$name] | ForEach-Object { '--filter-not-class', $_ }) }
+        $elsewhere = @($halves[$name]) + @(if ($name -eq 'Purchasing') { $creditNotes })
+        [pscustomobject]@{ Name = "$name-2"; Project = $projects[$name]; Filter = @($elsewhere | ForEach-Object { '--filter-not-class', $_ }) }
+        if ($name -eq 'Purchasing') {
+            for ($i = 0; $i -lt $creditNoteGroups.Count; $i++) {
+                [pscustomobject]@{ Name = "$name-$($i + 3)"; Project = $projects[$name]; Filter = @($creditNoteGroups[$i] | ForEach-Object { '--filter-method', $_ }) }
+            }
+            [pscustomobject]@{ Name = "$name-$($creditNoteGroups.Count + 3)"; Project = $projects[$name]
+                Filter = @('--filter-class', $creditNotes) + @($creditNoteGroups | ForEach-Object { $_ } | ForEach-Object { '--filter-not-method', $_ }) }
+        }
     }
     else {
         [pscustomobject]@{ Name = $name; Project = $projects[$name]; Filter = @() }

@@ -191180,7 +191180,8 @@
           "criteria",
           "decision",
           "decisionReason",
-          "actions"
+          "actions",
+          "rowVersion"
         ],
         "type": "object",
         "properties": {
@@ -191217,10 +191218,7 @@
             }
           },
           "rowVersion": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": "string",
             "format": "byte"
           }
         }

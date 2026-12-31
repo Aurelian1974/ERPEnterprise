@@ -13,6 +13,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -260,6 +261,13 @@ describe('fișa avizului', () => {
     expect(screen.queryByLabelText(t('sales.dn.receivedBy'))).toBeNull();
   });
 
+  it('confirmarea refuzată numește articolul: formularul nu arată numere de linie (R260)', async () => {
+    await open({}, { '/api/sales/delivery-notes/{id}/confirm': refusedRow({ 'lines[0].receivedQtyBase': 'Linia 1: Cantitatea: cel puțin 0.' }) });
+    press(t('sales.dn.confirm'));
+    fireEvent.click(screen.getAllByRole('button', { name: t('sales.dn.confirm') })[1] as HTMLElement);
+    expect(await screen.findByText('ART: Cantitatea: cel puțin 0.')).toBeInTheDocument();
+  });
+
   it('stornarea: cantitatea rămâne la refuz, iar după reușită deschide avizul de stornare fără întrebare', async () => {
     const { router } = await open();
     press(t('sales.dn.reverse'));
@@ -406,6 +414,15 @@ describe('dispoziția de livrare', () => {
     await expectSaveCycle(() => press(t('sales.do.savePicks')));
     expect(calls()).toEqual([`POST ${PICK}`, `POST ${PICK}`]);
     expect(writes.at(-1)?.body).toMatchObject({ rowVersion: 'A' });
+  });
+
+  it('pregătirea refuzată spune numărul liniei din coloana „#” (R260)', async () => {
+    const { client } = await open(3, { [PICK]: refusedRow({ 'lines[0].qtyPicked': 'Linia 1: Cantitatea: cel puțin 0.' }) });
+    changeReads({ '/api/sales/delivery-orders/{id}': order(3, {}, {}, { lineNo: 4 }) });
+    await rereadAll(client);
+    type(picked(), '4');
+    press(t('sales.do.savePicks'));
+    expect(await screen.findByText('Linia 4: Cantitatea: cel puțin 0.')).toBeInTheDocument();
   });
 
   it('încheierea trimite cantitățile scrise, fără întrebare', async () => {
@@ -775,6 +792,14 @@ describe('consignația', () => {
     await expectSaveCycle(() => press(t('common.save')));
     expect(await screen.findByRole('heading', { name: 'Alt ecran' })).toBeInTheDocument();
     noQuestion();
+  });
+
+  it('raportul refuzat numește articolul: pleacă numai cele consumate, iar tabelul nu are numere (R260)', async () => {
+    showScreen(<ConsignmentPage />, { reads, writes: { [REPORTS]: refusedRow({ 'lines[0].qtyBase': 'Linia 1: Cantitatea: mai mare decât 0.' }) } });
+    fireEvent.click(await screen.findByRole('button', { name: t('sales.csg.newReport') }));
+    type(consumed(), '2');
+    press(t('common.save'));
+    expect(await screen.findByText('ART: Cantitatea: mai mare decât 0.')).toBeInTheDocument();
   });
 
   it('altă gestiune întreabă; „Renunț” golește raportul, ca să nu treacă pe alt client', async () => {

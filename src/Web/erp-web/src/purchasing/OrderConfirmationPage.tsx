@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { useLeave } from '../components/useLeave';
@@ -159,7 +160,7 @@ function ConfirmBody({ order }: { readonly order: OrderDetail }) {
       }),
     }));
     const done = await run(
-      () => orderApi.confirm(h.id, text('supplierRef'), body),
+      () => withShownRows(orderApi.confirm(h.id, text('supplierRef'), body), analysis, (a) => a.line.variantCode),
       'purch.order.confirm.saved',
       () => saved(draft),
     );

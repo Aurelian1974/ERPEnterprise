@@ -2,6 +2,7 @@ import { decimalOf } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { downloadFile } from '../api/download';
 import { DateInput } from '../components/DateInput';
@@ -683,8 +684,10 @@ function AcceptForm({
     lines: rows.map((r) => ({ lineId: r.lineId, isAccepted: r.accepted, acceptedQty: r.accepted ? decimalOf(parseNumber(r.qty)) : null })),
     rowVersion: version,
   });
+  // Formularul arata numai articolele, fara numarul liniei: refuzul numeste articolul.
+  const accept = tracked(() => withShownRows(docsApi.acceptQuote(body()), rows, (r) => lines.get(r.lineId)?.variantCode ?? undefined));
   const acceptAndOrder = async () => {
-    await tracked(() => docsApi.acceptQuote(body()))();
+    await accept();
     try {
       return await docsApi.orderFromQuote(h.id, reference.trim() === '' ? null : reference.trim(), acceptedAt);
     } catch (e) {
@@ -772,18 +775,7 @@ function AcceptForm({
         <button type="button" className="btn" disabled={busy} onClick={onDone}>
           {t('common.cancel')}
         </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={busy || invalid}
-          onClick={() =>
-            void run(
-              tracked(() => docsApi.acceptQuote(body())),
-              t('sales.quote.accepted'),
-              onDone,
-            )
-          }
-        >
+        <button type="button" className="btn" disabled={busy || invalid} onClick={() => void run(accept, t('sales.quote.accepted'), onDone)}>
           {t('sales.quote.acceptOnly')}
         </button>
         <button

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useGuardedSelection } from '../components/useGuardedSelection';
 import { Lock } from 'lucide-react';
 import type { CurrentUser } from '../api/session';
-import { errorMessage } from '../api/problem';
+import { errorMessage, withShownRows } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useMergedDraft } from '../components/useMergedDraft';
@@ -189,9 +189,11 @@ function TransactionForm({
 
   const save = async (isActive = draft.isActive) => {
     const sent = { ...draft, isActive };
+    const body = toSaveBody({ ...sent, rowVersion: version });
     const answers: number[] = [];
     await run(
-      () => transactionApi.save(toSaveBody({ ...sent, rowVersion: version })),
+      // Semnalele se scriu intr-un singur camp, despartite prin virgula: refuzul numeste semnalul, nu un rand.
+      () => withShownRows(transactionApi.save(body), body.postingFlags ?? [], (flag) => flag, 'postingFlags'),
       'common.saved',
       (answer) => {
         patch({ isActive });

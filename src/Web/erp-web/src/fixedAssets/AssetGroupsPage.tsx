@@ -1,7 +1,7 @@
 import { decimalOrNull } from '../format/money';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { atShownRow, problemMessage } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -284,8 +284,9 @@ function GroupForm({
   const save = exclusive(async () => {
     setError(undefined);
     setSaving(true);
+    const body = groupBody(draft, classifications);
     try {
-      const saved = await fixedAssetApi.saveGroup(groupBody(draft, classifications));
+      const saved = await fixedAssetApi.saveGroup(body);
       markClean();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedAssetKeys.groups }),
@@ -294,7 +295,8 @@ function GroupForm({
       notify(t('fa.grp.saved'));
       onSaved(saved.id);
     } catch (e) {
-      setError(problemMessage(e));
+      // Pleaca numai regimurile bifate: refuzul numeste regimul, nu pozitia lui in cerere.
+      setError(problemMessage(atShownRow(e, body.books, (b) => t(`fa.book.${b.bookCode}` as TextKey), 'books')));
     } finally {
       setSaving(false);
     }

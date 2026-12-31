@@ -352,7 +352,8 @@ internal sealed class SaveExpenseReportValidator : AbstractValidator<SaveExpense
     public SaveExpenseReportValidator()
     {
         RuleFor(x => x.EmployeeId).GreaterThan(0).WithMessage("Alegeți angajatul.");
-        RuleFor(x => x.Lines).NotEmpty().WithMessage("Decontul are cel puțin o cheltuială.").Must(l => l.Count <= 200);
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Decontul are cel puțin o cheltuială.")
+            .Must(l => l.Count <= 200).WithMessage("Decontul are cel mult 200 de cheltuieli.");
         RuleForEach(x => x.Lines).ChildRules(line =>
         {
             line.RuleFor(l => l.ExpenseTypeId).GreaterThan(0).WithMessage("Alegeți tipul de cheltuială.");

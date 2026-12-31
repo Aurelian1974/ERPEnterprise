@@ -122,7 +122,7 @@ internal sealed class PostingModelLineValidator : AbstractValidator<PostingModel
         RuleFor(x => x.Component).NotEmpty().MaximumLength(40);
         RuleFor(x => x.AccountKey).NotEmpty().MaximumLength(40);
         RuleFor(x => x.Side).InclusiveBetween((byte)1, (byte)2);
-        RuleFor(x => x.Sign).Must(s => s is 1 or -1);
+        RuleFor(x => x.Sign).Must(s => s is 1 or -1).WithMessage("Semnul liniei e plus sau minus.");
         RuleFor(x => x.GroupBy).InclusiveBetween((byte)0, (byte)2);
         RuleFor(x => x.CopyDimensions).LessThanOrEqualTo(Dimensions.All);
         RuleFor(x => x.DefaultAccountCode).NotEmpty().When(x => x.AccountKey == "Fixed").WithMessage("Cheia Fixed cere contul implicit.");
@@ -134,7 +134,7 @@ internal sealed class SavePostingVariantLinesValidator : AbstractValidator<SaveP
 {
     public SavePostingVariantLinesValidator()
     {
-        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 50);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 50).WithMessage("O variantă are cel mult 50 de linii.");
         RuleForEach(x => x.Lines).SetValidator(new PostingModelLineValidator());
     }
 }
@@ -148,7 +148,7 @@ internal sealed class CreatePostingModelValidator : AbstractValidator<CreatePost
         RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.JournalCode).NotEmpty().MaximumLength(10);
         RuleFor(x => x.VariantName).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 50);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 50).WithMessage("O variantă are cel mult 50 de linii.");
         RuleForEach(x => x.Lines).SetValidator(new PostingModelLineValidator());
     }
 }
@@ -165,7 +165,7 @@ internal sealed class CreatePostingVariantValidator : AbstractValidator<CreatePo
         RuleFor(x => x.DocumentType).MaximumLength(50);
         RuleFor(x => x.ValidTo).GreaterThanOrEqualTo(x => x.ValidFrom).When(x => x.ValidTo is not null)
             .WithMessage("Sfârșitul valabilității nu poate fi înaintea începutului.");
-        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 50);
+        RuleFor(x => x.Lines).NotEmpty().Must(l => l.Count <= 50).WithMessage("O variantă are cel mult 50 de linii.");
         RuleForEach(x => x.Lines).SetValidator(new PostingModelLineValidator());
     }
 }

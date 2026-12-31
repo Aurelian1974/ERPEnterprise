@@ -2,7 +2,7 @@ import { decimalOf, decimalOrNull } from '../format/money';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { atShownRow, problemMessage, type RowPlace } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -66,7 +66,7 @@ export function UsageReadingsPage() {
   });
 
   const save = exclusive(
-    async (items: UsageReadingInput[], source: 1 | 2, message: TextKey) => {
+    async (items: UsageReadingInput[], source: 1 | 2, message: TextKey, place: (item: UsageReadingInput) => RowPlace) => {
       setBusy(true);
       setError(undefined);
       try {
@@ -77,7 +77,7 @@ export function UsageReadingsPage() {
         await queryClient.invalidateQueries({ queryKey: ['fixed-assets', 'assets', 'depreciation-plan'] });
         notify(t(message, { count }));
       } catch (e) {
-        setError(problemMessage(e));
+        setError(problemMessage(atShownRow(e, items, place)));
       } finally {
         setBusy(false);
       }
@@ -100,6 +100,11 @@ export function UsageReadingsPage() {
       }),
       1,
       'fa.reading.saved',
+      // Tabelul nu își numerotează rândurile și pleacă numai cele modificate: refuzul numește mijlocul fix.
+      (item) => {
+        const row = rows.find((r) => r.assetId === item.assetId);
+        return row?.inventoryNumber ?? row?.name;
+      },
     );
 
   const onImport = async (input: HTMLInputElement) => {
@@ -113,7 +118,8 @@ export function UsageReadingsPage() {
       setError(parsed.readings.length === 0 ? t('fa.reading.importEmpty') : t('fa.reading.importRejected', { rows: parsed.rejected.join(', ') }));
       return;
     }
-    void save(parsed.readings, 2, 'fa.reading.imported');
+    // Rândul din fișier, cu antetul și rândurile goale numărate, ca în mesajul rândurilor respinse.
+    void save(parsed.readings, 2, 'fa.reading.imported', (item) => parsed.fileRows[parsed.readings.indexOf(item)]);
   };
 
   return (

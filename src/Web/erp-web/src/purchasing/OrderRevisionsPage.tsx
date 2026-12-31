@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -248,25 +249,30 @@ function ReviseForm({ order, onDone }: { readonly order: OrderDetail; readonly o
   const submit = () =>
     run(
       () =>
-        orderApi.revise({
-          id: h.id,
-          reason: reason.trim(),
-          requestedDate: date === h.requestedDate ? null : date,
-          paymentTermDays: null,
-          advancePct: null,
-          incoterm: null,
-          incotermPlace: null,
-          transportModeCode: null,
-          supplierEmail: null,
-          noteToSupplier: null,
-          internalNote: null,
-          rowVersion: version ?? h.rowVersion,
-          // Liniile inchise raman in comanda cu valorile lor; cele deschise iau cantitatea si pretul din formular. O linie cu mai multe livrari isi pastreaza livrarile.
-          lines: order.lines.map((l) => {
-            const p = parsed.find((x) => x.line.id === l.id);
-            return reviseLineInput(l, p?.qty ?? Number(l.qty), p?.price ?? Number(l.unitPrice), date === h.requestedDate ? null : date);
+        withShownRows(
+          orderApi.revise({
+            id: h.id,
+            reason: reason.trim(),
+            requestedDate: date === h.requestedDate ? null : date,
+            paymentTermDays: null,
+            advancePct: null,
+            incoterm: null,
+            incotermPlace: null,
+            transportModeCode: null,
+            supplierEmail: null,
+            noteToSupplier: null,
+            internalNote: null,
+            rowVersion: version ?? h.rowVersion,
+            // Liniile inchise raman in comanda cu valorile lor; cele deschise iau cantitatea si pretul din formular. O linie cu mai multe livrari isi pastreaza livrarile.
+            lines: order.lines.map((l) => {
+              const p = parsed.find((x) => x.line.id === l.id);
+              return reviseLineInput(l, p?.qty ?? Number(l.qty), p?.price ?? Number(l.unitPrice), date === h.requestedDate ? null : date);
+            }),
           }),
-        }),
+          // Formularul arata numai liniile deschise, fara numar: refuzul numeste articolul.
+          order.lines,
+          (l) => l.variantCode,
+        ),
       (result) => t(result.needsApproval ? 'purch.order.rev.savedApproval' : 'purch.order.rev.saved'),
       (result) => {
         saved(draft, result.rowVersion);

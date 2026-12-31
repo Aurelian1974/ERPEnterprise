@@ -13,6 +13,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   notifierMock,
   rereadAll,
   showScreen,
@@ -565,6 +566,29 @@ describe('diferența de preț', () => {
     await heading();
     expect(router.state.location.pathname).toBe('/vanzari/facturi/900');
     noQuestion();
+  });
+
+  it('refuzul pe o linie spune numărul ei din coloana „#”, și când o linie dinainte nu e pe ecran sau e goală (R260)', async () => {
+    const read = invoice();
+    const [first] = read.lines;
+    const lines = [
+      { ...first, id: 101, lineNo: 1, unitPrice: '0' },
+      { ...first, id: 102, lineNo: 2 },
+      { ...first, id: 103, lineNo: 3 },
+    ];
+    showScreen(<PriceDifferencePage />, {
+      reads: { ...base, '/api/sales/invoices/{id}': { ...read, lines } },
+      path: '/vanzari/facturi/:id/diferenta-pret',
+      at: '/vanzari/facturi/1/diferenta-pret',
+      writes: {
+        '/api/sales/invoices/{id}/price-difference': refusedRow({ 'lines[0].priceDifference': 'Linia 1: Diferența de preț trebuie să fie pozitivă.' }),
+      },
+    });
+    type(await screen.findByLabelText(`${t('sales.cn.col.difference')} 3`), '1');
+    await screen.findByRole('option', { name: /M4/ });
+    type(screen.getByRole('combobox'), '4');
+    press(t('sales.cn.create'));
+    expect(await screen.findByText('Linia 3: Diferența de preț trebuie să fie pozitivă.')).toBeInTheDocument();
   });
 
   it('„Anulează” pleacă fără întrebare; recitirea eșuată păstrează diferența', async () => {

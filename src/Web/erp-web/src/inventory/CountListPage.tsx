@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { unnumbered } from '../api/problem';
 import { DateInput } from '../components/DateInput';
 import { t, type TextKey } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
@@ -271,23 +272,25 @@ function EntryPanel({
     const qtyApi = scanQty.trim() === '' ? null : quantityForApi(scanQty);
     await run(
       () =>
-        countsApi.recordScans(uid, listNo, [
-          {
-            clientLineId: newClientLineId(),
-            round,
-            code: value,
-            itemVariantId: null,
-            lotId: null,
-            lotCode: null,
-            expiryDate: null,
-            confirmNewExpiry: false,
-            serialNo: null,
-            uomId: null,
-            qty: qtyApi,
-            isZeroConfirmed: false,
-            binCode: null,
-          },
-        ]),
+        unnumbered(
+          countsApi.recordScans(uid, listNo, [
+            {
+              clientLineId: newClientLineId(),
+              round,
+              code: value,
+              itemVariantId: null,
+              lotId: null,
+              lotCode: null,
+              expiryDate: null,
+              confirmNewExpiry: false,
+              serialNo: null,
+              uomId: null,
+              qty: qtyApi,
+              isZeroConfirmed: false,
+              binCode: null,
+            },
+          ]),
+        ),
       (result) => {
         const line = result.lines[0];
         return t('inv.list.scanned', { qty: line === undefined ? '' : qtyToRo(line.qtyBase) });

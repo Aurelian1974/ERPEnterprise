@@ -322,7 +322,7 @@ internal sealed class ReviseQuoteHandler(IQuoteStore store, QuoteBuilder builder
             throw new ErpException(ErpErrorKind.Conflict, "SALES_ORDER_KEY_LOCKED", "Clientul, moneda și gestiunea ofertei nu se schimbă prin revizie; anulați-o și faceți alta.");
         }
 
-        var content = q with { Id = request.Id, Kind = h.Kind, DocDate = h.DocDate, WarehouseId = q.WarehouseId ?? h.WarehouseId, RowVersion = q.RowVersion ?? h.RowVersion };
+        var content = q with { Id = request.Id, Kind = h.Kind, DocDate = h.DocDate, WarehouseId = q.WarehouseId ?? h.WarehouseId };
         var build = await builder.BuildAsync(content, h.TransactionTypeId, previous, request.RecalculatePrices, cancellationToken).ConfigureAwait(false);
         // Reaprobarea (V3 3.8): valoarea maxima noua peste cea aprobata (valoarea maxima a versiunii trimise) plus toleranta, neacoperita de autor; oferta
         // ramane De aprobat si nu se retrimite.

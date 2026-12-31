@@ -46,7 +46,8 @@ internal sealed class SplitAccountValidator : AbstractValidator<SplitAccount>
     public SplitAccountValidator()
     {
         RuleFor(x => x.Description).MaximumLength(400);
-        RuleFor(x => x.Targets).NotEmpty().WithMessage("Alegeți cel puțin un analitic în care trece soldul.").Must(t => t.Count <= 50);
+        RuleFor(x => x.Targets).NotEmpty().WithMessage("Alegeți cel puțin un analitic în care trece soldul.")
+            .Must(t => t.Count <= 50).WithMessage("Soldul se împarte în cel mult 50 de analitice.");
         RuleFor(x => x.Targets).Must(t => t.Select(x => x.AccountId).Distinct().Count() == t.Count).WithMessage("Un analitic apare o singură dată.");
         RuleForEach(x => x.Targets).ChildRules(t =>
             t.RuleFor(x => x.Percent).Must(p => Percent(p) is > 0 and <= 100).WithMessage("Procentul e între 0 și 100."));

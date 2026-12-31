@@ -46,7 +46,7 @@ public sealed class SupplierEvaluationStore(IDbSession session) : ISupplierEvalu
             session.Proc("purch.usp_SupplierEvaluation_List", new { CompanyId = companyId, Status = status, AfterId = last?.Id, Take = take }, ct)));
 
     public Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
-        SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct) =>
+        SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[] rowVersion, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierEvaluation_Save", new
         {
             CompanyId = companyId, Id = id,

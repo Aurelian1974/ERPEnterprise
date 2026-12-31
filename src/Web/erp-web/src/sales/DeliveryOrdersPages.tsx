@@ -1,6 +1,7 @@
 import { addDecimals, compareDecimals, decimalOf } from '../format/money';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { useErrorStop } from '../components/useErrorStop';
@@ -362,7 +363,11 @@ function OrderBody({ order }: { readonly order: OrderDetail }) {
   const hideErrors = () => setShow(false);
   // Schita se socoteste salvata inaintea recitirii: daca aceasta esueaza, pe ecran ramane ce s-a trimis, iar la reusita intra datele noi.
   const recordPicks = tracked(async () => {
-    const saved = await deliveryApi.recordPick(h.id, payload.lines, picked.version ?? h.rowVersion);
+    const saved = await withShownRows(
+      deliveryApi.recordPick(h.id, payload.lines, picked.version ?? h.rowVersion),
+      payload.lines,
+      (x) => order.lines.find((l) => l.id === x.lineId)?.lineNo,
+    );
     picked.saved(picked.draft, saved.rowVersion);
     return saved;
   });

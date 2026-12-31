@@ -2,7 +2,18 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, rereadAll, showScreen, writes } from '../testing/formHarness';
+import {
+  answerLeave,
+  changeReads,
+  expectClean,
+  expectDirty,
+  expectSaveCycle,
+  noQuestion,
+  refusedRow,
+  rereadAll,
+  showScreen,
+  writes,
+} from '../testing/formHarness';
 import type { Handover, HandoverItem } from './handoverApi';
 import { HandoversPage } from './HandoversPage';
 
@@ -67,7 +78,7 @@ describe('predările la plecare', () => {
     rowVersion: 'A',
   });
   const one = '/api/fixed-assets/handovers/{id}';
-  const open = async (at = '/?id=1') => {
+  const open = async (at = '/?id=1', answers: Readonly<Record<string, unknown>> = {}) => {
     const view = showScreen(<HandoversPage />, {
       reads: {
         ...lookups,
@@ -75,6 +86,7 @@ describe('predările la plecare', () => {
         [one]: (init: { params: { path: { id: number } } }) => handover(init.params.path.id),
       },
       at,
+      writes: answers,
     });
     await screen.findByRole('link', { name: 'PLP-1' });
     if (at !== '/') {
@@ -139,6 +151,15 @@ describe('predările la plecare', () => {
     type(row(/MF 1/).getByLabelText(t('fa.inuse.location')), '10');
     await expectSaveCycle(() => press(t('fa.plp.generate')));
     await waitFor(() => expect(calls().at(-1)).toBe('POST /api/fixed-assets/handovers/{id}/resolve'));
+  });
+
+  it('documentul generat are o singură linie, pe care ecranul nu o numără: refuzul nu are poziție (R260)', async () => {
+    await open('/?id=1', { '/api/fixed-assets/transfers': refusedRow({ 'lines[0].locationId': 'Linia 1: Locația: de completat.' }) });
+    type(resolution('MF 1'), '2');
+    type(row(/MF 1/).getByLabelText(t('fa.inuse.location')), '10');
+    press(t('fa.plp.generate'));
+    const refusal = await screen.findByText(/Locația: de completat\./);
+    expect(refusal).not.toHaveTextContent('Linia 1');
   });
 
   it('rezolvarea unei poziții nu pierde alegerea de pe alta; altă predare întreabă', async () => {

@@ -95,7 +95,7 @@ public interface ISupplierEvaluationStore
     Task<IReadOnlyList<SupplierEvaluationRow>> ListAsync(int companyId, byte? status, bool all, CancellationToken ct);
 
     Task SaveAsync(int companyId, long id, IReadOnlyList<CriterionInput> criteria, IReadOnlyList<EvaluationActionInput> actions, decimal? manual, decimal? final,
-        SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[]? rowVersion, int userId, CancellationToken ct);
+        SupplierClass finalClass, EvaluationDecision? proposed, EvaluationDecision? decision, string? reason, byte[] rowVersion, int userId, CancellationToken ct);
 
     Task SetStatusAsync(int companyId, long id, byte from, byte to, string? number, string? comment, DateOnly? next, int userId, CancellationToken ct);
 
@@ -135,7 +135,7 @@ public sealed record RefreshEvaluationIndicators(long Id) : ICommand<int>;
 [RequiresPermission(PurchasingPermissions.EvaluationEdit)]
 [Audited("Purch.SupplierEvaluation.Save")]
 public sealed record SaveSupplierEvaluation(long Id, IReadOnlyList<CriterionInput> Criteria, EvaluationDecision? Decision, string? DecisionReason,
-    IReadOnlyList<EvaluationActionInput> Actions, byte[]? RowVersion = null) : ICommand<EvaluationHeaderDto>;
+    IReadOnlyList<EvaluationActionInput> Actions, byte[] RowVersion) : ICommand<EvaluationHeaderDto>;
 
 /// <summary>Trimiterea la aprobare: criteriile obligatorii notate (53806), planul de actiuni la „Aprobat conditionat” (53805); numarul EVF.</summary>
 [Module(PurchasingModule.Code)]

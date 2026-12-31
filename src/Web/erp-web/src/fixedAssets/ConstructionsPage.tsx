@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { problemMessage, withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
@@ -603,7 +603,8 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
   const { busy, error, run } = useServerAction(['fixed-assets']);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const lines = (queue.data ?? []).filter((l) => l.kind === 2 && l.projectId === construction.projectId);
-  const guard = useUnsavedChanges(lines.some((l) => chosen.has(l.lineId)));
+  const checked = lines.filter((l) => chosen.has(l.lineId));
+  const guard = useUnsavedChanges(checked.length > 0);
   const transaction = options.lookups.transactions.find((x) => x.documentType === 'FixedAssets.ConstructionCost' && x.behavior === 'Construction.AddInvoice');
   if (lines.length === 0 || transaction === undefined) {
     return null;
@@ -652,11 +653,15 @@ function InvoicesForm({ construction, options }: { readonly construction: Constr
           onClick={() =>
             void run(
               () =>
-                faDocumentApi.addInvoices({
-                  constructionId: construction.id,
-                  transactionTypeId: transaction.id,
-                  lines: lines.filter((l) => chosen.has(l.lineId)).map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: l.remainingQty })),
-                }),
+                withShownRows(
+                  faDocumentApi.addInvoices({
+                    constructionId: construction.id,
+                    transactionTypeId: transaction.id,
+                    lines: checked.map((l) => ({ invoiceId: l.invoiceId, invoiceLineId: l.lineId, qty: l.remainingQty })),
+                  }),
+                  checked,
+                  (l) => `${l.invoiceNumber}, ${l.variantName}`,
+                ),
               'fa.inc.invoicesAdded',
               () => {
                 setChosen(new Set());
@@ -764,11 +769,15 @@ function StockIssuesForm({ construction, options }: { readonly construction: Con
           onClick={() =>
             void run(
               () =>
-                faDocumentApi.addStockIssues({
-                  constructionId: construction.id,
-                  transactionTypeId: transaction.id,
-                  lines: chosen.map(({ line, qty }) => ({ documentId: line.documentId, lineId: line.lineId, qty: decimalOf(qty) })),
-                }),
+                withShownRows(
+                  faDocumentApi.addStockIssues({
+                    constructionId: construction.id,
+                    transactionTypeId: transaction.id,
+                    lines: chosen.map(({ line, qty }) => ({ documentId: line.documentId, lineId: line.lineId, qty: decimalOf(qty) })),
+                  }),
+                  chosen,
+                  ({ line }) => `${line.number}, ${line.variantCode}`,
+                ),
               'fa.inc.stockIssuesAdded',
               () => {
                 setPicked(new Map());

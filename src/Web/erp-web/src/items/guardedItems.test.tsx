@@ -14,6 +14,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -596,8 +597,8 @@ describe('codurile la parteneri', () => {
 });
 
 describe('traducerile', () => {
-  const show = async () => {
-    const view = await openItem({ '/api/core/items/{id}/translations': [{ languageCode: 'en', name: 'Water' }] });
+  const show = async (answers: Readonly<Record<string, unknown>> = {}) => {
+    const view = await openItem({ '/api/core/items/{id}/translations': [{ languageCode: 'en', name: 'Water' }] }, undefined, answers);
     openTab('item.tab.translations');
     await screen.findByDisplayValue('Water');
     return view;
@@ -636,6 +637,14 @@ describe('traducerile', () => {
         { languageCode: 'de', name: 'Wasser' },
       ]),
     );
+  });
+
+  it('refuzul unei traduceri numește limba (R260)', async () => {
+    await show({ '/api/core/items/{id}/translations': refusedRow({ 'translations[1].name': 'Rândul 2: Denumirea: cel mult 200 de caractere.' }) });
+    add('de');
+    type(within(panel()).getAllByLabelText(t('itemTr.name'))[1] as HTMLElement, 'Wasser');
+    save();
+    expect(await within(panel()).findByText(/Germană: Denumirea: cel mult 200 de caractere\./)).toBeInTheDocument();
   });
 
   it('limba adăugată de un coleg rămâne în lista salvată; aceeași traducere schimbată de amândoi se oprește', async () => {
@@ -908,6 +917,21 @@ describe('modelul articolului și variantele', () => {
     save();
     await settled(1);
     expect(lastBody()).toMatchObject({ attributes: [{ numberValue: '4' }, { textValue: 'Plată' }], allowed: [{}, {}, {}] });
+  });
+
+  it('pleacă numai atributele completate, fără numere pe ecran: refuzul numește atributul (R260)', async () => {
+    await show(
+      {},
+      {
+        '/api/core/items/{id}/model': refusedRow({
+          'attributes[0].numberValue': 'Rândul 1: Valoarea: cel mult 6 zecimale.',
+          'allowed[0].valueId': 'Rândul 1: Valoarea permisă: de completat.',
+        }),
+      },
+    );
+    type(within(editor()).getByLabelText('Volum'), '3,50');
+    save();
+    expect(await screen.findByText(/^Volum: Valoarea: cel mult 6 zecimale\. · Valoarea permisă: de completat\.$/)).toBeInTheDocument();
   });
 
   it('același atribut schimbat de un coleg oprește salvarea și generarea', async () => {

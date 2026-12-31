@@ -5,6 +5,7 @@ import { Controller, get, type Control, type FieldPath, type FieldValues } from 
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, expect } from 'vitest';
 import { t } from '../i18n';
+import { ApiError } from '../api/problem';
 import { emptyLike } from '../components/forms';
 import { screenLock } from '../components/screenLock';
 import { ReloadError } from '../components/ReloadError';
@@ -160,6 +161,14 @@ export function showScreen(element: ReactElement, screenOf: Screen) {
   );
   return { ...view, router, client };
 }
+
+/**
+ * Refuzul unui rând, cum îl dă serverul: mesajele pe calea câmpului, cu poziția rândului din cerere (R260). Răspuns pentru `writes`:
+ * `refusedRow({ 'lines[0].qty': 'Linia 1: Cantitatea: de completat.' })`.
+ */
+export const refusedRow = (errors: Readonly<Record<string, string>>) => () => {
+  throw new ApiError(400, { errors: Object.fromEntries(Object.entries(errors).map(([field, message]) => [field, [message]])) });
+};
 
 export const failWrites = (fail: boolean) => {
   failing = fail;

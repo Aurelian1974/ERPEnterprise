@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screenLock } from '../components/screenLock';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t, type TextKey } from '../i18n';
-import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, showScreen, writes } from '../testing/formHarness';
+import { answerLeave, changeReads, expectClean, expectDirty, expectSaveCycle, noQuestion, refusedRow, showScreen, writes } from '../testing/formHarness';
 import { OpeningAssetsPage } from './OpeningAssetsPage';
 import { PendingIntakesPage } from './PendingIntakesPage';
 
@@ -104,6 +104,15 @@ describe('imobilizările de preluat', () => {
     await expectClean();
     expect(writes).toHaveLength(3);
     expect(writes[2]).toMatchObject({ body: { sourceDocumentType: receipt.sourceDocumentType, lines: [{ invoiceLineId: 2 }] } });
+  });
+
+  it('coada nu își numără liniile și pleacă numai cele alese: refuzul are factura și articolul (R260)', async () => {
+    await open([pending(1), pending(2, { variantCode: 'FRZ' })], {
+      [generatePath]: refusedRow({ 'lines[0].pieces': 'Linia 1: Numărul de bucăți: valoarea trebuie să fie mai mare decât 0.' }),
+    });
+    fireEvent.click(line(2));
+    press(t('fa.pending.generate'));
+    expect(await screen.findByText(/FF-2, FRZ: Numărul de bucăți: valoarea trebuie să fie mai mare decât 0\./)).toBeInTheDocument();
   });
 
   it('linia preluată numai în parte nu se generează a doua oară', async () => {

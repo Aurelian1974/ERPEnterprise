@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { ApiError, atShownRow, positionIn, problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
@@ -352,6 +352,7 @@ function RuleForm({
 
   const save = exclusive(async () => {
     setError(undefined);
+    const filled = targets.filter((x) => x.accountId !== '');
     const codes = source
       .split(/[,\s]+/)
       .map((c) => c.trim())
@@ -389,7 +390,7 @@ function RuleForm({
         validTo: validTo === '' ? null : validTo,
         isActive: active,
         note: note.trim() === '' ? null : note.trim(),
-        targets: targets.filter((x) => x.accountId !== '').map((x) => ({ accountId: Number(x.accountId), percent: decimalForApi(x.percent) })),
+        targets: filled.map((x) => ({ accountId: Number(x.accountId), percent: decimalForApi(x.percent) })),
         rowVersion: rule?.rowVersion ?? null,
       };
       const saved =
@@ -402,7 +403,7 @@ function RuleForm({
       await queryClient.invalidateQueries({ queryKey: chartKeys.all });
       onSaved(saved.id);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      setError(problemMessage(atShownRow(e, filled, positionIn(targets))));
     }
   });
 

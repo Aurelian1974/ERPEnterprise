@@ -44312,7 +44312,7 @@ export interface components {
             decisionReason: null | string;
             actions: components["schemas"]["EvaluationActionInput"][];
             /** Format: byte */
-            rowVersion?: null | string;
+            rowVersion: string;
         };
         SaveSupplierInvoice: {
             /** Format: int64 */

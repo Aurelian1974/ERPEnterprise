@@ -449,6 +449,10 @@ public sealed class SalesOrderIntegrationTests(SalesDatabase database) : SalesTe
         await Query<int>("UPDATE sales.PriceListLine SET Price = 50 WHERE PriceListId = @L; SELECT 1;", new { L = c.ListId });
         var change = Order(partner, c.ListId, warehouse, [Line(c.Variants[0], 8m) with { LineNo = 1 }]) with { RowVersion = before.Header.RowVersion };
         await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ReviseSalesOrder(id, " ", change)));
+        // R242: fara versiunea citita, revizia ar trece peste schimbarea altcuiva; cu una veche e conflict.
+        var unversioned = await Assert.ThrowsAsync<ErpValidationException>(() => Send(new ReviseSalesOrder(id, "Fără versiune", change with { RowVersion = null })));
+        Assert.Equal(["order.rowVersion"], unversioned.Errors.Keys);
+        Assert.Equal("SALES_CONCURRENCY_CONFLICT", await Error(() => Send(new ReviseSalesOrder(id, "Versiune veche", change with { RowVersion = new byte[8] }))));
 
         Assert.Equal("SALES_ORDER_KEY_LOCKED", await Error(() => Send(new ReviseSalesOrder(id, "Client", change with { WarehouseId = FakeWarehouseLookup.Add(Database.CompanyId) }))));
 

@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { problemMessage, unwrap, withoutRows } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { ErrorBanner, type Option } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
@@ -300,7 +300,8 @@ function Workbench({
       guard.markClean();
       await queryClient.invalidateQueries({ queryKey: settlementKeys.all });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('common.notSaved'));
+      // Perechile și resturile trimise sunt calculate din documentele alese: numărul lor nu e al unui rând de pe ecran.
+      setError(problemMessage(withoutRows(e)));
     } finally {
       setBusy(false);
     }

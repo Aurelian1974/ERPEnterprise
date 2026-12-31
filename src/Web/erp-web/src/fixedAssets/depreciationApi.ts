@@ -121,9 +121,10 @@ export function monthOf(text: string): string | undefined {
   return year !== undefined && month !== undefined && Number(month) >= 1 && Number(month) <= 12 ? `${year}-${month}-01` : undefined;
 }
 
-/** Rezultatul citirii fisierului CSV: citirile valide si randurile respinse (numarul randului din fisier). */
+/** Rezultatul citirii fisierului CSV: citirile valide, cu randul din fisier al fiecareia, si randurile respinse (numarul randului din fisier). */
 export interface ParsedReadings {
   readonly readings: UsageReadingInput[];
+  readonly fileRows: number[];
   readonly rejected: number[];
 }
 
@@ -133,6 +134,7 @@ export interface ParsedReadings {
  */
 export function parseReadingsCsv(text: string): ParsedReadings {
   const readings: UsageReadingInput[] = [];
+  const fileRows: number[] = [];
   const rejected: number[] = [];
   text.split(/\r?\n/).forEach((line, index) => {
     if (line.trim() === '') {
@@ -149,8 +151,9 @@ export function parseReadingsCsv(text: string): ParsedReadings {
       return;
     }
     readings.push({ assetId: null, inventoryNumber: cells[0] ?? null, periodMonth: month, units: decimalOf(units), meterValue: decimalOrNull(meter) });
+    fileRows.push(index + 1);
   });
-  return { readings, rejected };
+  return { readings, fileRows, rejected };
 }
 
 // Fisa de amortizare lunara AML (02.15 M3 3.2, macheta m3-01): lista lunilor, documentul, simularea si actiunile.

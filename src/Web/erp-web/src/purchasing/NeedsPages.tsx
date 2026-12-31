@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { downloadFile, fileToBase64 } from '../api/download';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useErrorStop } from '../components/useErrorStop';
@@ -220,7 +221,12 @@ function RequestBody({ detail, readAt }: { readonly detail: RequestDetail; reado
       return;
     }
     void run(
-      () => needsApi.decideRequest(h.id, 1, comment === '' ? null : comment, lineChanges.length > 0 ? lineChanges : null),
+      () =>
+        withShownRows(
+          needsApi.decideRequest(h.id, 1, comment === '' ? null : comment, lineChanges.length > 0 ? lineChanges : null),
+          lineChanges,
+          (c) => lines.find((l) => l.id === c.lineId)?.lineNumber,
+        ),
       'purch.req.approvedDone',
       () => {
         saved(draft);

@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { api } from '../api/client';
-import { ApiError, unwrap } from '../api/problem';
+import { atShownRow, errorMessage, positionIn, unwrap } from '../api/problem';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
 import { ErrorBanner, NumberField, SelectField, SwitchField, TextField, type Option } from '../components/Field';
@@ -102,28 +102,19 @@ export function NomenclaturesTab() {
   );
 }
 
-/**
- * Erorile pe randuri ale salvarii in tabel („rows[2].percent”) ca mesaje „Randul N: …”. Serverul numara doar randurile trimise (cele
- * modificate); `rowNumber` le traduce in numarul randului din tabel.
- */
-function rowErrors(error: unknown, rowNumber: (sentIndex: number) => number): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error ? error.message : t('app.loadError');
-  }
-  const messages = Object.entries(error.fieldErrors).map(([field, list]) => {
-    const match = /^rows\[(\d+)\]/.exec(field);
-    return match === null ? list.join(' ') : t('nom.invalidRow', { row: rowNumber(Number(match[1])), message: list.join(' ') });
-  });
-  return messages.length === 0 ? error.message : messages.join(' · ');
-}
+/** Locul unui rand pe ecran: numarul lui din tabel, iar cand cautarea sau filtrul il ascunde, codul lui. */
+const placeOf =
+  <R extends { readonly code: string }>(visible: readonly R[]) =>
+  (row: R) =>
+    positionIn(visible)(row) ?? row.code.trim();
 
-/** Numarul din tabel al randului trimis pe pozitia `i`. */
-const sentRow =
-  <R,>(rows: readonly R[], changed: readonly R[]) =>
-  (i: number) => {
-    const row = changed[i];
-    return row === undefined ? i + 1 : rows.indexOf(row) + 1;
-  };
+/** Mesajul salvarii refuzate, cu randul ca pe ecran: se trimit numai randurile modificate. */
+const rowErrors = <R extends { readonly code: string }>(error: unknown, visible: readonly R[], changed: readonly R[]): string =>
+  errorMessage(atShownRow(error, changed, placeOf(visible)), t('app.loadError'));
+
+/** Mesajul unui rand oprit in ecran, numit la fel ca la refuzul serverului. */
+const invalidRow = (place: number | string, message: string): string =>
+  typeof place === 'number' ? t('nom.invalidRow', { row: place, message }) : `${place}: ${message}`;
 
 interface TableRow {
   readonly key: string;
@@ -266,12 +257,12 @@ function VatRatesEditor({
       async () => {
         const badDate = changed.find((r) => roToIso(r.validFrom) === undefined || (r.validTo !== '' && roToIso(r.validTo) === undefined));
         if (badDate !== undefined) {
-          throw new Error(t('nom.invalidRow', { row: rows.indexOf(badDate) + 1, message: t('validation.date') }));
+          throw new Error(invalidRow(placeOf(visible)(badDate), t('validation.date')));
         }
         const badPercent = changed.find((r) => typedDecimal(r.percent) === undefined);
         if (badPercent !== undefined) {
           const message = ambiguousNumberMessage(badPercent.percent) ?? t('validation.number');
-          throw new Error(t('nom.invalidRow', { row: rows.indexOf(badPercent) + 1, message }));
+          throw new Error(invalidRow(placeOf(visible)(badPercent), message));
         }
         const sent = await toSend(
           async () => (await onReread())?.map(toVatRow),
@@ -295,7 +286,7 @@ function VatRatesEditor({
             }),
           );
         } catch (e) {
-          throw new Error(rowErrors(e, sentRow(rows, changed)), { cause: e });
+          throw new Error(rowErrors(e, visible, changed), { cause: e });
         }
         return sent;
       },
@@ -546,7 +537,7 @@ function UnitsEditor({
             }),
           );
         } catch (e) {
-          throw new Error(rowErrors(e, sentRow(rows, changed)), { cause: e });
+          throw new Error(rowErrors(e, visible, changed), { cause: e });
         }
         return sent;
       },
