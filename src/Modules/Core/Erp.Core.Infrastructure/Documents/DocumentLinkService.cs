@@ -359,8 +359,11 @@ internal sealed class TransactionTypeRow
 
 internal static class DocumentLinkSql
 {
-    /// <summary>Parametru varchar: coloanele de coduri tehnice sunt varchar, iar un nvarchar ar forta conversia coloanei si scanarea.</summary>
-    public static DbString Ansi(string value, int length) => new() { Value = value, Length = length, IsAnsi = true };
+    /// <summary>
+    /// Parametru varchar: coloanele de coduri tehnice sunt varchar, iar un nvarchar ar forta conversia coloanei si scanarea. Valoarea care lipseste se
+    /// trimite aici, ca null: parametrul insusi nu poate fi null (Dapper il refuza).
+    /// </summary>
+    public static DbString Ansi(string? value, int length) => new() { Value = value, Length = length, IsAnsi = true };
 
     public static IReadOnlyList<T> JsonList<T>(string? json) =>
         string.IsNullOrWhiteSpace(json) ? [] : JsonSerializer.Deserialize<List<T>>(json) ?? [];

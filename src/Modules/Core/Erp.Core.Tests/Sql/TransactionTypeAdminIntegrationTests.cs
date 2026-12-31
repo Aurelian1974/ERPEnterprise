@@ -30,6 +30,7 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
     private const string Order = "Purchasing.Order";
     private const string Receipt = "Purchasing.GoodsReceipt";
     private const string FromOrder = "GoodsReceipt.FromPurchaseOrder";
+    private const string ManualReceipt = "GoodsReceipt.Manual";
 
     private static long nextId = 50000;
 
@@ -55,6 +56,7 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
         services.AddSingleton<ITransactionBehavior>(new Behavior("GoodsReceipt.FromAdvice", Receipt, "RECEIVE",
             [new SourceSpec("Purchasing.Advice", true, LinkLevel.Line, LinkMeasure.Quantity, [], [])], []));
         services.AddSingleton<ITransactionBehavior>(new Behavior("GoodsReceipt.Return", Receipt, "RECEIVE", [], [], ForbidsTolerance: true));
+        services.AddSingleton<ITransactionBehavior>(new Behavior(ManualReceipt, Receipt, null, [], []));
         services.AddSingleton<ILinkableDocumentSource>(orders);
         services.AddSingleton<ITransactionUsageProbe>(new Probe(usage));
         return services.BuildServiceProvider();
@@ -109,6 +111,21 @@ public sealed class TransactionTypeAdminIntegrationTests(DocumentLinkDatabase da
         await using var connection = new SqlConnection(database.ConnectionString);
         var buyer = await Send(new ListTransactionsForDocument(Receipt), database.BuyerId);
         Assert.Equal(copy.Code, Assert.Single(buyer, t => t.IsDefault).Code);
+    }
+
+    /// <summary>Tranzactia fara document sursa nu are grup de consum: se copiaza si se modifica la fel ca celelalte (R310).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A1-A2")]
+    public async Task A_manual_transaction_without_a_consumption_group_is_copied_and_changed()
+    {
+        var saved = await Send(Copy(database.Types["NIR"], Code(), ManualReceipt));
+        var copy = await Find(saved.Id);
+        Assert.Equal((ManualReceipt, TransactionMode.Manual, null, "NIR"), (copy.Behavior, copy.Mode, copy.ConsumptionGroup, copy.CopiedFromCode));
+        Assert.Empty(copy.Sources);
+
+        await Send(Update(copy, active: false, name: "NIR fără comandă"));
+        var after = await Find(saved.Id);
+        Assert.Equal(("NIR fără comandă", false), (after.Name, after.IsActive));
     }
 
     [Fact]

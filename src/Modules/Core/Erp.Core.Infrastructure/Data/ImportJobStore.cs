@@ -46,7 +46,7 @@ public sealed class ImportJobStore(IDbSession session, ICurrentContext context, 
 
     public async Task<IReadOnlyList<ImportJobDto>> ListAsync(string? entityType, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<Row>(session.Proc("core.usp_ImportJob_List",
-            new { EntityType = entityType is null ? null : Ansi(entityType), Top = 20, context.CompanyId }, ct, commandTimeout: 120)).ConfigureAwait(false)).Select(r => r.ToDto())];
+            new { EntityType = Ansi(entityType), Top = 20, context.CompanyId }, ct, commandTimeout: 120)).ConfigureAwait(false)).Select(r => r.ToDto())];
 
     public async Task<IReadOnlyList<ExistingPartner>> FindPartnersAsync(IReadOnlyList<(int Row, string? Code, string? FiscalCode)> keys, CancellationToken ct)
     {
@@ -68,7 +68,7 @@ public sealed class ImportJobStore(IDbSession session, ICurrentContext context, 
             r.AnafCheckedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null, r.RowVersion))];
     }
 
-    private static DbString Ansi(string value) => new() { Value = value, Length = 20, IsAnsi = true };
+    private static DbString Ansi(string? value) => new() { Value = value, Length = 20, IsAnsi = true };
 
     private sealed record ExistingRow(int Id, string Code, string? FiscalCode, string Name, int? IntraGroupCompanyId, DateTime? AnafCheckedAt, byte[] RowVersion);
 

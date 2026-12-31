@@ -156,6 +156,11 @@ public sealed partial class PartnerIntegrationTests
         await Assert.ThrowsAsync<ErpException>(() => Send(new DownloadImportErrors(job.Id), other));
         Assert.DoesNotContain(await Send(new ListImportJobs("Partner"), other), h => h.Id == job.Id);
         Assert.Contains(await Send(new ListImportJobs("Partner")), h => h.Id == job.Id);
+
+        // Istoricul din Configurare › Import cere toate felurile deodata (R310).
+        Assert.DoesNotContain(await Send(new ListImportJobs(), other), h => h.Id == job.Id);
+        Assert.Contains(await Send(new ListImportJobs()), h => h.Id == job.Id);
+        Assert.DoesNotContain(await Send(new ListImportJobs("Item")), h => h.Id == job.Id);
     }
 
     [Fact]

@@ -151,6 +151,26 @@ public sealed class ImpairmentIntegrationTests(FixedAssetsDatabase database) : F
         Assert.Contains(entries, e => e.Account.StartsWith("2913", StringComparison.Ordinal) && e.Credit == 14_400m);
     }
 
+    /// <summary>Deprecieri si Estimari si reclasificari cer lista fara fel si pastreaza felurile lor; Reevaluari si Modernizari cer un singur fel (R310).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.15-M4-A3")]
+    public async Task The_list_answers_with_every_kind_when_none_is_asked_and_only_with_the_one_asked_otherwise()
+    {
+        Allow();
+        var van = await Asset("Autoutilitară Iveco Daily (listă)", 96_000m, 33_600m);
+        var impairment = await Draft("MVM-DEP", [new AssetValueChangeLineInput(van, RecoverableValue: 48_000m)]);
+        await Send(new ValidateAssetValueChange(impairment.Id, impairment.RowVersion));
+        var estimate = await Draft("MVM-DNU", [new AssetValueChangeLineInput(van, RemainingLifeMonths: 36, BookCode: "BOOK")], attach: false);
+
+        async Task<IReadOnlyList<(long Id, string Kind)>> Listed(GetAssetValueChanges request) =>
+            [.. (await Send(request)).Where(d => d.Id == impairment.Id || d.Id == estimate.Id).Select(d => (d.Id, d.ChangeKind))];
+
+        // Aceeasi zi pe amandoua: cel mai nou intai.
+        Assert.Equal([(estimate.Id, "ESTIMATE"), (impairment.Id, "IMPAIRMENT")], await Listed(new GetAssetValueChanges()));
+        Assert.Equal([(impairment.Id, "IMPAIRMENT")], await Listed(new GetAssetValueChanges(Status: 3)));
+        Assert.Equal([(estimate.Id, "ESTIMATE")], await Listed(new GetAssetValueChanges(ChangeKind: "ESTIMATE")));
+    }
+
     [Fact]
     [Trait("Criteriu", "02.15-M4-A3")]
     public async Task The_reversal_starts_from_the_validated_impairment_and_never_exceeds_it()

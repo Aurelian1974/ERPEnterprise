@@ -14,7 +14,7 @@ public sealed class AssetValueChangeStore(IDbSession session) : IAssetValueChang
     {
         var rows = await session.Connection.QueryAsync<ListRow>(session.Proc("fa.usp_AssetValueChange_List", new
         {
-            CompanyId = companyId, ChangeKind = changeKind is null ? null : new DbString { Value = changeKind, IsAnsi = true, Length = 20 }, Status = status,
+            CompanyId = companyId, ChangeKind = new DbString { Value = changeKind, IsAnsi = true, Length = 20 }, Status = status,
             DateFrom = from, DateTo = to,
         }, ct)).ConfigureAwait(false);
         return [.. rows.Select(r => new AssetValueChangeListItemDto(r.Id, r.Number, r.DocumentDate, r.EffectiveMonth,

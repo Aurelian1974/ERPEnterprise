@@ -32,7 +32,7 @@ public sealed class TransactionTypeAdminStore(IDbSession session) : ITransaction
         {
             args.Id, args.CopiedFromId, args.CompanyId, Module = DocumentLinkSql.Ansi(args.Module, 10),
             DocumentType = DocumentLinkSql.Ansi(args.DocumentType, 40), Behavior = DocumentLinkSql.Ansi(args.Behavior, 60), args.Code, args.Name,
-            Mode = (byte)args.Mode, ConsumptionGroup = args.ConsumptionGroup is null ? null : DocumentLinkSql.Ansi(args.ConsumptionGroup, 20),
+            Mode = (byte)args.Mode, ConsumptionGroup = DocumentLinkSql.Ansi(args.ConsumptionGroup, 20),
             args.OverTolerancePct, args.LimitsConsumption, args.AllowManualLines, args.AllowCostCenter, PostingFlags = args.PostingFlagsJson,
             args.DefaultsJson, args.Description, args.IsActive, args.SortOrder, args.SourcesJson, args.RolesJson, args.UsedDocuments, args.RowVersion,
             args.ContextCompanyId, UserId = userId,

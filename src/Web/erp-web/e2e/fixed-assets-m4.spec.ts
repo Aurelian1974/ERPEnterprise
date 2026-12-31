@@ -192,7 +192,13 @@ test('Conservarea din m4-06 → raportul „Bunuri în conservare” și istoric
   await expect(page.getByRole('cell', { name: /CNS-PUN/ })).toBeVisible();
   await page.screenshot({ path: `${shots}/fisa-istoric.png`, fullPage: true });
 
-  // Ecranele m4-01…m4-08, pentru verificarea vizuală.
+  // Ecranele m4-01…m4-08, pentru verificarea vizuală; citirile lor răspund (R310: listele Deprecieri și Estimări dădeau mereu 500).
+  const failed: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() >= 500) {
+      failed.push(`${r.status()} ${r.url()}`);
+    }
+  });
   for (const [path, heading, shot] of [
     ['/mijloace-fixe/bonuri-miscare', 'Bonuri de mișcare', 'm4-01-bonuri'],
     ['/mijloace-fixe/modernizari', 'Modernizări', 'm4-02-modernizari'],
@@ -204,9 +210,52 @@ test('Conservarea din m4-06 → raportul „Bunuri în conservare” și istoric
     await page.goto(path);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
+    expect(failed, path).toEqual([]);
     await page.screenshot({ path: `${shots}/${shot}.png`, fullPage: true });
   }
   await page.goto('/mijloace-fixe/restructurari?nou=SPLIT');
   await expect(page.getByText('Fișele rezultate')).toBeVisible();
   await page.screenshot({ path: `${shots}/m4-08-descompunere.png`, fullPage: true });
+});
+
+test('Deprecieri și Estimări și reclasificări: lista arată documentele ecranului și le deschide', async ({ page }) => {
+  // R310: amândouă cer lista fără fel, iar serverul răspundea mereu 500.
+  const asset = await commissionedAsset(page, `Server E2E ${Date.now().toString(36).slice(-5)}`);
+  const headers = await apiHeaders(page);
+  const { transactions } = (await (await page.request.get('/api/fixed-assets/document-lookups', { headers })).json()) as {
+    transactions: { id: number; code: string }[];
+  };
+  const draft = async (code: string, line: object): Promise<number> => {
+    const created = await page.request.post('/api/fixed-assets/value-changes', {
+      headers,
+      data: {
+        transactionTypeId: transactions.find((x) => x.code === code)?.id,
+        documentDate: `${monthStart(-1).slice(0, 8)}20`,
+        effectiveMonth: null,
+        reasonId: null,
+        constructionId: null,
+        notes: null,
+        lines: [{ assetId: asset.id, asComponent: false, ...line }],
+        impairmentId: null,
+      },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    return ((await created.json()) as { id: number }).id;
+  };
+  const impairment = await draft('MVM-DEP', { recoverableValue: '9000' });
+  const estimate = await draft('MVM-DNU', { bookCode: 'BOOK', remainingLifeMonths: 24 });
+
+  for (const [path, own, id, other] of [
+    ['/mijloace-fixe/deprecieri', 'MVM-DEP', impairment, 'MVM-DNU'],
+    ['/mijloace-fixe/estimari', 'MVM-DNU', estimate, 'MVM-DEP'],
+  ] as const) {
+    await page.goto(path);
+    const list = page.locator('.partner-list');
+    await list
+      .getByRole('button', { name: new RegExp(`^${own} `) })
+      .first()
+      .click();
+    await expect(page).toHaveURL(new RegExp(`[?&]id=${String(id)}$`));
+    await expect(list.getByRole('button', { name: new RegExp(`^${other} `) })).toHaveCount(0);
+  }
 });
