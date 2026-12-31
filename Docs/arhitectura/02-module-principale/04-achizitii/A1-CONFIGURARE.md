@@ -304,6 +304,14 @@ Folosită de inbox-ul e-Factura (A5) și de importul de oferte și comenzi. Intr
 
 La „probabilă” sau fără potrivire, linia rămâne în inbox pentru om. Când utilizatorul confirmă o potrivire și `EInvoiceAutoLearn = 1`, se creează sau se completează rândul `SupplierItem` (`Source = 3`), deci data viitoare potrivirea e sigură: la pasul 3 dacă linia are cod de furnizor, la pasul 6 dacă are doar denumire. Fiecare potrivire automată păstrează pasul care a găsit-o, afișat lângă linie.
 
+**Potrivirea din ecranul inbox-ului (R312, hotărâtă de Aurelian, 31.12.2026; de făcut):**
+
+- Omul alege articolul și UM-ul pe o linie sau pe mai multe linii odată (de exemplu 12 produse de patiserie pe un singur articol generic). Un articol poate avea oricâte rânduri de catalog, de la oricâți furnizori.
+- Bifa „Ține minte pentru acest furnizor” pornește după `EInvoiceAutoLearn`. Se ține minte codul sau denumirea; la cerere, un tipar de denumire (`SupplierItemMatchRule`), al cărui centru de cost și proiect trec pe linia facturii.
+- **Articolul implicit al furnizorului** se aplică ultimul, după pasul 7, pe orice linie rămasă fără potrivire. Poate fi numai un articol nestocabil: marfa de stoc pe un articol generic ar amesteca prețurile și cantitățile unor produse diferite.
+- Denumirea identică legată la alt furnizor se propune („probabilă”), nu se aplică.
+- O potrivire greșită se corectează din același loc, iar rândul învățat se mută pe articolul nou.
+
 ### 4.4 Importul catalogului și al prețurilor din Excel
 
 Prin importul comun al Nucleului (fluxul 4.8), cu două șabloane noi: „Catalog furnizor” (furnizor, SKU-ul nostru, cod și denumire la furnizor, GTIN, UM, minim, multiplu, termen) și „Listă de prețuri furnizor” (antet pe foaia 1, linii pe foaia 2). Rândurile se validează ca în interfață; un SKU inexistent sau un UM care nu e în setul articolului dau erori pe rând.
