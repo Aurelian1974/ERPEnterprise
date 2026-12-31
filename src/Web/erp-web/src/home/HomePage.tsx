@@ -121,6 +121,7 @@ function useOpenPeriod(enabled: boolean): string | undefined {
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/finance/periods', { signal })),
     enabled,
     retry: false,
+    meta: { optional: true },
   });
   const open = (years.data ?? [])
     .flatMap((y) => y.periods)

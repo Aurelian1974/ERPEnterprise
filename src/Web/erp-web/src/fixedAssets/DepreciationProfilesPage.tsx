@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { problemMessage } from '../api/problem';
+import { isRefusal, problemMessage } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { LoadError } from '../components/LoadError';
@@ -422,7 +422,7 @@ function Preview({ profile }: { readonly profile: DepreciationProfile }) {
           <input className="cell-input num" inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
         </label>
       </div>
-      {preview.isError && (
+      {isRefusal(preview.error) && (
         <p className="field-error" role="alert">
           {problemMessage(preview.error)}
         </p>

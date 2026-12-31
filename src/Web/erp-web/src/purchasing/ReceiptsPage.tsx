@@ -5,6 +5,7 @@ import { useCurrentUser } from '../api/session';
 import { DateInput } from '../components/DateInput';
 import { counterCount, countText } from '../components/ListCounters';
 import { LoadError } from '../components/LoadError';
+import { PendingReads } from '../components/PendingReads';
 import { useNotifier } from '../components/Notifier';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
@@ -106,7 +107,6 @@ export function PurchaseReceiptsPage() {
   const ordersMore = (orders.data?.total ?? 0) > ordersShown;
   const notesRows = all.filter((r) => r.state === 'noteArrived');
   const loading = orders.data === undefined || notes.data === undefined || receipts.data === undefined;
-  const failure = orders.error ?? notes.error ?? receipts.error;
 
   return (
     <div className="page wide purchasing-page">
@@ -182,11 +182,7 @@ export function PurchaseReceiptsPage() {
             ))}
           </div>
         </div>
-        {loading && (
-          <p className="muted" role="status">
-            {failure !== null && failure !== undefined ? problemText(failure) : t('app.loading')}
-          </p>
-        )}
+        {loading && <PendingReads reads={[orders, notes, receipts]} />}
         {!loading && rows.length === 0 && (
           <div className="empty-state">
             <p>{t(all.length === 0 ? 'purch.receipt.today.empty' : 'purch.receipt.today.none')}</p>

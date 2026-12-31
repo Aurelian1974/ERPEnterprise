@@ -75,7 +75,7 @@ export function RolesTab({ user }: { readonly user: CurrentUser }) {
           </button>
         )}
       </div>
-      {matrix.error !== null && matrix.data !== undefined && <ErrorBanner message={problem(matrix.error)} />}
+      {matrix.error !== null && matrix.data !== undefined && <LoadError message={problem(matrix.error)} onRetry={() => void matrix.refetch()} />}
       {matrix.data === undefined ? (
         // Fara drept la nivelul instalarii, „Pe rol” si „toate firmele” sunt refuzate (CFG-09): mesajul serverului explica de ce.
         matrix.isError ? (

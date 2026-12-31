@@ -397,12 +397,7 @@ export function PartnerHistoryTab({ partnerId, active }: { readonly partnerId: n
 export function HistoryView({ history }: { readonly history: UseQueryResult<HistoryEntry[]> }) {
   if (history.data === undefined) {
     return history.isError ? (
-      <div className="banner error" role="alert">
-        {t('app.loadError')}{' '}
-        <button type="button" className="btn ghost" onClick={() => void history.refetch()}>
-          {t('app.retry')}
-        </button>
-      </div>
+      <LoadError onRetry={() => void history.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}

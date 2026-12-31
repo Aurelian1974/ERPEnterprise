@@ -189,6 +189,7 @@ export function useInvoiceAssetPreview(assetId: number | undefined, docDate: str
     queryKey: invoiceKeys.assetPreview(assetId ?? 0, docDate, netPrice ?? 0, discountPct),
     enabled: assetId !== undefined && netPrice !== undefined,
     placeholderData: keepPreviousData,
+    meta: { estimate: true },
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET('/api/sales/invoices/assets/{assetId}/preview', {

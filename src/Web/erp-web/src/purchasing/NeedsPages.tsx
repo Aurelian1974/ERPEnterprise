@@ -61,6 +61,7 @@ import {
 import { APPROVER_KINDS, newRule, ruleProblems } from './needsForms';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { PendingReads } from '../components/PendingReads';
 import { ambiguousNumberMessage, decimalForApi } from '../format/typedNumber';
 
 /** O scriere din Necesar și oferte: ajutorul comun, cu recitirea datelor A2, a comenzilor generate din ele și a drumului documentului. */
@@ -69,16 +70,6 @@ const useNeedsAction = () => useServerAction(needsKeys.all, orderKeys.all, trail
 const Pill = ({ status, labels }: { readonly status: number; readonly labels: Record<number, Parameters<typeof t>[0]> }) => (
   <span className={STATUS_PILL[status] ?? 'pill'}>{labels[status] === undefined ? String(status) : t(labels[status])}</span>
 );
-
-function Loading({ error }: { readonly error: unknown }) {
-  return (
-    <div className="page">
-      <p className="muted" role="status">
-        {error === null || error === undefined ? t('app.loading') : problemText(error)}
-      </p>
-    </div>
-  );
-}
 
 const validId = (id: string | undefined) => {
   const n = Number(id);
@@ -167,7 +158,12 @@ const readDecision = (l: RequestLine): LineDecision => ({ qty: quantityForEdit(l
 /** a2-01: fișa referatului cu panoul de aprobare (micșorarea sau respingerea liniilor, returnarea, respingerea). */
 export function PurchaseRequestPage() {
   const detail = useRequest(validId(useParams().id));
-  if (detail.data === undefined) return <Loading error={detail.error} />;
+  if (detail.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[detail]} />
+      </div>
+    );
   return <RequestBody key={detail.data.header.id} detail={detail.data} readAt={detail.dataUpdatedAt} />;
 }
 
@@ -561,7 +557,12 @@ function NeedQty({
 /** a2-02: necesarul cu liniile pe origini, instantaneul calculului și acțiunea fiecărei linii; validarea, comenzile CF-NC și cererile CO-NC. */
 export function PurchaseNeedPage() {
   const detail = useNeed(validId(useParams().id));
-  if (detail.data === undefined) return <Loading error={detail.error} />;
+  if (detail.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[detail]} />
+      </div>
+    );
   return <NeedBody key={detail.data.header.id} need={detail.data} readAt={detail.dataUpdatedAt} />;
 }
 
@@ -827,7 +828,12 @@ export function RfqsPage() {
 /** a2-03: cererea cu liniile, furnizorii invitați și starea fiecăruia, Excelul de răspuns, trimiterea și refuzurile. */
 export function RfqPage() {
   const detail = useRfq(validId(useParams().id));
-  if (detail.data === undefined) return <Loading error={detail.error} />;
+  if (detail.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[detail]} />
+      </div>
+    );
   return <RfqBody key={detail.data.header.id} rfq={detail.data} />;
 }
 
@@ -1159,7 +1165,12 @@ export function QuotationPage() {
   const { error, busy, run } = useServerAction(needsKeys.all, orderKeys.all, priceKeys.all, trailKeys.all);
   const navigate = useNavigate();
   const canPriceList = useCurrentUser().data?.permissions.includes('Purch.PriceList.Manage') ?? false;
-  if (detail.data === undefined) return <Loading error={detail.error} />;
+  if (detail.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[detail]} />
+      </div>
+    );
   const { header: h, lines } = detail.data;
   const expired = h.validUntil < todayIso();
   const createPriceList = async () => {
@@ -1299,7 +1310,12 @@ export function QuotationPage() {
 export function QuotationComparisonPage() {
   const rfqId = validId(useParams().id);
   const saved = useComparison(rfqId, undefined);
-  if (saved.data === undefined) return <Loading error={saved.error} />;
+  if (saved.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[saved]} />
+      </div>
+    );
   return <ComparisonBody key={saved.data.rfqId} base={saved.data} />;
 }
 

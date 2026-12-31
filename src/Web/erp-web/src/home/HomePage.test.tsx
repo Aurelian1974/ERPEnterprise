@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../api/session';
+import { ReloadError, reloadErrorDelay } from '../components/ReloadError';
 import { firstName, HomePage } from './HomePage';
 
 const get = vi.fn();
@@ -55,7 +56,12 @@ function renderHome(current: CurrentUser) {
 }
 
 function OutletWith({ user: current }: { readonly user: CurrentUser }) {
-  return <Outlet context={current} />;
+  return (
+    <>
+      <ReloadError />
+      <Outlet context={current} />
+    </>
+  );
 }
 
 describe('pagina Acasă', () => {
@@ -116,6 +122,15 @@ describe('pagina Acasă', () => {
     expect(screen.getByRole('link', { name: 'Preia facturi SPV' })).toHaveAttribute('href', '/achizitii/facturi/inbox');
     expect(screen.queryByRole('link', { name: 'Comandă de achiziție' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Extras bancar' })).not.toBeInTheDocument();
+  });
+
+  it('fără luna deschisă (citire eșuată) subtitlul rămâne cu data, iar cadrul nu anunță nimic (R241)', async () => {
+    get.mockRejectedValue(new Error('Fără rețea'));
+    renderHome({ ...user, companyId: 3, modules: ['Finance'], permissions: ['Fin.Period.View'] });
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, reloadErrorDelay + 100)));
+    expect(screen.getByText('Luni, 16 noiembrie 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('ascunde acțiunile modulelor fără licență', () => {

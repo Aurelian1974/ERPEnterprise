@@ -319,13 +319,15 @@ describe('liniile din grilă ajung în document', () => {
     expect(screen.queryByText(cause)).toBeNull();
   });
 
-  it('unitățile de măsură care nu s-au putut citi sunt spuse la prima linie cu articol, cu reîncercare', async () => {
+  it('unitățile de măsură care nu s-au putut citi sunt spuse de cadru (R241), apoi, de la prima linie cu articol, de document, cu reîncercare', async () => {
     show(<NewProformaPage />, { reads: { ...reads(), '/api/core/items/lookups': down } });
     const line = await screen.findByText('schimbă varianta');
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByText(t('app.loadPartError'))).toBeInTheDocument();
     fireEvent.click(line);
     expect(await screen.findByText(t('uom.readError', { cause: 'Fără rețea' }))).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(t('app.loadPartError'))).toBeNull());
     changeReads(reads());
     press(t('app.retry'));
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'UM' })).toHaveValue('1'));

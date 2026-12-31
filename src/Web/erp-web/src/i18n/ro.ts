@@ -4,6 +4,8 @@ export const ro = {
   'app.loading': 'Se încarcă…',
   'app.loadError': 'Datele nu au putut fi încărcate. Reîncercați sau contactați administratorul.',
   'app.reloadError': 'Datele de pe ecran nu au putut fi reîncărcate, deci pot fi vechi. Reîncercați înainte de a continua.',
+  'app.loadPartError': 'O parte din datele ecranului nu a putut fi încărcată, deci unele liste sau valori pot lipsi. Reîncercați înainte de a continua.',
+  'app.loadPartRefused': 'O parte din datele ecranului nu a putut fi încărcată, deci unele liste sau valori pot lipsi. Motivul: {reason}',
   'app.changedByOther':
     'Altcineva a schimbat între timp câmpuri modificate aici, deci salvarea nu se poate face peste acea modificare. Notați ce ați scris și redeschideți ecranul.',
   'app.retry': 'Reîncearcă',

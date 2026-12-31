@@ -1,3 +1,4 @@
+import { LoadError } from '../components/LoadError';
 import { useToastAction } from '../components/useServerAction';
 import { formatDate } from '../format/date';
 import { t } from '../i18n';
@@ -109,12 +110,7 @@ export function UserSessionsTab({ user, active }: { readonly user: UserDetail; r
   const action = useSecurityAction(user.id);
   if (sessions.data === undefined) {
     return sessions.isError ? (
-      <div className="banner error" role="alert">
-        {t('app.loadError')}{' '}
-        <button type="button" className="btn ghost" onClick={() => void sessions.refetch()}>
-          {t('app.retry')}
-        </button>
-      </div>
+      <LoadError onRetry={() => void sessions.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}

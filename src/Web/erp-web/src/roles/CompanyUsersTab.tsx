@@ -1,3 +1,4 @@
+import { LoadError } from '../components/LoadError';
 import { t } from '../i18n';
 import { useCompanyAccess } from './roleApi';
 import { RolesByUser } from './RolesTab';
@@ -6,9 +7,11 @@ import { RolesByUser } from './RolesTab';
 export function CompanyUsersTab({ companyId, currentUserId }: { readonly companyId: number; readonly currentUserId: number }) {
   const access = useCompanyAccess(companyId);
   if (access.data === undefined) {
-    return (
+    return access.isError ? (
+      <LoadError message={access.error.message} onRetry={() => void access.refetch()} />
+    ) : (
       <p className="muted" role="status">
-        {access.isError ? access.error.message : t('app.loading')}
+        {t('app.loading')}
       </p>
     );
   }

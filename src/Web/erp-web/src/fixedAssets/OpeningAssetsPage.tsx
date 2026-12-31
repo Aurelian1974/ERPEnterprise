@@ -6,6 +6,7 @@ import { problemMessage, unwrap } from '../api/problem';
 import type { components } from '../api/schema';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useNotifier } from '../components/Notifier';
 import { fileToBase64 } from '../finance/bankApi';
 import { downloadFile } from '../finance/paymentOrderApi';
@@ -339,9 +340,11 @@ export function OpeningAssetsPage() {
           {openingDate !== '' && (
             <section className="card">
               <h3>{t('fa.open.step3')}</h3>
-              {c === undefined ? (
+              {c === undefined && check.isError ? (
+                <LoadError message={check.error.message} onRetry={() => void check.refetch()} />
+              ) : c === undefined ? (
                 <p className="muted" role="status">
-                  {check.isError ? problemMessage(check.error) : t('app.loading')}
+                  {t('app.loading')}
                 </p>
               ) : (
                 <>

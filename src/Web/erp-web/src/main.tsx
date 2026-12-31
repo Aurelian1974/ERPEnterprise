@@ -37,7 +37,15 @@ import './styles.css';
 Telemetry.disable();
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: retryQuery } },
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: retryQuery,
+      // Citirea fără rețea eșuează și se spune (R241); altfel ar aștepta tăcută conexiunea, cu listele goale. La revenirea rețelei se reia singură.
+      networkMode: 'always',
+      refetchOnReconnect: true,
+    },
+  },
 });
 
 const root = document.getElementById('root');

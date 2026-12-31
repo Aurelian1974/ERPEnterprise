@@ -6,6 +6,7 @@ import { opensOnEveryClick } from '../components/gridSelection';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { ErrorBanner, FieldIdPrefix, SelectField, SwitchField, TextField, type Option } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { optionalEmail, optionalPhone, optionalText, required, requireRomanianAddress, ROMANIA } from '../components/forms';
 import { t } from '../i18n';
@@ -387,14 +388,7 @@ export function CompanySeriesTab({ companyId, canManage }: { readonly companyId:
         <Link to={`/admin/config/serii?firma=${companyId}`}>{t('series.goToConfig')}</Link>
       </div>
       {/* Eroarea de incarcare se arata, nu se inghite (AGENTS.md). */}
-      {series.isError && series.data === undefined && (
-        <div className="banner error" role="alert">
-          {t('app.loadError')}{' '}
-          <button type="button" className="btn ghost" onClick={() => void series.refetch()}>
-            {t('app.retry')}
-          </button>
-        </div>
-      )}
+      {series.isError && series.data === undefined && <LoadError onRetry={() => void series.refetch()} />}
       {series.data !== undefined && series.data.length === 0 && <p className="muted">{t('series.empty')}</p>}
       {series.data !== undefined && series.data.length > 0 && (
         <GridComponent dataSource={series.data} allowSorting height="auto">
@@ -442,7 +436,7 @@ export function CompanyVersionsTab({ companyId, active }: { readonly companyId: 
   });
   if (query.data === undefined) {
     return query.isError ? (
-      <ErrorBanner message={query.error.message} />
+      <LoadError message={query.error.message} onRetry={() => void query.refetch()} />
     ) : (
       <p className="muted" role="status">
         {t('app.loading')}

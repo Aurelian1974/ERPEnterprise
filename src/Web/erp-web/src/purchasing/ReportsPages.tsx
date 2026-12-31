@@ -46,6 +46,7 @@ import {
 import { trailKeys } from './trailApi';
 import { todayIso } from '../format/date';
 import { LoadError } from '../components/LoadError';
+import { PendingReads } from '../components/PendingReads';
 import { ExportButtons } from '../reports/ExportButtons';
 import { SavedViews } from '../reports/SavedViews';
 import { LineChart } from '../components/LineChart';
@@ -58,13 +59,6 @@ const pct = (v: number | string | null | undefined) =>
   v === null || v === undefined ? '—' : `${Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`;
 const num = (v: number | string | null | undefined) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('ro-RO', { maximumFractionDigits: 1 }));
 const ClassPill = ({ value }: { readonly value: number }) => <span className={CLASS_PILL[value] ?? 'pill'}>{CLASS_LABEL[value] ?? '—'}</span>;
-const Loading = ({ error }: { readonly error: unknown }) => (
-  <div className="page">
-    <p className="muted" role="status">
-      {error === null || error === undefined ? t('app.loading') : problemText(error)}
-    </p>
-  </div>
-);
 const validId = (id: string | undefined) => {
   const n = Number(id);
   return Number.isInteger(n) && n > 0 ? n : undefined;
@@ -88,7 +82,12 @@ function Page({ title, children, actions }: { readonly title: string; readonly c
 /** a7-01: tabloul de bord al achizițiilor: indicatorii, alertele și clasamentul furnizorilor. */
 export function PurchasingDashboardPage() {
   const data = useDashboard();
-  if (data.data === undefined) return <Loading error={data.error} />;
+  if (data.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[data]} />
+      </div>
+    );
   const { kpis: k, alerts, ranking } = data.data;
   return (
     <Page title={t('menu.purchDashboard')}>
@@ -260,7 +259,12 @@ export function SupplierPerformancePage() {
   const permissions = useCurrentUser().data?.permissions ?? [];
   const { error, busy, run } = useReportsAction();
   const navigate = useNavigate();
-  if (data.data === undefined) return <Loading error={data.error} />;
+  if (data.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[data]} />
+      </div>
+    );
   const { total: s, months, openProposal, variantProposals } = data.data;
   const evaluate = async (supplierId: number) => {
     let createdId = 0;
@@ -488,7 +492,12 @@ const evaluationDraft = (e: Evaluation): EvaluationDraft => ({
 /** a7-03: fișa evaluării: indicatorii copiați, criteriile notate, scorul final, decizia, planul de acțiuni și aprobarea. */
 export function SupplierEvaluationPage() {
   const data = useEvaluation(validId(useParams().id));
-  if (data.data === undefined) return <Loading error={data.error} />;
+  if (data.data === undefined)
+    return (
+      <div className="page">
+        <PendingReads reads={[data]} />
+      </div>
+    );
   return <EvaluationBody key={data.data.header.id} evaluation={data.data} />;
 }
 

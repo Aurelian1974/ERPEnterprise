@@ -51,6 +51,7 @@ export function useDepreciationPreview(id: number | undefined, value: string, li
     queryKey: fixedAssetKeys.preview(id ?? 0, value, lifeMonths),
     enabled: id !== undefined && amount !== undefined && amount > 0 && lifeMonths > 0,
     placeholderData: keepPreviousData,
+    meta: { estimate: true },
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET('/api/fixed-assets/depreciation-profiles/{id}/preview', {

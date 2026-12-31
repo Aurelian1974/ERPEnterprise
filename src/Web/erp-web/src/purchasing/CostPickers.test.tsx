@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -225,6 +225,23 @@ describe('costurile de import: alegerea din liste', () => {
     );
     renderAt(<LandedCostPage />);
     expect(await screen.findByText('Nu ai dreptul Purch.Invoice.View.')).toBeInTheDocument();
+  });
+
+  it('a6-03: căutarea tastată care eșuează spune cauza lângă câmp, cu primele rezultate neatinse; reușita următoare o șterge (R241)', async () => {
+    const answer = get.getMockImplementation();
+    get.mockImplementation((path: string, init: { params?: { query?: { Search?: string } } } | undefined) =>
+      path === '/api/purchasing/cost-sources/invoices' && init?.params?.query?.Search === 'x'
+        ? Promise.resolve({ error: { detail: 'Căutarea a durat prea mult.' }, response: new Response(null, { status: 503 }) })
+        : (answer?.(path, init) as unknown),
+    );
+    renderAt(<LandedCostPage />);
+    await screen.findByRole('option', { name: /FF 0041/ });
+    const search = screen.getByLabelText('caută Factura de cost');
+    fireEvent.change(search, { target: { value: 'x' } });
+    expect(await screen.findByText('Căutarea a durat prea mult.')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'FF' } });
+    await waitFor(() => expect(screen.queryByText('Căutarea a durat prea mult.')).toBeNull());
+    expect(await screen.findByRole('option', { name: /FF 0041/ })).toBeInTheDocument();
   });
 
   it('a6-02: cere DVI-ul sau o linie, apoi aplică pe NIR DVI-ul ales și liniile de cost cu componenta lor', async () => {

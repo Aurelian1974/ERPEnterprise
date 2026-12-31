@@ -147,7 +147,7 @@ export function showScreen(element: ReactElement, screenOf: Screen) {
   ).toEqual([]);
   failing = false;
   writes.length = 0;
-  const user = { companyId: 1, permissions: (screenOf.permissions ?? []).filter((p) => p !== denied), modules: [] };
+  const user = { companyId: 1, permissions: (screenOf.permissions ?? []).filter((p) => p !== denied), modules: [], nodes: [] };
   const router = createMemoryRouter(
     [
       {

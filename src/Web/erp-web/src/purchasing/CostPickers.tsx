@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 import { ErrorBanner, type Option } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useDebounced } from '../components/useDebounced';
+import { useFirstRead } from '../components/useFirstResults';
 import { t } from '../i18n';
 import { isoToRo } from '../partners/partnerModel';
 import { CostConsumer, costSources, useCostLines, useCostReceipts, type CostLine, type CostReceipt } from './importApi';
@@ -23,7 +25,10 @@ async function searchDeclarations(text: string): Promise<Option[]> {
   return text === '' ? [{ value: '', text: t('purch.cost.pick.noDeclaration') }, ...rows] : rows;
 }
 
-/** Căutarea pentru câmpul cu listă, cu eroarea ei (lipsa dreptului, serverul oprit) ținută la vedere: câmpul singur ar arăta doar o listă goală. */
+/**
+ * Căutarea pentru câmpul cu listă, cu eroarea ei (lipsa dreptului, serverul oprit) ținută la vedere: câmpul singur ar arăta doar o listă goală.
+ * Primele rezultate necitite se spun cu reîncercare, o singură dată (R241): căutarea lor scrie și ea eroarea, cu același text.
+ */
 function useSearch(search: (text: string) => Promise<Option[]>) {
   const [error, setError] = useState<string | undefined>();
   const run = useCallback(
@@ -39,7 +44,15 @@ function useSearch(search: (text: string) => Promise<Option[]>) {
     },
     [search],
   );
-  return { error, run };
+  const first = useFirstRead(run);
+  const cause = first.isError ? problemText(first.error) : undefined;
+  const failure = (
+    <>
+      {cause !== undefined && <LoadError message={cause} onRetry={() => void first.refetch()} />}
+      <ErrorBanner message={first.isFetching || error === cause ? undefined : error} />
+    </>
+  );
+  return { failure, run };
 }
 
 /** Eroarea unei alegeri cu bife, sub lista ei. */
@@ -53,10 +66,10 @@ function PickError({ message }: { message: string | undefined }) {
 
 /** DVI-ul (opțional) căutat printre cele validate. */
 export function DeclarationField<T extends FieldValues>({ control, name, onPicked }: { control: Control<T>; name: FieldPath<T>; onPicked?: () => void }) {
-  const { error, run } = useSearch(searchDeclarations);
+  const { failure, run } = useSearch(searchDeclarations);
   return (
     <div className="cost-source">
-      <ErrorBanner message={error} />
+      {failure}
       <SearchSelectField
         control={control}
         name={name}
@@ -71,10 +84,10 @@ export function DeclarationField<T extends FieldValues>({ control, name, onPicke
 
 /** Factura de cost căutată printre cele validate care au linii de cost de achiziție. */
 export function CostInvoiceField<T extends FieldValues>({ control, name, onPicked }: { control: Control<T>; name: FieldPath<T>; onPicked?: () => void }) {
-  const { error, run } = useSearch(searchInvoices);
+  const { failure, run } = useSearch(searchInvoices);
   return (
     <div className="cost-source">
-      <ErrorBanner message={error} />
+      {failure}
       <SearchSelectField
         control={control}
         name={name}
@@ -148,7 +161,7 @@ export function CostLinesPicker({
   const waiting = query.isPlaceholderData;
   return (
     <div className="cost-picker">
-      {query.isError && <ErrorBanner message={problemText(query.error)} />}
+      {query.isError && <LoadError message={problemText(query.error)} onRetry={() => void query.refetch()} />}
       {lines.length > 0 && (
         <table className="simple compact" aria-label={t('purch.cost.invoiceLines')} aria-busy={waiting}>
           <tbody>
@@ -210,7 +223,7 @@ export function ReceiptsPicker({ picked, onToggle, error }: { picked: readonly n
   };
   return (
     <div className="cost-picker">
-      {receipts.isError && <ErrorBanner message={problemText(receipts.error)} />}
+      {receipts.isError && <LoadError message={problemText(receipts.error)} onRetry={() => void receipts.refetch()} />}
       <label className="cost-search">
         {t('purch.cost.receipts')}
         <input

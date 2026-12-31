@@ -181,14 +181,7 @@ export function PartnersPage() {
               setPropertyValue(value);
             }}
           />
-          {list.isError && data === undefined && (
-            <div className="banner error" role="alert">
-              {t('app.loadError')}{' '}
-              <button type="button" className="btn ghost" onClick={() => void list.refetch()}>
-                {t('app.retry')}
-              </button>
-            </div>
-          )}
+          {list.isError && data === undefined && <LoadError onRetry={() => void list.refetch()} />}
           {empty && <p className="muted">{t('partner.empty')}</p>}
           {data !== undefined && !empty && (
             <table className="partner-list" aria-busy={list.isFetching}>

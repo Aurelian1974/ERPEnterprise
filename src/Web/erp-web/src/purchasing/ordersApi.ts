@@ -189,6 +189,7 @@ export function useOrderPriceProposals(partnerId: number | null, date: string, c
     enabled,
     retry: false,
     placeholderData: keepPreviousData,
+    meta: { estimate: true },
     queryFn: async ({ signal }) => {
       const rows = unwrap(
         await api.POST('/api/purchasing/orders/price-proposals', {

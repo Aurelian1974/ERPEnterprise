@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { problemMessage } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useExclusive } from '../components/useExclusive';
 import { formatDate } from '../format/date';
@@ -205,9 +206,12 @@ export function GenerationWizard<T>({ documentType, header, onManual, onGenerate
           </li>
         ))}
       </ol>
-      <ErrorBanner message={error ?? (transactions.isError ? message(transactions.error) : detail.isError ? message(detail.error) : undefined)} />
+      <ErrorBanner message={error} />
+      {transactions.isError && <LoadError message={message(transactions.error)} onRetry={() => void transactions.refetch()} />}
+      {detail.isError && <LoadError message={message(detail.error)} onRetry={() => void detail.refetch()} />}
 
       {step === 1 &&
+        !transactions.isLoadingError &&
         (transactions.data === undefined ? (
           <p className="muted" role="status">
             {t('app.loading')}
@@ -229,6 +233,7 @@ export function GenerationWizard<T>({ documentType, header, onManual, onGenerate
         ))}
 
       {step === 2 &&
+        !detail.isLoadingError &&
         (transaction === undefined ? (
           <p className="muted" role="status">
             {t('app.loading')}
@@ -243,6 +248,7 @@ export function GenerationWizard<T>({ documentType, header, onManual, onGenerate
               rows={documents[i]?.data}
               loading={documents[i]?.isLoading === true}
               error={documents[i]?.isError === true ? message(documents[i]?.error) : undefined}
+              onRetry={() => void documents[i]?.refetch()}
               chosen={chosen[spec.sourceDocumentType] ?? []}
               onToggle={(id, on) => toggleDocument(spec.sourceDocumentType, id, on)}
             />
@@ -380,6 +386,7 @@ function SourceDocuments({
   rows,
   loading,
   error,
+  onRetry,
   chosen,
   onToggle,
 }: {
@@ -389,6 +396,7 @@ function SourceDocuments({
   readonly rows: readonly SourceDocument[] | undefined;
   readonly loading: boolean;
   readonly error: string | undefined;
+  readonly onRetry: () => void;
   readonly chosen: readonly number[];
   readonly onToggle: (id: number, on: boolean) => void;
 }) {
@@ -397,12 +405,12 @@ function SourceDocuments({
       <h3 className="section">
         {title} {primary && <span className="pill info">{t('tx.src.primary')}</span>} {required && <span className="muted small">{t('wizard.required')}</span>}
       </h3>
-      <ErrorBanner message={error} />
+      {error !== undefined && <LoadError message={error} onRetry={onRetry} />}
       {loading ? (
         <p className="muted" role="status">
           {t('app.loading')}
         </p>
-      ) : (
+      ) : rows === undefined && error !== undefined ? null : (
         <table className="simple">
           <thead>
             <tr>

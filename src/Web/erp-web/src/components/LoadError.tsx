@@ -9,12 +9,10 @@ const changed = () => {
   }
 };
 
-/** Erorile de incarcare din pagina, pentru `ReloadError`: cate se vad si cate stau intr-un tab tinut montat, dar ascuns. */
+/** Erorile de incarcare din pagina, pentru `ReloadError`: textul fiecareia si daca sta intr-un tab tinut montat, dar ascuns. */
 export const loadErrors = {
-  count: (): { readonly visible: number; readonly hidden: number } => {
-    const hidden = [...mounted].filter((element) => element.closest('[hidden]') !== null).length;
-    return { visible: mounted.size - hidden, hidden };
-  },
+  shown: (): { readonly text: string; readonly isHidden: boolean }[] =>
+    [...mounted].map((element) => ({ text: element.textContent, isHidden: element.closest('[hidden]') !== null })),
   subscribe: (listener: () => void): (() => void) => {
     listeners.add(listener);
     return () => listeners.delete(listener);

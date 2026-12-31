@@ -947,7 +947,8 @@ function Simulation() {
         </button>
       </div>
       <p className="muted small">{t('models.simulationHint')}</p>
-      <ErrorBanner message={result.isError ? result.error.message : r?.failure != null ? (r.details ?? '') : undefined} />
+      {result.isError && <LoadError message={result.error.message} onRetry={() => void result.refetch()} />}
+      <ErrorBanner message={r?.failure != null ? (r.details ?? '') : undefined} />
       {r !== undefined && r.failure == null && (
         <table className="partner-list cash-list">
           <tbody>

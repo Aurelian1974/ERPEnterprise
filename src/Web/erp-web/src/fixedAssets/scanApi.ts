@@ -151,6 +151,8 @@ export function useScanScope() {
       storeScope(scope);
       return scope;
     },
+    // Fără rețea, telefonul lucrează cu locațiile păstrate și o spune singur (plan 5.1, E20); lista deja citită care nu se recitește o spune cadrul.
+    meta: { optional: true },
   });
 }
 

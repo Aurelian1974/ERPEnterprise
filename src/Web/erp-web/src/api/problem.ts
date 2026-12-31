@@ -120,6 +120,12 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
 export const isRefusal = (error: unknown): boolean => error instanceof ApiError && error.status >= 400 && error.status < 500;
 
 /**
+ * Utilizatorul nu are voie sa vada datele: fara sesiune, fara drept sau o inregistrare pe care serverul n-o arata (raspunde „nu exista” si cand e a
+ * altui proprietar ori a unei gestiuni fara acces).
+ */
+export const isUnseen = (error: unknown): boolean => error instanceof ApiError && [401, 403, 404].includes(error.status);
+
+/**
  * Reincercarea unei interogari: un refuz nu se schimba la reincercare si se arata imediat; celelalte erori (retea, 5xx) se reincearca de
  * cel mult trei ori, ca implicitul TanStack Query.
  */

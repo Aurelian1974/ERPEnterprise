@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/problem';
+import { reloadErrorDelay } from '../components/ReloadError';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { t } from '../i18n';
 import {
@@ -547,6 +549,20 @@ describe('modelele de contare', () => {
     press(t('models.edit'));
     type(account(), '6281');
   };
+
+  it('simularea refuzată (nota nu există) se spune o singură dată, lângă numărul notei (R241)', async () => {
+    await show();
+    changeReads({
+      '/api/finance/journal-entries/{id}/simulation': () => {
+        throw new ApiError(400, { detail: 'Nota nu are document sursă.' });
+      },
+    });
+    type(screen.getByLabelText(t('models.entryId')), '12');
+    press(t('models.simulate'));
+    expect(await screen.findByText('Nota nu are document sursă.')).toBeInTheDocument();
+    await act(() => new Promise((resolve) => setTimeout(resolve, reloadErrorDelay + 100)));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
 
   it('liniile variantei cer confirmare la alt model, altă variantă și la formularele noi, până la salvarea reușită', async () => {
     await show();

@@ -10,6 +10,7 @@ import { unwrap } from '../api/problem';
 import type { CurrentUser } from '../api/session';
 import { DateField, type Option, ErrorBanner, SelectField, TextField } from '../components/Field';
 import { useNotifier } from '../components/Notifier';
+import { PendingReads } from '../components/PendingReads';
 import { SearchSelectField } from '../components/SearchSelectField';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { confirmingWarnings } from '../components/confirmingWarnings';
@@ -248,10 +249,9 @@ export function CashDocumentPage() {
   const prefill = useMemo(() => cashPrefill(params), [params]);
 
   if (desk.data === undefined || (id !== undefined && document.data === undefined)) {
-    const error = desk.error ?? document.error;
     return (
-      <div className="page" role="status">
-        {error == null ? t('app.loading') : error.message}
+      <div className="page">
+        <PendingReads reads={[desk, document]} />
       </div>
     );
   }
