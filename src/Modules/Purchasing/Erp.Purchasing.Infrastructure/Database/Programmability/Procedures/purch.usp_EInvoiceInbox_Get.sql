@@ -4,6 +4,10 @@ CREATE OR ALTER PROCEDURE purch.usp_EInvoiceInbox_Get
 AS
 BEGIN
     -- Un element al inbox-ului e-Factura (02.04, A5 3.1, a5-01): antetul cu furnizorul si factura inregistrata, apoi liniile cu potrivirea si sursa propusa.
+    -- TVA-ul liniei (A5 4.7, R303): VatExemptionReason e textul din XML sau, cand furnizorul a scris numai codul, denumirea lui din nomenclator. VatRateKnown = 0 cand
+    -- nicio cota din nomenclator nu are categoria si procentul liniei, deci factura nu se poate inregistra; la AE si la furnizorul din alta tara (acelasi criteriu ca in
+    -- EInvoiceLineVat) cota e a sursei sau a articolului, deci e mereu 1. ItemVatRatePct = cota articolului de stoc (perioada codului ei valabila la data facturii),
+    -- numai cand difera de cota normala (S) din XML si linia o ia pe cea din XML: ecranul avertizeaza.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -15,12 +19,21 @@ BEGIN
     LEFT JOIN purch.SupplierInvoice AS f ON f.Id = i.InvoiceId
     WHERE i.Id = @Id AND i.CompanyId = @CompanyId;
 
-    SELECT l.Id, l.LineNumber AS [LineNo], l.SellerItemCode, l.BuyerItemCode, l.Gtin, l.Name, l.UneceCode, l.Qty, l.UnitPrice, l.NetAmount, l.VatCategory, l.VatRatePct, l.ItemVariantId,
+    SELECT l.Id, l.LineNumber AS [LineNo], l.SellerItemCode, l.BuyerItemCode, l.Gtin, l.Name, l.UneceCode, l.Qty, l.UnitPrice, l.NetAmount, l.VatCategory, l.VatRatePct,
+           l.VatExemptionReasonCode, COALESCE(l.VatExemptionReason, er.Name) AS VatExemptionReason,
+           CAST(CASE WHEN l.VatCategory = 'AE' OR p.CountryCode <> 'RO'
+                       OR EXISTS (SELECT 1 FROM core.VatRate AS k WHERE k.Category = l.VatCategory AND k.[Percent] = l.VatRatePct) THEN 1 ELSE 0 END AS bit) AS VatRateKnown,
+           CASE WHEN l.VatCategory = 'S' AND ivr.[Percent] <> l.VatRatePct AND ISNULL(p.CountryCode, 'RO') = 'RO' THEN ivr.[Percent] END AS ItemVatRatePct, l.ItemVariantId,
            v.Code AS VariantCode, v.Name AS VariantName, l.UomId, l.MatchStep, l.Confidence, l.SourceLineType, l.SourceDocumentId, l.SourceLineId,
            COALESCE(gr.Number, po.Number) AS SourceNumber
     FROM purch.EInvoiceInboxLine AS l
     JOIN purch.EInvoiceInboxItem AS i ON i.Id = l.ItemId AND i.CompanyId = @CompanyId
+    LEFT JOIN core.Partner AS p ON p.Id = i.PartnerId
+    LEFT JOIN core.VatExemptionReason AS er ON er.Code = l.VatExemptionReasonCode
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
+    LEFT JOIN core.Item AS it ON it.Id = v.ItemId AND it.IsStockable = 1
+    OUTER APPLY (SELECT TOP (1) x.[Percent] FROM core.VatRate AS own JOIN core.VatRate AS x ON x.Code = own.Code
+                 WHERE own.Id = it.DefaultVatRateId AND x.ValidFrom <= i.IssueDate AND (x.ValidTo IS NULL OR x.ValidTo >= i.IssueDate) ORDER BY x.ValidFrom DESC) AS ivr
     LEFT JOIN purch.GoodsReceipt AS gr ON l.SourceLineType = 'Purchasing.GoodsReceipt' AND gr.Id = l.SourceDocumentId
     LEFT JOIN purch.PurchaseOrder AS po ON l.SourceLineType = 'Purchasing.PurchaseOrder' AND po.Id = l.SourceDocumentId
     WHERE l.ItemId = @Id

@@ -22,42 +22,9 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
 
     private static async Task<ErpException> Refused(Func<Task> action) => await Assert.ThrowsAnyAsync<ErpException>(action);
 
-    private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
-
-    /// <summary>O factură UBL CIUS-RO cu liniile date (codul furnizorului, cantitatea, prețul net), TVA-ul pe procentul dat.</summary>
-    private static string Xml(string number, string fiscalCode, decimal vatPct, params (string Code, string Name, decimal Qty, decimal Price)[] lines)
-    {
-        var net = lines.Sum(l => decimal.Round(l.Qty * l.Price, 2, MidpointRounding.AwayFromZero));
-        var vat = decimal.Round(net * vatPct / 100m, 2, MidpointRounding.AwayFromZero);
-        var body = new StringBuilder();
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var l = lines[i];
-            body.Append(CultureInfo.InvariantCulture, $"""
-                <cac:InvoiceLine><cbc:ID>{i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="H87">{l.Qty.ToString(CultureInfo.InvariantCulture)}</cbc:InvoicedQuantity>
-                <cbc:LineExtensionAmount currencyID="RON">{Money(decimal.Round(l.Qty * l.Price, 2, MidpointRounding.AwayFromZero))}</cbc:LineExtensionAmount>
-                <cac:Item><cbc:Name>{l.Name}</cbc:Name><cac:SellersItemIdentification><cbc:ID>{l.Code}</cbc:ID></cac:SellersItemIdentification>
-                <cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>{vatPct.ToString(CultureInfo.InvariantCulture)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
-                <cac:Price><cbc:PriceAmount currencyID="RON">{l.Price.ToString(CultureInfo.InvariantCulture)}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
-                """);
-        }
-
-        var today = Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return $"""
-            <?xml version="1.0" encoding="UTF-8"?>
-            <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
-                     xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
-              <cbc:ID>{number}</cbc:ID><cbc:IssueDate>{today}</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
-              <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>RO{fiscalCode}</cbc:CompanyID></cac:PartyTaxScheme>
-                <cac:PartyLegalEntity><cbc:RegistrationName>Izvorul Carpaților SA</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
-              <cac:TaxTotal><cbc:TaxAmount currencyID="RON">{Money(vat)}</cbc:TaxAmount></cac:TaxTotal>
-              <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="RON">{Money(net)}</cbc:TaxExclusiveAmount>
-                <cbc:TaxInclusiveAmount currencyID="RON">{Money(net + vat)}</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="RON">{Money(net + vat)}</cbc:PayableAmount>
-              </cac:LegalMonetaryTotal>
-              {body}
-            </Invoice>
-            """;
-    }
+    /// <summary>O factură UBL CIUS-RO de azi cu liniile date (codul furnizorului, cantitatea, prețul net), toate la cota normală cu procentul dat.</summary>
+    private static string Xml(string number, string fiscalCode, decimal vatPct, params (string Code, string Name, decimal Qty, decimal Price)[] lines) =>
+        EInvoiceXml.Invoice(number, fiscalCode, Today, [.. lines.Select(l => new EInvoiceXmlLine(l.Code, l.Name, l.Qty, l.Price, vatPct))]);
 
     private static ImportEInvoices Upload(string xml, string name = "factura.xml") => new(name, Convert.ToBase64String(Encoding.UTF8.GetBytes(xml)));
 

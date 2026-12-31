@@ -21,7 +21,8 @@ AS
 BEGIN
     -- Un element nou in inbox-ul e-Factura (02.04, A5 3.1, 4.1 pasul 1), idempotent pe index si firma: acelasi index intoarce elementul existent cu Duplicate = 1 (53402
     -- e tratat de apelant: tacut la job, aratat la incarcarea manuala). @Lines = JSON {LineNo, SellerItemCode, BuyerItemCode, Gtin, Name, UneceCode, Qty, UnitPrice,
-    -- NetAmount, VatCategory, VatRatePct}. Intoarce Id-ul si Duplicate.
+    -- NetAmount, VatCategory, VatRatePct, VatExemptionReasonCode, VatExemptionReason}. Textele mai lungi decat coloana se scurteaza cu CAST, nu
+    -- cu LEFT, care numara caractere: coloana numara octeti (varchar UTF-8) sau unitati UTF-16. Intoarce Id-ul si Duplicate.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -38,11 +39,14 @@ BEGIN
         @VatAmount, @TotalAmount, LEFT(@OrderReference, 60), LEFT(@DespatchReference, 60), LEFT(@BillingReference, 60), @Xml, @ActorId);
     DECLARE @Id bigint = SCOPE_IDENTITY();
 
-    INSERT INTO purch.EInvoiceInboxLine (ItemId, LineNumber, SellerItemCode, BuyerItemCode, Gtin, Name, UneceCode, Qty, UnitPrice, NetAmount, VatCategory, VatRatePct)
-    SELECT @Id, [LineNo], LEFT(SellerItemCode, 100), LEFT(BuyerItemCode, 100), LEFT(Gtin, 20), LEFT(Name, 400), LEFT(UneceCode, 10), Qty, UnitPrice, NetAmount,
-           LEFT(VatCategory, 4), VatRatePct
+    INSERT INTO purch.EInvoiceInboxLine (ItemId, LineNumber, SellerItemCode, BuyerItemCode, Gtin, Name, UneceCode, Qty, UnitPrice, NetAmount, VatCategory, VatRatePct,
+        VatExemptionReasonCode, VatExemptionReason)
+    SELECT @Id, [LineNo], CAST(SellerItemCode AS nvarchar(100)), CAST(BuyerItemCode AS nvarchar(100)), CAST(Gtin AS nvarchar(20)), CAST(Name AS nvarchar(400)),
+           CAST(UneceCode AS nvarchar(10)), Qty, UnitPrice, NetAmount, CAST(VatCategory AS varchar(4)), VatRatePct, CAST(VatExemptionReasonCode AS varchar(30)),
+           CAST(VatExemptionReason AS nvarchar(500))
     FROM OPENJSON(@Lines) WITH ([LineNo] smallint, SellerItemCode nvarchar(200), BuyerItemCode nvarchar(200), Gtin nvarchar(40), Name nvarchar(800), UneceCode nvarchar(20),
-        Qty decimal(19,6), UnitPrice decimal(19,6), NetAmount decimal(19,4), VatCategory varchar(10), VatRatePct decimal(9,4));
+        Qty decimal(19,6), UnitPrice decimal(19,6), NetAmount decimal(19,4), VatCategory varchar(10), VatRatePct decimal(9,4),
+        VatExemptionReasonCode varchar(max), VatExemptionReason nvarchar(max));
 
     SELECT @Id AS Id, CAST(0 AS bit) AS Duplicate;
 END;

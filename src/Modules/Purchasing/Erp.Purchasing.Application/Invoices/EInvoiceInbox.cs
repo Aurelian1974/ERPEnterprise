@@ -22,8 +22,13 @@ public enum InboxStatus : byte
 public sealed record InboxItemRow(long Id, string SpvIndexNo, string InvoiceNo, DateOnly IssueDate, string? SupplierFiscalCode, string? SupplierName, int? PartnerId,
     string? PartnerName, string CurrencyCode, decimal TotalAmount, string InvoiceTypeCode, InboxStatus Status, long? InvoiceId, string? InvoiceNumber, DateTime ReceivedAt);
 
+/// <summary>
+/// O linie a elementului. TVA-ul e cel din XML (A5 4.7, R303): <c>VatRateKnown</c> = nomenclatorul are o cotă cu categoria și procentul lui; <c>ItemVatRatePct</c> = cota
+/// articolului de stoc, numai când diferă de cota normală din XML.
+/// </summary>
 public sealed record InboxLineDto(long Id, short LineNo, string? SellerItemCode, string? BuyerItemCode, string? Gtin, string Name, string? UneceCode, decimal Qty,
-    decimal UnitPrice, decimal NetAmount, string VatCategory, decimal VatRatePct, int? ItemVariantId, string? VariantCode, string? VariantName, int? UomId, byte? MatchStep,
+    decimal UnitPrice, decimal NetAmount, string VatCategory, decimal VatRatePct, string? VatExemptionReasonCode, string? VatExemptionReason, bool VatRateKnown,
+    decimal? ItemVatRatePct, int? ItemVariantId, string? VariantCode, string? VariantName, int? UomId, byte? MatchStep,
     byte Confidence, string? SourceLineType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber);
 
 public sealed record InboxItemDetail(InboxItemRow Header, string? OrderReference, string? DespatchReference, string? BillingReference, decimal NetAmount, decimal VatAmount,
@@ -58,8 +63,8 @@ public interface IEInvoiceInboxStore
     /// <summary>Elementul facturii stornate intern sau anulate revine „Gata” (A5 4.11, A5-A12).</summary>
     Task ReopenForInvoiceAsync(int companyId, long invoiceId, int userId, CancellationToken ct);
 
-    /// <summary>Cota de TVA activă cu procentul dat (Nucleu), pentru liniile fără sursă.</summary>
-    Task<int?> FindVatRateIdAsync(decimal percent, CancellationToken ct);
+    /// <summary>Cotele de TVA ale nomenclatorului (Nucleu), cu perioadele lor.</summary>
+    Task<IReadOnlyList<EInvoiceVatRate>> GetVatRatesAsync(CancellationToken ct);
 }
 
 /// <summary>Codurile de eroare ale inbox-ului (A5 7).</summary>
@@ -69,6 +74,7 @@ public static class InboxErrorCodes
     public const string PartnerUnknown = "PURCH_INBOX_PARTNER_UNKNOWN";
     public const string LineUnmatched = "PURCH_INBOX_LINE_UNMATCHED";
     public const string CreditNote = "PURCH_INBOX_CREDIT_NOTE";
+    public const string VatRateUnknown = "PURCH_INBOX_VAT_RATE_UNKNOWN";
     public const string NotFound = "PURCH_NOT_FOUND";
 }
 
@@ -136,8 +142,8 @@ internal sealed class IgnoreInboxItemValidator : AbstractValidator<IgnoreInboxIt
 
 /// <summary>
 /// Potrivirea unui element (A5 4.1 pașii 2–5): furnizorul după CUI; fără el, elementul rămâne Nou („Furnizor nou”). Factura deja înregistrată de pe hârtie se leagă; altfel
-/// liniile trec prin cascada catalogului furnizorului (păstrând potrivirile confirmate de om), primesc sursa propusă, iar elementul devine Gata (toate liniile sigure, cu sursă)
-/// sau Potrivit parțial.
+/// liniile trec prin cascada catalogului furnizorului (păstrând potrivirile confirmate de om), primesc sursa propusă, iar elementul devine Gata (toate liniile sigure, cu sursă
+/// și cu o cotă de TVA din nomenclator) sau Potrivit parțial.
 /// </summary>
 public sealed class InboxProcessor(IEInvoiceInboxStore store, ISupplierCatalog catalog, ICurrentContext context)
 {
@@ -191,7 +197,10 @@ public sealed class InboxProcessor(IEInvoiceInboxStore store, ISupplierCatalog c
         {
             SourceLineType = s.SourceLineType, SourceDocumentId = s.SourceDocumentId, SourceLineId = s.SourceLineId,
         } : m).ToList();
-        var ready = final.Count > 0 && final.All(m => m.ItemVariantId is not null && m.Confidence == (byte)MatchConfidence.Certain && m.SourceLineId is not null);
+        // Recitit: cota din XML se judecă după țara furnizorului, pe care elementul nou l-a primit abia acum (EInvoiceLineVat).
+        var saved = await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw NotFound();
+        var ready = final.Count > 0 && saved.Lines.All(l => l.VatRateKnown)
+            && final.All(m => m.ItemVariantId is not null && m.Confidence == (byte)MatchConfidence.Certain && m.SourceLineId is not null);
         await store.SaveMatchAsync(companyId, id, partnerId, ready ? InboxStatus.Ready : InboxStatus.PartiallyMatched, final, context.UserId, ct).ConfigureAwait(false);
         return await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw NotFound();
     }
@@ -236,6 +245,7 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
         var data = await orders.LoadLineDataAsync(companyId, partnerId, [.. item.Lines.Select(l => new OrderItemKey(l.ItemVariantId!.Value, l.UomId)).Distinct()], ct)
             .ConfigureAwait(false);
 
+        var rates = await store.GetVatRatesAsync(ct).ConfigureAwait(false);
         var picks = new List<GenerationPick>();
         var overrides = new List<InvoiceLineOverride?>();
         var manual = new List<InvoiceLineDraft>();
@@ -244,23 +254,27 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
             var info = data.Items.FirstOrDefault(i => i.ItemVariantId == line.ItemVariantId && (line.UomId is null || i.UomId == line.UomId))
                 ?? data.Items.First(i => i.ItemVariantId == line.ItemVariantId);
             var factor = info.FactorToBase is { } f and > 0m ? f : 1m;
-            var qty = Math.Abs(line.Qty);
-            var pricePerUom = qty == 0m ? line.UnitPrice : Math.Abs(line.NetAmount) / qty;
-            if (line.SourceLineType is not null)
+            // Valoarea liniei e cea scrisă de furnizor, nu cantitatea × prețul scos din ea (R219): 10.000,00 / 30.000 × 30.000 ar da 9.999,99 la rotunjirea spre zero.
+            // Cota și tipul de operațiune sunt cele din XML, și pe linia cu sursă (R303).
+            var xmlVat = new EInvoiceLineVat(line.LineNo, line.VatCategory, line.VatRatePct, h.IssueDate, rates);
+            if (line is { SourceLineType: { } sourceType, Qty: > 0m, NetAmount: >= 0m })
             {
-                picks.Add(new GenerationPick(line.SourceLineType, line.SourceDocumentId!.Value, line.SourceLineId, qty * factor, null, null));
-                // Valoarea liniei e cea scrisă de furnizor, nu cantitatea × prețul scos din ea (R219): 10.000,00 / 30.000 × 30.000 ar da 9.999,99 la rotunjirea spre zero.
-                overrides.Add(new InvoiceLineOverride(qty * factor, pricePerUom / factor, qty == 0m ? null : Math.Abs(line.NetAmount)));
+                picks.Add(new GenerationPick(sourceType, line.SourceDocumentId!.Value, line.SourceLineId, line.Qty * factor, null, null));
+                overrides.Add(new InvoiceLineOverride(line.Qty * factor, line.NetAmount / line.Qty / factor, line.NetAmount, xmlVat));
                 continue;
             }
 
-            var vatRateId = await store.FindVatRateIdAsync(line.VatRatePct, ct).ConfigureAwait(false) ?? info.VatRateId;
-            var type = line.VatCategory == "AE" ? "A-AE" : SupplierInvoiceBuilder.ProposeVatType(partner, line.VatRatePct, !info.IsStockable);
-            manual.Add(new InvoiceLineDraft(Settings.ItemLineKinds.Propose(info.IsStockable, info.InvoiceLineKind, line.VatRatePct), line.ItemVariantId!.Value, info.UomId, factor, qty,
-                pricePerUom, 0m, vatRateId, line.VatRatePct, type, type == "A-NOD" ? 0m : 100m, 0m, null, null, null, null, null, line.Name.Length > 500 ? line.Name[..500] : line.Name));
+            // Linia cu minus (reducere, regularizare) nu ia marfă din nicio sursă; minusul stă pe cantitate, prețul e mereu pozitiv.
+            var vat = xmlVat.For(partner, info.VatRateId, info.VatPercent, !info.IsStockable);
+            var qty = line.NetAmount < 0m ? -Math.Abs(line.Qty) : Math.Abs(line.Qty);
+            manual.Add(new InvoiceLineDraft(Settings.ItemLineKinds.Propose(info.IsStockable, info.InvoiceLineKind, vat.Percent), line.ItemVariantId!.Value, info.UomId, factor, qty,
+                qty == 0m ? line.UnitPrice : line.NetAmount / qty, 0m, vat.VatRateId, vat.Percent, vat.OperationType, vat.OperationType == "A-NOD" ? 0m : 100m, 0m, null, null, null,
+                null, null, line.Name.Length > 500 ? line.Name[..500] : line.Name) { KnownNetAmount = line.NetAmount });
         }
 
-        var header = new InvoiceHeaderInput(h.InvoiceNo, h.IssueDate, DateOnly.FromDateTime(h.ReceivedAt), null, 4, h.SpvIndexNo, h.TotalAmount, item.DueDate, null, null,
+        // Ziua primirii e a României, nu cea UTC (NET-29).
+        var received = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(h.ReceivedAt, DateTimeKind.Utc), RomaniaTime.Zone));
+        var header = new InvoiceHeaderInput(h.InvoiceNo, h.IssueDate, received, null, 4, h.SpvIndexNo, h.TotalAmount, item.DueDate, null, null,
             null);
         var saved = await generator.GenerateAsync(transaction.Id, picks, header, overrides, partner, h.CurrencyCode.Trim(), manual, ct).ConfigureAwait(false);
         await store.SetStatusAsync(companyId, h.Id, InboxStatus.Registered, null, saved.Id, context.UserId, ct).ConfigureAwait(false);

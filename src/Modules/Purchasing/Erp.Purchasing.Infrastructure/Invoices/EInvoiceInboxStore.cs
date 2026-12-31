@@ -69,9 +69,9 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
     public Task ReopenForInvoiceAsync(int companyId, long invoiceId, int userId, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_EInvoiceInbox_ReopenByInvoice", new { CompanyId = companyId, InvoiceId = invoiceId, ActorId = userId }, ct));
 
-    public Task<int?> FindVatRateIdAsync(decimal percent, CancellationToken ct) =>
-        session.Connection.QuerySingleOrDefaultAsync<int?>(session.Sql(
-            "SELECT TOP (1) Id FROM core.VatRate WHERE [Percent] = @percent AND IsActive = 1 ORDER BY Id", new { percent }, ct));
+    public async Task<IReadOnlyList<EInvoiceVatRate>> GetVatRatesAsync(CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<EInvoiceVatRate>(session.Sql("SELECT Id, [Percent], Category, ValidFrom, ValidTo FROM core.VatRate", null, ct))
+            .ConfigureAwait(false)];
 
     private static InboxItemRow Row(HeaderRow r) =>
         new(r.Id, r.SpvIndexNo, r.InvoiceNo, r.IssueDate, r.SupplierFiscalCode, r.SupplierName, r.PartnerId, r.PartnerName, r.CurrencyCode.Trim(),

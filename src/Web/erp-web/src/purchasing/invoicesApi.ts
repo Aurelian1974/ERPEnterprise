@@ -14,6 +14,7 @@ export type InvoiceLine = components['schemas']['SupplierInvoiceLineDto'];
 export type InvoiceMatch = components['schemas']['InvoiceMatchDto'];
 export type InboxRow = components['schemas']['InboxItemRow'];
 export type InboxDetail = components['schemas']['InboxItemDetail'];
+export type InboxLine = components['schemas']['InboxLineDto'];
 
 /** Starea facturii de furnizor (A5 3.4). */
 export const InvoiceStatus = { draft: 1, inApproval: 2, validated: 3, reversed: 4, cancelled: 9 } as const;
@@ -185,6 +186,16 @@ export const INBOX_STATUS_LABEL: Record<number, TextKey> = {
   9: 'purch.inbox.status.9',
 };
 export const INBOX_STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 8: 'pill off', 9: 'pill bad' };
+
+/** Categoriile de TVA fără procent ale e-Facturii (UBL); la cota normală (S) se arată procentul. */
+export const VAT_CATEGORY_LABEL: Partial<Record<string, TextKey>> = {
+  Z: 'purch.inbox.vat.Z',
+  E: 'purch.inbox.vat.E',
+  AE: 'purch.inbox.vat.AE',
+  K: 'purch.inbox.vat.K',
+  G: 'purch.inbox.vat.G',
+  O: 'purch.inbox.vat.O',
+};
 
 /** Diferențele peste toleranță: cantitate sau preț (cele care cer o decizie). */
 export function needsDecision(match: InvoiceMatch): boolean {

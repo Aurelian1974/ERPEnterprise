@@ -33,6 +33,7 @@ import {
   MATCH_DECISION_LABEL,
   MATCH_RESULT_LABEL,
   SERVICE_LINE_KINDS,
+  VAT_CATEGORY_LABEL,
   fileToBase64,
   invoiceApi,
   invoiceKeys,
@@ -42,6 +43,7 @@ import {
   useInboxItem,
   useInvoice,
   useInvoices,
+  type InboxLine,
   type InvoiceDetail,
 } from './invoicesApi';
 import { LoadError } from '../components/LoadError';
@@ -205,6 +207,7 @@ export function InboxPage() {
                 <th scope="col" className="num">
                   {t('purch.invoice.col.price')}
                 </th>
+                <th scope="col">{t('purch.inbox.col.vat')}</th>
                 <th scope="col">{t('purch.inbox.col.item')}</th>
                 <th scope="col">{t('purch.inbox.col.source')}</th>
               </tr>
@@ -220,6 +223,9 @@ export function InboxPage() {
                     {qtyText(l.qty)} {l.uneceCode ?? ''}
                   </td>
                   <td className="num">{priceText(l.unitPrice)}</td>
+                  <td>
+                    <InboxLineVat line={l} />
+                  </td>
                   <td>
                     {l.itemVariantId === null ? (
                       <span className="pill warn">{t('purch.inbox.unmatched')}</span>
@@ -255,6 +261,32 @@ export function InboxPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * TVA-ul scris de furnizor pe linie (A5 4.7, R303): procentul sau categoria, motivul scutirii, avertizarea când articolul de stoc are altă cotă (rămâne cea a
+ * furnizorului) și cota care lipsește din nomenclator, din cauza căreia factura nu se poate înregistra. La furnizorul din altă țară serverul nu trimite niciuna:
+ * linia ia cota sursei sau a articolului.
+ */
+function InboxLineVat({ line }: { readonly line: InboxLine }) {
+  const category = VAT_CATEGORY_LABEL[line.vatCategory];
+  const reason = [line.vatExemptionReasonCode, line.vatExemptionReason].filter((x) => x !== null).join(' · ');
+  return (
+    <>
+      {category === undefined ? `${qtyText(line.vatRatePct)}%` : t(category)}
+      {reason !== '' && <div className="muted small">{reason}</div>}
+      {!line.vatRateKnown && (
+        <div>
+          <span className="pill bad nowrap">{t('purch.inbox.vat.unknown')}</span>
+        </div>
+      )}
+      {line.itemVatRatePct !== null && (
+        <div>
+          <span className="pill warn nowrap">{t('purch.inbox.vat.itemRate', { pct: qtyText(line.itemVatRatePct) })}</span>
+        </div>
+      )}
+    </>
   );
 }
 

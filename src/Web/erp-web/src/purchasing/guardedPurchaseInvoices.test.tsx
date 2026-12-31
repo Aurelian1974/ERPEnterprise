@@ -561,16 +561,21 @@ describe('inbox-ul e-Factura', () => {
     invoiceId: null,
     invoiceNumber: null,
   });
-  const item = ({ params }: { params: { path: { id: number } } }) => ({
+  type InboxRequest = { readonly params: { readonly path: { readonly id: number } } };
+  const item = ({ params }: InboxRequest) => ({
     header: row(params.path.id),
     orderReference: null,
     despatchReference: null,
     statusReason: null,
     lines: [],
   });
-  const showInbox = (answers: Readonly<Record<string, unknown>> = {}, at = '/achizitii/facturi/inbox?element=1') =>
+  const showInbox = (
+    answers: Readonly<Record<string, unknown>> = {},
+    at = '/achizitii/facturi/inbox?element=1',
+    detail: (request: InboxRequest) => object = item,
+  ) =>
     showScreen(<InboxPage />, {
-      reads: { '/api/core/me': me, '/api/purchasing/inbox': [row(1), row(2)], '/api/purchasing/inbox/{id}': item },
+      reads: { '/api/core/me': me, '/api/purchasing/inbox': [row(1), row(2)], '/api/purchasing/inbox/{id}': detail },
       writes: answers,
       path: '/achizitii/facturi/inbox',
       at,
@@ -597,6 +602,41 @@ describe('inbox-ul e-Factura', () => {
     await notified('purch.inbox.ignored');
     expect(writes.at(-1)?.body).toMatchObject({ id: 2, reason: 'Test', reject: false });
     expect(ignoreReason()).toHaveValue('');
+  });
+
+  it('linia arată TVA-ul din e-Factura, motivul scutirii și avertizările cotei', async () => {
+    const inboxLine = (id: number, name: string, patch: object) => ({
+      id,
+      lineNo: id,
+      name,
+      sellerItemCode: null,
+      gtin: null,
+      uneceCode: 'H87',
+      qty: '1',
+      unitPrice: '10',
+      vatCategory: 'S',
+      vatRatePct: '21',
+      vatExemptionReasonCode: null,
+      vatExemptionReason: null,
+      vatRateKnown: true,
+      itemVatRatePct: null,
+      itemVariantId: null,
+      sourceNumber: null,
+      ...patch,
+    });
+    const lines = [
+      inboxLine(1, 'Energie', {}),
+      inboxLine(2, 'Chirie', { vatCategory: 'E', vatRatePct: '0', vatExemptionReasonCode: 'VATEX-EU-135', vatExemptionReason: 'Art. 292' }),
+      inboxLine(3, 'Apă', { vatRatePct: '11', itemVatRatePct: '21' }),
+      inboxLine(4, 'Cărți', { vatRatePct: '7.5', vatRateKnown: false }),
+    ];
+    showInbox({}, undefined, (request) => ({ ...item(request), lines }));
+    const cells = async (name: string) => (await screen.findByRole('row', { name: new RegExp(name) })).textContent;
+    expect(await cells('Energie')).toContain('21%');
+    expect(await cells('Chirie')).toContain(`${t('purch.inbox.vat.E')}VATEX-EU-135 · Art. 292`);
+    expect(await cells('Apă')).toContain(`11%${t('purch.inbox.vat.itemRate', { pct: '21' })}`);
+    expect(await cells('Cărți')).toContain(`7,5%${t('purch.inbox.vat.unknown')}`);
+    expect(screen.getAllByText(t('purch.inbox.vat.unknown'))).toHaveLength(1);
   });
 
   it('înregistrarea duce la factură după recitire', async () => {

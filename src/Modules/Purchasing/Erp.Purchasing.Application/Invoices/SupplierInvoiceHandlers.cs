@@ -56,12 +56,20 @@ public static class InvoiceDocs
 public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisionService precision, IExchangeRateProvider rates, IPeriodLock periods,
     IPurchaseSettingsProvider settings, ICurrentContext context)
 {
-    /// <summary>Tipul de operațiune fiscală propus (A5 4.7): furnizorul din UE sau din afara ei, furnizorul inactiv ANAF, altfel cota liniei.</summary>
-    public static string ProposeVatType(InvoicePartnerData partner, decimal vatPercent, bool isService)
+    /// <summary>
+    /// Tipul de operațiune fiscală propus (A5 4.7): furnizorul din UE sau din afara ei, taxarea inversă internă (<paramref name="reverseCharge"/>, din e-Factura),
+    /// furnizorul inactiv ANAF, altfel cota liniei.
+    /// </summary>
+    public static string ProposeVatType(InvoicePartnerData partner, decimal vatPercent, bool isService, bool reverseCharge = false)
     {
         if (!string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal))
         {
             return partner.IsEu ? (isService ? "A-IC-S" : "A-IC-B") : "A-IMP";
+        }
+
+        if (reverseCharge)
+        {
+            return "A-AE";
         }
 
         return partner.AnafInactive ? "A-NOD" : "A-S" + vatPercent.ToString("0", CultureInfo.InvariantCulture);
@@ -276,12 +284,15 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
                     input.ProjectId ?? request.Header.ProjectId, null, null, null, input.Notes?.Trim(), NonStockAssetKind: input.NonStockAssetKind ?? 0);
             }
 
-            // Tipul de operațiune TVA: propus după furnizor și cotă; altul cere dreptul Purch.Invoice.EditVat (53418).
-            var proposed = SupplierInvoiceBuilder.ProposeVatType(partner, draft.VatPercent, Settings.ItemLineKinds.IsService(draft.LineKind));
+            // Tipul de operațiune TVA: propus după furnizor și cotă; altul cere dreptul Purch.Invoice.EditVat (53418). Taxarea inversă internă nu se vede din cotă, deci
+            // linia care o are deja (din e-Factura, R303) o păstrează.
+            var before = existing?.Lines.FirstOrDefault(l => l.Id == input.Id);
+            var proposed = SupplierInvoiceBuilder.ProposeVatType(partner, draft.VatPercent, Settings.ItemLineKinds.IsService(draft.LineKind),
+                string.Equals(before?.VatOperationType, "A-AE", StringComparison.Ordinal));
             var chosen = string.IsNullOrWhiteSpace(input.VatOperationType) ? proposed : input.VatOperationType.Trim().ToUpperInvariant();
             // Nota pe linia de imobilizare ia mai jos TVA-ul facturii, deci tipul din cerere nu schimbă nimic și nu cere dreptul. Felul e cel salvat, luat de pe linia
             // facturii (WithAssetLine), nu cel din cerere: altfel o linie obișnuită ar ocoli dreptul numindu-se imobilizare.
-            var fromAsset = existing?.Lines.FirstOrDefault(l => l.Id == input.Id) is { NonStockAssetKind: > 0, SourceDocumentType: PurchaseDocumentTypes.SupplierInvoice };
+            var fromAsset = before is { NonStockAssetKind: > 0, SourceDocumentType: PurchaseDocumentTypes.SupplierInvoice };
             if (!fromAsset && chosen != proposed && !context.HasPermission(PurchasingPermissions.InvoiceEditVat))
             {
                 throw new ErpException(ErpErrorKind.Forbidden, InvoiceErrorCodes.VatTypeLocked, "Schimbarea tipului de operațiune TVA cere dreptul Purch.Invoice.EditVat.");

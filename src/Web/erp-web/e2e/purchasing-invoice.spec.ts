@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
 import { signInFirstTime, todayRo } from './helpers';
-import { apiHeaders, company, purchasingData, validatedReceipt, type PurchasingData } from './purchasing-fixture';
+import { apiHeaders, company, newItem, purchasingData, validatedReceipt, type PurchasingData } from './purchasing-fixture';
 
 /** Rândul din catalogul furnizorului cu codul lui, ca e-Factura să găsească articolul sigur (A1 4.3). */
 async function catalogCode(page: Page, data: PurchasingData, uomId: number, code: string) {
@@ -29,19 +29,41 @@ async function catalogCode(page: Page, data: PurchasingData, uomId: number, code
   expect(saved.ok(), await saved.text()).toBeTruthy();
 }
 
-function invoiceXml(day: string, number: string, fiscalCode: string, code: string, qty: number, price: number, net: number, vat: number): string {
+/** TVA-ul liniei ca în CIUS-RO: categoria și procentul; motivul scutirii stă în totalul de TVA al categoriei. */
+interface XmlVat {
+  readonly category: string;
+  readonly pct: number;
+  readonly reason?: string;
+}
+
+function invoiceXml(
+  day: string,
+  number: string,
+  fiscalCode: string,
+  code: string,
+  qty: number,
+  price: number,
+  net: number,
+  vat: number,
+  tax: XmlVat = { category: 'S', pct: 21 },
+): string {
+  const reason = tax.reason === undefined ? '' : `<cbc:TaxExemptionReasonCode>${tax.reason}</cbc:TaxExemptionReasonCode>`;
+  const scheme = '<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
   <cbc:ID>${number}</cbc:ID><cbc:IssueDate>${day}</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
   <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>RO${fiscalCode}</cbc:CompanyID></cac:PartyTaxScheme></cac:Party></cac:AccountingSupplierParty>
-  <cac:TaxTotal><cbc:TaxAmount currencyID="RON">${vat.toFixed(2)}</cbc:TaxAmount></cac:TaxTotal>
+  <cac:TaxTotal><cbc:TaxAmount currencyID="RON">${vat.toFixed(2)}</cbc:TaxAmount>
+    <cac:TaxSubtotal><cbc:TaxableAmount currencyID="RON">${net.toFixed(2)}</cbc:TaxableAmount><cbc:TaxAmount currencyID="RON">${vat.toFixed(2)}</cbc:TaxAmount>
+      <cac:TaxCategory><cbc:ID>${tax.category}</cbc:ID><cbc:Percent>${tax.pct}</cbc:Percent>${reason}${scheme}</cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
   <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="RON">${net.toFixed(2)}</cbc:TaxExclusiveAmount>
     <cbc:TaxInclusiveAmount currencyID="RON">${(net + vat).toFixed(2)}</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="RON">${(net + vat).toFixed(2)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
   <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="H87">${qty}</cbc:InvoicedQuantity>
     <cbc:LineExtensionAmount currencyID="RON">${net.toFixed(2)}</cbc:LineExtensionAmount>
-    <cac:Item><cbc:Name>Lanternă LED</cbc:Name><cac:SellersItemIdentification><cbc:ID>${code}</cbc:ID></cac:SellersItemIdentification></cac:Item>
+    <cac:Item><cbc:Name>Lanternă LED</cbc:Name><cac:SellersItemIdentification><cbc:ID>${code}</cbc:ID></cac:SellersItemIdentification>
+      <cac:ClassifiedTaxCategory><cbc:ID>${tax.category}</cbc:ID><cbc:Percent>${tax.pct}</cbc:Percent>${scheme}</cac:ClassifiedTaxCategory></cac:Item>
     <cac:Price><cbc:PriceAmount currencyID="RON">${price}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
 </Invoice>`;
 }
@@ -128,4 +150,36 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   await expect(journalRow).toContainText('100,00');
   await expect(journalRow).toContainText('21,00');
   await expect(journalRow).not.toContainText('TVA dedus');
+});
+
+test('e-Factura unui serviciu fără NIR sau comandă se înregistrează cu TVA-ul scris de furnizor și se validează (R303)', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+
+  // Articolul are cota de 21%; furnizorul facturează scutit, cu motiv.
+  const base = await purchasingData(page);
+  const service = await newItem(page, `Chirie E2E ${Date.now()}`, false);
+  const code = `E2E-CHIRIE-${Date.now()}`;
+  await catalogCode(page, { ...base, ...service }, service.baseUomId, code);
+  const number = `E2E CH ${Date.now()}`;
+  const xml = invoiceXml(todayRo(), number, base.supplier.fiscalCode, code, 1, 1500, 1500, 0, { category: 'E', pct: 0, reason: 'VATEX-EU-135' });
+
+  await page.goto('/achizitii/facturi/inbox');
+  await page
+    .getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)')
+    .setInputFiles({ name: 'chirie.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
+  const detail = page.getByRole('region', { name: `Factura ${number}` });
+  const line = detail.getByRole('row', { name: /Lanternă LED/ });
+  await expect(line).toContainText('sigur');
+  await expect(line).toContainText('Scutit');
+  await expect(line).toContainText('VATEX-EU-135 · Scutire pentru operațiuni financiare și închirieri');
+
+  await detail.getByRole('button', { name: 'Înregistrează factura' }).click();
+  await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`Factură ${number}`);
+  await expect(page.getByRole('row', { name: new RegExp(service.itemCode) })).toContainText('1.500,00');
+  await page.getByRole('button', { name: 'Validează factura' }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
+  await expect(page.getByText('Validată', { exact: true })).toBeVisible();
 });

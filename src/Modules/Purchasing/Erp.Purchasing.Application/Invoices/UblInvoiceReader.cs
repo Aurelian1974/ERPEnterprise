@@ -16,8 +16,9 @@ public sealed record UblInvoice(string InvoiceNo, DateOnly IssueDate, DateOnly? 
     public bool IsCreditNote => InvoiceTypeCode == "381";
 }
 
+/// <summary>O linie a facturii; motivul scutirii (BT-121 codul, BT-120 textul) e cel scris de furnizor pentru categoria de TVA a liniei.</summary>
 public sealed record UblInvoiceLine(short LineNo, string? SellerItemCode, string? BuyerItemCode, string? Gtin, string Name, string? UneceCode, decimal Qty, decimal UnitPrice,
-    decimal NetAmount, string VatCategory, decimal VatRatePct);
+    decimal NetAmount, string VatCategory, decimal VatRatePct, string? VatExemptionReasonCode, string? VatExemptionReason);
 
 /// <summary>Un fișier încărcat în inbox: XML-ul facturii și indexul SPV (din numele arhivei descărcate) sau o cheie calculată din conținut.</summary>
 public sealed record UblFile(string IndexNo, string Xml);
@@ -104,6 +105,8 @@ public static class UblInvoiceReader
         var net = Amount(totals, "TaxExclusiveAmount") ?? Amount(totals, "LineExtensionAmount") ?? 0m;
         var total = Amount(totals, "TaxInclusiveAmount") ?? Amount(totals, "PayableAmount") ?? net;
         var vat = root.Elements(Cac + "TaxTotal").Select(t => Decimal(t.Element(Cbc + "TaxAmount")?.Value)).FirstOrDefault() ?? total - net;
+        // Motivul scutirii stă în totalul de TVA al categoriei (EN 16931: un singur total pe categorie la 0%); unii furnizori îl scriu și pe linie, atunci e al ei.
+        var categories = root.Elements(Cac + "TaxTotal").Elements(Cac + "TaxSubtotal").Elements(Cac + "TaxCategory").ToList();
         var lineName = credit ? "CreditNoteLine" : "InvoiceLine";
         var quantityName = credit ? "CreditedQuantity" : "InvoicedQuantity";
         var lines = root.Elements(Cac + lineName).Select((l, i) =>
@@ -115,10 +118,14 @@ public static class UblInvoiceReader
             var lineNet = Decimal(l.Element(Cbc + "LineExtensionAmount")?.Value) ?? 0m;
             var price = Decimal(l.Element(Cac + "Price")?.Element(Cbc + "PriceAmount")?.Value) ?? (qty == 0m ? 0m : lineNet / qty);
             var standard = item?.Element(Cac + "StandardItemIdentification")?.Element(Cbc + "ID");
+            var category = Clean(Text(tax, Cbc + "ID")) ?? "S";
+            var total = categories.FirstOrDefault(c => string.Equals(Clean(Text(c, Cbc + "ID")), category, StringComparison.Ordinal));
             return new UblInvoiceLine((short)(i + 1), Text(item?.Element(Cac + "SellersItemIdentification"), Cbc + "ID"),
                 Text(item?.Element(Cac + "BuyersItemIdentification"), Cbc + "ID"), standard?.Attribute("schemeID")?.Value is null or "0160" ? Clean(standard?.Value) : null,
                 Clean(Text(item, Cbc + "Name")) ?? $"Linia {i + 1}", Clean(quantity?.Attribute("unitCode")?.Value), sign * qty, price, sign * lineNet,
-                Clean(Text(tax, Cbc + "ID")) ?? "S", Decimal(Text(tax, Cbc + "Percent")) ?? 0m);
+                category, Decimal(Text(tax, Cbc + "Percent")) ?? 0m, Reason("TaxExemptionReasonCode")?.ToUpperInvariant(), Reason("TaxExemptionReason"));
+
+            string? Reason(string name) => Clean(Text(tax, Cbc + name)) ?? Clean(Text(total, Cbc + name));
         }).ToList();
 
         return new UblInvoice(Clean(Text(root, Cbc + "ID")) ?? throw Invalid("Factura nu are număr (cbc:ID)."), Date(Text(root, Cbc + "IssueDate"))

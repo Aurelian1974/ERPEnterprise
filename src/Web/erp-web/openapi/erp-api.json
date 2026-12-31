@@ -141712,6 +141712,10 @@
           "netAmount",
           "vatCategory",
           "vatRatePct",
+          "vatExemptionReasonCode",
+          "vatExemptionReason",
+          "vatRateKnown",
+          "itemVatRatePct",
           "itemVariantId",
           "variantCode",
           "variantName",
@@ -141777,6 +141781,28 @@
           },
           "vatRatePct": {
             "type": "string",
+            "format": "decimal"
+          },
+          "vatExemptionReasonCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatExemptionReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatRateKnown": {
+            "type": "boolean"
+          },
+          "itemVatRatePct": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "decimal"
           },
           "itemVariantId": {

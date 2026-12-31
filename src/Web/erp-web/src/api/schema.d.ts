@@ -30770,6 +30770,11 @@ export interface components {
             vatCategory: string;
             /** Format: decimal */
             vatRatePct: string;
+            vatExemptionReasonCode: null | string;
+            vatExemptionReason: null | string;
+            vatRateKnown: boolean;
+            /** Format: decimal */
+            itemVatRatePct: null | string;
             /** Format: int32 */
             itemVariantId: null | number;
             variantCode: null | string;

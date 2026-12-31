@@ -98,6 +98,45 @@ async function series(page: Page, headers: Record<string, string>) {
   }
 }
 
+/** Un articol nou (setul de UM 1, cota 1), stocabil sau serviciu; intoarce varianta, codul si UM-ul lui de baza. */
+export async function newItem(
+  page: Page,
+  name: string,
+  stockable = true,
+): Promise<{ readonly variant: number; readonly itemCode: string; readonly baseUomId: number }> {
+  const headers = await apiHeaders(page);
+  const item = await page.request.post('/api/core/items', {
+    headers,
+    data: {
+      id: null,
+      code: null,
+      name,
+      itemType: stockable ? 1 : 6,
+      uomSetId: 1,
+      defaultVatRateId: 1,
+      itemGroupId: null,
+      pricePrecision: null,
+      quantityPrecision: null,
+      isStockable: stockable,
+      cnCode: null,
+      depositItemId: null,
+      netWeightKg: null,
+      grossWeightKg: null,
+      volumeM3: null,
+      isActive: true,
+      rowVersion: null,
+    },
+  });
+  expect(item.ok(), await item.text()).toBeTruthy();
+  const itemId = ((await item.json()) as { id: number }).id;
+  const detail = await page.request.get(`/api/core/items/${itemId}`, { headers });
+  expect(detail.ok(), await detail.text()).toBeTruthy();
+  const { code: itemCode, baseUomId } = (await detail.json()) as { code: string; baseUomId: number };
+  const variants = await page.request.get(`/api/core/items/${itemId}/variants`, { headers });
+  expect(variants.ok(), await variants.text()).toBeTruthy();
+  return { variant: ((await variants.json()) as { variants: { id: number }[] }).variants[0]?.id ?? 0, itemCode, baseUomId };
+}
+
 /** Un furnizor nou (persoana juridica platitoare de TVA) si un articol stocabil nou (setul de UM 1, cota 1), plus gestiunea si seriile E2E. */
 export async function purchasingData(page: Page): Promise<PurchasingData> {
   const headers = await apiHeaders(page);
@@ -134,38 +173,8 @@ export async function purchasingData(page: Page): Promise<PurchasingData> {
   expect(partner.ok(), await partner.text()).toBeTruthy();
   const supplierId = ((await partner.json()) as { id: number }).id;
 
-  const item = await page.request.post('/api/core/items', {
-    headers,
-    data: {
-      id: null,
-      code: null,
-      name: `Lanternă E2E ${stamp}`,
-      itemType: 1,
-      uomSetId: 1,
-      defaultVatRateId: 1,
-      itemGroupId: null,
-      pricePrecision: null,
-      quantityPrecision: null,
-      isStockable: true,
-      cnCode: null,
-      depositItemId: null,
-      netWeightKg: null,
-      grossWeightKg: null,
-      volumeM3: null,
-      isActive: true,
-      rowVersion: null,
-    },
-  });
-  expect(item.ok(), await item.text()).toBeTruthy();
-  const itemId = ((await item.json()) as { id: number }).id;
-  const detail = await page.request.get(`/api/core/items/${itemId}`, { headers });
-  expect(detail.ok(), await detail.text()).toBeTruthy();
-  const itemCode = ((await detail.json()) as { code: string }).code;
-  const variants = await page.request.get(`/api/core/items/${itemId}/variants`, { headers });
-  expect(variants.ok(), await variants.text()).toBeTruthy();
-  const variant = ((await variants.json()) as { variants: { id: number }[] }).variants[0]?.id ?? 0;
-
-  return { supplier: { id: supplierId, fiscalCode }, warehouse: await warehouse(page, headers), variant, itemCode };
+  const item = await newItem(page, `Lanternă E2E ${stamp}`);
+  return { supplier: { id: supplierId, fiscalCode }, warehouse: await warehouse(page, headers), ...item };
 }
 
 /** Un NIR manual in ciorna, prin API; intoarce Id-ul. */

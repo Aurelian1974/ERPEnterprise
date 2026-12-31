@@ -72,11 +72,11 @@ Convențiile comune tabelelor `purch` sunt cele din A1 §3. Serii de numere: `FF
 | `InvoiceNo`, `IssueDate`, `DueDate`, `CurrencyCode`, `NetAmount`, `VatAmount`, `TotalAmount`, `InvoiceTypeCode` | Din UBL (`380` factură, `381` notă de credit, `386` factură de avans, `384` factură corectată) |
 | `OrderReference`, `DespatchReference` | `cac:OrderReference/cbc:ID` și `cac:DespatchDocumentReference` din UBL, folosite la propunerea surselor (4.2) |
 | `XmlFileId`, `PdfFileId` | Fișierele stocate (Nucleu); PDF-ul vizual îl generează 02.14 |
-| `Status` | 1 Nou · 2 Potrivit parțial · 3 Gata (toate liniile potrivite sigur, sursele găsite) · 4 Înregistrat (are `InvoiceId`) · 8 Ignorat (cu motiv: dublură, nu ne privește, de test) · 9 Respins comercial (vezi 4.1) |
+| `Status` | 1 Nou · 2 Potrivit parțial · 3 Gata (toate liniile potrivite sigur, sursele găsite, cotele de TVA în nomenclator) · 4 Înregistrat (are `InvoiceId`) · 8 Ignorat (cu motiv: dublură, nu ne privește, de test) · 9 Respins comercial (vezi 4.1) |
 | `InvoiceId` | Factura creată sau legată |
 | `ReceivedAt`, `AssignedUserId` | Momentul descărcării; contabilul de furnizori responsabil (după furnizor sau după firmă) |
 
-Linia: `LineNo`, `SellerItemCode`, `BuyerItemCode`, `Gtin`, `Name`, `UneceCode`, `Qty`, `UnitPrice`, `NetAmount`, `VatCategory` (S, AE, K, Z, E, O), `VatRatePct`, apoi rezultatul potrivirii: `ItemVariantId`, `UomId`, `MatchStep` (1–7 din A1 §4.3), `Confidence` (1 sigură, 2 probabilă, 0 fără), `SourceLineType`, `SourceLineId` (linia de NIR sau de comandă propusă).
+Linia: `LineNo`, `SellerItemCode`, `BuyerItemCode`, `Gtin`, `Name`, `UneceCode`, `Qty`, `UnitPrice`, `NetAmount`, `VatCategory` (S, AE, K, G, Z, E, O), `VatRatePct`, `VatExemptionReasonCode` și `VatExemptionReason` (motivul scutirii din XML, `BT-121` și `BT-120`; doar se arată, R303), apoi rezultatul potrivirii: `ItemVariantId`, `UomId`, `MatchStep` (1–7 din A1 §4.3), `Confidence` (1 sigură, 2 probabilă, 0 fără), `SourceLineType`, `SourceLineId` (linia de NIR sau de comandă propusă).
 
 ### 3.2 Factura (`SupplierInvoice`)
 
@@ -222,6 +222,15 @@ Reguli:
 2. Linia UBL cu categoria `AE` sau articolul cu codul NC în lista de taxare inversă internă (Codul fiscal art. 331; lista e un nomenclator livrat și actualizat cu produsul): `A-AE`. TVA-ul se calculează și se înregistrează ca colectat și deductibil (`4426` = `4427`).
 3. Furnizor inactiv ANAF la data facturii (art. 11 alin. 1^5): `A-NOD`, cu avertizare; contabilul poate schimba cu drept, dacă furnizorul a fost reactivat.
 4. Altfel `A-S21` sau `A-S11` (cota liniei). `DeductiblePct` < 100 împarte TVA-ul în deductibil și nedeductibil (`635` sau cheltuiala liniei, după C2).
+
+**Factura din inbox** (`FF-EF`; R303, 31.12.2026) ia TVA-ul din XML, pe fiecare linie, și pe cea legată de NIR sau de comandă:
+
+- **Cota**: cea din nomenclator cu categoria și procentul din XML, valabilă la data facturii; dacă niciuna nu mai e valabilă atunci, cota veche cu același procent, nu una care intră în vigoare mai târziu (19% pe o factură emisă după 01.08.2025 rămâne `S19`). La 0% hotărăște categoria (`Z0`, `E0`, `O0`, `K0`, `G0`). Dintre mai multe cote potrivite rămâne cea a sursei sau a articolului.
+- **Cota care lipsește din nomenclator** oprește înregistrarea (`PURCH_INBOX_VAT_RATE_UNKNOWN`), cu linia și procentul ei în mesaj. Elementul nu ajunge în „Gata”, deci nici ciorna automată nu se face, iar importul nu se oprește.
+- **Taxarea inversă și importul** (pașii 1 și 2): XML-ul are 0%, deci linia ia cota liniei de NIR sau de comandă, iar fără sursă pe cea a articolului; din ea se calculează `4426` = `4427`. La furnizorul din altă țară cota din XML nu se caută în nomenclator, deci nu ține elementul pe loc și nu avertizează. Linia cu `A-AE` își păstrează tipul la salvarea ciornei; altul cere `Purch.Invoice.EditVat`.
+- **Valoarea** e cea din XML, cu semnul ei. Linia cu minus (reducere, regularizare, stornarea scrisă ca factură) nu primește sursă și scade cheltuiala sau `408`, TVA-ul și datoria.
+- **Avertizarea** din inbox apare la articolul de stoc a cărui cotă (perioada codului ei valabilă la data facturii) diferă de cota normală (`S`) din XML: rămâne cea a furnizorului. La cheltuieli și la liniile cu 0% nu se avertizează.
+- **Motivul scutirii** e cel al categoriei din totalul de TVA sau, dacă furnizorul l-a scris acolo, cel de pe linie; când XML-ul are numai codul, se arată denumirea din nomenclatorul Nucleului. Elementele intrate în inbox înainte de R303 nu îl au.
 
 **TVA la încasare** (`IsVatOnCollection = 1`): TVA-ul facturii stă pe `4428` și devine deductibil la plată, prin rândurile `VatCashEntry` ale F3 (F3 §3.7). Pentru liniile de marfă recepționate înainte, TVA-ul de pe NIR (`4428`, cheia `VatNotDue`) rămâne pe `4428`, dar trece de pe analiticul recepțiilor pe cel al TVA-ului la încasare. Taxarea inversă nu se amână (Codul fiscal art. 282 alin. (6)): factura numai cu taxare inversă se autolichidează la data ei, fără `4428` (R209).
 
@@ -483,6 +492,7 @@ Proceduri: `purch.usp_EInvoiceInbox_Import` (idempotent pe index, liniile din TV
 | 53415 | `PURCH_INVOICE_DIFFERENCE_UNDECIDED` | 409 | Deblocarea plății cu diferențe încă nedecise |
 | 53416 | `PURCH_INVOICE_DATE_INVALID` | 400 | Data facturii în viitor sau data contabilă înaintea datei facturii |
 | 53417 | `PURCH_INBOX_PARTNER_UNKNOWN` | 409 | Înregistrarea unui element din inbox fără partener creat |
+| — | `PURCH_INBOX_VAT_RATE_UNKNOWN` | 400 | Înregistrarea unui element din inbox cu o linie a cărei categorie și cotă de TVA nu există în nomenclator (R303) |
 | 53418 | `PURCH_INVOICE_VAT_TYPE_LOCKED` | 403 | Schimbarea tipului de operațiune TVA fără `Purch.Invoice.EditVat` |
 | 53419 | `PURCH_INVOICE_APPROVER_INVALID` | 403 | Aprobarea facturii de către autor, de cel care a trimis-o sau de alt utilizator decât responsabilul centrului de cost |
 | 53420 | `PURCH_INVOICE_CREDIT_ASSET_LINE` | 409 | Nota de credit pe o linie de imobilizare luată din NIR; nota în ciornă al cărei fel de imobilizare nu mai e cel al facturii: se anulează și se face alta din factură (R210, R214) |
