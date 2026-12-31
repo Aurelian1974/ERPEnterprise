@@ -26,7 +26,10 @@ import { SupplierTermsPanel } from './SupplierTermsPanel';
 
 vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
 vi.mock('../components/Notifier', async () => (await import('../testing/formHarness')).notifierMock);
-vi.mock('../inventory/LotPickers', async (original) => ({ ...(await original<object>()), VariantPicker: () => null }));
+vi.mock('../inventory/LotPickers', async (original) => ({
+  ...(await original<object>()),
+  VariantPicker: ({ kind }: { readonly kind?: string }) => <span data-kind={kind}>articol</span>,
+}));
 
 afterEach(() => unsavedChanges.clear());
 
@@ -324,6 +327,12 @@ describe('formularele care rămân deschise după salvare', () => {
     expect(screen.getByDisplayValue('37')).toBeDisabled();
     await expectClean();
   });
+});
+
+it('articolul transportului se alege numai dintre cele care nu țin stoc', async () => {
+  const [, c] = cases[0] as (typeof cases)[number];
+  await show(c);
+  expect(screen.getByText('articol')).toHaveAttribute('data-kind', 'expense');
 });
 
 describe('condițiile furnizorului fără rând salvat', () => {

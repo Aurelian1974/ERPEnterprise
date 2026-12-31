@@ -327,6 +327,8 @@ public static class CoreApiRegistration
             .WithName("GetItemGroupPalette").Produces<IReadOnlyList<ItemGroupPaletteValueDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapPut("/item-groups/{id:int}/palette", (int id, SaveItemGroupPalette body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemGroupId = id }, ct))
             .WithName("SaveItemGroupPalette").Produces<int>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden);
+        core.MapGet("/variants", ([AsParameters] SearchItemVariants query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
+            .WithName("SearchItemVariants").Produces<IReadOnlyList<ItemVariantOptionDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapGet("/items/{id:int}/variants", (int id, ISender sender, CancellationToken ct) => sender.Send(new GetItemVariants(id), ct))
             .WithName("GetItemVariants").Produces<ItemVariantPageDto>().ProducesProblem(StatusCodes.Status403Forbidden);
         core.MapPost("/items/{id:int}/variants/generate", (int id, ISender sender, CancellationToken ct) => sender.Send(new GenerateItemVariants(id), ct))

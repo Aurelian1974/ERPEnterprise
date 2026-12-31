@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Ziua României („aaaa-ll-zz”), ca pe server (NET-29): între miezul nopții și ora 2–3, ziua UTC e încă cea de ieri. */
 export const todayRo = (): string => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bucharest' });
@@ -140,4 +140,17 @@ export async function caughtEmails(to: string): Promise<CaughtEmail[]> {
   if (!response.ok) throw new Error(`Mailpit a răspuns ${response.status}.`);
   const body = (await response.json()) as { messages: { Subject: string; To: { Address: string }[]; Attachments: number }[] };
   return body.messages.map((m) => ({ subject: m.Subject, to: m.To.map((a) => a.Address), attachments: m.Attachments }));
+}
+
+/** Alege din lista cu căutare (Syncfusion) a selectorului dat: deschide lista, scrie textul, confirmă rândul focalizat. */
+export async function pick(page: Page, picker: Locator, text: string) {
+  await page.waitForLoadState('networkidle');
+  await picker.locator('.e-ddl').first().click();
+  const popup = page.locator('.e-ddl.e-popup.e-popup-open');
+  await expect(popup.locator('input.e-input-filter')).toBeFocused();
+  await page.keyboard.type(text, { delay: 30 });
+  await expect(popup.locator('li.e-item-focus')).toHaveCount(1);
+  await expect(popup.locator('li.e-item-focus')).toContainText(text);
+  await page.keyboard.press('Enter');
+  await expect(popup).toBeHidden();
 }

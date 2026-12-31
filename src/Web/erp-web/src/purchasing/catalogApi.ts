@@ -20,6 +20,7 @@ export const catalogKeys = {
   suppliers: ['purchasing', 'supplier-terms'] as const,
   items: (partnerId: number) => ['purchasing', 'supplier-items', partnerId] as const,
   rules: (partnerId: number) => ['purchasing', 'supplier-match-rules', partnerId] as const,
+  costTargets: ['purchasing', 'cost-targets'] as const,
   uoms: (partnerId: number) => ['purchasing', 'supplier-uom-maps', partnerId] as const,
 };
 
@@ -57,6 +58,14 @@ export function useMatchRules(partnerId: number | undefined) {
     queryKey: catalogKeys.rules(partnerId ?? 0),
     enabled: partnerId !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/supplier-match-rules', { params: { query: { PartnerId: partnerId ?? 0 } }, signal })),
+  });
+}
+
+/** Centrele de cost și proiectele valabile azi în firmă, pentru regulile de potrivire. */
+export function useCostTargets() {
+  return useQuery({
+    queryKey: catalogKeys.costTargets,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/purchasing/cost-targets', { signal })),
   });
 }
 

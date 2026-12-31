@@ -949,6 +949,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/core/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchItemVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/core/items/{id}/variants": {
         parameters: {
             query?: never;
@@ -10005,6 +10021,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchasing/cost-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCostTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchasing/supplier-uom-maps": {
         parameters: {
             query?: never;
@@ -10917,7 +10949,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/purchasing/inbox/{id}/lines/{lineId}/match": {
+    "/api/purchasing/inbox/{id}/lines/match": {
         parameters: {
             query?: never;
             header?: never;
@@ -10926,7 +10958,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["MatchInboxLine"];
+        post: operations["MatchInboxLines"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25564,6 +25596,13 @@ export interface components {
             /** Format: decimal */
             netAmountRon: string;
         };
+        CostTargetDto: {
+            /** Format: int32 */
+            id: number;
+            dimensionType: string;
+            code: string;
+            name: string;
+        };
         CountFinalized: {
             /** Format: int64 */
             id: number;
@@ -30726,6 +30765,7 @@ export interface components {
             /** Format: date */
             dueDate: null | string;
             statusReason: null | string;
+            rememberMatches: boolean;
             lines: components["schemas"]["InboxLineDto"][];
         };
         InboxItemRow: {
@@ -30781,6 +30821,7 @@ export interface components {
             variantName: null | string;
             /** Format: int32 */
             uomId: null | number;
+            uomCode: null | string;
             /** Format: uint8 */
             matchStep: null | number;
             /** Format: uint8 */
@@ -30791,6 +30832,14 @@ export interface components {
             /** Format: int64 */
             sourceLineId: null | number;
             sourceNumber: null | string;
+            /** Format: int32 */
+            itemId: null | number;
+            /** Format: int32 */
+            costCenterId: null | number;
+            costCenterCode: null | string;
+            /** Format: int32 */
+            projectId: null | number;
+            projectCode: null | string;
         };
         InboxStatus: number;
         IncomingLine: {
@@ -32278,6 +32327,16 @@ export interface components {
             /** Format: byte */
             rowVersion: string;
         };
+        ItemVariantOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            name: string;
+            /** Format: int32 */
+            itemId: number;
+            baseUomCode: string;
+            isStockable: boolean;
+        };
         ItemVariantPageDto: {
             variants: components["schemas"]["ItemVariantItemDto"][];
             slots: components["schemas"]["ItemVariantSlotDto"][];
@@ -33305,15 +33364,20 @@ export interface components {
             lines: components["schemas"]["CustomerIncomingLine"][];
         };
         MatchDecision: number;
-        MatchInboxLine: {
+        MatchInboxLines: {
             /** Format: int64 */
             itemId: number;
-            /** Format: int64 */
-            lineId: number;
+            lineIds: number[];
             /** Format: int32 */
             itemVariantId: number;
             /** Format: int32 */
             uomId: null | number;
+            remember: boolean;
+            pattern?: null | string;
+            /** Format: int32 */
+            costCenterId?: null | number;
+            /** Format: int32 */
+            projectId?: null | number;
         };
         MatchingResultDto: {
             /** Format: int32 */
@@ -33428,8 +33492,10 @@ export interface components {
             priority: number;
             /** Format: int32 */
             costCenterId: null | number;
+            costCenterCode: null | string;
             /** Format: int32 */
             projectId: null | number;
+            projectCode: null | string;
             isActive: boolean;
             /** Format: byte */
             rowVersion: string;
@@ -44499,6 +44565,8 @@ export interface components {
             confirmationRequired?: null | boolean;
             /** @default true */
             autoEmailSupplier: boolean;
+            /** Format: int32 */
+            defaultItemVariantId?: null | number;
         };
         SaveThirdPartyAsset: {
             /** Format: int64 */
@@ -46754,6 +46822,9 @@ export interface components {
             /** @default true */
             autoEmailSupplier: boolean;
             partnerEmail?: null | string;
+            /** Format: int32 */
+            defaultItemVariantId?: null | number;
+            defaultItemLabel?: null | string;
         };
         SuspendBillingPlan: {
             /** Format: int64 */
@@ -52112,6 +52183,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": number;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SearchItemVariants: {
+        parameters: {
+            query?: {
+                Search?: string;
+                IsStockable?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemVariantOptionDto"][];
                 };
             };
             /** @description Bad Request */
@@ -89599,6 +89711,35 @@ export interface operations {
             };
         };
     };
+    GetCostTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostTargetDto"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetUomMaps: {
         parameters: {
             query: {
@@ -93074,19 +93215,18 @@ export interface operations {
             };
         };
     };
-    MatchInboxLine: {
+    MatchInboxLines: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: number;
-                lineId: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MatchInboxLine"];
+                "application/json": components["schemas"]["MatchInboxLines"];
             };
         };
         responses: {

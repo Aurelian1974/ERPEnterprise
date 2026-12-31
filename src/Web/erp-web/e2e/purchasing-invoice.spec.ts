@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime, todayRo } from './helpers';
+import { pick, signInFirstTime, todayRo } from './helpers';
 import { apiHeaders, company, newItem, purchasingData, validatedReceipt, type PurchasingData } from './purchasing-fixture';
 
 /** Rândul din catalogul furnizorului cu codul lui, ca e-Factura să găsească articolul sigur (A1 4.3). */
@@ -36,17 +36,17 @@ interface XmlVat {
   readonly reason?: string;
 }
 
-function invoiceXml(
-  day: string,
-  number: string,
-  fiscalCode: string,
-  code: string,
-  qty: number,
-  price: number,
-  net: number,
-  vat: number,
-  tax: XmlVat = { category: 'S', pct: 21 },
-): string {
+/** O linie a furnizorului; fără cod, e-Factura o poartă numai cu denumirea. */
+interface XmlLine {
+  readonly name: string;
+  readonly code?: string;
+  readonly qty: number;
+  readonly price: number;
+  readonly net: number;
+}
+
+function invoiceXml(day: string, number: string, fiscalCode: string, lines: readonly XmlLine[], vat: number, tax: XmlVat = { category: 'S', pct: 21 }): string {
+  const net = lines.reduce((sum, line) => sum + line.net, 0);
   const reason = tax.reason === undefined ? '' : `<cbc:TaxExemptionReasonCode>${tax.reason}</cbc:TaxExemptionReasonCode>`;
   const scheme = '<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>';
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -60,11 +60,15 @@ function invoiceXml(
   <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="RON">${net.toFixed(2)}</cbc:TaxExclusiveAmount>
     <cbc:TaxInclusiveAmount currencyID="RON">${(net + vat).toFixed(2)}</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="RON">${(net + vat).toFixed(2)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
-  <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="H87">${qty}</cbc:InvoicedQuantity>
-    <cbc:LineExtensionAmount currencyID="RON">${net.toFixed(2)}</cbc:LineExtensionAmount>
-    <cac:Item><cbc:Name>Lanternă LED</cbc:Name><cac:SellersItemIdentification><cbc:ID>${code}</cbc:ID></cac:SellersItemIdentification>
+${lines
+  .map(
+    (line, i) => `  <cac:InvoiceLine><cbc:ID>${i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="H87">${line.qty}</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="RON">${line.net.toFixed(2)}</cbc:LineExtensionAmount>
+    <cac:Item><cbc:Name>${line.name}</cbc:Name>${line.code === undefined ? '' : `<cac:SellersItemIdentification><cbc:ID>${line.code}</cbc:ID></cac:SellersItemIdentification>`}
       <cac:ClassifiedTaxCategory><cbc:ID>${tax.category}</cbc:ID><cbc:Percent>${tax.pct}</cbc:Percent>${scheme}</cac:ClassifiedTaxCategory></cac:Item>
-    <cac:Price><cbc:PriceAmount currencyID="RON">${price}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
+    <cac:Price><cbc:PriceAmount currencyID="RON">${line.price}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>`,
+  )
+  .join('\n')}
 </Invoice>`;
 }
 
@@ -83,7 +87,8 @@ test('e-Factura încărcată în inbox se potrivește cu NIR-ul, se înregistrea
   const number = `E2E FA ${Date.now()}`;
   // Ziua facturii se citește o singură dată: jurnalul se caută în luna ei, și dacă rularea trece de miezul nopții.
   const day = todayRo();
-  const xml = invoiceXml(day, number, data.supplier.fiscalCode, code, 4, 25, Number(line.netAmountRon), Number(line.vatAmountRon));
+  const lantern = { name: 'Lanternă LED', code, qty: 4, price: 25, net: Number(line.netAmountRon) };
+  const xml = invoiceXml(day, number, data.supplier.fiscalCode, [lantern], Number(line.vatAmountRon));
 
   // Inbox-ul (a5-01): încărcarea XML-ului creează elementul „Gata”, cu articolul găsit sigur și NIR-ul propus.
   await page.goto('/achizitii/facturi/inbox');
@@ -163,14 +168,15 @@ test('e-Factura unui serviciu fără NIR sau comandă se înregistrează cu TVA-
   const code = `E2E-CHIRIE-${Date.now()}`;
   await catalogCode(page, { ...base, ...service }, service.baseUomId, code);
   const number = `E2E CH ${Date.now()}`;
-  const xml = invoiceXml(todayRo(), number, base.supplier.fiscalCode, code, 1, 1500, 1500, 0, { category: 'E', pct: 0, reason: 'VATEX-EU-135' });
+  const rent = { name: 'Chirie spațiu', code, qty: 1, price: 1500, net: 1500 };
+  const xml = invoiceXml(todayRo(), number, base.supplier.fiscalCode, [rent], 0, { category: 'E', pct: 0, reason: 'VATEX-EU-135' });
 
   await page.goto('/achizitii/facturi/inbox');
   await page
     .getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)')
     .setInputFiles({ name: 'chirie.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
   const detail = page.getByRole('region', { name: `Factura ${number}` });
-  const line = detail.getByRole('row', { name: /Lanternă LED/ });
+  const line = detail.getByRole('row', { name: /Chirie spațiu/ });
   await expect(line).toContainText('sigur');
   await expect(line).toContainText('Scutit');
   await expect(line).toContainText('VATEX-EU-135 · Scutire pentru operațiuni financiare și închirieri');
@@ -182,4 +188,53 @@ test('e-Factura unui serviciu fără NIR sau comandă se înregistrează cu TVA-
   await page.getByRole('button', { name: 'Validează factura' }).click();
   await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
   await expect(page.getByText('Validată', { exact: true })).toBeVisible();
+});
+
+test('liniile necunoscute din e-Factura se potrivesc împreună cu un articol, iar factura următoare vine gata (R312)', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+
+  const { supplier } = await purchasingData(page);
+  // Denumirile sunt ale rulării: învățate la alt furnizor, ar veni ca propunere, nu nepotrivite.
+  const stamp = Date.now();
+  const pastry = await newItem(page, `Patiserie E2E ${stamp}`, false);
+  const lines = [
+    { name: `Croissant ${stamp}`, qty: 10, price: 5, net: 50 },
+    { name: `Covrig ${stamp}`, qty: 20, price: 2.5, net: 50 },
+  ];
+  await page.goto('/achizitii/facturi/inbox');
+  const upload = async (number: string) => {
+    await page.getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)').setInputFiles({
+      name: 'patiserie.xml',
+      mimeType: 'text/xml',
+      buffer: Buffer.from(invoiceXml(todayRo(), number, supplier.fiscalCode, lines, 21), 'utf8'),
+    });
+    return page.getByRole('region', { name: `Factura ${number}` });
+  };
+
+  const detail = await upload(`E2E PT1 ${Date.now()}`);
+  await expect(detail.getByText('Potrivit parțial', { exact: true })).toBeVisible();
+  await expect(detail.getByText('nepotrivit')).toHaveCount(2);
+  await detail.getByRole('checkbox', { name: 'Alege toate liniile' }).check();
+  const form = detail.getByRole('group', { name: 'Potrivește liniile alese' });
+  await expect(form.getByRole('checkbox', { name: 'Ține minte pentru acest furnizor' })).toBeChecked();
+  await pick(page, form.locator('.variant-picker'), pastry.itemCode);
+  // UM-ul vine după citirea articolului; fără el potrivirea nu pleacă.
+  await expect(form.getByLabel('UM', { exact: true })).not.toHaveValue('');
+  await form.getByRole('button', { name: 'Potrivește', exact: true }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Liniile alese au fost potrivite.' })).toBeVisible();
+  await expect(detail.getByText('Gata', { exact: true })).toBeVisible();
+  await expect(detail.getByText('ales manual')).toHaveCount(2);
+  await expect(form).toHaveCount(0);
+
+  // Factura următoare, cu aceleași denumiri, vine gata singură și păstrează liniile furnizorului.
+  const next = await upload(`E2E PT2 ${Date.now()}`);
+  await expect(next.getByText('Gata', { exact: true })).toBeVisible();
+  await expect(next.getByText('după denumirea din catalogul furnizorului')).toHaveCount(2);
+  await next.getByRole('button', { name: 'Înregistrează factura' }).click();
+  await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
+  await expect(page.getByRole('row', { name: new RegExp(pastry.itemCode) })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Validează factura' }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
 });

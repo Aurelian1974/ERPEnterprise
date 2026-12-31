@@ -209,7 +209,11 @@ function SettingsForm({ initial, canSave }: { readonly initial: PurchaseSettings
               <span className="muted small block">{t('purch.cfg.freightItemHelp')}</span>
             </span>
             {canSave ? (
-              <VariantPicker value={draft.freightItem} onChange={(v) => set({ freightItem: v === undefined ? undefined : { id: v.id, label: v.label } })} />
+              <VariantPicker
+                kind="expense"
+                value={draft.freightItem}
+                onChange={(v) => set({ freightItem: v === undefined ? undefined : { id: v.id, label: v.label } })}
+              />
             ) : (
               <span>{draft.freightItem?.label ?? '—'}</span>
             )}

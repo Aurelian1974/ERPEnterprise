@@ -123,6 +123,12 @@ public sealed partial class UserIntegrationTests
         Assert.Equal(Names("comun", "firma", "nord", "magazin"), await VisibleItems(prefix, branchUser));
         Assert.Equal(Names("comun", "firma", "nord", "magazin"), await VisibleItems(prefix, locationUser));
         Assert.Equal(Names("comun", "firma", "sud", "depozit", "nord", "magazin"), await VisibleItems(prefix, database.AdminId));
+
+        // Selectorul comun al variantelor (R312) pastreaza aceeasi vizibilitate ca lista articolelor.
+        async Task<string[]> VisibleVariants(int userId) =>
+            [.. (await Send(new SearchItemVariants(prefix), userId)).Select(v => v.Name).Order(StringComparer.Ordinal)];
+        Assert.Equal(Names("comun", "firma", "nord", "magazin"), await VisibleVariants(branchUser));
+        Assert.Equal(Names("comun", "firma", "sud", "depozit", "nord", "magazin"), await VisibleVariants(database.AdminId));
         Assert.Equal(Names("comun"), (await Send(new SearchItems(Search: prefix, Owner: 1))).Items.Select(i => i.Name).ToArray());
         Assert.Equal(Names("nord", "magazin"), (await Send(new SearchItems(Search: prefix, OwnerBranchId: org.Branch1))).Items.Select(i => i.Name)
             .Order(StringComparer.Ordinal).ToArray());

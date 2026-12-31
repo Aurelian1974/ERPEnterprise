@@ -158,7 +158,7 @@ public static class PurchasingInfrastructureRegistration
 
 /// <summary>
 /// Codurile THROW ale Achizitiilor (02.04, A1 7): plaja 53000–53999, impartita pe parti (A1 53000–53099, A2 53100–53199, A3 53200–53299,
-/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi). A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi); A3.2 foloseste 53205, 53206, 53208, 53211 si 53213. A4.1 adauga 53301–53304, 53313, 53315–53317 (receptia); 53302, 53303 si 53313 le arunca handlerele.
+/// A4 53300–53449, A5 53450–53649, A6 53650–53799, A7 53800–53899). 53011–53015 sunt adaugate la implementarea A1.1, 53016–53017 la A1.2 (A1.3 nu adauga coduri noi), 53018 la R312. A3.1 adauga 53103–53104 si 53106 (aprobari, comune cu A2) si 53201–53213 (comenzi); A3.2 foloseste 53205, 53206, 53208, 53211 si 53213. A4.1 adauga 53301–53304, 53313, 53315–53317 (receptia); 53302, 53303 si 53313 le arunca handlerele.
 /// </summary>
 public sealed class PurchasingSqlErrors : ISqlErrorMap
 {
@@ -181,6 +181,7 @@ public sealed class PurchasingSqlErrors : ISqlErrorMap
         [53015] = (ErpErrorKind.Validation, "PURCH_INVALID_REFERENCE"),
         [53016] = (ErpErrorKind.Validation, "PURCH_INVALID_DATA"),
         [53017] = (ErpErrorKind.NotFound, "PURCH_NOT_FOUND"),
+        [53018] = (ErpErrorKind.Conflict, "PURCH_MATCH_RULE_DUPLICATE"),
         [53103] = (ErpErrorKind.Forbidden, "PURCH_APPROVER_NOT_ALLOWED"),
         [53104] = (ErpErrorKind.Conflict, "PURCH_APPROVAL_NOT_PENDING"),
         [53101] = (ErpErrorKind.Validation, PurchaseRequestErrorCodes.FieldRequired),

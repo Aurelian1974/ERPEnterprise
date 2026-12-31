@@ -23,6 +23,8 @@ BEGIN
     -- Un rand din catalogul furnizorului (02.04, A1 3.5). Furnizor inexistent sau varianta inexistenta: 53015; partener fara rol de furnizor: 53002;
     -- UM in afara setului articolului: 53005; acelasi cod activ in acelasi UM la alt rand: 53001; al doilea preferat pe varianta: 53003;
     -- randul lipseste: 53017; versiune diferita: 53014; nimic de identificat (fara cod, denumire si GTIN): 53016.
+    -- Codul se compara cu randurile cu aceeasi valabilitate (toate firmele sau firma), iar randul general si cu cele ale firmelor. Exceptie: randul invatat (Source = 3) numai pentru
+    -- o firma sta langa cel general, fiindca invatarea nu il schimba pe acesta pentru celelalte firme (usp_SupplierItem_Learn). Source 1 = scris de om, 2 = importat.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -54,7 +56,7 @@ BEGIN
         IF @SupplierCode IS NOT NULL AND EXISTS (
             SELECT 1 FROM purch.SupplierItem WITH (UPDLOCK, HOLDLOCK)
             WHERE PartnerId = @PartnerId AND IsActive = 1 AND SupplierCodeKey = @Key AND PurchaseUomId = @PurchaseUomId AND (@Id IS NULL OR Id <> @Id)
-              AND (CompanyId IS NULL OR @RowCompanyId IS NULL OR CompanyId = @RowCompanyId))
+              AND (CompanyKey = ISNULL(@RowCompanyId, 0) OR (CompanyId IS NULL AND @Source <> 3) OR (@RowCompanyId IS NULL AND Source <> 3)))
             THROW 53001, N'Acest cod al furnizorului este deja activ, în aceeași unitate de măsură; dezactivați întâi rândul vechi.', 1;
 
         IF @IsPreferred = 1 AND EXISTS (

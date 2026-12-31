@@ -5,8 +5,9 @@ namespace Erp.Purchasing.Application.Invoices;
 
 /// <summary>
 /// Ce scrie furnizorul în e-Factura pentru o linie din sursă: cantitatea și prețul pe unitatea de bază, valoarea și TVA-ul. Înlocuiesc cantitatea, prețul și cota sursei.
+/// Centrul de cost și proiectul sunt ale regulii pe denumire și se pun numai când sursa nu le are (A1 4.3, R312).
 /// </summary>
-public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBase, decimal NetAmount, EInvoiceLineVat Vat);
+public sealed record InvoiceLineOverride(decimal QtyBase, decimal NetPricePerBase, decimal NetAmount, EInvoiceLineVat Vat, int? CostCenterId = null, int? ProjectId = null);
 
 /// <summary>
 /// Generarea facturii din surse (A5 4.2, 4.3), comună asistentului (GenerateSupplierInvoice) și inbox-ului e-Factura (A5 4.1 pasul 6): liniile NIR-urilor și comenzilor alese,
@@ -68,8 +69,8 @@ public sealed class SupplierInvoiceGenerator(ISupplierInvoiceStore store, Suppli
             var taken = InvoiceLineQuantity.Taken(new InvoiceLineDraft(service ? InvoiceLineKind.Service : InvoiceLineKind.Goods, r.ItemVariantId, r.UomId, r.UomFactor, 0m,
                 given is null ? r.UnitPrice : given.NetPricePerBase * r.UomFactor, given is null ? r.DiscountPct : 0m, vat.VatRateId, vat.Percent,
                 vat.OperationType, vat.OperationType == "A-NOD" ? 0m : 100m,
-                fromReceipt ? PrecisionRounding.Amount(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), amounts) : 0m, r.CostCenterId,
-                r.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null, NonStockAssetKind: asset, ReceiptNetAmountRon: receiptNet), qtyBase, amounts);
+                fromReceipt ? PrecisionRounding.Amount(r.ReceiptVatPerBaseRon * Math.Min(qtyBase, r.PickQtyBase), amounts) : 0m, r.CostCenterId ?? given?.CostCenterId,
+                r.ProjectId ?? given?.ProjectId, r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, null, NonStockAssetKind: asset, ReceiptNetAmountRon: receiptNet), qtyBase, amounts);
             return given?.NetAmount is { } net ? taken with { KnownNetAmount = net } : taken;
         }).ToList();
         drafts.AddRange(manualLines ?? []);

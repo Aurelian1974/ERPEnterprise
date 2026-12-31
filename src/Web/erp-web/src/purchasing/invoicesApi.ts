@@ -185,6 +185,20 @@ export const INBOX_STATUS_LABEL: Record<number, TextKey> = {
   8: 'purch.inbox.status.8',
   9: 'purch.inbox.status.9',
 };
+/** Pasul care a găsit articolul liniei (`MatchStep` din Contracts, A1 4.3); 0 = ales de om. */
+export const MATCH_STEP_LABEL: Record<number, TextKey> = {
+  0: 'purch.inbox.step.0',
+  1: 'purch.inbox.step.1',
+  2: 'purch.inbox.step.2',
+  3: 'purch.inbox.step.3',
+  4: 'purch.inbox.step.4',
+  5: 'purch.inbox.step.5',
+  6: 'purch.inbox.step.6',
+  7: 'purch.inbox.step.7',
+  8: 'purch.inbox.step.8',
+  9: 'purch.inbox.step.9',
+  10: 'purch.inbox.step.10',
+};
 export const INBOX_STATUS_PILL: Record<number, string> = { 1: 'pill warn', 2: 'pill info', 3: 'pill ok', 4: 'pill off', 8: 'pill off', 9: 'pill bad' };
 
 /** Categoriile de TVA fără procent ale e-Facturii (UBL); la cota normală (S) se arată procentul. */
@@ -280,6 +294,9 @@ export const invoiceApi = {
   },
   async registerInbox(id: number) {
     return unwrap(await api.POST('/api/purchasing/inbox/{id}/register', { params: { path: { id } } }));
+  },
+  async matchInbox(body: components['schemas']['MatchInboxLines']) {
+    return unwrap(await api.POST('/api/purchasing/inbox/{id}/lines/match', { params: { path: { id: body.itemId } }, body }));
   },
   async refreshInbox(id: number) {
     return unwrap(await api.POST('/api/purchasing/inbox/{id}/refresh', { params: { path: { id } } }));

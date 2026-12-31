@@ -3,9 +3,12 @@ using System.Text;
 
 namespace Erp.Purchasing.Tests;
 
-/// <summary>O linie de e-Factura: codul și denumirea furnizorului, cantitatea și prețul net, categoria de TVA (UBL) și procentul ei.</summary>
-internal sealed record EInvoiceXmlLine(string Code, string Name, decimal Qty, decimal Price, decimal VatPct, string Category = "S")
+/// <summary>O linie de e-Factura: codul (gol: linie numai cu denumire) și denumirea furnizorului, cantitatea și prețul net, categoria de TVA (UBL) și procentul ei.</summary>
+internal sealed record EInvoiceXmlLine(string? Code, string Name, decimal Qty, decimal Price, decimal VatPct, string Category = "S")
 {
+    /// <summary>Unitatea de măsură, cod UN/ECE.</summary>
+    public string Unit { get; init; } = "H87";
+
     public decimal Net => decimal.Round(Qty * Price, 2, MidpointRounding.AwayFromZero);
 }
 
@@ -13,16 +16,17 @@ internal sealed record EInvoiceXmlLine(string Code, string Name, decimal Qty, de
 internal static class EInvoiceXml
 {
     public static string Invoice(string number, string fiscalCode, DateOnly date, IReadOnlyList<EInvoiceXmlLine> lines, string? reasonCode = null, string? reason = null,
-        string? order = null)
+        string? order = null, string typeCode = "380")
     {
         var body = new StringBuilder();
         for (var i = 0; i < lines.Count; i++)
         {
             var l = lines[i];
+            var code = l.Code is null ? string.Empty : $"<cac:SellersItemIdentification><cbc:ID>{l.Code}</cbc:ID></cac:SellersItemIdentification>";
             body.Append(CultureInfo.InvariantCulture, $"""
-                <cac:InvoiceLine><cbc:ID>{i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="H87">{Number(l.Qty)}</cbc:InvoicedQuantity>
+                <cac:InvoiceLine><cbc:ID>{i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="{l.Unit}">{Number(l.Qty)}</cbc:InvoicedQuantity>
                 <cbc:LineExtensionAmount currencyID="RON">{Money(l.Net)}</cbc:LineExtensionAmount>
-                <cac:Item><cbc:Name>{l.Name}</cbc:Name><cac:SellersItemIdentification><cbc:ID>{l.Code}</cbc:ID></cac:SellersItemIdentification>
+                <cac:Item><cbc:Name>{l.Name}</cbc:Name>{code}
                 <cac:ClassifiedTaxCategory><cbc:ID>{l.Category}</cbc:ID><cbc:Percent>{Number(l.VatPct)}</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
                 <cac:Price><cbc:PriceAmount currencyID="RON">{Number(l.Price)}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
                 """);
@@ -39,7 +43,7 @@ internal static class EInvoiceXml
             <?xml version="1.0" encoding="UTF-8"?>
             <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
                      xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
-              <cbc:ID>{number}</cbc:ID><cbc:IssueDate>{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
+              <cbc:ID>{number}</cbc:ID><cbc:IssueDate>{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}</cbc:IssueDate><cbc:InvoiceTypeCode>{typeCode}</cbc:InvoiceTypeCode><cbc:DocumentCurrencyCode>RON</cbc:DocumentCurrencyCode>
               {(order is null ? string.Empty : $"<cac:OrderReference><cbc:ID>{order}</cbc:ID></cac:OrderReference>")}
               <cac:AccountingSupplierParty><cac:Party><cac:PartyTaxScheme><cbc:CompanyID>RO{fiscalCode}</cbc:CompanyID></cac:PartyTaxScheme>
                 <cac:PartyLegalEntity><cbc:RegistrationName>Izvorul Carpaților SA</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>

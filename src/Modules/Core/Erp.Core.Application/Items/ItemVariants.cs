@@ -32,6 +32,9 @@ public sealed record ItemVariantSlotDto(byte Slot, int AttributeId, string Attri
 
 public sealed record ItemAllowedValueDto(byte Slot, int ValueId, string Code, string Name, string? ColorHex, int? GroupId, int SortOrder);
 
+/// <summary>O varianta activa gasita dupa text, stocabila sau nu (selectorul comun al articolelor).</summary>
+public sealed record ItemVariantOptionDto(int Id, string Code, string Name, int ItemId, string BaseUomCode, bool IsStockable);
+
 public sealed record ItemVariantPageDto(IReadOnlyList<ItemVariantItemDto> Variants, IReadOnlyList<ItemVariantSlotDto> Slots, IReadOnlyList<ItemAllowedValueDto> Allowed);
 
 public interface IItemVariantStore
@@ -46,6 +49,8 @@ public interface IItemVariantStore
 
     Task<ItemVariantPageDto> ListVariantsAsync(int itemId, CancellationToken ct);
 
+    Task<IReadOnlyList<ItemVariantOptionDto>> SearchVariantsAsync(string? search, bool? isStockable, int userId, int companyId, CancellationToken ct);
+
     Task<int> GenerateAsync(int itemId, int userId, CancellationToken ct);
 
     Task<EnsuredVariant> EnsureAsync(int itemId, int? value1, int? value2, int? value3, int userId, CancellationToken ct);
@@ -54,6 +59,14 @@ public interface IItemVariantStore
 
     Task MarkUsedAsync(int variantId, CancellationToken ct);
 }
+
+/// <summary>
+/// Cautarea variantelor dupa cuvinte (cod sau denumire) in firma curenta: toate articolele vizibile, numai cele stocabile sau numai cele nestocabile.
+/// Pe documentele de stoc se foloseste cautarea din Stocuri, care arata si stocul gestiunii.
+/// </summary>
+[Module("Core")]
+[RequiresPermission(CorePermissions.ItemView)]
+public sealed record SearchItemVariants(string? Search = null, bool? IsStockable = null) : IQuery<IReadOnlyList<ItemVariantOptionDto>>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemView)]
@@ -170,6 +183,12 @@ internal sealed class GetItemVariantsHandler(IItemVariantStore store, IOwnerAcce
         await owners.EnsureVisibleAsync(OwnedEntities.Item, request.ItemId, CorePermissions.ItemView, cancellationToken).ConfigureAwait(false);
         return await store.ListVariantsAsync(request.ItemId, cancellationToken).ConfigureAwait(false);
     }
+}
+
+internal sealed class SearchItemVariantsHandler(IItemVariantStore store, ICurrentContext context) : IQueryHandler<SearchItemVariants, IReadOnlyList<ItemVariantOptionDto>>
+{
+    public Task<IReadOnlyList<ItemVariantOptionDto>> Handle(SearchItemVariants request, CancellationToken cancellationToken) =>
+        store.SearchVariantsAsync(ItemRules.LikeText(request.Search), request.IsStockable, context.UserId, context.CompanyId, cancellationToken);
 }
 
 internal sealed class GenerateItemVariantsHandler(IItemVariantStore store, IOwnerAccess owners, ICurrentContext context, IAuditScope audit) : ICommandHandler<GenerateItemVariants, int>

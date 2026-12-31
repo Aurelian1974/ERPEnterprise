@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { signInFirstTime } from './helpers';
+import { pick, signInFirstTime } from './helpers';
 import { apiHeaders, company, purchasingData } from './purchasing-fixture';
 import { ensureSalesSettings, newCustomer, pickPartner, toast } from './sales-fixture';
 
@@ -161,24 +161,11 @@ async function model(page: Page, uomSetId = 1): Promise<{ readonly id: number; r
   return { id: item.id, code: detail.code, uomId: detail.baseUomId };
 }
 
-/** Alege un articol după cod, din lista cu căutare. */
-async function pick(page: Page, scope: Locator, code: string) {
-  await page.waitForLoadState('networkidle');
-  await scope.locator('.variant-picker .e-ddl').click();
-  const popup = page.locator('.e-ddl.e-popup.e-popup-open');
-  await expect(popup.locator('input.e-input-filter')).toBeFocused();
-  await page.keyboard.type(code, { delay: 30 });
-  await expect(popup.locator('li.e-item-focus')).toHaveCount(1);
-  await expect(popup.locator('li.e-item-focus')).toContainText(code);
-  await page.keyboard.press('Enter');
-  await expect(popup).toBeHidden();
-}
-
 /** Deschide grila documentului și alege modelul. */
 async function openGrid(page: Page, code: string) {
   await page.getByRole('button', { name: 'Adaugă pe grilă' }).click();
   const entry = page.getByRole('region', { name: 'Adăugarea liniilor pe grila de variante' });
-  await pick(page, entry, code);
+  await pick(page, entry.locator('.variant-picker'), code);
   const grid = entry.getByRole('group', { name: 'Grila de variante' });
   await expect(grid).toBeVisible();
   return { entry, grid };
@@ -323,14 +310,14 @@ test('Avizul de vânzare: UM-ul e la vedere, cel de bază rămâne și la altă 
   await expect(rows).toHaveCount(1);
   const uom = (row: number) => rows.nth(row).getByRole('combobox', { name: 'UM', exact: true });
   await expect(uom(0)).toHaveValue(String(shirt.uomId));
-  await pick(page, rows.nth(0), white);
+  await pick(page, rows.nth(0).locator('.variant-picker'), white);
   await expect(rows.nth(0).locator('.variant-picker input')).toHaveValue(new RegExp(`^${white} · `));
   await expect(uom(0)).toHaveValue(String(shirt.uomId));
   await expect(rows.nth(0).getByLabel('Cantitate')).toHaveValue('24');
 
   // Linia scrisă de mână: propune UM de bază; baxul se alege la vedere.
   await page.getByRole('button', { name: 'Adaugă articol', exact: true }).click();
-  await pick(page, rows.nth(1), red);
+  await pick(page, rows.nth(1).locator('.variant-picker'), red);
   await expect(uom(1)).toHaveValue(String(shirt.uomId));
   await uom(1).selectOption(String(box));
   await rows.nth(1).getByLabel('Cantitate').fill('2');
@@ -357,7 +344,7 @@ test('Proforma scrisă: UM-ul ales pe linie se salvează și rămâne la modific
   await pickPartner(page, page.locator('section.card').first(), customer.code, customer.name);
   const rows = page.locator('table.simple').first().locator('tbody tr');
   const uom = (row: number) => rows.nth(row).getByRole('combobox', { name: 'UM', exact: true });
-  await pick(page, rows.nth(0), red);
+  await pick(page, rows.nth(0).locator('.variant-picker'), red);
   await expect(uom(0)).toHaveValue(String(shirt.uomId));
   await uom(0).selectOption(String(box));
   await rows.nth(0).getByLabel('Cantitate').fill('2');
@@ -419,7 +406,7 @@ test('Factura cu livrare: liniile din grilă țin UM-ul de bază, iar pe linia s
   const uom = (row: number) => rows.nth(row).getByRole('combobox', { name: 'UM', exact: true });
   await expect(uom(0)).toHaveValue(String(shirt.uomId));
   await page.getByRole('button', { name: 'Adaugă articol', exact: true }).click();
-  await pick(page, rows.nth(1), `${shirt.code}-M-ROS`);
+  await pick(page, rows.nth(1).locator('.variant-picker'), `${shirt.code}-M-ROS`);
   await expect(uom(1)).toHaveValue(String(shirt.uomId));
   await uom(1).selectOption(String(box));
   await rows.nth(1).getByLabel('Cantitate').fill('2');

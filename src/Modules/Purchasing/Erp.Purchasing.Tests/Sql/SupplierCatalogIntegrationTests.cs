@@ -3,6 +3,7 @@ using Erp.Purchasing.Application;
 using Erp.Purchasing.Application.Catalog;
 using Erp.Purchasing.Application.Suppliers;
 using Erp.Purchasing.Contracts;
+using Erp.Testing.Sql;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -104,6 +105,42 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         Assert.Equal(mergedVariant, await Query<int>("SELECT ItemVariantId FROM purch.SupplierItem WHERE Id = @Id", new { duplicate.Id }));
     }
 
+    /// <summary>Articolul implicit al facturilor (R312) și cel de transport sunt numai nestocabile: trec pe articolul păstrat sau se golesc când el e de stoc.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Criteriu", "02.01-N5.5")]
+    public async Task Merging_items_moves_the_default_expense_item_and_the_freight_item_or_clears_them_when_the_kept_item_is_stocked(bool keptIsStocked)
+    {
+        var ((kept, _, _), (merged, _, _)) = (await NewVariant(), await NewVariant());
+        var items = await QueryList<int>("SELECT ItemId FROM core.ItemVariant WHERE Id IN (@kept, @merged) ORDER BY CASE Id WHEN @kept THEN 1 ELSE 2 END", new { kept, merged });
+        var supplier = await NewSupplier();
+        var freight = await Query<int?>("""
+            IF NOT EXISTS (SELECT 1 FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId) INSERT INTO purch.PurchaseSettings (CompanyId, CreatedBy) VALUES (@CompanyId, 1);
+            SELECT FreightItemVariantId FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId;
+            """, new { Database.CompanyId });
+        await Query<int>("""
+            UPDATE core.Item SET IsStockable = CASE WHEN Id = @Kept THEN @keptIsStocked ELSE 0 END WHERE Id IN (@Kept, @Merged);
+            INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, PaymentTermDays, LeadTimeDays, OrderChannel, IsBlocked, IsCritical, AutoEmailSupplier,
+                DefaultItemVariantId, CreatedBy)
+            VALUES (@CompanyId, @supplier, 'RON', 30, 7, 1, 0, 0, 1, @merged, 1), (@OtherCompanyId, @supplier, 'RON', 30, 7, 1, 0, 0, 1, @merged, 1);
+            UPDATE purch.PurchaseSettings SET FreightItemVariantId = @merged WHERE CompanyId = @CompanyId;
+            SELECT 1;
+            """, new { Kept = items[0], Merged = items[1], keptIsStocked, supplier, merged, Database.CompanyId, Database.OtherCompanyId });
+        try
+        {
+            await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergeItemPurchasing>(services)
+                .HandleAsync(new ArticolUnificat(items[0], items[1]) { MergedBy = 1 }, Ct));
+            int? expected = keptIsStocked ? null : kept;
+            Assert.Equal([expected, expected], await QueryList<int?>("SELECT DefaultItemVariantId FROM purch.SupplierTerms WHERE PartnerId = @supplier", new { supplier }));
+            Assert.Equal(expected, await Query<int?>("SELECT FreightItemVariantId FROM purch.PurchaseSettings WHERE CompanyId = @CompanyId", new { Database.CompanyId }));
+        }
+        finally
+        {
+            await Query<int>("UPDATE purch.PurchaseSettings SET FreightItemVariantId = @freight WHERE CompanyId = @CompanyId; SELECT 1;", new { freight, Database.CompanyId });
+        }
+    }
+
     [Fact]
     [Trait("Criteriu", "02.01-N5.4")]
     public async Task Merging_suppliers_moves_the_catalog_except_the_codes_the_kept_supplier_already_has()
@@ -125,6 +162,58 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { moved.Id }));
         Assert.Equal(merged, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { conflict.Id }));
         Assert.Equal(kept, await Query<int>("SELECT PartnerId FROM purch.SupplierItem WHERE Id = @Id", new { keptRow.Id }));
+    }
+
+    /// <summary>Regula celui unit cu un tipar deja activ la pastrat ramane pe cel unit; altfel pastratul ar avea acelasi tipar activ de doua ori (R312).</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-N5.4")]
+    public async Task Merging_suppliers_leaves_behind_the_rules_whose_pattern_the_kept_supplier_already_has()
+    {
+        var (kept, merged) = (await NewSupplier(), await NewSupplier());
+        var ((first, _, _), (second, _, _)) = (await NewVariant(), await NewVariant());
+        async Task<int> Rule(int partner, string pattern, int variant, bool isActive = true) =>
+            (await Send(new SaveMatchRule(null, partner, pattern, variant, 100, null, null, isActive, null))).Id;
+        var keptRule = await Rule(kept, "Chirie*", first);
+        var (conflict, inactive, moved) = (await Rule(merged, "CHIRIE*", second), await Rule(merged, "Chirie*", second, false), await Rule(merged, "Salubritate*", second));
+
+        await InTransaction(services => ActivatorUtilities.CreateInstance<Erp.Purchasing.Infrastructure.Events.MergePartnerPurchasing>(services)
+            .HandleAsync(new PartenerUnificat(kept, merged) { CompanyId = Database.CompanyId, MergedBy = 1 }, Ct));
+
+        Assert.Equal([(keptRule, kept, true), (conflict, merged, true), (inactive, kept, false), (moved, kept, true)], await QueryList<(int, int, bool)>(
+            "SELECT Id, PartnerId, IsActive FROM purch.SupplierItemMatchRule WHERE PartnerId IN (@kept, @merged) ORDER BY Id", new { kept, merged }));
+    }
+
+    /// <summary>
+    /// Migrarea 313 lasa activa, dintre regulile vechi cu acelasi tipar, pe cea care se aplica: articolul ei activ, apoi prioritatea, apoi prima scrisa. Celelalte tipare si
+    /// regulile inactive raman neatinse, iar indexul unic intra.
+    /// </summary>
+    [Fact]
+    public async Task The_migration_keeps_active_the_duplicate_rule_that_applies_today()
+    {
+        var (supplier, other) = (await NewSupplier(), await NewSupplier());
+        var ((closed, _, _), (open, _, _)) = (await NewVariant(), await NewVariant());
+        await Query<int>("""
+            UPDATE i SET IsActive = 0 FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @closed;
+            DROP INDEX UX_SupplierItemMatchRule_Pattern ON purch.SupplierItemMatchRule;
+            INSERT INTO purch.SupplierItemMatchRule (CompanyId, PartnerId, Pattern, PatternSearch, ItemVariantId, Priority, IsActive, CreatedBy)
+            VALUES (@C, @supplier, N'1', N'chirie*', @closed, 1, 1, 1), (@C, @supplier, N'2', N'chirie*', @open, 100, 1, 1), (@C, @supplier, N'3', N'chirie*', @open, 50, 1, 1),
+                   (@C, @supplier, N'4', N'chirie*', @open, 50, 1, 1), (@C, @supplier, N'5', N'chirie*', @open, 10, 0, 1), (@C, @supplier, N'6', N'paza*', @closed, 100, 1, 1),
+                   (@C, @other, N'7', N'chirie*', @open, 100, 1, 1);
+            SELECT 1;
+            """, new { C = Database.CompanyId, supplier, other, closed, open });
+
+        var script = await File.ReadAllTextAsync(Path.Combine(TestPaths.RepositoryRoot(), "src", "Modules", "Purchasing", "Erp.Purchasing.Infrastructure", "Database", "Migrations",
+            "2026.12.313_SupplierTerms_DefaultItem_EInvoiceInboxLine_CostCenter.sql"), Ct);
+        var batches = script.Split("\nGO", StringSplitOptions.TrimEntries).Where(b => b.Contains("purch.SupplierItemMatchRule", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, batches.Count);
+        foreach (var batch in batches)
+        {
+            await Query<int>(batch + "\nSELECT 1;");
+        }
+
+        Assert.Equal(["3", "6", "7"], await QueryList<string>("SELECT Pattern FROM purch.SupplierItemMatchRule WHERE PartnerId IN (@supplier, @other) AND IsActive = 1 ORDER BY Pattern",
+            new { supplier, other }));
+        Assert.Equal(1, await Query<int>("SELECT COUNT(*) FROM sys.indexes WHERE name = N'UX_SupplierItemMatchRule_Pattern' AND is_unique = 1"));
     }
 
     /// <summary>R151 (SQL-16c): unificarea cauta prin filtrul pe firme, deci randurile celorlalte firme trec si ele.</summary>
@@ -218,6 +307,57 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
         Assert.Equal("PURCH_SUPPLIER_ITEM_DUPLICATE", (await Refused(() => Send(new SetSupplierItemActive(firstRow.Id, true)))).Code);
     }
 
+    /// <summary>
+    /// Rândul învățat numai pentru o firmă stă lângă cel general cu același cod și UM, la salvare și la reactivare, din oricare parte. Rândul firmei scris de om nu, iar două rânduri cu
+    /// aceeași valabilitate nici atât.
+    /// </summary>
+    [Theory]
+    [Trait("Criteriu", "02.04-A1-A9")]
+    [InlineData(3, true)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    public async Task A_row_learned_for_one_company_stands_beside_the_general_one(byte source, bool isAccepted)
+    {
+        var supplier = await NewSupplier();
+        var (general, uom, _) = await NewVariant();
+        var (own, _, _) = await NewVariant();
+        async Task Check(Func<Task> action)
+        {
+            if (isAccepted)
+            {
+                await action();
+                return;
+            }
+
+            Assert.Equal("PURCH_SUPPLIER_ITEM_DUPLICATE", (await Refused(action)).Code);
+        }
+
+        var (forAll, forCompany) = (Item(supplier, general, uom, "AP-07", allCompanies: true), Item(supplier, own, uom, "ap -07") with { Source = source });
+        async Task SetOwn(bool active, int? id = null) =>
+            await Query<int>("UPDATE purch.SupplierItem SET IsActive = @active WHERE PartnerId = @supplier AND CompanyId IS NOT NULL AND (@id IS NULL OR Id = @id); SELECT 1;",
+                new { supplier, active, id });
+        // Rândul general lângă cel al firmei: scris, apoi pornit la loc.
+        var ownRow = (await Send(forCompany)).Id;
+        await Check(() => Send(forAll));
+        await SetOwn(false);
+        var generalRow = isAccepted ? await Query<int>("SELECT Id FROM purch.SupplierItem WHERE PartnerId = @supplier AND CompanyId IS NULL", new { supplier }) : (await Send(forAll)).Id;
+        await Send(new SetSupplierItemActive(generalRow, false));
+        await SetOwn(true);
+        await Check(() => Send(new SetSupplierItemActive(generalRow, true)));
+        // Rândul firmei lângă cel general, la fel.
+        await SetOwn(false);
+        await Send(new SetSupplierItemActive(generalRow, true));
+        await Check(() => Send(new SetSupplierItemActive(ownRow, true)));
+        await SetOwn(false);
+        await Check(() => Send(forCompany with { ItemVariantId = general }));
+
+        // Aceeași valabilitate: refuzat și la rândul învățat.
+        await SetOwn(false);
+        await Send(new SetSupplierItemActive(generalRow, false));
+        await SetOwn(true, ownRow);
+        Assert.Equal("PURCH_SUPPLIER_ITEM_DUPLICATE", (await Refused(() => Send(forCompany with { ItemVariantId = general }))).Code);
+    }
+
     [Fact]
     public async Task A_catalog_row_checks_the_supplier_role_the_variant_the_uom_set_and_one_preferred_supplier_per_variant()
     {
@@ -259,9 +399,8 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
             var before = await catalog.MatchAsync(Database.CompanyId, supplier, [withCode, nameOnly], Ct);
             Assert.All(before, r => Assert.Equal(MatchConfidence.None, r.Confidence));
 
-            await catalog.LearnAsync(Database.CompanyId, supplier, withCode, variant, baseUom, Ct);
-            await catalog.LearnAsync(Database.CompanyId, supplier, withCode, variant, baseUom, Ct);   // idempotent
-            await catalog.LearnAsync(Database.CompanyId, supplier, nameOnly, variant, baseUom, Ct);
+            await catalog.RememberAsync(Database.CompanyId, supplier, [withCode], new MatchMemory(variant, baseUom), Ct);
+            await catalog.RememberAsync(Database.CompanyId, supplier, [withCode, nameOnly], new MatchMemory(variant, baseUom), Ct);   // idempotent
 
             var after = await catalog.MatchAsync(Database.CompanyId, supplier, [withCode, nameOnly], Ct);
             Assert.Equal((variant, MatchStep.SupplierCodeAndUom, MatchConfidence.Certain), (after[0].ItemVariantId, after[0].Step, after[0].Confidence));
@@ -272,19 +411,29 @@ public sealed class SupplierCatalogIntegrationTests(PurchasingDatabase database)
             "SELECT SupplierCode, Source, CompanyId FROM purch.SupplierItem WHERE PartnerId = @supplier ORDER BY Id", new { supplier });
         Assert.Equal([("ZH-77", (byte)3, (int?)null), (null, (byte)3, null)], rows);
 
-        // Acelasi cod invatat la alta varianta, in acelasi UM, e refuzat: omul trebuie sa dezactiveze intai randul vechi.
+        // Acelasi cod, in acelasi UM, scris de om la alta varianta: invatarea e refuzata, omul trebuie sa dezactiveze intai randul lui.
         var (other, otherBase, _) = await NewVariant();
+        await Query<int>("UPDATE purch.SupplierItem SET Source = 1 WHERE PartnerId = @supplier; SELECT 1;", new { supplier });
         var conflict = await Assert.ThrowsAsync<SqlException>(() => InTransaction(services =>
-            services.GetRequiredService<ISupplierCatalog>().LearnAsync(Database.CompanyId, supplier, withCode, other, otherBase, Ct)));
+            services.GetRequiredService<ISupplierCatalog>().RememberAsync(Database.CompanyId, supplier, [withCode], new MatchMemory(other, otherBase), Ct)));
         Assert.Equal(53001, conflict.Number);
 
         // Fara tranzactia apelantului, invatarea e refuzata: randul s-ar salva fara evenimentul din outbox (SP-03).
         var outside = await Assert.ThrowsAsync<SqlException>(() => Query<int>("""
-            EXEC purch.usp_SupplierItem_Learn @CompanyId = @company, @PartnerId = @supplier, @SellerCode = N'ZH-78', @ItemVariantId = @variant,
-                @UomId = @uom, @ActorId = 1;
+            DECLARE @Lines purch.SupplierItemLearnList;
+            INSERT INTO @Lines (LineNumber, SellerCode, SupplierUomCode) VALUES (1, N'ZH-78', N'H87');
+            EXEC purch.usp_SupplierItem_Learn @CompanyId = @company, @PartnerId = @supplier, @ItemVariantId = @variant, @UomId = @uom, @Lines = @Lines, @ActorId = 1;
             SELECT 0;
             """, new { company = Database.CompanyId, supplier, variant, uom = baseUom }));
         Assert.Equal(53016, outside.Number);
+
+        // O linie fara cod si fara denumire opreste toata invatarea, cu liniile bune cu tot.
+        var before = await Query<int>("SELECT COUNT(*) FROM purch.SupplierItem WHERE PartnerId = @supplier;", new { supplier });
+        var unnamed = await Assert.ThrowsAsync<SqlException>(() => InTransaction(services =>
+            services.GetRequiredService<ISupplierCatalog>().RememberAsync(Database.CompanyId, supplier,
+                [new IncomingLine("ZH-79", null, null, "Zahăr brun", "H87", 1m, 5m, null), new IncomingLine(" ", null, null, "  ", "H87", 1m, 5m, null)], new MatchMemory(variant, baseUom), Ct)));
+        Assert.Equal(53016, unnamed.Number);
+        Assert.Equal(before, await Query<int>("SELECT COUNT(*) FROM purch.SupplierItem WHERE PartnerId = @supplier;", new { supplier }));
     }
 
     [Fact]

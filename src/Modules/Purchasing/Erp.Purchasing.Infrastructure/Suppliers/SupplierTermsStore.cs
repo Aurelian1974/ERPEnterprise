@@ -25,6 +25,6 @@ public sealed class SupplierTermsStore(IDbSession session) : ISupplierTermsStore
             t.Incoterm, t.IncotermPlace, t.TransportModeCode, t.TransactionNatureCode, t.DefaultWarehouseId, t.BuyerUserId,
             t.DefaultOrderTransactionTypeId, t.DefaultReceiptTransactionTypeId, t.DefaultInvoiceTransactionTypeId, t.OrderChannel,
             t.OrderEmail, RequiresOrder = (byte?)t.RequiresOrder, t.ReceiptTolerancePct, t.ReceiptMinShelfLifePct, t.IsBlocked, t.BlockReason,
-            t.IsCritical, t.Rating, t.Notes, t.RowVersion, ActorId = userId, t.ConfirmationRequired, t.AutoEmailSupplier,
+            t.IsCritical, t.Rating, t.Notes, t.RowVersion, ActorId = userId, t.ConfirmationRequired, t.AutoEmailSupplier, t.DefaultItemVariantId,
         }, ct));
 }

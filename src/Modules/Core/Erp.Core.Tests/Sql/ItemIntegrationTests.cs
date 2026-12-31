@@ -226,6 +226,29 @@ public sealed partial class PartnerIntegrationTests
         Assert.Equal("CORE_ENTITY_IN_USE", inUse.Code);
     }
 
+    /// <summary>R312: selectorul comun gaseste si articolele nestocabile, dupa cuvinte in orice ordine, si numai pe cele active.</summary>
+    [Fact]
+    public async Task Variants_are_found_by_words_with_stockable_expense_or_all_items()
+    {
+        var prefix = "Q" + Guid.NewGuid().ToString("N")[..6];
+        var goods = await Send(await NewItem(ItemCode(), prefix + " Pixuri albastre 100%"));
+        var expense = await Send(await NewItem(ItemCode(), prefix + " Rechizite albăstrele", type: 6, stockable: false));
+        await Send((await NewItem(ItemCode(), prefix + " Rechizite vechi", type: 6, stockable: false)) with { IsActive = false });
+
+        async Task<int[]> Found(string text, bool? stockable = null) =>
+            [.. (await Send(new SearchItemVariants(text, stockable))).Select(v => v.ItemId).Order()];
+        Assert.Equal(new[] { goods.Id, expense.Id }.Order(), await Found(prefix));
+        Assert.Equal([goods.Id], await Found(prefix, stockable: true));
+        Assert.Equal([expense.Id], await Found(prefix, stockable: false));
+        Assert.Equal([expense.Id], await Found("ALBASTRELE " + prefix.ToLowerInvariant()));
+        Assert.Equal([goods.Id], await Found(prefix + " 100%"));
+        Assert.Empty(await Found(prefix + " _ixuri"));
+
+        var option = Assert.Single(await Send(new SearchItemVariants(prefix, false)));
+        Assert.Equal((prefix + " Rechizite albăstrele", false), (option.Name, option.IsStockable));
+        Assert.Equal(option.Id, Assert.Single((await Send(new GetItemVariants(expense.Id))).Variants).Id);
+    }
+
     [Fact]
     public async Task Items_get_codes_validate_type_rules_and_are_found_by_name_code_or_barcode()
     {

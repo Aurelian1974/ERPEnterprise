@@ -7,8 +7,8 @@ BEGIN
     -- Datele din care handlerul completeaza liniile comenzii (02.04, A3 3.3), pentru toate perechile varianta–UM dintr-o cursa. @Items = tablou JSON
     -- {ItemVariantId, UomId}; UomId gol = UM-ul implicit de cumparare: cel din catalogul furnizorului pentru varianta, altfel UM-ul de cumparare al setului,
     -- altfel UM-ul de baza. Seturile: 1 pe pereche: factorul spre baza, cota si procentul TVA implicite ale articolului, daca articolul e stocabil, UM-ul
-    -- ales, codul furnizorului din catalog si termenul de livrare al catalogului; 2 conditiile furnizorului (termen de plata, moneda, termen implicit,
-    -- Incoterm, mod de transport, e-mail de comanda, canal, valoare minima, confirmare ceruta, blocat), 3 setarile A3 ale firmei, 4 cotele de TVA.
+    -- ales, codul furnizorului din catalog, termenul de livrare al catalogului si daca varianta si articolul ei sunt active; 2 conditiile furnizorului
+    -- (termen de plata, moneda, termen implicit, Incoterm, mod de transport, e-mail de comanda, canal, valoare minima, confirmare ceruta, blocat), 3 setarile A3 ale firmei, 4 cotele de TVA.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -21,7 +21,7 @@ BEGIN
            (SELECT TOP (1) iu.FactorToBase FROM core.v_ItemUom AS iu
             WHERE iu.ItemId = i.Id AND iu.UomId = ISNULL(x.UomId, ISNULL(si.PurchaseUomId, ISNULL(dp.UomId, i.BaseUomId)))) AS FactorToBase,
            si.SupplierItemCode, si.LeadTimeDays, si.MinOrderQty, si.OrderMultiple, si.PurchaseUomId AS CatalogUomId,
-           ps.InvoiceLineKind
+           ps.InvoiceLineKind, CAST(CASE WHEN v.IsActive = 1 AND i.IsActive = 1 THEN 1 ELSE 0 END AS bit) AS IsActive
     FROM @Req AS x
     JOIN core.ItemVariant AS v ON v.Id = x.ItemVariantId
     JOIN core.Item AS i ON i.Id = v.ItemId

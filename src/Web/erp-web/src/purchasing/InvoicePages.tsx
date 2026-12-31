@@ -15,6 +15,7 @@ import { GroupInvoiceMatches } from '../fixedAssets/GroupTransferPanels';
 import { CreditNotePanel } from './CreditNotePanel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
+import { InboxLines } from './InboxLines';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
@@ -33,7 +34,6 @@ import {
   MATCH_DECISION_LABEL,
   MATCH_RESULT_LABEL,
   SERVICE_LINE_KINDS,
-  VAT_CATEGORY_LABEL,
   fileToBase64,
   invoiceApi,
   invoiceKeys,
@@ -43,14 +43,13 @@ import {
   useInboxItem,
   useInvoice,
   useInvoices,
-  type InboxLine,
   type InvoiceDetail,
 } from './invoicesApi';
 import { LoadError } from '../components/LoadError';
 
 /**
  * Inbox-ul e-Factura (02.04, A5 4.1, ecranul a5-01): încărcarea manuală a XML-ului sau a arhivei ZIP din SPV, elementele de lucru cu furnizorul, totalul și starea potrivirii;
- * detaliul elementului ales arată liniile cu articolul găsit și sursa propusă, apoi înregistrarea ca factură, reluarea potrivirii sau ignorarea cu motiv.
+ * detaliul elementului ales arată liniile cu articolul găsit și sursa propusă (`InboxLines`, cu potrivirea lor), apoi înregistrarea ca factură, reluarea potrivirii sau ignorarea cu motiv.
  */
 export function InboxPage() {
   const [params, setParams] = useSearchParams();
@@ -61,6 +60,9 @@ export function InboxPage() {
   const permissions = useCurrentUser().data?.permissions ?? [];
   const canProcess = permissions.includes('Purch.Inbox.Process');
   const { run, error, setError, busy } = useServerAction(invoiceKeys.all, trailKeys.all);
+  const { round, leaveForms } = useDocumentForms<never>();
+  /** Acțiunile pleacă de la potrivirea salvată: una începută și nesalvată se pierde numai cu acordul utilizatorului (UI-18). */
+  const actOnSaved = (work: () => void) => leaveForms(undefined, work);
 
   const upload = async (file: File | undefined) => {
     if (file === undefined) return;
@@ -196,97 +198,38 @@ export function InboxPage() {
               <Link to={`/achizitii/facturi/${h.invoiceId}`}>{t('purch.inbox.openInvoice', { number: h.invoiceNumber ?? h.invoiceNo })}</Link>
             </p>
           )}
-          <table className="simple">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">{t('purch.inbox.col.supplierItem')}</th>
-                <th scope="col" className="num">
-                  {t('purch.invoice.col.qty')}
-                </th>
-                <th scope="col" className="num">
-                  {t('purch.invoice.col.price')}
-                </th>
-                <th scope="col">{t('purch.inbox.col.vat')}</th>
-                <th scope="col">{t('purch.inbox.col.item')}</th>
-                <th scope="col">{t('purch.inbox.col.source')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {detail.lines.map((l) => (
-                <tr key={l.id}>
-                  <td>{l.lineNo}</td>
-                  <td>
-                    {l.name} <span className="muted small">{l.sellerItemCode ?? l.gtin ?? ''}</span>
-                  </td>
-                  <td className="num">
-                    {qtyText(l.qty)} {l.uneceCode ?? ''}
-                  </td>
-                  <td className="num">{priceText(l.unitPrice)}</td>
-                  <td>
-                    <InboxLineVat line={l} />
-                  </td>
-                  <td>
-                    {l.itemVariantId === null ? (
-                      <span className="pill warn">{t('purch.inbox.unmatched')}</span>
-                    ) : (
-                      <>
-                        <strong>{l.variantCode}</strong> {l.variantName}{' '}
-                        <span className={l.confidence === 2 ? 'pill ok' : 'pill info'}>
-                          {t(l.confidence === 2 ? 'purch.inbox.certain' : 'purch.inbox.probable')}
-                        </span>
-                      </>
-                    )}
-                  </td>
-                  <td>{l.sourceNumber ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {h.partnerId === null && open && <p className="muted small">{t('purch.inbox.match.noPartner')}</p>}
+          <InboxLines
+            key={h.id}
+            round={round}
+            onMatched={() => setError(undefined)}
+            detail={detail}
+            canMatch={open && canProcess && h.partnerId !== null}
+            canRule={permissions.includes('Purch.SupplierItem.Manage')}
+          />
           {open && canProcess && (
             <div className="actions">
-              <button type="button" className="btn primary" disabled={busy} onClick={() => void register(h.id)}>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => actOnSaved(() => void register(h.id))}>
                 {t('purch.inbox.act.register')}
               </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => void run(() => invoiceApi.refreshInbox(h.id), 'purch.inbox.refreshed')}>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => actOnSaved(() => void run(() => invoiceApi.refreshInbox(h.id), 'purch.inbox.refreshed'))}
+              >
                 {t('purch.inbox.act.refresh')}
               </button>
               <IgnoreInbox
                 key={h.id}
                 busy={busy}
-                onIgnore={(reason, clear) => void run(() => invoiceApi.ignoreInbox(h.id, reason, false), 'purch.inbox.ignored', clear)}
+                onIgnore={(reason, clear) => actOnSaved(() => void run(() => invoiceApi.ignoreInbox(h.id, reason, false), 'purch.inbox.ignored', clear))}
               />
             </div>
           )}
         </section>
       )}
     </div>
-  );
-}
-
-/**
- * TVA-ul scris de furnizor pe linie (A5 4.7, R303): procentul sau categoria, motivul scutirii, avertizarea când articolul de stoc are altă cotă (rămâne cea a
- * furnizorului) și cota care lipsește din nomenclator, din cauza căreia factura nu se poate înregistra. La furnizorul din altă țară serverul nu trimite niciuna:
- * linia ia cota sursei sau a articolului.
- */
-function InboxLineVat({ line }: { readonly line: InboxLine }) {
-  const category = VAT_CATEGORY_LABEL[line.vatCategory];
-  const reason = [line.vatExemptionReasonCode, line.vatExemptionReason].filter((x) => x !== null).join(' · ');
-  return (
-    <>
-      {category === undefined ? `${qtyText(line.vatRatePct)}%` : t(category)}
-      {reason !== '' && <div className="muted small">{reason}</div>}
-      {!line.vatRateKnown && (
-        <div>
-          <span className="pill bad nowrap">{t('purch.inbox.vat.unknown')}</span>
-        </div>
-      )}
-      {line.itemVatRatePct !== null && (
-        <div>
-          <span className="pill warn nowrap">{t('purch.inbox.vat.itemRate', { pct: qtyText(line.itemVatRatePct) })}</span>
-        </div>
-      )}
-    </>
   );
 }
 

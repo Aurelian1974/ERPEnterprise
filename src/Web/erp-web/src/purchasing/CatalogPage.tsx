@@ -34,6 +34,8 @@ import {
   type SupplierItem,
   type UomMap,
 } from './catalogApi';
+import { CostTargetFields } from './CostTargetFields';
+import { PATTERN_LENGTH } from './inboxMatch';
 import { ImportRunner } from './ImportPanel';
 import { UomSelect } from './UomSelect';
 import { priceText, qtyText } from './pricesApi';
@@ -317,6 +319,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
                 {t('purch.cat.col.lastPrice')}
               </th>
               <th scope="col">{t('purch.cat.col.source')}</th>
+              <th scope="col">{t('purch.cat.col.scope')}</th>
               <th scope="col">{t('purch.cat.col.preferred')}</th>
               {canManage && (
                 <th scope="col">
@@ -347,6 +350,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
                 <td>
                   <span className={i.source === ItemSource.learned ? 'pill info' : 'pill'}>{t(SOURCE_LABEL[i.source] ?? 'purch.cat.source.1')}</span>
                 </td>
+                <td>{t(i.companyId === null ? 'purch.cat.scope.all' : 'purch.cat.scope.company')}</td>
                 <td>{i.isPreferred ? t('common.yes') : ''}</td>
                 {canManage && (
                   <td className="row-actions">
@@ -391,6 +395,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
               {t('purch.cat.col.sku')}
               {draft.id === null ? (
                 <VariantPicker
+                  kind="all"
                   value={draft.itemVariantId === null ? undefined : { id: draft.itemVariantId, label: draft.variantLabel }}
                   onChange={(v) =>
                     v !== undefined && v.id === draft.itemVariantId
@@ -418,7 +423,7 @@ function ItemsTab({ partnerId, canManage }: { readonly partnerId: number; readon
             </label>
             <label>
               {t('purch.cat.f.name')}
-              <input className="cell-input" maxLength={200} value={draft.supplierName} onChange={(e) => set({ supplierName: e.target.value })} />
+              <input className="cell-input" maxLength={300} value={draft.supplierName} onChange={(e) => set({ supplierName: e.target.value })} />
             </label>
             <label>
               GTIN
@@ -524,15 +529,28 @@ interface RuleDraft {
   readonly pattern: string;
   readonly variant: { id: number; label: string } | undefined;
   readonly priority: string;
+  readonly costCenterId: number | null;
+  readonly projectId: number | null;
   readonly isActive: boolean;
   readonly rowVersion: string | null;
 }
-const emptyRule: RuleDraft = { id: null, pattern: '', variant: undefined, priority: '100', isActive: true, rowVersion: null };
+const emptyRule: RuleDraft = {
+  id: null,
+  pattern: '',
+  variant: undefined,
+  priority: '100',
+  costCenterId: null,
+  projectId: null,
+  isActive: true,
+  rowVersion: null,
+};
 const draftOfRule = (r: MatchRule): RuleDraft => ({
   id: r.id,
   pattern: r.pattern,
   variant: { id: r.itemVariantId, label: `${r.variantCode} · ${r.variantName}` },
   priority: String(r.priority),
+  costCenterId: r.costCenterId,
+  projectId: r.projectId,
   isActive: r.isActive,
   rowVersion: r.rowVersion,
 });
@@ -564,8 +582,8 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
       pattern: draft.pattern.trim(),
       itemVariantId: draft.variant.id,
       priority: Number(draft.priority),
-      costCenterId: rule?.costCenterId ?? null,
-      projectId: rule?.projectId ?? null,
+      costCenterId: draft.costCenterId,
+      projectId: draft.projectId,
       isActive: draft.isActive,
       rowVersion: draft.rowVersion,
     };
@@ -604,6 +622,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
               <th scope="col" className="num">
                 {t('purch.cat.rule.priority')}
               </th>
+              <th scope="col">{t('purch.cat.rule.costTarget')}</th>
               <th scope="col">{t('purch.price.col.status')}</th>
               {canManage && <th scope="col" />}
             </tr>
@@ -619,6 +638,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
                   <div className="muted small">{r.variantName}</div>
                 </td>
                 <td className="num">{r.priority}</td>
+                <td>{[r.costCenterCode, r.projectCode].filter((x) => x !== null).join(' · ')}</td>
                 <td>{t(r.isActive ? 'purch.cat.rule.active' : 'purch.cat.rule.inactive')}</td>
                 {canManage && (
                   <td className="row-actions">
@@ -650,7 +670,7 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
               {t('purch.cat.rule.pattern')}
               <input
                 className="cell-input"
-                maxLength={200}
+                maxLength={PATTERN_LENGTH}
                 placeholder={t('purch.cat.rule.patternExample')}
                 value={draft.pattern}
                 aria-invalid={showErrors && draft.pattern.trim() === ''}
@@ -659,12 +679,13 @@ function RulesTab({ partnerId, canManage }: { readonly partnerId: number; readon
             </label>
             <label>
               {t('purch.cat.col.sku')}
-              <VariantPicker value={draft.variant} onChange={(v) => setDraft({ ...draft, variant: v })} />
+              <VariantPicker kind="all" value={draft.variant} onChange={(v) => setDraft({ ...draft, variant: v })} />
             </label>
             <label>
               {t('purch.cat.rule.priority')}
               <input className="cell-input num" inputMode="numeric" value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value })} />
             </label>
+            <CostTargetFields value={draft} saved={rule} onChange={(patch) => setDraft({ ...draft, ...patch })} />
             <label className="check">
               <input type="checkbox" checked={draft.isActive} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />
               {t('purch.cat.rule.active')}
@@ -810,7 +831,7 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
               {t('purch.cat.uom.supplierCode')}
               <input
                 className="cell-input"
-                maxLength={10}
+                maxLength={20}
                 value={draft.supplierCode}
                 aria-invalid={showErrors && draft.supplierCode.trim() === ''}
                 onChange={(e) => setDraft({ ...draft, supplierCode: e.target.value })}
@@ -834,7 +855,7 @@ function UomsTab({ partnerId, canManage }: { readonly partnerId: number; readonl
             </label>
             <label>
               {t('purch.cat.uom.scope')}
-              <VariantPicker value={draft.variant} onChange={(v) => setDraft({ ...draft, variant: v })} />
+              <VariantPicker kind="all" value={draft.variant} onChange={(v) => setDraft({ ...draft, variant: v })} />
             </label>
           </div>
           {showErrors && invalid && (

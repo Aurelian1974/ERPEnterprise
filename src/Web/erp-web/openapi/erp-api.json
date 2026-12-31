@@ -4847,6 +4847,65 @@
         }
       }
     },
+    "/api/core/variants": {
+      "get": {
+        "tags": [
+          "Core"
+        ],
+        "operationId": "SearchItemVariants",
+        "parameters": [
+          {
+            "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "IsStockable",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemVariantOptionDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/core/items/{id}/variants": {
       "get": {
         "tags": [
@@ -53625,6 +53684,39 @@
         }
       }
     },
+    "/api/purchasing/cost-targets": {
+      "get": {
+        "tags": [
+          "Purchasing"
+        ],
+        "operationId": "GetCostTargets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CostTargetDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/purchasing/supplier-uom-maps": {
       "get": {
         "tags": [
@@ -58018,24 +58110,15 @@
         }
       }
     },
-    "/api/purchasing/inbox/{id}/lines/{lineId}/match": {
+    "/api/purchasing/inbox/{id}/lines/match": {
       "post": {
         "tags": [
           "Purchasing"
         ],
-        "operationId": "MatchInboxLine",
+        "operationId": "MatchInboxLines",
         "parameters": [
           {
             "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "lineId",
             "in": "path",
             "required": true,
             "schema": {
@@ -58048,7 +58131,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MatchInboxLine"
+                "$ref": "#/components/schemas/MatchInboxLines"
               }
             }
           },
@@ -122770,6 +122853,30 @@
           }
         }
       },
+      "CostTargetDto": {
+        "required": [
+          "id",
+          "dimensionType",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dimensionType": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "CountFinalized": {
         "required": [
           "id",
@@ -141553,6 +141660,7 @@
           "vatAmount",
           "dueDate",
           "statusReason",
+          "rememberMatches",
           "lines"
         ],
         "type": "object",
@@ -141598,6 +141706,9 @@
               "null",
               "string"
             ]
+          },
+          "rememberMatches": {
+            "type": "boolean"
           },
           "lines": {
             "type": "array",
@@ -141720,12 +141831,18 @@
           "variantCode",
           "variantName",
           "uomId",
+          "uomCode",
           "matchStep",
           "confidence",
           "sourceLineType",
           "sourceDocumentId",
           "sourceLineId",
-          "sourceNumber"
+          "sourceNumber",
+          "itemId",
+          "costCenterId",
+          "costCenterCode",
+          "projectId",
+          "projectCode"
         ],
         "type": "object",
         "properties": {
@@ -141831,6 +141948,12 @@
             ],
             "format": "int32"
           },
+          "uomCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "matchStep": {
             "type": [
               "null",
@@ -141863,6 +141986,39 @@
             "format": "int64"
           },
           "sourceNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "costCenterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "projectId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "projectCode": {
             "type": [
               "null",
               "string"
@@ -147581,6 +147737,39 @@
           }
         }
       },
+      "ItemVariantOptionDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "itemId",
+          "baseUomCode",
+          "isStockable"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
+          "isStockable": {
+            "type": "boolean"
+          }
+        }
+      },
       "ItemVariantPageDto": {
         "required": [
           "variants",
@@ -151429,12 +151618,13 @@
       "MatchDecision": {
         "type": "integer"
       },
-      "MatchInboxLine": {
+      "MatchInboxLines": {
         "required": [
           "itemId",
-          "lineId",
+          "lineIds",
           "itemVariantId",
-          "uomId"
+          "uomId",
+          "remember"
         ],
         "type": "object",
         "properties": {
@@ -151442,15 +151632,41 @@
             "type": "integer",
             "format": "int64"
           },
-          "lineId": {
-            "type": "integer",
-            "format": "int64"
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           },
           "itemVariantId": {
             "type": "integer",
             "format": "int32"
           },
           "uomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "remember": {
+            "type": "boolean"
+          },
+          "pattern": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "costCenterId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "projectId": {
             "type": [
               "null",
               "integer"
@@ -151855,7 +152071,9 @@
           "variantName",
           "priority",
           "costCenterId",
+          "costCenterCode",
           "projectId",
+          "projectCode",
           "isActive",
           "rowVersion"
         ],
@@ -151893,12 +152111,24 @@
             ],
             "format": "int32"
           },
+          "costCenterCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "projectId": {
             "type": [
               "null",
               "integer"
             ],
             "format": "int32"
+          },
+          "projectCode": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "isActive": {
             "type": "boolean"
@@ -191969,6 +192199,13 @@
           "autoEmailSupplier": {
             "type": "boolean",
             "default": true
+          },
+          "defaultItemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -200381,6 +200618,19 @@
             "default": true
           },
           "partnerEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultItemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "defaultItemLabel": {
             "type": [
               "null",
               "string"

@@ -68,7 +68,8 @@ public sealed record GetSupplierPriceImportTemplate : IQuery<ImportFile>;
 /// <summary>
 /// Importa catalogul furnizorilor din Excel (A1 4.4). Randurile se valideaza ca in interfata (furnizor activ cu rol de furnizor, SKU activ, UM din setul
 /// articolului, aceleasi limite); un rand fara probleme se salveaza, celelalte se raporteaza. Reluarea fisierului actualizeaza randul existent (aceeasi
-/// varianta, cod si UM), nu il dubleaza. Acelasi cod activ in acelasi UM la alta varianta se respinge ca la salvarea manuala (53001). Confirm = false doar verifica.
+/// varianta, cod si UM; din mai multe, cel activ si general), nu il dubleaza. Acelasi cod activ in acelasi UM la alta varianta se respinge ca la salvarea manuala (53001).
+/// Confirm = false doar verifica.
 /// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.SupplierItemManage)]
@@ -207,15 +208,18 @@ internal sealed class ImportSupplierCatalogHandler(ISpreadsheetFiles files, ISup
             {
                 var key = ImportCells.CodeKey(item!.SupplierCode);
                 var activeRows = existing[partner!.Id].Where(e => e.IsActive).ToList();
-                var match = existing[partner.Id].FirstOrDefault(e => e.ItemVariantId == variantId && e.PurchaseUomId == uomId
-                    && ImportCells.CodeKey(e.SupplierCode) == key && (key.Length > 0 || string.Equals(e.SupplierName, item.SupplierName, StringComparison.OrdinalIgnoreCase)));
+                var match = existing[partner.Id].Where(e => e.ItemVariantId == variantId && e.PurchaseUomId == uomId
+                    && ImportCells.CodeKey(e.SupplierCode) == key && (key.Length > 0 || string.Equals(e.SupplierName, item.SupplierName, StringComparison.OrdinalIgnoreCase)))
+                    .OrderBy(e => !e.IsActive).ThenBy(e => e.CompanyId is not null).FirstOrDefault();
+                // Randul invatat numai pentru firma sta langa cel general, ca la salvarea manuala.
+                bool IsBeside(SupplierItemRow other) => match is { CompanyId: null } && other is { CompanyId: not null, Source: SupplierMatcher.LearnedSource };
                 if (key.Length > 0 && seen.Any(s => s.PartnerId == partner.Id && s.Key == key && s.UomId == uomId))
                 {
                     problem = seen.Any(s => s.PartnerId == partner.Id && s.Key == key && s.UomId == uomId && s.VariantId == variantId)
                         ? "Rândul apare de mai multe ori în fișier."
                         : "Același cod la furnizor, în aceeași unitate de măsură, apare la două variante în fișier.";
                 }
-                else if (key.Length > 0 && activeRows.Any(e => e.Id != match?.Id && ImportCells.CodeKey(e.SupplierCode) == key && e.PurchaseUomId == uomId))
+                else if (key.Length > 0 && activeRows.Any(e => e.Id != match?.Id && ImportCells.CodeKey(e.SupplierCode) == key && e.PurchaseUomId == uomId && !IsBeside(e)))
                 {
                     problem = "Acest cod al furnizorului este deja activ, în aceeași unitate de măsură, la altă variantă (53001); dezactivați întâi rândul vechi.";
                 }

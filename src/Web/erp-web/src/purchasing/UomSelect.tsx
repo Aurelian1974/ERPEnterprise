@@ -8,12 +8,15 @@ import { allowedUnits, itemUomIds } from './catalogApi';
 /**
  * Alegerea UM-ului unui articol: doar unitatile din setul lui (serverul refuza altele cu 53005); fara articol cunoscut, toate cele active. Cand articolul e cunoscut si UM-ul
  * nu e ales, se preia UM de baza al articolului (sau singura unitate permisa); linia goala apare doar cat nu se poate stabili nicio unitate. Cu un set de UM definit lista
- * ofera unitatile setului, iar utilizatorul poate alege alta decat cea de baza.
+ * ofera unitatile setului, iar utilizatorul poate alege alta decat cea de baza. `onSuggest` primeste separat UM-ul preluat, pentru ecranul care nu il socoteste
+ * o alegere a utilizatorului; cu `mustChoose` nu se preia nimic: UM-ul se alege de om.
  */
 export function UomSelect({
   itemId,
   value,
   onChange,
+  onSuggest = onChange,
+  mustChoose = false,
   disabled,
   invalid,
   label,
@@ -21,6 +24,8 @@ export function UomSelect({
   readonly itemId: number | null;
   readonly value: number | null;
   readonly onChange: (id: number | null) => void;
+  readonly onSuggest?: ((id: number) => void) | undefined;
+  readonly mustChoose?: boolean;
   readonly disabled?: boolean;
   readonly invalid?: boolean;
   readonly label: string;
@@ -33,15 +38,17 @@ export function UomSelect({
     (a, b) => Number(b.id === baseId) - Number(a.id === baseId),
   );
   const fallback =
-    itemId === null || item.data === undefined ? undefined : (units.find((u) => u.id === baseId)?.id ?? (units.length === 1 ? units[0]?.id : undefined));
-  const change = useRef(onChange);
+    mustChoose || itemId === null || item.data === undefined
+      ? undefined
+      : (units.find((u) => u.id === baseId)?.id ?? (units.length === 1 ? units[0]?.id : undefined));
+  const suggest = useRef(onSuggest);
   useEffect(() => {
-    change.current = onChange;
+    suggest.current = onSuggest;
   });
   // UI-19, exceptie: propunerea se scrie într-un efect fiindcă UM de bază vine cu articolul, citit după alegerea variantei. Fără dependențe, cât UM-ul lipsește:
   // două linii completate deodată pornesc de la aceeași ciornă, deci numai ultima propunere rămâne; cealaltă se reia.
   useEffect(() => {
-    if (value === null && fallback !== undefined && disabled !== true) change.current(fallback);
+    if (value === null && fallback !== undefined && disabled !== true) suggest.current(fallback);
   });
   return (
     <select

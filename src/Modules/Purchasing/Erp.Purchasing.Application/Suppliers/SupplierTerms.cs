@@ -13,7 +13,7 @@ public sealed record SupplierTermsDetail(int PartnerId, string PartnerName, stri
     int? DefaultWarehouseId, int? BuyerUserId, int? DefaultOrderTransactionTypeId, int? DefaultReceiptTransactionTypeId,
     int? DefaultInvoiceTransactionTypeId, byte OrderChannel, string? OrderEmail, RequiresOrderPolicy? RequiresOrder, decimal? ReceiptTolerancePct,
     decimal? ReceiptMinShelfLifePct, bool IsBlocked, string? BlockReason, bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion,
-    bool? ConfirmationRequired = null, bool AutoEmailSupplier = true, string? PartnerEmail = null);
+    bool? ConfirmationRequired = null, bool AutoEmailSupplier = true, string? PartnerEmail = null, int? DefaultItemVariantId = null, string? DefaultItemLabel = null);
 
 public interface ISupplierTermsStore
 {
@@ -36,7 +36,7 @@ public sealed record GetSupplierTermsList(bool OnlyBlocked = false) : IQuery<IRe
 
 /// <summary>
 /// Salveaza conditiile furnizorului (RowVersion gol = prima salvare). Blocarea si deblocarea cer Purch.Supplier.Block; blocarea cere motiv.
-/// Partenerul trebuie sa fie furnizor (53002).
+/// Partenerul trebuie sa fie furnizor (53002). DefaultItemVariantId = articolul nestocabil al liniilor necunoscute din e-Factura (A1 4.3 pasul 9; stocabil: 53016).
 /// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.SupplierTermsManage)]
@@ -46,7 +46,7 @@ public sealed record SaveSupplierTerms(int PartnerId, string CurrencyCode, short
     int? BuyerUserId, int? DefaultOrderTransactionTypeId, int? DefaultReceiptTransactionTypeId, int? DefaultInvoiceTransactionTypeId, byte OrderChannel,
     string? OrderEmail, RequiresOrderPolicy? RequiresOrder, decimal? ReceiptTolerancePct, decimal? ReceiptMinShelfLifePct, bool IsBlocked,
     string? BlockReason, bool IsCritical, byte? Rating, string? Notes, byte[]? RowVersion, bool? ConfirmationRequired = null,
-    bool AutoEmailSupplier = true) : ICommand<PurchasingSaved>;
+    bool AutoEmailSupplier = true, int? DefaultItemVariantId = null) : ICommand<PurchasingSaved>;
 
 internal sealed class SaveSupplierTermsValidator : AbstractValidator<SaveSupplierTerms>
 {

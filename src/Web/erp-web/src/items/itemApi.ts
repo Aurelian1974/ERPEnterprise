@@ -137,6 +137,16 @@ export async function findModels(search: string) {
   return page.items.map((i) => ({ text: `${i.code} · ${i.name}`, value: String(i.id) }));
 }
 
+/** Variantele active ale articolelor, stocabile sau nu; `isStockable` nedefinit = toate. Pe documentele de stoc se folosește căutarea din Stocuri. */
+export async function searchItemVariants(search: string, isStockable?: boolean): Promise<Schemas['ItemVariantOptionDto'][]> {
+  const text = search.trim();
+  return unwrap(
+    await api.GET('/api/core/variants', {
+      params: { query: { ...(text === '' ? {} : { Search: text }), ...(isStockable === undefined ? {} : { IsStockable: isStockable }) } },
+    }),
+  );
+}
+
 export const itemApi = {
   async save(body: SaveItem): Promise<Saved> {
     return body.id === null

@@ -12,12 +12,46 @@ public sealed record SupplierItemRow(int Id, int? CompanyId, int PartnerId, stri
     byte Source, bool IsActive, bool VariantIsActive, byte[] RowVersion);
 
 public sealed record MatchRuleDto(int Id, int PartnerId, string Pattern, int ItemVariantId, string VariantCode, string VariantName, int Priority,
-    int? CostCenterId, int? ProjectId, bool IsActive, byte[] RowVersion);
+    int? CostCenterId, string? CostCenterCode, int? ProjectId, string? ProjectCode, bool IsActive, byte[] RowVersion);
+
+/// <summary>Un centru de cost (DimensionType COST_CENTER) sau un proiect (PROJECT) al firmei, de ales pe regula de potrivire.</summary>
+public sealed record CostTargetDto(int Id, string DimensionType, string Code, string Name);
 
 public sealed record UomMapDto(int Id, int PartnerId, string SupplierUomCode, int? ItemVariantId, string? VariantCode, int UomId, string UomCode, byte[] RowVersion);
 
+/// <summary>
+/// O linie confirmata de om, asa cum se tine minte in catalogul furnizorului. Codul si unitatea ei (fara cod: denumirea si unitatea) o recunosc data viitoare;
+/// unitatea goala = linia vine fara unitate.
+/// </summary>
+public sealed record LearnedLine(string? SellerCode, string? SupplierName, string? SupplierNameSearch, string? Gtin, string SupplierUomCode)
+{
+    // Lungimile coloanelor SupplierItem.SupplierCode, SupplierItem.Gtin si SupplierItemUnit.SupplierUomCode.
+    private const int CodeLength = 60;
+    private const int GtinLength = 14;
+    private const int UnitLength = 20;
+
+    public static LearnedLine Of(IncomingLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return new(Code(line), Cut(line.Name), Cut(SupplierMatcher.CatalogName(line.Name)), Kept(line.Gtin, GtinLength), Unit(line));
+    }
+
+    // Codul mai lung decat coloana lui nu se tine minte taiat (ar fi alt cod): linia se invata si se recunoaste dupa denumire. Denumirea se taie.
+    internal static string? Code(IncomingLine line) => Kept(line.SellerCode, CodeLength);
+
+    internal static string Unit(IncomingLine line) => Kept(line.UomCode, UnitLength)?.ToUpperInvariant() ?? string.Empty;
+
+    private static string? Kept(string? code, int length) => code?.Trim() is { Length: > 0 } text && text.Length <= length ? text : null;
+
+    private static string? Cut(string? name) => name?.Trim() is { Length: > 0 } text ? text[..Math.Min(text.Length, SupplierMatcher.CatalogNameLength)] : null;
+}
+
 /// <summary>Datele unui rand de catalog care intra in evenimentul CatalogFurnizorModificat.</summary>
-public sealed record SupplierItemEvent(int PartnerId, int ItemVariantId, string? SupplierCode, int PurchaseUomId, bool IsPreferred, bool IsActive);
+public sealed record SupplierItemEvent(int PartnerId, int ItemVariantId, string? SupplierCode, int PurchaseUomId, bool IsPreferred, bool IsActive)
+{
+    public CatalogFurnizorModificat ToIntegrationEvent(ICurrentContext context) =>
+        new(PartnerId, ItemVariantId, SupplierCode, PurchaseUomId, IsPreferred, IsActive) { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId };
+}
 
 public interface ISupplierCatalogStore
 {
@@ -32,6 +66,8 @@ public interface ISupplierCatalogStore
 
     Task<IReadOnlyList<MatchRuleDto>> ListRulesAsync(int companyId, int partnerId, CancellationToken ct);
 
+    Task<IReadOnlyList<CostTargetDto>> ListCostTargetsAsync(int companyId, CancellationToken ct);
+
     Task<PurchasingSaved> SaveRuleAsync(int companyId, SaveMatchRule rule, string patternSearch, int userId, CancellationToken ct);
 
     Task DeleteRuleAsync(int companyId, int id, CancellationToken ct);
@@ -42,11 +78,11 @@ public interface ISupplierCatalogStore
 
     Task DeleteUomMapAsync(int id, CancellationToken ct);
 
-    /// <summary>Datele de potrivire ale furnizorului, pentru codurile din liniile date (codurile cumparatorului si GTIN-urile).</summary>
-    Task<SupplierMatchData> LoadMatchDataAsync(int companyId, int partnerId, IReadOnlyCollection<string> codes, CancellationToken ct);
+    /// <summary>Datele de potrivire ale furnizorului, pentru codurile din liniile date (codurile cumparatorului si GTIN-urile) si denumirile lor normalizate.</summary>
+    Task<SupplierMatchData> LoadMatchDataAsync(int companyId, int partnerId, IReadOnlyCollection<string> codes, IReadOnlyCollection<string> names, CancellationToken ct);
 
-    Task LearnAsync(int companyId, int partnerId, string? sellerCode, string? supplierName, string? supplierNameSearch, string? gtin, int itemVariantId,
-        int uomId, int userId, CancellationToken ct);
+    /// <summary>Scrie randurile invatate ale liniilor si le inlocuieste pe cele vechi ale lor (alt articol sau alt UM); le intoarce pe cele dezactivate.</summary>
+    Task<IReadOnlyList<SupplierItemEvent>> LearnAsync(int companyId, int partnerId, int itemVariantId, int uomId, IReadOnlyList<LearnedLine> lines, int userId, CancellationToken ct);
 
     Task<IReadOnlyList<SupplierItemDto>> ListForVariantAsync(int companyId, int itemVariantId, CancellationToken ct);
 }
@@ -77,12 +113,21 @@ public sealed record SetSupplierItemActive(int Id, bool IsActive) : ICommand<boo
 [RequiresPermission(PurchasingPermissions.SupplierTermsView)]
 public sealed record GetMatchRules(int PartnerId) : IQuery<IReadOnlyList<MatchRuleDto>>;
 
+/// <summary>Centrele de cost si proiectele valabile azi in firma curenta, pentru cine scrie regulile (lista din Nucleu cere dreptul de administrare a dimensiunilor).</summary>
+[Module(PurchasingModule.Code)]
+[RequiresPermission(PurchasingPermissions.SupplierItemManage)]
+public sealed record GetCostTargets : IQuery<IReadOnlyList<CostTargetDto>>;
+
 /// <summary>Salveaza o regula de potrivire pe denumire; tiparul are * pentru orice text (53007 pentru tipar gol sau fara text fix).</summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.SupplierItemManage)]
 [Audited("Purch.SupplierItemMatchRule.Save")]
 public sealed record SaveMatchRule(int? Id, int PartnerId, string Pattern, int ItemVariantId, int Priority, int? CostCenterId, int? ProjectId, bool IsActive,
-    byte[]? RowVersion) : ICommand<PurchasingSaved>;
+    byte[]? RowVersion) : ICommand<PurchasingSaved>
+{
+    /// <summary>Prioritatea regulii noi; numarul mai mic se incearca intai.</summary>
+    public const int DefaultPriority = 100;
+}
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.SupplierItemManage)]
@@ -181,8 +226,7 @@ internal sealed class SetSupplierItemActiveHandler(ISupplierCatalogStore store, 
     {
         var item = await store.SetItemActiveAsync(context.CompanyId, request.Id, request.IsActive, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierItem", request.Id, new { request.IsActive });
-        await outbox.EnqueueAsync(new CatalogFurnizorModificat(item.PartnerId, item.ItemVariantId, item.SupplierCode, item.PurchaseUomId, item.IsPreferred,
-            item.IsActive) { CompanyId = context.CompanyId, CorrelationId = context.CorrelationId }, cancellationToken).ConfigureAwait(false);
+        await outbox.EnqueueAsync(item.ToIntegrationEvent(context), cancellationToken).ConfigureAwait(false);
         return true;
     }
 }
@@ -191,6 +235,12 @@ internal sealed class GetMatchRulesHandler(ISupplierCatalogStore store, ICurrent
 {
     public Task<IReadOnlyList<MatchRuleDto>> Handle(GetMatchRules request, CancellationToken cancellationToken) =>
         store.ListRulesAsync(context.CompanyId, request.PartnerId, cancellationToken);
+}
+
+internal sealed class GetCostTargetsHandler(ISupplierCatalogStore store, ICurrentContext context) : IQueryHandler<GetCostTargets, IReadOnlyList<CostTargetDto>>
+{
+    public Task<IReadOnlyList<CostTargetDto>> Handle(GetCostTargets request, CancellationToken cancellationToken) =>
+        store.ListCostTargetsAsync(context.CompanyId, cancellationToken);
 }
 
 internal sealed class SaveMatchRuleHandler(ISupplierCatalogStore store, ICurrentContext context, IAuditScope audit) : ICommandHandler<SaveMatchRule, PurchasingSaved>
@@ -269,17 +319,42 @@ public sealed class SupplierCatalogService(ISupplierCatalogStore catalogStore, I
 
         var codes = lines.SelectMany(l => new[] { l.BuyerCode, l.Gtin }).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!.Trim())
             .Distinct(StringComparer.Ordinal).ToList();
-        var data = await catalogStore.LoadMatchDataAsync(companyId, partnerId, codes, ct).ConfigureAwait(false);
+        var names = lines.Select(l => SupplierMatcher.CatalogName(l.Name)).Where(n => n.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        var data = await catalogStore.LoadMatchDataAsync(companyId, partnerId, codes, names, ct).ConfigureAwait(false);
         return lines.Select(l => SupplierMatcher.Match(l, data)).ToList();
     }
 
-    public async Task LearnAsync(int companyId, int partnerId, IncomingLine line, int itemVariantId, int uomId, CancellationToken ct)
+    public async Task RememberAsync(int companyId, int partnerId, IReadOnlyList<IncomingLine> lines, MatchMemory memory, CancellationToken ct)
     {
-        var name = SupplierMatcher.Normalize(line.Name);
-        await catalogStore.LearnAsync(companyId, partnerId, string.IsNullOrWhiteSpace(line.SellerCode) ? null : line.SellerCode.Trim(),
-            string.IsNullOrWhiteSpace(line.Name) ? null : line.Name.Trim(), name.Length == 0 ? null : name,
-            string.IsNullOrWhiteSpace(line.Gtin) ? null : line.Gtin.Trim(), itemVariantId, uomId, context.UserId, ct).ConfigureAwait(false);
-        await outbox.EnqueueAsync(new CatalogFurnizorModificat(partnerId, itemVariantId, string.IsNullOrWhiteSpace(line.SellerCode) ? null : line.SellerCode.Trim(),
-            uomId, false, true) { CompanyId = companyId, CorrelationId = context.CorrelationId }, ct).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(memory);
+        if (memory.Pattern is { } text)
+        {
+            var pattern = SupplierMatcher.Normalize(text);
+            var rule = (await catalogStore.ListRulesAsync(companyId, partnerId, ct).ConfigureAwait(false))
+                .OrderByDescending(r => r.IsActive).FirstOrDefault(r => SupplierMatcher.Normalize(r.Pattern) == pattern);
+            await catalogStore.SaveRuleAsync(companyId, new SaveMatchRule(rule?.Id, partnerId, text.Trim(), memory.ItemVariantId, rule?.Priority ?? SaveMatchRule.DefaultPriority,
+                memory.CostCenterId, memory.ProjectId, true, rule?.RowVersion), pattern, context.UserId, ct).ConfigureAwait(false);
+            return;
+        }
+
+        await LearnAsync(companyId, partnerId, lines, memory, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Scrie in catalog liniile alese, intr-un singur apel; evenimentul pleaca o data pe cod (toate liniile fara cod au acelasi).</summary>
+    private async Task LearnAsync(int companyId, int partnerId, IReadOnlyList<IncomingLine> lines, MatchMemory memory, CancellationToken ct)
+    {
+        var learned = lines.Select(LearnedLine.Of).ToList();
+        foreach (var replaced in await catalogStore.LearnAsync(companyId, partnerId, memory.ItemVariantId, memory.UomId, learned, context.UserId, ct).ConfigureAwait(false))
+        {
+            await outbox.EnqueueAsync(replaced.ToIntegrationEvent(context), ct).ConfigureAwait(false);
+        }
+
+        foreach (var code in learned.Select(l => l.SellerCode).DistinctBy(SupplierMatcher.CodeKey))
+        {
+            await outbox.EnqueueAsync(new CatalogFurnizorModificat(partnerId, memory.ItemVariantId, code, memory.UomId, false, true)
+            {
+                CompanyId = companyId, CorrelationId = context.CorrelationId,
+            }, ct).ConfigureAwait(false);
+        }
     }
 }

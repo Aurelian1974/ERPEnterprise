@@ -76,7 +76,7 @@ Convențiile comune tabelelor `purch` sunt cele din A1 §3. Serii de numere: `FF
 | `InvoiceId` | Factura creată sau legată |
 | `ReceivedAt`, `AssignedUserId` | Momentul descărcării; contabilul de furnizori responsabil (după furnizor sau după firmă) |
 
-Linia: `LineNo`, `SellerItemCode`, `BuyerItemCode`, `Gtin`, `Name`, `UneceCode`, `Qty`, `UnitPrice`, `NetAmount`, `VatCategory` (S, AE, K, G, Z, E, O), `VatRatePct`, `VatExemptionReasonCode` și `VatExemptionReason` (motivul scutirii din XML, `BT-121` și `BT-120`; doar se arată, R303), apoi rezultatul potrivirii: `ItemVariantId`, `UomId`, `MatchStep` (1–7 din A1 §4.3), `Confidence` (1 sigură, 2 probabilă, 0 fără), `SourceLineType`, `SourceLineId` (linia de NIR sau de comandă propusă).
+Linia: `LineNo`, `SellerItemCode`, `BuyerItemCode`, `Gtin`, `Name`, `UneceCode`, `Qty`, `UnitPrice`, `NetAmount`, `VatCategory` (S, AE, K, G, Z, E, O), `VatRatePct`, `VatExemptionReasonCode` și `VatExemptionReason` (motivul scutirii din XML, `BT-121` și `BT-120`; doar se arată, R303), apoi rezultatul potrivirii: `ItemVariantId`, `UomId`, `MatchStep` (pasul din A1 §4.3: 1–7; 8 = pasul 6b, 9 = pasul 8, 10 = pasul 9; gol = ales de om), `Confidence` (0 fără, 1 probabilă, 2 sigură), `SourceLineType`, `SourceLineId` (linia de NIR sau de comandă propusă), `CostCenterId` și `ProjectId` (ale regulii pe denumire, R312).
 
 ### 3.2 Factura (`SupplierInvoice`)
 
@@ -149,10 +149,10 @@ Setările existente din A1 folosite aici: `RequiresOrder`, `RequiresOrderAboveAm
 
 1. Jobul din 02.14 descarcă mesajele noi din SPV și publică `EFacturaPrimita` v1 (indexul, CUI-ul cumpărătorului, fișierul XML). A5 creează `EInvoiceInboxItem` în starea Nou, idempotent pe `SpvIndexNo`.
 2. **Identificarea furnizorului** după CUI. Fără partener: elementul arată „Furnizor nou” și butonul „Creează partenerul” (datele din XML, completate din registrul ANAF prin 02.14).
-3. **Potrivirea liniilor** cu cascada din A1 §4.3 (`EInvoiceAutoMatch = 1`). Fiecare linie arată pasul și încrederea.
+3. **Potrivirea liniilor** cu cascada din A1 §4.3 (`EInvoiceAutoMatch = 1`). Fiecare linie arată pasul și încrederea. Una sau mai multe linii se potrivesc sau se corectează și din ecran (R312, A1 §4.3); articolul „probabil” e numai o propunere, deci factura nu se înregistrează până nu e confirmat.
 4. **Propunerea surselor**, în ordine: NIR-urile nefacturate ale furnizorului citate în `DespatchReference` sau cu aceleași variante și cantități; comanda citată în `OrderReference`; altfel NIR-urile nefacturate ale furnizorului din ultimele 60 de zile cu aceleași variante. Propunerea e o legătură pe linie (`SourceLineId`), confirmată de om dacă nu e sigură.
 5. **Factura deja înregistrată** (de pe hârtie sau PDF, cu `EInvoiceStatus = 5`): dacă există o factură validată cu același furnizor și aceeași cheie de număr, elementul se leagă de ea (nu se creează alta), factura trece în `EInvoiceStatus = 4`, iar F3 primește `FacturaPrimitaSPV` (F3 §3.8). Diferențele de total între XML și înregistrare se arată și cer o decizie (stornare și reînregistrare, dacă XML-ul e corect).
-6. **Elementul „Gata”** (toate liniile sigure, surse găsite, totalurile egale): cu `EInvoiceAutoDraft = 1` factura se creează direct ca ciornă `FF-EF`; altfel contabilul o creează cu „Înregistrează”. **Hotărât de Aurelian (31.12.2026; de făcut, R312):** linia de cheltuială (articol nestocabil) potrivită sigur nu mai cere sursă, deci factura de chirie sau de energie trece și ea în „Gata”; linia de marfă fără NIR și fără comandă ține în continuare factura în „Potrivit parțial”.
+6. **Elementul „Gata”** (toate liniile sigure, surse găsite, totalurile egale): cu `EInvoiceAutoDraft = 1` factura se creează direct ca ciornă `FF-EF`; altfel contabilul o creează cu „Înregistrează”. **Hotărât de Aurelian (31.12.2026, R312):** linia de cheltuială (articol nestocabil) potrivită sigur nu mai cere sursă, deci factura de chirie sau de energie trece și ea în „Gata”; linia de marfă fără NIR și fără comandă ține în continuare factura în „Potrivit parțial”. Nota de credit nu ajunge în „Gata”: se înregistrează din factura sau returul ei. După o potrivire din ecran, ciorna se face cu „Înregistrează”, nu singură.
 7. **Ignorarea**: dublură, factură care nu privește firma (alt punct de lucru cu CUI-ul nostru, gestionat în altă bază), factură de test. Motivul e obligatoriu, elementul rămâne.
 8. **Respingerea comercială**: legea nu permite cumpărătorului să „respingă” o e-Factura în SPV; dacă factura e greșită, A5 o marchează „Respins comercial”, trimite furnizorului emailul de contestare (outbox Nucleu) și așteaptă nota de credit sau factura corectă. Factura greșită se înregistrează totuși, dacă furnizorul nu o stornează în aceeași lună, ca registrul de TVA să corespundă RO e-TVA (C4), cu plata blocată (decizia 2).
 
@@ -432,7 +432,7 @@ Comenzi interne A5 (MediatR): `ImportEInvoice` (din eveniment), `RematchInboxIte
 | Tabel | Cheie primară | Chei unice / străine principale | Indecși suplimentari |
 | --- | --- | --- | --- |
 | `purch.EInvoiceInboxItem` | `Id bigint` | UX `(CompanyId, SpvIndexNo)`; FK `PartnerId`, `InvoiceId`, `XmlFileId` | `(CompanyId, Status, ReceivedAt) INCLUDE (PartnerId, TotalAmount)`; `(SupplierFiscalCode, InvoiceNoKey)` |
-| `purch.EInvoiceInboxLine` | `Id bigint` | UQ `(ItemId, LineNo)`; FK `ItemId`, `ItemVariantId`, `UomId` | — |
+| `purch.EInvoiceInboxLine` | `Id bigint` | UQ `(ItemId, LineNo)`; FK `ItemId`, `ItemVariantId`, `UomId`, `CostCenterId`, `ProjectId` | — |
 | `purch.SupplierInvoice` | `Id bigint` | UX `(CompanyId, Number) WHERE Number IS NOT NULL`; UX `(CompanyId, PartnerId, SupplierDocKey, DocKind, FiscalYear) WHERE Status <> 9 AND IsInternalReversal = 0`; FK `TransactionTypeId`, `PartnerId`, `CurrencyCode`, `ReversedInvoiceId`, `InboxItemId` | `(CompanyId, Status, DocumentDate) INCLUDE (PartnerId, TotalAmountRon, MatchStatus)`; `(PartnerId, DocumentDate)` |
 | `purch.SupplierInvoiceLine` | `Id bigint` | UQ `(InvoiceId, LineNo)`; FK `InvoiceId`, `ItemVariantId`, `UomId`, `VatRateId`, `CostCenterId`, `ProjectId` | `(ItemVariantId) INCLUDE (InvoiceId, QtyBase, NetAmountRon)` |
 | `purch.SupplierInvoiceLineSplit` | `Id bigint` | FK `LineId`, `CostCenterId`, `ProjectId`; `CHECK ((Pct IS NULL) <> (Amount IS NULL))` | `(LineId)` |
@@ -492,6 +492,7 @@ Proceduri: `purch.usp_EInvoiceInbox_Import` (idempotent pe index, liniile din TV
 | 53415 | `PURCH_INVOICE_DIFFERENCE_UNDECIDED` | 409 | Deblocarea plății cu diferențe încă nedecise |
 | 53416 | `PURCH_INVOICE_DATE_INVALID` | 400 | Data facturii în viitor sau data contabilă înaintea datei facturii |
 | 53417 | `PURCH_INBOX_PARTNER_UNKNOWN` | 409 | Înregistrarea unui element din inbox fără partener creat |
+| — | `PURCH_INBOX_MATCH_NOT_KEPT` | 409 | Potrivirea de ținut minte ar fi câștigată data viitoare de alt pas ori ar veni fără centrul de cost al regulii; mesajul spune care pas (R312) |
 | — | `PURCH_INBOX_VAT_RATE_UNKNOWN` | 400 | Înregistrarea unui element din inbox cu o linie a cărei categorie și cotă de TVA nu există în nomenclator (R303) |
 | 53418 | `PURCH_INVOICE_VAT_TYPE_LOCKED` | 403 | Schimbarea tipului de operațiune TVA fără `Purch.Invoice.EditVat` |
 | 53419 | `PURCH_INVOICE_APPROVER_INVALID` | 403 | Aprobarea facturii de către autor, de cel care a trimis-o sau de alt utilizator decât responsabilul centrului de cost |

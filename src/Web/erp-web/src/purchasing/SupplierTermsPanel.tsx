@@ -9,6 +9,7 @@ import { useMergedDraft } from '../components/useMergedDraft';
 import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
+import { VariantPicker } from '../inventory/LotPickers';
 import { useTradeNomenclatures } from './importApi';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import { usePaymentMethods } from '../sales/salesApi';
@@ -42,6 +43,7 @@ interface Draft {
   isCritical: boolean;
   rating: string;
   notes: string;
+  defaultItem: { id: number; label: string } | undefined;
   isBlocked: boolean;
   blockReason: string;
 }
@@ -72,6 +74,7 @@ function draftOf(terms: Terms): Draft {
     isCritical: terms.isCritical,
     rating: terms.rating === null ? '' : String(terms.rating),
     notes: terms.notes ?? '',
+    defaultItem: terms.defaultItemVariantId == null ? undefined : { id: terms.defaultItemVariantId, label: terms.defaultItemLabel ?? '' },
     isBlocked: terms.isBlocked,
     blockReason: terms.blockReason ?? '',
   };
@@ -133,6 +136,7 @@ function toSave(partnerId: number, terms: Terms, d: Draft, rowVersion: string | 
     rowVersion,
     confirmationRequired: d.confirmationRequired === '' ? null : d.confirmationRequired === 'yes',
     autoEmailSupplier: d.autoEmailSupplier,
+    defaultItemVariantId: d.defaultItem?.id ?? null,
   };
 }
 
@@ -335,6 +339,18 @@ function TermsForm({
         {numberInput('purch.st.tolerance', 'receiptTolerancePct', 'purch.st.companyDefaultHint')}
         {numberInput('purch.st.shelfLife', 'receiptMinShelfLifePct', 'purch.st.companyDefaultHint')}
       </div>
+
+      <h4 className="sec-h">{t('purch.st.invoices')}</h4>
+      <label className="stacked">
+        {t('purch.st.defaultItem')}
+        <VariantPicker
+          kind="expense"
+          value={d.defaultItem}
+          disabled={ro}
+          onChange={(v) => set({ defaultItem: v === undefined ? undefined : { id: v.id, label: v.label } })}
+        />
+        <span className="muted small">{t('purch.st.defaultItemHint')}</span>
+      </label>
 
       <h4 className="sec-h">{t('purch.st.evaluation')}</h4>
       <div className="grid g3">

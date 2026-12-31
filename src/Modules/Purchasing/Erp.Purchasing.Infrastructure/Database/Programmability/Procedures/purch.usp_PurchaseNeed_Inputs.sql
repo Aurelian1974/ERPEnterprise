@@ -6,10 +6,13 @@ AS
 BEGIN
     -- Datele calculului de necesar (02.04 A2 4.2), pe gestiunile date: 1 liniile referatelor aprobate cu rest pe NEED; 2 variantele stocabile active (candidatii
     -- stocului minim si ai MRP); 3 ce e pe drum si nu e in proiectatul Stocurilor (regula 5): ciornele, comenzile in aprobare si cele aprobate netrimise, plus liniile
-    -- deschise ale altor necesare; 4 furnizorul propus al variantei (preferat in catalog, altfel cel al ultimei achizitii) cu termenul, minimul, multiplul si UM-ul
-    -- lui de cumparare; 5 randurile MRP active. @WarehouseIds = gestiunile calculului (core.IdList).
+    -- deschise ale altor necesare; 4 furnizorul propus al variantei (preferat in catalog, pe firma apoi pe grup; altfel cel al ultimei achizitii; la aceeasi data, randul
+    -- scris sau importat inaintea celui invatat, care nu are termen, minim si multiplu, apoi randul firmei inaintea celui general)
+    -- cu termenul, minimul, multiplul si UM-ul lui de cumparare; 5 randurile MRP active.
+    -- @WarehouseIds = gestiunile calculului (core.IdList).
     -- Cifrele (SP-29): PurchaseRequest.Status 3 Aprobat; PurchaseRequestLine.LineStatus 1 linie activa (2 respinsa); PurchaseOrder.Status 1 Ciorna, 2 In aprobare,
-    -- 5 Aprobata (netrimisa); PurchaseNeed.Status 1 Ciorna, 3 Validat; PurchaseNeedLine.Action 1 De comandat; MrpDemand.State 1 activa; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva).
+    -- 5 Aprobata (netrimisa); PurchaseNeed.Status 1 Ciorna, 3 Validat; PurchaseNeedLine.Action 1 De comandat; SupplierItem.Source 3 invatat;
+    -- MrpDemand.State 1 activa; core.DocumentLink.State: 1 legatura in ciorna, 2 activa (0 inactiva).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -52,7 +55,8 @@ BEGIN
     CROSS APPLY (SELECT TOP (1) si.PartnerId, si.LeadTimeDays, si.MinOrderQty, si.OrderMultiple, si.PurchaseUomId
                  FROM purch.SupplierItem AS si
                  WHERE si.ItemVariantId = v.Id AND si.IsActive = 1 AND (si.CompanyId = @CompanyId OR si.CompanyId IS NULL)
-                 ORDER BY si.IsPreferred DESC, CASE WHEN si.CompanyId IS NULL THEN 1 ELSE 0 END, si.LastPurchaseDate DESC) AS s
+                 ORDER BY si.IsPreferred DESC, CASE WHEN si.IsPreferred = 1 AND si.CompanyId IS NULL THEN 1 ELSE 0 END, si.LastPurchaseDate DESC,
+                          CASE WHEN si.Source = 3 THEN 1 ELSE 0 END, CASE WHEN si.CompanyId IS NULL THEN 1 ELSE 0 END, si.Id) AS s
     LEFT JOIN core.UomSetLine AS f ON f.UomSetId = i.UomSetId AND f.UomId = s.PurchaseUomId
     LEFT JOIN purch.SupplierTerms AS st ON st.CompanyId = @CompanyId AND st.PartnerId = s.PartnerId
     WHERE v.IsActive = 1;

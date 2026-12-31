@@ -34,6 +34,9 @@ public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogS
         (await session.Connection.QueryAsync<MatchRuleDto>(session.Proc("purch.usp_SupplierItemMatchRule_List",
             new { CompanyId = companyId, PartnerId = partnerId }, ct)).ConfigureAwait(false)).ToList();
 
+    public async Task<IReadOnlyList<CostTargetDto>> ListCostTargetsAsync(int companyId, CancellationToken ct) =>
+        (await session.Connection.QueryAsync<CostTargetDto>(session.Proc("purch.usp_CostTarget_List", new { CompanyId = companyId }, ct)).ConfigureAwait(false)).ToList();
+
     public Task<PurchasingSaved> SaveRuleAsync(int companyId, SaveMatchRule r, string patternSearch, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<PurchasingSaved>(session.Proc("purch.usp_SupplierItemMatchRule_Save", new
         {
@@ -54,26 +57,39 @@ public sealed class SupplierCatalogStore(IDbSession session) : ISupplierCatalogS
     public Task DeleteUomMapAsync(int id, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierUomMap_Delete", new { Id = id }, ct));
 
-    public async Task<SupplierMatchData> LoadMatchDataAsync(int companyId, int partnerId, IReadOnlyCollection<string> codes, CancellationToken ct)
+    public async Task<SupplierMatchData> LoadMatchDataAsync(int companyId, int partnerId, IReadOnlyCollection<string> codes, IReadOnlyCollection<string> names,
+        CancellationToken ct)
     {
         using var sets = await session.Connection.QueryMultipleAsync(session.Proc("purch.usp_SupplierMatch_Load",
-            new { CompanyId = companyId, PartnerId = partnerId, Codes = JsonSerializer.Serialize(codes) }, ct)).ConfigureAwait(false);
+            new { CompanyId = companyId, PartnerId = partnerId, Codes = JsonSerializer.Serialize(codes), Names = JsonSerializer.Serialize(names) }, ct)).ConfigureAwait(false);
         var catalog = (await sets.ReadAsync<CatalogRow>().ConfigureAwait(false)).ToList();
         var rules = (await sets.ReadAsync<MatchRuleRow>().ConfigureAwait(false)).ToList();
         var maps = (await sets.ReadAsync<UomMapRow>().ConfigureAwait(false)).ToList();
         var uoms = (await sets.ReadAsync<UomCodeRow>().ConfigureAwait(false)).ToList();
         var variantCodes = (await sets.ReadAsync<CodeVariantRow>().ConfigureAwait(false)).ToList();
         var barcodes = (await sets.ReadAsync<CodeVariantRow>().ConfigureAwait(false)).ToList();
-        return new SupplierMatchData(catalog, rules, maps, uoms, variantCodes, barcodes);
+        var otherNames = (await sets.ReadAsync<OtherSupplierNameRow>().ConfigureAwait(false)).ToList();
+        var defaultVariant = await sets.ReadSingleOrDefaultAsync<int?>().ConfigureAwait(false);
+        var catalogUnits = (await sets.ReadAsync<CatalogUnitRow>().ConfigureAwait(false)).ToList();
+        return new SupplierMatchData(catalog, rules, maps, uoms, variantCodes, barcodes, otherNames, defaultVariant, catalogUnits);
     }
 
-    public Task LearnAsync(int companyId, int partnerId, string? sellerCode, string? supplierName, string? supplierNameSearch, string? gtin, int itemVariantId,
-        int uomId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierItem_Learn", new
+    public async Task<IReadOnlyList<SupplierItemEvent>> LearnAsync(int companyId, int partnerId, int itemVariantId, int uomId, IReadOnlyList<LearnedLine> lines, int userId,
+        CancellationToken ct)
+    {
+        var table = Tvp.Create(("LineNumber", typeof(int)), ("SellerCode", typeof(string)), ("SupplierName", typeof(string)), ("SupplierNameSearch", typeof(string)),
+            ("Gtin", typeof(string)), ("SupplierUomCode", typeof(string)));
+        for (var i = 0; i < lines.Count; i++)
         {
-            CompanyId = companyId, PartnerId = partnerId, SellerCode = sellerCode, SupplierName = supplierName, SupplierNameSearch = supplierNameSearch,
-            Gtin = gtin, ItemVariantId = itemVariantId, UomId = uomId, ActorId = userId,
-        }, ct));
+            table.AddRow(i + 1, lines[i].SellerCode, lines[i].SupplierName, lines[i].SupplierNameSearch, lines[i].Gtin, lines[i].SupplierUomCode);
+        }
+
+        return (await session.Connection.QueryAsync<SupplierItemEvent>(session.Proc("purch.usp_SupplierItem_Learn", new
+        {
+            CompanyId = companyId, PartnerId = partnerId, ItemVariantId = itemVariantId, UomId = uomId, Lines = table.AsTableValuedParameter("purch.SupplierItemLearnList"),
+            ActorId = userId,
+        }, ct)).ConfigureAwait(false)).ToList();
+    }
 
     public async Task<IReadOnlyList<SupplierItemDto>> ListForVariantAsync(int companyId, int itemVariantId, CancellationToken ct) =>
         (await session.Connection.QueryAsync<SupplierItemDto>(session.Proc("purch.usp_SupplierItem_ListForVariant",

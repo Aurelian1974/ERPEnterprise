@@ -4,8 +4,17 @@ using Erp.Purchasing.Contracts;
 
 namespace Erp.Purchasing.Application.Catalog;
 
-/// <summary>Un rand activ din catalogul furnizorului, pentru potrivire (variantele inactive nu se incarca, A1 4.5).</summary>
-public sealed record CatalogRow(int Id, int ItemVariantId, string? SupplierCode, string? SupplierNameSearch, string? Gtin, int PurchaseUomId);
+/// <summary>
+/// Un rand activ din catalogul furnizorului, pentru potrivire (variantele inactive nu se incarca, A1 4.5). Source: 1 scris de om, 2 importat, 3 invatat.
+/// CompanyId gol = randul e al tuturor firmelor.
+/// </summary>
+public sealed record CatalogRow(int Id, int ItemVariantId, string? SupplierCode, string? SupplierNameSearch, string? Gtin, int PurchaseUomId, byte Source,
+    int? CompanyId = null);
+
+/// <summary>
+/// O unitate a furnizorului (goala: linia fara unitate) tinuta minte pe un rand de catalog: linia cu codul (fara cod: denumirea) randului si unitatea aceasta e a lui.
+/// </summary>
+public sealed record CatalogUnitRow(int SupplierItemId, string SupplierUomCode);
 
 /// <summary>Regula de potrivire pe denumire; tiparul e deja normalizat (PatternSearch).</summary>
 public sealed record MatchRuleRow(int Id, string PatternSearch, int ItemVariantId, int Priority, int? CostCenterId, int? ProjectId);
@@ -19,9 +28,13 @@ public sealed record UomCodeRow(int UomId, string UneceCode);
 /// <summary>Un cod cautat in Nucleu (codul variantei sau cod de bare) si varianta lui; un cod de bare cu mai multe variante apare de mai multe ori.</summary>
 public sealed record CodeVariantRow(string Code, int ItemVariantId);
 
+/// <summary>Un articol legat de aceeasi denumire in catalogul altui furnizor (pasul 8).</summary>
+public sealed record OtherSupplierNameRow(string SupplierNameSearch, int ItemVariantId, int PurchaseUomId);
+
 /// <summary>Datele furnizorului incarcate o singura data pentru toate liniile unui document (o cursa spre baza de date).</summary>
 public sealed record SupplierMatchData(IReadOnlyList<CatalogRow> Catalog, IReadOnlyList<MatchRuleRow> Rules, IReadOnlyList<UomMapRow> UomMaps,
-    IReadOnlyList<UomCodeRow> UomCodes, IReadOnlyList<CodeVariantRow> VariantCodes, IReadOnlyList<CodeVariantRow> Barcodes);
+    IReadOnlyList<UomCodeRow> UomCodes, IReadOnlyList<CodeVariantRow> VariantCodes, IReadOnlyList<CodeVariantRow> Barcodes, IReadOnlyList<OtherSupplierNameRow> OtherNames,
+    int? DefaultItemVariantId, IReadOnlyList<CatalogUnitRow> CatalogUnits);
 
 /// <summary>
 /// Potrivirea unei linii primite cu varianta noastra (A1 4.3), in ordinea pasilor, oprita la prima potrivire sigura. Logica e pura (fara baza de date),
@@ -32,10 +45,44 @@ public static class SupplierMatcher
     /// <summary>Lungimea minima a textului comun la potrivirea partiala pe denumire (pasul 6b).</summary>
     public const int PartialNameMinLength = 12;
 
+    /// <summary>Lungimea denumirii tinute minte in catalog (SupplierNameSearch); linia primita poate avea una mai lunga.</summary>
+    public const int CatalogNameLength = 300;
+
+    /// <summary>Source al randului de catalog invatat dintr-o potrivire confirmata.</summary>
+    public const byte LearnedSource = 3;
+
     public static MatchResult Match(IncomingLine line, SupplierMatchData data)
     {
-        var lineUom = ResolveUom(line, data, variantId: null);
-        var sellerKey = CodeKey(line.SellerCode);
+        var sellerKey = LearnedLine.Code(line) is { } code ? CodeKey(code) : null;
+        var name = Normalize(line.Name);
+        var catalogName = CatalogName(name);
+        var unit = LearnedLine.Unit(line);
+        // Randul pe care s-a tinut minte chiar linia aceasta: codul ei (fara cod: denumirea) si unitatea furnizorului. Cel numai al firmei trece inaintea celui general.
+        var remembered = data.CatalogUnits.Where(u => u.SupplierUomCode == unit).Select(u => u.SupplierItemId).ToHashSet();
+        bool HasKey(CatalogRow c) => sellerKey is null ? c.SupplierCode is null && c.SupplierNameSearch == catalogName : CodeKey(c.SupplierCode) == sellerKey;
+        var own = data.Catalog.Where(c => remembered.Contains(c.Id) && HasKey(c)).ToList();
+        own = own.Exists(c => c.CompanyId is not null) ? own.FindAll(c => c.CompanyId is not null) : own;
+        bool IsOwn(CatalogRow c) => own.Contains(c);
+        bool IsInUom(CatalogRow c) => c.PurchaseUomId == ResolveUom(line, data, c.ItemVariantId);
+        bool IsInUnit(CatalogRow c) => IsOwn(c) || IsInUom(c);
+
+        // Dintre randurile cu acelasi cod sau cu aceeasi denumire hotarasc cele scrise de om sau importate in unitatea liniei, daca duc la un articol; altfel randul liniei;
+        // altfel toate.
+        IReadOnlyList<CatalogRow> Deciding(IEnumerable<CatalogRow> found)
+        {
+            List<CatalogRow> all = [.. found];
+            var written = all.FindAll(c => c.Source != LearnedSource && IsInUom(c));
+            return IsOneItem(written) ? written : all.Exists(IsOwn) ? all.FindAll(IsOwn) : all;
+        }
+
+        // Regulile pe denumire, in ordinea prioritatii; prima potrivita castiga. La prioritati egale, intai tiparul cu mai mult text fix.
+        var rule = name.Length == 0 ? null : data.Rules.OrderBy(r => r.Priority).ThenByDescending(r => r.PatternSearch.Count(c => c != '*')).ThenBy(r => r.Id)
+            .FirstOrDefault(r => WildcardMatch(r.PatternSearch, name));
+        // Randul invatat general e al tuturor firmelor, regula e a firmei: unde regula prinde linia, randul cedeaza numai aici, iar in celelalte firme ramane (R312).
+        // Linia cu randul ei nu se ia dupa ce s-a invatat din altele: din alta unitate a aceluiasi cod, din alt cod cu aceeasi denumire sau cu acelasi cod de bare.
+        IReadOnlyList<CatalogRow> rows = [.. data.Catalog.Where(c => c.Source != LearnedSource || (rule is null && (own.Count == 0 || IsOwn(c)))).OrderBy(c => c.Id)];
+        // Linia care duce la mai multe articole nu e necunoscuta: ramane pentru om, nu ia articolul implicit (pasul 9).
+        var ambiguous = false;
 
         // 1. Furnizorul ne cunoaste codul: codul cumparatorului = SKU-ul unei variante active.
         if (!string.IsNullOrWhiteSpace(line.BuyerCode))
@@ -52,11 +99,17 @@ public static class SupplierMatcher
         if (!string.IsNullOrWhiteSpace(line.Gtin))
         {
             var gtin = line.Gtin.Trim();
-            var catalog = data.Catalog.Where(c => c.Gtin is not null && string.Equals(c.Gtin, gtin, StringComparison.Ordinal)).ToList();
-            if (catalog.Select(c => c.ItemVariantId).Distinct().Count() == 1)
+            // Codul de bare invatat (furnizorul il trimite si la bucata, si la cutie) nu ia linia cu un rand scris de om sau importat pe codul (denumirea) ei, in unitatea ei:
+            // hotarasc pasii 3 si 6.
+            var isWritten = IsOneItem(data.Catalog.Where(c => c.Source != LearnedSource && HasKey(c) && IsInUom(c)));
+            var catalog = rows.Where(c => string.Equals(c.Gtin, gtin, StringComparison.Ordinal) && !(isWritten && c.Source == LearnedSource)).ToList();
+            // Codul de bare spune articolul oricare ar fi unitatea: cel scris de om sau importat trece inaintea celui invatat.
+            var written = catalog.Where(c => c.Source != LearnedSource).ToList();
+            var sameItem = IsOneItem(written) ? catalog.Where(c => c.ItemVariantId == written[0].ItemVariantId).ToList() : catalog;
+            if (IsOneItem(sameItem))
             {
-                var row = catalog.FirstOrDefault(c => c.PurchaseUomId == lineUom) ?? catalog[0];
-                return Certain(row.ItemVariantId, lineUom ?? row.PurchaseUomId, MatchStep.Gtin, row.Id);
+                var row = written.FirstOrDefault(IsInUom) ?? sameItem.FirstOrDefault(IsOwn) ?? sameItem.FirstOrDefault(IsInUom) ?? sameItem[0];
+                return Certain(row.ItemVariantId, IsOwn(row) ? row.PurchaseUomId : ResolveUom(line, data, row.ItemVariantId) ?? row.PurchaseUomId, MatchStep.Gtin, row.Id);
             }
 
             var barcodes = data.Barcodes.Where(b => string.Equals(b.Code, gtin, StringComparison.Ordinal)).Select(b => b.ItemVariantId).Distinct().ToList();
@@ -64,58 +117,73 @@ public static class SupplierMatcher
             {
                 return Certain(barcodes[0], ResolveUom(line, data, barcodes[0]), MatchStep.Gtin, null);
             }
+
+            ambiguous = catalog.Count > 0 || barcodes.Count > 0;
         }
 
         // 3 si 4. Codul vanzatorului.
         if (sellerKey is not null)
         {
-            var byCode = data.Catalog.Where(c => CodeKey(c.SupplierCode) == sellerKey).ToList();
+            var byCode = Deciding(rows.Where(c => CodeKey(c.SupplierCode) == sellerKey));
             if (byCode.Count > 0)
             {
-                var sameUom = byCode.Where(c => lineUom is not null && c.PurchaseUomId == ResolveUom(line, data, c.ItemVariantId)).ToList();
-                if (sameUom.Count == 1 || (sameUom.Count > 1 && sameUom.Select(c => c.ItemVariantId).Distinct().Count() == 1))
+                var inUnit = byCode.Where(IsInUnit).ToList();
+                if (inUnit.Select(c => (c.ItemVariantId, c.PurchaseUomId)).Distinct().Count() == 1)
                 {
-                    return Certain(sameUom[0].ItemVariantId, sameUom[0].PurchaseUomId, MatchStep.SupplierCodeAndUom, sameUom[0].Id);
+                    return Certain(inUnit[0].ItemVariantId, inUnit[0].PurchaseUomId, MatchStep.SupplierCodeAndUom, inUnit[0].Id);
                 }
 
-                if (sameUom.Count == 0 && byCode.Count == 1)
+                if (inUnit.Count == 0 && byCode.Count == 1)
                 {
                     return Certain(byCode[0].ItemVariantId, byCode[0].PurchaseUomId, MatchStep.SupplierCode, byCode[0].Id);
                 }
+
+                ambiguous = true;
             }
         }
 
-        var name = Normalize(line.Name);
+        // 5. Regula pe denumire, cu centrul de cost si proiectul ei.
+        if (rule is not null)
+        {
+            return new MatchResult(rule.ItemVariantId, ResolveUom(line, data, rule.ItemVariantId), MatchConfidence.Certain, MatchStep.NameRule, null, rule.CostCenterId,
+                rule.ProjectId);
+        }
+
         if (name.Length > 0)
         {
-            // 5. Regulile pe denumire, in ordinea prioritatii; prima potrivita castiga.
-            foreach (var rule in data.Rules.OrderBy(r => r.Priority).ThenBy(r => r.Id))
+            // 6. Denumirea identica cu cea dintr-un rand de catalog (scris sau confirmat de un om); in mai multe UM-uri, numai cea din unitatea liniei.
+            name = catalogName;
+            var sameName = Deciding(rows.Where(c => c.SupplierNameSearch is not null && c.SupplierNameSearch == name));
+            var units = sameName.Any(IsInUnit) ? [.. sameName.Where(IsInUnit)] : sameName;
+            if (IsOneItem(sameName) && units.Select(c => c.PurchaseUomId).Distinct().Count() == 1)
             {
-                if (WildcardMatch(rule.PatternSearch, name))
-                {
-                    return new MatchResult(rule.ItemVariantId, ResolveUom(line, data, rule.ItemVariantId), MatchConfidence.Certain, MatchStep.NameRule, null,
-                        rule.CostCenterId, rule.ProjectId);
-                }
-            }
-
-            // 6. Denumirea identica cu cea dintr-un rand de catalog (scris sau confirmat de un om).
-            var sameName = data.Catalog.Where(c => c.SupplierNameSearch is not null && c.SupplierNameSearch == name).ToList();
-            if (sameName.Select(c => c.ItemVariantId).Distinct().Count() == 1)
-            {
-                return Certain(sameName[0].ItemVariantId, sameName[0].PurchaseUomId, MatchStep.CatalogName, sameName[0].Id);
+                return Certain(units[0].ItemVariantId, units[0].PurchaseUomId, MatchStep.CatalogName, units[0].Id);
             }
 
             // 6b. Denumirea contine sau e continuta de una din catalog: doar se propune, nu se aplica.
-            var partial = data.Catalog.Where(c => c.SupplierNameSearch is { Length: >= PartialNameMinLength } other
+            var partial = rows.Where(c => c.SupplierNameSearch is { Length: >= PartialNameMinLength } other
                 && (name.Contains(other, StringComparison.Ordinal) || (name.Length >= PartialNameMinLength && other.Contains(name, StringComparison.Ordinal)))).ToList();
-            if (partial.Select(c => c.ItemVariantId).Distinct().Count() == 1)
+            if (IsOneItem(partial))
             {
                 return new MatchResult(partial[0].ItemVariantId, partial[0].PurchaseUomId, MatchConfidence.Probable, MatchStep.CatalogNamePartial,
                     partial[0].Id, null, null);
             }
+
+            // 8. Denumirea identica in catalogul altor furnizori, la un singur articol: doar se propune.
+            var others = data.OtherNames.Where(o => o.SupplierNameSearch == name).ToList();
+            if (others.Select(o => o.ItemVariantId).Distinct().Count() == 1)
+            {
+                return new MatchResult(others[0].ItemVariantId, ResolveUom(line, data, others[0].ItemVariantId) ?? others[0].PurchaseUomId, MatchConfidence.Probable,
+                    MatchStep.OtherSupplierName, null, null, null);
+            }
+
+            ambiguous |= sameName.Count > 0 || partial.Count > 0;
         }
 
-        return new MatchResult(null, null, MatchConfidence.None, null, null, null, null);
+        // 9. Articolul implicit al furnizorului (nestocabil), pe linia necunoscuta.
+        return data.DefaultItemVariantId is { } usual && !ambiguous
+            ? Certain(usual, ResolveUom(line, data, usual), MatchStep.SupplierDefaultItem, null)
+            : new MatchResult(null, null, MatchConfidence.None, null, null, null, null);
     }
 
     /// <summary>Normalizarea denumirilor (SQL-25): fara majuscule, diacritice si spatii multiple.</summary>
@@ -151,6 +219,13 @@ public static class SupplierMatcher
         }
 
         return builder.ToString().TrimEnd();
+    }
+
+    /// <summary>Denumirea normalizata, cat incape in catalog: cu ea se cauta si se tine minte o linie.</summary>
+    public static string CatalogName(string? text)
+    {
+        var name = Normalize(text);
+        return name.Length > CatalogNameLength ? name[..CatalogNameLength].TrimEnd() : name;
     }
 
     /// <summary>Codul furnizorului fara spatii si fara diferenta de majuscule (SupplierCodeKey, SQL-24); gol daca lipseste.</summary>
@@ -195,6 +270,8 @@ public static class SupplierMatcher
         var last = parts[^1];
         return text.Length - position >= last.Length && text.EndsWith(last, StringComparison.Ordinal);
     }
+
+    private static bool IsOneItem(IEnumerable<CatalogRow> rows) => rows.Select(c => c.ItemVariantId).Distinct().Count() == 1;
 
     private static MatchResult Certain(int variantId, int? uomId, MatchStep step, int? supplierItemId) =>
         new(variantId, uomId, MatchConfidence.Certain, step, supplierItemId, null, null);

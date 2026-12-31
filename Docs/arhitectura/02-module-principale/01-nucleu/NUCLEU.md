@@ -1128,6 +1128,7 @@ Proceduri stocate principale (convenție de nume `core.usp_<Entitate>_<Acțiune>
 | `core.usp_ItemVariant_Ensure` | Găsește sau creează varianta unei combinații de valori (`UPDLOCK, HOLDLOCK`), în tranzacția documentului sau, din grilă, înaintea lui | Da |
 | `core.usp_ItemVariant_MarkUsed` | Setează `FirstUsedAt` pe variante și pe model și `LockedAt` pe familie, la validarea unui document (TVP cu Id-uri) | Da |
 | `core.usp_ItemVariant_FindByBarcode` | Variantă + UM după codul de bare | Da |
+| `core.usp_ItemVariant_Search` | Alegerea articolului după cuvinte din cod sau denumire: toate, numai stocabile sau numai nestocabile, cu vizibilitatea pe proprietar (R312). Pe documentele de stoc: `inv.usp_StockVariant_Search`, cu stocul gestiunii | Nu |
 | `core.usp_ItemVariant_Save`, `usp_ItemVariant_SetActive` | Coduri de bare ale variantei, dezactivare și reactivare | Nu |
 | `core.usp_ItemFamily_Save`, `usp_ValueList_Save` | Familii și liste de valori; refac `ValueListGroupAncestor` și `Depth`; refuză schimbarea axelor după `LockedAt` | Nu |
 | `core.fn_ItemVariant_BuildNames` | Funcție inline: SKU și denumire din șabloanele familiei | Nu |

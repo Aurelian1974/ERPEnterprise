@@ -107,7 +107,10 @@ public enum MatchConfidence : byte
     Certain = 2,
 }
 
-/// <summary>Pasul din 4.3 care a gasit potrivirea; numerele sunt cele din specificatie (OpenOrderLine vine cu comenzile, A3).</summary>
+/// <summary>
+/// Pasul din 4.3 care a gasit potrivirea (OpenOrderLine vine cu comenzile, A3); numarul se pastreaza pe linie. Pana la 7 e numarul din specificatie; CatalogNamePartial e pasul 6b,
+/// OtherSupplierName pasul 8, SupplierDefaultItem pasul 9.
+/// </summary>
 public enum MatchStep : byte
 {
     BuyerCode = 1,
@@ -118,6 +121,8 @@ public enum MatchStep : byte
     CatalogName = 6,
     OpenOrderLine = 7,
     CatalogNamePartial = 8,
+    OtherSupplierName = 9,
+    SupplierDefaultItem = 10,
 }
 
 /// <summary>Conditiile comerciale ale furnizorului in firma (A1 3.4), in forma citita de celelalte parti si module.</summary>
@@ -149,9 +154,16 @@ public interface ISupplierCatalog
     /// <summary>Potrivirea in cascada din A1 4.3; rezultatele sunt in ordinea liniilor.</summary>
     Task<IReadOnlyList<MatchResult>> MatchAsync(int companyId, int partnerId, IReadOnlyList<IncomingLine> lines, CancellationToken ct);
 
-    /// <summary>Salveaza o potrivire confirmata de om in catalog (Source = 3), ca data viitoare sa fie sigura.</summary>
-    Task LearnAsync(int companyId, int partnerId, IncomingLine line, int itemVariantId, int uomId, CancellationToken ct);
+    /// <summary>
+    /// Tine minte potrivirea aleasa de om pentru linii, ca data viitoare sa fie sigura: randul de catalog invatat (Source = 3), dupa cod sau denumire, ori regula pe denumire.
+    /// Unitatile liniilor se iau de pe randul care ducea la alt articol sau UM; randul invatat ramas fara unitati se dezactiveaza, cel scris de om sau importat ramane
+    /// (53001 la acelasi cod si UM).
+    /// </summary>
+    Task RememberAsync(int companyId, int partnerId, IReadOnlyList<IncomingLine> lines, MatchMemory memory, CancellationToken ct);
 }
+
+/// <summary>Ce se tine minte la o potrivire facuta de om; Pattern gol = dupa codul sau denumirea liniei, altfel regula cu acest tipar, cu centrul de cost si proiectul ei.</summary>
+public sealed record MatchMemory(int ItemVariantId, int UomId, string? Pattern = null, int? CostCenterId = null, int? ProjectId = null);
 
 /// <summary>
 /// Salvarea, importul sau invatarea unui rand de catalog (A1 5.1). CompanyId din anvelopa e firma care a facut modificarea.

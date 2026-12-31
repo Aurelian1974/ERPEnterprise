@@ -8,7 +8,8 @@ BEGIN
     -- Consumatorul ArticolUnificat in Achizitii (02.01, 3.6 punctul 7, decizia D6; N5.5): liniile ciornelor (comanda, NIR, retur fara lot si serie,
     -- factura ciorna sau de aprobat, cerere de oferta, oferta, referat, necesar) de pe varianta implicita a articolului unit trec pe varianta implicita
     -- a celui pastrat, daca UM-ul liniei exista la pastrat cu acelasi factor; la fel catalogul furnizorului, regulile de potrivire, UM-urile
-    -- furnizorului si liniile listelor de preturi, fara dublurile pastratului. Documentele validate nu se ating. Idempotent.
+    -- furnizorului si liniile listelor de preturi, fara dublurile pastratului. Articolul implicit al facturilor furnizorului (R312) si articolul de transport din setari
+    -- trec si ele; amandoua sunt numai nestocabile, deci se golesc cand pastratul e de stoc. Documentele validate nu se ating. Idempotent.
     -- Cifrele (SP-29): Status = 1 ciorna; la factura si 2 in aprobare.
     -- Filtrul pe firme (core.Company) lasa cautarea pe indecsii (CompanyId, articol) (SQL-16c, migrarea 2026.12.287).
     SET NOCOUNT ON;
@@ -54,6 +55,11 @@ BEGIN
     WHERE c.ItemVariantId = @MV AND c.PurchaseUomId IN (SELECT UomId FROM #Uom)
       AND NOT EXISTS (SELECT 1 FROM purch.SupplierItem AS k WHERE k.ItemVariantId = @KV AND k.PartnerId = c.PartnerId AND k.CompanyKey = c.CompanyKey);
     UPDATE purch.SupplierItemMatchRule SET ItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND ItemVariantId = @MV;
+    DECLARE @KeptExpense int = (SELECT v.Id FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId WHERE v.Id = @KV AND i.IsStockable = 0);
+    UPDATE purch.SupplierTerms SET DefaultItemVariantId = @KeptExpense, ModifiedAt = @Now, ModifiedBy = @UserId
+    WHERE CompanyId IN (SELECT Id FROM core.Company) AND DefaultItemVariantId = @MV;
+    UPDATE purch.PurchaseSettings SET FreightItemVariantId = @KeptExpense, ModifiedAt = @Now, ModifiedBy = @UserId
+    WHERE CompanyId IN (SELECT Id FROM core.Company) AND FreightItemVariantId = @MV;
     UPDATE m SET ItemVariantId = @KV, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.SupplierUomMap AS m
     WHERE m.ItemVariantId = @MV AND m.UomId IN (SELECT UomId FROM #Uom)

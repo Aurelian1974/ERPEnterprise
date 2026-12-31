@@ -59,6 +59,10 @@ public sealed class ItemVariantStore(IDbSession session, ICurrentContext context
         return new ItemVariantPageDto(variants, slots, allowed);
     }
 
+    public async Task<IReadOnlyList<ItemVariantOptionDto>> SearchVariantsAsync(string? search, bool? isStockable, int userId, int companyId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<ItemVariantOptionDto>(session.Proc("core.usp_ItemVariant_Search",
+            new { Search = search, IsStockable = isStockable, UserId = userId, CompanyId = companyId }, ct)).ConfigureAwait(false)];
+
     public Task<int> GenerateAsync(int itemId, int userId, CancellationToken ct) =>
         session.Connection.QuerySingleAsync<int>(session.Proc("core.usp_ItemVariant_Generate", new { ItemId = itemId, UserId = userId }, ct));
 

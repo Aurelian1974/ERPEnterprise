@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eUsers } from './global-setup';
-import { newFiscalCode, signInFirstTime, todayRo } from './helpers';
+import { newFiscalCode, pick, signInFirstTime, todayRo } from './helpers';
 import { apiHeaders, company, purchasingData, validatedReceipt } from './purchasing-fixture';
 
 // Vanzari V6: fluxul returului de la client din interfata (RC-AV din aviz si RC-MAN fara aviz): salvarea, autorizarea, receptia in gestiunea de retur,
@@ -101,19 +101,6 @@ async function returnWarehouse(page: Page, headers: Record<string, string>, ware
   expect(saved.ok(), await saved.text()).toBeTruthy();
 }
 
-/** Alege din lista cu cautare (Syncfusion): deschide lista, scrie textul, confirma randul focalizat. */
-async function pick(page: Page, picker: string, text: string) {
-  await page.waitForLoadState('networkidle');
-  await page.locator(`.${picker} .e-ddl`).first().click();
-  const popup = page.locator('.e-ddl.e-popup.e-popup-open');
-  await expect(popup.locator('input.e-input-filter')).toBeFocused();
-  await page.keyboard.type(text, { delay: 30 });
-  await expect(popup.locator('li.e-item-focus')).toHaveCount(1);
-  await expect(popup.locator('li.e-item-focus')).toContainText(text);
-  await page.keyboard.press('Enter');
-  await expect(popup).toBeHidden();
-}
-
 async function chooseReason(page: Page) {
   const reason = page.getByLabel('Motiv *');
   await reason.selectOption({ index: 1 });
@@ -207,7 +194,7 @@ test('Returul din aviz (RC-AV): se alege avizul clientului, se autorizează, se 
 
   await page.goto('/vanzari/retururi');
   await page.getByRole('button', { name: 'Retur nou' }).click();
-  await pick(page, 'partner-picker', client.name);
+  await pick(page, page.locator('.partner-picker'), client.name);
   await page.getByRole('button', { name: 'Alege' }).first().click();
   await expect(page).toHaveURL(new RegExp(`/vanzari/retururi/nou\\?aviz=${note.id}$`));
 
@@ -244,7 +231,7 @@ test('Returul fără aviz (RC-MAN): cere gestiunea și explicația, intră la co
 
   await page.goto('/vanzari/retururi');
   await page.getByRole('button', { name: 'Retur nou' }).click();
-  await pick(page, 'partner-picker', client.name);
+  await pick(page, page.locator('.partner-picker'), client.name);
   await page.getByRole('button', { name: 'Retur fără aviz (RC-MAN)' }).click();
   await expect(page.getByRole('heading', { name: 'Retur fără aviz (RC-MAN)' })).toBeVisible();
 
@@ -255,7 +242,7 @@ test('Returul fără aviz (RC-MAN): cere gestiunea și explicația, intră la co
   await chooseReason(page);
   await page.getByRole('combobox', { name: 'Gestiune' }).selectOption(String(data.warehouse));
   await page.getByLabel('Explicație *').fill('Marfă primită fără aviz, verificată la recepție');
-  await pick(page, 'variant-picker', data.itemCode);
+  await pick(page, page.locator('.variant-picker'), data.itemCode);
   await page.getByLabel('Cantitate returnată 1').fill('3');
   await page.getByLabel('Cost unitar 1').fill('12,5');
   await page.getByRole('button', { name: 'Salvează' }).click();

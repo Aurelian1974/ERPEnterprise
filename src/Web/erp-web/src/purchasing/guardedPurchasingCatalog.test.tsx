@@ -40,12 +40,13 @@ vi.mock('./ImportPanel', () => ({
 }));
 vi.mock('../inventory/LotPickers', async (original) => {
   type Pick = { readonly id: number; readonly label: string; readonly name: string; readonly itemId: number };
-  type Props = { readonly value: Pick | undefined; readonly onChange: (v: Pick | undefined) => void };
+  type Props = { readonly value: Pick | undefined; readonly onChange: (v: Pick | undefined) => void; readonly kind?: string };
   const picker = (label: string) =>
-    function Picker({ value, onChange }: Props) {
+    function Picker({ value, onChange, kind }: Props) {
       return (
         <input
           aria-label={label}
+          data-kind={kind}
           value={value?.id ?? ''}
           onChange={(e) => {
             const next = e.target.value;
@@ -64,6 +65,8 @@ const buttons = (key: TextKey) => screen.getAllByRole('button', { name: t(key) }
 const press = (key: TextKey, index = 0) => {
   fireEvent.click(buttons(key)[index] as HTMLElement);
 };
+/** Catalogul leagă și serviciile, și marfa: lista de articole nu se oprește la cele cu stoc. */
+const expectAllItems = () => expect(screen.getByLabelText('varianta')).toHaveAttribute('data-kind', 'all');
 const shown = (value: string) => screen.queryByDisplayValue(value) !== null;
 const down = () => {
   throw new Error('Fără rețea');
@@ -123,7 +126,9 @@ describe('catalogul furnizorilor', () => {
     variantName: 'Produs',
     priority: 100,
     costCenterId: 4,
+    costCenterCode: 'ADM',
     projectId: null,
+    projectCode: null,
     isActive: true,
     rowVersion: 'V1',
   });
@@ -149,6 +154,7 @@ describe('catalogul furnizorilor', () => {
         [itemsPath]: ofPartner(items),
         [rulesPath]: ofPartner([rule(5, 'surub*'), rule(6, 'piulita*')]),
         [uomsPath]: ofPartner([uom(7, 'PCS'), uom(8, 'BOX')]),
+        '/api/purchasing/cost-targets': [{ id: 9, dimensionType: 'PROJECT', code: 'P1', name: 'Proiect unu' }],
         ...reads,
       },
     });
@@ -182,10 +188,20 @@ describe('catalogul furnizorilor', () => {
     expect(screen.queryByLabelText(t('purch.cat.f.name'))).toBeNull();
   });
 
+  it('două rânduri cu același cod: lista spune care e al tuturor firmelor și care numai al firmei curente', async () => {
+    const learned = { supplierCode: 'AB-1', source: 3 };
+    await show({ [itemsPath]: ofPartner([item(1, 1, 'Nume unu', { ...learned, companyId: null }), item(2, 1, 'Nume doi', learned)]) });
+    const row = (text: string) => within(screen.getByText(text).closest('tr') as HTMLElement);
+    expect(row('Nume unu').getByText(t('purch.cat.scope.all'))).toBeTruthy();
+    expect(row('Nume doi').getByText(t('purch.cat.scope.company'))).toBeTruthy();
+    expect(row('Nume doi').queryByText(t('purch.cat.scope.all'))).toBeNull();
+  });
+
   it('rândul nou: valorile propuse nu sunt modificări, „Anulează” nu întreabă, iar eroarea se vede', async () => {
     await show();
     press('purch.cat.addRow');
     await expectClean();
+    expectAllItems();
     type(screen.getByLabelText('varianta'), '4');
     type(screen.getByLabelText('um'), '1');
     type(name(), 'Scris');
@@ -318,6 +334,7 @@ describe('catalogul furnizorilor', () => {
     const pattern = () => screen.getByLabelText(t('purch.cat.rule.pattern'));
     press('purch.cat.rule.add');
     await expectClean();
+    expectAllItems();
     type(pattern(), 'Scris');
     await expectDirty();
     inRow('piulita*', 'common.delete');
@@ -332,11 +349,15 @@ describe('catalogul furnizorilor', () => {
     );
     type(pattern(), 'Scris');
     await expectDirty();
+    // Centrul de cost ieșit din listă rămâne pe regulă, cu codul lui; proiectul se poate alege.
+    expect(screen.getByLabelText(t('purch.cat.rule.costCenter'))).toHaveDisplayValue('ADM');
+    await screen.findByRole('option', { name: 'P1 · Proiect unu' });
+    type(screen.getByLabelText(t('purch.cat.rule.project')), '9');
     inRow('surub*', 'common.delete');
     await answerLeave(false);
     expect(writes).toHaveLength(1);
     await expectSaveCycle(() => press('common.save'));
-    expect(writes.at(-1)).toMatchObject({ call: `PUT ${rulesPath}/{id}`, body: { id: 5, pattern: 'Scris', costCenterId: 4, rowVersion: 'V1' } });
+    expect(writes.at(-1)).toMatchObject({ call: `PUT ${rulesPath}/{id}`, body: { id: 5, pattern: 'Scris', costCenterId: 4, projectId: 9, rowVersion: 'V1' } });
     await waitFor(() => expect(buttons('common.delete')[0]).toBeEnabled());
     inRow('surub*', 'common.edit');
     inRow('surub*', 'common.delete');
@@ -359,6 +380,7 @@ describe('catalogul furnizorilor', () => {
     expect(writes.at(-1)).toMatchObject({ call: `PUT ${uomsPath}/{id}`, body: { id: 7, supplierUomCode: 'SCRIS', rowVersion: 'V1' } });
     press('purch.cat.uom.add');
     await expectClean();
+    expectAllItems();
     type(code(), 'SCRIS');
     await expectDirty();
     press('common.cancel');

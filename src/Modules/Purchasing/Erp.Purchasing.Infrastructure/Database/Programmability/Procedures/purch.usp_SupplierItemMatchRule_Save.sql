@@ -14,7 +14,9 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierItemMatchRule_Save
 AS
 BEGIN
     -- Regula de potrivire pe denumire (02.04, A1 3.5): tipar simplu cu *, fara expresii regulate si fara SQL. Tipar gol sau doar din * : 53007;
-    -- furnizor sau varianta inexistente: 53015; partener fara rol de furnizor: 53002; randul lipseste: 53017; versiune diferita: 53014.
+    -- furnizor inexistent sau inactiv: 53015; varianta inexistenta ori, la regula activa, cu ea sau articolul ei inactive: 53015; partener fara rol de furnizor: 53002;
+    -- randul lipseste: 53017; versiune diferita: 53014;
+    -- acelasi tipar activ de doua ori la furnizor, in firma: 53018 (a doua regula nu s-ar aplica niciodata).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -28,13 +30,19 @@ BEGIN
     IF @IsSupplier = 0
         THROW 53002, N'Partenerul nu are rolul de furnizor.', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM core.ItemVariant WHERE Id = @ItemVariantId AND IsActive = 1)
+    -- Regula unui articol dezactivat intre timp se poate opri.
+    IF NOT EXISTS (SELECT 1 FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId
+                   WHERE v.Id = @ItemVariantId AND (@IsActive = 0 OR (v.IsActive = 1 AND i.IsActive = 1)))
         THROW 53015, N'Varianta articolului nu există sau este inactivă.', 1;
     -- Referintele sunt ale firmei curente (SP-25; R115).
     IF EXISTS (SELECT 1 FROM (VALUES (@CostCenterId, 'COST_CENTER'), (@ProjectId, 'PROJECT')) AS x (Id, DimensionType)
                WHERE x.Id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM core.DimensionValue AS d
                    WHERE d.Id = x.Id AND d.CompanyId = @CompanyId AND d.DimensionType = x.DimensionType))
         THROW 53015, N'Centrul de cost sau proiectul regulii nu există în firmă.', 1;
+    -- Unicitatea o tine UX_SupplierItemMatchRule_Pattern; verificarea da mesajul, iar blocarea pana la sfarsitul tranzactiei il da si la doua salvari simultane.
+    IF @IsActive = 1 AND EXISTS (SELECT 1 FROM purch.SupplierItemMatchRule WITH (UPDLOCK, HOLDLOCK)
+                                 WHERE CompanyId = @CompanyId AND PartnerId = @PartnerId AND IsActive = 1 AND PatternSearch = @PatternSearch AND (@Id IS NULL OR Id <> @Id))
+        THROW 53018, N'Furnizorul are deja o regulă activă cu acest tipar; modificați-o pe aceea.', 1;
 
     IF @Id IS NULL
     BEGIN

@@ -311,6 +311,32 @@ public sealed class SupplierPriceIntegrationTests(PurchasingDatabase database) :
         Assert.Equal(2, await Query<int>("SELECT COUNT(*) FROM purch.SupplierItem WHERE PartnerId = @supplier", new { supplier }));
     }
 
+    /// <summary>
+    /// Importul actualizează rândul activ, nu pe cel dezactivat cu același cod, și rândul general, nu pe cel învățat numai pentru firmă, care rămâne lângă el și când are alt articol.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_catalog_import_updates_the_active_general_row_beside_the_one_learned_for_the_company(bool sameItem)
+    {
+        var supplier = await NewSupplier();
+        var (variant, sku, uom, uomCode, _, _) = await NewVariant();
+        var other = sameItem ? variant : (await NewVariant()).VariantId;
+        var code = Unique("AP");
+        await Query<int>("""
+            INSERT INTO purch.SupplierItem (CompanyId, PartnerId, ItemVariantId, SupplierCode, PurchaseUomId, Source, IsActive, CreatedBy)
+            VALUES (@CompanyId, @supplier, @other, @code, @uom, 3, 1, 1), (NULL, @supplier, @variant, @code, @uom, 3, 0, 1), (NULL, @supplier, @variant, @code, @uom, 1, 1, 1);
+            SELECT 1;
+            """, new { Database.CompanyId, supplier, other, variant, code, uom });
+
+        var done = await Send(new ImportSupplierCatalog("catalog.xlsx", await Workbook(SupplierCatalogSheet.SheetName, SupplierCatalogSheet.Columns,
+            [await Partner(supplier), sku, code, null, null, uomCode, "48", null, null]), true));
+
+        Assert.Equal((1, 1, 0), (done.ImportedRows, done.UpdatedRows, done.ErrorRows));
+        Assert.Equal([(3, true, null), (3, false, null), (2, true, 48m)], await QueryList<(int, bool, decimal?)>(
+            "SELECT CAST(Source AS int), IsActive, MinOrderQty FROM purch.SupplierItem WHERE PartnerId = @supplier ORDER BY Id", new { supplier }));
+    }
+
     [Fact]
     public async Task The_price_list_import_is_all_or_nothing_creates_a_draft_and_can_activate_it()
     {

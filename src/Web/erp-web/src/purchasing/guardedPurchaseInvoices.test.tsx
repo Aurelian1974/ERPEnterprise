@@ -13,6 +13,7 @@ import {
   failWrites,
   held,
   noQuestion,
+  refusedRow,
   rereadAll,
   showScreen,
   writes,
@@ -30,6 +31,20 @@ function TradePanel({ invoiceId }: { readonly invoiceId: number }) {
   useDraftGuard([text], 'card:trade');
   return <input aria-label="comerț exterior" data-invoice={invoiceId} value={text} onChange={(e) => setText(e.target.value)} />;
 }
+/** Alegerea articolului: lista Syncfusion are testele ei; aici se aleg pe loc două articole. */
+vi.mock('../inventory/LotPickers', () => ({
+  VariantPicker: ({ value, onChange }: { readonly value?: { id: number }; readonly onChange: (v?: { id: number; label: string; itemId: number }) => void }) => (
+    <select
+      aria-label="varianta"
+      value={value?.id ?? ''}
+      onChange={(e) => onChange(e.target.value === '' ? undefined : { id: Number(e.target.value), label: 'X', itemId: Number(e.target.value) * 10 })}
+    >
+      <option value="" />
+      <option value="5">SRV</option>
+      <option value="6">ALT</option>
+    </select>
+  ),
+}));
 vi.mock('./ImportPages', () => ({ InvoiceTradePanel: (props: { readonly invoiceId: number }) => <TradePanel {...props} /> }));
 
 afterEach(() => {
@@ -567,7 +582,8 @@ describe('inbox-ul e-Factura', () => {
     orderReference: null,
     despatchReference: null,
     statusReason: null,
-    lines: [],
+    rememberMatches: true,
+    lines: [] as readonly object[],
   });
   const showInbox = (
     answers: Readonly<Record<string, unknown>> = {},
@@ -604,26 +620,38 @@ describe('inbox-ul e-Factura', () => {
     expect(ignoreReason()).toHaveValue('');
   });
 
+  const inboxLine = (id: number, name: string, patch: object = {}) => ({
+    id,
+    lineNo: id,
+    name,
+    sellerItemCode: null,
+    gtin: null,
+    uneceCode: 'H87',
+    qty: '1',
+    unitPrice: '10',
+    vatCategory: 'S',
+    vatRatePct: '21',
+    vatExemptionReasonCode: null,
+    vatExemptionReason: null,
+    vatRateKnown: true,
+    itemVatRatePct: null,
+    itemVariantId: null,
+    itemId: null,
+    variantCode: null,
+    variantName: null,
+    uomId: null,
+    uomCode: null,
+    matchStep: null,
+    confidence: 0,
+    sourceNumber: null,
+    costCenterId: null,
+    costCenterCode: null,
+    projectId: null,
+    projectCode: null,
+    ...patch,
+  });
+
   it('linia arată TVA-ul din e-Factura, motivul scutirii și avertizările cotei', async () => {
-    const inboxLine = (id: number, name: string, patch: object) => ({
-      id,
-      lineNo: id,
-      name,
-      sellerItemCode: null,
-      gtin: null,
-      uneceCode: 'H87',
-      qty: '1',
-      unitPrice: '10',
-      vatCategory: 'S',
-      vatRatePct: '21',
-      vatExemptionReasonCode: null,
-      vatExemptionReason: null,
-      vatRateKnown: true,
-      itemVatRatePct: null,
-      itemVariantId: null,
-      sourceNumber: null,
-      ...patch,
-    });
     const lines = [
       inboxLine(1, 'Energie', {}),
       inboxLine(2, 'Chirie', { vatCategory: 'E', vatRatePct: '0', vatExemptionReasonCode: 'VATEX-EU-135', vatExemptionReason: 'Art. 292' }),
@@ -637,6 +665,335 @@ describe('inbox-ul e-Factura', () => {
     expect(await cells('Apă')).toContain(`11%${t('purch.inbox.vat.itemRate', { pct: '21' })}`);
     expect(await cells('Cărți')).toContain(`7,5%${t('purch.inbox.vat.unknown')}`);
     expect(screen.getAllByText(t('purch.inbox.vat.unknown'))).toHaveLength(1);
+  });
+
+  const MATCH = '/api/purchasing/inbox/{id}/lines/match';
+  const proposed = { itemVariantId: 5, itemId: 50, variantCode: 'SRV', variantName: 'Servicii', uomId: 1, uomCode: 'BUC', confidence: 1, matchStep: 9 };
+  const adm = { costCenterId: 4, costCenterCode: 'ADM' };
+  const onRule = { ...proposed, confidence: 2, matchStep: 5, ...adm, projectId: 8, projectCode: 'P1' };
+  const lines = [inboxLine(1, 'Energie electrică 11/2026', proposed), inboxLine(2, 'Energie electrică 12/2026', onRule), inboxLine(3, 'Chirie')];
+  /** Articolele 5 și 6 (codurile SRV și ALT din selector), fiecare cu bucata ca UM de bază și cu baxul în set. */
+  const itemDetail = (id: number, patch: object = {}) => ({ id, isStockable: true, baseUomId: 1, uomSetId: 7, uoms: [], ...patch });
+  const showLines = (manages = true, detail: object = {}, answers: Readonly<Record<string, unknown>> = {}, stockable = true) =>
+    showScreen(<InboxPage />, {
+      reads: {
+        '/api/core/me': { ...me, permissions: manages ? [...permissions, 'Purch.SupplierItem.Manage'] : permissions },
+        '/api/purchasing/inbox': [row(1)],
+        '/api/purchasing/inbox/{id}': (request: InboxRequest) => ({ ...item(request), lines, ...detail }),
+        '/api/purchasing/cost-targets': [
+          { id: 4, dimensionType: 'COST_CENTER', code: 'ADM', name: 'Administrativ' },
+          { id: 8, dimensionType: 'PROJECT', code: 'P1', name: 'Proiect unu' },
+        ],
+        '/api/core/items/{id}': ({ params }: InboxRequest) => itemDetail(params.path.id, { isStockable: stockable }),
+        '/api/core/items/lookups': {
+          units: [
+            { id: 1, code: 'BUC', isActive: true },
+            { id: 3, code: 'BAX', isActive: true },
+          ],
+          uomSets: [{ id: 7, lines: [{ uomId: 1 }, { uomId: 3 }] }],
+        },
+      },
+      writes: { [MATCH]: {}, ...answers },
+      path: '/achizitii/facturi/inbox',
+      at: '/achizitii/facturi/inbox?element=1',
+    });
+  const pick = async (...names: readonly string[]) => {
+    for (const name of names) fireEvent.click(await screen.findByRole('checkbox', { name: new RegExp(name) }));
+  };
+  const field = (key: TextKey) => screen.getByLabelText(t(key));
+
+  it('linia arată pasul care a găsit articolul și centrul de cost al regulii', async () => {
+    showLines();
+    const cell = async (name: string) => (await screen.findByRole('row', { name: new RegExp(name) })).textContent;
+    expect(await cell('11/2026')).toContain(`SRV Servicii · BUC ${t('purch.inbox.probable')}${t('purch.inbox.step.9')}`);
+    expect(await cell('12/2026')).toContain(
+      `${t('purch.inbox.certain')}${t('purch.inbox.step.5')} · ${t('purch.inbox.costCenter', { code: 'ADM' })} · ${t('purch.inbox.project', { code: 'P1' })}`,
+    );
+    expect(await cell('Chirie')).toContain(t('purch.inbox.unmatched'));
+  });
+
+  it('liniile bifate se potrivesc împreună: propunerea comună se confirmă fără altă alegere, iar bifa rămâne la eșec', async () => {
+    showLines(false);
+    await pick('11/2026', '12/2026');
+    await expectClean();
+    expect(screen.getByLabelText('varianta')).toHaveValue('5');
+    // Regula pe denumire e numai pentru cine scrie catalogul furnizorului.
+    expect(screen.queryByLabelText(t('purch.inbox.match.how'))).toBeNull();
+    failWrites(true);
+    press('purch.inbox.match.act');
+    expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+    failWrites(false);
+    await ready('purch.inbox.match.act');
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    expect(writes.at(-1)).toEqual({
+      call: `POST ${MATCH}`,
+      body: { itemId: 1, lineIds: [1, 2], itemVariantId: 5, uomId: 1, remember: true, pattern: null, costCenterId: null, projectId: null },
+    });
+    await waitFor(() => expect(screen.queryByLabelText('varianta')).toBeNull());
+    await expectClean();
+  });
+
+  it('UM-ul ales ține de articolul lui; cel de bază, pus de listă, nu e o modificare', async () => {
+    showLines(true, {
+      lines: [
+        inboxLine(1, 'Zahăr', proposed),
+        inboxLine(2, 'Făină', { ...proposed, itemVariantId: 6, itemId: 60, variantCode: 'ALT' }),
+        inboxLine(3, 'Chirie'),
+      ],
+    });
+    const uom = () => field('purch.cat.col.uom');
+    await pick('Zahăr');
+    await screen.findByRole('option', { name: 'BAX' });
+    type(uom(), '3');
+    await expectDirty();
+    // Alt articol propus: baxul ales pentru primul nu trece la el.
+    await pick('Făină', 'Zahăr');
+    expect(screen.getByLabelText('varianta')).toHaveValue('6');
+    await waitFor(() => expect(uom()).toHaveValue('1'));
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    expect(writes.at(-1)?.body).toMatchObject({ lineIds: [2], itemVariantId: 6, uomId: 1 });
+
+    // Pe articolul ales de om se preia UM-ul de bază; renunțarea la articol și bifa pusă la loc lasă formularul curat.
+    await pick('Chirie');
+    type(screen.getByLabelText('varianta'), '5');
+    await waitFor(() => expect(uom()).toHaveValue('1'));
+    await expectDirty();
+    type(screen.getByLabelText('varianta'), '');
+    await expectClean();
+    fireEvent.click(field('purch.inbox.match.remember'));
+    await expectDirty();
+    fireEvent.click(field('purch.inbox.match.remember'));
+    await expectClean();
+  });
+
+  it('liniile în unități diferite cer UM-ul la marfă, iar la articolul care nu ține stoc nu', async () => {
+    const mixed = { lines: [inboxLine(1, 'Apă la bax', { ...proposed, uomId: 3, uneceCode: 'XBX' }), inboxLine(2, 'Apă la bucată', proposed)] };
+    const { unmount } = showLines(true, mixed);
+    await pick('la bax', 'la bucată');
+    await screen.findByRole('option', { name: 'BAX' });
+    expect(field('purch.cat.col.uom')).toHaveValue('');
+    await expectClean();
+    press('purch.inbox.match.act');
+    expect(await screen.findByText(t('purch.inbox.match.err.mixedUom'))).toBeInTheDocument();
+    expect(field('purch.cat.col.uom')).toBeInvalid();
+    expect(writes).toHaveLength(0);
+    type(field('purch.cat.col.uom'), '3');
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    expect(writes.at(-1)?.body).toMatchObject({ uomId: 3 });
+    unmount();
+
+    showLines(true, mixed, {}, false);
+    await pick('la bax', 'la bucată');
+    await waitFor(() => expect(field('purch.cat.col.uom')).toHaveValue('1'));
+    await expectClean();
+  });
+
+  it('UM-ul ales pentru o linie nu trece la linia bifată apoi în altă unitate; la aceeași unitate rămâne', async () => {
+    showLines(true, {
+      lines: [
+        inboxLine(1, 'Apă plată', { uneceCode: 'H87' }),
+        inboxLine(2, 'Apă minerală', { uneceCode: 'H87' }),
+        inboxLine(3, 'Apă la bax', { uneceCode: 'XBX' }),
+      ],
+    });
+    const uom = () => field('purch.cat.col.uom');
+    await pick('plată');
+    type(screen.getByLabelText('varianta'), '5');
+    await waitFor(() => expect(uom()).toHaveValue('1'));
+    type(uom(), '3');
+    await pick('minerală');
+    expect(uom()).toHaveValue('3');
+    await pick('la bax');
+    expect(uom()).toHaveValue('');
+    press('purch.inbox.match.act');
+    expect(await screen.findByText(t('purch.inbox.match.err.mixedUom'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    // Rămasă singură, linia la bax nu ia nici ea alegerea făcută pentru celelalte.
+    await pick('plată', 'minerală');
+    expect(uom()).toHaveValue('1');
+  });
+
+  it('UM-ul ales se cere din nou, nu trece pe tăcute la propunere, când se bifează o linie în altă unitate, deja potrivită cu articolul în același UM', async () => {
+    const matched = { itemVariantId: 5, itemId: 5, uomId: 1, matchStep: 2, confidence: 100 };
+    showLines(true, { lines: [inboxLine(1, 'Apă plată', matched), inboxLine(2, 'Apă la bidon', { ...matched, uneceCode: 'C62' })] });
+    const uom = () => field('purch.cat.col.uom');
+    await pick('plată');
+    await waitFor(() => expect(uom()).toHaveValue('1'));
+    type(uom(), '3');
+    await pick('bidon');
+    expect(uom()).toHaveValue('');
+    await expectDirty();
+    press('purch.inbox.match.act');
+    expect(await screen.findByText(t('purch.inbox.match.err.mixedUom'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    type(uom(), '3');
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    expect(writes.at(-1)?.body).toMatchObject({ uomId: 3 });
+  });
+
+  it('UM-ul ales rămâne și când se bifează o linie în aceeași unitate, deja potrivită cu articolul', async () => {
+    showLines(true, {
+      lines: [inboxLine(1, 'Apă plată', { itemVariantId: 5, itemId: 5, uomId: 1, matchStep: 2, confidence: 100 }), inboxLine(2, 'Apă minerală')],
+    });
+    const uom = () => field('purch.cat.col.uom');
+    await pick('minerală');
+    type(screen.getByLabelText('varianta'), '5');
+    await waitFor(() => expect(uom()).toHaveValue('1'));
+    type(uom(), '3');
+    await pick('plată');
+    expect(uom()).toHaveValue('3');
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    expect(writes.at(-1)?.body).toMatchObject({ uomId: 3 });
+  });
+
+  it('fără unitățile articolului citite nu pleacă nimic, iar cauza se arată', async () => {
+    showLines();
+    changeReads({
+      '/api/core/items/{id}': () => {
+        throw new Error('Fără rețea');
+      },
+    });
+    await pick('Chirie');
+    type(screen.getByLabelText('varianta'), '6');
+    press('purch.inbox.match.act');
+    expect(await screen.findByText(t('purch.inbox.match.err.uom'))).toBeInTheDocument();
+    expect(await screen.findByText(t('uom.readError', { cause: 'Fără rețea' }))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+  });
+
+  it('debifarea ultimei linii întreabă de potrivirea începută, iar bifele rămân după o acțiune a elementului', async () => {
+    const { router } = showLines(
+      true,
+      {},
+      { '/api/purchasing/inbox/{id}/refresh': {}, '/api/purchasing/inbox/{id}/register': refusedRow({ lines: 'Linia 1 nu e potrivită.' }) },
+    );
+    const box = (name: string) => screen.getByRole('checkbox', { name: new RegExp(name) });
+    await pick('Chirie');
+    type(screen.getByLabelText('varianta'), '6');
+    await pick('Chirie');
+    await answerLeave(false);
+    expect(box('Chirie')).toBeChecked();
+    expect(screen.getByLabelText('varianta')).toHaveValue('6');
+    fireEvent.click(screen.getByLabelText(t('purch.inbox.match.all')));
+    fireEvent.click(screen.getByLabelText(t('purch.inbox.match.all')));
+    await answerLeave(true);
+    await waitFor(() => expect(box('Chirie')).not.toBeChecked());
+    await expectClean();
+
+    await pick('11/2026', 'Chirie');
+    press('purch.inbox.act.refresh');
+    await notified('purch.inbox.refreshed');
+    noQuestion();
+    expect(box('11/2026')).toBeChecked();
+    expect(box('Chirie')).toBeChecked();
+    // Refuzul înregistrării lasă bifele, iar potrivirea reușită șterge mesajul lui.
+    press('purch.inbox.act.register');
+    expect(await screen.findByText('Linia 1 nu e potrivită.')).toBeInTheDocument();
+    expect(box('Chirie')).toBeChecked();
+    type(screen.getByLabelText('varianta'), '6');
+    await waitFor(() => expect(field('purch.cat.col.uom')).toHaveValue('1'));
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    await waitFor(() => expect(screen.queryByText('Linia 1 nu e potrivită.')).toBeNull());
+    expect(router.state.location.pathname).toBe('/achizitii/facturi/inbox');
+  });
+
+  it('refuzul tiparului se arată la câmpul lui, iar centrul de cost comun liniilor e propus în regulă', async () => {
+    const message = 'Tiparul nu prinde denumirea de pe linia 2.';
+    showLines(
+      true,
+      { lines: [inboxLine(1, 'Chirie ianuarie', onRule), inboxLine(2, 'Chirie parcare', { ...proposed, ...adm })] },
+      { [MATCH]: refusedRow({ pattern: message }) },
+    );
+    await pick('ianuarie', 'parcare');
+    type(field('purch.inbox.match.how'), 'pattern');
+    await screen.findByRole('option', { name: 'ADM · Administrativ' });
+    expect(field('purch.cat.rule.costCenter')).toHaveValue('4');
+    expect(field('purch.cat.rule.project')).toHaveValue('');
+    type(field('purch.cat.rule.pattern'), 'Chirie ian*');
+    press('purch.inbox.match.act');
+    await waitFor(() => expect(field('purch.cat.rule.pattern')).toHaveAccessibleDescription(message));
+    expect(field('purch.cat.rule.pattern')).toBeInvalid();
+    expect(screen.getAllByText(message)).toHaveLength(1);
+    expect(writes.at(-1)?.body).toMatchObject({ pattern: 'Chirie ian*', costCenterId: 4, projectId: null });
+    // Mesajul ține de tiparul și de liniile refuzate: dispare de tot și la debifarea liniei neprinse, și la corectarea tiparului.
+    await pick('parcare');
+    expect(field('purch.cat.rule.pattern')).toBeValid();
+    expect(screen.queryByText(message)).toBeNull();
+    await pick('parcare');
+    expect(field('purch.cat.rule.pattern')).toBeInvalid();
+    type(field('purch.cat.rule.pattern'), 'Chirie*');
+    expect(field('purch.cat.rule.pattern')).toBeValid();
+    expect(screen.queryByText(message)).toBeNull();
+    type(field('purch.cat.rule.costCenter'), '');
+    await ready('purch.inbox.match.act');
+    press('purch.inbox.match.act');
+    await waitFor(() => expect(writes.at(-1)?.body).toMatchObject({ pattern: 'Chirie*', costCenterId: null }));
+  });
+
+  it('tiparul pornește din denumirile alese și pleacă cu centrul de cost și proiectul', async () => {
+    showLines();
+    await pick('11/2026', '12/2026');
+    type(field('purch.inbox.match.how'), 'pattern');
+    await screen.findByRole('option', { name: 'ADM · Administrativ' });
+    expect(field('purch.cat.rule.pattern')).toHaveValue('Energie electrică*');
+    type(field('purch.cat.rule.pattern'), ' * ');
+    press('purch.inbox.match.act');
+    expect(await screen.findByText(t('purch.inbox.match.err.pattern'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    type(field('purch.cat.rule.pattern'), 'Energie*');
+    type(field('purch.cat.rule.costCenter'), '4');
+    type(field('purch.cat.rule.project'), '8');
+    type(screen.getByLabelText('varianta'), '6');
+    type(field('purch.cat.col.uom'), '3');
+    press('purch.inbox.match.act');
+    await notified('purch.inbox.match.done');
+    expect(writes.at(-1)?.body).toEqual({
+      itemId: 1,
+      lineIds: [1, 2],
+      itemVariantId: 6,
+      uomId: 3,
+      remember: true,
+      pattern: 'Energie*',
+      costCenterId: 4,
+      projectId: 8,
+    });
+  });
+
+  it('fără articol nu se trimite nimic; potrivirea începută întreabă înaintea acțiunilor elementului', async () => {
+    showLines(true, { rememberMatches: false });
+    await pick('Chirie');
+    press('purch.inbox.match.act');
+    expect(await screen.findByText(t('purch.inbox.match.err.item'))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    expect(field('purch.inbox.match.remember')).not.toBeChecked();
+    type(screen.getByLabelText('varianta'), '6');
+    await expectDirty();
+    press('purch.inbox.act.refresh');
+    await answerLeave(false);
+    expect(writes).toHaveLength(0);
+    expect(screen.getByLabelText('varianta')).toHaveValue('6');
+    press('purch.inbox.act.refresh');
+    await answerLeave(true);
+    await notified('purch.inbox.refreshed');
+    expect(calls()).toEqual(['POST /api/purchasing/inbox/{id}/refresh']);
+    expect(screen.getByLabelText('varianta')).toHaveValue('');
+  });
+
+  it('fără furnizor cunoscut sau după înregistrare liniile nu se potrivesc', async () => {
+    const { unmount } = showLines(true, { header: { ...row(1), partnerId: null, partnerName: null } });
+    expect(await screen.findByText(t('purch.inbox.match.noPartner'))).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    unmount();
+
+    showLines(true, { header: { ...row(1), status: 4, invoiceId: 900, invoiceNumber: 'FF 900' } });
+    expect(await screen.findByRole('link', { name: t('purch.inbox.openInvoice', { number: 'FF 900' }) })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('înregistrarea duce la factură după recitire', async () => {

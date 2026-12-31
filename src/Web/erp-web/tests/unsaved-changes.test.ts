@@ -99,7 +99,7 @@ const EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
     'purchasing/PricesPage.tsx Simulation',
   ],
   'câmpul de scanare': ['fixedAssets/TransfersPage.tsx TransferActions'],
-  'câmpul e în formularul copil, care are garda': ['sales/QuotesPages.tsx QuoteBody'],
+  'câmpul e în formularul copil, care are garda': ['purchasing/InboxLines.tsx InboxLines', 'sales/QuotesPages.tsx QuoteBody'],
   'parola și codul de confirmare se scriu din nou de fiecare dată': [
     'account/TwoFactorPage.tsx DisableForm',
     'account/TwoFactorPage.tsx EnableForm',

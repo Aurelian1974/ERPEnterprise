@@ -50,6 +50,39 @@ public sealed class PurchaseNeedIntegrationTests(PurchasingDatabase database) : 
         }
     }
 
+    /// <summary>
+    /// Fără furnizor preferat, necesarul propune furnizorul ultimei achiziții, nu pe cel cu un rând învățat numai pentru firmă. La aceeași dată, rândul scris de om, cu minimul și
+    /// multiplul lui, trece înaintea celui învățat, iar dintre două rânduri scrise, cel al firmei înaintea celui general.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.04-A2-A6")]
+    public async Task A_learned_catalog_row_does_not_take_the_place_of_the_supplier_of_the_last_purchase()
+    {
+        var warehouse = await NewWarehouse();
+        var (last, learned) = (await NewSupplier(), await NewSupplier());
+        var (item, uom) = await NewStockItem();
+        await Execute("""
+            INSERT INTO purch.SupplierItem (CompanyId, PartnerId, ItemVariantId, SupplierCode, PurchaseUomId, OrderMultiple, LastPurchaseDate, Source, CreatedBy)
+            VALUES (@CompanyId, @learned, @item, N'L-1', @uom, NULL, NULL, 3, 1), (@CompanyId, @last, @item, N'L-2', @uom, NULL, @Today, 3, 1),
+                   (NULL, @last, @item, N'S-1', @uom, 12, @Today, 1, 1);
+            """, new { Database.CompanyId, last, learned, item, uom, Today });
+
+        async Task<(int, decimal?)> Proposed()
+        {
+            NeedInputs? inputs = null;
+            await InTransaction(async services => inputs = await services.GetRequiredService<IPurchaseNeedStore>().GetInputsAsync(Database.CompanyId, [warehouse], null, Ct));
+            var proposed = inputs!.Suppliers.Single(s => s.ItemVariantId == item);
+            return (proposed.PartnerId, proposed.OrderMultiple);
+        }
+
+        Assert.Equal((last, 12m), await Proposed());
+        await Execute("""
+            INSERT INTO purch.SupplierItem (CompanyId, PartnerId, ItemVariantId, SupplierCode, PurchaseUomId, OrderMultiple, LastPurchaseDate, Source, CreatedBy)
+            VALUES (@CompanyId, @last, @item, N'S-2', @uom, 10, @Today, 1, 1);
+            """, new { Database.CompanyId, last, item, uom, Today });
+        Assert.Equal((last, 10m), await Proposed());
+    }
+
     [Fact]
     [Trait("Criteriu", "02.04-A2-A6")]
     [Trait("Criteriu", "02.04-A2-A7")]

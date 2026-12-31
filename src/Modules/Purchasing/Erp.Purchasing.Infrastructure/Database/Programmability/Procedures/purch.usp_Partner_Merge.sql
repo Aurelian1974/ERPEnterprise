@@ -73,7 +73,12 @@ BEGIN
           SELECT 1 FROM purch.SupplierItem AS k
           WHERE k.PartnerId = @K AND k.IsActive = 1 AND k.SupplierCode IS NOT NULL AND k.CompanyKey = c.CompanyKey
             AND k.SupplierCodeKey = c.SupplierCodeKey AND k.PurchaseUomId = c.PurchaseUomId));
-    UPDATE purch.SupplierItemMatchRule SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId WHERE CompanyId IN (SELECT Id FROM core.Company) AND PartnerId = @M;
+    -- Regulile pe denumire: fara cele active cu un tipar deja activ la pastrat, in firma (UX_SupplierItemMatchRule_Pattern).
+    UPDATE r SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
+    FROM purch.SupplierItemMatchRule AS r
+    WHERE r.CompanyId IN (SELECT Id FROM core.Company) AND r.PartnerId = @M
+      AND NOT (r.IsActive = 1 AND EXISTS (SELECT 1 FROM purch.SupplierItemMatchRule AS k
+                                          WHERE k.CompanyId = r.CompanyId AND k.PartnerId = @K AND k.PatternSearch = r.PatternSearch AND k.IsActive = 1));
     UPDATE m SET PartnerId = @K, ModifiedAt = @Now, ModifiedBy = @UserId
     FROM purch.SupplierUomMap AS m
     WHERE m.PartnerId = @M

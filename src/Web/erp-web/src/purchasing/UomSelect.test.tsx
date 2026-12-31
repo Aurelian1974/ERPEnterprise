@@ -33,6 +33,19 @@ describe('UomSelect', () => {
     expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('5');
   });
 
+  it('UM-ul preluat se poate anunța separat de cel ales, iar cu alegere obligatorie nu se preia nimic', () => {
+    const onChange = vi.fn();
+    const onSuggest = vi.fn();
+    const { rerender } = render(<UomSelect itemId={10} value={null} onChange={onChange} onSuggest={onSuggest} label="UM" />);
+    expect(onSuggest).toHaveBeenCalledWith(5);
+    onSuggest.mockClear();
+    rerender(<UomSelect itemId={10} value={null} onChange={onChange} onSuggest={onSuggest} mustChoose label="UM" />);
+    expect(onSuggest).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(options()).toEqual(['', 'kg', 'buc']);
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('');
+  });
+
   it('două linii fără UM îl primesc amândouă, deși fiecare își scrie propunerea peste aceeași ciornă', () => {
     const Lines = () => {
       const [draft, setDraft] = useState<{ readonly a: number | null; readonly b: number | null }>({ a: null, b: null });

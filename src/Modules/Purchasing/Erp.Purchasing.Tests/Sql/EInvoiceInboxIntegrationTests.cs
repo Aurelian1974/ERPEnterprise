@@ -283,7 +283,7 @@ public sealed class EInvoiceInboxIntegrationTests : ReceiptTestBase, IClassFixtu
         Assert.Null(detail.Lines.Single().ItemVariantId);
         Assert.Equal(InboxErrorCodes.LineUnmatched, (await Refused(() => Send(new RegisterInboxItem(detail.Header.Id)))).Code);
 
-        var matched = await Send(new MatchInboxLine(detail.Header.Id, detail.Lines.Single().Id, item, null));
+        var matched = await Send(new MatchInboxLines(detail.Header.Id, [detail.Lines.Single().Id], item, null, true));
         Assert.Equal((item, (byte)MatchConfidence.Certain), (matched.Lines.Single().ItemVariantId!.Value, matched.Lines.Single().Confidence));
 
         Assert.Equal(CoreErrorCodes.Validation, (await Refused(() => Send(new IgnoreInboxItem(stranger.Header.Id, " ")))).Code);

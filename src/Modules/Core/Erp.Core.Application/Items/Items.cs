@@ -135,6 +135,10 @@ internal static class ItemRules
 {
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    /// <summary>Textul cautat, curatat si escapat pentru LIKE.</summary>
+    public static string? LikeText(string? value) => Clean(value)?.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal)
+        .Replace("_", "[_]", StringComparison.Ordinal);
+
     public static decimal? Measure(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : decimal.Parse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 
@@ -151,10 +155,9 @@ internal static class ItemRules
     public static ItemSearchCriteria Criteria(SearchItems request)
     {
         var raw = Clean(request.Search);
-        var search = raw?.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal).Replace("_", "[_]", StringComparison.Ordinal);
         var pageSize = Math.Clamp(request.PageSize, 1, 200);
         var page = Math.Max(request.Page, 1);
-        return new ItemSearchCriteria(search, BarcodeCandidate(raw), request.IsStockable, request.ItemType, request.ItemGroupId, request.IsActive,
+        return new ItemSearchCriteria(LikeText(raw), BarcodeCandidate(raw), request.IsStockable, request.ItemType, request.ItemGroupId, request.IsActive,
             request.PropertyDefinitionId, request.PropertyOptionId, request.PropertyBool, (page - 1) * pageSize, pageSize, null, null,
             request.Owner is 1 or 2 ? request.Owner : null, request.OwnerBranchId, request.OwnerLocationId, request.ContextBranchId,
             request.ContextLocationId, request.HasAxes);

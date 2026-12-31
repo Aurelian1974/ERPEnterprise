@@ -28,12 +28,13 @@ CREATE OR ALTER PROCEDURE purch.usp_SupplierTerms_Save
     @RowVersion                      binary(8) = NULL,
     @ActorId                         int,
     @ConfirmationRequired            bit = NULL,
-    @AutoEmailSupplier               bit = 1
+    @AutoEmailSupplier               bit = 1,
+    @DefaultItemVariantId            int = NULL
 AS
 BEGIN
     -- Conditiile furnizorului (02.04, A1 3.4). RowVersion NULL = prima salvare (daca exista deja un rand: 53014); altfel versiunea trebuie sa fie cea
     -- curenta (53014). Furnizorul trebuie sa aiba rolul de furnizor (53002); moneda activa, utilizatorul si tranzactiile existente (53015);
-    -- motiv obligatoriu la blocare (53016).
+    -- motiv obligatoriu la blocare (53016). Articolul implicit al facturilor (A1 4.3, R312) e activ (53015) si nestocabil (53016).
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -62,6 +63,16 @@ BEGIN
                                                         AND t.DocumentType = v.DocumentType AND (t.CompanyId IS NULL OR t.CompanyId = @CompanyId)))
         THROW 53015, N'O tranzacție aleasă nu există, este inactivă, aparține altei firme sau nu este pentru tipul ei de document.', 1;
 
+    IF @DefaultItemVariantId IS NOT NULL
+    BEGIN
+        DECLARE @DefaultIsStockable bit = (SELECT i.IsStockable FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId
+                                           WHERE v.Id = @DefaultItemVariantId AND v.IsActive = 1 AND i.IsActive = 1);
+        IF @DefaultIsStockable IS NULL
+            THROW 53015, N'Articolul implicit al facturilor nu există sau este inactiv.', 1;
+        IF @DefaultIsStockable = 1
+            THROW 53016, N'Articolul implicit al facturilor poate fi numai un serviciu sau o cheltuială, nu un articol de stoc.', 1;
+    END;
+
     IF @IsBlocked = 1 AND NULLIF(LTRIM(RTRIM(@BlockReason)), N'') IS NULL
         THROW 53016, N'Motivul blocării este obligatoriu.', 1;
 
@@ -78,11 +89,11 @@ BEGIN
         INSERT INTO purch.SupplierTerms (CompanyId, PartnerId, CurrencyCode, PaymentTermDays, PaymentMethodId, LeadTimeDays, MinOrderAmount, Incoterm,
             IncotermPlace, TransportModeCode, TransactionNatureCode, DefaultWarehouseId, BuyerUserId, DefaultOrderTransactionTypeId,
             DefaultReceiptTransactionTypeId, DefaultInvoiceTransactionTypeId, OrderChannel, OrderEmail, RequiresOrder, ReceiptTolerancePct,
-            ReceiptMinShelfLifePct, IsBlocked, BlockReason, IsCritical, Rating, Notes, ConfirmationRequired, AutoEmailSupplier, CreatedBy)
+            ReceiptMinShelfLifePct, IsBlocked, BlockReason, IsCritical, Rating, Notes, ConfirmationRequired, AutoEmailSupplier, DefaultItemVariantId, CreatedBy)
         VALUES (@CompanyId, @PartnerId, @CurrencyCode, @PaymentTermDays, @PaymentMethodId, @LeadTimeDays, @MinOrderAmount, @Incoterm,
             @IncotermPlace, @TransportModeCode, @TransactionNatureCode, @DefaultWarehouseId, @BuyerUserId, @DefaultOrderTransactionTypeId,
             @DefaultReceiptTransactionTypeId, @DefaultInvoiceTransactionTypeId, @OrderChannel, @OrderEmail, @RequiresOrder, @ReceiptTolerancePct,
-            @ReceiptMinShelfLifePct, @IsBlocked, @BlockReason, @IsCritical, @Rating, @Notes, @ConfirmationRequired, @AutoEmailSupplier, @ActorId);
+            @ReceiptMinShelfLifePct, @IsBlocked, @BlockReason, @IsCritical, @Rating, @Notes, @ConfirmationRequired, @AutoEmailSupplier, @DefaultItemVariantId, @ActorId);
         SET @Id = SCOPE_IDENTITY();
     END
     ELSE
@@ -95,7 +106,7 @@ BEGIN
             DefaultInvoiceTransactionTypeId = @DefaultInvoiceTransactionTypeId, OrderChannel = @OrderChannel, OrderEmail = @OrderEmail,
             RequiresOrder = @RequiresOrder, ReceiptTolerancePct = @ReceiptTolerancePct, ReceiptMinShelfLifePct = @ReceiptMinShelfLifePct,
             IsBlocked = @IsBlocked, BlockReason = @BlockReason, IsCritical = @IsCritical, Rating = @Rating, Notes = @Notes,
-            ConfirmationRequired = @ConfirmationRequired, AutoEmailSupplier = @AutoEmailSupplier,
+            ConfirmationRequired = @ConfirmationRequired, AutoEmailSupplier = @AutoEmailSupplier, DefaultItemVariantId = @DefaultItemVariantId,
             ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
         WHERE Id = @Id AND RowVersion = @RowVersion;
 

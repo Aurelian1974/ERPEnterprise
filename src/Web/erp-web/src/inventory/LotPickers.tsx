@@ -3,6 +3,7 @@ import { DropDownListComponent, type ChangeEventArgs, type FilteringEventArgs } 
 import { withSaved, type SavedOption } from '../components/savedOption';
 import { useFirstResults } from '../components/useFirstResults';
 import { t } from '../i18n';
+import { searchItemVariants } from '../items/itemApi';
 import { searchVariants } from './documentsApi';
 import { useWarehouses } from './inventoryApi';
 import { searchPartners } from './lotsApi';
@@ -13,10 +14,17 @@ export interface PickItem {
   readonly itemId?: number | undefined;
 }
 
-const asVariantItems = (rows: Awaited<ReturnType<typeof searchVariants>>): PickItem[] =>
+const asVariantItems = (rows: readonly { readonly id: number; readonly code: string; readonly name: string; readonly itemId: number }[]): PickItem[] =>
   rows.map((o) => ({ text: `${o.code} · ${o.name}`, value: String(o.id), itemId: o.itemId }));
 const asPartnerItems = (rows: Awaited<ReturnType<typeof searchPartners>>): PickItem[] => rows.map((o) => ({ text: o.name, value: String(o.id) }));
-const findVariants = async (text: string) => asVariantItems(await searchVariants(text, undefined));
+/** Ce articole se pot alege: numai cele stocabile (documentele de stoc), toate sau numai cele nestocabile (cheltuieli, servicii). */
+export type VariantKind = 'stock' | 'all' | 'expense';
+// Functii create o data (UI-12): altfel lista si-ar reincarca primele rezultate la fiecare redesenare.
+const findByKind: Readonly<Record<VariantKind, (text: string) => Promise<PickItem[]>>> = {
+  stock: async (text) => asVariantItems(await searchVariants(text, undefined)),
+  all: async (text) => asVariantItems(await searchItemVariants(text)),
+  expense: async (text) => asVariantItems(await searchItemVariants(text, false)),
+};
 const findPartners = async (text: string) => asPartnerItems(await searchPartners(text));
 
 /**
@@ -108,17 +116,22 @@ export function SearchPicker({
 export function VariantPicker({
   value,
   onChange,
+  disabled = false,
+  kind = 'stock',
 }: {
   readonly value: { id: number; label: string } | undefined;
   readonly onChange: (v: { id: number; label: string; itemId?: number } | undefined) => void;
+  readonly disabled?: boolean;
+  readonly kind?: VariantKind;
 }) {
   return (
     <SearchPicker
       selected={value}
-      find={findVariants}
+      find={findByKind[kind]}
       placeholder={t('inv.doc.searchVariant')}
       className="variant-picker"
       popupWidth="640px"
+      disabled={disabled}
       onPick={(item) =>
         onChange(item === undefined ? undefined : { id: Number(item.value), label: item.text, ...(item.itemId === undefined ? {} : { itemId: item.itemId }) })
       }
