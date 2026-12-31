@@ -771,6 +771,77 @@ describe('drepturile pe documente', () => {
     expect(screen.queryByRole('button', { name: label('RC') })).toBeNull();
   });
 
+  it('nota de predare: destinația se alege din toate gestiunile firmei, cea care predă numai din cele permise (R247)', async () => {
+    const destinations = vi.fn(() => [
+      { id: 1, code: 'MAG', name: 'Gestiunea MAG' },
+      { id: 9, code: 'ALT', name: 'Gestiunea ALT' },
+    ]);
+    const saved = documentOf(caseOf('NI'), {
+      documentType: 'NP',
+      number: 'D1',
+      fromWarehouseId: 1,
+      fromWarehouseCode: 'MAG',
+      toWarehouseId: 9,
+      toWarehouseCode: 'ALT',
+    });
+    const show = (granted: readonly string[], at: string) =>
+      showScreen(<StockDocumentsPage types={['NP']} title="menu.transferNotes" />, {
+        permissions: granted,
+        reads: {
+          ...common,
+          [`${INV}/documents`]: [saved],
+          [`${INV}/documents/{id}`]: saved,
+          [`${INV}/transfer-destinations`]: destinations,
+        },
+        writes: { [`${INV}/documents`]: { id: 1, rowVersion: 'B' } },
+        at,
+      });
+    const options = (label: string) =>
+      within(screen.getByLabelText(label))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+
+    show(permissions, '/?nou=NP');
+    await screen.findByRole('option', { name: 'ALT · Gestiunea ALT' });
+    await screen.findByRole('option', { name: 'DEP · Gestiunea DEP' });
+    expect(options(t('inv.doc.toWarehouse'))).toEqual([t('common.none'), 'MAG · Gestiunea MAG', 'ALT · Gestiunea ALT']);
+    expect(options(t('inv.doc.fromWarehouse'))).toEqual([t('common.none'), 'MAG · Gestiunea MAG', 'DEP · Gestiunea DEP']);
+    type(screen.getByLabelText(t('inv.doc.fromWarehouse')), '1');
+    type(screen.getByLabelText(t('inv.doc.toWarehouse')), '9');
+    press(t('common.save'));
+    await waitFor(() => expect(writes).toMatchObject([{ call: `POST ${INV}/documents`, body: { documentType: 'NP', fromWarehouseId: 1, toWarehouseId: 9 } }]));
+    await screen.findByRole('heading', { level: 2, name: /^NP D1 / });
+    cleanup();
+
+    // Fara dreptul de editare fisa e numai de citit: arata destinatia salvata, fara sa ceara lista (serverul ar refuza-o).
+    destinations.mockClear();
+    show(
+      permissions.filter((p) => p !== 'Inv.Transfer.Edit'),
+      '/?id=1',
+    );
+    expect(await screen.findByLabelText(t('inv.doc.toWarehouse'))).toHaveDisplayValue('ALT');
+    expect(destinations).not.toHaveBeenCalled();
+  });
+
+  it('lista destinațiilor necitită se vede ca eroare, cu reîncercare (R247)', async () => {
+    showScreen(<StockDocumentsPage types={['NP']} title="menu.transferNotes" />, {
+      permissions,
+      reads: {
+        ...common,
+        [`${INV}/documents`]: [],
+        [`${INV}/transfer-destinations`]: () => {
+          throw new Error('Destinațiile nu s-au citit.');
+        },
+      },
+      at: '/?nou=NP',
+    });
+    expect(await screen.findByText(/Destinațiile nu s-au citit\./)).toBeInTheDocument();
+    changeReads({ [`${INV}/transfer-destinations`]: [{ id: 9, code: 'ALT', name: 'Gestiunea ALT' }] });
+    press(t('app.retry'));
+    await screen.findByRole('option', { name: 'ALT · Gestiunea ALT' });
+    expect(screen.queryByText(/Destinațiile nu s-au citit\./)).toBeNull();
+  });
+
   it('documentul nou din adresă nu se deschide fără dreptul de editare', async () => {
     showScreen(<StockDocumentsPage types={['NI']} title="menu.loadUnload" />, { reads: { ...common, [`${INV}/documents`]: [] }, at: '/?nou=NI' });
     expect(await screen.findByText(t('inv.doc.select'))).toBeInTheDocument();

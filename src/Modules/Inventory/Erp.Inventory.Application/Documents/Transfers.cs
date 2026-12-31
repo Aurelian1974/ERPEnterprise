@@ -1,5 +1,6 @@
 using Erp.Core.Contracts;
 using Erp.Inventory.Application.Movements;
+using Erp.Inventory.Application.Warehouses;
 using Erp.Inventory.Contracts;
 using Erp.Inventory.Domain;
 using FluentValidation;
@@ -19,10 +20,14 @@ public sealed class TransferService(IStockDocumentStore store, StockLedger ledge
 
     internal async Task<InventorySaved> ValidateTransferAsync(StockDocumentDto document, StockDocumentKind kind, byte[] rowVersion, CancellationToken ct)
     {
+        DocumentAccess.Require(context, kind.ValidatePermission, document.DocumentType, document.Warehouses);
         await store.BeginValidationAsync(context.CompanyId, document.Id, rowVersion, ct).ConfigureAwait(false);
         var plan = await store.PlanTransferAsync(context.CompanyId, document.Id, ct).ConfigureAwait(false);
-        // O etapa: cel care preda are drept pe ambele gestiuni; doua etape: doar pe cea care preda (S2 3.4).
-        DocumentAccess.Require(context, kind.ValidatePermission, plan.TransferMode == 1 ? document.WarehouseDimensions : document.WarehouseDimensions.Take(1));
+        if (plan.TransferMode == 1)
+        {
+            DocumentAccess.RequireBoth(context, kind.ValidatePermission, document.Warehouses);
+        }
+
         var number = await numbers.NextAsync(context.CompanyId, kind.NumberSeriesType, document.DocumentDate, ct).ConfigureAwait(false);
         var lines = new List<StockMovementRequest>();
         foreach (var l in document.Lines)
@@ -55,8 +60,7 @@ public sealed class TransferService(IStockDocumentStore store, StockLedger ledge
 
     internal async Task<InventorySaved> ValidateReceiptAsync(StockDocumentDto document, StockDocumentKind kind, byte[] rowVersion, CancellationToken ct)
     {
-        // Primirea o valideaza cine are drept pe gestiunea care primeste (S2 3.4).
-        DocumentAccess.Require(context, kind.ValidatePermission, document.WarehouseDimensions.Skip(1));
+        DocumentAccess.Require(context, kind.ValidatePermission, document.DocumentType, document.Warehouses);
         await store.BeginValidationAsync(context.CompanyId, document.Id, rowVersion, ct).ConfigureAwait(false);
         var shipped = await store.GetAsync(context.CompanyId, document.RelatedDocumentId ?? 0, ct).ConfigureAwait(false) ?? throw DocumentAccess.NotFound();
         var number = await numbers.NextAsync(context.CompanyId, kind.NumberSeriesType, document.DocumentDate, ct).ConfigureAwait(false);
@@ -126,22 +130,45 @@ internal sealed class SaveReceiptValidator : AbstractValidator<SaveReceipt>
     }
 }
 
+internal sealed class GetTransferDestinationsHandler(IWarehouseStore warehouses, ICurrentContext context)
+    : IQueryHandler<GetTransferDestinations, IReadOnlyList<WarehouseOptionDto>>
+{
+    public async Task<IReadOnlyList<WarehouseOptionDto>> Handle(GetTransferDestinations request, CancellationToken cancellationToken) =>
+        (await warehouses.ListAsync(context.CompanyId, null, null, null, false, cancellationToken).ConfigureAwait(false))
+        .Where(w => w.Kind != WarehouseKind.Transit).Select(w => new WarehouseOptionDto(w.Id, w.Code, w.Name)).ToList();
+}
+
 internal sealed class ReceiptHandler(IStockDocumentStore store, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<CreateReceiptFromShipment, InventorySaved>, ICommandHandler<SaveReceipt, InventorySaved>,
     IQueryHandler<GetTransitShipments, IReadOnlyList<TransitShipmentDto>>
 {
     public async Task<IReadOnlyList<TransitShipmentDto>> Handle(GetTransitShipments request, CancellationToken cancellationToken) =>
         (await store.ShipmentsAsync(context.CompanyId, request.ToWarehouseId, request.OpenOnly, cancellationToken).ConfigureAwait(false))
-        .Where(s => s.WarehouseDimensions.Any(d => context.HasPermission(InventoryPermissions.DocumentView, new DimensionRef(DimensionTypes.Warehouse, d))))
-        .ToList();
+        .Select(ForUser).OfType<TransitShipmentDto>().ToList();
+
+    /// <summary>Expeditia o vad ambele parti; nota de primire, numai cine primeste. null = expeditia altor gestiuni.</summary>
+    private TransitShipmentDto? ForUser(TransitShipmentDto shipment)
+    {
+        var receives = DocumentAccess.CanSee(context, StockDocumentTypes.ReceiptNote, shipment.Warehouses);
+        return receives || DocumentAccess.CanSee(context, StockDocumentTypes.TransferNote, shipment.Warehouses)
+            ? shipment with
+            {
+                CanReceive = receives
+                    && DocumentAccess.CanWork(context, InventoryPermissions.TransferEdit, StockDocumentTypes.ReceiptNote, shipment.Warehouses),
+                DraftReceiptId = receives ? shipment.DraftReceiptId : null,
+            }
+            : null;
+    }
 
     public async Task<InventorySaved> Handle(CreateReceiptFromShipment request, CancellationToken cancellationToken)
     {
         var shipment = (await store.ShipmentsAsync(context.CompanyId, null, false, cancellationToken).ConfigureAwait(false)).FirstOrDefault(s => s.Id == request.ShipmentId)
             ?? throw DocumentAccess.NotFound();
-        DocumentAccess.Require(context, InventoryPermissions.TransferEdit, shipment.WarehouseDimensions.Skip(1));
+        DocumentAccess.Require(context, InventoryPermissions.TransferEdit, StockDocumentTypes.ReceiptNote, shipment.Warehouses);
         var id = await store.CreateReceiptAsync(context.CompanyId, request.ShipmentId, request.DocumentDate, context.UserId, cancellationToken).ConfigureAwait(false);
         var document = await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw DocumentAccess.NotFound();
+        // Liniile notei pot intra si in alte gestiuni ale depozitului decat cea din antet: altfel ar ramane o ciorna pe care cine a facut-o nu o poate lucra.
+        DocumentAccess.Require(context, InventoryPermissions.TransferEdit, document.DocumentType, document.Warehouses);
         audit.Describe("Inv.StockDocument", id, new { Shipment = request.ShipmentId, request.DocumentDate });
         return new InventorySaved(id, document.RowVersion);
     }
@@ -149,8 +176,8 @@ internal sealed class ReceiptHandler(IStockDocumentStore store, ICurrentContext 
     public async Task<InventorySaved> Handle(SaveReceipt request, CancellationToken cancellationToken)
     {
         var document = await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) is { } d
-            && DocumentAccess.CanSee(context, d.WarehouseDimensions) ? d : throw DocumentAccess.NotFound();
-        DocumentAccess.Require(context, InventoryPermissions.TransferEdit, document.WarehouseDimensions.Skip(1));
+            && DocumentAccess.CanSee(context, d.DocumentType, d.Warehouses) ? d : throw DocumentAccess.NotFound();
+        DocumentAccess.Require(context, InventoryPermissions.TransferEdit, document.DocumentType, document.Warehouses);
         var saved = await store.SaveReceiptAsync(context.CompanyId, request.Id, string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
             request.Lines.Select(l => new ReceiptLineRecord(l.LineId, Quantity.ParseOptional(l.ReceivedQtyBase) ?? 0, l.Resolution)).ToList(), request.RowVersion,
             context.UserId, cancellationToken).ConfigureAwait(false);

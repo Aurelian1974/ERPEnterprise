@@ -43866,6 +43866,39 @@
         }
       }
     },
+    "/api/inventory/transfer-destinations": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "operationId": "GetTransferDestinations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WarehouseOptionDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/inventory/transit-shipments/{id}/receipt": {
       "post": {
         "tags": [
@@ -202561,6 +202594,9 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "canReceive": {
+            "type": "boolean"
           }
         }
       },

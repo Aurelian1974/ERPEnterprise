@@ -33,6 +33,19 @@ public sealed record StockDocumentLineDto(long Id, int LineNo, int ItemVariantId
     public bool IsInventoryObject { get; init; }
 }
 
+/// <summary>
+/// Gestiunile unui document sau ale unei expeditii, ca valori de dimensiune, pentru scope-ul pe gestiuni (S1 3.7; nu se trimit in API): cea din care iese
+/// marfa si cea in care intra, din antet; <see cref="LinesFrom"/> si <see cref="LinesTo"/> sunt cele date pe linii (nivelul „depozit”, S2 3.3).
+/// </summary>
+public sealed record DocumentWarehouses(int? From, int? To)
+{
+    public static readonly DocumentWarehouses None = new(null, null);
+
+    public IReadOnlyCollection<int> LinesFrom { get; init; } = [];
+
+    public IReadOnlyCollection<int> LinesTo { get; init; } = [];
+}
+
 /// <summary>Documentul de stoc cu liniile lui (machetele s2-01…s2-04). Status: 1 Ciorna, 2 Validat, 3 Stornat, 4 Anulat.</summary>
 public sealed record StockDocumentDto(int Id, string DocumentType, string? Number, DateOnly DocumentDate, DateOnly AccountingDate, int? FromDepotId,
     int? FromWarehouseId, string? FromWarehouseCode, int? ToDepotId, int? ToWarehouseId, string? ToWarehouseCode, int? ReasonId, string? ReasonCode,
@@ -41,9 +54,8 @@ public sealed record StockDocumentDto(int Id, string DocumentType, string? Numbe
     bool IsForcedNegative, string? TotalCost, DateTime? ValidatedAt, int? ReversedByDocumentId, int CreatedBy, DateTime CreatedAt, DateTime? ModifiedAt,
     IReadOnlyList<StockDocumentLineDto> Lines, byte[] RowVersion)
 {
-    /// <summary>Valorile de dimensiune ale gestiunilor, pentru scope-ul pe gestiuni (nu se trimit in API).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyList<int> WarehouseDimensions { get; init; } = [];
+    public DocumentWarehouses Warehouses { get; init; } = DocumentWarehouses.None;
 }
 
 public sealed record StockDocumentItemDto(int Id, string DocumentType, string? Number, DateOnly DocumentDate, byte Status, byte ApprovalStatus,
@@ -51,7 +63,7 @@ public sealed record StockDocumentItemDto(int Id, string DocumentType, string? N
     int LineCount)
 {
     [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyList<int> WarehouseDimensions { get; init; } = [];
+    public DocumentWarehouses Warehouses { get; init; } = DocumentWarehouses.None;
 }
 
 public sealed record MovementReasonDto(int Id, string Code, string Name, short Direction, byte VatTreatment, bool IsDeductible, bool RequiresAttachment,
@@ -114,13 +126,19 @@ public sealed record ReceiptLineRecord(long LineId, decimal ReceivedQtyBase, byt
 
 /// <summary>
 /// O expeditie in tranzit (S2 3.4). Status: 1 Trimis, 2 Primit partial, 3 Primit, 4 Primit cu diferente, 5 Inchis; <c>DraftReceiptId</c> = nota de
-/// primire inceputa si nevalidata.
+/// primire inceputa si nevalidata, numai pentru cine o poate vedea.
 /// </summary>
 public sealed record TransitShipmentDto(int Id, int NpDocumentId, string? NpNumber, int FromWarehouseId, string FromWarehouseCode, int ToWarehouseId,
     string ToWarehouseCode, DateOnly ShippedDate, byte Status, int AgeDays, int? DraftReceiptId)
 {
     [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyList<int> WarehouseDimensions { get; init; } = [];
+    public DocumentWarehouses Warehouses { get; init; } = DocumentWarehouses.None;
+
+    /// <summary>
+    /// Utilizatorul poate face nota de primire: are dreptul de editare pe gestiunea care primeste, din antet (S2 3.4). Cine a predat vede numai starea expeditiei.
+    /// Gestiunile date pe linii (numai prin API) le verifica abia crearea notei, care poate refuza (R305).
+    /// </summary>
+    public bool CanReceive { get; init; }
 }
 
 /// <summary>Cantitatea primita pe o linie a notei de primire si rezolvarea diferentei (1 tranzit, 2 retur, 3 lipsa imputabila, 4 neimputabila, 5 plus).</summary>
@@ -164,10 +182,18 @@ public sealed record ValidateStockDocument(int Id, byte[] RowVersion) : ICommand
 [Audited("Inv.StockDocument.Reverse")]
 public sealed record ReverseStockDocument(int Id, DateOnly? DocumentDate, byte[] RowVersion) : ICommand<InventorySaved>;
 
-/// <summary>Expeditiile in tranzit spre gestiunile permise (S2 3.4, „De primit”).</summary>
+/// <summary>Expeditiile in tranzit din si spre gestiunile permise (S2 3.4, „De primit”).</summary>
 [Module(InventoryModule.Code)]
 [RequiresPermission(InventoryPermissions.DocumentView)]
 public sealed record GetTransitShipments(int? ToWarehouseId = null, bool OpenOnly = true) : IQuery<IReadOnlyList<TransitShipmentDto>>;
+
+/// <summary>
+/// Gestiunile spre care se poate preda (S1 3.7): toate cele active ale firmei, fara tranzit, numai cu codul si denumirea. Cine preda are nevoie de drept pe
+/// gestiunea lui, nu si pe cea care primeste, deci lista gestiunilor permise nu ajunge.
+/// </summary>
+[Module(InventoryModule.Code)]
+[RequiresPermission(InventoryPermissions.TransferEdit)]
+public sealed record GetTransferDestinations : IQuery<IReadOnlyList<WarehouseOptionDto>>;
 
 /// <summary>Creeaza nota de primire a unei expeditii, cu cantitatile ramase in tranzit (S2 4.3).</summary>
 [Module(InventoryModule.Code)]
@@ -219,21 +245,55 @@ internal sealed class ApproveStockDocumentValidator : AbstractValidator<ApproveS
     }
 }
 
-/// <summary>Drepturile pe documente: permisiunea tipului si scope-ul pe gestiunile documentului (S1 3.7, S1-A5).</summary>
+/// <summary>
+/// Drepturile pe documente: permisiunea tipului si scope-ul pe gestiunea celui care lucreaza documentul (S1 3.7, S1-A5; S2 3.4). Nota de predare e a gestiunii
+/// care preda, nota de primire a celei care primeste (cealalta e TRANZIT); fiecare isi vede numai nota lui, iar expeditia o vad amandoi (hotarare, 31.12.2026).
+/// Vederea se judeca dupa antet, lucrul si dupa gestiunile date pe linii.
+/// </summary>
 internal static class DocumentAccess
 {
     public static ErpException NotFound() => ErpException.NotFound("INV_DOCUMENT_NOT_FOUND", "Documentul de stoc nu există în firma curentă.");
 
-    public static bool CanSee(ICurrentContext context, IEnumerable<int> warehouseDimensions) =>
-        warehouseDimensions.All(d => context.HasPermission(InventoryPermissions.DocumentView, new DimensionRef(DimensionTypes.Warehouse, d)));
+    public static bool CanSee(ICurrentContext context, string documentType, DocumentWarehouses warehouses) =>
+        Can(context, InventoryPermissions.DocumentView, Own(documentType, new DocumentWarehouses(warehouses.From, warehouses.To)));
 
-    public static void Require(ICurrentContext context, string permission, IEnumerable<int> warehouseDimensions)
+    public static bool CanWork(ICurrentContext context, string permission, string documentType, DocumentWarehouses warehouses) =>
+        Can(context, permission, Own(documentType, warehouses));
+
+    /// <summary>Dreptul pe gestiunea celui care lucreaza documentul.</summary>
+    public static void Require(ICurrentContext context, string permission, string documentType, DocumentWarehouses warehouses)
     {
-        if (!context.HasPermission(permission) || !warehouseDimensions.All(d => context.HasPermission(permission, new DimensionRef(DimensionTypes.Warehouse, d))))
+        if (!CanWork(context, permission, documentType, warehouses))
         {
-            throw new ErpException(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden, "Nu aveți dreptul pe acest document sau pe gestiunile lui.");
+            throw Forbidden("Nu aveți dreptul pe acest document sau pe gestiunile lui.");
         }
     }
+
+    /// <summary>Nota de predare intr-o singura etapa scoate si pune marfa deodata: cere dreptul pe ambele gestiuni (S2 3.4).</summary>
+    public static void RequireBoth(ICurrentContext context, string permission, DocumentWarehouses warehouses)
+    {
+        if (!Can(context, permission, Issuing(warehouses).Concat(Receiving(warehouses))))
+        {
+            throw Forbidden("Marfa trece direct în gestiunea care primește (o singură etapă), deci operația cere dreptul pe ambele gestiuni.");
+        }
+    }
+
+    private static bool Can(ICurrentContext context, string permission, IEnumerable<int> warehouseDimensions) =>
+        context.HasPermission(permission) && warehouseDimensions.All(d => context.HasPermission(permission, new DimensionRef(DimensionTypes.Warehouse, d)));
+
+    private static ErpException Forbidden(string message) => new(ErpErrorKind.Forbidden, CoreErrorCodes.Forbidden, message);
+
+    /// <summary>Gestiunile celui care lucreaza documentul; documentele fara pereche au o singura parte.</summary>
+    private static IEnumerable<int> Own(string documentType, DocumentWarehouses warehouses) => documentType switch
+    {
+        StockDocumentTypes.TransferNote => Issuing(warehouses),
+        StockDocumentTypes.ReceiptNote => Receiving(warehouses),
+        _ => Issuing(warehouses).Concat(Receiving(warehouses)),
+    };
+
+    private static IEnumerable<int> Issuing(DocumentWarehouses warehouses) => warehouses.From is { } from ? warehouses.LinesFrom.Append(from) : warehouses.LinesFrom;
+
+    private static IEnumerable<int> Receiving(DocumentWarehouses warehouses) => warehouses.To is { } to ? warehouses.LinesTo.Append(to) : warehouses.LinesTo;
 
     /// <summary>Intrarea din recuperari (RC) apartine casarii mijlocului fix: se storneaza numai prin stornarea casarii.</summary>
     public static void RefuseSystemOnly(StockDocumentDto document)
@@ -254,14 +314,14 @@ internal sealed class GetStockDocumentsHandler(IStockDocumentStore store, ICurre
 {
     public async Task<IReadOnlyList<StockDocumentItemDto>> Handle(GetStockDocuments request, CancellationToken cancellationToken) =>
         (await store.ListAsync(context.CompanyId, request.DocumentType, request.Status, request.WarehouseId, request.DateFrom, request.DateTo,
-            cancellationToken).ConfigureAwait(false)).Where(d => DocumentAccess.CanSee(context, d.WarehouseDimensions)).ToList();
+            cancellationToken).ConfigureAwait(false)).Where(d => DocumentAccess.CanSee(context, d.DocumentType, d.Warehouses)).ToList();
 }
 
 internal sealed class GetStockDocumentHandler(IStockDocumentStore store, ICurrentContext context) : IQueryHandler<GetStockDocument, StockDocumentDto>
 {
     public async Task<StockDocumentDto> Handle(GetStockDocument request, CancellationToken cancellationToken) =>
-        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) is { } d && DocumentAccess.CanSee(context, d.WarehouseDimensions)
-            ? d : throw DocumentAccess.NotFound();
+        await store.GetAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) is { } d
+            && DocumentAccess.CanSee(context, d.DocumentType, d.Warehouses) ? d : throw DocumentAccess.NotFound();
 }
 
 internal sealed class GetMovementReasonsHandler(IStockDocumentStore store, ICurrentContext context) : IQueryHandler<GetMovementReasons, IReadOnlyList<MovementReasonDto>>
@@ -276,23 +336,46 @@ internal sealed class SaveStockDocumentHandler(IStockDocumentStore store, IWareh
     public async Task<InventorySaved> Handle(SaveStockDocument request, CancellationToken cancellationToken)
     {
         var kind = DocumentAccess.Kind(request.DocumentType);
+        var current = request.Id is { } existing ? await store.GetAsync(context.CompanyId, existing, cancellationToken).ConfigureAwait(false) : null;
+        if (current is not null && !DocumentAccess.CanSee(context, current.DocumentType, current.Warehouses))
+        {
+            throw DocumentAccess.NotFound();
+        }
+
         var transfer = request.DocumentType == StockDocumentTypes.TransferNote;
         var from = kind.Direction < 0 || transfer ? request.FromWarehouseId : null;
         var to = kind.Direction > 0 || transfer ? request.ToWarehouseId : null;
-        var dimensions = new List<int>();
+        // Gestiunile date pe linii (nivelul „depozit”, S2 3.3), numai pe partile pe care le are documentul, ca in procedura.
+        var linesFrom = kind.Direction > 0 ? [] : request.Lines.Select(l => l.FromWarehouseId).OfType<int>().ToHashSet();
+        var linesTo = kind.Direction < 0 ? [] : request.Lines.Select(l => l.ToWarehouseId).OfType<int>().ToHashSet();
+        var dimensions = new Dictionary<int, int>();
         int? costCenter = request.CostCenterId;
         foreach (var id in new[] { from, to }.OfType<int>())
         {
             var warehouse = await warehouses.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw WarehouseAccess.NotFound();
-            dimensions.Add(warehouse.DimensionValueId);
+            dimensions[id] = warehouse.DimensionValueId;
             // Bonul de consum propune centrul de cost al gestiunii (S2 3.7).
             costCenter ??= request.DocumentType == StockDocumentTypes.Consumption ? warehouse.DefaultCostCenterId : null;
         }
 
-        DocumentAccess.Require(context, kind.EditPermission, dimensions);
-        if (request.Id is { } existing && await store.GetAsync(context.CompanyId, existing, cancellationToken).ConfigureAwait(false) is { } current)
+        foreach (var id in linesFrom.Concat(linesTo).Where(id => !dimensions.ContainsKey(id)).ToHashSet())
         {
-            DocumentAccess.Require(context, kind.EditPermission, current.WarehouseDimensions);
+            // Gestiunea altei firme o refuza procedura (54018).
+            if (await warehouses.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) is { } warehouse)
+            {
+                dimensions[id] = warehouse.DimensionValueId;
+            }
+        }
+
+        int? Dimension(int? id) => id is { } known && dimensions.TryGetValue(known, out var value) ? value : null;
+        DocumentAccess.Require(context, kind.EditPermission, kind.Code, new DocumentWarehouses(Dimension(from), Dimension(to))
+        {
+            LinesFrom = linesFrom.Select(id => Dimension(id)).OfType<int>().ToList(),
+            LinesTo = linesTo.Select(id => Dimension(id)).OfType<int>().ToList(),
+        });
+        if (current is not null)
+        {
+            DocumentAccess.Require(context, kind.EditPermission, current.DocumentType, current.Warehouses);
         }
 
         var lines = request.Lines.Select((l, i) => new StockDocumentLineRecord(i + 1, l.ItemVariantId, l.UomId, Quantity.ParseOptional(l.Qty) ?? 0,
@@ -335,7 +418,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
             return await transfers.ValidateReceiptAsync(document, kind, request.RowVersion, cancellationToken).ConfigureAwait(false);
         }
 
-        DocumentAccess.Require(context, kind.ValidatePermission, document.WarehouseDimensions);
+        DocumentAccess.Require(context, kind.ValidatePermission, document.DocumentType, document.Warehouses);
         await store.BeginValidationAsync(context.CompanyId, request.Id, request.RowVersion, cancellationToken).ConfigureAwait(false);
         if (recovery)
         {
@@ -423,7 +506,13 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
         var kind = DocumentAccess.Kind(document.DocumentType);
         DocumentAccess.RefuseSystemOnly(document);
-        DocumentAccess.Require(context, InventoryPermissions.DocumentReverse, document.WarehouseDimensions);
+        DocumentAccess.Require(context, InventoryPermissions.DocumentReverse, document.DocumentType, document.Warehouses);
+        // Ca la validare: intr-o singura etapa marfa iese din gestiunea care a primit-o; in doua etape se intoarce din tranzit la cea care a predat-o.
+        if (document is { DocumentType: StockDocumentTypes.TransferNote, TransferMode: 1 })
+        {
+            DocumentAccess.RequireBoth(context, InventoryPermissions.DocumentReverse, document.Warehouses);
+        }
+
         var date = request.DocumentDate ?? BusinessDay.Today(time);
         // Liniile adaugate la o investitie (INC-BC, legaturile CIP_IN) nu se storneaza cat costul e activ (Nucleu 3.6.2); stornarea celorlalte iese tot din 231.INV.
         var construction = document.Lines.Where(l => l.ToConstruction).ToDictionary(l => l.Id, l => l.ProjectId ?? document.ProjectId ?? 0);
@@ -463,9 +552,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
         DocumentAccess.RefuseSystemOnly(document);
-        // Ciorna notei de primire e a celui care primeste, ca la salvare si la validare (S2 3.4).
-        DocumentAccess.Require(context, DocumentAccess.Kind(document.DocumentType).EditPermission,
-            document.DocumentType == StockDocumentTypes.ReceiptNote ? document.WarehouseDimensions.Skip(1) : document.WarehouseDimensions);
+        DocumentAccess.Require(context, DocumentAccess.Kind(document.DocumentType).EditPermission, document.DocumentType, document.Warehouses);
         var saved = await store.CancelAsync(context.CompanyId, request.Id, request.RowVersion, context.UserId, cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { Cancelled = true });
         return saved;
@@ -474,7 +561,7 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     public async Task<InventorySaved> Handle(ApproveStockDocument request, CancellationToken cancellationToken)
     {
         var document = await Load(request.Id, cancellationToken).ConfigureAwait(false);
-        DocumentAccess.Require(context, InventoryPermissions.LoadUnloadApprove, document.WarehouseDimensions);
+        DocumentAccess.Require(context, InventoryPermissions.LoadUnloadApprove, document.DocumentType, document.Warehouses);
         var saved = await store.ApproveAsync(context.CompanyId, request.Id, request.Approve, request.Note?.Trim(), request.RowVersion, context.UserId,
             cancellationToken).ConfigureAwait(false);
         audit.Describe("Inv.StockDocument", request.Id, new { request.Approve, request.Note });
@@ -482,6 +569,6 @@ internal sealed class ValidateStockDocumentHandler(IStockDocumentStore store, St
     }
 
     private async Task<StockDocumentDto> Load(int id, CancellationToken ct) =>
-        await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) is { } d && DocumentAccess.CanSee(context, d.WarehouseDimensions)
+        await store.GetAsync(context.CompanyId, id, ct).ConfigureAwait(false) is { } d && DocumentAccess.CanSee(context, d.DocumentType, d.Warehouses)
             ? d : throw DocumentAccess.NotFound();
 }

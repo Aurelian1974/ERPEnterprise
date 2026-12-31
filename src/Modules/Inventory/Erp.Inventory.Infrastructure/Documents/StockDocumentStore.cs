@@ -22,7 +22,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         .Select(r => new StockDocumentItemDto(r.Id, r.DocumentType, r.Number, r.DocumentDate, r.Status, r.ApprovalStatus, r.IsReversal,
             r.FromWarehouseId, r.FromWarehouseCode, r.ToWarehouseId, r.ToWarehouseCode, r.ReasonName, Money(r.TotalCost), r.LineCount)
         {
-            WarehouseDimensions = Dimensions(r.FromWarehouseDimensionId, r.ToWarehouseDimensionId),
+            Warehouses = new DocumentWarehouses(r.FromWarehouseDimensionId, r.ToWarehouseDimensionId),
         })
         .ToList();
 
@@ -36,7 +36,8 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             return null;
         }
 
-        var lines = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).Select(l => new StockDocumentLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode,
+        var rows = (await grid.ReadAsync<LineRow>().ConfigureAwait(false)).ToList();
+        var lines = rows.Select(l => new StockDocumentLineDto(l.Id, l.LineNumber, l.ItemVariantId, l.VariantCode,
             l.ItemNameSnapshot, l.UomId, Quantity.Format(l.Qty), Quantity.Format(l.UomFactor), Quantity.Format(l.QtyBase), Quantity.Format(l.UnitCost),
             l.FromDepotId, l.FromWarehouseId, l.ToDepotId, l.ToWarehouseId, l.CostCenterId, l.ProjectId, Quantity.Format(l.ReceivedQtyBase),
             Quantity.Format(l.DifferenceQtyBase), l.DifferenceResolution, l.ReversedLineId, Quantity.Format(l.UnitCostPosted), Money(l.CostAmountPosted),
@@ -52,7 +53,11 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
             d.IsReversal, d.Status, d.ApprovalStatus, d.ApprovalNote, d.Notes, d.IsForcedNegative, Money(d.TotalCost), d.ValidatedAt, d.ReversedByDocumentId,
             d.CreatedBy, d.CreatedAt, d.ModifiedAt, lines, d.RowVersion)
         {
-            WarehouseDimensions = Dimensions(d.FromWarehouseDimensionId, d.ToWarehouseDimensionId),
+            Warehouses = new DocumentWarehouses(d.FromWarehouseDimensionId, d.ToWarehouseDimensionId)
+            {
+                LinesFrom = rows.Select(l => l.FromWarehouseDimensionId).OfType<int>().ToHashSet(),
+                LinesTo = rows.Select(l => l.ToWarehouseDimensionId).OfType<int>().ToHashSet(),
+            },
         };
     }
 
@@ -152,7 +157,7 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         .Select(r => new TransitShipmentDto(r.Id, r.NpDocumentId, r.NpNumber, r.FromWarehouseId, r.FromWarehouseCode, r.ToWarehouseId, r.ToWarehouseCode,
             r.ShippedDate, r.Status, r.AgeDays, r.DraftReceiptId)
         {
-            WarehouseDimensions = [r.FromWarehouseDimensionId, r.ToWarehouseDimensionId],
+            Warehouses = new DocumentWarehouses(r.FromWarehouseDimensionId, r.ToWarehouseDimensionId),
         })
         .ToList();
 
@@ -160,8 +165,6 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         int ToWarehouseId, string ToWarehouseCode, int ToWarehouseDimensionId, DateOnly ShippedDate, byte Status, int AgeDays, int? DraftReceiptId);
 
     private static string? Money(decimal? value) => value?.ToString("0.00", CultureInfo.InvariantCulture);
-
-    private static IReadOnlyList<int> Dimensions(int? from, int? to) => new[] { from, to }.OfType<int>().ToList();
 
     public async Task MarkConstructionLinesAsync(int companyId, int documentId, IReadOnlyCollection<long> lineIds, CancellationToken ct)
     {
@@ -184,7 +187,8 @@ public sealed class StockDocumentStore(IDbSession session) : IStockDocumentStore
         decimal QtyBase, decimal? UnitCost, int? FromDepotId, int? FromWarehouseId, int? ToDepotId, int? ToWarehouseId, int? CostCenterId, int? ProjectId,
         decimal? ReceivedQtyBase, decimal? DifferenceQtyBase, byte? DifferenceResolution, long? ReversedLineId, decimal? UnitCostPosted,
         decimal? CostAmountPosted, long? ShipmentLineId, string? LotCode, DateOnly? ExpiryDate, bool ConfirmNewExpiry, bool ToConstruction,
-        int? EmployeeId, int? LocationId, bool IsInventoryObject, string? EmployeeName, string? LocationName);
+        int? EmployeeId, int? LocationId, bool IsInventoryObject, string? EmployeeName, string? LocationName, int? FromWarehouseDimensionId,
+        int? ToWarehouseDimensionId);
 
     private sealed record ReasonRow(int Id, string Code, string Name, short Direction, byte VatTreatment, bool IsDeductible, bool RequiresAttachment,
         decimal? ApprovalThreshold, string? ApproverRoleCode, bool NoPosting, byte CostSource, bool IsSystem, bool IsActive);

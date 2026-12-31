@@ -12,8 +12,9 @@
     -Server valeria serverul real al masinii (ERP_TEST_SQL_SERVER=Valeria): la sfarsitul zilei, si din eod.ps1 -SqlTests.
 
     Proiectele sunt cele din CI, cu Erp.Setup.Tests impartit pe clase in parti (ultima ia tot ce nu e in celelalte), Erp.Finance.Tests in
-    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi) iar Erp.Purchasing.Tests, Erp.FixedAssets.Tests,
-    Erp.Sales.Tests si Erp.Core.Tests in cate doua jumatati egale ca durata.
+    Finante (trezoreria, criteriile 02.02-F*) si Contabilitate (restul, inclusiv clasele noi), Erp.FixedAssets.Tests, Erp.Sales.Tests si
+    Erp.Core.Tests in cate doua jumatati egale ca durata, iar Erp.Purchasing.Tests in cinci parti: doua jumatati fara notele de credit,
+    apoi notele de credit in trei, dupa metode (ultima ia tot ce nu e in celelalte).
     In Docker fiecare parte are containerul ei, deci partile ruleaza in paralel, cate incap in memoria Docker (~2,5 GB pe container,
     cel mult -Parallel). Pe Valeria ruleaza pe rand: bazele ERP_IT_* si joburile sunt pe aceeasi instanta.
     In proiectele cu serverul ca fixture de asamblare (Core, Finance, Inventory, Purchasing, Sales, FixedAssets) clasele de teste ruleaza in paralel in

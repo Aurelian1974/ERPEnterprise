@@ -16,6 +16,7 @@ import {
   toLinesBody,
   useMovementReasons,
   useReceiverLocations,
+  useTransferDestinations,
   useStockDocument,
   useStockDocuments,
   type EditorLine,
@@ -190,6 +191,8 @@ function DocumentEditor({
   // Primitorii si locatiile vin prin Stocuri, cu dreptul bonului: gestionarul nu are drepturile Nucleului (M6.2).
   const receiverLocations = useReceiverLocations(info.receivers === true && draft);
   const locations = (receiverLocations.data ?? []).map((x) => ({ id: x.id, label: `${x.code} · ${x.name}` }));
+  // Predarea cere drept numai pe gestiunea din care iese marfa: cea care primeste se alege din toate gestiunile firmei (S1 3.7).
+  const destinations = useTransferDestinations(type === 'NP' && draft);
   const [rejectNote, setRejectNote] = useState('');
   // Validarea, aprobarea si stornarea lucreaza pe versiunea salvata: cu modificari nesalvate, intai „Salvează”.
   const values = [date, from, to, reason, notes, lines];
@@ -202,7 +205,10 @@ function DocumentEditor({
     .filter((w) => w.isActive && w.kind !== 3 && (info.custody === true ? w.kind === 4 : w.kind !== 4 || type === 'NP'))
     .map((w) => ({ id: w.id, label: `${w.code} · ${w.name}` }));
   const fromOptions = withSaved(eligible, savedOption(document?.fromWarehouseId, document?.fromWarehouseCode));
-  const toOptions = withSaved(eligible, savedOption(document?.toWarehouseId, document?.toWarehouseCode));
+  const toOptions = withSaved(
+    type === 'NP' ? (destinations.data ?? []).map((w) => ({ id: w.id, label: `${w.code} · ${w.name}` })) : eligible,
+    savedOption(document?.toWarehouseId, document?.toWarehouseCode),
+  );
   const reasonOptions = withSaved(
     (reasons.data ?? []).filter((r) => r.direction === info.reason && r.isActive).map((r) => ({ id: r.id, label: r.name })),
     savedOption(document?.reasonId, document?.reasonName),
@@ -256,6 +262,9 @@ function DocumentEditor({
       )}
       {draft && warehouses.data === undefined && warehouses.isError && (
         <LoadError message={warehouses.error.message} onRetry={() => void warehouses.refetch()} />
+      )}
+      {draft && destinations.data === undefined && destinations.isError && (
+        <LoadError message={destinations.error.message} onRetry={() => void destinations.refetch()} />
       )}
       {draft && info.reason !== undefined && reasons.data === undefined && reasons.isError && (
         <LoadError message={reasons.error.message} onRetry={() => void reasons.refetch()} />

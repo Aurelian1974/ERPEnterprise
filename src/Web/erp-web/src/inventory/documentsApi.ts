@@ -145,6 +145,7 @@ export const documentKeys = {
   list: (types: string, status: number | undefined) => ['inventory', 'documents', 'list', types, status ?? 0] as const,
   detail: (id: number) => ['inventory', 'documents', 'detail', id] as const,
   shipments: ['inventory', 'transit-shipments'] as const,
+  destinations: ['inventory', 'transfer-destinations'] as const,
 };
 
 export function useStockDocuments(types: readonly string[], status: number | undefined) {
@@ -189,6 +190,15 @@ export function useReceiverLocations(enabled: boolean) {
     queryKey: ['inventory', 'receivers'] as const,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/receivers', { signal })).locations,
     staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
+/** Gestiunile spre care se poate preda: toate cele active ale firmei, nu numai cele pe care are drept cine preda (02.05, S1 3.7). */
+export function useTransferDestinations(enabled: boolean) {
+  return useQuery({
+    queryKey: documentKeys.destinations,
+    queryFn: async ({ signal }) => unwrap(await api.GET('/api/inventory/transfer-destinations', { signal })),
     enabled,
   });
 }

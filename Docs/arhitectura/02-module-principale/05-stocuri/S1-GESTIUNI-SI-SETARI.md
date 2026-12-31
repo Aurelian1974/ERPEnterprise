@@ -228,7 +228,8 @@ Reguli comune:
 Gestiunea e o valoare a dimensiunii „gestiune” din Nucleu, deci atribuirea unui rol poate fi limitată la anumite gestiuni prin `UserRoleAssignment.DimensionScope` (Nucleu §3.5). Efecte în Stocuri:
 
 - Un utilizator cu scope pe gestiuni vede, introduce și validează documente doar pe acele gestiuni. Rapoartele de stoc i se filtrează la ele.
-- Pe un transfer, utilizatorul trebuie să aibă drept pe gestiunea care predă. Recepția transferului o face cineva cu drept pe gestiunea care primește (S2).
+- Pe un transfer, utilizatorul trebuie să aibă drept pe gestiunea care predă. Recepția transferului o face cineva cu drept pe gestiunea care primește (S2). Fiecare își vede numai nota lui, iar gestiunea spre care se predă se alege din toate gestiunile active ale firmei (S2 §3.4).
+- Dreptul se cere și pe gestiunile date pe linii (nivelul „depozit”), nu numai pe cea din antet.
 - Gestionarul nu primește drepturi automat. Ecranul gestiunii propune doar adăugarea gestiunii în scope-ul rolului lui, dacă lipsește.
 - Scope-ul gol înseamnă toate gestiunile firmei, inclusiv cele create ulterior.
 

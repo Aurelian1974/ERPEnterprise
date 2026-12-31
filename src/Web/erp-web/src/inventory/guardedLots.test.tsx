@@ -202,6 +202,7 @@ describe('notele de primire', () => {
     status: 1,
     ageDays: 2,
     draftReceiptId: null as number | null,
+    canReceive: true,
   });
   const detail = `${INV}/documents/{id}`;
   const create = `${INV}/transit-shipments/{id}/receipt`;
@@ -243,6 +244,16 @@ describe('notele de primire', () => {
     await expectLockedUntil(release);
     await screen.findByRole('heading', { level: 2, name: /^NR R900 / });
     expect(calls()).toEqual([`POST ${create}`]);
+  });
+
+  it('cine a predat vede expediția, dar o primește numai cine are dreptul pe gestiunea care primește (R247)', async () => {
+    showScreen(<ReceiptsPage />, {
+      permissions: stockPermissions,
+      reads: { [`${INV}/transit-shipments`]: [{ ...shipment(1), canReceive: false }, shipment(2)] },
+    });
+    const row = async (note: string) => within((await screen.findByText(note)).closest('tr') as HTMLElement);
+    expect((await row('NP1')).queryByRole('button')).toBeNull();
+    expect((await row('NP2')).getByRole('button', { name: t('inv.receipts.receive') })).toBeEnabled();
   });
 
   it('nota începută se redeschide din expediția ei, cu întrebare numai peste cantități nesalvate (R240)', async () => {
@@ -658,7 +669,7 @@ describe('drepturile pe loturi și expediții', () => {
     });
   });
 
-  const sent = { npDocumentId: 1, fromWarehouseCode: 'A', toWarehouseCode: 'B', shippedDate: '2026-12-01', status: 1, ageDays: 2 };
+  const sent = { npDocumentId: 1, fromWarehouseCode: 'A', toWarehouseCode: 'B', shippedDate: '2026-12-01', status: 1, ageDays: 2, canReceive: true };
   const shipments = [
     { ...sent, id: 1, npNumber: 'NP1', draftReceiptId: 21 },
     { ...sent, id: 2, npNumber: 'NP2', draftReceiptId: null },
@@ -681,7 +692,6 @@ describe('drepturile pe loturi și expediții', () => {
 
   it('nota de primire: editarea și validarea apar fiecare cu dreptul ei', async () => {
     await expectStockGates(openNote, {
-      [t('inv.receipts.receive')]: 'Transfer.Edit',
       [t('inv.receipts.received')]: 'Transfer.Edit',
       [t('common.save')]: 'Transfer.Edit',
       [t('inv.doc.cancel')]: 'Transfer.Edit',

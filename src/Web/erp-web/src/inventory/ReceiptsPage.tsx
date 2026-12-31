@@ -25,12 +25,12 @@ import { decimalForApi } from '../format/typedNumber';
 import { decimalText } from '../format/money';
 
 /**
- * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit spre gestiunile permise; nota de primire cu cantitatile
- * trimise si primite si rezolvarea fiecarei diferente (ramane in tranzit, retur, lipsa imputabila sau nu, plus).
+ * Stocuri › De primit (02.05, S2 3.4, 4.3; macheta s2-02): expeditiile in tranzit din si spre gestiunile permise; nota de primire cu cantitatile
+ * trimise si primite si rezolvarea fiecarei diferente (ramane in tranzit, retur, lipsa imputabila sau nu, plus). Primeste numai cine are drept
+ * pe gestiunea care primeste (`canReceive`, de la server); cine a predat vede starea expeditiei.
  */
 export function ReceiptsPage() {
   const [openOnly, setOpenOnly] = useState(true);
-  const can = useStockRights();
   const shipments = useTransitShipments(openOnly);
   const [receiptId, setReceiptId] = useState<number | undefined>();
   // Nota nouă ia locul celei deschise, deci întreabă de cantitățile nesalvate din ea.
@@ -95,7 +95,7 @@ export function ReceiptsPage() {
                           {t('inv.receipts.continue')}
                         </button>
                       )}
-                      {s.draftReceiptId == null && (s.status === 1 || s.status === 2) && can('Transfer.Edit') && (
+                      {s.draftReceiptId == null && (s.status === 1 || s.status === 2) && s.canReceive && (
                         <button
                           type="button"
                           className="btn ghost small"

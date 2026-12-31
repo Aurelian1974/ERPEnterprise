@@ -133,11 +133,14 @@ public sealed class RequestReadingTests
         foreach (var command in Requests().Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>))))
         {
             var existing = HasRequiredId(command);
-            foreach (var (path, owner, version, inList) in Versions(command, string.Empty, false, []))
+            foreach (var (path, owner, version, inList, depth) in Versions(command, string.Empty, false, []))
             {
                 found++;
-                var asked = nullability.Create(version).ReadState == NullabilityState.NotNull
-                    || (owner == command ? owner.GetProperty("Id") is not null && !existing : owner.GetProperty("Id") is not null || (existing && !inList));
+                // Conditiile validarii comune (VersionedPart): numai numele exact RowVersion, iar fara Id propriu numai obiectul pus direct in comanda.
+                var common = version.Name == "RowVersion" && (owner == command
+                    ? owner.GetProperty("Id") is not null && !existing
+                    : owner.GetProperty("Id") is not null || (existing && !inList && depth == 1));
+                var asked = common || nullability.Create(version).ReadState == NullabilityState.NotNull;
                 if (!asked)
                 {
                     unprotected.Add(path.Length == 0 && !existing ? command.Name : $"{command.FullName}: {path}{version.Name}");
@@ -151,7 +154,8 @@ public sealed class RequestReadingTests
 
     private static bool HasRequiredId(Type type) => type.GetProperty("Id") is { } id && Nullable.GetUnderlyingType(id.PropertyType) is null;
 
-    private static IEnumerable<(string Path, Type Owner, PropertyInfo Version, bool InList)> Versions(Type type, string path, bool inList, IReadOnlyList<Type> parents)
+    private static IEnumerable<(string Path, Type Owner, PropertyInfo Version, bool InList, int Depth)> Versions(Type type, string path, bool inList,
+        IReadOnlyList<Type> parents)
     {
         if (type.FullName?.StartsWith("Erp.", StringComparison.Ordinal) != true || type.IsEnum || parents.Contains(type))
         {
@@ -162,7 +166,7 @@ public sealed class RequestReadingTests
         {
             if (property.PropertyType == typeof(byte[]) && property.Name.EndsWith("RowVersion", StringComparison.Ordinal))
             {
-                yield return (path, type, property, inList);
+                yield return (path, type, property, inList, parents.Count);
                 continue;
             }
 

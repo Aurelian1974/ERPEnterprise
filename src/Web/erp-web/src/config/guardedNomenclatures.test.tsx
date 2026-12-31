@@ -269,6 +269,25 @@ describe('cotele TVA, editate în tabel', () => {
   });
 });
 
+describe('rândul fără cod ascuns de căutare', () => {
+  it.each([
+    ['oprit în ecran', 'x', t('validation.date')],
+    ['refuzat de server', '01.01.2027', 'Codul: de completat.'],
+  ] as const)('%s, e numit așa în mesaj, nu cu un loc gol (R260)', async (_name, validFrom, message) => {
+    showScreen(<NomenclaturesTab />, { reads, writes: { '/api/core/vat-rates': refusedRow({ 'rows[0].code': 'Rândul 1: Codul: de completat.' }) } });
+    await screen.findByLabelText(`${t('nom.vat.name')} B`);
+    press(t('nom.addRow'));
+    const last = (label: string) => screen.getAllByLabelText(new RegExp(`^${label}`)).at(-1) as HTMLElement;
+    type(last(t('nom.vat.name')), 'Fără cod');
+    type(last(t('nom.vat.percent')), '5');
+    type(last(t('nom.vat.validFrom')), validFrom);
+    type(screen.getByRole('searchbox'), 'cota a');
+    expect(screen.queryByDisplayValue('Fără cod')).toBeNull();
+    saveRows(1);
+    await screen.findByText(`${t('nom.hiddenRow')}: ${message}`);
+  });
+});
+
 describe('unitățile, seturile de UM și grupele', () => {
   it('unitățile, cu filtru: refuzul are numărul de pe ecran, iar pentru rândul ascuns codul lui (R260)', async () => {
     showScreen(<NomenclaturesTab />, {

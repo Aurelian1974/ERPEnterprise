@@ -8,6 +8,7 @@ BEGIN
     -- cu numele lor si cand au fost dezactivate intre timp.
     -- DocumentType: NP nota de predare, NR nota de primire, NI incarcare, ND descarcare, BC bon de consum, PF predare produse, CI si CE custodie.
     -- TransferMode: 1 = o etapa, 2 = doua etape. ApprovalStatus: 0 = nu cere aprobare, 1 = de aprobat, 2 = aprobat, 3 = respins.
+    -- FromWarehouseDimensionId si ToWarehouseDimensionId (pe antet si pe linie): valorile de dimensiune ale gestiunilor, pentru dreptul pe gestiune (S1 3.7).
     -- DifferenceResolution: 1 = ramane in tranzit, 2 = retur, 3 = lipsa imputabila, 4 = lipsa neimputabila, 5 = plus.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -29,7 +30,8 @@ BEGIN
         COALESCE(lt.ExpiryDate, l.ExpiryDate) AS ExpiryDate, l.ConfirmNewExpiry, l.ToConstruction, l.EmployeeId, l.LocationId,
         CAST(CASE WHEN i.ItemType = 9 THEN 1 ELSE 0 END AS bit) AS IsInventoryObject,
         CASE WHEN e.Id IS NULL THEN NULL ELSE CONCAT(e.LastName, N' ', e.FirstName) END AS EmployeeName,
-        CASE WHEN lc.Id IS NULL THEN NULL ELSE CONCAT(lc.Code, N' · ', lc.Name) END AS LocationName
+        CASE WHEN lc.Id IS NULL THEN NULL ELSE CONCAT(lc.Code, N' · ', lc.Name) END AS LocationName,
+        fw.DimensionValueId AS FromWarehouseDimensionId, tw.DimensionValueId AS ToWarehouseDimensionId
     FROM inv.StockDocumentLine AS l
     JOIN inv.StockDocument AS d ON d.Id = l.DocumentId
     JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
@@ -37,6 +39,8 @@ BEGIN
     LEFT JOIN core.Employee AS e ON e.Id = l.EmployeeId
     LEFT JOIN core.Location AS lc ON lc.Id = l.LocationId
     LEFT JOIN inv.Lot AS lt ON lt.Id = l.LotId
+    LEFT JOIN inv.Warehouse AS fw ON fw.Id = l.FromWarehouseId
+    LEFT JOIN inv.Warehouse AS tw ON tw.Id = l.ToWarehouseId
     WHERE l.DocumentId = @Id AND d.CompanyId = @CompanyId
     ORDER BY l.LineNumber;
 END;

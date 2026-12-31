@@ -147,6 +147,21 @@ test('De primit: nota de primire începută se redeschide din expediția ei și 
           status: 1,
           ageDays: 2,
           draftReceiptId,
+          canReceive: true,
+        },
+        {
+          id: 2,
+          npDocumentId: 12,
+          npNumber: 'NP-2',
+          fromWarehouseId: 2,
+          fromWarehouseCode: 'PLOIESTI',
+          toWarehouseId: 1,
+          toWarehouseCode: 'CLUJ',
+          shippedDate: '2026-12-01',
+          status: 1,
+          ageDays: 2,
+          draftReceiptId: null,
+          canReceive: false,
         },
       ],
     }),
@@ -184,6 +199,10 @@ test('De primit: nota de primire începută se redeschide din expediția ei și 
   await page.goto('/stocuri/de-primit');
   const main = page.locator('#main');
   const quantity = main.getByLabel('Primit', { exact: true });
+  // Expediția predată de utilizator se vede cu starea ei, dar o primește cealaltă gestiune (R247).
+  const handedOver = main.getByRole('row', { name: /NP-2/ });
+  await expect(handedOver).toContainText('PLOIESTI → CLUJ');
+  await expect(handedOver.getByRole('button')).toHaveCount(0);
   await main.getByRole('button', { name: 'Primește' }).click();
   await expect(quantity).toHaveValue('10,000000');
   // Nota e creată: aceeași expediție nu se mai primește a doua oară, ci se continuă.
@@ -203,4 +222,61 @@ test('De primit: nota de primire începută se redeschide din expediția ei și 
   await main.getByRole('button', { name: 'Anulează ciorna' }).click();
   await expect(main.getByRole('button', { name: 'Primește' })).toBeVisible();
   await expect(quantity).toBeHidden();
+});
+
+test('Nota de predare: destinația din afara gestiunilor permise se alege și pleacă în cerere (R247)', async ({ page }) => {
+  const saved: Record<string, unknown>[] = [];
+  const note = {
+    id: 31,
+    documentType: 'NP',
+    number: null,
+    status: 1,
+    approvalStatus: 0,
+    documentDate: '2026-12-02',
+    fromWarehouseId: 1,
+    fromWarehouseCode: 'CLUJ',
+    toWarehouseId: 2,
+    toWarehouseCode: 'PLOIESTI',
+    rowVersion: 'AAAA',
+    lines: [{ id: 5, lineNumber: 1, itemVariantId: 71, variantCode: 'V71', itemName: 'Nisip', qty: '3.000000', unitCost: null }],
+  };
+  await page.route(/\/api\/inventory\/warehouses(\?|$)/, (route) =>
+    route.fulfill({ json: { warehouses: [{ id: 1, code: 'CLUJ', name: 'Depozit Cluj', isActive: true, kind: 1 }] } }),
+  );
+  await page.route('**/api/inventory/transfer-destinations', (route) =>
+    route.fulfill({
+      json: [
+        { id: 1, code: 'CLUJ', name: 'Depozit Cluj' },
+        { id: 2, code: 'PLOIESTI', name: 'Depozit Ploiești' },
+      ],
+    }),
+  );
+  await page.route(/\/api\/inventory\/variants(\?|$)/, (route) => route.fulfill({ json: [{ id: 71, itemId: 61, code: 'V71', name: 'Nisip' }] }));
+  await page.route(/\/api\/inventory\/documents(\?|$)/, (route) => {
+    if (route.request().method() === 'POST') {
+      saved.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ json: { id: 31, rowVersion: 'AAAA' } });
+    }
+    return route.fulfill({ json: saved.length === 0 ? [] : [note] });
+  });
+  await page.route(/\/api\/inventory\/documents\/31$/, (route) => route.fulfill({ json: note }));
+
+  await page.goto('/stocuri/note-predare');
+  const main = page.locator('#main');
+  await main.getByRole('button', { name: '+ Notă de predare' }).click();
+  await main.getByLabel('Gestiunea care predă').selectOption({ label: 'CLUJ · Depozit Cluj' });
+  await expect(main.getByLabel('Gestiunea care predă').getByRole('option', { name: /PLOIESTI/ })).toHaveCount(0);
+  await main.getByLabel('Gestiunea care primește').selectOption({ label: 'PLOIESTI · Depozit Ploiești' });
+  // Primele rezultate refac lista: se deschide după ce au venit.
+  await page.waitForLoadState('networkidle');
+  await main.locator('.variant-picker .e-ddl').click();
+  const popup = page.locator('.e-ddl.e-popup.e-popup-open');
+  await expect(popup.locator('input.e-input-filter')).toBeFocused();
+  await popup.locator('li', { hasText: 'V71' }).click();
+  await main.getByLabel('Cantitate', { exact: true }).fill('3');
+  await main.getByRole('button', { name: 'Salvează' }).click();
+
+  await expect(main.getByRole('heading', { level: 2, name: /^NP/ })).toBeVisible();
+  await expect(main.getByLabel('Gestiunea care primește')).toHaveValue('2');
+  expect(saved).toMatchObject([{ documentType: 'NP', fromWarehouseId: 1, toWarehouseId: 2, lines: [{ itemVariantId: 71, qty: '3' }] }]);
 });

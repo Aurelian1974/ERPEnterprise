@@ -102,11 +102,11 @@ export function NomenclaturesTab() {
   );
 }
 
-/** Locul unui rand pe ecran: numarul lui din tabel, iar cand cautarea sau filtrul il ascunde, codul lui. */
+/** Locul unui rand pe ecran: numarul lui din tabel, iar cand cautarea sau filtrul il ascunde, codul lui (sau ca nu are inca unul). */
 const placeOf =
   <R extends { readonly code: string }>(visible: readonly R[]) =>
   (row: R) =>
-    positionIn(visible)(row) ?? row.code.trim();
+    positionIn(visible)(row) ?? (row.code.trim() || t('nom.hiddenRow'));
 
 /** Mesajul salvarii refuzate, cu randul ca pe ecran: se trimit numai randurile modificate. */
 const rowErrors = <R extends { readonly code: string }>(error: unknown, visible: readonly R[], changed: readonly R[]): string =>

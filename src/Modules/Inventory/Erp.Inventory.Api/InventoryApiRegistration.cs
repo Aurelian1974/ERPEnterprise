@@ -142,6 +142,8 @@ public static class InventoryApiRegistration
             .WithName("SearchStockVariants").Produces<IReadOnlyList<StockVariantOptionDto>>();
         inventory.MapGet("/transit-shipments", ([AsParameters] GetTransitShipments query, ISender sender, CancellationToken ct) => sender.Send(query, ct))
             .WithName("GetTransitShipments").Produces<IReadOnlyList<TransitShipmentDto>>();
+        inventory.MapGet("/transfer-destinations", (ISender sender, CancellationToken ct) => sender.Send(new GetTransferDestinations(), ct))
+            .WithName("GetTransferDestinations").Produces<IReadOnlyList<WarehouseOptionDto>>().ProducesProblem(StatusCodes.Status403Forbidden);
         inventory.MapPost("/transit-shipments/{id:int}/receipt", (int id, CreateReceiptFromShipment body, ISender sender, CancellationToken ct) =>
                 sender.Send(body with { ShipmentId = id }, ct))
             .WithName("CreateReceiptFromShipment").Saves();
