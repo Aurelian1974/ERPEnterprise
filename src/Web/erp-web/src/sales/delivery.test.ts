@@ -102,6 +102,7 @@ describe('planul, avizele nefacturate, consignatia', () => {
   });
 
   it('avizul fara comanda si de consignatie', () => {
+    const line = { key: 1, variant: { id: 3, label: 'X' }, uomId: 1, qty: '2', price: '', discount: '' };
     const base = {
       partner: { id: 1, name: 'A' },
       warehouseId: 2,
@@ -111,12 +112,13 @@ describe('planul, avizele nefacturate, consignatia', () => {
       driverName: '',
       printValues: true,
       note: '',
-      lines: [{ key: 1, variant: { id: 3, label: 'X' }, qty: '2', price: '', discount: '' }],
+      lines: [line],
     };
     expect(manualNoteErrors(base, false)).toEqual({ partner: false, warehouse: false, consignment: false, lines: false });
     expect(manualNoteErrors(base, true).consignment).toBe(true);
     expect(manualNoteErrors({ ...base, consignmentWarehouseId: 2 }, true).consignment).toBe(true);
-    expect(manualNoteErrors({ ...base, lines: [{ key: 1, variant: { id: 3, label: 'X' }, qty: '2', price: '', discount: '120' }] }, false).lines).toBe(true);
+    expect(manualNoteErrors({ ...base, lines: [{ ...line, discount: '120' }] }, false).lines).toBe(true);
+    expect(manualNoteErrors({ ...base, lines: [{ ...line, uomId: null }] }, false).lines).toBe(true);
   });
 
   it('regula e-Transport: cod, praguri, perioada', () => {

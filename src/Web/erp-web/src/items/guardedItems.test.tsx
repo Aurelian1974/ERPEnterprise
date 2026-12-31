@@ -1249,7 +1249,7 @@ describe('familiile de articole', () => {
 
 describe('grila de variante', () => {
   it('o cantitate care nu se poate citi oprește adăugarea: varianta ei nu lipsește pe tăcute', async () => {
-    showScreen(<VariantGrid itemId={7} onApply={() => undefined} onCancel={() => undefined} />, {
+    showScreen(<VariantGrid itemId={7} onApply={() => undefined} />, {
       reads: { '/api/core/items/{id}/variants': variants() },
     });
     type(await screen.findByLabelText('Mic'), '1.500');
@@ -1263,9 +1263,15 @@ describe('grila de variante', () => {
   it('cantitățile se păzesc, iar adăugarea liniilor blochează ecranul', async () => {
     const { gate, open } = held();
     const applied = vi.fn<(lines: readonly VariantGridLine[]) => void>();
-    showScreen(<VariantGrid itemId={7} onApply={applied} onCancel={() => undefined} />, {
+    showScreen(<VariantGrid itemId={7} onApply={applied} />, {
       reads: { '/api/core/items/{id}/variants': variants() },
-      writes: { '/api/core/items/{id}/variants/ensure': () => gate.then(() => ({ variantId: 31 })) },
+      writes: {
+        '/api/core/items/{id}/variants/ensure': () =>
+          gate.then(() => {
+            changeReads({ '/api/core/items/{id}/variants': variants({ ...variant(31, 'SKU1'), axis1ValueId: 91 }) });
+            return { variantId: 31 };
+          }),
+      },
     });
     type(await screen.findByLabelText('Mic'), '2,5');
     await expectDirty();
@@ -1277,12 +1283,12 @@ describe('grila de variante', () => {
     writes.length = 0;
     fireEvent.click(screen.getByRole('button', { name: t('variant.apply', { count: 1 }) }));
     await expectLockedUntil(open);
-    expect(applied).toHaveBeenCalledWith([{ variantId: 31, value1: 91, value2: null, value3: null, quantity: '2.5' }]);
+    expect(applied).toHaveBeenCalledWith([{ variantId: 31, label: 'SKU1 · Varianta SKU1', quantity: '2,5' }]);
     await expectClean();
   });
 
   it('variantele necitite se văd ca eroare', async () => {
-    showScreen(<VariantGrid itemId={7} onApply={() => undefined} onCancel={() => undefined} />, { reads: { '/api/core/items/{id}/variants': broken } });
+    showScreen(<VariantGrid itemId={7} onApply={() => undefined} />, { reads: { '/api/core/items/{id}/variants': broken } });
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });

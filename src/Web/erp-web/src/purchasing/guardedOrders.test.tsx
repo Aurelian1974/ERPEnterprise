@@ -30,7 +30,7 @@ const { notify } = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
 vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
 vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
-vi.mock('./UomSelect', () => ({ UomSelect: () => null }));
+vi.mock('./UomSelect', () => ({ UomSelect: () => null, UomReadError: () => null }));
 vi.mock('../inventory/LotPickers', () => ({
   VariantPicker: () => null,
   PartnerPicker: ({ value, onChange }: { readonly value: { id: number } | undefined; readonly onChange: (v: { id: number; name: string }) => void }) => (

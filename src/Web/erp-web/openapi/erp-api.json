@@ -7442,6 +7442,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "HasAxes",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -161492,6 +161499,7 @@
           "lineNo",
           "sourceLineId",
           "itemVariantId",
+          "itemId",
           "variantCode",
           "uomId",
           "uomCode",
@@ -161521,6 +161529,13 @@
             "format": "int64"
           },
           "itemVariantId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "itemId": {
             "type": [
               "null",
               "integer"

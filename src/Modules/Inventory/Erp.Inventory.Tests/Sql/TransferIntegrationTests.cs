@@ -354,6 +354,7 @@ public sealed class TransferIntegrationTests(InventoryDatabase database) : Inven
         // O gestiune straina de transfer nu vede nici expeditia.
         await ActAsKeeperOf(stranger);
         Assert.Null(await Shipment());
+        await AssertHidden(() => Send(new CreateReceiptFromShipment(shipmentId, Today)));
 
         await ActAsKeeperOf(ploiesti);
         var saved = await Send(new SaveReceipt(receipt.Id, null, [new ReceiptLineInput(line, "8", 2)], receipt.RowVersion));

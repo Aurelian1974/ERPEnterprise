@@ -260,6 +260,55 @@ public sealed partial class PartnerIntegrationTests
         }
     }
 
+    [Fact]
+    [Trait("Criteriu", "02.01-3.3.1")]
+    public async Task The_document_grid_offers_only_the_models_whose_family_has_axes()
+    {
+        var (sizeList, _) = await NewList("Mărimi", "S");
+        var tag = Tag();
+        var withAxes = await Send(new SaveItemFamily(null, "FX" + tag, "Cu axe", null, true, null, await NewAxis("Mărime", sizeList), null, null));
+        var plain = await Send(new SaveItemFamily(null, "FP" + tag, "Fără axe", null, true, null));
+        var name = "Model " + tag;
+        async Task<int> Item(string suffix, int? familyId)
+        {
+            var item = await Send(await NewItem(ItemCode(), $"{name} {suffix}"));
+            if (familyId is { } id)
+            {
+                await SetFamily(item.Id, id);
+            }
+
+            return item.Id;
+        }
+
+        var (model, noAxes, noFamily) = (await Item("A", withAxes.Id), await Item("B", plain.Id), await Item("C", null));
+        async Task<int[]> Found(bool? hasAxes) => [.. (await Send(new SearchItems(name, HasAxes: hasAxes))).Items.Select(i => i.Id)];
+        Assert.Equal([model], await Found(true));
+        Assert.Equal([noAxes, noFamily], await Found(false));
+        Assert.Equal([model, noAxes, noFamily], await Found(null));
+    }
+
+    /// <summary>Varianta ceruta din grila unui document (Core.Item.View) se creeaza inaintea lui, deci are urma ei in audit.</summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-3.3.1")]
+    [Trait("Regula", "NET-04")]
+    public async Task A_variant_created_from_the_document_grid_leaves_its_own_audit_entry()
+    {
+        var (sizeList, sizes) = await NewList("Mărimi", "S");
+        var family = await Send(new SaveItemFamily(null, "FAM" + Tag(), "Tricouri", null, true, null, await NewAxis("Mărime", sizeList), null, null, 1, false, null, null));
+        var item = await Send(await NewItem(ItemCode(), "Tricou"));
+        await SetFamily(item.Id, family.Id);
+        await Send(new SaveItemModel(item.Id, [], [new SlotValueInput(1, sizes["S"])], false));
+
+        var ensured = await Send(new EnsureItemVariant(item.Id, sizes["S"], null, null));
+        Assert.True(ensured.Created);
+        await using var connection = new SqlConnection(database.ConnectionString);
+        var audit = Assert.Single(await connection.QueryAsync<string>(
+            "SELECT Changes FROM core.AuditEntry WHERE Action = N'Core.ItemVariant.Ensure' AND EntityType = N'Core.ItemVariant' AND EntityId = @VariantId;",
+            new { ensured.VariantId }));
+        Assert.Contains($"\"itemId\":{item.Id},", audit, StringComparison.Ordinal);
+        Assert.Contains("\"created\":true", audit, StringComparison.Ordinal);
+    }
+
     private Task<T> InTransaction<TService, T>(Func<TService, Task<T>> action) where TService : notnull => Use(action);
 
     private Task<EnsuredVariant> Ensure(int itemId, int? v1, int? v2, int? v3) =>

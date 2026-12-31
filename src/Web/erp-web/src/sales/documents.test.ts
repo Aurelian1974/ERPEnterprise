@@ -206,6 +206,17 @@ describe('proformaErrors (v3-10)', () => {
     expect(proformaErrors({ ...base, basis: 'amount', advanceAmount: '0' }).advance).toBe(true);
     expect(proformaErrors({ ...base, kind: ProformaKind.full, salesOrderId: null }).lines).toBe(true);
   });
+
+  it.each([
+    ['0', false],
+    ['12,5', false],
+    ['', true],
+    ['-1', true],
+    ['abc', true],
+  ])('pretul liniei scrise e obligatoriu si se poate citi: „%s”', (price, wrong) => {
+    const line = { key: 1, variant: { id: 3, label: 'A' }, uomId: 1, qty: '2', price, description: '' };
+    expect(proformaErrors({ ...base, kind: ProformaKind.full, salesOrderId: null, lines: [line] }).lines).toBe(wrong);
+  });
 });
 
 describe('documentSettingsErrors (v3-12)', () => {

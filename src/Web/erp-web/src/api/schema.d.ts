@@ -36093,6 +36093,8 @@ export interface components {
             sourceLineId: null | number;
             /** Format: int32 */
             itemVariantId: null | number;
+            /** Format: int32 */
+            itemId: null | number;
             variantCode: null | string;
             /** Format: int32 */
             uomId: null | number;
@@ -54091,6 +54093,7 @@ export interface operations {
                 OwnerLocationId?: number;
                 ContextBranchId?: number;
                 ContextLocationId?: number;
+                HasAxes?: boolean;
             };
             header?: never;
             path?: never;

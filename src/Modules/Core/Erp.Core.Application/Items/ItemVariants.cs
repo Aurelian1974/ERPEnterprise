@@ -92,6 +92,7 @@ public sealed record GenerateItemVariants(int ItemId) : ICommand<int>;
 /// </summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemView)]
+[Audited("Core.ItemVariant.Ensure")]
 public sealed record EnsureItemVariant(int ItemId, int? Value1, int? Value2, int? Value3) : ICommand<EnsuredVariant>;
 
 [Module("Core")]
@@ -182,12 +183,14 @@ internal sealed class GenerateItemVariantsHandler(IItemVariantStore store, IOwne
     }
 }
 
-internal sealed class EnsureItemVariantHandler(IItemVariantStore store, IOwnerAccess owners, ICurrentContext context) : ICommandHandler<EnsureItemVariant, EnsuredVariant>
+internal sealed class EnsureItemVariantHandler(IItemVariantStore store, IOwnerAccess owners, ICurrentContext context, IAuditScope audit) : ICommandHandler<EnsureItemVariant, EnsuredVariant>
 {
     public async Task<EnsuredVariant> Handle(EnsureItemVariant request, CancellationToken cancellationToken)
     {
         await owners.EnsureVisibleAsync(OwnedEntities.Item, request.ItemId, CorePermissions.ItemView, cancellationToken).ConfigureAwait(false);
-        return await store.EnsureAsync(request.ItemId, request.Value1, request.Value2, request.Value3, context.UserId, cancellationToken).ConfigureAwait(false);
+        var ensured = await store.EnsureAsync(request.ItemId, request.Value1, request.Value2, request.Value3, context.UserId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Core.ItemVariant", ensured.VariantId, new { request.ItemId, request.Value1, request.Value2, request.Value3, ensured.Created });
+        return ensured;
     }
 }
 

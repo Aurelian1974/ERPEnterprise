@@ -2,6 +2,14 @@
 
 Parte din [Bune practici](BUNE_PRACTICI.md): ce s-a schimbat la fiecare regulă, de ce și cine a validat. Starea fiecărei revizuiri e în [index](BUNE_PRACTICI.md#stare-și-istoric). O revizuire nouă se adaugă sus. Tabelele de mai jos au fost mutate din index pe 15.12.2026 (pasul T1 din [planul restructurării](PLAN-STANDARDE.md)), fără schimbări de conținut.
 
+## Părțile integrării SQL din 31.12.2026
+
+Făcută de Claude pe 31.12.2026, aprobată de Aurelian în aceeași zi. Nicio regulă nouă.
+
+| Ce | Schimbare | Motiv |
+| --- | --- | --- |
+| [Cum rulează verificările](00_Proces/Verificari_Rulare.md) §3.2 | `Purchasing` rulează în 5 părți (două jumătăți fără notele de credit și notele de credit în trei), nu în două | Scriptul `build/test-sql.ps1` împarte notele de credit separat, iar textul spunea încă „două jumătăți” |
+
 ## Verificarea regulii SEC-02 din 28.12.2026
 
 Făcută de Claude pe 28.12.2026 (R229 și R266 din [Rămase generale](../RAMASE-GENERALE.md)), aprobată de Aurelian în aceeași zi. Nicio regulă nouă.

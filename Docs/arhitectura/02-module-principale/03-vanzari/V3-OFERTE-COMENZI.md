@@ -853,6 +853,7 @@ Modulul 02.12 CRM ([README](../12-crm/README.md), părțile CR1–CR5) a fost do
   - Anularea comenzii trimite un email la ultima adresă care a primit confirmarea.
 - **Proforma** (`PF`, `ProformaService`, `ProformaPrinter`):
   - Proforma integrală se face din comandă, din ofertă sau din linii scrise (`PF-MAN`). Proforma de avans se face din comandă sau din ofertă, cu procent sau cu sumă cu TVA.
+  - Linia scrisă arată UM-ul și propune UM de bază al articolului, ca oferta și comanda. Un UM din afara setului articolului se refuză (`52203`; R306, 31.12.2026).
   - Repartizarea avansului pe cote (`AdvanceSplitter`, V3-A10): cu procent, rotunjit pe fiecare cotă; cu sumă, proporțional, ultima cotă primind restul.
   - Avansurile unei surse nu depășesc totalul ei (`52219`). Proforma emisă nu se mai modifică (`52220`). Anularea se refuză cu încasări legate (`52221`); proforma plătită e blocată (`52201`).
   - La confirmarea cu avans (cu `AutoProformaOnAdvance`) se creează ciorna proformei de avans; `NewCustomerAdvancePct` dă procentul pentru clientul fără comenzi confirmate.

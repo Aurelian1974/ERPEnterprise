@@ -17,11 +17,13 @@ CREATE OR ALTER PROCEDURE core.usp_Item_Search
     @ContextLocationId    int = NULL,
     @Offset               int = 0,
     @PageSize             int = 50,
-    @Export               bit = 0
+    @Export               bit = 0,
+    @HasAxes              bit = NULL
 AS
 BEGIN
     -- Lista articolelor (macheta 05; publica pentru module): cautare prefix SARGable dupa denumire (fara majuscule si diacritice)
     -- sau cod, ori exacta dupa codul de bare (@Barcode = textul cautat, cand poate fi cod de bare); filtre pe stocabil, tip, grupa (cu subgrupele ei), stare si o proprietate filtrabila.
+    -- @HasAxes: 1 numai modelele cu variante (familia lor are axe; axele se completeaza in ordine, deci ajunge prima), 0 numai celelalte.
     -- @Export = 1 intoarce toate randurile filtrului, cu coloanele exportului Excel.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -67,6 +69,8 @@ BEGIN
       AND (@ItemType IS NULL OR i.ItemType = @ItemType)
       AND (@ItemGroupId IS NULL OR i.ItemGroupId IN (SELECT Id FROM @Groups))
       AND (@IsActive IS NULL OR i.IsActive = @IsActive)
+      AND (@HasAxes IS NULL OR @HasAxes = CASE WHEN EXISTS (
+            SELECT 1 FROM core.ItemFamily AS f WHERE f.Id = i.ItemFamilyId AND f.Axis1AttributeId IS NOT NULL) THEN 1 ELSE 0 END)
       AND (@PropertyDefinitionId IS NULL OR EXISTS (
             SELECT 1 FROM core.PropertyValue AS pv
             WHERE pv.PropertyDefinitionId = @PropertyDefinitionId AND pv.EntityId = i.Id

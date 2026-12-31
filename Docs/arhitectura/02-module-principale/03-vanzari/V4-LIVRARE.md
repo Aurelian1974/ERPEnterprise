@@ -531,6 +531,7 @@ Criteriile V4-A4, V4-A5, V4-A6 și V4-A11 sunt critice: ele decid ieșirea corec
   - Avizul are un singur client și un singur punct de livrare (`52354`), o singură gestiune și o singură monedă.
   - Comanda trebuie să fie confirmată, fără oprire de credit (`52005`) și fără avans așteptat (`52222`).
 - **Avizul fără comandă (`AV-MAN`)**: se salvează prin `POST` sau `PUT /api/sales/delivery-notes`.
+  - Linia arată UM-ul și propune UM de bază al articolului, ca oferta și comanda. Cererea API fără UM ia UM-ul de comandă din catalogul clientului, iar în lipsa lui pe cel de bază (R306, 31.12.2026).
   - Prețul vine din motorul de preț, pe lista clientului. Prețul scris de mână cere `Sales.Price.Override`.
   - Ciorna se poate modifica sau șterge. Avizul validat nu se mai modifică (`52359`).
 - **Validarea (`/validate`)**: rulează într-o singură tranzacție, în ordinea de mai jos.

@@ -61,6 +61,19 @@ const write = (method: string) => async (path: string, init?: { body?: unknown; 
 
 export const clientMock = { api: { GET: read, POST: write('POST'), PUT: write('PUT'), DELETE: write('DELETE'), PATCH: write('PATCH') } };
 
+/** Articolul și unitățile citite de `UomSelect`: orice articol are UM de bază BUC (1) și, în set, CUT (2); KG (3) e în afara setului. */
+export const itemReads = {
+  '/api/core/items/{id}': (init: { params: { path: { id: number } } }) => ({ id: init.params.path.id, baseUomId: 1, uomSetId: 4, uoms: [] }),
+  '/api/core/items/lookups': {
+    units: [
+      { id: 1, code: 'BUC', name: 'Bucată', isActive: true },
+      { id: 2, code: 'CUT', name: 'Cutie', isActive: true },
+      { id: 3, code: 'KG', name: 'Kilogram', isActive: true },
+    ],
+    uomSets: [{ id: 4, code: 'S', lines: [{ uomId: 1 }, { uomId: 2 }] }],
+  },
+};
+
 const notifier = { notify: () => undefined };
 export const notifierMock = { useNotifier: () => notifier };
 

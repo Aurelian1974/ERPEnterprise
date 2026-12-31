@@ -120,7 +120,7 @@ describe('facturarea in masa si e-Factura (v5-03, v5-06)', () => {
 });
 
 describe('factura manuala si planul recurent (v5-07, v5-08)', () => {
-  const line = (patch: object = {}) => ({ key: 1, variant: { id: 5, label: 'A' }, qty: '2', price: '', discount: '', ...patch });
+  const line = (patch: object = {}) => ({ key: 1, variant: { id: 5, label: 'A' }, uomId: 1, qty: '2', price: '', discount: '', ...patch });
 
   it('factura cu livrare cere gestiunea; liniile au cantitate pozitiva', () => {
     const d = {
@@ -136,10 +136,12 @@ describe('factura manuala si planul recurent (v5-07, v5-08)', () => {
     expect(manualInvoiceErrors(d, true).warehouse).toBe(true);
     expect(manualInvoiceErrors({ ...d, lines: [line({ qty: '0' })] }, false).lines).toBe(true);
     expect(manualInvoiceErrors({ ...d, lines: [line({ discount: '120' })] }, false).lines).toBe(true);
+    expect(manualInvoiceErrors({ ...d, lines: [line({ uomId: null })] }, false).lines).toBe(true);
   });
 
   it('factura FV-MF (M5.3): fisa si pretul fara TVA obligatorii, fara fise repetate', () => {
-    const asset = (id: number, patch: object = {}) => line({ key: id, variant: undefined, asset: { id, label: `MF-${id}` }, qty: '', price: '1000', ...patch });
+    const asset = (id: number, patch: object = {}) =>
+      line({ key: id, variant: undefined, uomId: null, asset: { id, label: `MF-${id}` }, qty: '', price: '1000', ...patch });
     const d = {
       partner: { id: 1, name: 'C' },
       warehouseId: undefined,

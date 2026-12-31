@@ -17,7 +17,10 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
+import { AddLines } from '../items/AddLines';
+import { withGridLines } from '../items/gridLines';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
+import { UomReadError, UomSelect } from '../purchasing/UomSelect';
 import { GenerationWizard } from '../transactions/GenerationWizard';
 import { CreditCard, type ReverseMode } from './CreditNotesPages';
 import { SendForm, TotalsRow, useRunner } from './DocumentParts';
@@ -253,7 +256,13 @@ export function InvoicesPage() {
 
 interface LineDraft {
   readonly key: number;
-  readonly variant: { id: number; label: string } | undefined;
+  /** `itemId` spune din ce set se alege UM-ul. */
+  readonly variant: { readonly id: number; readonly label: string; readonly itemId?: number | null | undefined } | undefined;
+  /**
+   * UM-ul arătat pe linie, obligatoriu: `UomSelect` propune UM de bază. Trimis gol, serverul ar lua UM-ul de comandă din catalogul clientului.
+   * Linia mijlocului fix nu are UM.
+   */
+  readonly uomId: number | null;
   readonly asset?: { id: number; label: string } | undefined;
   readonly qty: string;
   readonly price: string;
@@ -270,7 +279,7 @@ interface InvoiceDraft {
 }
 
 let lineKey = 1;
-const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, qty: '', price: '', discount: '' });
+const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, uomId: null, qty: '', price: '', discount: '' });
 const badQty = (text: string) => {
   const v = parseNumber(text);
   return Number.isNaN(v) || v <= 0;
@@ -280,7 +289,7 @@ const badOptional = (text: string, max?: number) => {
   const v = parseNumber(text);
   return Number.isNaN(v) || v < 0 || (max !== undefined && v > max);
 };
-const badLine = (l: LineDraft) => l.variant === undefined || badQty(l.qty) || badOptional(l.price) || badOptional(l.discount, 100);
+const badLine = (l: LineDraft) => l.variant === undefined || l.uomId === null || badQty(l.qty) || badOptional(l.price) || badOptional(l.discount, 100);
 /** Linia FV-MF: fisa aleasa, pretul fara TVA obligatoriu (cantitatea e 1), discountul optional sub 100%. */
 const badAssetLine = (l: LineDraft) => l.asset === undefined || l.price.trim() === '' || badOptional(l.price) || badOptional(l.discount, 99.99);
 
@@ -317,7 +326,7 @@ function toSave(d: InvoiceDraft, transactionTypeId: number | null, withDelivery:
       salesOrderLineId: null,
       itemVariantId: assetSale ? null : (l.variant?.id ?? 0),
       serviceText: null,
-      uomId: null,
+      uomId: l.uomId,
       qty: decimalOf(assetSale ? 1 : parseNumber(l.qty)),
       unitPrice: decimalOrNull(optionalNumber(l.price)),
       discountPct: decimalOrNull(optionalNumber(l.discount)),
@@ -448,6 +457,7 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
             <thead>
               <tr>
                 <th scope="col">{t('sales.doc.col.item')}</th>
+                <th scope="col">{t('sales.doc.col.uom')}</th>
                 <th scope="col" className="num">
                   {t('sales.doc.col.qty')}
                 </th>
@@ -464,9 +474,15 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
               {d.lines.map((l) => (
                 <tr key={l.key} className={show && badLine(l) ? 'invalid' : ''}>
                   <td>
-                    <VariantPicker
-                      value={l.variant}
-                      onChange={(v) => setLine(l.key, { variant: v === undefined ? undefined : { id: v.id, label: v.label } })}
+                    <VariantPicker value={l.variant} onChange={(v) => setLine(l.key, { variant: v, uomId: null })} />
+                  </td>
+                  <td>
+                    <UomSelect
+                      itemId={l.variant?.itemId ?? null}
+                      value={l.uomId}
+                      invalid={show && l.variant !== undefined && l.uomId === null}
+                      label={t('sales.doc.col.uom')}
+                      onChange={(id) => setLine(l.key, { uomId: id })}
                     />
                   </td>
                   <td>
@@ -507,12 +523,34 @@ export function NewInvoicePage({ narrow = false }: { readonly narrow?: boolean }
             </tbody>
           </table>
         )}
-        <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>
-          {t('sales.doc.addLine')}
-        </button>
+        {!assetSale && <UomReadError itemIds={d.lines.map((l) => l.variant?.itemId)} />}
+        <AddLines
+          // Factura fără aviz primește numai articole nestocabile (52509), iar grila oferă modele stocabile.
+          onGrid={
+            !withDelivery
+              ? undefined
+              : (added) =>
+                  set({
+                    lines: withGridLines(
+                      d.lines,
+                      added.map((g) => ({
+                        ...emptyLine(),
+                        variant: { id: g.itemVariantId, label: g.variantLabel, itemId: g.itemId },
+                        uomId: g.uomId,
+                        qty: g.qty,
+                      })),
+                      emptyLine(),
+                    ),
+                  })
+          }
+        >
+          <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>
+            {t('sales.doc.addLine')}
+          </button>
+        </AddLines>
         {show && errors.lines && (
           <p className="field-error" role="alert">
-            {t('sales.dn.err.lines')}
+            {t(assetSale ? 'sales.inv.err.assetLines' : 'sales.dn.err.lines')}
           </p>
         )}
         <ErrorBanner message={error} />

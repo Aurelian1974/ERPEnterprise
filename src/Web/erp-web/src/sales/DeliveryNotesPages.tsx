@@ -17,7 +17,10 @@ import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { useWarehouses } from '../inventory/inventoryApi';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
+import { AddLines } from '../items/AddLines';
+import { withGridLines } from '../items/gridLines';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
+import { UomReadError, UomSelect } from '../purchasing/UomSelect';
 import { GenerationWizard } from '../transactions/GenerationWizard';
 import { ReasonForm, TotalsRow, useReasons, useRunner } from './DocumentParts';
 import {
@@ -235,7 +238,10 @@ export function DeliveryNotesPage() {
 
 interface LineDraft {
   readonly key: number;
-  readonly variant: { id: number; label: string } | undefined;
+  /** `itemId` spune din ce set se alege UM-ul. */
+  readonly variant: { readonly id: number; readonly label: string; readonly itemId?: number | null | undefined } | undefined;
+  /** UM-ul arătat pe linie, obligatoriu: `UomSelect` propune UM de bază. Trimis gol, serverul ar lua UM-ul de comandă din catalogul clientului. */
+  readonly uomId: number | null;
   readonly qty: string;
   readonly price: string;
   readonly discount: string;
@@ -253,7 +259,7 @@ interface NoteDraft {
 }
 
 let lineKey = 1;
-const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, qty: '', price: '', discount: '' });
+const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, uomId: null, qty: '', price: '', discount: '' });
 const badQty = (text: string) => {
   const v = parseNumber(text);
   return Number.isNaN(v) || v <= 0;
@@ -263,6 +269,7 @@ const badOptional = (text: string, max?: number) => {
   const v = parseNumber(text);
   return Number.isNaN(v) || v < 0 || (max !== undefined && v > max);
 };
+const badLine = (l: LineDraft) => l.variant === undefined || l.uomId === null || badQty(l.qty) || badOptional(l.price) || badOptional(l.discount, 100);
 
 /** Erorile avizului fara comanda: clientul, gestiunea, gestiunea de consignatie (la AV-CSG) si liniile (cantitate pozitiva, pret si discount optionale). */
 export function manualNoteErrors(d: NoteDraft, consignment: boolean) {
@@ -270,7 +277,7 @@ export function manualNoteErrors(d: NoteDraft, consignment: boolean) {
     partner: d.partner === undefined,
     warehouse: d.warehouseId === undefined,
     consignment: consignment && (d.consignmentWarehouseId === undefined || d.consignmentWarehouseId === d.warehouseId),
-    lines: d.lines.length === 0 || d.lines.some((l) => l.variant === undefined || badQty(l.qty) || badOptional(l.price) || badOptional(l.discount, 100)),
+    lines: d.lines.length === 0 || d.lines.some(badLine),
   };
 }
 
@@ -300,7 +307,7 @@ function toSave(d: NoteDraft, transactionTypeId: number, consignment: boolean): 
     lines: d.lines.map((l) => ({
       salesOrderLineId: null,
       itemVariantId: l.variant?.id ?? 0,
-      uomId: null,
+      uomId: l.uomId,
       qty: decimalOf(parseNumber(l.qty)),
       unitPrice: consignment ? null : decimalOrNull(optionalNumber(l.price)),
       discountPct: consignment ? null : decimalOrNull(optionalNumber(l.discount)),
@@ -453,6 +460,7 @@ export function NewDeliveryNotePage() {
           <thead>
             <tr>
               <th scope="col">{t('sales.doc.col.item')}</th>
+              <th scope="col">{t('sales.doc.col.uom')}</th>
               <th scope="col" className="num">
                 {t('sales.doc.col.qty')}
               </th>
@@ -471,12 +479,18 @@ export function NewDeliveryNotePage() {
           </thead>
           <tbody>
             {d.lines.map((l) => (
-              <tr
-                key={l.key}
-                className={show && (l.variant === undefined || badQty(l.qty) || badOptional(l.price) || badOptional(l.discount, 100)) ? 'invalid' : ''}
-              >
+              <tr key={l.key} className={show && badLine(l) ? 'invalid' : ''}>
                 <td>
-                  <VariantPicker value={l.variant} onChange={(v) => setLine(l.key, { variant: v === undefined ? undefined : { id: v.id, label: v.label } })} />
+                  <VariantPicker value={l.variant} onChange={(v) => setLine(l.key, { variant: v, uomId: null })} />
+                </td>
+                <td>
+                  <UomSelect
+                    itemId={l.variant?.itemId ?? null}
+                    value={l.uomId}
+                    invalid={show && l.variant !== undefined && l.uomId === null}
+                    label={t('sales.doc.col.uom')}
+                    onChange={(id) => setLine(l.key, { uomId: id })}
+                  />
                 </td>
                 <td>
                   <input
@@ -519,9 +533,22 @@ export function NewDeliveryNotePage() {
             ))}
           </tbody>
         </table>
-        <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>
-          {t('sales.doc.addLine')}
-        </button>
+        <UomReadError itemIds={d.lines.map((l) => l.variant?.itemId)} />
+        <AddLines
+          onGrid={(added) =>
+            set({
+              lines: withGridLines(
+                d.lines,
+                added.map((g) => ({ ...emptyLine(), variant: { id: g.itemVariantId, label: g.variantLabel, itemId: g.itemId }, uomId: g.uomId, qty: g.qty })),
+                emptyLine(),
+              ),
+            })
+          }
+        >
+          <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>
+            {t('sales.doc.addLine')}
+          </button>
+        </AddLines>
         {show && errors.lines && (
           <p className="field-error" role="alert">
             {t('sales.dn.err.lines')}

@@ -10,8 +10,10 @@ import { useDraftGuard } from '../components/useDraftGuard';
 import { ACTION_FORM } from '../components/useActionForm';
 import { useAnnouncedAction, useDownload } from '../components/useServerAction';
 import { VariantPicker } from '../inventory/LotPickers';
+import { AddLines } from '../items/AddLines';
+import { withGridLines } from '../items/gridLines';
 import { trailKeys } from '../purchasing/trailApi';
-import { UomSelect } from '../purchasing/UomSelect';
+import { UomReadError, UomSelect } from '../purchasing/UomSelect';
 import { t, type TextKey } from '../i18n';
 import {
   ApprovalAction,
@@ -323,15 +325,26 @@ export function LinesEditor({
           {t('sales.doc.err.noLines')}
         </p>
       )}
+      {disabled !== true && <UomReadError itemIds={lines.map((l) => l.itemId)} />}
       {disabled !== true && (
-        <div className="actions start">
+        <AddLines
+          onGrid={(added) =>
+            onChange(
+              withGridLines(
+                lines,
+                added.map((g) => ({ ...emptyLine(), ...g })),
+                emptyLine(),
+              ),
+            )
+          }
+        >
           <button type="button" className="btn ghost add-line" onClick={() => onChange([...lines, emptyLine()])}>
             <Plus size={16} aria-hidden="true" /> {t('sales.doc.addLine')}
           </button>
           <button type="button" className="btn ghost add-line" onClick={() => onChange([...lines, emptyLine(LineKind.text)])}>
             <Plus size={16} aria-hidden="true" /> {t('sales.doc.addText')}
           </button>
-        </div>
+        </AddLines>
       )}
       <p className="muted small">{t(quote ? 'sales.doc.priceNoteQuote' : 'sales.doc.priceNoteOrder')}</p>
     </>

@@ -6,6 +6,7 @@ CREATE OR ALTER PROCEDURE sales.usp_Proforma_Get
 AS
 BEGIN
     -- Proforma cu liniile si incasarile legate active (V3 3.11), doar daca clientul e vizibil utilizatorului (V1 3.8).
+    -- @Scope: 1 = utilizatorul vede toti clientii.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -26,8 +27,8 @@ BEGIN
     LEFT JOIN sales.SalesQuote AS q ON q.Id = p.SalesQuoteId
     WHERE p.Id = @Id;
 
-    SELECT l.Id, l.[LineNo], l.SourceLineId, l.ItemVariantId, v.Code AS VariantCode, l.UomId, uom.Code AS UomCode, l.Qty, l.UnitPrice, l.[Description], l.VatRateId,
-           l.VatPercent, l.NetAmount, l.VatAmount
+    SELECT l.Id, l.[LineNo], l.SourceLineId, l.ItemVariantId, v.ItemId, v.Code AS VariantCode, l.UomId, uom.Code AS UomCode, l.Qty, l.UnitPrice, l.[Description],
+           l.VatRateId, l.VatPercent, l.NetAmount, l.VatAmount
     FROM sales.SalesProformaLine AS l
     LEFT JOIN core.ItemVariant AS v ON v.Id = l.ItemVariantId
     LEFT JOIN core.UnitOfMeasure AS uom ON uom.Id = l.UomId

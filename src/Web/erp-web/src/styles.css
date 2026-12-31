@@ -3010,6 +3010,29 @@ td .pill.warn {
   gap: 8px;
 }
 
+/* Adăugarea liniilor într-un document: butoanele pe un rând, panoul grilei dedesubt, pe toată lățimea. */
+.line-adders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.grid-entry {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+}
+
+.grid-entry .variant-grid td {
+  min-width: 80px;
+}
+
 .variant-attributes fieldset {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);

@@ -1,9 +1,11 @@
 using Erp.Core.Contracts;
 using Erp.Sales.Application;
+using Erp.Sales.Application.Catalog;
 using Erp.Sales.Application.DeliveryNotes;
 using Erp.Sales.Application.Invoices;
 using Erp.Sales.Application.Orders;
 using Erp.Sales.Application.Pricing;
+using Erp.Sales.Application.Proformas;
 using Erp.Sales.Application.Quotes;
 using Erp.Sales.Application.Settings;
 using Erp.Sales.Contracts;
@@ -336,6 +338,70 @@ public sealed class InvoiceIntegrationTests(SalesDatabase database) : SalesTestB
         Assert.Equal(SalesInvoiceStatus.Validated, state.Status);
         Assert.NotNull(state.Number);
         Assert.Equal(SalesInvoiceStatus.Validated, (await Send(new ValidateInvoice(afterReversal.Id, afterReversal.RowVersion))).Status);
+    }
+
+    /// <summary>
+    /// R246 (Nucleu 3.3.1, regula 16): clientul are in catalog UM-ul de comanda BAX de 12. Grila de variante trimite UM-ul de baza, iar el ramane pe linie;
+    /// linia fara UM ia UM-ul de comanda. Aceeasi regula la aviz, la factura cu livrare (si pe avizul ei intern) si la proforma.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "02.01-3.3.1")]
+    public async Task The_base_unit_of_the_variant_grid_wins_over_the_order_unit_of_the_customer_catalog()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client cu bax SRL");
+        var warehouse = FakeWarehouseLookup.Add(Database.CompanyId);
+        var variant = (await Catalog(7m)).Variant;
+        var (unit, box) = await Query<(int, int)>("""
+            DECLARE @Item int = (SELECT ItemId FROM core.ItemVariant WHERE Id = @V);
+            DECLARE @Box int = (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u JOIN core.Item AS i ON i.Id = @Item
+                                WHERE u.IsActive = 1 AND NOT EXISTS (SELECT 1 FROM core.UomSetLine AS l WHERE l.UomSetId = i.UomSetId AND l.UomId = u.Id) ORDER BY u.Id);
+            INSERT INTO core.ItemUom (ItemId, UomId, FactorToBase) VALUES (@Item, @Box, 12);
+            SELECT BaseUomId, @Box FROM core.Item WHERE Id = @Item;
+            """, new { V = variant });
+        await Send(new SaveCustomerItem(null, true, partner, variant, Unique("C"), null, box, null, true, null, null, true, null));
+        (int?, decimal, decimal)[] expected = [(unit, 24m, 24m), (box, 2m, 24m)];
+
+        var note = await Send(new SaveDeliveryNote(null, null, Today, partner, null, warehouse, "RON", null, null, null, null, null, null, null, null, null,
+            null, null, true, null, [new SalesDeliveryNoteLineInput(null, variant, unit, 24m, 5m, null, null, null),
+                new SalesDeliveryNoteLineInput(null, variant, null, 2m, 60m, null, null, null)], null));
+        async Task<(int?, decimal, decimal)[]> NoteLines(long id) =>
+            [.. (await Send(new GetDeliveryNote(id))).Lines.Select(l => ((int?)l.UomId, l.Qty, l.QtyBase))];
+        Assert.Equal(expected, await NoteLines(note.Id));
+
+        var saved = await Send(new SaveInvoice(null, await Transaction("FV-LIV"), Today, partner, "RON", null, null, null, null, null, null, null, warehouse, null,
+            [new SalesInvoiceLineInput(null, variant, null, unit, 24m, 5m, null, null, null, null),
+                new SalesInvoiceLineInput(null, variant, null, null, 2m, 60m, null, null, null, null)], null, null));
+        var invoice = await Send(new GetInvoice(saved.Id));
+        Assert.Equal(expected, invoice.Lines.Select(l => ((int?)l.UomId, l.Qty, l.QtyBase)));
+        Assert.Equal(expected, await NoteLines(invoice.Header.InternalDeliveryNoteId!.Value));
+
+        var proforma = await Send(new SaveProforma(null, null, Today, ProformaKind.Full, partner, null, null, null, null, "RON", null, null, null,
+            [new ProformaLineInput(variant, unit, 24m, 5m, null), new ProformaLineInput(variant, null, 2m, 60m, null)], null));
+        Assert.Equal([(unit, 24m), (box, 2m)], (await Send(new GetProforma(proforma.Id))).Lines.Select(l => (l.UomId!.Value, l.Qty!.Value)));
+    }
+
+    /// <summary>R246: proforma scrisa de mana refuza, ca avizul si factura, un UM din afara setului articolului; linia citita isi spune si articolul.</summary>
+    [Fact]
+    [Trait("Criteriu", "R246")]
+    public async Task A_written_proforma_refuses_a_unit_outside_the_set_of_the_item_and_reads_back_the_item_of_the_line()
+    {
+        await Ensure();
+        var partner = await Database.CreatePartner("Client cu UM strain SRL");
+        var variant = (await Catalog(7m)).Variant;
+        var (item, unit, foreign) = await Query<(int, int, int)>("""
+            SELECT i.Id, i.BaseUomId, (SELECT TOP (1) u.Id FROM core.UnitOfMeasure AS u
+                                       WHERE u.IsActive = 1 AND u.Id <> i.BaseUomId AND NOT EXISTS (SELECT 1 FROM core.UomSetLine AS l WHERE l.UomSetId = i.UomSetId AND l.UomId = u.Id)
+                                             AND NOT EXISTS (SELECT 1 FROM core.ItemUom AS e WHERE e.ItemId = i.Id AND e.UomId = u.Id) ORDER BY u.Id)
+            FROM core.ItemVariant AS v JOIN core.Item AS i ON i.Id = v.ItemId WHERE v.Id = @V;
+            """, new { V = variant });
+        SaveProforma Proforma(int uomId) => new(null, null, Today, ProformaKind.Full, partner, null, null, null, null, "RON", null, null, null,
+            [new ProformaLineInput(variant, uomId, 24m, 5m, null)], null);
+
+        Assert.Equal("SALES_LINE_QTY_INVALID", await Error(() => Send(Proforma(foreign))));
+        var saved = await Send(Proforma(unit));
+        var line = Assert.Single((await Send(new GetProforma(saved.Id))).Lines);
+        Assert.Equal((item, unit), (line.ItemId, line.UomId));
     }
 
     /// <summary>

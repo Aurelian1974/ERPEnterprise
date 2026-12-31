@@ -60,6 +60,7 @@ Tabelele revizuirilor (ce s-a schimbat la fiecare regulă și de ce) sunt în [j
 | 28.12.2026 | [Rundele revizuirii și testele](CHANGELOG.md#rundele-revizuirii-și-testele-din-28122026) (Claude): o corecție înaintea verdictului încheie runda; un flux nou de ecran cere scenariu Playwright; testul care depinde de ziua rulării e constatare | Hotărât de Aurelian, 27.12.2026 |
 | 28.12.2026 | [Excepția regulii SQL-16a](CHANGELOG.md#excepția-regulii-sql-16a-din-28122026) (Claude): cheile spre nomenclatoarele care nu se șterg nu cer index; verificare automată | Hotărât de Aurelian, 27.12.2026 |
 | 28.12.2026 | [Verificarea regulii SEC-02](CHANGELOG.md#verificarea-regulii-sec-02-din-28122026) (Claude): secretele din Git sunt căutate automat de `build/check-secrets.ps1` | Validat de Aurelian, 28.12.2026 |
+| 31.12.2026 | [Părțile integrării SQL](CHANGELOG.md#părțile-integrării-sql-din-31122026) (Claude): `Purchasing` rulează în 5 părți, cum le împarte `build/test-sql.ps1` | Validat de Aurelian, 31.12.2026 |
 
 ## Cum se aplică
 

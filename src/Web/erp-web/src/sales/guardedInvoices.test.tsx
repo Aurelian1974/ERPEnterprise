@@ -12,6 +12,7 @@ import {
   expectSaveCycle,
   failWrites,
   held,
+  itemReads,
   noQuestion,
   refusedRow,
   notifierMock,
@@ -30,7 +31,7 @@ vi.mock('../components/Notifier', async () => (await import('../testing/formHarn
 vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
 vi.mock('../purchasing/DocumentTrailPanel', () => ({ DocumentTrailPanel: () => null }));
 vi.mock('../inventory/LotPickers', () => {
-  type Pick = { id: number; name: string; label: string } | undefined;
+  type Pick = { id: number; name: string; label: string; itemId: number } | undefined;
   const picker = (label: string) =>
     function Picker({ value, onChange }: { readonly value: { id: number } | undefined; readonly onChange: (v: Pick) => void }) {
       return (
@@ -38,7 +39,11 @@ vi.mock('../inventory/LotPickers', () => {
           aria-label={label}
           value={value?.id ?? ''}
           onChange={(e) =>
-            onChange(e.target.value === '' ? undefined : { id: Number(e.target.value), name: `Client ${e.target.value}`, label: `Articol ${e.target.value}` })
+            onChange(
+              e.target.value === ''
+                ? undefined
+                : { id: Number(e.target.value), name: `Client ${e.target.value}`, label: `Articol ${e.target.value}`, itemId: 30 },
+            )
           }
         />
       );
@@ -120,7 +125,12 @@ const pricing = {
   lines: [],
   canViewCost: false,
 };
-const base = { '/api/core/me': me, '/api/sales/nomenclatures/{kind}': reasons, '/api/sales/invoices/{id}/pricing': { ...pricing, exceptions: [] } };
+const base = {
+  ...itemReads,
+  '/api/core/me': me,
+  '/api/sales/nomenclatures/{kind}': reasons,
+  '/api/sales/invoices/{id}/pricing': { ...pricing, exceptions: [] },
+};
 
 describe('factura nouă', () => {
   const at = '/vanzari/facturi/nou?tx=5';
@@ -135,10 +145,23 @@ describe('factura nouă', () => {
     await expectDirty();
     type(screen.getByLabelText('client'), '7');
     type(screen.getByLabelText('articol'), '3');
+    await waitFor(() => expect(screen.getByLabelText('UM')).toHaveValue('1'));
     await expectSaveCycle(() => press(t('common.save')));
     await heading();
     expect(router.state.location.pathname).toBe('/vanzari/facturi/900');
     noQuestion();
+  });
+
+  it('linia greșită e explicată cu ce are pe ea: articolul, UM-ul și cantitatea, iar la mijloace fixe fișa și prețul', async () => {
+    const { unmount } = open();
+    fireEvent.click(await screen.findByRole('button', { name: t('common.save') }));
+    expect(screen.getByText(t('sales.dn.err.lines'))).toBeInTheDocument();
+    unmount();
+    showScreen(<NewInvoicePage />, { reads: base, path: '/vanzari/facturi/nou', at: `${at}&mf=1` });
+    fireEvent.click(await screen.findByRole('button', { name: t('common.save') }));
+    expect(screen.getByText(t('sales.inv.err.assetLines'))).toBeInTheDocument();
+    expect(screen.queryByText(t('sales.dn.err.lines'))).toBeNull();
+    expect(writes).toEqual([]);
   });
 
   it('„Anulează” pleacă fără întrebare, altă plecare întreabă', async () => {
@@ -700,7 +723,22 @@ describe('proforma', () => {
       rowVersion: 'A',
       ...header,
     },
-    lines: [{ id: 5, lineNo: 1, itemVariantId: 3, variantCode: 'X', description: 'Articol X', qty: '2', unitPrice: '50', vatPercent: '21', netAmount: '100' }],
+    lines: [
+      {
+        id: 5,
+        lineNo: 1,
+        itemVariantId: 3,
+        itemId: 30,
+        variantCode: 'X',
+        uomId: 2,
+        uomCode: 'CUT',
+        description: 'Articol X',
+        qty: '2',
+        unitPrice: '50',
+        vatPercent: '21',
+        netAmount: '100',
+      },
+    ],
     payments: [],
   });
   const show = (header?: object) =>
@@ -724,9 +762,30 @@ describe('proforma', () => {
     type(screen.getByLabelText('articol'), '3');
     type(screen.getByLabelText(t('sales.doc.col.qty')), '1');
     type(screen.getByLabelText(t('sales.doc.col.price')), '9');
+    await waitFor(() => expect(screen.getByLabelText('UM')).toHaveValue('1'));
     await expectSaveCycle(() => press(t('common.save')));
     await heading();
     expect(router.state.location.pathname).toBe('/vanzari/proforme/900');
+  });
+
+  it('la modificare, linia arată UM-ul salvat, din setul articolului ei, și pleacă cu el', async () => {
+    showScreen(<EditProformaPage />, {
+      reads: { ...base, '/api/sales/proformas/{id}': proforma() },
+      path: '/vanzari/proforme/:id/editeaza',
+      at: '/vanzari/proforme/1/editeaza',
+    });
+    type(await screen.findByLabelText(t('sales.doc.col.qty')), '4');
+    await waitFor(() =>
+      expect(
+        within(screen.getByLabelText('UM'))
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['BUC', 'CUT']),
+    );
+    expect(screen.getByLabelText('UM')).toHaveValue('2');
+    press(t('common.save'));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ lines: [{ itemVariantId: 3, uomId: 2, qty: '4' }] });
   });
 
   it('la modificare: recitirea fără schimbări nu e o modificare, cea eșuată păstrează formularul, „Anulează” nu întreabă', async () => {

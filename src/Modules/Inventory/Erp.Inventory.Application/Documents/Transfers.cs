@@ -162,8 +162,9 @@ internal sealed class ReceiptHandler(IStockDocumentStore store, ICurrentContext 
 
     public async Task<InventorySaved> Handle(CreateReceiptFromShipment request, CancellationToken cancellationToken)
     {
-        var shipment = (await store.ShipmentsAsync(context.CompanyId, null, false, cancellationToken).ConfigureAwait(false)).FirstOrDefault(s => s.Id == request.ShipmentId)
-            ?? throw DocumentAccess.NotFound();
+        // Expeditia altor gestiuni nu exista pentru utilizator, ca in lista; cine a predat-o o vede, dar nu o primeste.
+        var shipment = (await store.ShipmentsAsync(context.CompanyId, null, false, cancellationToken).ConfigureAwait(false))
+            .Where(s => s.Id == request.ShipmentId).Select(ForUser).FirstOrDefault() ?? throw DocumentAccess.NotFound();
         DocumentAccess.Require(context, InventoryPermissions.TransferEdit, StockDocumentTypes.ReceiptNote, shipment.Warehouses);
         var id = await store.CreateReceiptAsync(context.CompanyId, request.ShipmentId, request.DocumentDate, context.UserId, cancellationToken).ConfigureAwait(false);
         var document = await store.GetAsync(context.CompanyId, id, cancellationToken).ConfigureAwait(false) ?? throw DocumentAccess.NotFound();

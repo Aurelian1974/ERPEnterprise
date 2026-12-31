@@ -1,6 +1,6 @@
 import { contextQuery } from '../app/node';
 import { ownerQuery } from '../org/owner';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { unwrap } from '../api/problem';
 import type { components, paths } from '../api/schema';
@@ -84,12 +84,20 @@ export function useItems(criteria: ItemCriteria) {
   });
 }
 
-export function useItem(id: number | undefined) {
-  return useQuery({
+const itemQuery = (id: number | undefined) =>
+  queryOptions({
     queryKey: itemKeys.detail(id ?? 0),
     enabled: id !== undefined,
     queryFn: async ({ signal }) => unwrap(await api.GET('/api/core/items/{id}', { params: { path: { id: id ?? 0 } }, signal })),
   });
+
+export function useItem(id: number | undefined) {
+  return useQuery(itemQuery(id));
+}
+
+/** Articolele liniilor unui document, fiecare citit o singură dată, prin aceleași citiri ca `useItem`. */
+export function useItemDetails(ids: readonly (number | null | undefined)[]) {
+  return useQueries({ queries: [...new Set(ids)].filter((id) => id != null).map(itemQuery) });
 }
 
 export function useItemHistory(id: number, enabled: boolean) {
@@ -116,6 +124,17 @@ export function usePackagingItems() {
       unwrap(await api.GET('/api/core/items', { params: { query: { ItemType: ItemType.Packaging, IsActive: true, PageSize: 200 } }, signal })),
     staleTime: 5 * 60_000,
   });
+}
+
+/** Modelele cu variante, pentru grila documentelor (Nucleu 3.3.1, regula 15): articole active și stocabile, ca variantele de pe linii. */
+export async function findModels(search: string) {
+  const text = search.trim();
+  const page = unwrap(
+    await api.GET('/api/core/items', {
+      params: { query: { ...(text === '' ? {} : { Search: text }), IsStockable: true, IsActive: true, HasAxes: true, PageSize: 30 } },
+    }),
+  );
+  return page.items.map((i) => ({ text: `${i.code} · ${i.name}`, value: String(i.id) }));
 }
 
 export const itemApi = {

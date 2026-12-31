@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { UomSelect } from './UomSelect';
 
@@ -30,6 +31,21 @@ describe('UomSelect', () => {
     render(<UomSelect itemId={10} value={null} onChange={onChange} label="UM" />);
     expect(onChange).toHaveBeenCalledWith(5);
     expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('5');
+  });
+
+  it('două linii fără UM îl primesc amândouă, deși fiecare își scrie propunerea peste aceeași ciornă', () => {
+    const Lines = () => {
+      const [draft, setDraft] = useState<{ readonly a: number | null; readonly b: number | null }>({ a: null, b: null });
+      return (
+        <>
+          <UomSelect itemId={10} value={draft.a} onChange={(id) => setDraft({ ...draft, a: id })} label="UM 1" />
+          <UomSelect itemId={10} value={draft.b} onChange={(id) => setDraft({ ...draft, b: id })} label="UM 2" />
+          <output>{JSON.stringify(draft)}</output>
+        </>
+      );
+    };
+    render(<Lines />);
+    expect(screen.getByRole('status')).toHaveTextContent('{"a":5,"b":5}');
   });
 
   it('nu schimbă unitatea deja aleasă', () => {

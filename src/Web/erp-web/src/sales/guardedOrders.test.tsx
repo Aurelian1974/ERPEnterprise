@@ -28,7 +28,7 @@ const { notify } = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
 vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
 vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
-vi.mock('../purchasing/UomSelect', () => ({ UomSelect: () => null }));
+vi.mock('../purchasing/UomSelect', () => ({ UomSelect: () => null, UomReadError: () => null }));
 vi.mock('../inventory/LotPickers', async (original) => ({
   ...(await original<object>()),
   VariantPicker: () => null,

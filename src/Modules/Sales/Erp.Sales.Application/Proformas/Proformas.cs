@@ -75,8 +75,8 @@ public sealed record ProformaHeaderDto(long Id, string? Number, DateOnly DocDate
     decimal PaidAmount, ProformaStatus Status, string? Email, string? Note, DateTime? IssuedAt, DateTime? CancelledAt, string? CancelNote, int CreatedBy,
     string CreatedByName, byte[] RowVersion);
 
-public sealed record ProformaLineDto(long Id, short LineNo, long? SourceLineId, int? ItemVariantId, string? VariantCode, int? UomId, string? UomCode, decimal? Qty,
-    decimal? UnitPrice, string Description, int? VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount);
+public sealed record ProformaLineDto(long Id, short LineNo, long? SourceLineId, int? ItemVariantId, int? ItemId, string? VariantCode, int? UomId, string? UomCode,
+    decimal? Qty, decimal? UnitPrice, string Description, int? VatRateId, decimal VatPercent, decimal NetAmount, decimal VatAmount);
 
 public sealed record ProformaDetail(ProformaHeaderDto Header, IReadOnlyList<ProformaLineDto> Lines, IReadOnlyList<ProformaPaymentDto> Payments);
 
@@ -271,7 +271,7 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
         else
         {
             var data = await quotes.LoadLineDataAsync(companyId, request.PartnerId, request.DocDate,
-                [.. request.Lines!.Select(l => (l.ItemVariantId, l.UomId))], ct).ConfigureAwait(false);
+                [.. request.Lines!.Select(l => (l.ItemVariantId, l.UomId)).Distinct()], ct).ConfigureAwait(false);
             if (data.Partner is not { IsCustomer: true })
             {
                 throw new ErpException(ErpErrorKind.Conflict, "SALES_PARTNER_NOT_CUSTOMER", "Partenerul nu are rolul de client.");
@@ -280,12 +280,18 @@ public sealed class ProformaService(ISalesProformaStore store, ISalesOrderStore 
             currency = (request.CurrencyCode ?? "RON").ToUpperInvariant();
             rate = currency == "RON" ? 1m : (await rates.GetRateAsync(currency, request.DocDate, ct).ConfigureAwait(false)).PerUnit;
             (behavior, sourceNumber) = ("Proforma.Manual", string.Empty);
+            var items = data.Items.ToDictionary(i => (i.ItemVariantId, i.RequestedUomId));
             foreach (var input in request.Lines!)
             {
-                var item = data.Items.FirstOrDefault(i => i.ItemVariantId == input.ItemVariantId)
+                var item = items.GetValueOrDefault((input.ItemVariantId, input.UomId))
                     ?? throw SalesErrors.InvalidReference($"Articolul {input.ItemVariantId} nu există sau nu se vinde.");
+                if (item.FactorToBase is not > 0m)
+                {
+                    throw new ErpException(ErpErrorKind.Validation, "SALES_LINE_QTY_INVALID", $"Unitatea de măsură a liniei {item.VariantCode} nu e în setul articolului.");
+                }
+
                 var net = R(input.Qty * input.UnitPrice);
-                lines.Add(new ProformaLineSave(0, null, input.ItemVariantId, input.UomId ?? item.UomId, input.Qty, input.UnitPrice,
+                lines.Add(new ProformaLineSave(0, null, input.ItemVariantId, item.UomId, input.Qty, input.UnitPrice,
                     input.Description ?? item.VariantCode, item.VatRateId, item.VatPercent, net, R(net * item.VatPercent / 100m)));
             }
 

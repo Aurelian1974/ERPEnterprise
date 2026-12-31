@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { useItem, useItemLookups } from '../items/itemApi';
+import { errorMessage } from '../api/problem';
+import { LoadError } from '../components/LoadError';
+import { t } from '../i18n';
+import { useItem, useItemLookups, useItemDetails } from '../items/itemApi';
 import { allowedUnits, itemUomIds } from './catalogApi';
 
 /**
@@ -35,9 +38,11 @@ export function UomSelect({
   useEffect(() => {
     change.current = onChange;
   });
+  // UI-19, exceptie: propunerea se scrie într-un efect fiindcă UM de bază vine cu articolul, citit după alegerea variantei. Fără dependențe, cât UM-ul lipsește:
+  // două linii completate deodată pornesc de la aceeași ciornă, deci numai ultima propunere rămâne; cealaltă se reia.
   useEffect(() => {
     if (value === null && fallback !== undefined && disabled !== true) change.current(fallback);
-  }, [value, fallback, disabled]);
+  });
   return (
     <select
       className="cell-input"
@@ -54,5 +59,24 @@ export function UomSelect({
         </option>
       ))}
     </select>
+  );
+}
+
+/**
+ * Sub liniile documentului: de ce nu se propune UM-ul, când articolul unei linii sau unitățile de măsură nu s-au putut citi. O singură dată pe document,
+ * oricâte linii ar fi, și numai când o linie are articol; câmpul gol nu spune cauza, iar fără UM documentele de vânzare nu se salvează.
+ */
+export function UomReadError({ itemIds }: { readonly itemIds: readonly (number | null | undefined)[] }) {
+  const lookups = useItemLookups();
+  const items = useItemDetails(itemIds);
+  const failed = [lookups, ...items].filter((query) => query.isLoadingError);
+  if (items.length === 0 || failed.length === 0) return null;
+  return (
+    <LoadError
+      message={t('uom.readError', { cause: errorMessage(failed[0]?.error, t('app.loadError')) })}
+      onRetry={() => {
+        for (const query of failed) void query.refetch();
+      }}
+    />
   );
 }

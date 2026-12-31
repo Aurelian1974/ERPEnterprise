@@ -9,6 +9,8 @@ import { useLeave } from '../components/useLeave';
 import { useServerAction } from '../components/useServerAction';
 import { t } from '../i18n';
 import { PartnerPicker, VariantPicker, WarehouseSelect } from '../inventory/LotPickers';
+import { AddLines } from '../items/AddLines';
+import { withGridLines } from '../items/gridLines';
 import { currencyOptions, useCurrencies } from '../rates/ratesApi';
 import {
   DocKind,
@@ -23,7 +25,7 @@ import {
 } from './manualDocs';
 import { useOrderSupplierTerms } from './ordersApi';
 import { SUPPLIER_DOC_NO_MAX, receiptApi, receiptKeys } from './receiptsApi';
-import { UomSelect } from './UomSelect';
+import { UomReadError, UomSelect } from './UomSelect';
 import { todayIso } from '../format/date';
 
 const today = () => todayIso();
@@ -287,9 +289,22 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
             {t('purch.order.edit.err.noLines')}
           </p>
         )}
-        <button type="button" className="btn ghost add-line" onClick={() => setLines([...lines, emptyManualLine()])}>
-          <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
-        </button>
+        <UomReadError itemIds={lines.map((l) => l.itemId)} />
+        <AddLines
+          onGrid={(added) =>
+            setLines(
+              withGridLines(
+                lines,
+                added.map((g) => ({ ...emptyManualLine(), ...g })),
+                emptyManualLine(),
+              ),
+            )
+          }
+        >
+          <button type="button" className="btn ghost add-line" onClick={() => setLines([...lines, emptyManualLine()])}>
+            <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
+          </button>
+        </AddLines>
         <p className="muted small">{t(isNote ? 'purch.receipt.manual.noteHint' : 'purch.receipt.manual.receiptHint')}</p>
         <ErrorBanner message={error} />
         {showErrors && manualHasErrors(errors) && (

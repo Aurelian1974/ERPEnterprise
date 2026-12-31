@@ -12,6 +12,7 @@ import {
   expectSaveCycle,
   failWrites,
   held,
+  itemReads,
   noQuestion,
   refusedRow,
   rereadAll,
@@ -36,8 +37,8 @@ vi.mock('../inventory/LotPickers', () => ({
       alege clientul
     </button>
   ),
-  VariantPicker: ({ onChange }: { onChange: (v: { id: number; label: string }) => void }) => (
-    <button type="button" onClick={() => onChange({ id: 3, label: 'Articol 3' })}>
+  VariantPicker: ({ onChange }: { onChange: (v: { id: number; label: string; itemId: number }) => void }) => (
+    <button type="button" onClick={() => onChange({ id: 3, label: 'Articol 3', itemId: 30 })}>
       alege articolul
     </button>
   ),
@@ -76,7 +77,12 @@ const reasons = {
 describe('avizul nou', () => {
   const save = '/api/sales/delivery-notes';
   const open = () =>
-    showScreen(<NewDeliveryNotePage />, { reads: warehouses, path: '/vanzari/avize/nou', at: '/vanzari/avize/nou?tx=4', writes: { [save]: { id: 900 } } });
+    showScreen(<NewDeliveryNotePage />, {
+      reads: { ...warehouses, ...itemReads },
+      path: '/vanzari/avize/nou',
+      at: '/vanzari/avize/nou?tx=4',
+      writes: { [save]: { id: 900 } },
+    });
 
   it('nu are modificări cât nu s-a scris nimic, oricâte redesenări ar fi', async () => {
     const { client, router } = open();
@@ -102,13 +108,14 @@ describe('avizul nou', () => {
     press('alege articolul');
     type(label(new RegExp(t('sales.doc.warehouse'))), '2');
     type(label(t('sales.doc.col.qty')), '4');
+    await waitFor(() => expect(label('UM')).toHaveValue('1'));
     await expectSaveCycle(() => press(t('common.save')));
     expect(await screen.findByRole('heading', { name: 'Alt ecran' })).toBeInTheDocument();
     noQuestion();
   });
 
   it('gestiunile necitite se văd ca eroare', async () => {
-    showScreen(<NewDeliveryNotePage />, { reads: { '/api/inventory/warehouses': unreachable }, path: '/', at: '/?tx=4' });
+    showScreen(<NewDeliveryNotePage />, { reads: { ...itemReads, '/api/inventory/warehouses': unreachable }, path: '/', at: '/?tx=4' });
     expect(await screen.findByText(/Fără rețea/)).toBeInTheDocument();
   });
 });

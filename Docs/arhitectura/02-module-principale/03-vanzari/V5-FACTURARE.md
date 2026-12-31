@@ -755,6 +755,7 @@ Modulul 02.13 Raportare și BI ([README](../13-raportare-bi/README.md), părțil
 - **Factura din comandă (`FV-CV`)**: doar liniile nestocabile (`52509`), cu termenul și modalitatea comenzii; consumă `INVOICE` pe linia comenzii.
 - **Factura fără sursă (`FV-MAN`)**: `POST /api/sales/invoices`. Articolele nestocabile se prețuiesc cu motorul V2, serviciile au textul, UM-ul, prețul și cota date. Articolele stocabile se refuză (`52509`).
 - **Factura cu livrare (`FV-LIV`)**: cere `Sales.Invoice.WithDelivery`.
+  - Linia scrisă, și aici și la factura fără sursă, arată UM-ul și propune UM de bază al articolului, ca pe aviz (V4; R306, 31.12.2026).
   - La salvare se scrie avizul intern în ciornă (`AV-CV` pentru liniile din comandă, `AV-MAN` pentru articole; nu ambele), cu `IsInvoiceDelivery` și `InvoiceId`, cu legăturile `DELIVER` lui. Liniile facturii oglindesc liniile avizului.
   - Avizul intern nu se modifică, nu se validează și nu se șterge separat (`SALES_DN_INVOICE_DELIVERY`).
   - La validarea facturii, avizul intern trece prin validarea comună a avizului (`DeliveryNoteValidation`), cu numărul facturii: loturile FEFO, ieșirea din stoc, consumul rezervării, legăturile `DELIVER`. Un eșec la stoc anulează tot, fără număr consumat (V1-A6). Avizul intern nu se contează pe 418 și trece în Închis.

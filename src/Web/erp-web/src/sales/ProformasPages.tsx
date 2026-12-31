@@ -15,7 +15,10 @@ import { useLeave } from '../components/useLeave';
 import { todayIso } from '../format/date';
 import { t, type TextKey } from '../i18n';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
+import { AddLines } from '../items/AddLines';
+import { withGridLines } from '../items/gridLines';
 import { DocumentTrailPanel } from '../purchasing/DocumentTrailPanel';
+import { UomReadError, UomSelect } from '../purchasing/UomSelect';
 import { SendForm, TextForm, TotalsRow, useRunner } from './DocumentParts';
 import { DraftPriceApproval } from './OrderPricingPanel';
 import {
@@ -181,7 +184,10 @@ function Shell({
 
 interface LineDraft {
   readonly key: number;
-  readonly variant: { id: number; label: string } | undefined;
+  /** `itemId` spune din ce set se alege UM-ul. */
+  readonly variant: { readonly id: number; readonly label: string; readonly itemId?: number | null | undefined } | undefined;
+  /** UM-ul arătat pe linie, obligatoriu: `UomSelect` propune UM de bază. Trimis gol, serverul ar lua UM-ul de comandă din catalogul clientului. */
+  readonly uomId: number | null;
   readonly qty: string;
   readonly price: string;
   readonly description: string;
@@ -205,11 +211,17 @@ export interface Draft {
 }
 
 let lineKey = 1;
-const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, qty: '', price: '', description: '' });
+const emptyLine = (): LineDraft => ({ key: lineKey++, variant: undefined, uomId: null, qty: '', price: '', description: '' });
 const bad = (text: string, min = 0) => {
   const v = parseNumber(text);
   return Number.isNaN(v) || v <= min;
 };
+/** Prețul e obligatoriu, poate fi zero; unul care nu se poate citi („abc”) ar pleca drept „NaN”. */
+const badPrice = (text: string) => {
+  const v = parseNumber(text);
+  return text.trim() === '' || Number.isNaN(v) || v < 0;
+};
+const badLine = (l: LineDraft) => l.variant === undefined || l.uomId === null || bad(l.qty) || badPrice(l.price);
 
 /** Erorile formularului proformei: avansul ca procent (0–100] sau suma pozitiva; proforma fara sursa cere clientul si liniile. */
 export function proformaErrors(d: Draft) {
@@ -218,10 +230,7 @@ export function proformaErrors(d: Draft) {
   return {
     partner: d.partner === undefined,
     advance: advance && (d.basis === 'pct' ? bad(d.advancePct) || parseNumber(d.advancePct) > 100 : bad(d.advanceAmount)),
-    lines:
-      manual &&
-      (d.lines.length === 0 ||
-        d.lines.some((l) => l.variant === undefined || bad(l.qty) || (l.price.trim() !== '' && parseNumber(l.price) < 0) || l.price.trim() === '')),
+    lines: manual && (d.lines.length === 0 || d.lines.some(badLine)),
   };
 }
 
@@ -245,7 +254,7 @@ function toSave(d: Draft): SaveProforma {
     lines: manual
       ? d.lines.map((l) => ({
           itemVariantId: l.variant?.id ?? 0,
-          uomId: null,
+          uomId: l.uomId,
           qty: decimalOf(parseNumber(l.qty)),
           unitPrice: decimalOf(parseNumber(l.price)),
           description: l.description.trim() === '' ? null : l.description.trim(),
@@ -330,7 +339,8 @@ export function EditProformaPage() {
       h.salesOrderId == null && h.salesQuoteId == null
         ? pf.data.lines.map((l) => ({
             key: lineKey++,
-            variant: l.itemVariantId == null ? undefined : { id: l.itemVariantId, label: l.variantCode ?? l.description },
+            variant: l.itemVariantId == null ? undefined : { id: l.itemVariantId, label: l.variantCode ?? l.description, itemId: l.itemId },
+            uomId: l.uomId,
             qty: numberText(l.qty),
             price: numberText(l.unitPrice),
             description: l.description,
@@ -467,6 +477,7 @@ function ProformaForm({ initial }: { readonly initial: Draft }) {
               <tr>
                 <th scope="col">{t('sales.doc.col.item')}</th>
                 <th scope="col">{t('sales.pf.lineText')}</th>
+                <th scope="col">{t('sales.doc.col.uom')}</th>
                 <th scope="col" className="num">
                   {t('sales.doc.col.qty')}
                 </th>
@@ -478,12 +489,9 @@ function ProformaForm({ initial }: { readonly initial: Draft }) {
             </thead>
             <tbody>
               {d.lines.map((l) => (
-                <tr key={l.key} className={show && (l.variant === undefined || bad(l.qty) || l.price.trim() === '') ? 'invalid' : ''}>
+                <tr key={l.key} className={show && badLine(l) ? 'invalid' : ''}>
                   <td>
-                    <VariantPicker
-                      value={l.variant}
-                      onChange={(v) => setLine(l.key, { variant: v === undefined ? undefined : { id: v.id, label: v.label } })}
-                    />
+                    <VariantPicker value={l.variant} onChange={(v) => setLine(l.key, { variant: v, uomId: null })} />
                   </td>
                   <td>
                     <input
@@ -492,6 +500,15 @@ function ProformaForm({ initial }: { readonly initial: Draft }) {
                       maxLength={300}
                       onChange={(e) => setLine(l.key, { description: e.target.value })}
                       aria-label={t('sales.pf.lineText')}
+                    />
+                  </td>
+                  <td>
+                    <UomSelect
+                      itemId={l.variant?.itemId ?? null}
+                      value={l.uomId}
+                      invalid={show && l.variant !== undefined && l.uomId === null}
+                      label={t('sales.doc.col.uom')}
+                      onChange={(id) => setLine(l.key, { uomId: id })}
                     />
                   </td>
                   <td>
@@ -521,9 +538,22 @@ function ProformaForm({ initial }: { readonly initial: Draft }) {
               ))}
             </tbody>
           </table>
-          <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>
-            {t('sales.doc.addLine')}
-          </button>
+          <UomReadError itemIds={d.lines.map((l) => l.variant?.itemId)} />
+          <AddLines
+            onGrid={(added) =>
+              set({
+                lines: withGridLines(
+                  d.lines,
+                  added.map((g) => ({ ...emptyLine(), variant: { id: g.itemVariantId, label: g.variantLabel, itemId: g.itemId }, uomId: g.uomId, qty: g.qty })),
+                  emptyLine(),
+                ),
+              })
+            }
+          >
+            <button type="button" className="btn" onClick={() => set({ lines: [...d.lines, emptyLine()] })}>
+              {t('sales.doc.addLine')}
+            </button>
+          </AddLines>
           {show && errors.lines && (
             <p className="field-error" role="alert">
               {t('sales.pf.err.lines')}

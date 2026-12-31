@@ -10,6 +10,8 @@ import { useUnsavedChanges } from '../components/UnsavedChanges';
 import { useLeave } from '../components/useLeave';
 import { useServerAction } from '../components/useServerAction';
 import { PartnerPicker, VariantPicker } from '../inventory/LotPickers';
+import { AddLines } from '../items/AddLines';
+import { withGridLines } from '../items/gridLines';
 import { usePartner } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { t } from '../i18n';
@@ -36,7 +38,7 @@ import {
   type OrderLineDraft,
   useOrderSupplierTerms,
 } from './ordersApi';
-import { UomSelect } from './UomSelect';
+import { UomReadError, UomSelect } from './UomSelect';
 import { SUPPLIER_EMAIL_MAX, problemText } from './purchasingApi';
 import { trailKeys } from './trailApi';
 import { todayIso } from '../format/date';
@@ -441,9 +443,22 @@ function OrderForm({ initial, currencyLocked = false }: { readonly initial: Orde
             {t('purch.order.edit.err.noLines')}
           </p>
         )}
-        <button type="button" className="btn ghost add-line" onClick={() => setDraft({ ...draft, lines: [...draft.lines, emptyOrderLine()] })}>
-          <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
-        </button>
+        <UomReadError itemIds={draft.lines.map((l) => l.itemId)} />
+        <AddLines
+          onGrid={(added) =>
+            set({
+              lines: withGridLines(
+                draft.lines,
+                added.map((g) => ({ ...emptyOrderLine(), ...g })),
+                emptyOrderLine(),
+              ),
+            })
+          }
+        >
+          <button type="button" className="btn ghost add-line" onClick={() => set({ lines: [...draft.lines, emptyOrderLine()] })}>
+            <Plus size={16} aria-hidden="true" /> {t('purch.price.addLine')}
+          </button>
+        </AddLines>
         <p className="muted small">{t('purch.order.edit.priceNote')}</p>
         <ErrorBanner message={error} />
         {showErrors && orderHasErrors(errors) && (
