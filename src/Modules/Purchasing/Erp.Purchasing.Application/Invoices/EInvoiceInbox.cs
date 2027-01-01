@@ -31,7 +31,7 @@ public sealed record InboxLineDto(long Id, short LineNo, string? SellerItemCode,
     decimal UnitPrice, decimal NetAmount, string VatCategory, decimal VatRatePct, string? VatExemptionReasonCode, string? VatExemptionReason, bool VatRateKnown,
     decimal? ItemVatRatePct, int? ItemVariantId, string? VariantCode, string? VariantName, int? UomId, string? UomCode, byte? MatchStep,
     byte Confidence, string? SourceLineType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, int? ItemId, int? CostCenterId, string? CostCenterCode,
-    int? ProjectId, string? ProjectCode);
+    int? ProjectId, string? ProjectCode, int? SupplierUomId);
 
 /// <summary>Un element cu liniile lui; <c>RememberMatches</c> = bifa „Ține minte pentru acest furnizor” propusă la potrivirea din ecran (EInvoiceAutoLearn).</summary>
 public sealed record InboxItemDetail(InboxItemRow Header, string? OrderReference, string? DespatchReference, string? BillingReference, decimal NetAmount, decimal VatAmount,

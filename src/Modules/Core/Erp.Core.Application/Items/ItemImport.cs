@@ -45,7 +45,7 @@ public static class ItemSheet
 
     public static string TypeName(byte type) => type is >= 1 and <= 9 ? TypeNames[type - 1] : type.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Tipul dupa nume (fara diacritice) sau cifra 1–8.</summary>
+    /// <summary>Tipul dupa nume (fara diacritice) sau cifra 1–9.</summary>
     public static byte? Type(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -64,15 +64,6 @@ public static class ItemSheet
 
         return null;
     }
-
-    /// <summary>Tipul codului de bare dupa forma: 13, 8 sau 14 cifre = EAN-13, EAN-8, GTIN-14; altfel intern.</summary>
-    public static byte BarcodeType(string barcode) => !barcode.All(char.IsAsciiDigit) ? (byte)4 : barcode.Length switch
-    {
-        13 => (byte)1,
-        8 => (byte)2,
-        14 => (byte)3,
-        _ => (byte)4,
-    };
 
     public static IReadOnlyList<SheetList> Lists(ItemLookupsDto lookups) =>
     [
@@ -213,7 +204,7 @@ internal sealed class AnalyzeItemImportHandler(IPartnerSpreadsheet spreadsheet, 
             }
 
             var barcode = row["Barcode"];
-            if (barcode is not null && !Barcodes.IsValid(ItemSheet.BarcodeType(barcode), barcode))
+            if (barcode is not null && !Barcodes.IsValid(Barcodes.TypeOf(barcode), barcode))
             {
                 issues.Add(new ImportIssueDto(row.RowNumber, ItemSheet.Header("Barcode"), barcode, "Codul de bare nu e valid (lungimea sau cifra de control GS1)."));
             }
@@ -438,7 +429,7 @@ internal sealed class ImportItemBatchHandler(IImportJobStore jobs, IItemStore it
             var owner = row.Barcode is null ? null : barcodes.FirstOrDefault(b => b.Barcode == row.Barcode);
             if (row.Barcode is not null && owner is null)
             {
-                var barcode = await items.SaveBarcodeAsync(new SaveItemBarcode(null, saved.Id, row.Barcode, ItemSheet.BarcodeType(row.Barcode), null, true, null),
+                var barcode = await items.SaveBarcodeAsync(new SaveItemBarcode(null, saved.Id, row.Barcode, Barcodes.TypeOf(row.Barcode), null, true, null),
                     context.UserId, cancellationToken).ConfigureAwait(false);
                 audit.Describe("Core.ItemBarcode", barcode.Id, new { ItemId = saved.Id, row.Barcode });
             }

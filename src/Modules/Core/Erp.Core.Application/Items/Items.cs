@@ -98,7 +98,8 @@ public static class ItemCodeSeries
 /// <summary>
 /// Creare sau modificare de articol (02.01, 3.3; macheta 05/05b). Codul gol la creare se aloca din seria „Cod articol” a firmei
 /// curente. Uoms = exceptiile de UM ale articolului (null = neschimbate); Properties = valorile proprietatilor (null = neschimbate).
-/// Greutatile si volumul: siruri zecimale invariante, pe UM de baza.
+/// Greutatile si volumul: siruri zecimale invariante, pe UM de baza. Barcode = primul cod de bare, numai la creare, pe varianta implicita si pe UM de baza
+/// (R314); tipul lui se stabileste dupa forma, iar celelalte coduri se salveaza cu <see cref="SaveItemBarcode"/>.
 /// </summary>
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemManage)]
@@ -106,7 +107,7 @@ public static class ItemCodeSeries
 public sealed record SaveItem(int? Id, string? Code, string Name, byte ItemType, int UomSetId, int DefaultVatRateId, int? ItemGroupId, byte? PricePrecision,
     byte? QuantityPrecision, bool IsStockable, string? CnCode, int? DepositItemId, string? NetWeightKg, string? GrossWeightKg, string? VolumeM3, bool IsActive,
     byte[]? RowVersion, IReadOnlyList<UomLineDto>? Uoms = null, IReadOnlyList<PartnerPropertyValue>? Properties = null, byte? OwnerLevel = null,
-    int? OwnerNodeId = null) : ICommand<SavedEntity>;
+    int? OwnerNodeId = null, string? Barcode = null) : ICommand<SavedEntity>;
 
 [Module("Core")]
 [RequiresPermission(CorePermissions.ItemManage)]
@@ -214,6 +215,9 @@ internal sealed class SaveItemValidator : AbstractValidator<SaveItem>
         });
         RuleFor(x => x.Uoms).Must(u => u!.Select(x => x.UomId).Distinct().Count() == u!.Count).When(x => x.Uoms is not null)
             .WithMessage("Fiecare UM apare o singură dată.");
+        RuleFor(x => x.Barcode).Must(code => Barcodes.IsValid(Barcodes.TypeOf(code!.Trim()), code.Trim())).When(x => !string.IsNullOrWhiteSpace(x.Barcode))
+            .WithMessage("Codul de bare nu e valid (lungimea sau cifra de control GS1).");
+        RuleFor(x => x.Barcode).Empty().When(x => x.Id is not null).WithMessage("Codurile de bare ale unui articol existent se schimbă din lista lor.");
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }
 }
@@ -263,6 +267,13 @@ internal sealed class SaveItemHandler(IItemStore store, INumberSeriesService ser
             item.IsActive, UomsChanged = item.Uoms is null ? (bool?)null : true, PropertiesChanged = item.Properties is null ? (bool?)null : true,
             Owner = owner,
         });
+        if (ItemRules.Clean(request.Barcode) is { } value)
+        {
+            var barcode = new SaveItemBarcode(null, saved.Id, value, Barcodes.TypeOf(value), null, true, null);
+            var savedBarcode = await store.SaveBarcodeAsync(barcode, context.UserId, cancellationToken).ConfigureAwait(false);
+            audit.Describe("Core.ItemBarcode", savedBarcode.Id, new { barcode.ItemId, barcode.Barcode, barcode.BarcodeType, barcode.UomId, barcode.IsActive });
+        }
+
         await ItemEvents.PublishChangedAsync(store, outbox, saved.Id, context.CompanyId, cancellationToken).ConfigureAwait(false);
         return saved;
     }

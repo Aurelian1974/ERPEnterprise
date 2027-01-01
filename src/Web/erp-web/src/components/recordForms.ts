@@ -73,8 +73,9 @@ export function useMergedForm<I extends FieldValues, O>(
   version: string | null,
   editable: boolean,
   unseen: readonly string[] = noFields,
+  scope: DiscardScope = 'form',
 ) {
-  const { markClean } = useUnsavedChanges(editable && form.formState.isDirty);
+  const { markClean } = useUnsavedChanges(editable && form.formState.isDirty, scope);
   const text = JSON.stringify(server);
   const state = useRef<Read>({ seen: text, seenVersion: version, base: text, version, own: null, conflicts: {}, editable });
 

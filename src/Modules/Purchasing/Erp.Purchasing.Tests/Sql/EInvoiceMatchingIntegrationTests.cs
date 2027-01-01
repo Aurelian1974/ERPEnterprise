@@ -633,7 +633,8 @@ public sealed class EInvoiceMatchingIntegrationTests : InvoiceAccountingTestBase
         var sender = await NewSender();
         var (item, uom) = await ServiceItem();
         await Execute("UPDATE i SET OwnerCompanyId = @CompanyId FROM core.Item AS i JOIN core.ItemVariant AS v ON v.ItemId = i.Id WHERE v.Id = @item", new { Database.CompanyId, item });
-        var line = Named("Abonament", code: "AB-1", unit: "ANN");
+        // Denumire numai a testului: una ținută minte și de altul, la furnizorul lui, ar fi propusă aici (pasul „aceeași denumire la alt furnizor”).
+        var line = Named("Abonament numai al firmei", code: "AB-1", unit: "ANN");
 
         await Send(Match(await Import(sender, line), item, uom));
 
@@ -854,6 +855,23 @@ public sealed class EInvoiceMatchingIntegrationTests : InvoiceAccountingTestBase
         await Send(Match(await Import(sender, Named("Apă 0,5 l", code: "AP-1", unit: "PK")), item, piece));
         Assert.Equal(2, await CatalogRows(sender));
         Assert.Equal([box, piece], (await Import(sender, Named("Apă 0,5 l", code: "AP-1"), Named("Apă 0,5 l", code: "AP-1", unit: "PK"))).Lines.Select(l => l.UomId!.Value));
+    }
+
+    /// <summary>Corespondența generală a unității furnizorului vine pe linie, pentru articolul nou creat din ea; cea a unei variante și cea a altui furnizor nu.</summary>
+    [Fact]
+    [Trait("Criteriu", "R314")]
+    public async Task The_unit_map_of_the_supplier_comes_with_the_line()
+    {
+        var (sender, other) = (await NewSender(), await NewSender());
+        var (item, piece) = await NewStockItem();
+        var box = await UnitOf(item, piece, 12m);
+        await Send(new SaveUomMap(null, sender.Id, "h87", null, box, null));
+        await Send(new SaveUomMap(null, sender.Id, "H87", item, piece, null));
+        await Send(new SaveUomMap(null, sender.Id, "KGM", item, box, null));
+        EInvoiceXmlLine[] lines = [Named("Apă la bax"), Named("Apă la kilogram", unit: "KGM")];
+
+        Assert.Equal([box, null], (await Import(sender, lines)).Lines.Select(l => l.SupplierUomId));
+        Assert.Equal([null, null], (await Import(other, lines)).Lines.Select(l => l.SupplierUomId));
     }
 
     [Fact]

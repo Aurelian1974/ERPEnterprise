@@ -206,6 +206,7 @@ export function InboxPage() {
             detail={detail}
             canMatch={open && canProcess && h.partnerId !== null}
             canRule={permissions.includes('Purch.SupplierItem.Manage')}
+            canCreate={permissions.includes('Core.Item.Manage')}
           />
           {open && canProcess && (
             <div className="actions">

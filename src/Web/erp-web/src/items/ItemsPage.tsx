@@ -1,4 +1,4 @@
-import { contextName, contextOwner, useContextNode } from '../app/node';
+import { useContextNode } from '../app/node';
 import { Download, Upload } from 'lucide-react';
 import { OwnerFilter } from '../org/OwnerFilter';
 import { ownerLabel, useOwnerOptions } from '../org/owner';
@@ -29,8 +29,9 @@ import { ItemReferencesTab, ItemTranslationsTab } from './ItemCatalogTabs';
 import { ItemTradeTab } from './ItemTradeTab';
 import { ItemModelTab } from './ItemModelTab';
 import { useItemVariants } from './modelApi';
+import { NewItemPanel } from './NewItemPanel';
 import { DefaultDimensionsTab } from '../dimensions/DefaultDimensions';
-import { ItemForm, effectiveLines, type ItemFormHandle, type ItemSection } from './ItemForm';
+import { ITEM_SECTIONS, ItemForm, effectiveLines, type ItemFormHandle, type ItemSection } from './ItemForm';
 import {
   groupPath,
   ITEM_TYPES,
@@ -340,68 +341,6 @@ function Pager({ page, total, onPage }: { readonly page: number; readonly total:
   );
 }
 
-const formTabs: readonly ItemSection[] = ['general', 'uom', 'properties'];
-const formTabLabel: Record<ItemSection, TextKey> = { general: 'item.tab.general', uom: 'item.tab.uom', properties: 'item.tab.properties' };
-
-function NewItemPanel({
-  lookups,
-  canManage,
-  onSaved,
-  onCancel,
-}: {
-  readonly lookups: ItemLookups;
-  readonly canManage: boolean;
-  readonly onSaved: (id: number) => void;
-  readonly onCancel: () => void;
-}) {
-  const [section, setSection] = useState<ItemSection>('general');
-  const user = useOutletContext<CurrentUser>();
-  const context = useContextNode(user);
-  const newOwner = { key: contextOwner(context), name: contextName(user, context) };
-  return (
-    <div className="company-panel">
-      <div className="tabs" role="tablist" aria-label={t('item.newTitle')}>
-        {formTabs.map((key, index) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            id={`tab-${key}`}
-            aria-selected={section === key}
-            aria-controls="item-form"
-            tabIndex={section === key ? 0 : -1}
-            className={section === key ? 'tab on' : 'tab'}
-            onClick={() => setSection(key)}
-            onKeyDown={(event) => {
-              const target = tabKeyTarget(index, event.key, formTabs.length);
-              if (target !== undefined) {
-                event.preventDefault();
-                setSection(formTabs[target] ?? 'general');
-              }
-            }}
-          >
-            {t(formTabLabel[key])}
-          </button>
-        ))}
-      </div>
-      <div id="item-form" role="tabpanel" aria-labelledby={`tab-${section}`}>
-        <ItemForm
-          key="new"
-          item={undefined}
-          lookups={lookups}
-          section={section}
-          onSection={setSection}
-          canManage={canManage}
-          onSaved={(saved) => onSaved(saved.id)}
-          onCancel={onCancel}
-          newOwner={newOwner}
-        />
-      </div>
-      <p className="muted small">{t('item.saveFirst')}</p>
-    </div>
-  );
-}
-
 type ItemTab = ItemSection | 'barcodes' | 'trade' | 'variants' | 'references' | 'translations' | 'block' | 'dimensions' | 'stock' | 'purchasing' | 'history';
 
 function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; readonly lookups: ItemLookups; readonly canManage: boolean }) {
@@ -486,7 +425,7 @@ function ItemPanel({ itemId, lookups, canManage }: { readonly itemId: number; re
             role="tab"
             id={`tab-${key}`}
             aria-selected={tab === key}
-            aria-controls={formTabs.includes(key as ItemSection) ? 'item-form' : visited.has(key) ? `panel-${key}` : undefined}
+            aria-controls={ITEM_SECTIONS.includes(key as ItemSection) ? 'item-form' : visited.has(key) ? `panel-${key}` : undefined}
             tabIndex={tab === key ? 0 : -1}
             className={tab === key ? 'tab on' : 'tab'}
             onClick={() => open(key)}

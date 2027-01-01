@@ -141842,7 +141842,8 @@
           "costCenterId",
           "costCenterCode",
           "projectId",
-          "projectCode"
+          "projectCode",
+          "supplierUomId"
         ],
         "type": "object",
         "properties": {
@@ -142023,6 +142024,13 @@
               "null",
               "string"
             ]
+          },
+          "supplierUomId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -184761,6 +184769,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "barcode": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

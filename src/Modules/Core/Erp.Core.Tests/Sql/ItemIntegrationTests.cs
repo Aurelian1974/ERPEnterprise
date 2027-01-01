@@ -293,6 +293,34 @@ public sealed partial class PartnerIntegrationTests
     }
 
     [Fact]
+    [Trait("Criteriu", "R314")]
+    public async Task A_new_item_is_saved_together_with_its_barcode_or_not_at_all()
+    {
+        var ean = NewEan13();
+        var code = ItemCode();
+        var saved = await Send((await NewItem(code, "Articol cu cod de bare")) with { Barcode = $" {ean} " });
+        var detail = await Send(new GetItem(saved.Id));
+        var barcode = Assert.Single(detail.Barcodes);
+        Assert.Equal((ean, (byte)1, null, true), (barcode.Barcode, barcode.BarcodeType, barcode.UomId, barcode.IsActive));
+        Assert.Equal(["Core.Item", "Core.ItemBarcode"], (await Send(new GetItemHistory(saved.Id))).Select(h => h.EntityType).Order(StringComparer.Ordinal));
+
+        // Codul luat, cu tipul dat de forma lui, opreste tot: articolul nu ramane fara codul cerut.
+        var other = ItemCode();
+        var taken = await Assert.ThrowsAsync<ErpException>(async () => await Send((await NewItem(other, "Al doilea")) with { Barcode = ean }));
+        Assert.Equal("CORE_ITEM_DUPLICATE_BARCODE", taken.Code);
+        Assert.Equal(0, (await Send(new SearchItems(other))).Total);
+
+        var wrong = await Assert.ThrowsAsync<ErpValidationException>(async () =>
+            await Send((await NewItem(other, "Cifra gresita")) with { Barcode = ean[..12] + ((ean[12] - '0' + 1) % 10) }));
+        Assert.Contains("barcode", wrong.Errors.Keys);
+
+        // La un articol existent codurile au lista lor.
+        var existing = await Assert.ThrowsAsync<ErpValidationException>(async () =>
+            await Send((await NewItem(code, "Redenumit")) with { Id = saved.Id, RowVersion = detail.RowVersion, Barcode = NewEan13() }));
+        Assert.Contains("barcode", existing.Errors.Keys);
+    }
+
+    [Fact]
     [Trait("Criteriu", "02.01-N1.2")]
     public async Task A_barcode_belongs_to_a_variant_resolves_with_its_unit_factor_and_follows_a_merge()
     {

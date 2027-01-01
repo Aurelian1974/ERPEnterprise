@@ -148,6 +148,15 @@ export async function searchItemVariants(search: string, isStockable?: boolean):
 }
 
 export const itemApi = {
+  /** Articolul tocmai creat, cu varianta lui implicită (singura, cât nu are familie), pentru ecranul care îl folosește imediat. */
+  async readNew(id: number) {
+    const path = { id };
+    const [item, page] = await Promise.all([
+      api.GET('/api/core/items/{id}', { params: { path } }).then(unwrap),
+      api.GET('/api/core/items/{id}/variants', { params: { path } }).then(unwrap),
+    ]);
+    return { item, variant: page.variants[0] };
+  },
   async save(body: SaveItem): Promise<Saved> {
     return body.id === null
       ? unwrap(await api.POST('/api/core/items', { body }))

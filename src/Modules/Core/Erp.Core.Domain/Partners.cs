@@ -87,6 +87,15 @@ public static partial class Barcodes
         _ => false,
     };
 
+    /// <summary>Tipul codului dupa forma lui: 13, 8 sau 14 cifre = EAN-13, EAN-8, GTIN-14; altfel intern.</summary>
+    public static byte TypeOf(string value) => !value.All(char.IsAsciiDigit) ? (byte)4 : value.Length switch
+    {
+        13 => (byte)1,
+        8 => (byte)2,
+        14 => (byte)3,
+        _ => (byte)4,
+    };
+
     /// <summary>Cifra de control GS1: ponderi 3 si 1 de la dreapta (fara cifra de control), suma completata la multiplu de 10.</summary>
     public static bool Gs1CheckDigit(string value)
     {

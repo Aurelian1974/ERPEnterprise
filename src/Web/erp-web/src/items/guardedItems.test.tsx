@@ -428,6 +428,22 @@ describe('fișa articolului: datele generale, UM și proprietățile', () => {
     await waitFor(() => expect(router.state.location.search).toBe('?id=8'));
   });
 
+  it('articol nou: obiectul de inventar (tipul 9) se salvează, iar codul de bare greșit oprește salvarea pe câmpul lui', async () => {
+    showItem({}, '/?nou=1', { '/api/core/items': { id: 8, rowVersion: 'V1' } });
+    await screen.findByRole('form', { name: t('item.newTitle') });
+    const barcode = () => within(itemForm()).getByLabelText(t('item.field.barcode'));
+    type(nameField(), 'Scaun');
+    type(within(itemForm()).getByLabelText(t('item.field.type')), '9');
+    type(barcode(), '5941234500019');
+    pressIn(itemForm(), 'common.save');
+    await waitFor(() => expect(barcode()).toBeInvalid());
+    expect(writes).toHaveLength(0);
+    type(barcode(), '5941234500018');
+    pressIn(itemForm(), 'common.save');
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(lastBody()).toMatchObject({ itemType: 9, barcode: '5941234500018' });
+  });
+
   it('trecerea prin toate taburile păstrează ce s-a scris, și în cele ale altor module', async () => {
     await openItem();
     type(nameField(), 'Scris');

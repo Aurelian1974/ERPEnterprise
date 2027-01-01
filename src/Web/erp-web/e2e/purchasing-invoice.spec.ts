@@ -29,6 +29,13 @@ async function catalogCode(page: Page, data: PurchasingData, uomId: number, code
   expect(saved.ok(), await saved.text()).toBeTruthy();
 }
 
+/** Un EAN-13 nefolosit, cu cifra de control GS1. */
+function newEan13(): string {
+  const body = `20${String(Date.now()).slice(-10)}`;
+  const sum = Array.from(body, Number).reduce((total, digit, i) => total + digit * (i % 2 === 0 ? 1 : 3), 0);
+  return `${body}${(10 - (sum % 10)) % 10}`;
+}
+
 /** TVA-ul liniei ca în CIUS-RO: categoria și procentul; motivul scutirii stă în totalul de TVA al categoriei. */
 interface XmlVat {
   readonly category: string;
@@ -40,6 +47,7 @@ interface XmlVat {
 interface XmlLine {
   readonly name: string;
   readonly code?: string;
+  readonly gtin?: string;
   readonly qty: number;
   readonly price: number;
   readonly net: number;
@@ -65,6 +73,7 @@ ${lines
     (line, i) => `  <cac:InvoiceLine><cbc:ID>${i + 1}</cbc:ID><cbc:InvoicedQuantity unitCode="H87">${line.qty}</cbc:InvoicedQuantity>
     <cbc:LineExtensionAmount currencyID="RON">${line.net.toFixed(2)}</cbc:LineExtensionAmount>
     <cac:Item><cbc:Name>${line.name}</cbc:Name>${line.code === undefined ? '' : `<cac:SellersItemIdentification><cbc:ID>${line.code}</cbc:ID></cac:SellersItemIdentification>`}
+      ${line.gtin === undefined ? '' : `<cac:StandardItemIdentification><cbc:ID schemeID="0160">${line.gtin}</cbc:ID></cac:StandardItemIdentification>`}
       <cac:ClassifiedTaxCategory><cbc:ID>${tax.category}</cbc:ID><cbc:Percent>${tax.pct}</cbc:Percent>${scheme}</cac:ClassifiedTaxCategory></cac:Item>
     <cac:Price><cbc:PriceAmount currencyID="RON">${line.price}</cbc:PriceAmount></cac:Price></cac:InvoiceLine>`,
   )
@@ -237,4 +246,45 @@ test('liniile necunoscute din e-Factura se potrivesc împreună cu un articol, i
   await expect(page.getByRole('row', { name: new RegExp(pastry.itemCode) })).toHaveCount(2);
   await page.getByRole('button', { name: 'Validează factura' }).click();
   await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată.' })).toBeVisible();
+});
+
+test('articolul care lipsește se creează din linia e-Facturii, iar linia și factura următoare se potrivesc cu el (R314)', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+
+  const { supplier } = await purchasingData(page);
+  const gtin = newEan13();
+  const name = `Telemea E2E ${gtin}`;
+  await page.goto('/achizitii/facturi/inbox');
+  const upload = async (number: string) => {
+    const xml = invoiceXml(todayRo(), number, supplier.fiscalCode, [{ name, gtin, qty: 4, price: 25, net: 100 }], 11, { category: 'S', pct: 11 });
+    await page
+      .getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)')
+      .setInputFiles({ name: 'telemea.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
+    return page.getByRole('region', { name: `Factura ${number}` });
+  };
+
+  const detail = await upload(`E2E TL1 ${Date.now()}`);
+  await expect(detail.getByText('nepotrivit')).toHaveCount(1);
+  await detail.getByRole('checkbox', { name: 'Alege toate liniile' }).check();
+  await detail.getByRole('button', { name: '+ Articol nou' }).click();
+  const card = detail.getByRole('form', { name: 'Articol nou' });
+  await expect(card.getByLabel('Denumire *')).toHaveValue(name);
+  await expect(card.getByLabel('Cod de bare')).toHaveValue(gtin);
+  await card.getByRole('button', { name: 'Salvează', exact: true }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Liniile alese au fost potrivite.' })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(detail.getByRole('row', { name: new RegExp(name) })).toContainText('ales manual');
+
+  // Articolul are codul de bare și cota scrise de furnizor.
+  const found = await page.request.get(`/api/core/items?Search=${gtin}`, { headers: await apiHeaders(page) });
+  expect(found.ok(), await found.text()).toBeTruthy();
+  const { items } = (await found.json()) as { items: { name: string; vatPercent: string }[] };
+  expect(items.map((i) => [i.name, Number(i.vatPercent)])).toEqual([[name, 11]]);
+
+  const next = await upload(`E2E TL2 ${Date.now()}`);
+  const line = next.getByRole('row', { name: new RegExp(name) });
+  await expect(line).toContainText('sigur');
+  await expect(line).toContainText('după codul de bare');
 });

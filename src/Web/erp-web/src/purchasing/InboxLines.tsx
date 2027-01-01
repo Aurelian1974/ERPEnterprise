@@ -1,17 +1,32 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../api/problem';
 import { ErrorBanner } from '../components/Field';
+import { LoadError } from '../components/LoadError';
 import { unsavedChanges, useUnsavedChanges } from '../components/UnsavedChanges';
 import { useErrorStop } from '../components/useErrorStop';
 import { useServerAction } from '../components/useServerAction';
+import { todayIso } from '../format/date';
 import { VariantPicker } from '../inventory/LotPickers';
 import { t } from '../i18n';
-import { useItem } from '../items/itemApi';
+import { itemApi, useItem, useItemLookups, type ItemLookups } from '../items/itemApi';
+import { NewItemPanel } from '../items/NewItemPanel';
 import { CostTargetFields } from './CostTargetFields';
 import { catalogKeys } from './catalogApi';
-import { PATTERN_LENGTH, commonProposal, commonTargets, commonUom, lineUnits, suggestPattern, type PickedItem } from './inboxMatch';
+import {
+  PATTERN_LENGTH,
+  commonProposal,
+  commonTargets,
+  commonUom,
+  itemPrefill,
+  lineUnits,
+  suggestPattern,
+  unitNames,
+  unitOfLines,
+  type PickedItem,
+} from './inboxMatch';
 import { MATCH_STEP_LABEL, VAT_CATEGORY_LABEL, invoiceApi, invoiceKeys, type InboxDetail, type InboxLine } from './invoicesApi';
 import { priceText, qtyText } from './pricesApi';
+import { problemText } from './purchasingApi';
 import { UomReadError, UomSelect } from './UomSelect';
 
 /** Raza gărzii formularului de potrivire: debifarea ultimei linii întreabă numai de el, nu și de motivul ignorării. */
@@ -19,19 +34,21 @@ const MATCH_FORM = 'card:inbox-match';
 
 /**
  * Liniile elementului deschis din inbox (A5 4.1, ecranul a5-01), cu articolul găsit, pasul care l-a găsit și sursa propusă. Cu `canMatch`, liniile se bifează și se
- * potrivesc împreună cu un articol (R312): și cele deja potrivite, pentru confirmarea unei propuneri sau corectarea unei greșeli. `round` golește formularul după
- * o acțiune a elementului; bifele rămân.
+ * potrivesc împreună cu un articol (R312): și cele deja potrivite, pentru confirmarea unei propuneri sau corectarea unei greșeli. Cu `canCreate`, articolul lipsă se
+ * creează din ele (R314). `round` golește formularul după o acțiune a elementului; bifele rămân.
  */
 export function InboxLines({
   detail,
   canMatch,
   canRule,
+  canCreate,
   round,
   onMatched,
 }: {
   readonly detail: InboxDetail;
   readonly canMatch: boolean;
   readonly canRule: boolean;
+  readonly canCreate: boolean;
   readonly round: number;
   readonly onMatched: () => void;
 }) {
@@ -108,6 +125,7 @@ export function InboxLines({
           detail={detail}
           lines={picked}
           canRule={canRule}
+          canCreate={canCreate}
           onMatched={() => {
             setChosen(new Set());
             onMatched();
@@ -196,17 +214,19 @@ const untouched: MatchDraft = {
 
 /**
  * Potrivirea liniilor bifate cu un articol al nostru (A1 4.3, R312). Se ține minte codul sau denumirea fiecărei linii ori, pentru cine scrie catalogul furnizorului,
- * un tipar de denumire cu centrul de cost și proiectul lui.
+ * un tipar de denumire cu centrul de cost și proiectul lui. Articolul care lipsește din nomenclator se creează din linii, iar potrivirea pleacă imediat după el (R314).
  */
 function MatchForm({
   detail,
   lines,
   canRule,
+  canCreate,
   onMatched,
 }: {
   readonly detail: InboxDetail;
   readonly lines: readonly InboxLine[];
   readonly canRule: boolean;
+  readonly canCreate: boolean;
   readonly onMatched: () => void;
 }) {
   const [draft, setDraft] = useState(untouched);
@@ -216,9 +236,19 @@ function MatchForm({
   /** Refuzul serverului pentru tiparul trimis (nu prinde o linie aleasă), arătat la câmpul lui cât tiparul și liniile sunt cele refuzate. */
   const [refused, setRefused] = useState<{ readonly sent: string; readonly message: string }>();
   const patternErrorId = useId();
+  const [isCreating, setIsCreating] = useState(false);
+  /** Articolul creat, dar necitit după salvare: se reia numai citirea lui, fiindcă încă un „Articol nou” l-ar crea a doua oară. */
+  const [unread, setUnread] = useState<{ readonly id: number; readonly lookups: ItemLookups; readonly reason: string }>();
+  const newItemButton = useRef<HTMLButtonElement>(null);
+  const wasCreating = useRef(false);
+  // „Anulează” dispare odată cu fișa: focusul revine la butonul care a deschis-o (după salvare îl pune la loc zona de lucru).
+  useEffect(() => {
+    if (!isCreating && wasCreating.current) newItemButton.current?.focus();
+    wasCreating.current = isCreating;
+  }, [isCreating]);
   const stopped = useErrorStop();
   const partnerId = detail.header.partnerId ?? 0;
-  const { busy, error, run } = useServerAction(invoiceKeys.all, catalogKeys.items(partnerId).slice(0, 2), catalogKeys.rules(partnerId));
+  const { busy, error, setError, run } = useServerAction(invoiceKeys.all, catalogKeys.items(partnerId).slice(0, 2), catalogKeys.rules(partnerId));
   const proposal = commonProposal(lines);
   const item = draft.item === undefined ? proposal : (draft.item ?? undefined);
   // Articolul care nu ține stoc ia UM-ul lui oricare ar fi unitatea furnizorului; la marfă, un singur UM pentru unități diferite se alege de om.
@@ -240,8 +270,10 @@ function MatchForm({
   const targets = commonTargets(lines);
   const costCenterId = draft.costCenterId === undefined ? targets.costCenterId : draft.costCenterId;
   const projectId = draft.projectId === undefined ? targets.projectId : draft.projectId;
-  // Alegerea adusă înapoi la propunere (articolul șters, bifa pusă la loc) nu e o modificare de care să se întrebe.
+  // Alegerea adusă înapoi la propunere (articolul șters, bifa pusă la loc) nu e o modificare de care să se întrebe. Articolul creat, dar necitit, e: odată cu
+  // formularul s-ar pierde și „Reîncearcă”, iar „Articol nou” l-ar crea a doua oară.
   const isChanged =
+    unread !== undefined ||
     item?.id !== proposal?.id ||
     uomId !== usualUomId ||
     remember !== detail.rememberMatches ||
@@ -267,35 +299,61 @@ function MatchForm({
           ? 'purch.inbox.match.err.mixedUom'
           : 'purch.inbox.match.err.uom';
 
+  const send = async (itemVariantId: number, unitId: number | null) => {
+    setRefused(undefined);
+    try {
+      return await invoiceApi.matchInbox({
+        itemId: detail.header.id,
+        lineIds: lines.map((l) => l.id),
+        itemVariantId,
+        uomId: unitId,
+        remember,
+        pattern: isPattern ? pattern.trim() : null,
+        costCenterId: isPattern ? costCenterId : null,
+        projectId: isPattern ? projectId : null,
+      });
+    } catch (e) {
+      if (!(e instanceof ApiError) || Object.keys(e.fieldErrors).join() !== 'pattern') throw e;
+      // Refuzul stă numai la câmp; în bara de sus ar rămâne și după corectarea tiparului.
+      setRefused({ sent, message: e.message });
+      return false;
+    }
+  };
+  const matched = () => {
+    guard.markClean();
+    onMatched();
+  };
   const save = () => {
     setShowErrors(true);
-    setRefused(undefined);
     if (stopped(missing !== undefined || isPatternEmpty) || item === undefined) return;
+    void run(() => send(item.id, uomId), 'purch.inbox.match.done', matched);
+  };
+  /** Articolul nou rămâne ales și când potrivirea nu pleacă (tiparul gol, altă unitate de măsură) sau e refuzată: se corectează și se apasă „Potrivește”. */
+  const matchNew = (id: number, lookups: ItemLookups) => {
+    setIsCreating(false);
     void run(
       async () => {
-        try {
-          return await invoiceApi.matchInbox({
-            itemId: detail.header.id,
-            lineIds: lines.map((l) => l.id),
-            itemVariantId: item.id,
-            uomId,
-            remember,
-            pattern: isPattern ? pattern.trim() : null,
-            costCenterId: isPattern ? costCenterId : null,
-            projectId: isPattern ? projectId : null,
-          });
-        } catch (e) {
-          if (!(e instanceof ApiError) || Object.keys(e.fieldErrors).join() !== 'pattern') throw e;
-          // Refuzul stă numai la câmp; în bara de sus ar rămâne și după corectarea tiparului.
-          setRefused({ sent, message: e.message });
+        const read = await itemApi.readNew(id).catch((e: unknown) => problemText(e));
+        if (typeof read === 'string' || read.variant === undefined) {
+          setUnread({ id, lookups, reason: typeof read === 'string' ? read : t('purch.inbox.match.err.item') });
           return false;
         }
+        setUnread(undefined);
+        const { item: created, variant } = read;
+        const unitId = unitOfLines(lines, created, lookups);
+        // Marfa în altă unitate decât cea de pe linie ar intra în stoc cu altă cantitate; la cheltuieli cantitatea nu mișcă nimic.
+        const uomId = unitId ?? (created.isStockable ? undefined : created.baseUomId);
+        set({
+          item: { id: variant.id, label: `${created.code} · ${created.name}`, itemId: id },
+          uom: uomId === undefined ? undefined : { variantId: variant.id, uomId, units: lineUnits(lines) },
+        });
+        // Amândouă motivele deodată: după completarea tiparului, „Potrivește” ar trimite UM-ul de bază fără ca omul să fi fost avertizat.
+        if (isPatternEmpty) setShowErrors(true);
+        if (uomId === undefined) setError(t('purch.inbox.match.checkUom', { units: unitNames(lines, lookups) }));
+        return isPatternEmpty || uomId === undefined ? false : send(variant.id, uomId);
       },
       'purch.inbox.match.done',
-      () => {
-        guard.markClean();
-        onMatched();
-      },
+      matched,
     );
   };
 
@@ -366,11 +424,59 @@ function MatchForm({
           {t(missing)}
         </p>
       )}
-      <div className="actions">
-        <button type="button" className="btn primary" disabled={busy} onClick={save}>
-          {t('purch.inbox.match.act')}
-        </button>
-      </div>
+      {unread !== undefined && (
+        <LoadError message={t('purch.inbox.match.unread', { reason: unread.reason })} onRetry={() => matchNew(unread.id, unread.lookups)} />
+      )}
+      {isCreating ? (
+        <NewItemOfLines lines={lines} onSaved={matchNew} onCancel={() => setIsCreating(false)} />
+      ) : (
+        <div className="actions">
+          <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            {t('purch.inbox.match.act')}
+          </button>
+          {canCreate && unread === undefined && (
+            <button ref={newItemButton} type="button" className="btn" disabled={busy} onClick={() => setIsCreating(true)}>
+              {t('item.new')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Fișa articolului nou, completată din liniile alese; liniile furnizorului rămân deasupra ei. Ține de formularul de potrivire, deci și garda ei. */
+function NewItemOfLines({
+  lines,
+  onSaved,
+  onCancel,
+}: {
+  readonly lines: readonly InboxLine[];
+  readonly onSaved: (id: number, lookups: ItemLookups) => void;
+  readonly onCancel: () => void;
+}) {
+  const { data, isError, error, refetch } = useItemLookups();
+  const panel = useRef<HTMLElement>(null);
+  // Butonul care a deschis fișa a dispărut: focusul trece pe ea, ca Tab să continue de acolo (UI-09).
+  useEffect(() => panel.current?.focus(), []);
+  return (
+    <section ref={panel} tabIndex={-1} aria-label={t('item.newTitle')}>
+      {data !== undefined && (
+        <NewItemPanel
+          lookups={data}
+          canManage
+          prefill={itemPrefill(lines, data, todayIso())}
+          guardScope={MATCH_FORM}
+          onSaved={(id) => onSaved(id, data)}
+          onCancel={onCancel}
+        />
+      )}
+      {data === undefined && isError && <LoadError message={problemText(error)} onRetry={() => void refetch()} />}
+      {data === undefined && !isError && (
+        <p className="muted" role="status">
+          {t('app.loading')}
+        </p>
+      )}
+    </section>
   );
 }

@@ -30840,6 +30840,8 @@ export interface components {
             /** Format: int32 */
             projectId: null | number;
             projectCode: null | string;
+            /** Format: int32 */
+            supplierUomId: null | number;
         };
         InboxStatus: number;
         IncomingLine: {
@@ -42578,6 +42580,7 @@ export interface components {
             ownerLevel?: null | number;
             /** Format: int32 */
             ownerNodeId?: null | number;
+            barcode?: null | string;
         };
         SaveItemAssetProfile: {
             /** Format: int32 */

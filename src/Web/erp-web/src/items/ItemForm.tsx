@@ -16,6 +16,7 @@ import { DataType, type PropertyDefinition } from '../partners/partnerApi';
 import { fromFormProps, propError, propKey, toFormProps } from '../partners/partnerModel';
 import { useFormSave, useMergedForm } from '../components/recordForms';
 import { useErrorSection } from '../components/useErrorSection';
+import type { DiscardScope } from '../components/UnsavedChanges';
 import {
   fromRo,
   groupPath,
@@ -33,6 +34,7 @@ import {
 import { CnCodePicker } from './CnCodePicker';
 import { ItemCpvField } from './ItemCpvField';
 import { isQuantity, typedDecimal, typedNumberError } from '../format/typedNumber';
+import { isBarcode } from './barcodes';
 
 const measure = z
   .string()
@@ -46,7 +48,7 @@ function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) 
     .object({
       code: optionalText,
       name: required.max(250),
-      itemType: z.number().int().min(1).max(8),
+      itemType: z.number().int().min(1).max(ITEM_TYPES.length),
       itemGroupId: z.number().nullable(),
       isStockable: z.boolean(),
       defaultVatRateId: z.number().int().min(1, t('common.required')),
@@ -59,6 +61,7 @@ function itemSchema(definitions: readonly PropertyDefinition[], isNew: boolean) 
       grossWeightKg: measure,
       volumeM3: measure,
       isActive: z.boolean(),
+      barcode: optionalText.refine((v) => v === null || isBarcode(v), t('validation.barcode')),
       uoms: z.array(
         z.object({
           uomId: z.number().int().min(1, t('common.required')),
@@ -108,9 +111,18 @@ const fields = [
   'grossWeightKg',
   'volumeM3',
   'isActive',
+  'barcode',
 ];
 
-function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups): ItemInput {
+/** Ce se știe deja despre articolul nou, de exemplu din linia e-Facturii (R314); restul rămâne propunerea obișnuită a fișei. */
+export interface ItemPrefill {
+  readonly name?: string;
+  readonly defaultVatRateId?: number;
+  readonly uomSetId?: number;
+  readonly barcode?: string;
+}
+
+function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups, prefill: ItemPrefill | undefined): ItemInput {
   const definitions = lookups.properties;
   if (item === undefined) {
     const vat = lookups.vatRates.find((v) => v.code === 'S21' && v.validTo == null) ?? lookups.vatRates.find((v) => v.validTo == null);
@@ -131,8 +143,10 @@ function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups): ItemIn
       grossWeightKg: null,
       volumeM3: null,
       isActive: true,
+      barcode: null,
       uoms: [],
       props: toFormProps(definitions, []),
+      ...prefill,
     };
   }
   return {
@@ -151,6 +165,8 @@ function defaultsFor(item: ItemDetail | undefined, lookups: ItemLookups): ItemIn
     grossWeightKg: toRo(item.grossWeightKg),
     volumeM3: toRo(item.volumeM3),
     isActive: item.isActive,
+    // Numai pentru articolul nou: codurile unuia salvat stau în tab-ul lor.
+    barcode: null,
     uoms: item.uoms.map((u) => ({
       uomId: u.uomId,
       factorToBase: toRo(u.factorToBase) ?? '',
@@ -171,12 +187,12 @@ function CellError({ message }: { readonly message: string | undefined }) {
   );
 }
 
-/** Erorile serverului pe proprietati vin ca „properties.12”; in formular campul e „props.p12”. */
-function remapPropertyErrors(error: unknown): unknown {
+/** Erorile serverului pe proprietati vin ca „properties.12”; in formular campul e „props.p12”. Codul de bare folosit la alt articol sta pe campul lui. */
+function remapItemErrors(error: unknown): unknown {
   if (!(error instanceof ApiError)) {
     return error;
   }
-  const remapped: Record<string, readonly string[]> = {};
+  const remapped: Record<string, readonly string[]> = error.code === 'CORE_ITEM_DUPLICATE_BARCODE' ? { barcode: [error.message] } : {};
   for (const [field, messages] of Object.entries(error.fieldErrors)) {
     const match = /^properties\.(\d+)$/.exec(field);
     remapped[match === null ? field : `props.${propKey(Number(match[1]))}`] = messages;
@@ -185,6 +201,7 @@ function remapPropertyErrors(error: unknown): unknown {
 }
 
 export type ItemSection = 'general' | 'uom' | 'properties';
+export const ITEM_SECTIONS: readonly ItemSection[] = ['general', 'uom', 'properties'];
 
 export interface ItemFormHandle {
   acted(version: string): void;
@@ -203,10 +220,15 @@ export function ItemForm({
   onSaved,
   onCancel,
   newOwner,
+  prefill,
+  guardScope,
   handleRef,
 }: {
   /** Proprietarul unui articol nou: nodul din antet (cheia din org/owner si numele afisat). */
   readonly newOwner?: NewOwner;
+  readonly prefill?: ItemPrefill | undefined;
+  /** Cardul în care stă fișa: acțiunile lui întreabă și de ce e scris în ea. */
+  readonly guardScope?: DiscardScope | undefined;
   readonly item: ItemDetail | undefined;
   readonly lookups: ItemLookups;
   readonly section: ItemSection | undefined;
@@ -221,16 +243,16 @@ export function ItemForm({
   const definitions = lookups.properties;
   const isNew = item === undefined;
   const schema = useMemo(() => itemSchema(definitions, isNew), [definitions, isNew]);
-  const defaults = useMemo(() => defaultsFor(item, lookups), [item, lookups]);
+  const defaults = useMemo(() => defaultsFor(item, lookups, prefill), [item, lookups, prefill]);
   const form = useForm<ItemInput, unknown, ItemValues>({ resolver: zodResolver(schema), defaultValues: defaults });
   // Codul CPV, familia si modelul schimba si ele versiunea articolului: ce s-a scris aici ramane peste recitire (UI-18).
-  const merged = useMergedForm(form, defaults, item?.rowVersion ?? null, canManage);
+  const merged = useMergedForm(form, defaults, item?.rowVersion ?? null, canManage, undefined, guardScope);
   useEffect(() => {
     if (handleRef !== undefined) {
       handleRef.current = { acted: merged.acted };
     }
   });
-  const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [itemKeys.all], remapPropertyErrors);
+  const save = useFormSave(form, [...fields, ...definitions.map((d) => `props.${propKey(d.id)}`)], [itemKeys.all], remapItemErrors);
   const root = useErrorSection(form, onSection);
   const [itemType, uomSetId, uoms] = useWatch({ control: form.control, name: ['itemType', 'uomSetId', 'uoms'] });
   const exceptions = useFieldArray({ control: form.control, name: 'uoms' });
@@ -361,7 +383,11 @@ export function ItemForm({
               </div>
             )}
           />
-          {item !== undefined && <ItemCpvField itemId={item.id} code={item.cpvCode ?? null} name={item.cpvName ?? null} disabled={readOnly} />}
+          {item === undefined ? (
+            <TextField control={form.control} name="barcode" label={t('item.field.barcode')} />
+          ) : (
+            <ItemCpvField itemId={item.id} code={item.cpvCode ?? null} name={item.cpvName ?? null} disabled={readOnly} />
+          )}
           <SelectField
             control={form.control}
             name="depositItemId"

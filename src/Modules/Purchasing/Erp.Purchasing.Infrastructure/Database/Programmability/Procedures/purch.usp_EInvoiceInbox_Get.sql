@@ -10,7 +10,8 @@ BEGIN
     -- EInvoiceLineVat) cota e a sursei sau a articolului, deci e mereu 1. ItemVatRatePct = cota articolului de stoc (perioada codului ei valabila la data facturii),
     -- numai cand difera de cota normala (S) din XML si linia o ia pe cea din XML: ecranul avertizeaza.
     -- RememberMatches = bifa „tine minte” propusa la potrivirea din ecran (EInvoiceAutoLearn; firma fara setari: pornita). CostCenterCode, ProjectCode = ale regulii
-    -- pe denumire care a potrivit linia (R312). @ForUpdate = 1: elementul ramane blocat pana la sfarsitul tranzactiei, ca liniile citite sa nu fie potrivite intre timp
+    -- pe denumire care a potrivit linia (R312). SupplierUomId = UM-ul nostru din maparea generala a furnizorului pentru unitatea liniei (A1 3.5, R314): articolul nou
+    -- creat din linie nu are inca mapari ale lui. @ForUpdate = 1: elementul ramane blocat pana la sfarsitul tranzactiei, ca liniile citite sa nu fie potrivite intre timp
     -- de altcineva si apoi scrise inapoi.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
@@ -34,7 +35,8 @@ BEGIN
                        OR EXISTS (SELECT 1 FROM core.VatRate AS k WHERE k.Category = l.VatCategory AND k.[Percent] = l.VatRatePct) THEN 1 ELSE 0 END AS bit) AS VatRateKnown,
            CASE WHEN l.VatCategory = 'S' AND ivr.[Percent] <> l.VatRatePct AND ISNULL(p.CountryCode, 'RO') = 'RO' THEN ivr.[Percent] END AS ItemVatRatePct, l.ItemVariantId,
            v.Code AS VariantCode, v.Name AS VariantName, l.UomId, u.Code AS UomCode, l.MatchStep, l.Confidence, l.SourceLineType, l.SourceDocumentId, l.SourceLineId,
-           COALESCE(gr.Number, po.Number) AS SourceNumber, v.ItemId, l.CostCenterId, cc.Code AS CostCenterCode, l.ProjectId, pj.Code AS ProjectCode
+           COALESCE(gr.Number, po.Number) AS SourceNumber, v.ItemId, l.CostCenterId, cc.Code AS CostCenterCode, l.ProjectId, pj.Code AS ProjectCode,
+           um.UomId AS SupplierUomId
     FROM purch.EInvoiceInboxLine AS l
     JOIN purch.EInvoiceInboxItem AS i ON i.Id = l.ItemId AND i.CompanyId = @CompanyId
     LEFT JOIN core.Partner AS p ON p.Id = i.PartnerId
@@ -44,6 +46,7 @@ BEGIN
     LEFT JOIN core.Item AS it ON it.Id = v.ItemId AND it.IsStockable = 1
     OUTER APPLY (SELECT TOP (1) x.[Percent] FROM core.VatRate AS own JOIN core.VatRate AS x ON x.Code = own.Code
                  WHERE own.Id = it.DefaultVatRateId AND x.ValidFrom <= i.IssueDate AND (x.ValidTo IS NULL OR x.ValidTo >= i.IssueDate) ORDER BY x.ValidFrom DESC) AS ivr
+    LEFT JOIN purch.SupplierUomMap AS um ON um.PartnerId = i.PartnerId AND um.SupplierUomKey = UPPER(LTRIM(RTRIM(l.UneceCode))) AND um.VariantKey = 0
     LEFT JOIN core.DimensionValue AS cc ON cc.Id = l.CostCenterId
     LEFT JOIN core.DimensionValue AS pj ON pj.Id = l.ProjectId
     LEFT JOIN purch.GoodsReceipt AS gr ON l.SourceLineType = 'Purchasing.GoodsReceipt' AND gr.Id = l.SourceDocumentId
