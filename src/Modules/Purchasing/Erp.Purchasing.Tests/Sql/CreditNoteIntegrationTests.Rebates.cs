@@ -480,8 +480,8 @@ public sealed partial class CreditNoteIntegrationTests
     }
 
     /// <summary>
-    /// Reducerea nu scade costul mărfii recepționate sub zero și o spune de la ciornă: din factura de 10 × 10 au venit 6 bucăți, deci cel mult 60; la 100 de cutii de 12 ×
-    /// 10,00 lei costul pe bucată se rotunjește (0,8333), deci cel mult 999,96 din 1.000,00.
+    /// Reducerea nu scade costul mărfii recepționate sub zero și o spune de la ciornă: din factura de 10 × 10 au venit 6 bucăți, deci cel mult 60. Marfa venită toată se
+    /// poate reduce întreagă, oricum s-ar rotunji costul pe bucată: 100 de cutii de 12 × 10,00 lei au costul 1.000,00.
     /// </summary>
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
@@ -510,9 +510,57 @@ public sealed partial class CreditNoteIntegrationTests
         await Send(new ValidateSupplierInvoice(invoice.Id));
         var line = (await Send(new GetSupplierInvoice(invoice.Id))).Lines.Single();
         Assert.Equal(1000m, line.NetAmount);
-        await Refuses(invoice.Id, line.Id, 1000m, "999,96");
-        await Rebate(invoice.Id, (line.Id, 999.96m));
+        await Rebate(invoice.Id, (line.Id, 1000m));
         Assert.Equal(0m, await ReceiptCost(new Goods(supplier, boxes, invoice.Id, [line.Id])));
+    }
+
+    /// <summary>
+    /// Factura de 4 bucăți × 2,5025 = 10,01 lei, primită pe două NIR-uri de câte 2, cu două loturi: loturile intră cu 2,51 și 2,50 pe fiecare NIR, în total 10,02. Reducerea
+    /// întreagă trece, dintr-o dată sau în două părți, niciun lot nu rămâne cu cost sub zero, iar stornarea ei aduce fiecare lot la cât era.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public async Task A_whole_price_rebate_is_taken_from_the_lots_received_on_two_receipts()
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var (variant, uom) = await NewStockItem(TrackingMode.Lot);
+        var order = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 4m, 2.5025m));
+        var invoiceId = (await Send(new GenerateSupplierInvoice(await TransactionId("FF-CF"), [OrderPick(order.Header.Id, order.Lines[0].Id, 4m)], Header(Unique("GB "))))).Id;
+        await Send(new ValidateSupplierInvoice(invoiceId));
+        var line = (await Send(new GetSupplierInvoice(invoiceId))).Lines.Single();
+        Assert.Equal(10.01m, line.NetAmount);
+
+        var receipts = new List<long>();
+        for (var i = 0; i < 2; i++)
+        {
+            var id = (await Send(new GenerateGoodsReceipt(await TransactionId("NIR-FF"),
+                [new GenerationPick(PurchaseDocumentTypes.SupplierInvoice, invoiceId, line.Id, 2m, null, null)], null, warehouse))).Single().Id;
+            var draft = await Send(new GetGoodsReceipt(id));
+            var h = draft.Header;
+            await Send(new SaveGoodsReceipt(id, null, h.PartnerId, h.DepotId, h.WarehouseId, h.ReceiptDate, null, SupplierDocKind.DeliveryNote, Unique("AV "), Today, null,
+                [CountedLine(draft.Lines[0], 2m, tracking: [new ReceiptTrackingInput(1, 1m, Unique("L"), null, null, null, null),
+                    new ReceiptTrackingInput(2, 1m, Unique("L"), null, null, null, null)])], h.RowVersion));
+            await Send(new ValidateGoodsReceipt(id));
+            receipts.Add(id);
+        }
+
+        Task<IReadOnlyList<decimal>> Lots() => QueryList<decimal>("""
+            SELECT m.CostAmount FROM inv.StockMovement AS m JOIN purch.GoodsReceiptLineTracking AS t ON t.Id = m.SourceLineId
+            JOIN purch.GoodsReceiptLine AS l ON l.Id = t.LineId
+            WHERE m.SourceDocumentType = 'Purchasing.GoodsReceipt' AND l.ReceiptId IN @receipts ORDER BY t.LineId, t.Seq
+            """, new { receipts });
+        Assert.Equal([2.51m, 2.50m, 2.51m, 2.50m], await Lots());
+
+        var noteId = await Rebate(invoiceId, (line.Id, 10.01m));
+        Assert.Equal([0m, 0m, 0.01m, 0m], await Lots());
+        await Send(new ReverseSupplierInvoice(noteId, "Reducere greșită"));
+        Assert.Equal([2.51m, 2.50m, 2.51m, 2.50m], await Lots());
+
+        // Aceeași reducere în două părți: a doua ia cât a lăsat prima pe fiecare lot.
+        await Rebate(invoiceId, (line.Id, 5.00m));
+        Assert.Equal([1.26m, 1.25m, 1.26m, 1.25m], await Lots());
+        await Rebate(invoiceId, (line.Id, 5.01m));
+        Assert.Equal([0m, 0m, 0.01m, 0m], await Lots());
     }
 
     /// <summary>

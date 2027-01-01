@@ -257,7 +257,7 @@ public sealed class PartnerBlockIntegrationTests(PurchasingDatabase database) : 
         // Factura cu recepție (FF-REC) are liniile din comandă: NIR-ul ei se naște abia la validare, deci nu e document anterior validat (R203 f).
         var toReceive = await SentOrder(supplier, warehouse, OrderLine(variant, uom, 5m, 2m));
         var withReceipt = (await Send(new GenerateSupplierInvoice(await TransactionId("FF-REC"), [OrderPick(toReceive.Header.Id, toReceive.Lines[0].Id, 5m)],
-            Header(Unique("F "))))).Id;
+            Header(Unique("F ")) with { WarehouseId = warehouse }))).Id;
         Assert.False(await SourcesValidated(withReceipt));
 
         Assert.True(await SourcesValidated(fromReceipt));

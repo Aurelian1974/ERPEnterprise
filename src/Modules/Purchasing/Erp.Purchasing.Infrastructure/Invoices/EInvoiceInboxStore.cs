@@ -40,7 +40,7 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
         return h is null
             ? null
             : new InboxItemDetail(Row(h.ToHeader()), h.OrderReference, h.DespatchReference, h.BillingReference, h.NetAmount, h.VatAmount,
-                h.DueDate, h.StatusReason, h.RememberMatches, lines);
+                h.DueDate, h.StatusReason, h.RememberMatches, h.CanReceive, lines);
     }
 
     public async Task<(int? PartnerId, long? InvoiceId)> LookupAsync(int companyId, string? fiscalCode, int? partnerId, string invoiceNo, SupplierInvoiceKind kind,
@@ -71,8 +71,9 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
             CompanyId = companyId, Id = id, Status = (byte)status, Reason = reason, InvoiceId = invoiceId, ActorId = userId,
         }, ct));
 
-    public Task ReopenForInvoiceAsync(int companyId, long invoiceId, int userId, CancellationToken ct) =>
-        session.Connection.ExecuteAsync(session.Proc("purch.usp_EInvoiceInbox_ReopenByInvoice", new { CompanyId = companyId, InvoiceId = invoiceId, ActorId = userId }, ct));
+    public async Task<IReadOnlyList<long>> ReopenForInvoiceAsync(int companyId, long invoiceId, int userId, CancellationToken ct) =>
+        [.. await session.Connection.QueryAsync<long>(session.Proc("purch.usp_EInvoiceInbox_ReopenByInvoice", new { CompanyId = companyId, InvoiceId = invoiceId, ActorId = userId }, ct))
+            .ConfigureAwait(false)];
 
     public async Task<IReadOnlyList<EInvoiceVatRate>> GetVatRatesAsync(CancellationToken ct) =>
         [.. await session.Connection.QueryAsync<EInvoiceVatRate>(session.Sql("SELECT Id, [Percent], Category, ValidFrom, ValidTo FROM core.VatRate", null, ct))
@@ -92,7 +93,7 @@ public sealed class EInvoiceInboxStore(IDbSession session) : IEInvoiceInboxStore
     private sealed record DetailRow(long Id, string SpvIndexNo, string InvoiceNo, DateOnly IssueDate, string? SupplierFiscalCode, string? SupplierName, int? PartnerId,
         string? PartnerName, string CurrencyCode, decimal TotalAmount, string InvoiceTypeCode, byte Status, long? InvoiceId, string? InvoiceNumber, DateTime ReceivedAt,
         string? OrderReference, string? DespatchReference, string? BillingReference, decimal NetAmount, decimal VatAmount, DateOnly? DueDate, string? StatusReason,
-        byte[] RowVersion, bool RememberMatches)
+        byte[] RowVersion, bool RememberMatches, bool CanReceive)
     {
         public HeaderRow ToHeader() => new(Id, SpvIndexNo, InvoiceNo, IssueDate, SupplierFiscalCode, SupplierName, PartnerId, PartnerName, CurrencyCode, TotalAmount,
             InvoiceTypeCode, Status, InvoiceId, InvoiceNumber, ReceivedAt);

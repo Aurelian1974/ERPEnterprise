@@ -397,7 +397,12 @@ function RequestForm({
           </label>
           <label>
             {t('purch.order.edit.warehouse')}
-            <WarehouseSelect allowAll value={header.warehouseId ?? undefined} onChange={(w) => set({ warehouseId: w ?? null })} />
+            <WarehouseSelect
+              allowAll
+              value={header.warehouseId ?? undefined}
+              onChange={(w) => set({ warehouseId: w ?? null })}
+              label={t('purch.order.edit.warehouse')}
+            />
           </label>
           <label className="half">
             {t('purch.form.justification')}
@@ -491,7 +496,12 @@ export function NewRfqPage() {
           </label>
           <label>
             {t('purch.order.edit.warehouse')}
-            <WarehouseSelect allowAll value={header.deliveryWarehouseId ?? undefined} onChange={(w) => set({ deliveryWarehouseId: w ?? null })} />
+            <WarehouseSelect
+              allowAll
+              value={header.deliveryWarehouseId ?? undefined}
+              onChange={(w) => set({ deliveryWarehouseId: w ?? null })}
+              label={t('purch.order.edit.warehouse')}
+            />
           </label>
           <label>
             {t('purch.order.edit.currency')}

@@ -307,8 +307,9 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/invoices/generate", (GenerateSupplierInvoice body, ISender sender, CancellationToken ct) => sender.Send(body, ct))
             .WithName("GenerateSupplierInvoice").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
-        purchasing.MapPost("/invoices/{id:long}/validate", (long id, ISender sender, CancellationToken ct) => sender.Send(new ValidateSupplierInvoice(id), ct))
-            .WithName("ValidateSupplierInvoice").Produces<SupplierInvoiceValidated>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+        purchasing.MapPost("/invoices/{id:long}/validate", (long id, InvoiceReceiptInput? receipt, ISender sender, CancellationToken ct) =>
+                sender.Send(new ValidateSupplierInvoice(id, receipt), ct))
+            .WithName("ValidateSupplierInvoice").Produces<SupplierInvoiceValidated>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/invoices/{id:long}/cancel", (long id, ISender sender, CancellationToken ct) => sender.Send(new CancelSupplierInvoice(id), ct))
             .WithName("CancelSupplierInvoice").Produces<bool>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
@@ -328,7 +329,7 @@ public static class PurchasingApiRegistration
         purchasing.MapPost("/inbox/{id:long}/lines/match", (long id, MatchInboxLines body, ISender sender, CancellationToken ct) => sender.Send(body with { ItemId = id }, ct))
             .WithName("MatchInboxLines").Produces<InboxItemDetail>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        purchasing.MapPost("/inbox/{id:long}/register", (long id, ISender sender, CancellationToken ct) => sender.Send(new RegisterInboxItem(id), ct))
+        purchasing.MapPost("/inbox/{id:long}/register", (long id, int? warehouseId, ISender sender, CancellationToken ct) => sender.Send(new RegisterInboxItem(id, warehouseId), ct))
             .WithName("RegisterInboxItem").Produces<SupplierInvoiceSaved>().ProducesValidationProblem().ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         purchasing.MapPost("/inbox/{id:long}/link", (long id, LinkInboxItem body, ISender sender, CancellationToken ct) => sender.Send(body with { Id = id }, ct))

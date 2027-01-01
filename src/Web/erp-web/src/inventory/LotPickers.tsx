@@ -141,18 +141,21 @@ export function VariantPicker({
 
 /**
  * Gestiunile active ale firmei, cu optiunea „toate” cand allowAll. Gestiunea aleasa ramane in lista si daca a fost dezactivata intre timp; `saved` =
- * gestiunea documentului, cu numele venit odata cu el, pentru cine nu are drept pe ea.
+ * gestiunea documentului, cu numele venit odata cu el, pentru cine nu are drept pe ea. `label` = eticheta vizibila a campului, cand nu e „Gestiune”:
+ * numele citit de cititorul de ecran trebuie sa o contina.
  */
 export function WarehouseSelect({
   value,
   onChange,
   allowAll = true,
   saved = null,
+  label = t('inv.col.warehouse'),
 }: {
   readonly value: number | undefined;
   readonly onChange: (id: number | undefined) => void;
   readonly allowAll?: boolean;
   readonly saved?: SavedOption | null;
+  readonly label?: string;
 }) {
   const warehouses = useWarehouses('');
   const rows = withSaved(
@@ -160,12 +163,7 @@ export function WarehouseSelect({
     saved,
   );
   return (
-    <select
-      className="chip"
-      aria-label={t('inv.col.warehouse')}
-      value={value ?? ''}
-      onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
-    >
+    <select className="chip" aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}>
       {allowAll ? <option value="">{t('inv.movements.allWarehouses')}</option> : <option value="">{t('inv.lot.chooseWarehouse')}</option>}
       {rows.map((w) => (
         <option key={w.id} value={w.id}>

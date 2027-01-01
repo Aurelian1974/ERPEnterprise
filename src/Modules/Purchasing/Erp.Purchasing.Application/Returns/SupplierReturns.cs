@@ -62,7 +62,7 @@ public sealed record ReturnWritten(long Id, byte[] RowVersion, IReadOnlyDictiona
 public sealed record ReturnReceiptLine(long ReceiptId, string ReceiptNumber, int PartnerId, int? DepotId, int WarehouseId, string CurrencyCode, decimal ExchangeRate, long LineId,
     int ItemVariantId, int UomId, decimal UomFactor, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, decimal UnitCostRon,
     int? CostCenterId, int? ProjectId, long TrackingId, short Seq, decimal TrackingQtyBase, int? LotId, string? LotCode, int? SerialId, string? SerialNo, decimal ReturnedBase,
-    decimal LineReturnedUninvoicedBase, decimal InvoicedBase);
+    decimal LineReturnedUninvoicedBase, decimal InvoicedBase, decimal? EntryCostRon, decimal EntryReturnedBase, decimal EntryReturnedCostRon);
 
 /// <summary>Mișcarea și costul unei linii (prima mișcare și suma costurilor, când linia iese din mai multe loturi); InvoicedQtyBase = cât s-a contat ca marfă deja facturată (null la linia fără NIR și la stornare).</summary>
 public sealed record ReturnMovement(long LineId, long StockMovementId, decimal CostAmountRon, decimal? InvoicedQtyBase = null);

@@ -47,7 +47,8 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
                 new { CompanyId = companyId, LineIds = Tvp.Ids(receiptLineIds, "core.BigIdList") }, ct)).ConfigureAwait(false))
                 .Select(r => new ReturnReceiptLine(r.ReceiptId, r.ReceiptNumber, r.PartnerId, r.DepotId, r.WarehouseId, r.CurrencyCode.Trim(), r.ExchangeRate, r.LineId,
                     r.ItemVariantId, r.UomId, r.UomFactor, r.AcceptedQtyBase, r.UnitPrice, r.DiscountPct, r.VatRateId, r.VatPercent, r.UnitCostRon, r.CostCenterId, r.ProjectId,
-                    r.TrackingId, r.Seq, r.TrackingQtyBase, r.LotId, r.LotCode, r.SerialId, r.SerialNo, r.ReturnedBase, r.LineReturnedUninvoicedBase, r.InvoicedBase))];
+                    r.TrackingId, r.Seq, r.TrackingQtyBase, r.LotId, r.LotCode, r.SerialId, r.SerialNo, r.ReturnedBase, r.LineReturnedUninvoicedBase, r.InvoicedBase,
+                    r.EntryCostRon, r.EntryReturnedBase, r.EntryReturnedCostRon))];
 
     public async Task<ReturnWritten> SaveAsync(int companyId, ReturnSave s, int userId, CancellationToken ct)
     {
@@ -101,7 +102,8 @@ public sealed class SupplierReturnStore(IDbSession session) : ISupplierReturnSto
     private sealed record ReceiptLineRow(long ReceiptId, string ReceiptNumber, int PartnerId, int? DepotId, int WarehouseId, string CurrencyCode, decimal ExchangeRate,
         long LineId, int ItemVariantId, int UomId, decimal UomFactor, decimal AcceptedQtyBase, decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent,
         decimal UnitCostRon, int? CostCenterId, int? ProjectId, long TrackingId, short Seq, decimal TrackingQtyBase, int? LotId, string? LotCode, int? SerialId,
-        string? SerialNo, decimal ReturnedBase, decimal LineReturnedUninvoicedBase, decimal InvoicedBase);
+        string? SerialNo, decimal ReturnedBase, decimal LineReturnedUninvoicedBase, decimal InvoicedBase, decimal? EntryCostRon, decimal EntryReturnedBase,
+        decimal EntryReturnedCostRon);
 
     private sealed record SavedRow(long Id, byte[] RowVersion);
 

@@ -70,7 +70,7 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
             CompanyId = companyId, Picks = JsonSerializer.Serialize(picks.Select(p => new { p.SourceDocumentType, p.SourceDocumentId, p.SourceLineId, Qty = p.Qty ?? 0m })),
         }, ct)).ConfigureAwait(false)).Select(r => new ReceiptSourceLine(r.SourceDocumentType, r.SourceDocumentId, r.SourceLineId, r.PickQtyBase, r.ItemVariantId, r.UomId, r.UomFactor,
             r.UnitPrice, r.DiscountPct, r.VatRateId, r.CostCenterId, r.ProjectId, r.PartnerId, r.CurrencyCode.Trim(), r.WarehouseId, r.DepotId, r.OrderId, r.OrderLineId,
-            r.SourceDate, r.NoteId, r.SupplierDocNo, r.SupplierDocDate, r.DeclaredLotCode, r.DeclaredExpiryDate, r.IsStockable))];
+            r.SourceDate, r.NoteId, r.SupplierDocNo, r.SupplierDocDate, r.DeclaredLotCode, r.DeclaredExpiryDate, r.IsStockable, r.BaseUomId))];
 
     public async Task<ReceiptWritten> SaveAsync(int companyId, ReceiptSave r, int userId, CancellationToken ct)
     {
@@ -108,6 +108,12 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
     public async Task<IReadOnlyList<ReceivedNotInvoicedRow>> GetReceivedNotInvoicedAsync(int companyId, DateOnly asOf, CancellationToken ct) =>
         [.. (await session.Connection.QueryAsync<ReceivedNotInvoicedRow>(session.Proc("purch.usp_ReceivedNotInvoiced", new { CompanyId = companyId, AsOf = asOf }, ct))
             .ConfigureAwait(false))];
+
+    public Task<ReceiptOfInvoice?> FindOfInvoiceAsync(int companyId, int partnerId, string supplierDocNo, DateOnly documentDate, CancellationToken ct) =>
+        session.Connection.QuerySingleOrDefaultAsync<ReceiptOfInvoice>(session.Proc("purch.usp_GoodsReceipt_OfSupplierInvoice", new
+        {
+            CompanyId = companyId, PartnerId = partnerId, SupplierDocNo = supplierDocNo, DocumentDate = documentDate,
+        }, ct));
 
     public async Task<ReceiptRuleData> GetRuleDataAsync(int companyId, int partnerId, CancellationToken ct)
     {
@@ -168,5 +174,6 @@ public sealed class GoodsReceiptStore(IDbSession session) : IGoodsReceiptStore
 
     private sealed record SourceLineRow(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
         decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int? WarehouseId, int? DepotId, long? OrderId,
-        long? OrderLineId, DateOnly SourceDate, long? NoteId, string? SupplierDocNo, DateOnly? SupplierDocDate, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, bool IsStockable);
+        long? OrderLineId, DateOnly SourceDate, long? NoteId, string? SupplierDocNo, DateOnly? SupplierDocDate, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, bool IsStockable,
+        int BaseUomId);
 }

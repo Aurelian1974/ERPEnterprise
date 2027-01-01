@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDetail, ItemLookups } from '../items/itemApi';
-import { PATTERN_LENGTH, commonProposal, commonTargets, commonUom, itemPrefill, suggestPattern, unitNames, unitOfLines } from './inboxMatch';
+import { PATTERN_LENGTH, commonProposal, commonTargets, commonUom, itemPrefill, suggestPattern, unitName, unitOfLines } from './inboxMatch';
 import type { InboxLine } from './invoicesApi';
 
 describe('potrivirea liniilor din inbox', () => {
@@ -121,7 +121,11 @@ describe('articolul nou din liniile inbox-ului (R314)', () => {
     // Niciun set nu are baxul ca bază: nu se propune nici setul, nici codul lui de bare.
     expect(prefill(boxed)).toEqual({ name: 'Apă plată 0,5 L', defaultVatRateId: 3 });
     expect([unitOfLines([boxed], item(10), lookups), unitOfLines([boxed], item(11), lookups)]).toEqual([3, undefined]);
-    expect(unitNames([boxed, line({ uneceCode: 'KGM' }), boxed, line({ uneceCode: null })], lookups)).toBe('H87 = bax, KGM, —');
+    expect([[boxed, boxed], [line({ uneceCode: 'KGM' })], [line({ uneceCode: null })]].map((lines) => unitName(lines, lookups))).toEqual([
+      'H87 = bax',
+      'KGM',
+      '—',
+    ]);
   });
 
   it('din mai multe linii se ia numai ce au toate la fel, cu denumirea primei linii', () => {

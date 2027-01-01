@@ -76,7 +76,13 @@ internal static class ReceiptWarehouses
 /// <summary>O linie rezolvată a NIR-ului, înainte de calculul valorilor: tot ce vine din sursă, din comandă sau din utilizator.</summary>
 public sealed record ReceiptLineDraft(long? Id, int ItemVariantId, int UomId, decimal UomFactor, decimal? DocQty, decimal? ExpectedQty, decimal CountedQty, decimal RefusedQty,
     decimal UnitPrice, decimal DiscountPct, int VatRateId, decimal VatPercent, int? CostCenterId, int? ProjectId, bool CloseSourceRemainder, string? OverToleranceReason, string? Notes,
-    IReadOnlyList<ReceiptTrackingInput> Tracking, byte NonStockAssetKind = 0);
+    IReadOnlyList<ReceiptTrackingInput> Tracking, byte NonStockAssetKind = 0, InvoicedValue? Invoiced = null);
+
+/// <summary>
+/// Valoarea fără TVA a liniei de factură, în moneda ei și în lei. NIR-ul facturii cu recepție o ia întocmai, odată cu cantitatea: recalculată din preț, diferența ar rămâne
+/// pe 408 (A5 4.3).
+/// </summary>
+public sealed record InvoicedValue(decimal NetAmount, decimal NetAmountRon);
 
 /// <summary>Antetul NIR-ului de calculat (fără valori): sursa lui (Id și tranzacție) și datele documentului furnizorului.</summary>
 public sealed record ReceiptHeaderDraft(long? Id, int? TransactionTypeId, int PartnerId, int? DepotId, int WarehouseId, DateOnly ReceiptDate, string CurrencyCode,
@@ -84,7 +90,8 @@ public sealed record ReceiptHeaderDraft(long? Id, int? TransactionTypeId, int Pa
 
 /// <summary>
 /// Calculează NIR-ul de salvat (A4 3.2–3.3, SP-13): cantitatea acceptată = numărată − refuzată, valorile rotunjite prin IPrecisionService, valoarea în lei la cursul zilei
-/// recepției (decizia 10), costul de intrare în lei pe UM de bază și rândurile de urmărire în UM de bază.
+/// recepției (decizia 10), costul de intrare în lei pe UM de bază, la precizia de stocare (valoarea intrării e cea a liniei), și rândurile de urmărire. Linia facturii cu
+/// recepție are cantitatea și valoarea facturii, fără altă rotunjire.
 /// </summary>
 public sealed class GoodsReceiptBuilder(IPrecisionService precision, IExchangeRateProvider rates, ICurrentContext context)
 {
@@ -131,14 +138,17 @@ public sealed class GoodsReceiptBuilder(IPrecisionService precision, IExchangeRa
         foreach (var line in lines)
         {
             number++;
-            var (accepted, lineNet) = LineAmounts(line.CountedQty, line.RefusedQty, line.UnitPrice, line.DiscountPct, info);
+            var invoiced = line.Invoiced;
+            var (accepted, lineNet) = invoiced is null ? LineAmounts(line.CountedQty, line.RefusedQty, line.UnitPrice, line.DiscountPct, info)
+                : (line.CountedQty, invoiced.NetAmount);
             var factor = (100m - line.DiscountPct) / 100m;
-            var lineNetRon = header.CurrencyCode == "RON" ? lineNet : precision.RoundAmount(lineNet * rate, info);
+            var lineNetRon = invoiced?.NetAmountRon ?? (header.CurrencyCode == "RON" ? lineNet : precision.RoundAmount(lineNet * rate, info));
             var lineVat = precision.RoundAmount(lineNetRon * line.VatPercent / 100m, info);
-            var unitCost = precision.RoundPrice(line.UnitPrice * factor * rate / line.UomFactor, info);
+            var unitCost = PrecisionRounding.Stored(line.UnitPrice * factor * rate / line.UomFactor);
             var tracking = accepted <= 0m
                 ? []
-                : line.Tracking.Select((t, i) => new ReceiptTrackingSave(t.Seq ?? (short)(i + 1), precision.RoundQuantity(t.Qty, info), t.LotCode, t.ProductionDate, t.ExpiryDate,
+                : line.Tracking.Select((t, i) => new ReceiptTrackingSave(t.Seq ?? (short)(i + 1),
+                    invoiced is null ? precision.RoundQuantity(t.Qty, info) : t.Qty, t.LotCode, t.ProductionDate, t.ExpiryDate,
                     t.SerialNo, t.Gs1Raw)).ToList();
             saved.Add(new ReceiptLineSave(line.Id, number, line.ItemVariantId, line.UomId, line.UomFactor, line.DocQty, line.ExpectedQty, line.CountedQty, accepted, line.RefusedQty,
                 line.UnitPrice, line.DiscountPct, line.VatRateId, lineNet, lineNetRon, lineVat, unitCost, line.CostCenterId, line.ProjectId, line.CloseSourceRemainder,

@@ -298,15 +298,17 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
         // Luna închisă se refuză aici, nu doar în Stocuri: fără Stocuri licențiate nu se scrie nicio mișcare (A4 4.12).
         await ReceiptPeriods.EnsureOpenAsync(periods, companyId, h.ReturnDate, cancellationToken).ConfigureAwait(false);
 
-        // Cât din marfă e deja facturată se calculează înainte de validare: după ea, returul de acum ar intra în „returnat validat”.
-        var invoiced = SupplierReturnRules.InvoicedQuantities(detail.Lines, await store.GetReceiptLinesAsync(companyId, [.. detail.Lines
-            .Where(l => l.SourceReceiptLineId is not null).Select(l => l.SourceReceiptLineId!.Value).Distinct()], cancellationToken).ConfigureAwait(false));
+        // Cât din marfă e deja facturată și la ce valoare iese se calculează înainte de validare: după ea, returul de acum ar intra în „returnat validat”.
+        var receiptRows = await store.GetReceiptLinesAsync(companyId, [.. detail.Lines
+            .Where(l => l.SourceReceiptLineId is not null).Select(l => l.SourceReceiptLineId!.Value).Distinct()], cancellationToken).ConfigureAwait(false);
+        var invoiced = SupplierReturnRules.InvoicedQuantities(detail.Lines, receiptRows);
+        var costs = SupplierReturnRules.Costs(detail.Lines, receiptRows, amounts);
         // Seria RT implicita se creeaza daca lipseste (firmele activate inainte de retur sau cu serii definite manual), ca la activarea modulului.
         await settings.EnsureAsync(companyId, context.UserId, cancellationToken).ConfigureAwait(false);
         var number = (await numbers.NextAsync(companyId, PurchaseDocumentTypes.SupplierReturn, h.ReturnDate, cancellationToken).ConfigureAwait(false)).Formatted;
         await store.ValidateAsync(companyId, h.Id, number, OrderDays.Today(time), context.UserId, cancellationToken).ConfigureAwait(false);
 
-        var movements = await PostStockAsync(detail, number, cancellationToken).ConfigureAwait(false);
+        var movements = await PostStockAsync(detail, number, costs, cancellationToken).ConfigureAwait(false);
         await store.SetMovementsAsync(companyId, h.Id, [.. SupplierReturnRules.ByLine(movements)
             .Select(m => m with { InvoicedQtyBase = invoiced.TryGetValue(m.LineId, out var qty) ? qty : null })], cancellationToken).ConfigureAwait(false);
         await links.ActivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierReturn, h.Id), cancellationToken).ConfigureAwait(false);
@@ -320,20 +322,21 @@ internal sealed class ValidateSupplierReturnHandler(ISupplierReturnStore store, 
     }
 
     /// <summary>
-    /// Mișcările RETURN_TO_SUPPLIER, cu lotul și seria NIR-ului; liniile din NIR ies la costul lor (InboundUnitCost = cost impus). Linia manuală fără lot scris, la un articol
+    /// Mișcările RETURN_TO_SUPPLIER, cu lotul și seria NIR-ului; liniile din NIR ies la valoarea cu care au intrat (<paramref name="costs"/>, cost impus). Linia manuală fără lot scris, la un articol
     /// urmărit pe loturi, iese din loturile alese de Stocuri (FEFO), deci poate avea mai multe mișcări. Fără Stocuri licențiate nu se scrie nimic, iar costul liniei rămâne cel
     /// din NIR (sau valoarea netă, la linia manuală).
     /// </summary>
-    private async Task<IReadOnlyList<ReturnMovement>> PostStockAsync(SupplierReturnDetail detail, string number, CancellationToken ct)
+    private async Task<IReadOnlyList<ReturnMovement>> PostStockAsync(SupplierReturnDetail detail, string number, IReadOnlyDictionary<long, decimal> costs, CancellationToken ct)
     {
         var h = detail.Header;
         if (!ledger.IsEnabled)
         {
-            return [.. detail.Lines.Select(l => new ReturnMovement(l.Id, 0, l.CostAmountRon ?? l.NetAmountRon))];
+            return [.. detail.Lines.Select(l => new ReturnMovement(l.Id, 0, costs.TryGetValue(l.Id, out var cost) ? cost : l.CostAmountRon ?? l.NetAmountRon))];
         }
 
         var requests = detail.Lines.Select(l => new StockMovementRequest(l.Id, 1, MovementType, h.DepotId, h.WarehouseId, l.ItemVariantId, -l.QtyBase,
-            l.SourceTrackingId is null ? null : l.UnitCostRon, l.LotId, null, null, l.SerialId, l.CostCenterId, l.ProjectId, null)).ToList();
+            l.SourceTrackingId is null ? null : l.UnitCostRon, l.LotId, null, null, l.SerialId, l.CostCenterId, l.ProjectId, null)
+            { InboundAmount = costs.TryGetValue(l.Id, out var cost) ? cost : null }).ToList();
         var posted = await ledger.PostAsync(new StockPostingRequest(context.CompanyId, PurchaseDocumentTypes.Module, PurchaseDocumentTypes.SupplierReturn, h.Id, number,
             h.ReturnDate, h.ReturnDate, h.PartnerId, false, requests), ct).ConfigureAwait(false);
         return [.. posted.Movements.Select(m => new ReturnMovement(m.SourceLineId, m.MovementId, Math.Abs(m.CostAmount)))];
@@ -424,6 +427,36 @@ public static class SupplierReturnRules
         }
 
         return invoiced;
+    }
+
+    /// <summary>
+    /// Valoarea la care iese marfa fiecărei linii din NIR (R313): partea ei din valoarea cu care a intrat rândul de urmărire, rotunjită pe cumulat cu retururile validate. Rândul
+    /// returnat tot, dintr-o dată sau pe rând, scoate exact cât a intrat, deci pe 408 nu rămâne rest. NIR-ul dinainte de R313 nu are valoarea rândului: lipsește din rezultat,
+    /// iar marfa lui iese la cantitatea × costul unitar, cum a intrat.
+    /// </summary>
+    public static IReadOnlyDictionary<long, decimal> Costs(IReadOnlyList<SupplierReturnLineDto> lines, IReadOnlyList<ReturnReceiptLine> receiptRows, PrecisionInfo amounts)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var rows = receiptRows.Where(r => r.EntryCostRon is not null).ToDictionary(r => r.TrackingId);
+        var taken = new Dictionary<long, (decimal Qty, decimal Cost)>();
+        var costs = new Dictionary<long, decimal>();
+        foreach (var line in lines)
+        {
+            if (line.SourceTrackingId is not { } tracking || !rows.TryGetValue(tracking, out var row))
+            {
+                continue;
+            }
+
+            var before = taken.GetValueOrDefault(tracking, (Qty: row.EntryReturnedBase, Cost: row.EntryReturnedCostRon));
+            var (qty, entry) = (before.Qty + line.QtyBase, row.EntryCostRon!.Value);
+            var covered = qty >= row.TrackingQtyBase ? entry : PrecisionRounding.Amount(entry * qty / row.TrackingQtyBase, amounts);
+            // Un retur stornat între timp poate lăsa pe celelalte cu un ban în plus față de partea lor.
+            var cost = Math.Max(0m, covered - before.Cost);
+            costs[line.Id] = cost;
+            taken[tracking] = (qty, before.Cost + cost);
+        }
+
+        return costs;
     }
 
     /// <summary>

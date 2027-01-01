@@ -12,6 +12,7 @@ export type InvoiceRow = components['schemas']['SupplierInvoiceRow'];
 export type InvoiceDetail = components['schemas']['SupplierInvoiceDetail'];
 export type InvoiceLine = components['schemas']['SupplierInvoiceLineDto'];
 export type InvoiceMatch = components['schemas']['InvoiceMatchDto'];
+export type InvoiceReceiptInput = components['schemas']['InvoiceReceiptInput'];
 export type InboxRow = components['schemas']['InboxItemRow'];
 export type InboxDetail = components['schemas']['InboxItemDetail'];
 export type InboxLine = components['schemas']['InboxLineDto'];
@@ -56,6 +57,13 @@ export const isReceiptLine = (line: InvoiceLine) => line.sourceDocumentType === 
 
 /** Linia cu NIR: venită din el sau, la factura sosită înaintea mărfii, cea din care s-a făcut (R218). „Se refacturează” îi eliberează NIR-ul. */
 const hasReceipt = (line: InvoiceLine) => isReceiptLine(line) || line.isReceivedAfter;
+
+/** Factura cu recepție (FF-REC, A5 4.3): la validare se face și NIR-ul mărfii ei. */
+export const makesReceipt = (behavior: string) => behavior === 'SupplierInvoice.WithReceipt';
+
+/** Marfa care intră în stoc la validarea facturii cu recepție; aceeași regulă ca pe server (`InvoiceReceiptService.GoodsLines`). */
+export const receivedLines = (invoice: InvoiceDetail) =>
+  invoice.lines.filter((l) => l.lineKind === 1 && l.isStockable && Number(l.qtyBase) > 0 && l.nonStockAssetKind === 0);
 
 /** Linia cu minus (avansul regularizat din factura finală) nu are cantitate de creditat: serverul refuză orice cantitate din ea. */
 export const isCreditable = (line: InvoiceLine) => Number(line.qtyBase) > 0;
@@ -292,8 +300,9 @@ export const invoiceApi = {
   async importFile(fileName: string, contentBase64: string) {
     return unwrap(await api.POST('/api/purchasing/inbox/import', { body: { fileName, contentBase64 } }));
   },
-  async registerInbox(id: number) {
-    return unwrap(await api.POST('/api/purchasing/inbox/{id}/register', { params: { path: { id } } }));
+  /** Cu gestiune, factura se înregistrează ca factură cu recepție: marfa intră în stoc la validarea ei. */
+  async registerInbox(id: number, warehouseId?: number) {
+    return unwrap(await api.POST('/api/purchasing/inbox/{id}/register', { params: { path: { id }, query: warehouseId === undefined ? {} : { warehouseId } } }));
   },
   async matchInbox(body: components['schemas']['MatchInboxLines']) {
     return unwrap(await api.POST('/api/purchasing/inbox/{id}/lines/match', { params: { path: { id: body.itemId } }, body }));
@@ -312,8 +321,9 @@ export const invoiceApi = {
       }),
     );
   },
-  async validate(id: number) {
-    return unwrap(await api.POST('/api/purchasing/invoices/{id}/validate', { params: { path: { id } } }));
+  /** `receipt`: data și loturile recepției, numai la factura care o face (`makesReceipt`). */
+  async validate(id: number, receipt: InvoiceReceiptInput | null) {
+    return unwrap(await api.POST('/api/purchasing/invoices/{id}/validate', { params: { path: { id } }, body: receipt }));
   },
   async cancel(id: number) {
     return unwrap(await api.POST('/api/purchasing/invoices/{id}/cancel', { params: { path: { id } } }));

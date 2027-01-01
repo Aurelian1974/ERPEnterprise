@@ -140,17 +140,71 @@ public sealed class PriceRebateRulesTests
     public void A_price_rebate_does_not_take_the_cost_of_the_goods_below_zero(double correction, bool hasCost, string? code)
     {
         var context = Context(Line, (11, 1m), (12, 2m));
-        var targets = PriceRebateRules.Targets([(1, 1L, (decimal)correction)], context);
-        var costs = hasCost ? new Dictionary<long, decimal> { [11] = 20m, [12] = 40m } : [];
-        Assert.Equal(code, Refusal(() => PriceRebateRules.CheckCosts(targets, costs, context)));
+        context = hasCost ? context with { Costs = new Dictionary<long, decimal> { [11] = 20m, [12] = 40m } } : context;
+        Assert.Equal(code, Refusal(() => PriceRebateRules.CheckCosts(PriceRebateRules.Targets([(1, 1L, (decimal)correction)], context), context)));
     }
 
-    /// <summary>Corecția se împarte pe marfă după cantitate; ultimul rând ia restul, deci suma e chiar corecția liniei.</summary>
+    /// <summary>
+    /// Factura de 4 × 2,5025 = 10,01 lei, primită pe două NIR-uri de câte 2 bucăți, cu două loturi: fiecare NIR intră cu 5,01, deci loturile au 2,51, 2,50, 2,51 și 2,50.
+    /// Reducerea întreagă, împărțită pe toată linia, ar lua 2,51 din lotul de 2,50; banul trece pe lotul care îl are. Peste costul tuturor, 10,02, rămâne refuz.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public void A_rebate_is_refused_only_over_the_cost_of_all_the_goods_however_the_cents_were_split_at_the_entry()
+    {
+        var context = Context(Line, (11, 1m), (12, 1m), (13, 1m), (14, 1m)) with
+        {
+            Costs = new Dictionary<long, decimal> { [11] = 2.51m, [12] = 2.50m, [13] = 2.51m, [14] = 2.50m },
+        };
+        decimal[] Split(decimal amount) => [.. PriceRebateRules.Targets([(1, 1L, amount)], context).Select(t => t.ManualAmountRon!.Value)];
+        string? Refused(decimal amount) => Refusal(() => PriceRebateRules.CheckCosts(PriceRebateRules.Targets([(1, 1L, amount)], context), context));
+
+        Assert.Equal([2.50m, 2.51m, 2.50m, 2.50m], PrecisionRounding.Shares(10.01m, [1m, 1m, 1m, 1m]));
+        Assert.Equal([-2.51m, -2.50m, -2.50m, -2.50m], Split(-10.01m));
+        Assert.Equal([-2.51m, -2.50m, -2.51m, -2.50m], Split(-10.02m));
+        Assert.Equal([-1m, -1m, -1m, -1m], Split(-4m));
+        Assert.Equal((null, null, InvoiceErrorCodes.RebateExceeded), (Refused(-10.01m), Refused(-10.02m), Refused(-10.03m)));
+    }
+
+    /// <summary>10,00 lei pe trei loturi, reduși în două părți de câte 5,00: prima lasă 1,66, 1,68 și 1,66, iar a doua ia exact cât a rămas, nu 1,67 din primul.</summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public void A_rebate_given_in_parts_takes_all_the_cost_left()
+    {
+        var context = Context(Line, (11, 1m), (12, 1m), (13, 1m)) with { Costs = new Dictionary<long, decimal> { [11] = 3.33m, [12] = 3.34m, [13] = 3.33m } };
+        var first = PriceRebateRules.Targets([(1, 1L, -5m)], context);
+        var left = context with { Costs = first.ToDictionary(t => t.SourceLineId, t => context.Costs[t.SourceLineId] + t.ManualAmountRon!.Value) };
+        Assert.Equal([1.66m, 1.68m, 1.66m], left.Costs.Values);
+
+        var second = PriceRebateRules.Targets([(1, 1L, -5m)], left);
+        Assert.Equal([-1.66m, -1.68m, -1.66m], second.Select(t => t.ManualAmountRon!.Value));
+        Assert.Null(Refusal(() => PriceRebateRules.CheckCosts(second, left)));
+    }
+
+    /// <summary>Două linii de factură din aceeași linie de NIR, cu trei loturi: a doua găsește costul lăsat de prima, deci împreună îl pot lua pe tot.</summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public void Two_invoice_lines_of_the_same_goods_share_their_cost()
+    {
+        RebateTarget[] goods = [.. new long[] { 1, 2 }.SelectMany(line => new long[] { 11, 12, 13 }.Select(row => new RebateTarget(line, row, 1m)))];
+        var context = new RebateContext([Line, Line with { InvoiceLineId = 2, LineNumber = 2 }], goods)
+        {
+            Costs = new Dictionary<long, decimal> { [11] = 3.33m, [12] = 3.34m, [13] = 3.33m },
+        };
+        var targets = PriceRebateRules.Targets([(1, 1L, -5m), (2, 2L, -5m)], context);
+
+        Assert.Equal([(11L, -3.33m), (12L, -3.34m), (13L, -3.33m)],
+            targets.GroupBy(t => t.SourceLineId).Select(g => (g.Key, g.Sum(t => t.ManualAmountRon!.Value))).OrderBy(g => g.Key));
+        Assert.Null(Refusal(() => PriceRebateRules.CheckCosts(targets, context)));
+    }
+
+    /// <summary>Corecția se împarte pe marfă după cantitate, la fel ca valoarea ei de intrare pe un singur NIR: reducerea întreagă lasă fiecare rând la zero.</summary>
     [Fact]
     [Trait("Criteriu", "02.04-A5-4.11")]
-    public void The_cost_adjustment_is_split_over_the_goods_by_quantity_and_the_last_one_takes_the_rest()
+    public void The_cost_adjustment_is_split_over_the_goods_like_the_value_they_entered_with()
     {
         var targets = PriceRebateRules.Targets([(1, 1L, -6m), (2, 1L, -4m)], Context(Line, (11, 1m), (12, 1m), (13, 1m)));
-        Assert.Equal([(11L, -3.33m), (12L, -3.33m), (13L, -3.34m)], targets.Select(t => (t.SourceLineId, t.ManualAmountRon!.Value)));
+        Assert.Equal([(11L, -3.33m), (12L, -3.34m), (13L, -3.33m)], targets.Select(t => (t.SourceLineId, t.ManualAmountRon!.Value)));
+        Assert.Equal([3.33m, 3.34m, 3.33m], PrecisionRounding.Shares(10m, [1m, 1m, 1m]));
     }
 }

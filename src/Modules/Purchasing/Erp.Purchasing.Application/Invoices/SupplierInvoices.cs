@@ -95,7 +95,9 @@ public sealed record SupplierInvoiceDetail(SupplierInvoiceHeaderDto Header, IRea
 
 public sealed record SupplierInvoiceSaved(long Id, byte[] RowVersion, IReadOnlyList<string> Warnings);
 
-public sealed record SupplierInvoiceValidated(long Id, string Number, decimal TotalAmountRon, byte? PaymentBlockReason, IReadOnlyList<string> Warnings, byte[] RowVersion);
+/// <summary>Rezultatul validării; ReceiptId și ReceiptNumber = NIR-ul creat și validat odată cu factura (FF-REC).</summary>
+public sealed record SupplierInvoiceValidated(long Id, string Number, decimal TotalAmountRon, byte? PaymentBlockReason, IReadOnlyList<string> Warnings, byte[] RowVersion,
+    long? ReceiptId = null, string? ReceiptNumber = null);
 
 // ---------- Accesul la date ----------
 
@@ -221,6 +223,9 @@ public interface ISupplierInvoiceStore
 
     Task<byte[]> ValidateAsync(int companyId, long id, string number, DateOnly today, byte? paymentBlockReason, int userId, CancellationToken ct);
 
+    /// <summary>NIR-ul creat la validarea facturii cu recepție (R313); întoarce versiunea nouă a facturii.</summary>
+    Task<byte[]> SetReceiptAsync(int companyId, long id, long receiptId, int userId, CancellationToken ct);
+
     Task CancelAsync(int companyId, long id, int userId, CancellationToken ct);
 
     /// <summary>
@@ -297,9 +302,13 @@ public sealed record GetSupplierInvoice(long Id) : IQuery<SupplierInvoiceDetail>
 /// <summary>TVA-ul de pe documentul furnizorului, pe cotă și tip de operațiune (A5 4.7): înlocuiește TVA-ul calculat, în toleranță (53406).</summary>
 public sealed record InvoiceVatInput(int VatRateId, string? VatOperationType, decimal VatDocument);
 
-/// <summary>Antetul facturii, comun generării și salvării: documentul furnizorului, datele, e-Factura, totalul de control și scadența.</summary>
+/// <summary>
+/// Antetul facturii, comun generării și salvării: documentul furnizorului, datele, e-Factura, totalul de control și scadența. WarehouseId = gestiunea în care intră marfa,
+/// numai pe factura cu recepție (FF-REC); la salvarea unei ciorne, lipsa ei o păstrează pe cea dinainte.
+/// </summary>
 public sealed record InvoiceHeaderInput(string SupplierDocNo, DateOnly DocumentDate, DateOnly? ReceivedDate, DateOnly? AccountingDate, byte? EInvoiceStatus,
-    string? EInvoiceIndexNo, decimal? SupplierTotalAmount, DateOnly? DueDate, int? CostCenterId, int? ProjectId, string? Notes, CreditNoteReason? CreditReason = null);
+    string? EInvoiceIndexNo, decimal? SupplierTotalAmount, DateOnly? DueDate, int? CostCenterId, int? ProjectId, string? Notes, CreditNoteReason? CreditReason = null,
+    int? WarehouseId = null);
 
 /// <summary>
 /// Factura din NIR-uri (FF-NIR) sau din comandă (FF-CF): asistentul alege liniile și cantitățile (UM de bază); varianta, UM-ul, prețul, reducerea, cota și centrul de cost vin
@@ -331,12 +340,13 @@ public sealed record SaveSupplierInvoice(long? Id, int? TransactionTypeId, int P
 
 /// <summary>
 /// Validează factura într-o singură tranzacție (A5 4.8): verificările (furnizor, dublură, total de control, luna deschisă, e-Factura, comanda), numărul din seria FF, legăturile
-/// INVOICE active și FacturaFurnizorValidata cu blocul contabil (4.10), din care F3 creează partida.
+/// INVOICE active și FacturaFurnizorValidata cu blocul contabil (4.10), din care F3 creează partida. Pe factura cu recepție (FF-REC, 4.3) se creează și se validează și NIR-ul
+/// ei, cu loturile și data din <c>Receipt</c>.
 /// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.InvoiceValidate)]
 [Audited("Purch.SupplierInvoice.Validate")]
-public sealed record ValidateSupplierInvoice(long Id) : ICommand<SupplierInvoiceValidated>;
+public sealed record ValidateSupplierInvoice(long Id, InvoiceReceiptInput? Receipt = null) : ICommand<SupplierInvoiceValidated>;
 
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.InvoiceEdit)]
@@ -479,6 +489,15 @@ internal static class InvoiceErrors
     public static ErpException NotFound() => new(ErpErrorKind.NotFound, "PURCH_NOT_FOUND", "Factura nu există.");
 
     public static ErpException Conflict(string code, string message) => new(ErpErrorKind.Conflict, code, message);
+
+    /// <summary>Furnizorul unit cu altul, inactivat sau fără rolul de furnizor nu mai primește facturi; același refuz ca la salvare (53407).</summary>
+    public static void RequireActiveSupplier(InvoicePartnerData partner)
+    {
+        if (!partner.IsActive || !partner.IsSupplier)
+        {
+            throw Conflict(InvoiceErrorCodes.SupplierInvalid, "Furnizorul este inactiv sau nu mai are rolul de furnizor.");
+        }
+    }
 }
 
 /// <summary>Codurile de eroare ale facturilor aruncate de handlere (A5 7).</summary>
@@ -496,6 +515,21 @@ public static class InvoiceErrorCodes
     public const string ApproverInvalid = "PURCH_INVOICE_APPROVER_INVALID";
     public const string AdvanceExceeded = "PURCH_INVOICE_ADVANCE_EXCEEDED";
     public const string ReversalHasPayments = "PURCH_INVOICE_REVERSAL_HAS_PAYMENTS";
+
+    /// <summary>Factura cu recepție (FF-REC) când setarea AllowInvoiceWithReceipt e oprită (R313).</summary>
+    public const string WithReceiptNotAllowed = "PURCH_INVOICE_WITH_RECEIPT_NOT_ALLOWED";
+
+    /// <summary>Factura cu recepție fără nicio linie de marfă cu cantitate pozitivă (R313).</summary>
+    public const string WithReceiptNoGoods = "PURCH_INVOICE_WITH_RECEIPT_NO_GOODS";
+
+    /// <summary>Factura cu recepție cu marfă de import: NIR-ul ei cere declarația vamală (R313).</summary>
+    public const string WithReceiptImport = "PURCH_INVOICE_WITH_RECEIPT_IMPORT";
+
+    /// <summary>Factura cu recepție cu marfă dintr-o comandă: comanda nu numără recepția făcută din factură (R289), deci marfa s-ar putea recepționa de două ori (R313).</summary>
+    public const string WithReceiptFromOrder = "PURCH_INVOICE_WITH_RECEIPT_FROM_ORDER";
+
+    /// <summary>Factura cu recepție a cărei marfă e deja pe un NIR cu documentul ei (R313).</summary>
+    public const string WithReceiptReceived = "PURCH_INVOICE_WITH_RECEIPT_RECEIVED";
 
     /// <summary>Linia nu mai este o linie de imobilizare de preluat a unei facturi validate (53450, M2.4).</summary>
     public const string AssetLineNotPending = "PURCH_INVOICE_ASSET_LINE_NOT_PENDING";

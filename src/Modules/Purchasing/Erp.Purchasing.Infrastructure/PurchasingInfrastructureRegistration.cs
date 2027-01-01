@@ -84,6 +84,8 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<ReceiptLineResolver>();
         services.AddScoped<SourceStateRefresher>();
         services.AddScoped<ReceiptDiscrepancyService>();
+        services.AddScoped<GoodsReceiptGenerator>();
+        services.AddScoped<GoodsReceiptPosting>();
         services.AddScoped<IReceiptCommitteeStore, ReceiptCommitteeStore>();
         services.AddScoped<ILinkableDocumentSource, DeliveryNoteLinkSource>();
         services.AddScoped<ILinkableDocumentSource, GoodsReceiptLinkSource>();
@@ -107,6 +109,7 @@ public static class PurchasingInfrastructureRegistration
         services.AddScoped<Application.Invoices.AssetLineRest>();
         services.AddScoped<Application.Invoices.InvoiceMatching>();
         services.AddScoped<Application.Invoices.SupplierInvoiceGenerator>();
+        services.AddScoped<Application.Invoices.InvoiceReceiptService>();
         services.AddScoped<Application.Invoices.IInvoiceTradeStore, Invoices.InvoiceTradeStore>();
         services.AddScoped<Application.Invoices.InvoiceTradeService>();
         services.AddScoped<Application.Import.ICustomsStore, Import.CustomsStore>();

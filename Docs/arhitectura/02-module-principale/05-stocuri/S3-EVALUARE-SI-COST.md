@@ -62,14 +62,14 @@ Reguli de business ale modelului:
 
 | Tip de mișcare (S2) | Costul unitar al intrării |
 | --- | --- |
-| `RECEIPT_PURCHASE` | Prețul net de pe linia NIR-ului (după reduceri), în RON la cursul recepției, plus costurile adăugate cunoscute la recepție (taxe vamale, accize din DVI) |
+| `RECEIPT_PURCHASE` | Prețul net de pe linia NIR-ului (după reduceri), în RON la cursul recepției, plus costurile adăugate cunoscute la recepție (taxe vamale, accize din DVI). Valoarea intrării e cea a liniei (`InboundAmount`, R313), nu cantitatea × costul rotunjit |
 | `RETURN_FROM_CUSTOMER` | Costul ieșirii inițiale (din avizul legat, prin Vânzări); fără legătură: costul curent al cheii |
 | `TRANSFER_IN` | Costul ieșirii pereche (regula 4) |
 | `LOAD` | După motiv (S2 §3.5, `CostSource`): introdus, ultimul cost al cheii, cost standard |
 | `PRODUCTION_IN` | Costul trimis de Producție; fără Producție, costul standard (3.8) |
 | `COUNT_PLUS` | Ultimul cost al cheii sau costul stabilit de comisia de inventar (S6) |
 
-**Ieșirea cu cost impus** (precizare din Achiziții A4, 27.11.2026): mișcarea `RETURN_TO_SUPPLIER` cu `InboundUnitCost` completat iese la acest cost (costul liniei NIR-ului returnat), ca valoarea scăzută din stoc să fie egală cu ce se cere furnizorului. La CMP ieșirea se tratează ca o intrare negativă și media se recalculează; la FIFO, LIFO și identificare directă se consumă stratul NIR-ului sursă când mai există, altfel straturile în ordinea metodei, iar diferența dintre costul impus și costul straturilor consumate devine ajustare `Recalculation` pe cheie, contată pe stoc față de `607`; la fiecare refacere a cheii se înlocuiește, nu se adaugă încă una (3.5). Implementat la Achiziții A4.3 (02.12.2026): `CostEngine.ImposedOut`, doar pentru `RETURN_TO_SUPPLIER` (`CostCalculator.CostFor`), reluat identic la recalculare; stratul NIR-ului se alege prin cheia de cost (lotul), fără lot straturile se consumă în ordinea metodei.
+**Ieșirea cu cost impus** (precizare din Achiziții A4, 27.11.2026): mișcarea `RETURN_TO_SUPPLIER` cu `InboundUnitCost` completat iese la acest cost (costul liniei NIR-ului returnat; cu `InboundAmount`, chiar la valoarea cu care a intrat marfa, și la recalculare, R313), ca valoarea scăzută din stoc să fie egală cu ce se cere furnizorului. La CMP ieșirea se tratează ca o intrare negativă și media se recalculează; la FIFO, LIFO și identificare directă se consumă stratul NIR-ului sursă când mai există, altfel straturile în ordinea metodei, iar diferența dintre costul impus și costul straturilor consumate devine ajustare `Recalculation` pe cheie, contată pe stoc față de `607`; la fiecare refacere a cheii se înlocuiește, nu se adaugă încă una (3.5). Implementat la Achiziții A4.3 (02.12.2026): `CostEngine.ImposedOut`, doar pentru `RETURN_TO_SUPPLIER` (`CostCalculator.CostFor`), reluat identic la recalculare; stratul NIR-ului se alege prin cheia de cost (lotul), fără lot straturile se consumă în ordinea metodei.
 | `CUSTODY_IN` | Valoarea declarată (extrabilanțier, nu intră în valoarea stocului propriu) |
 
 La FIFO, LIFO și identificare directă, fiecare intrare creează un **strat** (`CostLayer`). La CMP, intrarea refăcă media: `ValueOnHand` nou = `ValueOnHand` + valoarea intrării; costul mediu = `ValueOnHand` nou / `QtyOnHand` nou.

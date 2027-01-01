@@ -249,6 +249,66 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
     }
 
     /// <summary>
+    /// Returul scoate exact valoarea cu care marfa a intrat, deci nici stocul, nici 408 nu rămân cu bani: 3 loturi din 10,00 lei intră și ies cu 3,33 + 3,34 + 3,33, iar 2.000
+    /// de baxuri de 12 a 10,00 lei, returnate în trei rânduri, scot împreună 20.000,00 lei, nu 24.000 × 0,833333.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public async Task The_returned_goods_leave_at_the_value_they_entered_with()
+    {
+        var (supplier, warehouse, rtNir) = (await NewSupplier(), await NewWarehouse(), await TransactionId("RT-NIR"));
+        var (lots, _) = await NewStockItem(TrackingMode.Lot);
+        var (boxes, _) = await NewStockItem();
+        async Task<GoodsReceiptDetail> Received(GoodsReceiptLineInput line)
+        {
+            var saved = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), supplier, null, warehouse, Today, null, SupplierDocKind.DeliveryNote, Unique("AV "),
+                Today, null, [line], null));
+            await Send(new ValidateGoodsReceipt(saved.Id));
+            return await Send(new GetGoodsReceipt(saved.Id));
+        }
+
+        async Task<decimal> Returned(GoodsReceiptDetail receipt, decimal qty) => (await Send(new ValidateSupplierReturn(
+            (await Send(new GenerateSupplierReturn(rtNir, [ReceiptPick(receipt, qty)], Today, null, "Neconform"))).Id))).CostAmountRon;
+        Task<IReadOnlyList<(decimal Qty, decimal Cost)>> Movements(int variant) => QueryList<(decimal, decimal)>(
+            "SELECT QtyBase, CostAmount FROM inv.StockMovement WHERE WarehouseId = @warehouse AND ItemVariantId = @variant ORDER BY Id", new { warehouse, variant });
+
+        static ReceiptTrackingInput Lot(short seq) => new(seq, 1m, $"L{seq}", null, null, null, null);
+        var three = await Received(new GoodsReceiptLineInput(null, lots, null, 3m, 0m, 3.333333m, null, null, null, null, false, null, null, [Lot(1), Lot(2), Lot(3)]));
+        Assert.Equal(10m, await Returned(three, 3m));
+        Assert.Equal([(1m, 3.33m), (1m, 3.34m), (1m, 3.33m), (-1m, -3.33m), (-1m, -3.34m), (-1m, -3.33m)], await Movements(lots));
+
+        var many = await Received(new GoodsReceiptLineInput(null, boxes, await SecondUnit(boxes, 12m), 2000m, 0m, 10m, null, null, null, null, false, null, null, null));
+        Assert.Equal((5_833.33m, 5_833.34m, 8_333.33m), (await Returned(many, 7_000m), await Returned(many, 7_000m), await Returned(many, 10_000m)));
+        Assert.Equal((0m, 0m), ((await Movements(boxes)).Sum(m => m.Qty), (await Movements(boxes)).Sum(m => m.Cost)));
+        // La returul în părți, un ban poate trece de la o parte la alta ca ajustare (straturile se rotunjesc altfel); împreună sunt zero, ca stocul.
+        Assert.Equal((0m, 0m), await Query<(decimal, decimal)>("""
+            SELECT ISNULL((SELECT SUM(a.Amount) FROM inv.CostAdjustment AS a JOIN inv.StockMovement AS m ON m.Id = a.MovementId WHERE m.WarehouseId = @warehouse), 0),
+                   (SELECT SUM(CostOnHand) FROM inv.Stock WHERE WarehouseId = @warehouse);
+            """, new { warehouse }));
+    }
+
+    /// <summary>Fără Stocuri licențiate, NIR-ul pune pe 408 valoarea liniei, iar returul scoate tot atât: rândul de urmărire își ține valoarea și fără mișcare.</summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public async Task Without_the_stock_module_the_returned_goods_leave_at_the_value_of_the_receipt()
+    {
+        var (variant, _) = await NewStockItem(TrackingMode.Lot);
+        static ReceiptTrackingInput Lot(short seq) => new(seq, 1m, $"L{seq}", null, null, null, null);
+        var saved = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), await NewSupplier(), null, await NewWarehouse(), Today, null, SupplierDocKind.DeliveryNote,
+            Unique("AV "), Today, null,
+            [new GoodsReceiptLineInput(null, variant, null, 3m, 0m, 3.333333m, null, null, null, null, false, null, null, [Lot(1), Lot(2), Lot(3)])], null));
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<GoodsReceiptPosting>(sp, new NoStockLedger()).ValidateAsync(saved.Id, false, Ct));
+        var receipt = await Send(new GetGoodsReceipt(saved.Id));
+        Assert.All(receipt.Tracking, t => Assert.Null(t.StockMovementId));
+
+        var draft = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 3m)], Today, null, "Neconform"));
+        await InTransaction(sp => ActivatorUtilities.CreateInstance<ValidateSupplierReturnHandler>(sp, new NoStockLedger()).Handle(new ValidateSupplierReturn(draft.Id), Ct));
+        var returned = await Send(new GetSupplierReturn(draft.Id));
+        Assert.Equal(10m, returned.Header.CostAmountRon);
+        Assert.Equal([3.33m, 3.34m, 3.33m], returned.Lines.OrderBy(l => l.LineNumber).Select(l => l.CostAmountRon!.Value));
+    }
+
+    /// <summary>
     /// Stornarea (A4 4.11; R216) pune marfa la loc la costul cu care a ieșit, pe loturile ei, deși media gestiunii s-a schimbat între timp; cantitatea redevine returnabilă, iar
     /// NIR-ul se poate storna.
     /// </summary>
@@ -396,6 +456,38 @@ public sealed class SupplierReturnIntegrationTests(PurchasingDatabase database) 
         var document = await Send(new GetSupplierReturn(reversal.ReversalId));
         Assert.Equal((2, 62m, 62m), (reversal.StockMovementIds.Count, document.Header.CostAmountRon, Assert.Single(document.Lines).CostAmountRon));
         Assert.Equal([4m, 6m], await Lots());
+    }
+
+    /// <summary>
+    /// NIR-ul unui articol urmărit numai pe lot, recepționat cu termen scris (Stocurile nu îl țin): rândul lui are lotul intrat, deci returul iese din el, nu din cel mai
+    /// vechi. Pe NIR-ul validat înainte de R313 lotul lipsește: returul iese din mai multe loturi (FEFO), iar valoarea liniei se împarte pe ele, o singură dată.
+    /// </summary>
+    [Theory]
+    [Trait("Criteriu", "R313")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_return_from_a_receipt_leaves_once_with_the_value_of_its_line_whatever_the_lots(bool lotKnown)
+    {
+        var (warehouse, supplier) = (await NewWarehouse(), await NewSupplier());
+        var (variant, uom) = await NewStockItem(TrackingMode.Lot);
+        await ValidatedReceipt(supplier, warehouse, variant, uom, 4m, 10m, Unique("A"));
+        var code = Unique("B");
+        var receipt = await ValidatedReceipt(supplier, warehouse, variant, uom, 10m, 10m, code);
+        var row = Assert.Single(receipt.Tracking);
+        Assert.Equal(code, await Query<string>("SELECT LotCode FROM inv.Lot WHERE Id = @LotId", new { row.LotId }));
+        if (!lotKnown)
+        {
+            await Execute("UPDATE purch.GoodsReceiptLineTracking SET LotId = NULL WHERE Id = @Id", new { row.Id });
+        }
+
+        var saved = await Send(new GenerateSupplierReturn(await TransactionId("RT-NIR"), [ReceiptPick(receipt, 10m)], Today, null, "Marfă neconformă"));
+        var validated = await Send(new ValidateSupplierReturn(saved.Id));
+        var line = Assert.Single((await Send(new GetSupplierReturn(saved.Id))).Lines);
+        Assert.Equal((100m, 100m), (validated.CostAmountRon, line.CostAmountRon));
+        var moves = await QueryList<(decimal Qty, decimal Cost)>("SELECT QtyBase, CostAmount FROM inv.StockMovement WHERE Id IN @StockMovementIds ORDER BY Id", new { validated.StockMovementIds });
+        Assert.Equal(lotKnown ? [(-10m, -100m)] : [(-4m, -40m), (-6m, -60m)], moves);
+        Assert.Equal((4m, 40m), await Query<(decimal, decimal)>("SELECT SUM(QtyOnHand), SUM(CostOnHand) FROM inv.Stock WHERE WarehouseId = @warehouse AND ItemVariantId = @variant",
+            new { warehouse, variant }));
     }
 
     /// <summary>R109: valori acceptate una cate una, al caror produs nu incape in coloane: 400 cu mesaj, nu eroarea bazei (NET-10).</summary>

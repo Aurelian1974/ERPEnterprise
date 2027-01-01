@@ -130,7 +130,12 @@ function ManualDocForm({ kind }: { readonly kind: 'receipt' | 'note' }) {
           </label>
           <label>
             {t('purch.order.edit.warehouse')}
-            <WarehouseSelect allowAll={false} value={header.warehouseId ?? undefined} onChange={(id) => set({ warehouseId: id ?? null })} />
+            <WarehouseSelect
+              allowAll={false}
+              value={header.warehouseId ?? undefined}
+              onChange={(id) => set({ warehouseId: id ?? null })}
+              label={t('purch.order.edit.warehouse')}
+            />
             {fieldError('warehouseId')}
           </label>
           <label>

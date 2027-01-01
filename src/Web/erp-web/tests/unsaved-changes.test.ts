@@ -54,7 +54,7 @@ const EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
     'sales/ReportsPages.tsx CommissionStatementsPage',
     'sales/ReportsPages.tsx SalesMarginPage',
   ],
-  'motivul sau comentariul unei acțiuni, un singur câmp': [
+  'motivul, comentariul sau alegerea unei acțiuni, un singur câmp': [
     'finance/MonthClosePage.tsx StepDetail',
     'finance/PartnerFinancePage.tsx AllocationTable',
     'finance/PostingQueuePage.tsx QueueDetail',
@@ -64,6 +64,7 @@ const EXCEPTIONS: Readonly<Record<string, readonly string[]>> = {
     'purchasing/ImportPages.tsx InvoiceTradePanel',
     'purchasing/InvoicePages.tsx IgnoreInbox',
     'purchasing/InvoicePages.tsx InvoiceBody',
+    'purchasing/InvoicePages.tsx RegisterInbox',
     'purchasing/ReverseForm.tsx ReverseForm',
     'sales/CreditNotesPages.tsx CreditCard',
     'sales/DocumentParts.tsx ApprovalPanel',

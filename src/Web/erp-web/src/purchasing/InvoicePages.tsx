@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
 import { ErrorBanner } from '../components/Field';
 import { useDebounced } from '../components/useDebounced';
+import { useErrorStop } from '../components/useErrorStop';
 import { settleList, useListPage } from '../components/useListPage';
 import { useDocumentForms } from '../components/useActionForm';
 import { useLeave } from '../components/useLeave';
 import { useServerAction } from '../components/useServerAction';
 import { t, type TextKey } from '../i18n';
+import { WarehouseSelect } from '../inventory/LotPickers';
 import { PAGE_SIZE } from '../partners/partnerApi';
 import { isoToRo } from '../partners/partnerModel';
 import { Pager } from '../partners/PartnersPage';
@@ -16,9 +19,11 @@ import { CreditNotePanel } from './CreditNotePanel';
 import { DocumentTrailPanel } from './DocumentTrailPanel';
 import { InvoiceTradePanel } from './ImportPages';
 import { InboxLines } from './InboxLines';
+import { InvoiceReceiptPanel, useInvoiceReceipt } from './InvoiceReceiptPanel';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { problemText } from './purchasingApi';
+import { receiptKeys } from './receiptsApi';
 import { trailKeys } from './trailApi';
 import {
   BLOCK_REASON_LABEL,
@@ -85,10 +90,10 @@ export function InboxPage() {
     );
     if (done && created !== undefined) setParams({ element: String(created) });
   };
-  const register = async (id: number) => {
+  const register = async (id: number, warehouseId: number | undefined) => {
     let invoiceId = 0;
     const done = await run(
-      () => invoiceApi.registerInbox(id),
+      () => invoiceApi.registerInbox(id, warehouseId),
       'purch.inbox.registered',
       (saved) => {
         invoiceId = saved.id;
@@ -210,9 +215,12 @@ export function InboxPage() {
           />
           {open && canProcess && (
             <div className="actions">
-              <button type="button" className="btn primary" disabled={busy} onClick={() => actOnSaved(() => void register(h.id))}>
-                {t('purch.inbox.act.register')}
-              </button>
+              <RegisterInbox
+                key={`register/${h.id}`}
+                busy={busy}
+                canReceive={detail.canReceive && permissions.includes('Inv.Warehouse.View')}
+                onRegister={(warehouseId) => actOnSaved(() => void register(h.id, warehouseId))}
+              />
               <button
                 type="button"
                 className="btn"
@@ -231,6 +239,36 @@ export function InboxPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Înregistrarea facturii primite. Când nicio linie nu vine din NIR sau din comandă și are marfă de stoc (`canReceive`), se poate alege gestiunea în care intră
+ * marfa la validarea facturii; fără ea, marfa se recepționează pe un NIR separat.
+ */
+function RegisterInbox({
+  busy,
+  canReceive,
+  onRegister,
+}: {
+  readonly busy: boolean;
+  readonly canReceive: boolean;
+  readonly onRegister: (warehouseId: number | undefined) => void;
+}) {
+  const [warehouse, setWarehouse] = useState<number | undefined>();
+  return (
+    <>
+      {canReceive && (
+        <label className="stacked">
+          {t('purch.inbox.receive')}
+          <WarehouseSelect value={warehouse} onChange={setWarehouse} allowAll={false} label={t('purch.inbox.receive')} />
+          <span className="muted small">{t('purch.inbox.receive.hint')}</span>
+        </label>
+      )}
+      <button type="button" className="btn primary" disabled={busy} onClick={() => onRegister(canReceive ? warehouse : undefined)}>
+        {t('purch.inbox.act.register')}
+      </button>
+    </>
   );
 }
 
@@ -449,7 +487,9 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const leave = useLeave();
   const currentUser = useCurrentUser().data;
   const permissions = currentUser?.permissions ?? [];
-  const { run, error, setError, busy } = useServerAction(invoiceKeys.all, trailKeys.all);
+  const { run, error, setError, busy } = useServerAction(invoiceKeys.all, trailKeys.all, receiptKeys.all);
+  const stopped = useErrorStop();
+  const receipt = useInvoiceReceipt(invoice);
   const { form, round, show, leaveForms } = useDocumentForms<'credit'>();
   const [reason, setReason] = useState('');
   // Ajustare la randare (UI-19): motivul scris pentru o stare (respingerea) nu trece la actiunile starii urmatoare (stornarea).
@@ -465,6 +505,9 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
   const matches = invoice.matches ?? [];
   const label = invoiceLabel(h.number, h.supplierDocNo);
   const can = (p: string) => permissions.includes(p);
+  // Factura cu recepție validează și NIR-ul, deci cere amândouă drepturile, ca serverul.
+  const awaitsValidation = (draft || h.status === InvoiceStatus.inApproval) && can('Purch.Invoice.Validate');
+  const canValidate = awaitsValidation && (!receipt.isOpen || can('Purch.Receipt.Validate'));
   /** Actiunile care duc factura salvata in alta stare: datele de comert exterior si nota de credit incepute se pierd numai cu acordul utilizatorului (UI-18). */
   const actOnSaved = (work: () => void) => leaveForms(undefined, work);
   const decideReason = reason.trim() === '' ? null : reason.trim();
@@ -479,7 +522,27 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
     );
     if (done) leave(`/achizitii/facturi/${reversalId}`);
   };
+  /** Factura cu recepție pleacă la validare cu data și loturile scrise în „Recepția”; o cantitate care nu se poate citi oprește validarea. */
+  const validate = () => {
+    const request = receipt.isOpen ? receipt.request() : null;
+    if (request !== null && 'unreadable' in request) {
+      setError(request.unreadable);
+      stopped(true);
+      return;
+    }
+    actOnSaved(
+      () =>
+        void run(
+          () => withShownRows(receipt.sending(invoiceApi.validate(h.id, request?.input ?? null)), request?.sent ?? [], (l) => l.lineNumber, 'lines'),
+          ({ receiptNumber }) =>
+            receiptNumber === null || receiptNumber === undefined ? t('purch.invoice.validated') : t('purch.invoice.receipt.done', { number: receiptNumber }),
+          () => receipt.done(),
+        ),
+    );
+  };
+  /** Ciorna anulată nu mai are ce recepționa: loturile scrise se pierd odată cu ea, deci întrebarea le cuprinde și pe ele. */
   const cancel = async () => {
+    receipt.done();
     if (await run(() => invoiceApi.cancel(h.id), 'purch.invoice.cancelledDone')) leave('/achizitii/facturi');
   };
   // Nota de credit din factură (FS-FF): numai din factura sau factura de avans validată, nu din altă notă sau din stornarea internă.
@@ -531,15 +594,16 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             <> · {t('purch.invoice.credit.reasonOf', { reason: t(CREDIT_REASON_LABEL[h.creditReason] ?? 'purch.invoice.credit.reason.1') })}</>
           )}
         </p>
+        {h.receiptId !== null && can('Purch.Receipt.View') && (
+          <p>
+            <Link to={`/achizitii/receptii/${h.receiptId}`}>{t('purch.invoice.receipt.open')}</Link>
+          </p>
+        )}
+        {awaitsValidation && !canValidate && <p className="muted small">{t('purch.invoice.receipt.needsRight')}</p>}
         <ErrorBanner message={error} />
         <div className="actions">
-          {(draft || h.status === InvoiceStatus.inApproval) && can('Purch.Invoice.Validate') && (
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy}
-              onClick={() => actOnSaved(() => void run(() => invoiceApi.validate(h.id), 'purch.invoice.validated'))}
-            >
+          {canValidate && (
+            <button type="button" className="btn primary" disabled={busy} onClick={validate}>
               {t('purch.invoice.act.validate')}
             </button>
           )}
@@ -614,7 +678,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
             </button>
           )}
           {draft && can('Purch.Invoice.Edit') && (
-            <button type="button" className="btn danger" disabled={busy} onClick={() => actOnSaved(() => void cancel())}>
+            <button type="button" className="btn danger" disabled={busy} onClick={() => leaveForms(undefined, () => void cancel(), 'screen')}>
               {t('purch.invoice.act.cancel')}
             </button>
           )}
@@ -731,6 +795,7 @@ function InvoiceBody({ invoice }: { readonly invoice: InvoiceDetail }) {
           </tbody>
         </table>
       </section>
+      {receipt.isOpen && canValidate && <InvoiceReceiptPanel invoice={invoice} receipt={receipt} />}
       <section className="card">
         <h2>{t('purch.invoice.vatTitle')}</h2>
         <table className="simple">

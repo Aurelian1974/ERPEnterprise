@@ -62,7 +62,8 @@ public sealed record GoodsReceiptValidated(long Id, string Number, GoodsReceiptS
 /// </summary>
 public sealed record ReceiptSourceLine(string SourceDocumentType, long SourceDocumentId, long SourceLineId, decimal PickQtyBase, int ItemVariantId, int UomId, decimal UomFactor,
     decimal? UnitPrice, decimal DiscountPct, int VatRateId, int? CostCenterId, int? ProjectId, int PartnerId, string CurrencyCode, int? WarehouseId, int? DepotId, long? OrderId,
-    long? OrderLineId, DateOnly SourceDate, long? NoteId, string? SupplierDocNo, DateOnly? SupplierDocDate, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, bool IsStockable);
+    long? OrderLineId, DateOnly SourceDate, long? NoteId, string? SupplierDocNo, DateOnly? SupplierDocDate, string? DeclaredLotCode, DateOnly? DeclaredExpiryDate, bool IsStockable,
+    int BaseUomId);
 
 /// <summary>Sursa unei linii de NIR, scrisa la generare (usp_GoodsReceipt_SetSources) si citita la refacerea legaturilor.</summary>
 public sealed record ReceiptLineSource(long LineId, string SourceDocumentType, long SourceDocumentId, long SourceLineId);
@@ -103,7 +104,7 @@ public sealed record ReceiptTrackingMap(long OldTrackingId, long NewTrackingId, 
 public sealed record ReceiptReversalWritten(long Id, byte[] RowVersion, bool FullyReversed, IReadOnlyDictionary<long, long> LineMap, IReadOnlyList<ReceiptTrackingMap> TrackingMap);
 
 /// <summary>Randul de urmarire completat la validare cu rezultatul mutarii de stoc.</summary>
-public sealed record ReceiptMovementRow(long TrackingId, long StockMovementId, int? LotId, int? SerialId);
+public sealed record ReceiptMovementRow(long TrackingId, long? StockMovementId, int? LotId, int? SerialId, decimal? CostAmountRon = null);
 
 public interface IGoodsReceiptStore
 {
@@ -133,6 +134,9 @@ public interface IGoodsReceiptStore
 
     Task<IReadOnlyList<ReceivedNotInvoicedRow>> GetReceivedNotInvoicedAsync(int companyId, DateOnly asOf, CancellationToken ct);
 
+    /// <summary>NIR-ul în lucru sau validat care are ca document factura dată a furnizorului; null = marfa ei nu e pe niciun NIR.</summary>
+    Task<ReceiptOfInvoice?> FindOfInvoiceAsync(int companyId, int partnerId, string supplierDocNo, DateOnly documentDate, CancellationToken ct);
+
     /// <summary>Setarile recepției și termenul minim al furnizorului (usp_GoodsReceipt_RuleData).</summary>
     Task<ReceiptRuleData> GetRuleDataAsync(int companyId, int partnerId, CancellationToken ct);
 
@@ -148,6 +152,9 @@ public interface IGoodsReceiptStore
     /// <summary>Creeaza NIR-ul de stornare (usp_GoodsReceipt_Reverse): liniile alese (gol = toate cele nestornate), cu numarul dat; verificarile 53310, 53311 si 53325 sunt in SQL.</summary>
     Task<ReceiptReversalWritten> ReverseAsync(int companyId, long id, IReadOnlyList<long>? lineIds, string number, DateOnly reversalDate, DateOnly today, string? reason, int userId, CancellationToken ct);
 }
+
+/// <summary>NIR-ul care are deja documentul unei facturi a furnizorului; fără număr = în ciornă sau în numărare.</summary>
+public sealed record ReceiptOfInvoice(long Id, string? Number);
 
 /// <summary>Setările recepției citite împreună cu termenul minim rămas al furnizorului (A4 3.6): cel al furnizorului suprascrie procentul firmei.</summary>
 public sealed record ReceiptRuleData(bool BlindReceipt, bool BlindRecountAllowed, byte ReceiptCommitteeMode, decimal? ReceiptCommitteeAboveRon, decimal ReceiptMinShelfLifePct);
@@ -251,6 +258,17 @@ internal sealed class ReverseGoodsReceiptValidator : AbstractValidator<ReverseGo
 [Audited("Purch.GoodsReceipt.Cancel")]
 public sealed record CancelGoodsReceipt(long Id) : ICommand<bool>;
 
+/// <summary>Un rând de urmărire (lot, serie, termen), dat pe NIR sau la validarea facturii cu recepție.</summary>
+internal sealed class ReceiptTrackingValidator : AbstractValidator<ReceiptTrackingInput>
+{
+    public ReceiptTrackingValidator()
+    {
+        RuleFor(x => x.Qty).GreaterThan(0m).WithMessage("Cantitatea unui lot sau a unei serii trebuie să fie pozitivă.");
+        RuleFor(x => x.LotCode).MaximumLength(60).WithMessage("Codul lotului are cel mult 60 de caractere.");
+        RuleFor(x => x.SerialNo).MaximumLength(100).WithMessage("Seria are cel mult 100 de caractere.");
+    }
+}
+
 internal sealed class SaveGoodsReceiptValidator : AbstractValidator<SaveGoodsReceipt>
 {
     public SaveGoodsReceiptValidator()
@@ -271,12 +289,7 @@ internal sealed class SaveGoodsReceiptValidator : AbstractValidator<SaveGoodsRec
             line.RuleFor(l => l.DiscountPct).InclusiveBetween(0m, 100m).When(l => l.DiscountPct is not null).WithMessage("Reducerea este între 0 și 100%.");
             line.RuleFor(l => l.OverToleranceReason).MaximumLength(500).WithMessage("Motivul are cel mult 500 de caractere.");
             line.RuleFor(l => l.Notes).MaximumLength(500).WithMessage("Nota liniei are cel mult 500 de caractere.");
-            line.RuleForEach(l => l.Tracking).ChildRules(t =>
-            {
-                t.RuleFor(x => x.Qty).GreaterThan(0m).WithMessage("Cantitatea unui lot sau a unei serii trebuie să fie pozitivă.");
-                t.RuleFor(x => x.LotCode).MaximumLength(60).WithMessage("Codul lotului are cel mult 60 de caractere.");
-                t.RuleFor(x => x.SerialNo).MaximumLength(100).WithMessage("Seria are cel mult 100 de caractere.");
-            });
+            line.RuleForEach(l => l.Tracking).SetValidator(new ReceiptTrackingValidator());
         });
         RuleFor(x => x.RowVersion).NotNull().When(x => x.Id is not null).WithMessage("Lipsește versiunea înregistrării.");
     }

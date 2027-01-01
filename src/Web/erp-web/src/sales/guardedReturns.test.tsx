@@ -31,8 +31,8 @@ vi.mock('../inventory/LotPickers', () => ({
       alege articolul
     </button>
   ),
-  WarehouseSelect: ({ value, onChange }: { value: number | undefined; onChange: (id: number) => void }) => (
-    <input aria-label="gestiunea" value={value ?? ''} onChange={(e) => onChange(Number(e.target.value))} />
+  WarehouseSelect: ({ value, onChange, label }: { value: number | undefined; onChange: (id: number) => void; label?: string }) => (
+    <input aria-label={label} value={value ?? ''} onChange={(e) => onChange(Number(e.target.value))} />
   ),
 }));
 
@@ -148,7 +148,7 @@ describe('returul fără aviz', () => {
     await expectDirty();
     type(label(`${t('sales.ret.col.unitCost')} 1`), '');
     await expectClean();
-    type(label('gestiunea'), '2');
+    type(label(t('sales.ret.warehouse')), '2');
     await expectDirty();
   });
 
@@ -156,7 +156,7 @@ describe('returul fără aviz', () => {
     await open('/nou?sgr=1&client=7&nume=Client');
     press('alege articolul');
     type(label(`${t('sales.ret.col.qty')} 1`), '2');
-    type(label('gestiunea'), '2');
+    type(label(t('sales.ret.depositWarehouse')), '2');
     type(label(new RegExp(`^${t('sales.ret.reason')} `)), '31');
     await expectSaveCycle(() => press(t('common.save')));
     expect(await screen.findByRole('heading', { name: 'Alt ecran' })).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('returul fără aviz', () => {
     press(t('sales.doc.addLine'));
     fireEvent.click(screen.getAllByRole('button', { name: 'alege articolul' })[1] as HTMLElement);
     type(label(`${t('sales.ret.col.qty')} 2`), '2');
-    type(label('gestiunea'), '2');
+    type(label(t('sales.ret.depositWarehouse')), '2');
     type(label(new RegExp(`^${t('sales.ret.reason')} `)), '31');
     press(t('common.save'));
     expect(await screen.findByText('Linia 2: Cantitatea returnată trebuie să fie pozitivă.')).toBeInTheDocument();
@@ -182,11 +182,11 @@ describe('returul fără aviz', () => {
 
   it('alt client în adresă începe un formular gol', async () => {
     const { router } = await open('/nou?manual=1&client=7');
-    type(label('gestiunea'), '2');
+    type(label(t('sales.ret.warehouse')), '2');
     await expectDirty();
     act(() => void router.navigate('/nou?manual=1&client=8'));
     await answerLeave(true);
-    await waitFor(() => expect(label('gestiunea')).toHaveValue(''));
+    await waitFor(() => expect(label(t('sales.ret.warehouse'))).toHaveValue(''));
     await expectClean();
   });
 });

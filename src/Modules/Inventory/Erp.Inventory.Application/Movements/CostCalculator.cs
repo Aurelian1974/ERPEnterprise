@@ -39,8 +39,12 @@ public static class CostCalculator
     /// <summary>Singura iesire cu cost impus (S3 3.2): returul la furnizor, la costul liniei NIR-ului (InboundUnitCost); celelalte iesiri il ignora.</summary>
     public const string ImposedCostMovementType = "RETURN_TO_SUPPLIER";
 
-    public static decimal? CostFor(StockMovementRequest r) =>
-        r.QtyBase > 0 || string.Equals(r.MovementTypeCode, ImposedCostMovementType, StringComparison.Ordinal) ? r.InboundUnitCost : null;
+    public static decimal? CostFor(StockMovementRequest r) => TakesCost(r) ? r.InboundUnitCost : null;
+
+    /// <summary>Valoarea data de document, pe aceleasi miscari ca si costul.</summary>
+    public static decimal? AmountFor(StockMovementRequest r) => TakesCost(r) ? r.InboundAmount : null;
+
+    private static bool TakesCost(StockMovementRequest r) => r.QtyBase > 0 || string.Equals(r.MovementTypeCode, ImposedCostMovementType, StringComparison.Ordinal);
 
     public static CostedPosting Calculate(IReadOnlyList<CostedPostingLine> lines, DateOnly movementDate, CostLoad load, PrecisionInfo amounts)
     {
@@ -78,7 +82,8 @@ public static class CostCalculator
                     c.Layer.Id)).ToList());
             }
 
-            results[line.Row] = CostEngine.Apply(key, new CostLine(line.Row, r.QtyBase, movementDate, long.MaxValue / 2 + line.Row, CostFor(r), counter, reversal), amounts);
+            results[line.Row] = CostEngine.Apply(key, new CostLine(line.Row, r.QtyBase, movementDate, long.MaxValue / 2 + line.Row, CostFor(r), counter, reversal,
+                AmountFor(r)), amounts);
         }
 
         var keyOf = lines.ToDictionary(l => l.Row, l => new CostKey(l.Request.WarehouseId, l.Request.DepotId, l.Request.ItemVariantId, l.Request.LotId));

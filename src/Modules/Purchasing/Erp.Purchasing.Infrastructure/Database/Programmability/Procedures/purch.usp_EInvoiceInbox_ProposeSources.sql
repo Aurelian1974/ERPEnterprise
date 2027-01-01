@@ -13,6 +13,8 @@ BEGIN
     -- IsInternalReversal 0 (primita de la furnizor), [Status] 3 (validata), CreditReason 2 (se refactureaza).
     -- Celelalte cifre: purch.GoodsReceipt.[Status] 3 = NIR validat; facturile care ocupa NIR-ul: purch.SupplierInvoice.[Status] 1 = ciorna, 2 = in aprobare,
     -- 3 = validata si DocKind 1 = factura (nu avans, nu nota de credit); purch.PurchaseOrder.[Status] 3 = confirmata, 4 = inchisa, 6 = trimisa furnizorului.
+    -- NIR-ul validat si comanda inchisa raman pe furnizorul unit cu altul (purch.usp_Partner_Merge), deci sursele sunt ale intregului grup (core.fn_PartnerMembers,
+    -- NUCLEU §7, R313): altfel marfa lor ar parea neprimita.
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
@@ -20,6 +22,9 @@ BEGIN
     SELECT @Despatch = UPPER(REPLACE(REPLACE(REPLACE(REPLACE(DespatchReference, N' ', N''), N'-', N''), N'/', N''), N'.', N'')),
            @Order = UPPER(REPLACE(REPLACE(OrderReference, N' ', N''), N'-', N'')), @IssueDate = IssueDate
     FROM purch.EInvoiceInboxItem WHERE Id = @Id AND CompanyId = @CompanyId;
+
+    DECLARE @Members TABLE (PartnerId int PRIMARY KEY);
+    INSERT INTO @Members (PartnerId) SELECT PartnerId FROM core.fn_PartnerMembers(@PartnerId);
 
     DECLARE @Candidates TABLE (InboxLineId bigint, SourceLineType varchar(40), SourceDocumentId bigint, SourceLineId bigint, Rank1 int, Rank2 bigint);
 
@@ -31,7 +36,7 @@ BEGIN
            -DATEDIFF(DAY, '20000101', r.ReceiptDate) * 100000 - r.Id
     FROM purch.EInvoiceInboxLine AS l
     JOIN purch.GoodsReceiptLine AS gl ON gl.ItemVariantId = l.ItemVariantId
-    JOIN purch.GoodsReceipt AS r ON r.Id = gl.ReceiptId AND r.CompanyId = @CompanyId AND r.PartnerId = @PartnerId AND r.[Status] = 3
+    JOIN purch.GoodsReceipt AS r ON r.Id = gl.ReceiptId AND r.CompanyId = @CompanyId AND r.PartnerId IN (SELECT PartnerId FROM @Members) AND r.[Status] = 3
                                  AND r.IsReversal = 0 AND NOT EXISTS (SELECT 1 FROM purch.GoodsReceiptLine AS rv WHERE rv.ReversalOfLineId = gl.Id)
     OUTER APPLY (SELECT SUM(o.QtyBase) AS Qty FROM purch.SupplierInvoiceLine AS o JOIN purch.SupplierInvoice AS oi ON oi.Id = o.InvoiceId
                  WHERE o.SourceDocumentType = 'Purchasing.GoodsReceipt' AND o.SourceLineId = gl.Id AND oi.[Status] IN (1, 2, 3) AND oi.DocKind = 1
@@ -47,7 +52,7 @@ BEGIN
     SELECT l.Id, 'Purchasing.PurchaseOrder', o.Id, ol.Id, 3, -o.Id
     FROM purch.EInvoiceInboxLine AS l
     JOIN purch.PurchaseOrderLine AS ol ON ol.ItemVariantId = l.ItemVariantId
-    JOIN purch.PurchaseOrder AS o ON o.Id = ol.OrderId AND o.CompanyId = @CompanyId AND o.PartnerId = @PartnerId AND o.[Status] IN (3, 4, 6)
+    JOIN purch.PurchaseOrder AS o ON o.Id = ol.OrderId AND o.CompanyId = @CompanyId AND o.PartnerId IN (SELECT PartnerId FROM @Members) AND o.[Status] IN (3, 4, 6)
     WHERE l.ItemId = @Id AND l.ItemVariantId IS NOT NULL AND l.Qty > 0 AND l.NetAmount >= 0 AND @Order IS NOT NULL
       AND UPPER(REPLACE(REPLACE(o.Number, N' ', N''), N'-', N'')) = @Order
       AND NOT EXISTS (SELECT 1 FROM @Candidates AS c WHERE c.InboxLineId = l.Id);

@@ -20,7 +20,7 @@ import {
   itemPrefill,
   lineUnits,
   suggestPattern,
-  unitNames,
+  unitName,
   unitOfLines,
   type PickedItem,
 } from './inboxMatch';
@@ -349,7 +349,8 @@ function MatchForm({
         });
         // Amândouă motivele deodată: după completarea tiparului, „Potrivește” ar trimite UM-ul de bază fără ca omul să fi fost avertizat.
         if (isPatternEmpty) setShowErrors(true);
-        if (uomId === undefined) setError(t('purch.inbox.match.checkUom', { units: unitNames(lines, lookups) }));
+        if (uomId === undefined)
+          setError(new Set(units).size > 1 ? t('purch.inbox.match.err.mixedUom') : t('purch.inbox.match.checkUom', { unit: unitName(lines, lookups) }));
         return isPatternEmpty || uomId === undefined ? false : send(variant.id, uomId);
       },
       'purch.inbox.match.done',

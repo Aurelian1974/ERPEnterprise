@@ -313,6 +313,15 @@ describe('formularele care pleacă după salvare', () => {
       'POST /api/purchasing/quotations',
     ],
   ];
+  // R313: câmpul se citește cu eticheta vizibilă, nu cu „Gestiune”.
+  it.each([
+    ['referatul', <NewPurchaseRequestPage key="r" />],
+    ['cererea de ofertă', <NewRfqPage key="c" />],
+  ])('%s: gestiunea are numele etichetei ei', async (_, page) => {
+    show(page, {});
+    expect(await screen.findByRole('combobox', { name: t('purch.order.edit.warehouse') })).toBeInTheDocument();
+  });
+
   it('cererea de ofertă arată adresa greșită pe rândul furnizorului ei, iar cererea nu pleacă', async () => {
     show(<NewRfqPage />, {});
     await screen.findByRole('button', { name: t('common.save') });

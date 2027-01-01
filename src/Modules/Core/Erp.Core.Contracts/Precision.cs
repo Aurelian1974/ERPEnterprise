@@ -53,6 +53,28 @@ public static class PrecisionRounding
     /// un coeficient. Nu inlocuieste zecimalele politicii acolo unde documentul le cere.
     /// </summary>
     public static decimal Stored(decimal value) => decimal.Round(value, StoredDecimals, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// O suma in lei impartita dupa cantitate pe randurile ei (loturile si seriile unei linii); suma partilor e chiar suma data. Se rotunjeste cumulatul, nu fiecare parte:
+    /// la 1.000 de serii si 4,00 lei, 400 dintre ele primesc cate un ban, nu ultima toti banii. Modul e fix: aceeasi suma, impartita din nou la reducere sau la
+    /// intoarcere, da aceleasi parti.
+    /// </summary>
+    public static IReadOnlyList<decimal> Shares(decimal amount, IReadOnlyList<decimal> quantities)
+    {
+        ArgumentNullException.ThrowIfNull(quantities);
+        var total = quantities.Sum();
+        var (taken, covered) = (0m, 0m);
+        var result = new List<decimal>(quantities.Count);
+        foreach (var qty in quantities)
+        {
+            covered += qty;
+            var share = (covered == total ? amount : decimal.Round(amount * covered / total, 2, MidpointRounding.AwayFromZero)) - taken;
+            result.Add(share);
+            taken += share;
+        }
+
+        return result;
+    }
 }
 
 /// <summary>Numarul de zecimale al unei valori primite (validari, fisiere importate); nu rotunjeste nimic.</summary>

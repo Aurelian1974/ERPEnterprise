@@ -57741,6 +57741,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/InvoiceReceiptInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -58205,6 +58221,14 @@
             "schema": {
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "warehouseId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -141661,6 +141685,7 @@
           "dueDate",
           "statusReason",
           "rememberMatches",
+          "canReceive",
           "lines"
         ],
         "type": "object",
@@ -141708,6 +141733,9 @@
             ]
           },
           "rememberMatches": {
+            "type": "boolean"
+          },
+          "canReceive": {
             "type": "boolean"
           },
           "lines": {
@@ -141843,7 +141871,8 @@
           "costCenterCode",
           "projectId",
           "projectCode",
-          "supplierUomId"
+          "supplierUomId",
+          "isStockable"
         ],
         "type": "object",
         "properties": {
@@ -142031,6 +142060,9 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "isStockable": {
+            "type": "boolean"
           }
         }
       },
@@ -145382,6 +145414,13 @@
                 "$ref": "#/components/schemas/CreditNoteReason"
               }
             ]
+          },
+          "warehouseId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -145606,6 +145645,54 @@
       },
       "InvoiceMatchStatus": {
         "type": "integer"
+      },
+      "InvoiceReceiptInput": {
+        "required": [
+          "receiptDate",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "receiptDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InvoiceReceiptLineInput"
+            }
+          },
+          "confirmNegativeMarkup": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "InvoiceReceiptLineInput": {
+        "required": [
+          "lineId",
+          "tracking"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tracking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptTrackingInput"
+            }
+          }
+        }
       },
       "InvoiceScheduleDto": {
         "required": [
@@ -199476,6 +199563,19 @@
           "rowVersion": {
             "type": "string",
             "format": "byte"
+          },
+          "receiptId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "receiptNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

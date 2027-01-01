@@ -174,24 +174,14 @@ public static class InvoiceControlRules
     }
 
     /// <summary>
-    /// Ținta corecției CA: suma în lei împărțită pe rândurile de urmărire ale liniei NIR după cantitate (A4 regula 3), ultimul cu restul. Părțile au rotunjirea fixă a
-    /// sumelor derivate: la întoarcere (R217) se împarte aceeași sumă cu minus și fiecare rând trebuie să ajungă la cât era.
+    /// Ținta corecției CA: suma în lei împărțită pe rândurile de urmărire ale liniei NIR după cantitate (A4 regula 3), la fel ca valoarea cu care au intrat: reducerea întreagă
+    /// lasă fiecare rând la zero, iar la întoarcere (R217), unde se împarte aceeași sumă cu minus, fiecare ajunge la cât era.
     /// </summary>
     public static IReadOnlyList<InboundCostTarget> Targets(IReadOnlyList<ReceiptTrackingRow> tracking, long receiptLineId, decimal amountRon)
     {
         ArgumentNullException.ThrowIfNull(tracking);
         var rows = tracking.Where(t => t.ReceiptLineId == receiptLineId).ToList();
-        var qty = rows.Sum(r => r.QtyBase);
-        var result = new List<InboundCostTarget>();
-        var left = amountRon;
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var share = i == rows.Count - 1 || qty == 0m ? left : SupplierInvoiceRules.Derived(amountRon * rows[i].QtyBase / qty);
-            result.Add(new InboundCostTarget(PurchaseDocumentTypes.Module, rows[i].TrackingId, share));
-            left -= share;
-        }
-
-        return result;
+        return [.. rows.Zip(PrecisionRounding.Shares(amountRon, [.. rows.Select(r => r.QtyBase)]), (r, share) => new InboundCostTarget(PurchaseDocumentTypes.Module, r.TrackingId, share))];
     }
 
     /// <summary>Corecția CA a diferențelor de preț în toleranță, grupată pe factură (A5 4.4); fără ținte, nimic.</summary>

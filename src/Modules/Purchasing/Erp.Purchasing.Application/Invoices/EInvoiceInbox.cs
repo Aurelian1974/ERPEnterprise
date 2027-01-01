@@ -31,11 +31,14 @@ public sealed record InboxLineDto(long Id, short LineNo, string? SellerItemCode,
     decimal UnitPrice, decimal NetAmount, string VatCategory, decimal VatRatePct, string? VatExemptionReasonCode, string? VatExemptionReason, bool VatRateKnown,
     decimal? ItemVatRatePct, int? ItemVariantId, string? VariantCode, string? VariantName, int? UomId, string? UomCode, byte? MatchStep,
     byte Confidence, string? SourceLineType, long? SourceDocumentId, long? SourceLineId, string? SourceNumber, int? ItemId, int? CostCenterId, string? CostCenterCode,
-    int? ProjectId, string? ProjectCode, int? SupplierUomId);
+    int? ProjectId, string? ProjectCode, int? SupplierUomId, bool IsStockable);
 
-/// <summary>Un element cu liniile lui; <c>RememberMatches</c> = bifa „Ține minte pentru acest furnizor” propusă la potrivirea din ecran (EInvoiceAutoLearn).</summary>
+/// <summary>
+/// Un element cu liniile lui; <c>RememberMatches</c> = bifa „Ține minte pentru acest furnizor” propusă la potrivirea din ecran (EInvoiceAutoLearn); <c>CanReceive</c> = la
+/// înregistrare se poate alege gestiunea, deci factura face și recepția (FF-REC, R313).
+/// </summary>
 public sealed record InboxItemDetail(InboxItemRow Header, string? OrderReference, string? DespatchReference, string? BillingReference, decimal NetAmount, decimal VatAmount,
-    DateOnly? DueDate, string? StatusReason, bool RememberMatches, IReadOnlyList<InboxLineDto> Lines);
+    DateOnly? DueDate, string? StatusReason, bool RememberMatches, bool CanReceive, IReadOnlyList<InboxLineDto> Lines);
 
 /// <summary>Rezultatul încărcării: elementele noi și câte fișiere erau deja în inbox (53402, arătat doar la încărcarea manuală).</summary>
 public sealed record InboxImportResult(IReadOnlyList<long> Created, int Duplicates);
@@ -66,8 +69,8 @@ public interface IEInvoiceInboxStore
 
     Task SetStatusAsync(int companyId, long id, InboxStatus status, string? reason, long? invoiceId, int userId, CancellationToken ct);
 
-    /// <summary>Elementul facturii stornate intern sau anulate revine „Gata” (A5 4.11, A5-A12).</summary>
-    Task ReopenForInvoiceAsync(int companyId, long invoiceId, int userId, CancellationToken ct);
+    /// <summary>Elementul facturii stornate intern sau anulate revine „Gata” (A5 4.11, A5-A12); întoarce elementele redeschise.</summary>
+    Task<IReadOnlyList<long>> ReopenForInvoiceAsync(int companyId, long invoiceId, int userId, CancellationToken ct);
 
     /// <summary>Cotele de TVA ale nomenclatorului (Nucleu), cu perioadele lor.</summary>
     Task<IReadOnlyList<EInvoiceVatRate>> GetVatRatesAsync(CancellationToken ct);
@@ -107,11 +110,14 @@ public sealed record ImportEInvoices(string FileName, string ContentBase64) : IC
 [Audited("Purch.Inbox.Refresh")]
 public sealed record RefreshInboxItem(long Id) : ICommand<InboxItemDetail>;
 
-/// <summary>Înregistrează elementul ca factură FF-EF în ciornă: liniile cu sursă din NIR-uri sau comenzi, cu cantitatea și prețul furnizorului, celelalte fără sursă.</summary>
+/// <summary>
+/// Înregistrează elementul ca factură FF-EF în ciornă: liniile cu sursă din NIR-uri sau comenzi, cu cantitatea și prețul furnizorului, celelalte fără sursă. Cu
+/// <c>WarehouseId</c>, factura se înregistrează ca FF-REC: marfa intră în gestiunea aceasta la validarea ei (A5 4.3, R313); numai fără NIR și fără comandă.
+/// </summary>
 [Module(PurchasingModule.Code)]
 [RequiresPermission(PurchasingPermissions.InboxProcess)]
 [Audited("Purch.Inbox.Register")]
-public sealed record RegisterInboxItem(long Id) : ICommand<SupplierInvoiceSaved>;
+public sealed record RegisterInboxItem(long Id, int? WarehouseId = null) : ICommand<SupplierInvoiceSaved>;
 
 /// <summary>Leagă elementul de o factură deja înregistrată (de pe hârtie, sau o notă de credit FS-FF / FS-RT): factura primește indexul SPV (EInvoiceStatus 4).</summary>
 [Module(PurchasingModule.Code)]
@@ -181,7 +187,7 @@ public sealed class InboxProcessor(IEInvoiceInboxStore store, ISupplierCatalog c
             var i = pending.IndexOf(l);
             if (i < 0)
             {
-                return new InboxLineMatch(l.Id, l.ItemVariantId, l.UomId, l.MatchStep, l.Confidence, null, null, null, l.CostCenterId, l.ProjectId);
+                return Kept(l);
             }
 
             var r = results[i];
@@ -192,13 +198,7 @@ public sealed class InboxProcessor(IEInvoiceInboxStore store, ISupplierCatalog c
         matched = [.. matched.Select(m => m.ItemVariantId is { } variant && expenses.TryGetValue(new OrderItemKey(variant, m.UomId), out var unit) ? m with { UomId = unit } : m)];
         await store.SaveMatchAsync(companyId, id, partnerId, InboxStatus.PartiallyMatched, matched, context.UserId, ct).ConfigureAwait(false);
 
-        var sources = kind == SupplierInvoiceKind.Invoice
-            ? (await store.ProposeSourcesAsync(companyId, id, partnerId.Value, ct).ConfigureAwait(false)).ToDictionary(s => s.LineId)
-            : [];
-        var final = matched.Select(m => sources.TryGetValue(m.LineId, out var s) ? m with
-        {
-            SourceLineType = s.SourceLineType, SourceDocumentId = s.SourceDocumentId, SourceLineId = s.SourceLineId,
-        } : m).ToList();
+        var final = kind == SupplierInvoiceKind.Invoice ? await WithSourcesAsync(id, partnerId.Value, matched, ct).ConfigureAwait(false) : matched;
         // Recitit: cota din XML se judecă după țara furnizorului, pe care elementul nou l-a primit abia acum (EInvoiceLineVat).
         var saved = await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw NotFound();
         // Linia de cheltuială potrivită sigur nu cere sursă (A5 4.1 pasul 6, R312); marfa fără NIR și fără comandă ține elementul la „Potrivit parțial”. Nota de credit se
@@ -208,6 +208,45 @@ public sealed class InboxProcessor(IEInvoiceInboxStore store, ISupplierCatalog c
             && final.All(m => m is { ItemVariantId: { } variant, Confidence: (byte)MatchConfidence.Certain } && (m.SourceLineId is not null || expenseVariants.Contains(variant)));
         await store.SaveMatchAsync(companyId, id, partnerId, ready ? InboxStatus.Ready : InboxStatus.PartiallyMatched, final, context.UserId, ct).ConfigureAwait(false);
         return await store.GetAsync(companyId, id, ct).ConfigureAwait(false) ?? throw NotFound();
+    }
+
+    /// <summary>
+    /// Elementul facturii anulate sau stornate intern revine „Gata” (A5 4.11), cu sursele propuse din nou: NIR-ul rămas de la factura stornată se facturează, nu se mai
+    /// recepționează o dată din factura înregistrată iar (R313).
+    /// </summary>
+    public async Task ReopenAsync(long invoiceId, CancellationToken ct)
+    {
+        foreach (var id in await store.ReopenForInvoiceAsync(context.CompanyId, invoiceId, context.UserId, ct).ConfigureAwait(false))
+        {
+            await RefreshSourcesAsync(await store.GetForUpdateAsync(context.CompanyId, id, ct).ConfigureAwait(false) ?? throw NotFound(), ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Sursele liniilor propuse din nou, după NIR-urile și comenzile de acum; articolele potrivite și starea elementului rămân. Nota de credit nu are surse aici.</summary>
+    public async Task<InboxItemDetail> RefreshSourcesAsync(InboxItemDetail item, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var h = item.Header;
+        if (h is not { PartnerId: { } partnerId, Status: InboxStatus.New or InboxStatus.PartiallyMatched or InboxStatus.Ready } || h.InvoiceTypeCode == "381")
+        {
+            return item;
+        }
+
+        var lines = await WithSourcesAsync(h.Id, partnerId, [.. item.Lines.Select(Kept)], ct).ConfigureAwait(false);
+        await store.SaveMatchAsync(context.CompanyId, h.Id, partnerId, h.Status, lines, context.UserId, ct).ConfigureAwait(false);
+        return await store.GetAsync(context.CompanyId, h.Id, ct).ConfigureAwait(false) ?? throw NotFound();
+    }
+
+    /// <summary>Potrivirea salvată a liniei, fără sursă.</summary>
+    private static InboxLineMatch Kept(InboxLineDto l) => new(l.Id, l.ItemVariantId, l.UomId, l.MatchStep, l.Confidence, null, null, null, l.CostCenterId, l.ProjectId);
+
+    private async Task<List<InboxLineMatch>> WithSourcesAsync(long id, int partnerId, List<InboxLineMatch> lines, CancellationToken ct)
+    {
+        var sources = (await store.ProposeSourcesAsync(context.CompanyId, id, partnerId, ct).ConfigureAwait(false)).ToDictionary(s => s.LineId);
+        return [.. lines.Select(m => sources.TryGetValue(m.LineId, out var s) ? m with
+        {
+            SourceLineType = s.SourceLineType, SourceDocumentId = s.SourceDocumentId, SourceLineId = s.SourceLineId,
+        } : m)];
     }
 
     /// <summary>Linia elementului, ca intrare a potrivirii din catalogul furnizorului.</summary>
@@ -237,10 +276,11 @@ public sealed class InboxProcessor(IEInvoiceInboxStore store, ISupplierCatalog c
 }
 
 /// <summary>Înregistrarea unui element ca factură FF-EF în ciornă (A5 4.1 pasul 6), comună comenzii și ciornei automate (EInvoiceAutoDraft).</summary>
-public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoiceGenerator generator, SupplierInvoiceBuilder builder, IPurchaseOrderStore orders,
-    ITransactionTypeService transactions, ICurrentContext context)
+public sealed class InboxRegistration(IEInvoiceInboxStore store, ISupplierInvoiceStore invoices, SupplierInvoiceGenerator generator, SupplierInvoiceBuilder builder,
+    InvoiceReceiptService receipts, IPurchaseOrderStore orders, ITransactionTypeService transactions, ICurrentContext context)
 {
-    public async Task<SupplierInvoiceSaved> RegisterAsync(InboxItemDetail item, CancellationToken ct)
+    /// <param name="warehouseId">Gestiunea în care intră marfa la validare (FF-REC); null = factura nu face recepția.</param>
+    public async Task<SupplierInvoiceSaved> RegisterAsync(InboxItemDetail item, int? warehouseId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(item);
         var companyId = context.CompanyId;
@@ -261,6 +301,10 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
                 "Nota de credit se înregistrează din factura sau returul ei (FS-FF, FS-RT) și apoi se leagă de elementul din inbox.");
         }
 
+        // Înaintea liniilor: sursele vin cu furnizorul păstrat la unificare, deci refuzul ar vorbi de mai mulți furnizori, nu de cel inactiv.
+        var partner = await builder.PartnerAsync(partnerId, ct).ConfigureAwait(false);
+        InvoiceErrors.RequireActiveSupplier(partner);
+
         // Articolul „probabil” e o propunere: nu trece pe factură până nu îl confirmă un om (A1 4.3).
         if (item.Lines.FirstOrDefault(l => l.ItemVariantId is null || l.Confidence != (byte)MatchConfidence.Certain) is { } open)
         {
@@ -269,10 +313,16 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
                 : $"Linia {open.LineNo} are un articol propus, neconfirmat; confirmați-l sau alegeți altul înainte de înregistrare.");
         }
 
+        if (warehouseId is not null && item.Lines.FirstOrDefault(l => l.SourceLineId is not null) is { } sourced)
+        {
+            throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_DATA",
+                $"Linia {sourced.LineNo} vine din documentul {sourced.SourceNumber}; marfa ei nu se recepționează din factură. Reluați potrivirea și înregistrați factura fără gestiune.");
+        }
+
+        var code = warehouseId is null ? "FF-EF" : "FF-REC";
         var transaction = (await transactions.ListForUserAsync(companyId, PurchaseDocumentTypes.SupplierInvoice, ct).ConfigureAwait(false))
-            .FirstOrDefault(t => t.Code == "FF-EF" && t.IsActive)
-            ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_NO_ACTIVE_TRANSACTION", "Tranzacția FF-EF nu este activă sau nu vă este permisă.");
-        var partner = await builder.PartnerAsync(partnerId, ct).ConfigureAwait(false);
+            .FirstOrDefault(t => t.Code == code && t.IsActive)
+            ?? throw new ErpException(ErpErrorKind.Conflict, "PURCH_NO_ACTIVE_TRANSACTION", $"Tranzacția {code} nu este activă sau nu vă este permisă.");
         var data = await orders.LoadLineDataAsync(companyId, partnerId, [.. item.Lines.Select(l => new OrderItemKey(l.ItemVariantId!.Value, l.UomId)).Distinct()], ct)
             .ConfigureAwait(false);
 
@@ -306,8 +356,15 @@ public sealed class InboxRegistration(IEInvoiceInboxStore store, SupplierInvoice
         // Ziua primirii e a României, nu cea UTC (NET-29).
         var received = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(h.ReceivedAt, DateTimeKind.Utc), RomaniaTime.Zone));
         var header = new InvoiceHeaderInput(h.InvoiceNo, h.IssueDate, received, null, 4, h.SpvIndexNo, h.TotalAmount, item.DueDate, null, null,
-            null);
+            null, WarehouseId: warehouseId);
         var saved = await generator.GenerateAsync(transaction.Id, picks, header, overrides, partner, h.CurrencyCode.Trim(), manual, ct).ConfigureAwait(false);
+        if (warehouseId is not null)
+        {
+            // Aceleași condiții ca la validare: altfel ciorna ar rămâne fără ieșire.
+            var draft = await invoices.GetAsync(companyId, saved.Id, ct).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
+            await receipts.EnsurePossibleAsync(draft, ct).ConfigureAwait(false);
+        }
+
         await store.SetStatusAsync(companyId, h.Id, InboxStatus.Registered, null, saved.Id, context.UserId, ct).ConfigureAwait(false);
         return saved;
     }
@@ -377,7 +434,7 @@ public sealed class InboxImporter(IEInvoiceInboxStore store, InboxProcessor proc
             var item = await processor.ProcessAsync(id, ct).ConfigureAwait(false);
             if (autoDraft && item.Header.Status == InboxStatus.Ready)
             {
-                await registration.RegisterAsync(item, ct).ConfigureAwait(false);
+                await registration.RegisterAsync(item, null, ct).ConfigureAwait(false);
             }
         }
 
@@ -390,14 +447,20 @@ internal sealed class RefreshInboxItemHandler(InboxProcessor processor) : IComma
     public Task<InboxItemDetail> Handle(RefreshInboxItem request, CancellationToken cancellationToken) => processor.ProcessAsync(request.Id, cancellationToken);
 }
 
-internal sealed class RegisterInboxItemHandler(IEInvoiceInboxStore store, InboxRegistration registration, ICurrentContext context, IAuditScope audit)
+internal sealed class RegisterInboxItemHandler(IEInvoiceInboxStore store, InboxProcessor processor, InboxRegistration registration, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<RegisterInboxItem, SupplierInvoiceSaved>
 {
     public async Task<SupplierInvoiceSaved> Handle(RegisterInboxItem request, CancellationToken cancellationToken)
     {
         var item = await store.GetForUpdateAsync(context.CompanyId, request.Id, cancellationToken).ConfigureAwait(false) ?? throw InboxProcessor.NotFound();
-        var saved = await registration.RegisterAsync(item, cancellationToken).ConfigureAwait(false);
-        audit.Describe("Purch.Inbox", request.Id, new { InvoiceId = saved.Id });
+        if (request.WarehouseId is not null)
+        {
+            // Între timp marfa poate să fi intrat pe un NIR, după potrivirea elementului: linia cu sursă nu se mai recepționează din factură.
+            item = await processor.RefreshSourcesAsync(item, cancellationToken).ConfigureAwait(false);
+        }
+
+        var saved = await registration.RegisterAsync(item, request.WarehouseId, cancellationToken).ConfigureAwait(false);
+        audit.Describe("Purch.Inbox", request.Id, new { InvoiceId = saved.Id, request.WarehouseId });
         return saved;
     }
 }

@@ -30766,6 +30766,7 @@ export interface components {
             dueDate: null | string;
             statusReason: null | string;
             rememberMatches: boolean;
+            canReceive: boolean;
             lines: components["schemas"]["InboxLineDto"][];
         };
         InboxItemRow: {
@@ -30842,6 +30843,7 @@ export interface components {
             projectCode: null | string;
             /** Format: int32 */
             supplierUomId: null | number;
+            isStockable: boolean;
         };
         InboxStatus: number;
         IncomingLine: {
@@ -31706,6 +31708,8 @@ export interface components {
             projectId: null | number;
             notes: null | string;
             creditReason?: null | components["schemas"]["CreditNoteReason"];
+            /** Format: int32 */
+            warehouseId?: null | number;
         };
         InvoiceLineKind: number;
         InvoiceLineTradeDto: {
@@ -31766,6 +31770,18 @@ export interface components {
         };
         InvoiceMatchResult: number;
         InvoiceMatchStatus: number;
+        InvoiceReceiptInput: {
+            /** Format: date */
+            receiptDate: null | string;
+            lines: null | components["schemas"]["InvoiceReceiptLineInput"][];
+            /** @default false */
+            confirmNegativeMarkup: boolean;
+        };
+        InvoiceReceiptLineInput: {
+            /** Format: int64 */
+            lineId: number;
+            tracking: components["schemas"]["ReceiptTrackingInput"][];
+        };
         InvoiceScheduleDto: {
             /** Format: int16 */
             seq: number;
@@ -46511,6 +46527,9 @@ export interface components {
             warnings: string[];
             /** Format: byte */
             rowVersion: string;
+            /** Format: int64 */
+            receiptId?: null | number;
+            receiptNumber?: null | string;
         };
         SupplierItemRow: {
             /** Format: int32 */
@@ -92913,7 +92932,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["InvoiceReceiptInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -93282,7 +93305,9 @@ export interface operations {
     };
     RegisterInboxItem: {
         parameters: {
-            query?: never;
+            query?: {
+                warehouseId?: number;
+            };
             header?: never;
             path: {
                 id: number;

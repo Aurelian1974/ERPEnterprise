@@ -20,7 +20,11 @@ public sealed record RebateLine(long InvoiceLineId, long InvoiceId, string? Docu
 /// <summary>Un rând de urmărire al mărfii recepționate dintr-o linie de factură: ținta corecției de cost.</summary>
 public sealed record RebateTarget(long InvoiceLineId, long TrackingId, decimal QtyBase);
 
-public sealed record RebateContext(IReadOnlyList<RebateLine> Lines, IReadOnlyList<RebateTarget> Targets);
+public sealed record RebateContext(IReadOnlyList<RebateLine> Lines, IReadOnlyList<RebateTarget> Targets)
+{
+    /// <summary>Costul de acum al rândurilor de urmărire, în lei, din Stocuri; gol fără Stocuri licențiat.</summary>
+    public IReadOnlyDictionary<long, decimal> Costs { get; init; } = new Dictionary<long, decimal>();
+}
 
 /// <summary>
 /// Ce se cere pe o linie de factură: reducerea fără TVA (<c>NetAmount</c>) sau cantitatea creditată (<c>QtyBase</c>). Marfa returnată de pe aceeași linie de NIR se
@@ -185,14 +189,14 @@ public static class PriceRebateRules
     }
 
     /// <summary>
-    /// Costul mărfii recepționate nu coboară sub zero (53430). Se vede de la ciornă, nu abia la validare, în Stocuri: marfa recepționată numai în parte sau costul rotunjit pe
-    /// unitate (999,96 la 1.000,00 lei) lasă mai puțin de corectat decât valoarea liniei.
+    /// Costul mărfii recepționate nu coboară sub zero (53430). Se vede de la ciornă, nu abia la validare, în Stocuri: marfa recepționată numai în parte
+    /// lasă mai puțin de corectat decât valoarea liniei.
     /// </summary>
-    public static void CheckCosts(IReadOnlyCollection<InboundCostTarget> targets, IReadOnlyDictionary<long, decimal> costs, RebateContext context)
+    public static void CheckCosts(IReadOnlyCollection<InboundCostTarget> targets, RebateContext context)
     {
         ArgumentNullException.ThrowIfNull(targets);
-        ArgumentNullException.ThrowIfNull(costs);
         ArgumentNullException.ThrowIfNull(context);
+        var costs = context.Costs;
         var amounts = targets.GroupBy(t => t.SourceLineId).ToDictionary(g => g.Key, g => g.Sum(t => t.ManualAmountRon ?? 0m));
         foreach (var line in context.Lines)
         {
@@ -206,14 +210,50 @@ public static class PriceRebateRules
         }
     }
 
-    /// <summary>Corecția pe rândurile de urmărire ale mărfii, după cantitate; ultimul rând al liniei ia restul.</summary>
+    /// <summary>
+    /// Corecția pe rândurile de urmărire ale mărfii, după cantitate. Un rând nu scade sub costul lui cât timp celelalte mai au din ce: valoarea de intrare s-a rotunjit pe
+    /// fiecare NIR, iar reducerea pe toată linia facturii, deci părțile lor pot diferi cu un ban. Ce nu încape pe niciun rând rămâne pe ultimul și e refuzat de CheckCosts.
+    /// </summary>
     public static IReadOnlyList<InboundCostTarget> Targets(IEnumerable<(short LineNumber, long InvoiceLineId, decimal AmountRon)> adjustments, RebateContext context)
     {
         ArgumentNullException.ThrowIfNull(adjustments);
         ArgumentNullException.ThrowIfNull(context);
-        return [.. adjustments.GroupBy(a => a.InvoiceLineId).SelectMany(g => InvoiceControlRules.Targets(
-            [.. context.Targets.Where(t => t.InvoiceLineId == g.Key).Select(t => new ReceiptTrackingRow(t.TrackingId, t.InvoiceLineId, t.QtyBase))],
-            g.Key, g.Sum(a => a.AmountRon)))];
+        // Același rând poate fi marfa mai multor linii de factură: fiecare găsește costul lăsat de cele dinainte.
+        var costs = new Dictionary<long, decimal>(context.Costs);
+        var result = new List<InboundCostTarget>();
+        foreach (var group in adjustments.GroupBy(a => a.InvoiceLineId))
+        {
+            var rows = context.Targets.Where(t => t.InvoiceLineId == group.Key).ToList();
+            var parts = PrecisionRounding.Shares(group.Sum(a => a.AmountRon), [.. rows.Select(r => r.QtyBase)]);
+            if (rows.Count > 0 && rows.All(r => costs.ContainsKey(r.TrackingId)))
+            {
+                parts = WithinCosts(parts, [.. rows.Select(r => costs[r.TrackingId])]);
+                foreach (var (row, part) in rows.Zip(parts))
+                {
+                    costs[row.TrackingId] += part;
+                }
+            }
+
+            result.AddRange(rows.Zip(parts, (row, part) => new InboundCostTarget(PurchaseDocumentTypes.Module, row.TrackingId, part)));
+        }
+
+        return result;
+    }
+
+    private static decimal[] WithinCosts(IReadOnlyList<decimal> parts, IReadOnlyList<decimal> costs)
+    {
+        decimal Lowest(int row) => -Math.Max(0m, costs[row]);
+        var result = parts.Select((part, row) => Math.Max(part, Lowest(row))).ToArray();
+        var rest = parts.Sum() - result.Sum();
+        for (var row = 0; row < result.Length && rest < 0m; row++)
+        {
+            var taken = Math.Max(rest, Math.Min(0m, Lowest(row) - result[row]));
+            result[row] += taken;
+            rest -= taken;
+        }
+
+        result[^1] += rest;
+        return result;
     }
 }
 
@@ -229,9 +269,14 @@ public sealed class PriceRebates(ISupplierInvoiceStore store, IStockLedger ledge
             noteId, ct).ConfigureAwait(false);
         var amounts = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         PriceRebateRules.Check(rebates, data, amounts);
-        var targets = PriceRebateRules.Targets(PriceRebateRules.CostAdjustments(rebates, data), data);
-        PriceRebateRules.CheckCosts(targets, await ledger.InboundCostsAsync(context.CompanyId, PurchaseDocumentTypes.Module, [.. targets.Select(t => t.SourceLineId).Distinct()], ct)
-            .ConfigureAwait(false), data);
+        var adjustments = PriceRebateRules.CostAdjustments(rebates, data);
+        var adjusted = adjustments.Select(a => a.InvoiceLineId).ToHashSet();
+        data = data with
+        {
+            Costs = await ledger.InboundCostsAsync(context.CompanyId, PurchaseDocumentTypes.Module,
+                [.. data.Targets.Where(t => adjusted.Contains(t.InvoiceLineId)).Select(t => t.TrackingId).Distinct()], ct).ConfigureAwait(false),
+        };
+        PriceRebateRules.CheckCosts(PriceRebateRules.Targets(adjustments, data), data);
         return data;
     }
 

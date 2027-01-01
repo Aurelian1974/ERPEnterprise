@@ -154,6 +154,28 @@ public sealed class CostEngineTests
         Assert.Equal(9m, Assert.Single(back.Adjustments).Amount);   // 63 in stoc, 72 cerut furnizorului
     }
 
+    /// <summary>Intrarea si returul cu valoarea data de document: 24.000 de bucati la 0,833333 sunt 20.000,00, nu 19.999,99, deci cheia se goleste fara ajustare.</summary>
+    [Theory]
+    [Trait("Criteriu", "R313")]
+    [InlineData(CostMethod.Fifo)]
+    [InlineData(CostMethod.Average)]
+    public void The_amount_given_by_the_document_is_posted_exactly_in_and_out(CostMethod method)
+    {
+        var key = new CostKeyState { Method = method };
+        CostLineResult Apply(decimal qty) =>
+            CostEngine.Apply(key, new CostLine((int)Interlocked.Increment(ref seq), qty, Day, seq, 0.833333m, null, null, 20_000m), TestPrecision.Default);
+        var received = Apply(24_000m);
+        Assert.Equal((20_000m, 0.833333m), (received.Amount, received.UnitCost));
+        var back = Apply(-24_000m);
+        Assert.Equal((-20_000m, 0), (back.Amount, back.Adjustments.Count));
+        Assert.Equal((0m, 0m), (key.Qty, key.Value));
+
+        // Fara stoc, returul lasa stratul sau media pe minus cu aceeasi valoare.
+        var negative = Apply(-24_000m);
+        Assert.Equal((-20_000m, 0, true), (negative.Amount, negative.Adjustments.Count, negative.WentNegative));
+        Assert.Equal(-20_000m, key.Value);
+    }
+
     [Theory]
     [Trait("Criteriu", "02.05-S3-3.2")]
     [InlineData(CostMethod.Fifo)]
@@ -215,10 +237,14 @@ public sealed class CostEngineTests
     public void Other_issues_ignore_an_inbound_unit_cost()
     {
         // Calculatorul trimite costul doar pentru RETURN_TO_SUPPLIER; motorul il aplica oricarei iesiri care il primeste.
-        Assert.Null(Erp.Inventory.Application.Movements.CostCalculator.CostFor(new Erp.Core.Contracts.StockMovementRequest(1, 1, "ISSUE_SALE", null, 1, 1, -5m, 9m,
-            null, null, null, null, null, null, null)));
-        Assert.Equal(9m, Erp.Inventory.Application.Movements.CostCalculator.CostFor(new Erp.Core.Contracts.StockMovementRequest(1, 1, "RETURN_TO_SUPPLIER", null, 1, 1,
-            -5m, 9m, null, null, null, null, null, null, null)));
+        static (decimal?, decimal?) Given(string type)
+        {
+            var request = new Erp.Core.Contracts.StockMovementRequest(1, 1, type, null, 1, 1, -5m, 9m, null, null, null, null, null, null, null) { InboundAmount = 45.01m };
+            return (Erp.Inventory.Application.Movements.CostCalculator.CostFor(request), Erp.Inventory.Application.Movements.CostCalculator.AmountFor(request));
+        }
+
+        Assert.Equal((null, null), Given("ISSUE_SALE"));
+        Assert.Equal((9m, 45.01m), Given("RETURN_TO_SUPPLIER"));
     }
 }
 

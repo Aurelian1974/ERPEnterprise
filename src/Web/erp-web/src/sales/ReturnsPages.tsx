@@ -616,7 +616,12 @@ function ManualReturnForm({ partnerId, deposit }: { readonly partnerId: number; 
           </label>
           <label>
             {deposit ? t('sales.ret.depositWarehouse') : t('sales.ret.warehouse')} *
-            <WarehouseSelect value={warehouseId} allowAll={false} onChange={setWarehouseId} />
+            <WarehouseSelect
+              value={warehouseId}
+              allowAll={false}
+              onChange={setWarehouseId}
+              label={deposit ? t('sales.ret.depositWarehouse') : t('sales.ret.warehouse')}
+            />
             {show && warehouseId === undefined && (
               <span className="field-error" role="alert">
                 {t('common.required')}

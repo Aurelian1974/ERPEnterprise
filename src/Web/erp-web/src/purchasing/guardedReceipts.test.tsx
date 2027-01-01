@@ -122,7 +122,7 @@ describe('avizul nou', () => {
     expect(await screen.findByText(t('purch.receipt.wizard.docRequired'))).toBeInTheDocument();
     expect(writes).toHaveLength(read);
     type(docNo(), 'AV-1');
-    type(screen.getByLabelText(t('inv.col.warehouse')), '3');
+    type(screen.getByRole('combobox', { name: t('purch.receipt.wizard.warehouse') }), '3');
     await expectSaveCycle(() => press(t('wizard.generate')));
     await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/receptii/avize/900'));
     noQuestion();
@@ -1009,7 +1009,7 @@ describe('documentele manuale', () => {
   };
   const fill = () => {
     type(screen.getByLabelText('partener'), '5');
-    type(screen.getByLabelText(t('inv.col.warehouse')), '3');
+    type(screen.getByRole('combobox', { name: t('purch.order.edit.warehouse') }), '3');
     type(screen.getByLabelText(new RegExp(t('purch.receipt.wizard.docNo'))), 'AV-9');
     type(screen.getByLabelText('articol'), '10');
     type(screen.getByLabelText(t('purch.receipt.manual.qty')), '2');

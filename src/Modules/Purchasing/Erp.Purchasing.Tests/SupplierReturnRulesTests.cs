@@ -12,7 +12,7 @@ public sealed class SupplierReturnRulesTests
     /// <summary>Un rând de urmărire al liniei de NIR (10 bucăți); cantitățile liniei vin la fel pe fiecare lot al ei.</summary>
     private static ReturnReceiptLine Received(long line, decimal invoiced, decimal returnedUninvoiced, short seq = 1) =>
         new(1, "NIR 1", 1, null, 1, "RON", 1m, line, 1, 1, 1m, 10m, 10m, 0m, 1, 21m, 10m, null, null, (line * 10) + seq, seq, 5m, null, null, null, null, 0m, returnedUninvoiced,
-            invoiced);
+            invoiced, null, 0m, 0m);
 
     [Theory]
     [Trait("Criteriu", "02.04-A4-A9")]
@@ -36,6 +36,31 @@ public sealed class SupplierReturnRulesTests
     {
         var result = SupplierReturnRules.InvoicedQuantities([Line(1, 4m, 7), Line(2, 4m, 8), Line(3, 4m, null)], [Received(7, 10m, 0m), Received(8, 7m, 0m)]);
         Assert.Equal([(1L, 4m), (2L, 1m)], result.OrderBy(r => r.Key).Select(r => (r.Key, r.Value)));
+    }
+
+    /// <summary>
+    /// Marfa returnată iese la valoarea cu care a intrat rândul de urmărire (aici 5 bucăți): oricum s-ar împărți pe linii și pe retururi, rândul golit scoate exact cât a intrat.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public void The_goods_go_back_at_the_value_their_row_entered_with()
+    {
+        static SupplierReturnLineDto From(long id, decimal qty, long receiptLine) => Line(id, qty, receiptLine) with { SourceTrackingId = (receiptLine * 10) + 1 };
+        static decimal[] Costs(ReturnReceiptLine row, params SupplierReturnLineDto[] lines) =>
+            [.. SupplierReturnRules.Costs(lines, [row], TestPrecision.Default).OrderBy(c => c.Key).Select(c => c.Value)];
+
+        var row = Received(7, 0m, 0m) with { EntryCostRon = 10.01m };
+        Assert.Equal([10.01m], Costs(row, From(1, 5m, 7)));
+        Assert.Equal([2m, 2m, 6.01m], Costs(row, From(1, 1m, 7), From(2, 1m, 7), From(3, 3m, 7)));
+        Assert.Equal([6.01m], Costs(row with { EntryReturnedBase = 2m, EntryReturnedCostRon = 4m }, From(1, 3m, 7)));
+        // Un ban pe rând: îl ia un singur retur, niciodată cu minus, nici după stornarea altuia.
+        var cent = row with { EntryCostRon = 0.01m };
+        Assert.Equal([0m, 0m, 0.01m, 0m, 0m], Costs(cent, [.. Enumerable.Range(1, 5).Select(i => From(i, 1m, 7))]));
+        Assert.Equal([0m], Costs(cent with { EntryReturnedBase = 1m, EntryReturnedCostRon = 0.01m }, From(1, 1m, 7)));
+
+        // Fără valoarea rândului (NIR dinainte de R313) sau fără NIR, costul rămâne cantitatea × costul unitar.
+        Assert.Empty(Costs(Received(7, 0m, 0m), From(1, 5m, 7)));
+        Assert.Empty(Costs(row, Line(1, 5m, null)));
     }
 
     [Fact]

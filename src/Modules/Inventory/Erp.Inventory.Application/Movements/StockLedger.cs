@@ -411,10 +411,13 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
         foreach (var line in lines.Where(l => l.CounterRow is null))
         {
             newRows[line.Row] = [];
-            foreach (var (lotId, qty) in parts.GetValueOrDefault(line.Row) ?? [(line.Request.LotId, line.Request.QtyBase)])
+            var own = parts.GetValueOrDefault(line.Row) ?? [(line.Request.LotId, line.Request.QtyBase)];
+            // Valoarea data de document (returul la furnizor) e a liniei intregi: fiecare lot ia partea lui.
+            var amounts = line.Request.InboundAmount is { } given ? PrecisionRounding.Shares(given, [.. own.Select(p => p.Qty)]) : null;
+            foreach (var ((lotId, qty), i) in own.Select((p, i) => (p, i)))
             {
                 var row = result.Count + 1;
-                result.Add(line with { Row = row, Request = line.Request with { LotId = lotId, QtyBase = qty, NewLotCode = null, CkuUid = null } });
+                result.Add(line with { Row = row, Request = line.Request with { LotId = lotId, QtyBase = qty, InboundAmount = amounts?[i], NewLotCode = null, CkuUid = null } });
                 newRows[line.Row].Add((row, lotId, qty));
             }
         }
@@ -493,6 +496,6 @@ public sealed class StockLedger(IStockMovementStore store, ILicenseInfo license,
     }
 
     private static StockPostingResult Result(StockPostingOutcome outcome) =>
-        new(outcome.Movements.Select(m => new PostedMovementDto(m.MovementId, m.SourceLineId, m.QtyBase, m.UnitCost, m.CostAmount, m.IsForcedNegative))
+        new(outcome.Movements.Select(m => new PostedMovementDto(m.MovementId, m.SourceLineId, m.QtyBase, m.UnitCost, m.CostAmount, m.IsForcedNegative, m.LotId, m.SerialId))
             .ToList());
 }

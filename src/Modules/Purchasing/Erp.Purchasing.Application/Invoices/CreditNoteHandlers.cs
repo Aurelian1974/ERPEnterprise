@@ -713,7 +713,7 @@ internal sealed class CreateAdvanceInvoiceHandler(ISupplierInvoiceStore store, S
 /// mărfii, NIR-urile făcute din ea redevin și ele nefacturate, cu TVA-ul lor pus pe 4428 prin TvaReceptieNefacturata (R218).
 /// </summary>
 internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
-    INumberSeriesService numbers, IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, IEInvoiceInboxStore inbox,
+    INumberSeriesService numbers, IPurchaseSettingsStore settingsStore, IOpenItemAllocationQuery allocations, SourceStateRefresher refresher, InboxProcessor inbox,
     PriceRebates rebates, InvoiceCorrections corrections, AssetLineRegister register, IOutbox outbox, ICurrentContext context, IAuditScope audit)
     : ICommandHandler<ReverseSupplierInvoice, SupplierInvoiceValidated>
 {
@@ -820,7 +820,7 @@ internal sealed class ReverseSupplierInvoiceHandler(ISupplierInvoiceStore store,
 
         var sources = invoice.Lines.Where(l => l.SourceDocumentType is not null).Select(l => (l.SourceDocumentType!, l.SourceDocumentId!.Value)).Distinct().ToList();
         await refresher.RefreshAsync(sources, null, cancellationToken).ConfigureAwait(false);
-        await inbox.ReopenForInvoiceAsync(companyId, h.Id, context.UserId, cancellationToken).ConfigureAwait(false);
+        await inbox.ReopenAsync(h.Id, cancellationToken).ConfigureAwait(false);
 
         var reversal = await store.GetAsync(companyId, reversalId, cancellationToken).ConfigureAwait(false) ?? throw InvoiceErrors.NotFound();
         await outbox.EnqueueAsync(SupplierInvoiceRules.ToEvent(reversal, number, companyId, context.CorrelationId, stockEnabled: rebates.StockEnabled), cancellationToken)

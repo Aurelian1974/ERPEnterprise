@@ -235,4 +235,29 @@ public sealed class GoodsReceiptIntegrationTests(PurchasingDatabase database) : 
         DeniedDimensionValues.Clear();
         Assert.Equal(id, (await Send(new GetGoodsReceipt(id))).Header.Id);
     }
+
+    /// <summary>
+    /// Stocul intră cu valoarea liniei NIR-ului, cea care se închide pe 408 la factură: 2.000 de baxuri de 12 a 10,00 lei sunt 20.000,00 lei, nu 24.000 × 0,833333 = 19.999,99,
+    /// iar 3 loturi a câte o bucată, din 10,00 lei, intră cu 3,33 + 3,34 + 3,33, nu cu 3 × 3,33.
+    /// </summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public async Task The_goods_enter_the_stock_at_the_value_of_the_receipt_line()
+    {
+        var (boxes, uom) = await NewStockItem();
+        var (lots, _) = await NewStockItem(TrackingMode.Lot);
+        var warehouse = await NewWarehouse();
+        static ReceiptTrackingInput Lot(short seq) => new(seq, 1m, $"L{seq}", null, null, null, null);
+        var saved = await Send(new SaveGoodsReceipt(null, await TransactionId("NIR-MAN"), await NewSupplier(), null, warehouse, Today, null, SupplierDocKind.DeliveryNote, Unique("AV "),
+            Today, null,
+            [
+                new GoodsReceiptLineInput(null, boxes, await BoxOf12(boxes, uom), 2000m, 0m, 10m, null, null, null, null, false, null, null, null),
+                new GoodsReceiptLineInput(null, lots, null, 3m, 0m, 3.333333m, null, null, null, null, false, null, null, [Lot(1), Lot(2), Lot(3)]),
+            ], null));
+        await Send(new ValidateGoodsReceipt(saved.Id));
+
+        Assert.Equal([(20_000m, 0.833333m), (10m, 3.333333m)], (await Send(new GetGoodsReceipt(saved.Id))).Lines.Select(l => (l.NetAmountRon, l.UnitCostRon)));
+        Assert.Equal([(24_000m, 20_000m), (1m, 3.33m), (1m, 3.34m), (1m, 3.33m)], await QueryList<(decimal, decimal)>(
+            "SELECT QtyBase, CostAmount FROM inv.StockMovement WHERE WarehouseId = @warehouse ORDER BY Id", new { warehouse }));
+    }
 }

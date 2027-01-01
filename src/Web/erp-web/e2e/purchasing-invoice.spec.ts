@@ -288,3 +288,48 @@ test('articolul care lipsește se creează din linia e-Facturii, iar linia și f
   await expect(line).toContainText('sigur');
   await expect(line).toContainText('după codul de bare');
 });
+
+test('marfa cumpărată fără comandă și fără NIR intră în stoc la validarea facturii din inbox, în gestiunea aleasă (R313)', async ({ page }) => {
+  await signInFirstTime(page, e2eUsers.admin.userName, e2eUsers.admin.passwordFile);
+  await page.addInitScript({ content: `localStorage.setItem('erp.companyId', '${company}');` });
+  await page.goto('/');
+
+  const data = await purchasingData(page);
+  const headers = await apiHeaders(page);
+  const goods = await newItem(page, `Pix E2E ${Date.now()}`);
+  const code = `E2E-PIX-${Date.now()}`;
+  await catalogCode(page, { ...data, ...goods }, goods.baseUomId, code);
+  const number = `E2E PX ${Date.now()}`;
+  const xml = invoiceXml(todayRo(), number, data.supplier.fiscalCode, [{ name: 'Pix albastru', code, qty: 10, price: 3, net: 30 }], 6.3);
+
+  await page.goto('/achizitii/facturi/inbox');
+  await page
+    .getByLabel('Încarcă e-Factura (XML sau ZIP din SPV)')
+    .setInputFiles({ name: 'pixuri.xml', mimeType: 'text/xml', buffer: Buffer.from(xml, 'utf8') });
+  const detail = page.getByRole('region', { name: `Factura ${number}` });
+  await expect(detail.getByRole('row', { name: /Pix albastru/ })).toContainText('sigur');
+  await detail.getByLabel('Gestiunea în care intră marfa').selectOption(String(data.warehouse));
+  await detail.getByRole('button', { name: 'Înregistrează factura' }).click();
+
+  await expect(page).toHaveURL(/\/achizitii\/facturi\/\d+$/);
+  const reception = page.getByRole('region', { name: 'Recepția' });
+  await expect(reception).toContainText('E2E-ACH · Depozit E2E Achiziții');
+  await expect(reception.getByRole('row', { name: new RegExp(goods.itemCode) })).toContainText('10');
+  await page.getByRole('button', { name: 'Validează factura' }).click();
+  await expect(page.locator('.e-toast .e-toast-content').filter({ hasText: 'Factura a fost validată, iar marfa a intrat în stoc cu' })).toBeVisible();
+  await expect(reception).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'NIR-ul făcut din factură' }).click();
+  await expect(page).toHaveURL(/\/achizitii\/receptii\/\d+$/);
+  await expect(page.getByText('Validat', { exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(goods.itemCode) }).first()).toBeVisible();
+  const receiptId = page.url().split('/').pop() ?? '';
+  const receipt = await page.request.get(`/api/purchasing/receipts/${receiptId}`, { headers });
+  expect(receipt.ok(), await receipt.text()).toBeTruthy();
+  const { header, lines } = (await receipt.json()) as {
+    header: { warehouseId: number; supplierDocNo: string | null };
+    lines: { itemVariantId: number; acceptedQty: string; unitPrice: string }[];
+  };
+  expect([header.warehouseId, header.supplierDocNo]).toEqual([data.warehouse, number]);
+  expect(lines.map((l) => [l.itemVariantId, Number(l.acceptedQty), Number(l.unitPrice)])).toEqual([[goods.variant, 10, 3]]);
+});

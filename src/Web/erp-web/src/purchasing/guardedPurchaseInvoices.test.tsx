@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/problem';
 import { unsavedChanges } from '../components/UnsavedChanges';
 import { useDraftGuard } from '../components/useDraftGuard';
 import { t, type TextKey } from '../i18n';
@@ -24,6 +25,7 @@ import { InboxPage, InvoicePage } from './InvoicePages';
 
 const { notify } = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock('../api/client', async () => (await import('../testing/formHarness')).clientMock);
+vi.mock('../components/DateInput', async () => (await import('../testing/formHarness')).dateInputMock);
 vi.mock('../components/Notifier', () => ({ useNotifier: () => ({ notify }) }));
 /** Panoul de comerț exterior are testele lui; aici contează numai că are un formular păzit. */
 function TradePanel({ invoiceId }: { readonly invoiceId: number }) {
@@ -42,6 +44,12 @@ vi.mock('../inventory/LotPickers', () => ({
       <option value="" />
       <option value="5">SRV</option>
       <option value="6">ALT</option>
+    </select>
+  ),
+  WarehouseSelect: ({ value, onChange, label }: { readonly value?: number; readonly onChange: (id?: number) => void; readonly label?: string }) => (
+    <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}>
+      <option value="" />
+      <option value="4">MAG</option>
     </select>
   ),
 }));
@@ -65,8 +73,19 @@ const ready = (key: TextKey) => waitFor(() => expect(button(key)).toBeEnabled())
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 const INVOICE = '/api/purchasing/invoices/{id}';
-const permissions = ['Purch.Invoice.Validate', 'Purch.Invoice.Edit', 'Purch.Invoice.DecideDifferences', 'Purch.Invoice.Reverse', 'Purch.Inbox.Process'];
+const permissions = [
+  'Purch.Invoice.Validate',
+  'Purch.Invoice.Edit',
+  'Purch.Invoice.DecideDifferences',
+  'Purch.Invoice.Reverse',
+  'Purch.Inbox.Process',
+  'Purch.Receipt.Validate',
+  'Purch.Receipt.View',
+  'Inv.Warehouse.View',
+];
 const me = { companyId: 1, userId: 1, modules: ['Purchasing'], permissions };
+/** Utilizatorul fără dreptul dat. */
+const without = (right: string) => ({ '/api/core/me': { ...me, permissions: permissions.filter((p) => p !== right) } });
 const line = (patch: object = {}) => ({
   id: 11,
   lineNumber: 1,
@@ -89,6 +108,9 @@ const invoice = (patch: object = {}, matches: readonly object[] = []) => ({
     number: 'FF 7',
     supplierDocNo: 'F-7',
     transactionCode: 'FF-MAN',
+    behavior: 'SupplierInvoice.Manual',
+    warehouseId: null,
+    receiptId: null,
     partnerName: 'Furnizor',
     documentDate: '2026-12-20',
     accountingDate: '2026-12-20',
@@ -259,6 +281,164 @@ describe('fișa facturii', () => {
     press('purch.invoice.act.block');
     await expectLockedUntil(open);
     expect(trails).toBe(2);
+  });
+});
+
+describe('factura cu recepție (R313)', () => {
+  const VALIDATE = '/api/purchasing/invoices/{id}/validate';
+  const goods = { lineKind: 1, isStockable: true, nonStockAssetKind: 0, qty: '10.000000', qtyBase: '10' };
+  const lines = [
+    line({ id: 12, lineNumber: 1, variantCode: 'SRV', isStockable: false, nonStockAssetKind: 0, qtyBase: '1' }),
+    line({ ...goods, lineNumber: 2 }),
+    line({ ...goods, id: 13, lineNumber: 3, variantCode: 'RED', qty: '-1', qtyBase: '-1' }),
+    line({ ...goods, id: 14, lineNumber: 4, variantCode: 'PIX' }),
+  ];
+  const withReceipt = (patch: object = {}) => ({ ...invoice({ behavior: 'SupplierInvoice.WithReceipt', warehouseId: 4, ...patch }), lines });
+  const warehouses = { '/api/inventory/warehouses': { warehouses: [{ id: 4, code: 'MAG', name: 'Magazin' }] } };
+  const showReceipt = async (answers: Readonly<Record<string, unknown>> = {}) => {
+    const shown = show(withReceipt(), answers, warehouses);
+    const region = within(await screen.findByRole('region', { name: t('purch.invoice.receipt.title') }));
+    return { ...shown, region };
+  };
+  const received = { id: 7, number: 'FF 7', receiptId: 70, receiptNumber: 'NIR 70', warnings: [] };
+  const lots = (key: TextKey) => screen.getAllByLabelText(t(key));
+  const addLot = (index: number) => fireEvent.click(screen.getAllByRole('button', { name: t('purch.receipt.tr.add') })[index] as HTMLElement);
+
+  it('data și loturile mărfii pleacă la validare fără întrebare, rămân la eșec și se golesc la reușită', async () => {
+    const { region } = await showReceipt({ [VALIDATE]: received });
+    expect(await region.findByText(/MAG · Magazin/)).toBeInTheDocument();
+    // Numai marfa cu cantitate pozitivă intră în stoc: serviciul și linia cu minus nu au ce recepționa.
+    expect(region.getAllByRole('row').map((r) => r.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('ART'), expect.stringContaining('PIX')]) as string[],
+    );
+    expect(region.queryByText('SRV')).toBeNull();
+    expect(region.queryByText('RED')).toBeNull();
+    expect(region.queryByRole('checkbox')).toBeNull();
+    await expectClean();
+    type(region.getByLabelText(t('purch.invoice.receipt.date')), '2026-12-30');
+    addLot(1);
+    expect(lots('purch.receipt.tr.qty')[0]).toHaveValue('10');
+    type(lots('purch.receipt.tr.lot')[0] as HTMLElement, ' L1 ');
+    type(lots('purch.receipt.tr.qty')[0] as HTMLElement, '6,5');
+    await expectDirty();
+    failWrites(true);
+    press('purch.invoice.act.validate');
+    expect(await screen.findByText('Refuzat de server.')).toBeInTheDocument();
+    expect(lots('purch.receipt.tr.lot')[0]).toHaveValue(' L1 ');
+    failWrites(false);
+    changeReads({ [INVOICE]: withReceipt({ status: 3, receiptId: 70 }) });
+    await ready('purch.invoice.act.validate');
+    press('purch.invoice.act.validate');
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(t('purch.invoice.receipt.done', { number: 'NIR 70' })));
+    noQuestion();
+    expect(writes.at(-1)).toMatchObject({
+      call: `POST ${VALIDATE}`,
+      body: {
+        receiptDate: '2026-12-30',
+        confirmNegativeMarkup: false,
+        lines: [{ lineId: 14, tracking: [{ seq: 1, qty: '6.5', lotCode: 'L1', serialNo: null }] }],
+      },
+    });
+    expect(await screen.findByRole('link', { name: t('purch.invoice.receipt.open') })).toHaveAttribute('href', '/achizitii/receptii/70');
+    expect(screen.queryByRole('region', { name: t('purch.invoice.receipt.title') })).toBeNull();
+    await expectClean();
+  });
+
+  it('o cantitate care nu se poate citi oprește validarea; refuzul serverului numește linia de pe factură', async () => {
+    await showReceipt({
+      [VALIDATE]: refusedRow({ 'receipt.lines[0].tracking[0].qty': 'Linia 1, rândul 1: Cantitatea unui lot sau a unei serii trebuie să fie pozitivă.' }),
+    });
+    addLot(1);
+    type(lots('purch.receipt.tr.qty')[0] as HTMLElement, '6x');
+    press('purch.invoice.act.validate');
+    expect(await screen.findByText(t('purch.receipt.unreadable', { line: 4, problem: t('validation.number') }))).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    type(lots('purch.receipt.tr.qty')[0] as HTMLElement, '6');
+    press('purch.invoice.act.validate');
+    expect(await screen.findByText(/^Linia 4, rândul 1: /)).toBeInTheDocument();
+  });
+
+  it('comerțul exterior început întreabă, iar loturile scrise nu se pierd odată cu el', async () => {
+    await showReceipt({ [VALIDATE]: received });
+    addLot(0);
+    type(lots('purch.receipt.tr.lot')[0] as HTMLElement, 'L9');
+    type(trade(), 'EXW');
+    press('purch.invoice.act.validate');
+    await answerLeave(true);
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({ receiptDate: null, lines: [{ lineId: 11, tracking: [{ lotCode: 'L9' }] }] });
+  });
+
+  it('anularea ciornei întreabă și de loturile scrise, pe care nu le mai trimite nimeni', async () => {
+    const { router } = await showReceipt({ '/api/purchasing/invoices/{id}/cancel': true });
+    addLot(0);
+    type(lots('purch.receipt.tr.lot')[0] as HTMLElement, 'L9');
+    await expectDirty();
+    press('purch.invoice.act.cancel');
+    await answerLeave(false);
+    expect(writes).toHaveLength(0);
+    expect(lots('purch.receipt.tr.lot')[0]).toHaveValue('L9');
+    press('purch.invoice.act.cancel');
+    await answerLeave(true);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/facturi'));
+    noQuestion();
+    expect(writes.map((w) => w.call)).toEqual(['POST /api/purchasing/invoices/{id}/cancel']);
+  });
+
+  it('confirmarea adaosului negativ se cere numai după ce serverul l-a găsit', async () => {
+    const confirm = () => screen.queryByRole('checkbox', { name: t('purch.receipt.retail.confirm') });
+    let code = 'PURCH_RECEIPT_DISCREPANCY_UNDECIDED';
+    await showReceipt({
+      [VALIDATE]: ({ body }: { readonly body: { readonly confirmNegativeMarkup: boolean } }) => {
+        if (!body.confirmNegativeMarkup) throw new ApiError(409, { code, detail: `Refuz ${code}` });
+        return received;
+      },
+    });
+    press('purch.invoice.act.validate');
+    expect(await screen.findByText(`Refuz ${code}`)).toBeInTheDocument();
+    expect(confirm()).toBeNull();
+
+    code = 'PURCH_RECEIPT_NEGATIVE_MARKUP';
+    press('purch.invoice.act.validate');
+    expect(await screen.findByText(`Refuz ${code}`)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('checkbox', { name: t('purch.receipt.retail.confirm') }));
+    press('purch.invoice.act.validate');
+    await waitFor(() => expect(writes.at(-1)?.body).toMatchObject({ confirmNegativeMarkup: true, lines: [] }));
+  });
+
+  it('validarea și recepția cer și dreptul de validare a NIR-ului; altfel scrie de ce lipsesc', async () => {
+    const offered = () => [
+      screen.queryByRole('button', { name: t('purch.invoice.act.validate') }) !== null,
+      screen.queryByRole('region', { name: t('purch.invoice.receipt.title') }) !== null,
+      screen.queryByText(t('purch.invoice.receipt.needsRight')) !== null,
+    ];
+    const open = async (right: string, shown: unknown = withReceipt()) => {
+      const { unmount } = show(shown, {}, { ...warehouses, ...without(right) });
+      await screen.findByRole('button', { name: t('purch.invoice.act.submit') });
+      const seen = offered();
+      unmount();
+      return seen;
+    };
+    expect(await open('')).toEqual([true, true, false]);
+    expect(await open('Purch.Receipt.Validate')).toEqual([false, false, true]);
+    expect(await open('Purch.Invoice.Validate')).toEqual([false, false, false]);
+    // Factura fără recepție nu cere dreptul pe NIR.
+    expect(await open('Purch.Receipt.Validate', invoice())).toEqual([true, false, false]);
+  });
+
+  it('linkul spre NIR cere dreptul de a vedea NIR-uri', async () => {
+    show(withReceipt({ status: 3, receiptId: 70 }), {}, without('Purch.Receipt.View'));
+    await screen.findByRole('button', { name: t('purch.invoice.act.reverse') });
+    expect(screen.queryByRole('link', { name: t('purch.invoice.receipt.open') })).toBeNull();
+  });
+
+  it('celelalte facturi nu au secțiunea și se validează fără recepție', async () => {
+    show(invoice());
+    await screen.findByRole('button', { name: t('purch.invoice.act.validate') });
+    expect(screen.queryByRole('region', { name: t('purch.invoice.receipt.title') })).toBeNull();
+    press('purch.invoice.act.validate');
+    await notified('purch.invoice.validated');
+    expect(writes[0]?.body).toBeNull();
   });
 });
 
@@ -583,6 +763,7 @@ describe('inbox-ul e-Factura', () => {
     despatchReference: null,
     statusReason: null,
     rememberMatches: true,
+    canReceive: false,
     lines: [] as readonly object[],
   });
   const showInbox = (
@@ -1002,6 +1183,60 @@ describe('inbox-ul e-Factura', () => {
     press('purch.inbox.act.register');
     await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/facturi/900'));
     await notified('purch.inbox.registered');
+  });
+
+  it('gestiunea aleasă pleacă la înregistrare numai când marfa se poate recepționa din factură; alt element începe fără ea (R313)', async () => {
+    const queries: unknown[] = [];
+    const register = (init: { readonly params: { readonly query: unknown } }) => {
+      queries.push(init.params.query);
+      return { id: 900, rowVersion: 'N' };
+    };
+    const { client, router } = showInbox({ '/api/purchasing/inbox/{id}/register': register }, undefined, (request) => ({ ...item(request), canReceive: true }));
+    const warehouse = () => screen.getByRole('combobox', { name: t('purch.inbox.receive') });
+    type(await screen.findByRole('combobox', { name: t('purch.inbox.receive') }), '4');
+    client.setQueryData(['purchasing', 'invoices', 'inbox-item', 2], { ...item({ params: { path: { id: 2 } } }), canReceive: true });
+    openRow('F-2');
+    await screen.findByRole('region', { name: t('purch.inbox.detail', { number: 'F-2' }) });
+    expect(warehouse()).toHaveValue('');
+    type(warehouse(), '4');
+    // Linia a primit între timp recepția sau comanda ei: gestiunea aleasă nu mai pleacă.
+    changeReads({ '/api/purchasing/inbox/{id}': item });
+    await rereadAll(client);
+    expect(screen.queryByRole('combobox', { name: t('purch.inbox.receive') })).toBeNull();
+    failWrites(true);
+    press('purch.inbox.act.register');
+    await screen.findByText('Refuzat de server.');
+    failWrites(false);
+    press('purch.inbox.act.register');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/achizitii/facturi/900'));
+    expect(queries).toEqual([{}]);
+  });
+
+  it('gestiunea se alege numai cu dreptul de a vedea gestiunile (R313)', async () => {
+    showScreen(<InboxPage />, {
+      reads: {
+        ...without('Inv.Warehouse.View'),
+        '/api/purchasing/inbox': [row(1)],
+        '/api/purchasing/inbox/{id}': (r: InboxRequest) => ({ ...item(r), canReceive: true }),
+      },
+      path: '/achizitii/facturi/inbox',
+      at: '/achizitii/facturi/inbox?element=1',
+    });
+    await screen.findByRole('button', { name: t('purch.inbox.act.register') });
+    expect(screen.queryByRole('combobox', { name: t('purch.inbox.receive') })).toBeNull();
+  });
+
+  it('cu gestiune, factura se înregistrează cu recepție (R313)', async () => {
+    const queries: unknown[] = [];
+    const register = (init: { readonly params: { readonly query: unknown } }) => {
+      queries.push(init.params.query);
+      return { id: 900, rowVersion: 'N' };
+    };
+    showInbox({ '/api/purchasing/inbox/{id}/register': register }, undefined, (request) => ({ ...item(request), canReceive: true }));
+    type(await screen.findByRole('combobox', { name: t('purch.inbox.receive') }), '4');
+    press('purch.inbox.act.register');
+    await notified('purch.inbox.registered');
+    expect(queries).toEqual([{ warehouseId: 4 }]);
   });
 
   it('fișierul încărcat deschide primul element creat; cel care nu se poate citi se spune, fără cerere', async () => {

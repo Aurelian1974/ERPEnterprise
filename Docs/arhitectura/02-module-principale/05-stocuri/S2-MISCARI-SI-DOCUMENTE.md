@@ -358,9 +358,12 @@ public sealed record StockPostingRequest(
 public sealed record StockMovementRequest(
     long SourceLineId, byte SourceRole, string MovementTypeCode, int? DepotId, int WarehouseId, int ItemVariantId,
     decimal QtyBase, decimal? InboundUnitCost, int? LotId, string? NewLotCode, DateOnly? ExpiryDate, int? SerialId,
-    int? CostCenterId, int? ProjectId, int? ReasonId);
+    int? CostCenterId, int? ProjectId, int? ReasonId)
+{
+    public decimal? InboundAmount { get; init; }   // la intrare și la returul la furnizor: valoarea în lei dată de document, postată întocmai (pe mai multe loturi, împărțită după cantitate); fără ea, cantitatea × InboundUnitCost (R313)
+}
 
-public sealed record PostedMovementDto(long MovementId, long SourceLineId, decimal QtyBase, decimal UnitCost, decimal CostAmount, bool IsForcedNegative);
+public sealed record PostedMovementDto(long MovementId, long SourceLineId, decimal QtyBase, decimal UnitCost, decimal CostAmount, bool IsForcedNegative, int? LotId = null, int? SerialId = null);   // lotul și seria mișcării scrise (R313)
 public sealed record StockPostingResult(IReadOnlyList<PostedMovementDto> Movements);
 public sealed record StockAvailabilityDto(int ItemVariantId, int WarehouseId, int? DepotId, decimal OnHand, decimal Reserved, decimal Available);
 ```

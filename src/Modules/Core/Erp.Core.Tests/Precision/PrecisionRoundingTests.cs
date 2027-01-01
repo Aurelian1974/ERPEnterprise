@@ -53,4 +53,20 @@ public sealed class PrecisionRoundingTests
         Assert.True(RoundingModes.IsValid(1));
         Assert.False(RoundingModes.IsValid(9));
     }
+
+    /// <summary>Valoarea liniei pe rândurile de urmărire: suma e mereu valoarea, iar banii de rotunjire nu se adună pe ultimul rând.</summary>
+    [Fact]
+    [Trait("Criteriu", "R313")]
+    public void The_value_of_the_line_is_shared_by_quantity_with_nothing_lost()
+    {
+        Assert.Equal([10m], PrecisionRounding.Shares(10m, [3m]));
+        Assert.Equal([3.33m, 3.34m, 3.33m], PrecisionRounding.Shares(10m, [1m, 1m, 1m]));
+        Assert.Equal([-3.33m, -3.34m, -3.33m], PrecisionRounding.Shares(-10m, [1m, 1m, 1m]));
+        Assert.Equal([0.01m, 0.0133m], PrecisionRounding.Shares(0.0233m, [1m, 1m]));
+        Assert.Equal([6m, 0m, 4m], PrecisionRounding.Shares(10m, [0.6m, 0.0001m, 0.3999m]));
+        // Ieșirea pe mai multe loturi: cantitățile au minus, valoarea e pozitivă.
+        Assert.Equal([40m, 60m], PrecisionRounding.Shares(100m, [-4m, -6m]));
+        var serials = PrecisionRounding.Shares(4m, [.. Enumerable.Repeat(1m, 1000)]);
+        Assert.Equal((4m, 400, 0.01m), (serials.Sum(), serials.Count(s => s > 0m), serials.Max()));
+    }
 }

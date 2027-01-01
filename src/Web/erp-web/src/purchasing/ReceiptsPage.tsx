@@ -362,7 +362,7 @@ function ReceiptWizard({ kind, onClose }: { readonly kind: Wizard; readonly onCl
       <div className="form-row">
         <label className="stacked">
           {t('purch.receipt.wizard.warehouse')}
-          <WarehouseSelect allowAll={false} value={warehouseId} onChange={setWarehouseId} />
+          <WarehouseSelect allowAll={false} value={warehouseId} onChange={setWarehouseId} label={t('purch.receipt.wizard.warehouse')} />
           <span className="muted small">{t('purch.receipt.wizard.warehouseHint')}</span>
         </label>
         {isNote && (

@@ -155,6 +155,12 @@ public sealed record StockMovementRequest(long SourceLineId, byte SourceRole, st
     decimal QtyBase, decimal? InboundUnitCost, int? LotId, string? NewLotCode, DateOnly? ExpiryDate, int? SerialId, int? CostCenterId, int? ProjectId,
     int? ReasonId)
 {
+    /// <summary>
+    /// Valoarea in lei (pozitiva) a miscarii cu InboundUnitCost dat, cand documentul o stie: intrarea (linia NIR-ului) si returul la furnizor (valoarea cu care a intrat marfa).
+    /// Se posteaza intocmai, impartita dupa cantitate cand iesirea fara lot ia din mai multe loturi; fara ea, valoarea e cantitatea × InboundUnitCost, rotunjita.
+    /// </summary>
+    public decimal? InboundAmount { get; init; }
+
     /// <summary>Lotul dat prin eticheta interna (CkuUid), alternativa la LotId (S4 6).</summary>
     public Guid? CkuUid { get; init; }
 
@@ -218,7 +224,8 @@ public sealed record StockReversalRequest(int CompanyId, string SourceModule, lo
     public string? SourceDocumentType { get; init; }
 }
 
-public sealed record PostedMovementDto(long MovementId, long SourceLineId, decimal QtyBase, decimal UnitCost, decimal CostAmount, bool IsForcedNegative);
+public sealed record PostedMovementDto(long MovementId, long SourceLineId, decimal QtyBase, decimal UnitCost, decimal CostAmount, bool IsForcedNegative, int? LotId = null,
+    int? SerialId = null);
 
 public sealed record StockPostingResult(IReadOnlyList<PostedMovementDto> Movements);
 

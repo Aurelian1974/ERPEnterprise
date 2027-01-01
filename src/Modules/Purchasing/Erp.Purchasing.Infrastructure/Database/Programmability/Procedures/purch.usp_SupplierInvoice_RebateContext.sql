@@ -21,7 +21,7 @@ BEGIN
     --     toleranta (Result 2) si acceptarea pretului (Result 4 cu Decision 1); in rest ramane.
     --   NonStockAssetKind = felul de imobilizare al liniei (reducerea ei scade 231, nu costul marfii; R214); FromReceipt = 1: linia vine din NIR.
     -- Al doilea set: randurile de urmarire ale marfii receptionate din fiecare linie, tintele corectiei de cost (CA): linia de NIR din care vine linia de factura si
-    -- liniile de NIR facute din ea (factura sosita inaintea marfii).
+    -- liniile de NIR facute din ea (factura sosita inaintea marfii), in ordinea in care s-a impartit si valoarea lor la intrare (linia de NIR, Seq).
     -- Cifrele: SupplierInvoice.[Status] 3, SupplierReturn.[Status] 3, GoodsReceipt.[Status] 3 = validat; DocKind 3 = nota de credit; IsInternalReversal 0 = nota primita
     -- de la furnizor; CreditReason 3 = reducere de pret; Result 2 = in toleranta, 3 = diferenta de cantitate, 4 = diferenta de pret; Decision 1 = acceptata;
     -- core.DocumentLink.State 2 = legatura activa; NonStockAssetKind 0 = linie obisnuita, 1 = mijloc fix, 2 = investitie in curs.
@@ -147,5 +147,5 @@ BEGIN
     JOIN purch.GoodsReceipt AS g ON g.Id = gl.ReceiptId AND g.CompanyId = @CompanyId AND g.[Status] = 3
     JOIN purch.GoodsReceiptLineTracking AS t ON t.LineId = gl.Id
     WHERE t.QtyBase > 0
-    ORDER BY InvoiceLineId, TrackingId;
+    ORDER BY x.InvoiceLineId, t.LineId, t.Seq;
 END;

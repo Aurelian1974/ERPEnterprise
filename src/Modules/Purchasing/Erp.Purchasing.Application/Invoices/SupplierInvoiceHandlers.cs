@@ -2,6 +2,7 @@ using System.Globalization;
 using Erp.Core.Contracts;
 using Erp.Finance.Contracts.Accounting;
 using Erp.Finance.Contracts.Settlement;
+using Erp.Inventory.Contracts;
 using Erp.Purchasing.Application.Import;
 using Erp.Purchasing.Application.Orders;
 using Erp.Purchasing.Application.Receipts;
@@ -54,7 +55,7 @@ public static class InvoiceDocs
 /// furnizorului în toleranță (53406), data contabilă în luna deschisă, cursul BNR și scadența.
 /// </summary>
 public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisionService precision, IExchangeRateProvider rates, IPeriodLock periods,
-    IPurchaseSettingsProvider settings, ICurrentContext context)
+    IPurchaseSettingsProvider settings, ITransactionTypeService transactions, IWarehouseLookup warehouses, ICurrentContext context)
 {
     /// <summary>
     /// Tipul de operațiune fiscală propus (A5 4.7): furnizorul din UE sau din afara ei, taxarea inversă internă (<paramref name="reverseCharge"/>, din e-Factura),
@@ -100,6 +101,17 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         IReadOnlyList<InvoiceLineDraft> drafts, IReadOnlyList<InvoiceVatInput>? vatInputs, byte[]? rowVersion, CancellationToken ct,
         (decimal Rate, DateOnly? RateDate)? correctedInvoiceRate = null, bool? correctedOnCollection = null)
     {
+        if (header.WarehouseId is not null)
+        {
+            var transaction = await transactions.GetAsync(transactionTypeId, ct).ConfigureAwait(false);
+            if (!string.Equals(transaction.Behavior, InvoiceReceiptService.Behavior, StringComparison.Ordinal))
+            {
+                throw new ErpException(ErpErrorKind.Validation, "PURCH_INVALID_DATA", $"Gestiunea se alege numai pe factura cu recepție; tranzacția {transaction.Code} nu face NIR-ul.");
+            }
+
+            await ReceiptWarehouses.EnsureOfCompanyAsync(warehouses, context.CompanyId, [header.WarehouseId], ct).ConfigureAwait(false);
+        }
+
         var info = await precision.ResolveAsync(context.CompanyId, null, null, ct).ConfigureAwait(false);
         // Nota de credit din factură (FS-FF) ia cursul facturii corectate, nu al zilei ei (R210): altfel aceeași marfă ar avea altă valoare în lei la întoarcere.
         var rate = currency == "RON" ? 1m
@@ -172,7 +184,7 @@ public sealed class SupplierInvoiceBuilder(ISupplierInvoiceStore store, IPrecisi
         var due = header.DueDate ?? header.DocumentDate.AddDays(partner.PaymentTermDays ?? 30);
         return new InvoiceSave(id, kind, transactionTypeId, partner.PartnerId, header.SupplierDocNo.Trim(), header.DocumentDate, header.ReceivedDate, accountingDate, currency, rate,
             rateDate, correctedOnCollection ?? partner.VatOnCollection, header.EInvoiceStatus ?? (string.Equals(partner.CountryCode, "RO", StringComparison.Ordinal) ? (byte)5 : (byte)0),
-            header.EInvoiceIndexNo, header.SupplierTotalAmount, header.CostCenterId, header.ProjectId, null, null, header.Notes?.Trim(), netTotal, vatTotal,
+            header.EInvoiceIndexNo, header.SupplierTotalAmount, header.CostCenterId, header.ProjectId, header.WarehouseId, null, header.Notes?.Trim(), netTotal, vatTotal,
             saved.Sum(l => l.NetAmountRon), supplierVat.Sum(l => l.VatAmountRon), saved, vat, [new InvoiceScheduleSave(1, due, netTotal + vatTotal)], rowVersion);
     }
 
@@ -358,7 +370,8 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
             }
         }
 
-        var save = await builder.BuildAsync(request.Id, kind, transaction.Id, partner, currency, request.Header, drafts, request.Vat,
+        var header = request.Header with { WarehouseId = request.Header.WarehouseId ?? existing?.Header.WarehouseId };
+        var save = await builder.BuildAsync(request.Id, kind, transaction.Id, partner, currency, header, drafts, request.Vat,
             request.RowVersion, cancellationToken, correctedRate, correctedOnCollection).ConfigureAwait(false);
 
         if (creditReason == CreditNoteReason.PriceRebate)
@@ -451,7 +464,7 @@ internal sealed class SaveSupplierInvoiceHandler(ISupplierInvoiceStore store, IP
 internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store, IPurchaseDocumentLock documents, SupplierInvoiceBuilder builder, IDocumentLinkService links,
     INumberSeriesService numbers, IPurchaseSettingsProvider settingsProvider, IPurchaseSettingsStore settingsStore, IPeriodLock periods, SourceStateRefresher refresher, InvoiceMatching matching,
     IStockLedger ledger, IOutbox outbox, InvoiceTradeService trade, PriceRebates rebates, InvoiceCorrections corrections, AssetLineRegister register, AssetLineRest rest,
-    Suppliers.SupplierBlockGuard blocks, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
+    Suppliers.SupplierBlockGuard blocks, InvoiceReceiptService receipts, IPrecisionService precision, ICurrentContext context, TimeProvider time, IAuditScope audit)
     : ICommandHandler<ValidateSupplierInvoice, SupplierInvoiceValidated>
 {
     public async Task<SupplierInvoiceValidated> Handle(ValidateSupplierInvoice request, CancellationToken cancellationToken)
@@ -476,11 +489,7 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         bool? traced = null;
         async Task<bool> TracedAsync() => traced ??= await store.AreSourcesValidatedAsync(companyId, h.Id, cancellationToken).ConfigureAwait(false);
 
-        if (!partner.IsActive || !partner.IsSupplier)
-        {
-            throw InvoiceErrors.Conflict(InvoiceErrorCodes.SupplierInvalid, "Furnizorul este inactiv sau nu mai are rolul de furnizor.");
-        }
-
+        InvoiceErrors.RequireActiveSupplier(partner);
         if (blocksApply && partner.IsBlocked && !await TracedAsync().ConfigureAwait(false))
         {
             throw Suppliers.SupplierBlockGuard.SupplierBlockedInCompany(partner.BlockReason);
@@ -491,6 +500,8 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
         {
             throw Suppliers.SupplierBlockGuard.SupplierBlocked(partnerBlock);
         }
+
+        var receiptInput = await receipts.PrepareAsync(invoice, request.Receipt, cancellationToken).ConfigureAwait(false);
 
         // Nota de credit (R210): motivul și limitele se verifică din nou, pe sursele blocate la începutul comenzii; ciorna dinaintea regulii sau cu sursele schimbate
         // între timp se oprește aici. Linia de imobilizare preluată între timp în registru oprește și ea nota (50046, R214).
@@ -664,12 +675,22 @@ internal sealed class ValidateSupplierInvoiceHandler(ISupplierInvoiceStore store
                 h.CreditReason == CreditNoteReason.PriceRebate, number, cancellationToken).ConfigureAwait(false);
         }
 
-        audit.Describe("Purch.SupplierInvoice", h.Id, new { Number = number, validated.Header.TotalAmountRon, Warnings = warnings.Count, MatchStatus = matchStatus, blockReason });
-        return new SupplierInvoiceValidated(h.Id, number, validated.Header.TotalAmountRon, validated.Header.PaymentBlockReason, warnings, validated.Header.RowVersion);
+        // Factura cu recepție (4.8 pasul 3): NIR-ul ei, la sfârșit, ca nota facturii să fie aceeași ca atunci când NIR-ul se face separat (408 = 401, apoi 371 = 408).
+        (GoodsReceiptValidated Receipt, byte[] InvoiceVersion)? received = receiptInput is null ? null
+            : await receipts.CreateAsync(validated, receiptInput, cancellationToken).ConfigureAwait(false);
+        if (received is { Receipt: var receipt })
+        {
+            audit.Describe("Purch.GoodsReceipt", receipt.Id, new { receipt.Number, receipt.NetAmountRon, FromInvoice = number });
+        }
+
+        audit.Describe("Purch.SupplierInvoice", h.Id, new { Number = number, validated.Header.TotalAmountRon, Warnings = warnings.Count, MatchStatus = matchStatus, blockReason,
+            Receipt = received?.Receipt.Number });
+        return new SupplierInvoiceValidated(h.Id, number, validated.Header.TotalAmountRon, validated.Header.PaymentBlockReason, warnings,
+            received?.InvoiceVersion ?? validated.Header.RowVersion, received?.Receipt.Id, received?.Receipt.Number);
     }
 }
 
-internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, IDocumentLinkService links, IEInvoiceInboxStore inbox, ICurrentContext context,
+internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, IDocumentLinkService links, InboxProcessor inbox, ICurrentContext context,
     IAuditScope audit)
     : ICommandHandler<CancelSupplierInvoice, bool>
 {
@@ -679,7 +700,7 @@ internal sealed class CancelSupplierInvoiceHandler(ISupplierInvoiceStore store, 
         await store.CancelAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
         await links.DeactivateAsync(new DocumentRef(PurchaseDocumentTypes.Module, InvoiceDocs.DocumentType(invoice.Header.DocKind), request.Id), cancellationToken)
             .ConfigureAwait(false);
-        await inbox.ReopenForInvoiceAsync(context.CompanyId, request.Id, context.UserId, cancellationToken).ConfigureAwait(false);
+        await inbox.ReopenAsync(request.Id, cancellationToken).ConfigureAwait(false);
         audit.Describe("Purch.SupplierInvoice", request.Id, new { Cancelled = true });
         return true;
     }

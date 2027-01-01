@@ -166,11 +166,12 @@ public sealed class CostRecalculator(ICostRecalcStore store, IOutbox outbox, ICu
             // Intrarea simpla se reface la valoarea scrisa; intrarea tinta a unui CA, la valoarea scrisa plus suma adaugata (S3 3.3).
             var plainInbound = counter is null && reversal is null && m.QtyBase > 0;
             decimal? extra = plainInbound && added.Remove(m.Id, out var delta) ? delta : null;
-            // Returul la furnizor iese la costul impus scris pe miscare (S3 3.2), si la recalculare.
+            // Returul la furnizor iese la costul si valoarea scrise pe miscare (S3 3.2), si la recalculare.
             var imposedOut = counter is null && reversal is null && m.QtyBase < 0
                 && string.Equals(m.SourceDocumentType, SupplierReturnDocumentType, StringComparison.Ordinal);
             results[m.Id] = CostEngine.Apply(state, new CostLine(row, m.QtyBase, m.MovementDate, m.PostingSeq,
-                (plainInbound && extra is null) || imposedOut ? m.UnitCost : null, counter, reversal, plainInbound ? m.CostAmount + (extra ?? 0) : null), amounts);
+                (plainInbound && extra is null) || imposedOut ? m.UnitCost : null, counter, reversal,
+                plainInbound ? m.CostAmount + (extra ?? 0) : imposedOut ? -m.CostAmount : null), amounts);
         }
 
         while (methods.Count > 0)

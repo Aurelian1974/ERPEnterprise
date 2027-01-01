@@ -200,6 +200,10 @@ public sealed class SupplierInvoiceStore(IDbSession session) : ISupplierInvoiceS
             CompanyId = companyId, InvoiceId = invoiceId, MatchId = matchId, Decision = (byte)decision, Reason = reason, LandedCostId = landedCostId, ActorId = userId,
         }, ct)).ConfigureAwait(false);
 
+    public Task<byte[]> SetReceiptAsync(int companyId, long id, long receiptId, int userId, CancellationToken ct) =>
+        session.Connection.QuerySingleAsync<byte[]>(session.Proc("purch.usp_SupplierInvoice_SetReceipt",
+            new { CompanyId = companyId, Id = id, ReceiptId = receiptId, UserId = userId }, ct));
+
     public Task SetPaymentBlockAsync(int companyId, long invoiceId, byte? reason, CancellationToken ct) =>
         session.Connection.ExecuteAsync(session.Proc("purch.usp_SupplierInvoice_SetBlock", new { CompanyId = companyId, InvoiceId = invoiceId, Reason = reason }, ct));
 

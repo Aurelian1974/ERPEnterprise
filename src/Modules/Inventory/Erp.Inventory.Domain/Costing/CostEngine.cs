@@ -103,7 +103,7 @@ public sealed record CostReversal(decimal OriginalAmount, IReadOnlyList<(CostLay
 
 /// <summary>
 /// O miscare de costat: cantitatea cu semn, data, ordinea, costul intrarii din sursa si, dupa caz, perechea transferului sau stornarea.
-/// InboundAmount fixeaza valoarea intrarii (la recalculare, valoarea scrisa, eventual cu costul adaugat al unui document CA, S3 3.3).
+/// InboundAmount fixeaza valoarea intrarii (la recalculare, valoarea scrisa, eventual cu costul adaugat al unui document CA, S3 3.3) sau a iesirii cu cost impus.
 /// </summary>
 public sealed record CostLine(int Row, decimal Qty, DateOnly Date, long Seq, decimal? InboundUnitCost, CostCounter? Counter = null, CostReversal? Reversal = null,
     decimal? InboundAmount = null);
@@ -431,7 +431,7 @@ public static class CostEngine
     /// </summary>
     private static CostLineResult ImposedOut(CostKeyState key, CostLine line, decimal qty, decimal imposedUnit, PrecisionInfo amounts)
     {
-        var amount = -Money(qty * imposedUnit, amounts);
+        var amount = -(line.InboundAmount ?? Money(qty * imposedUnit, amounts));
         var adjustments = new List<CostAdjustmentResult>();
         if (!Layered(key))
         {
@@ -475,7 +475,7 @@ public static class CostEngine
         decimal negativeValue = 0;
         if (remaining > 0)
         {
-            negativeValue = -Money(remaining * imposedUnit, amounts);
+            negativeValue = remaining == qty ? amount : -Money(remaining * imposedUnit, amounts);
             var layer = new CostLayerState
             {
                 Ref = key.NextRef++, LayerDate = line.Date, Seq = line.Seq, QtyIn = 0, QtyRemaining = -remaining, ValueRemaining = negativeValue,

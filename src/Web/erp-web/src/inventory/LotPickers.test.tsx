@@ -30,6 +30,19 @@ it('lista are gestiunile active și pe cea aleasă, chiar dezactivată', async (
   expect(within(select).queryByRole('option', { name: /^ALTA/ })).toBeNull();
 });
 
+// R313: eticheta vizibilă a câmpului e și numele citit de cititorul de ecran.
+it('gestiunea cu etichetă proprie se citește cu ea, nu „Gestiune”', () => {
+  const label = t('purch.inbox.receive');
+  showScreen(
+    <label>
+      {label}
+      <WarehouseSelect value={undefined} onChange={() => undefined} label={label} />
+    </label>,
+    { reads: { '/api/inventory/warehouses': { warehouses } } },
+  );
+  expect(screen.getByRole('combobox', { name: label })).toBeInTheDocument();
+});
+
 const variant = (id: number, code: string, name: string, isStockable: boolean) => ({ id, code, name, itemId: id * 10, baseUomCode: 'buc', isStockable });
 const pen = variant(1, 'PIX', 'Pix', true);
 const paper = variant(2, 'RECH', 'Rechizite', false);

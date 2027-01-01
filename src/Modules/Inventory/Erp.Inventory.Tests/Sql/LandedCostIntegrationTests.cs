@@ -91,10 +91,10 @@ public sealed class LandedCostIntegrationTests : InventoryTestBase, IClassFixtur
     }
 
     /// <summary>Returul la furnizor, la costul impus al NIR-ului, cu documentul după care îl recunoaște recalcularea.</summary>
-    private async Task<long> Return(DateOnly date, int warehouse, int variant, decimal qty, decimal cost, long? document = null) =>
+    private async Task<long> Return(DateOnly date, int warehouse, int variant, decimal qty, decimal cost, long? document = null, decimal? amount = null) =>
         (await InTransaction(sp => sp.GetRequiredService<IStockLedger>().PostAsync(new StockPostingRequest(Database.CompanyId, "Purchasing", "Purchasing.SupplierReturn",
-            document ?? Interlocked.Increment(ref nextSource), "RT", date, date, null, false, [Line("RETURN_TO_SUPPLIER", warehouse, variant, -qty, cost)]), Ct)))
-            .Movements[0].MovementId;
+            document ?? Interlocked.Increment(ref nextSource), "RT", date, date, null, false, [Line("RETURN_TO_SUPPLIER", warehouse, variant, -qty, cost) with { InboundAmount = amount }]),
+            Ct))).Movements[0].MovementId;
 
     private Task Reverse(string module, string type, long document) => InTransaction(sp => sp.GetRequiredService<IStockLedger>().ReverseAsync(
         new StockReversalRequest(Database.CompanyId, module, document, null, Today, type, Interlocked.Increment(ref nextSource), "ST"), Ct));
@@ -108,6 +108,24 @@ public sealed class LandedCostIntegrationTests : InventoryTestBase, IClassFixtur
     {
         Permissions.Add(Application.InventoryPermissions.CostRecalculate);
         return Send(new Application.Movements.RecalculateCost(warehouse, null, variant, null));
+    }
+
+    /// <summary>Valoarea dată de document (R313), la intrare și la retur, rămâne și după recalculare: 24.000 × 0,833333 ar scoate 19.999,99 din 20.000,00 lei.</summary>
+    [Theory]
+    [Trait("Criteriu", "R313")]
+    [InlineData(ValuationMethod.Fifo)]
+    [InlineData(ValuationMethod.WeightedAverage)]
+    public async Task The_amount_given_by_the_document_survives_the_recalculation(ValuationMethod method)
+    {
+        var warehouse = await NewDepot();
+        var variant = await Variant(method);
+        await Post(Today.AddDays(-3), Line("RECEIPT_PURCHASE", warehouse, variant, 24_000, 0.833333m) with { InboundAmount = 20_000m });
+        var back = await Return(Today.AddDays(-2), warehouse, variant, 24_000, 0.833333m, amount: 20_000m);
+        await AssertValue(0m, warehouse, variant);
+
+        Assert.Equal(0, await Recalculate(warehouse, variant));
+        Assert.Equal((-20_000m, string.Empty), (await Cost(back), await InStock(back)));
+        await AssertValue(0m, warehouse, variant);
     }
 
     /// <summary>

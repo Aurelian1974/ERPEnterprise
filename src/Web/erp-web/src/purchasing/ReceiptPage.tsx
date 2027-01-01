@@ -2,10 +2,9 @@ import { decimalOf } from '../format/money';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { withShownRows } from '../api/problem';
 import { useCurrentUser } from '../api/session';
-import { DateInput } from '../components/DateInput';
 import { ErrorBanner } from '../components/Field';
 import { unsavedChanges, type DiscardScope } from '../components/UnsavedChanges';
 import { ACTION_FORM, useActionForm } from '../components/useActionForm';
@@ -31,6 +30,7 @@ import { dateTimeText } from './OrderPage';
 import { moneyText } from './ordersApi';
 import { priceText, qtyText } from './pricesApi';
 import { invalidOptional, parseDecimal, problemText } from './purchasingApi';
+import { TrackingRows, trackingInput, type TrackingDraft } from './TrackingRows';
 import {
   DECISION_LABEL,
   DISCREPANCY_LABEL,
@@ -61,7 +61,6 @@ import {
   type ReceiptDetail,
   type ReceiptLine,
   type ReceiptReportMember,
-  type ReceiptTrackingInput,
   type SaveReceipt,
 } from './receiptsApi';
 import { LoadError } from '../components/LoadError';
@@ -114,16 +113,6 @@ export function ReceiptPage() {
   return <ReceiptScreen>{(receipt) => <ReceiptBody key={receipt.header.id} receipt={receipt} />}</ReceiptScreen>;
 }
 
-interface TrackingDraft {
-  readonly key: string;
-  readonly seq: number | null;
-  readonly qty: string;
-  readonly lot: string;
-  readonly production: string;
-  readonly expiry: string;
-  readonly serial: string;
-  readonly gs1: string | null;
-}
 interface LineDraft {
   readonly counted: string;
   readonly refused: string;
@@ -133,8 +122,6 @@ interface LineDraft {
   readonly tracking: readonly TrackingDraft[];
 }
 
-let nextKey = 1;
-const newKey = () => `n${nextKey++}`;
 const nz = (text: string) => (text.trim() === '' ? null : text.trim());
 
 function draftOfLine(receipt: ReceiptDetail, line: ReceiptLine): LineDraft {
@@ -186,17 +173,6 @@ export function toSaveReceipt(receipt: ReceiptDetail, drafts: LineDrafts, canEdi
       const counted = parseDecimal(d.counted);
       const refused = parseDecimal(d.refused);
       const price = parseDecimal(d.price);
-      // Rândul nou primește un număr nefolosit: numărul după poziție l-ar repeta pe al unui rând păstrat, dacă altul s-a șters înaintea lui.
-      let lastSeq = Math.max(0, ...d.tracking.map((x) => x.seq ?? 0));
-      const tracking: ReceiptTrackingInput[] = d.tracking.map((x) => ({
-        seq: x.seq ?? ++lastSeq,
-        qty: decimalOf(Number.isNaN(parseDecimal(x.qty)) ? 0 : parseDecimal(x.qty)),
-        lotCode: nz(x.lot),
-        productionDate: nz(x.production),
-        expiryDate: nz(x.expiry),
-        serialNo: nz(x.serial),
-        gs1Raw: x.gs1,
-      }));
       return {
         id: l.id,
         itemVariantId: l.itemVariantId,
@@ -211,7 +187,7 @@ export function toSaveReceipt(receipt: ReceiptDetail, drafts: LineDrafts, canEdi
         closeSourceRemainder: d.closeRest,
         overToleranceReason: nz(d.reason),
         notes: l.notes,
-        tracking: tracking.length === 0 ? null : tracking,
+        tracking: d.tracking.length === 0 ? null : trackingInput(d.tracking),
       };
     }),
   };
@@ -762,8 +738,6 @@ function LineRows({
   // Cat se editeaza, acceptatul urmeaza pe loc numaratul si refuzatul; serverul il recalculeaza oricum la salvare.
   const accepted = (editable && !blind ? acceptedOf(draft.counted, draft.refused) : null) ?? line.acceptedQty;
   const colSpan = 3 + (canRecount ? 1 : 0) + (blind ? 1 : 5) + (hidePrices ? 0 : 2);
-  const setTracking = (index: number, patch: Partial<TrackingDraft>) =>
-    onChange({ tracking: draft.tracking.map((x, i) => (i === index ? { ...x, ...patch } : x)) });
   return (
     <>
       <tr className={line.isReversed ? 'muted' : different ? 'row-warn' : ''}>
@@ -838,82 +812,7 @@ function LineRows({
       {(draft.tracking.length > 0 || editable) && !blind && (
         <tr className="tracking-row">
           <td colSpan={colSpan}>
-            <div className="tracking-panel">
-              <div className="small muted tracking-title">{t('purch.receipt.tracking')}</div>
-              {draft.tracking.length > 0 && (
-                <div className="tracking-grid tracking-head" aria-hidden="true">
-                  <span>{t('purch.receipt.tr.lot')}</span>
-                  <span>{t('purch.receipt.tr.production')}</span>
-                  <span>{t('purch.receipt.tr.expiry')}</span>
-                  <span>{t('purch.receipt.tr.serial')}</span>
-                  <span className="num">{t('purch.receipt.tr.qty')}</span>
-                  <span />
-                </div>
-              )}
-              {draft.tracking.map((x, i) => (
-                <div className="tracking-grid" key={x.key}>
-                  {editable ? (
-                    <>
-                      <input
-                        className="cell-input"
-                        value={x.lot}
-                        maxLength={60}
-                        aria-label={t('purch.receipt.tr.lot')}
-                        onChange={(e) => setTracking(i, { lot: e.target.value })}
-                      />
-                      <DateInput value={x.production} aria-label={t('purch.receipt.tr.production')} onChange={(v) => setTracking(i, { production: v })} />
-                      <DateInput value={x.expiry} aria-label={t('purch.receipt.tr.expiry')} onChange={(v) => setTracking(i, { expiry: v })} />
-                      <input
-                        className="cell-input"
-                        value={x.serial}
-                        maxLength={60}
-                        aria-label={t('purch.receipt.tr.serial')}
-                        onChange={(e) => setTracking(i, { serial: e.target.value })}
-                      />
-                      <input
-                        className="cell-input num"
-                        inputMode="decimal"
-                        value={x.qty}
-                        aria-label={t('purch.receipt.tr.qty')}
-                        onChange={(e) => setTracking(i, { qty: e.target.value })}
-                      />
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={t('purch.receipt.tr.remove')}
-                        onClick={() => onChange({ tracking: draft.tracking.filter((_, k) => k !== i) })}
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span>{x.lot || '—'}</span>
-                      <span>{x.production === '' ? '—' : isoToRo(x.production)}</span>
-                      <span>{x.expiry === '' ? '—' : isoToRo(x.expiry)}</span>
-                      <span>{x.serial || '—'}</span>
-                      <span className="num">{x.qty}</span>
-                      <span />
-                    </>
-                  )}
-                </div>
-              ))}
-              {editable && (
-                <button
-                  type="button"
-                  className="link-button"
-                  onClick={() =>
-                    onChange({
-                      tracking: [
-                        ...draft.tracking,
-                        { key: newKey(), seq: null, qty: draft.counted, lot: '', production: '', expiry: '', serial: '', gs1: null },
-                      ],
-                    })
-                  }
-                >
-                  <Plus size={14} /> {t('purch.receipt.tr.add')}
-                </button>
-              )}
+            <TrackingRows rows={draft.tracking} editable={editable} qty={draft.counted} onChange={(tracking) => onChange({ tracking })}>
               {editable && receipt.sources.some((s) => s.lineId === line.id) && (
                 <div className="muted small">
                   {t('purch.receipt.sources', {
@@ -924,7 +823,7 @@ function LineRows({
                   })}
                 </div>
               )}
-            </div>
+            </TrackingRows>
           </td>
         </tr>
       )}

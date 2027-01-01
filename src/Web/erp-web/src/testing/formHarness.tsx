@@ -46,7 +46,8 @@ const unlocked: string[] = [];
 afterEach(() => {
   expect(unlocked.splice(0), 'scrieri fără useExclusive').toEqual([]);
 });
-const write = (method: string) => async (path: string, init?: { body?: unknown; signal?: AbortSignal }) => {
+/** Răspunsul dat ca funcție primește cererea întreagă, cu parametrii din adresă. */
+const write = (method: string) => async (path: string, init?: { body?: unknown; signal?: AbortSignal; params?: unknown }) => {
   writes.push({ call: `${method} ${path}`, body: init?.body });
   // Previzualizarile (usePreview) trimit un semnal de abandon si nu salveaza nimic.
   if (!screenLock.isLocked() && init?.signal === undefined) {
@@ -56,7 +57,7 @@ const write = (method: string) => async (path: string, init?: { body?: unknown; 
     return { error: { detail: 'Refuzat de server.' }, response: new Response(null, { status: 409 }) };
   }
   const found = path in writeAnswers ? writeAnswers[path] : savedAnswer;
-  return answer(typeof found === 'function' ? await (found as () => unknown)() : found);
+  return answer(typeof found === 'function' ? await (found as (init: unknown) => unknown)(init) : found);
 };
 
 export const clientMock = { api: { GET: read, POST: write('POST'), PUT: write('PUT'), DELETE: write('DELETE'), PATCH: write('PATCH') } };

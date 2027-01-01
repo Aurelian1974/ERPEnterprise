@@ -152,7 +152,7 @@ describe('articolul nou din linia e-Facturii', () => {
   it('cu altă unitate decât cea de pe linie, marfa rămâne aleasă și așteaptă confirmarea UM-ului', async () => {
     await show({ lines: [line(1, { uneceCode: 'XBX' })] });
     await save(await openNew());
-    expect(await screen.findByText(t('purch.inbox.match.checkUom', { units: 'XBX' }))).toBeInTheDocument();
+    expect(await screen.findByText(t('purch.inbox.match.checkUom', { unit: 'XBX' }))).toBeInTheDocument();
     expect(writes.map((w) => w.call)).toEqual([`POST ${ITEMS}`]);
     expect(chosen()).toBe('A-90 · Brânză');
     await expectDirty();
@@ -160,11 +160,18 @@ describe('articolul nou din linia e-Facturii', () => {
     await waitFor(() => expect(writes.at(-1)).toMatchObject({ call: `POST ${MATCH}`, body: { itemVariantId: 91, uomId: 4 } }));
   });
 
+  it('marfa din linii în unități diferite așteaptă alegerea UM-ului, cu motivul ei', async () => {
+    await show({ lines: [line(1), line(2, { uneceCode: 'XBX' })] });
+    await save(await openNew());
+    expect(await screen.findByText(t('purch.inbox.match.err.mixedUom'))).toBeInTheDocument();
+    expect(writes.map((w) => w.call)).toEqual([`POST ${ITEMS}`]);
+  });
+
   it('unitatea pe care furnizorul o folosește altfel: marfa nu intră la bucată în locul baxului, nici când potrivirea nu se ține minte', async () => {
     await show({ lines: [line(1, { uneceCode: 'KGM', supplierUomId: 2 })] });
     fireEvent.click(screen.getByLabelText(t('purch.inbox.match.remember')));
     await save(await openNew());
-    expect(await screen.findByText(t('purch.inbox.match.checkUom', { units: 'KGM = bax' }))).toBeInTheDocument();
+    expect(await screen.findByText(t('purch.inbox.match.checkUom', { unit: 'KGM = bax' }))).toBeInTheDocument();
     expect(bodies()).toEqual([[`POST ${ITEMS}`, expect.objectContaining({ barcode: null })]]);
   });
 
@@ -269,7 +276,7 @@ describe('articolul nou din linia e-Facturii', () => {
     fireEvent.change(screen.getByLabelText(t('purch.inbox.match.how')), { target: { value: 'pattern' } });
     fireEvent.change(screen.getByLabelText(t('purch.cat.rule.pattern')), { target: { value: '' } });
     await save(await openNew());
-    expect(await screen.findByText(t('purch.inbox.match.checkUom', { units: 'XBX' }))).toBeInTheDocument();
+    expect(await screen.findByText(t('purch.inbox.match.checkUom', { unit: 'XBX' }))).toBeInTheDocument();
     expect(screen.getByText(t('purch.inbox.match.err.pattern'))).toBeInTheDocument();
     expect(writes.map((w) => w.call)).toEqual([`POST ${ITEMS}`]);
   });

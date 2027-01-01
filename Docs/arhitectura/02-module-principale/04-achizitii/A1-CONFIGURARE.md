@@ -128,7 +128,7 @@ Comportamentele sunt scrise în cod (`ITransactionBehavior`, Nucleu §3.6.5) și
 Note la tabel:
 
 - „Permisă” înseamnă că tranzacția acceptă `OverTolerancePct` > 0. Valoarea implicită vine din setările firmei (3.7) și se poate schimba pe tranzacție. „Interzisă” înseamnă că toleranța e forțată la 0: nu se returnează și nu se stornează mai mult decât s-a primit sau s-a facturat.
-- `FF-REC` (D2) e singura tranzacție care creează două documente într-o singură tranzacție SQL: factura și NIR-ul ei, legate pe linii. Validarea facturii validează și NIR-ul, deci stocul intră la data recepției de pe factură. Fluxul complet e în A5.
+- `FF-REC` (D2) e singura tranzacție care creează două documente într-o singură tranzacție SQL: factura și NIR-ul ei, legate pe linii. Validarea facturii validează și NIR-ul, deci stocul intră la data dată de `ReceiptDateRule` (§3.7). Până la R289 nu preia marfă din comandă (R313). Fluxul complet e în A5 §4.3.
 - Legătura „comandă → aviz → NIR” păstrează comanda ca sursă indirectă: NIR-ul din aviz consumă grupul `RECEIVE` pe liniile comenzii, prin legătura avizului, ca rămasul de primit pe comandă să fie corect oricare ar fi drumul.
 - Tranzacțiile de plată (o plată pe o factură de furnizor) sunt ale Finanțelor (F1, F2, F3), cu sursa pe antet (`Level` = 2, valoare).
 

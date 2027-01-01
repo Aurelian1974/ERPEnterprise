@@ -40,7 +40,7 @@ BEGIN
     -- @Schedule = JSON {Seq, DueDate, Amount}. Valorile le calculeaza handlerul (SP-13); liniile, cotele si scadentele se inlocuiesc integral. Numarul furnizorului e obligatoriu,
     -- dublura (acelasi numar normalizat, furnizor, tip, an fiscal, fara facturile anulate si stornarile interne): 53401. Factura care nu e ciorna: 53403; linie fara
     -- varianta: 53404; data in viitor sau data contabila inaintea datei facturii: 53416; furnizor inactiv sau fara rol: 53407; lipsa: 53017; versiune diferita: 53014;
-    -- centru de cost sau proiect al altei firme (antet, linii, repartizari): 53015.
+    -- centru de cost sau proiect al altei firme (antet, linii, repartizari): 53015. @WarehouseId (factura cu receptie, 4.3): gestiunea firmei, verificata de handler.
     -- @AdvanceOrderId: comanda facturii de avans (A5.3, 4.9; doar la creare); linia de regularizare poarta AdvanceInvoiceId (factura de avans a firmei, 53016).
     -- @Splits = JSON {LineNumber, CostCenterId, ProjectId, Pct, Amount, AmountRon} (A5.2, repartizarea liniilor; sumele le verifica handlerul, 53408). Potrivirile ciornei
     -- se sterg odata cu liniile (handlerul le recalculeaza dupa salvare).

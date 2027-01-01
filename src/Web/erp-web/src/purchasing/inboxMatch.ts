@@ -60,16 +60,11 @@ function ourUnits(lines: readonly InboxLine[], { units }: ItemLookups): readonly
   return mapped === null ? units.filter((u) => u.uneceCode === unece).map((u) => u.id) : [mapped];
 }
 
-/** Unitățile de pe liniile alese, pentru mesaj: codul furnizorului și, când are o corespondență, unitatea noastră. */
-export const unitNames = (lines: readonly InboxLine[], { units }: ItemLookups) =>
-  [
-    ...new Set(
-      lines.map((l) => {
-        const ours = units.find((u) => u.id === l.supplierUomId)?.code;
-        return `${l.uneceCode ?? '—'}${ours === undefined ? '' : ` = ${ours}`}`;
-      }),
-    ),
-  ].join(', ');
+/** Unitatea comună a liniilor alese, pentru mesaj: codul furnizorului și, când are o corespondență, unitatea noastră. */
+export function unitName([line]: readonly InboxLine[], { units }: ItemLookups): string {
+  const ours = units.find((u) => u.id === line?.supplierUomId)?.code;
+  return `${line?.uneceCode ?? '—'}${ours === undefined ? '' : ` = ${ours}`}`;
+}
 
 /** Categoriile la care procentul din XML e cota articolului; la taxare inversă, import sau furnizor neplătitor, 0% ține de operațiune. */
 const ITEM_RATE_CATEGORIES: readonly string[] = ['S', 'Z', 'E'];
