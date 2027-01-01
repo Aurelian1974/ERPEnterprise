@@ -21,6 +21,9 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
     private static readonly DateOnly Issue = new(2026, 12, 1);
     private static readonly DateOnly Exit = new(2026, 12, 15);
 
+    /// <summary>Data plecarii: dupa ziua rularii, fiindca predarea se deschide azi si plecarea nu poate fi inaintea deschiderii (65756).</summary>
+    private static readonly DateOnly Leaving = Erp.FixedAssets.Domain.BusinessDay.Today(TimeProvider.System).AddDays(30);
+
     private Task<int> Transaction(string code) => Query<int>("SELECT Id FROM core.TransactionType WHERE Code = @Code AND CompanyId IS NULL", new { Code = code });
 
     private Task<int> Admin() => Query<int>("SELECT EmployeeId FROM core.[User] WHERE Id = @Id", new { Id = Database.AdminId });
@@ -102,7 +105,7 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
         Assert.True(locations.Single(l => l.Id == storage).IsInUseStorage);
         Assert.False(locations.Single(l => l.Id == office).IsInUseStorage);
 
-        var opened = await Send(new OpenEmployeeHandover(radu, new DateOnly(2026, 12, 31), null, "Încetare"));
+        var opened = await Send(new OpenEmployeeHandover(radu, Leaving, null, "Încetare"));
         Assert.Single((await Send(new GetEmployeeHandover(opened.Id))).Items);
 
         // O dare dupa deschidere: inchiderea e refuzata (65765) pana la adaugare; adaugarea nu dubleaza pozitiile.
@@ -152,9 +155,9 @@ public sealed class EmployeeHandoverIntegrationTests(FixedAssetsDatabase databas
         var bag = await Issued("Geantă de laptop", 150m, mihnea);
         var projector = await Asset("Videoproiector", 2_100m, mihnea);
 
-        var opened = await Send(new OpenEmployeeHandover(mihnea, new DateOnly(2026, 12, 31), ana, "Încetare"));
+        var opened = await Send(new OpenEmployeeHandover(mihnea, Leaving, ana, "Încetare"));
         Assert.Equal("FA_HANDOVER_EXISTS", (await Assert.ThrowsAnyAsync<ErpException>(() =>
-            Send(new OpenEmployeeHandover(mihnea, new DateOnly(2026, 12, 31), null, null)))).Code);
+            Send(new OpenEmployeeHandover(mihnea, Leaving, null, null)))).Code);
         var handover = await Send(new GetEmployeeHandover(opened.Id));
         Assert.StartsWith("PLP", handover.Number, StringComparison.Ordinal);
         Assert.Equal(6, handover.Items.Count);

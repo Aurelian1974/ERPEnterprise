@@ -22,6 +22,10 @@ namespace Erp.Inventory.Tests.Sql;
 public sealed class StockAccountingIntegrationTests(InventoryDatabase database) : InventoryTestBase(database), IClassFixture<InventoryDatabase>
 {
     private static readonly DateOnly Today = BusinessDay.Today(TimeProvider.System);
+
+    /// <summary>Ziua de acum <paramref name="days"/> zile, dar din anul curent: soldul contabil al concordantei porneste de la inceputul anului financiar (C3 3.4).</summary>
+    private static DateOnly DaysAgo(int days) => Today.DayOfYear > days ? Today.AddDays(-days) : new DateOnly(Today.Year, 1, 1);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static long nextSource = 1_100_000;
 
@@ -76,9 +80,9 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
         var a = await NewDepot();
         var b = await NewDepot();
         var variant = await Variant();
-        await Post(Today.AddDays(-2), false, Line("RECEIPT_PURCHASE", a, variant, 10, 10));
+        await Post(DaysAgo(2), false, Line("RECEIPT_PURCHASE", a, variant, 10, 10));
         var line = Interlocked.Increment(ref nextSource);
-        await Post(Today.AddDays(-1), false, Line("TRANSFER_OUT", a, variant, -4, source: line), Line("TRANSFER_IN", b, variant, 4, source: line, role: 2));
+        await Post(DaysAgo(1), false, Line("TRANSFER_OUT", a, variant, -4, source: line), Line("TRANSFER_IN", b, variant, 4, source: line, role: 2));
         await Post(Today, false, Line("RETURN_TO_SUPPLIER", a, variant, -1));
 
         var before = (await Reconciliation()).Where(r => r.Area == 4 && (r.KeyId == a || r.KeyId == b)).OrderBy(r => r.KeyId == b).ToList();
@@ -101,7 +105,7 @@ public sealed class StockAccountingIntegrationTests(InventoryDatabase database) 
         Permissions.UnionWith([Application.InventoryPermissions.ReconciliationExplain, Application.InventoryPermissions.ReportViewValue]);
         var warehouse = await NewDepot();
         var variant = await Variant();
-        await Post(Today.AddDays(-1), false, Line("RECEIPT_PURCHASE", warehouse, variant, 10, 10));
+        await Post(DaysAgo(1), false, Line("RECEIPT_PURCHASE", warehouse, variant, 10, 10));
         await PostEventsOf(warehouse);
         var key = warehouse.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Assert.DoesNotContain((await Check("RECONCILIATION")).Issues, i => i.DocumentRef == key);

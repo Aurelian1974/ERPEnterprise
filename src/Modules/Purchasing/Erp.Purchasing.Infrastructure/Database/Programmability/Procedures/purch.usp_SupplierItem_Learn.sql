@@ -128,12 +128,13 @@ BEGIN
         IsPreferred   bit          NOT NULL,
         IsActive      bit          NOT NULL);
 
+    -- FORCESEEK pe cheie, la ambele modificari: se blocheaza numai randurile din #Row. Parcurgerea tabelului ar astepta randurile pe care le invata alti furnizori.
     UPDATE s
     SET IsActive = 0, ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
     OUTPUT inserted.PartnerId, inserted.ItemVariantId, inserted.SupplierCode, inserted.PurchaseUomId, inserted.IsPreferred, inserted.IsActive INTO #Released
-    FROM purch.SupplierItem AS s
-    JOIN #Row AS r ON r.Id = s.Id AND r.IsTarget = 0
-    WHERE s.Source = 3 AND NOT EXISTS (SELECT 1 FROM purch.SupplierItemUnit AS u WHERE u.SupplierItemId = s.Id);
+    FROM #Row AS r
+    INNER LOOP JOIN purch.SupplierItem AS s WITH (FORCESEEK (PK_SupplierItem (Id))) ON s.Id = r.Id
+    WHERE r.IsTarget = 0 AND s.Source = 3 AND NOT EXISTS (SELECT 1 FROM purch.SupplierItemUnit AS u WHERE u.SupplierItemId = s.Id);
 
     IF EXISTS (SELECT 1 FROM purch.SupplierItem AS s JOIN #Row AS r ON r.Id = s.Id
                WHERE s.IsActive = 1 AND s.SupplierCode IS NOT NULL AND s.PurchaseUomId = @UomId AND s.ItemVariantId <> @ItemVariantId)
@@ -142,11 +143,12 @@ BEGIN
     UPDATE s
     SET SupplierName = COALESCE(s.SupplierName, l.SupplierName), SupplierNameSearch = COALESCE(s.SupplierNameSearch, l.SupplierNameSearch),
         Gtin = COALESCE(s.Gtin, l.Gtin), ModifiedAt = SYSUTCDATETIME(), ModifiedBy = @ActorId
-    FROM purch.SupplierItem AS s
-    JOIN #Row AS r ON r.Id = s.Id AND r.IsTarget = 1
+    FROM #Row AS r
+    INNER LOOP JOIN purch.SupplierItem AS s WITH (FORCESEEK (PK_SupplierItem (Id))) ON s.Id = r.Id
     JOIN #Line AS l ON l.Turn = 1 AND (l.CodeKey = r.CodeKey OR l.NameKey = r.NameKey)
-    WHERE (s.SupplierName IS NULL AND l.SupplierName IS NOT NULL) OR (s.SupplierNameSearch IS NULL AND l.SupplierNameSearch IS NOT NULL)
-       OR (s.Gtin IS NULL AND l.Gtin IS NOT NULL);
+    WHERE r.IsTarget = 1
+      AND ((s.SupplierName IS NULL AND l.SupplierName IS NOT NULL) OR (s.SupplierNameSearch IS NULL AND l.SupplierNameSearch IS NOT NULL)
+        OR (s.Gtin IS NULL AND l.Gtin IS NOT NULL));
 
     -- Randul nou intra si el in #Row, de unde unitatile isi iau randul.
     INSERT INTO purch.SupplierItem (CompanyId, PartnerId, ItemVariantId, SupplierCode, SupplierName, SupplierNameSearch, Gtin, PurchaseUomId, Source, IsActive, CreatedBy)

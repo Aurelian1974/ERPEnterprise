@@ -122,7 +122,11 @@ public sealed class RegisterReportIntegrationTests(FixedAssetsDatabase database)
         Assert.Equal(Amount(after.Total.GrossClosing), after.AccountRows.Sum(r => Amount(r.GrossClosing)));
         Assert.Equal(Amount(after.Total.DepreciationClosing), after.AccountRows.Sum(r => Amount(r.DepreciationClosing)));
         Assert.Contains(after.Checks, c => c.Kind == GroupBalanceCheckKinds.InUseObjects && c.AccountCode == "8035");
-        Assert.Contains(after.Checks, c => c.Kind == GroupBalanceCheckKinds.PendingIntake && c.AccountCode == "231.PRL");
+        // 231.PRL e starea de azi, deci apare numai cand perioada ajunge in luna curenta; la anul 2026, incheiat, lipseste.
+        var today = Erp.FixedAssets.Domain.BusinessDay.Today(TimeProvider.System);
+        var month = new DateOnly(today.Year, today.Month, 1);
+        Assert.Contains((await Send(new GetAssetGroupBalance(month, month))).Checks, c => c.Kind == GroupBalanceCheckKinds.PendingIntake && c.AccountCode == "231.PRL");
+        Assert.DoesNotContain(after.Checks, c => c.Kind == GroupBalanceCheckKinds.PendingIntake);
         var estimated = await Send(new GetAssetGroupBalance(January, December, EstimateFromPlan: true));
         Assert.Equal(Amount(after.Total.GrossClosing), Amount(estimated.Total.GrossClosing));
         Assert.True(Amount(estimated.Total.DepreciationClosing) >= Amount(after.Total.DepreciationClosing));

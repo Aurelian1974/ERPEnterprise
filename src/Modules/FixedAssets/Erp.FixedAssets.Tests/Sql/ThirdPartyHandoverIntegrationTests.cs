@@ -15,6 +15,9 @@ public sealed class ThirdPartyHandoverIntegrationTests(FixedAssetsDatabase datab
     private static readonly DateOnly Received = new(2026, 12, 1);
     private static readonly DateOnly SheetDate = new(2026, 12, 15);
 
+    /// <summary>Data plecarii: dupa ziua rularii, fiindca predarea se deschide azi si plecarea nu poate fi inaintea deschiderii (65756).</summary>
+    private static readonly DateOnly Leaving = Erp.FixedAssets.Domain.BusinessDay.Today(TimeProvider.System).AddDays(30);
+
     private Task<int> Employee(string no, string first, string last) => Query<int>("""
         IF NOT EXISTS (SELECT 1 FROM core.Employee WHERE CompanyId = @CompanyId AND EmployeeNo = @No)
             INSERT INTO core.Employee (CompanyId, EmployeeNo, FirstName, LastName, HireDate, IsActive, CreatedBy)
@@ -61,7 +64,7 @@ public sealed class ThirdPartyHandoverIntegrationTests(FixedAssetsDatabase datab
         Assert.Equal(3, (await Send(new GetInUseSheet(null, shop, SheetDate, IncludeThirdParty: true))).ThirdParty!.Count(g => g.InventoryNumber!.StartsWith("BT-2", StringComparison.Ordinal)));
 
         // Predarea preia bunurile active ale persoanei (BT), cu valoarea declarata.
-        var opened = await Send(new OpenEmployeeHandover(leaver, new DateOnly(2026, 12, 31), successor, "Încetare"));
+        var opened = await Send(new OpenEmployeeHandover(leaver, Leaving, successor, "Încetare"));
         var handover = await Send(new GetEmployeeHandover(opened.Id));
         Assert.Equal(2, handover.Items.Count(i => i.Kind == "BT"));
         var drillItem = handover.Items.Single(i => i.ThirdPartyAssetId == drill.Id);
